@@ -218,7 +218,7 @@ def run(args):
         for sex in ("F", "M"):
             ids = [k for k, v in spk.items() if v["sex"] == sex and ph_cv[("commonvoice", k)] == ph]
             out["counts"][f"{ph}/{sex}"] = {"speakers": len(ids), "usable_sessions": sum(len(us[k]) for k in ids),
-                                            **{f"k{k}_speakers": sum(len(us[i]) >= 2 * k for i in ids) for k in KS}}
+                                            **{f"ge{n}_usable": sum(len(us[i]) >= n for i in ids) for n in range(2, 7)}}
     L = [f"# Map dimensions round 2, {args.phase} phase", "", f"Registration `docs/research/prereg-map-dimensions-2.md`. Seed {SEED}. Aggregates only.", "",
          "## Counts (speakers with at least 2k usable sessions)", "", "```", json.dumps(out["counts"], indent=1), "```", ""]
     if args.phase == "counts":

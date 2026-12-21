@@ -116,7 +116,7 @@ def test_averaging_lifts_a_noisy_space_and_no_id_is_written():
     assert "librispeech" in out["t4"] and "as_minus_c_within_condition" in out["t4"]["librispeech"]
     assert "cvsF" not in text and "liF" not in text and "cvsM" not in text
     cnt = M2.run(args(d, "counts"))
-    assert cnt["counts"]["explore/M"]["k3_speakers"] < cnt["counts"]["explore/M"]["k1_speakers"] and "t1" not in cnt
+    assert cnt["counts"]["explore/M"]["ge6_usable"] < cnt["counts"]["explore/M"]["ge2_usable"] and "t1" not in cnt
 
 
 def test_confirm_guards():
