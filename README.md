@@ -10,7 +10,7 @@ Available:
 
 - Reading check-in (Rainbow Passage, North Wind, Bakery or Storm) (microphone or file) with a short sound check: level, clipping, noise, gating, band limit, hum.
 - Pitch (median, upper range, variability) and resonance, each with a 95% range.
-- Progress claims on Progress, Home and Session: a change counts only above 3.8 st (pitch) or 7.6 % (resonance) and the reading's own uncertainty. Takes on a different microphone or setup are not compared.
+- Progress claims on Progress, Home and Session: a change counts only above 3.8 st (pitch) or 7.6 % (resonance) and the reading's own uncertainty. Takes on a different microphone, setup or text are not compared.
 - Goals: five starting points (feminine, masculine, androgynous, custom, explore), an aim per part, favourite voices.
 - Map of about 2000 reference voices (LibriSpeech, VCTK) with playable clips, a list view and a label-free view. The female and male labels are corpus metadata.
 - Practice: live pitch against your own range, and three drills (pitch, resonance, both). Nothing is recorded or stored.
