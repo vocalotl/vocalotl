@@ -176,15 +176,15 @@ function classStats(
 // ---------- chi-square tail (regularised upper incomplete gamma) ----------
 function lgamma(x: number): number {
   const c = [
-    76.18009172947146, -86.50532032941677, 24.01409824083091,
-    -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5,
+    76.18009172947146, -86.50532032941678, 24.01409824083091,
+    -1.231739572450155, 0.001208650973866179, -0.000005395239384953,
   ];
   let y = x;
   let t = x + 5.5;
   t -= (x + 0.5) * Math.log(t);
   let s = 1.000000000190015;
   for (const cj of c) s += cj / ++y;
-  return -t + Math.log((2.5066282746310005 * s) / x);
+  return -t + Math.log((2.5066282746310007 * s) / x);
 }
 function gammaQ(a: number, x: number): number {
   if (x <= 0) return 1;

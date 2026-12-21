@@ -1,5 +1,5 @@
 // Worker of live pitch: the dsp WASM alone (not the aligner), so it is ready at once and the page stays responsive.
-// Messages in: init {rate}, block {audio}. Out: frames {frames, revisedFrom, t} (t: performance.now() when the block that
+// Messages in: init {rate}, block {audio}. Out: frames {frames, revised, sent} (t: performance.now() when the block that
 // produced them arrived at the worker, to measure latency), ready.
 import { loadDsp } from './dsp';
 import { PitchStream } from './livepitch';
@@ -39,7 +39,7 @@ self.onmessage = async (e: MessageEvent<LiveIn>) => {
     return;
   }
   if (m.type === 'init') {
-    stream = new PitchStream((p, r) => d.f0Track(p, r), m.rate);
+    stream = new PitchStream((p, r) => d.f0TrackVp(p, r), m.rate);
     self.postMessage({ type: 'ready' });
     return;
   }

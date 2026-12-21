@@ -2,7 +2,6 @@
 // bench/m3/results/locked/ (test1_locked_fold.txt, test2_ears.txt, test3_saa.txt, test4_perception.txt); perceptionEvidence.test.ts
 // checks them against those files. The model score runs from 0 (masculine-sounding reference voices) to 1 (feminine-sounding):
 // it is shown here for reference voices only, never for a person's own recording.
-import { BAND_TITLE } from './perception';
 
 export const BAND_RANGE = ['below 0.10', '0.10 to 0.35', '0.35 to 0.65', '0.65 to 0.90', '0.90 and above'];
 
@@ -77,4 +76,3 @@ export const RERUNS = [
   ['Blend toward the other voice: pitch / resonance / both', '19 / 20 / 20 of 20 rise', ''],
 ] as const;
 
-export const bandTitle = (i: number) => BAND_TITLE[i];

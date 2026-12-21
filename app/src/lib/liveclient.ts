@@ -54,12 +54,12 @@ export class LiveSession {
           | {
               type: 'frames';
               frames: Frame[];
-              revisedFrom: number | null;
+              revised: Frame[];
               sent: number;
             };
         if (m.type === 'ready') return ok();
         if (m.type === 'loaded') return;
-        this.#apply(m.frames, m.revisedFrom);
+        this.#apply(m.frames, m.revised);
         const end = performance.now();
         const ms = end - m.sent;
         this.latencies.push(ms);
@@ -74,9 +74,12 @@ export class LiveSession {
   }
   #onBlock: ((block: Float32Array) => void) | undefined;
 
-  #apply(add: Frame[], revisedFrom: number | null) {
-    if (revisedFrom !== null)
-      for (const f of this.frames) if (f.i >= revisedFrom && f.st !== 'gap' && f.st !== 'ok' && !(f.f <= 0)) f.st = 'ok';
+  /** New frames, and earlier ones that changed (only the start of a voiced run, filled in from a gap once the run is long enough). */
+  #apply(add: Frame[], revised: Frame[]) {
+    for (const r of revised) {
+      const k = r.i - this.first;
+      if (k >= 0 && k < this.frames.length) this.frames[k] = r;
+    }
     this.frames.push(...add);
     const maxN = Math.round(this.keepS / HOP_S);
     if (this.frames.length > maxN) {

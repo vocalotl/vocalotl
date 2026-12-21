@@ -477,6 +477,58 @@ test('Live: no request beyond the site, nothing stored, works offline once loade
   expect(await stored(page)).toBe(before);
 });
 
+const okFrames = (fr: { f: number; st: string }[]) => fr.filter((f) => f.st === 'ok');
+
+test('speech-like syllables: each is drawn at once, no dotted run, nothing already drawn is redrawn', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(500);
+  await voice.syllables([190, 254, 150, 220, 170, 240, 160, 230], 250, 120);
+  const l = await voice.live();
+  expect(okFrames(l.frames).length).toBeGreaterThan(120);
+  expect(l.changed).toBe(0);
+  await expect(page.getByTestId('live-trace').locator('path[data-run=unsure]')).toHaveCount(0);
+  await page.getByTestId('live-stop').click();
+});
+
+test('the pitch axis does not rescale while listening when readings scroll out of view', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  const ticks = () => page.getByTestId('live-trace').locator('svg > text').allTextContents().then((t) => t.filter((x) => /^\d+$/.test(x)).join(','));
+  await voice.set(330);
+  await page.waitForTimeout(1000);
+  await voice.set(190);
+  await page.waitForTimeout(1500);
+  const before = await ticks();
+  await page.waitForTimeout(10_000);
+  expect(await ticks()).toBe(before);
+  await page.getByTestId('live-stop').click();
+});
+
+test('a glide: the trace follows it through the middle and arrives', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(500);
+  await voice.set(150);
+  await page.waitForTimeout(800);
+  await voice.glide(300, 1000);
+  await page.waitForTimeout(1300);
+  const f = okFrames((await voice.live()).frames).map((x) => x.f);
+  const mid = f.filter((x) => x > 160 && x < 285);
+  expect(mid.length).toBeGreaterThan(60);
+  let back = 0;
+  for (let k = 1; k < mid.length; k++) if (mid[k] < mid[k - 1] * 0.99) back++;
+  expect(back).toBeLessThanOrEqual(2);
+  expect(Math.abs(1200 * Math.log2(f[f.length - 1] / 300))).toBeLessThan(50);
+  await page.getByTestId('live-stop').click();
+});
+
 test('Live works with the browser fake microphone (a recorded voice)', async ({ page }) => {
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();

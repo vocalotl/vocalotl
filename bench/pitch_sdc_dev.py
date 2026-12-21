@@ -207,7 +207,7 @@ def alert_section(measure, spk, rng, w, sdc_point):
             w(f"|   | real sequences only: {len(Tr_valid)} speakers | real sessions | same c | - | {100*ra:.1f}% [{100*lo:.1f}, {100*hi:.1f}] (Clopper-Pearson) | |")
     w("")
     # sensitivity
-    w(f"Known-shift arm (padded sequences, no drift; the shift is added to the values only, so the F0-formant coupling is not modelled). Share alerted within n sessions of the start, speaker-bootstrap 95% interval.\n")
+    w("Known-shift arm (padded sequences, no drift; the shift is added to the values only, so the F0-formant coupling is not modelled). Share alerted within n sessions of the start, speaker-bootstrap 95% interval.\n")
     shifts = RES_SHIFTS if rel else PITCH_SHIFTS
     w("| shift | " + " | ".join(f"n = {n} (c {fmt_c(cs[n], rel)})" for n in NS) + " |")
     w("|---|" + "---|" * len(NS))

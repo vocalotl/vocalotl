@@ -28,7 +28,7 @@ describe('trace', () => {
     expect(container.querySelectorAll('rect[data-sel="1"]')).toHaveLength(0);
   });
   it('an uncertain run is dotted, a certain one is solid', () => {
-    const { container } = render(LiveTrace, { props: { frames: frames([...rep(180, 30), ...rep(70, 3), ...rep(0, 7), ...rep(180, 30)]), from: 0, target: band, label: 'Pitch' } });
+    const { container } = render(LiveTrace, { props: { frames: frames([...rep(180, 30), ...rep(60, 3), ...rep(0, 7), ...rep(180, 30)]), from: 0, target: band, label: 'Pitch' } });
     expect(container.querySelectorAll('path[data-run=ok]').length).toBeGreaterThan(0);
     const dotted = container.querySelectorAll('path[data-run=unsure]');
     expect(dotted.length).toBeGreaterThan(0);

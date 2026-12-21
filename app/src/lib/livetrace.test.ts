@@ -21,7 +21,7 @@ describe('trace points', () => {
     expect(runs(p)).toHaveLength(2);
   });
   it('mark a slice of only flagged readings as uncertain', () => {
-    const p = tracePoints(frames([...rep(180, 20), ...rep(70, 3), ...rep(0, 7)]), 0);
+    const p = tracePoints(frames([...rep(180, 20), ...rep(60, 3), ...rep(0, 7)]), 0);
     const last = p[p.length - 1];
     expect(last.u).toBe(true);
     expect(runs(p).map((r) => r.u)).toEqual([false, true]);
