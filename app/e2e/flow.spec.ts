@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fixture, untilFixtureEnds } from './support/fixture';
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
-const fixtureSeconds = (readFileSync(fixture).length - 44) / 32000; // 16 kHz, 16 bit, mono
 
 async function expectResults(page: import('@playwright/test').Page) {
   // the recording is saved and its page is the result: "Your result today" with its storage status line
@@ -165,9 +163,7 @@ test('microphone flow: sound check, reading, results (fake device plays the fixt
     'When the sunlight strikes raindrops',
   );
   await page.getByTestId('start-reading').click();
-  await page.waitForTimeout(
-    Math.max(0, t0 + (fixtureSeconds - 0.7) * 1000 - Date.now()),
-  );
+  await untilFixtureEnds(page, t0);
   await page.getByTestId('stop-reading').click();
   await expectResults(page);
   await page.screenshot({ path: 'test-results/mic-results.png' });

@@ -1,4 +1,5 @@
 // Geometry of the pitch x resonance map (pure functions; the SVG is drawn in components/VoiceMap.svelte).
+import { semitones } from './units';
 import { scaleLinear, scaleLog } from 'd3-scale';
 import { extent } from 'd3-array';
 import { contours } from 'd3-contour';
@@ -181,7 +182,7 @@ export function compareRatio(r: number): {
   semitones: number;
   percent: number;
 } {
-  return { semitones: 12 * Math.log2(r), percent: (r - 1) * 100 };
+  return { semitones: semitones(r, 1), percent: (r - 1) * 100 };
 }
 
 /// Highest-density regions of a point cloud (px): a Gaussian kernel density estimate on a grid, Scott's rule bandwidth

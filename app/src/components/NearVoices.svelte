@@ -3,7 +3,7 @@
   // ring, group marker, numbers, source and the pitch difference in semitones. Two rows that would show the same numbers get
   // one more digit.
   import { nearestVoices, type Reference } from '../lib/reference';
-  import { semitones } from '../lib/progress';
+  import { semitones } from '../lib/units';
   import { roundRows } from '../lib/rounding';
   import ClipButton from './ClipButton.svelte';
   import { mapHref } from '../lib/router.svelte';

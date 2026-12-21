@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
+import { fixture } from './support/fixture';
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
 const TITLES = {
   '#/': /See how your voice compares/,
   '#/progress': /^Progress$/,

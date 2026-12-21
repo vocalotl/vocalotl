@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fixture, untilFixtureEnds } from "./support/fixture";
 
 // Privacy tests for the production build (docs/assets-inventory.md, "Network behaviour"). They run against the built
 // site: vite preview locally and in pages.yml, or the deployed site with E2E_BASE_URL.
@@ -8,8 +8,6 @@ import { resolve } from "node:path";
 //   2. core use works with the network cut off and makes no request at all;
 //   3. a reference clip is requested only after an explicit play, and the request carries nothing about the user.
 
-const fixture = resolve(import.meta.dirname, "../tests/fixtures/fixture.wav");
-const fixtureSeconds = (readFileSync(fixture).length - 44) / 32000;
 
 interface Seen {
   url: URL;
@@ -176,9 +174,7 @@ test("core use works with the network cut off and makes no request: record, anal
   ).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("continue").click();
   await page.getByTestId("start-reading").click();
-  await page.waitForTimeout(
-    Math.max(0, t0 + (fixtureSeconds - 0.7) * 1000 - Date.now()),
-  );
+  await untilFixtureEnds(page, t0);
   await page.getByTestId("stop-reading").click();
   await expect(page.getByTestId("session-title")).toHaveText(
     "Your result today",
@@ -418,9 +414,7 @@ test("no Content-Security-Policy violation while recording, analysing, replaying
   ).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("continue").click();
   await page.getByTestId("start-reading").click();
-  await page.waitForTimeout(
-    Math.max(0, t0 + (fixtureSeconds - 0.7) * 1000 - Date.now()),
-  );
+  await untilFixtureEnds(page, t0);
   await page.getByTestId("stop-reading").click();
   await expect(page.getByTestId("session-title")).toHaveText(
     "Your result today",

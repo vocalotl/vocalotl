@@ -19,6 +19,9 @@ export const SDC_SCALE_REL = 0.076;
 /// with no intervention, at most 5% required (docs/research/pitch-sdc-locked-results.md). It only confirms large changes
 /// (a sustained 2 st change alerts about 14% of pairs).
 export const SDC_F0_REL = 2 ** (3.8 / 12) - 1;
+export const SDC_F0_ST = semitones(1 + SDC_F0_REL, 1);
+
+import { semitones } from './units';
 
 import { DEFAULT_PASSAGE, type PassageId } from './passages';
 

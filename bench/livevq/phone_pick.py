@@ -35,7 +35,11 @@ def read_table(path):
 
 
 def read_ids(path):
-    return {l.split("\t")[0].strip() for l in open(path, encoding="utf-8") if l.strip() and not l.startswith("#")}
+    return {
+        l.split("\t")[0].strip()
+        for l in open(path, encoding="utf-8")
+        if l.strip() and not l.startswith("#")
+    }
 
 
 def best_session(sizes, min_clips=MIN_CLIPS):
@@ -75,7 +79,9 @@ def pick(splits, table, dev, locked, excluded, per_sex=PER_SEX, min_clips=MIN_CL
         pools[(sx, p)].append((sp, s["subset"], k, sx, p))
     out = []
     for sx in ("F", "M"):
-        cand = sorted(pools[(sx, 1)], key=lambda r: order(r[0])) + sorted(pools[(sx, 2)], key=lambda r: order(r[0]))
+        cand = sorted(pools[(sx, 1)], key=lambda r: order(r[0])) + sorted(
+            pools[(sx, 2)], key=lambda r: order(r[0])
+        )
         got = cand[:per_sex]
         out += got
         for p in (1, 2):
@@ -85,21 +91,45 @@ def pick(splits, table, dev, locked, excluded, per_sex=PER_SEX, min_clips=MIN_CL
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    for k in ("--table", "--dev-list", "--locked-list", "--drop-clients", "--out", "--counts"):
+    for k in (
+        "--table",
+        "--dev-list",
+        "--locked-list",
+        "--drop-clients",
+        "--out",
+        "--counts",
+    ):
         ap.add_argument(k, required=True)
-    ap.add_argument("--splits", default=os.path.join(REPO, "data/splits/m3_speakers_commonvoice.json"))
-    ap.add_argument("--exclusions", default=os.path.join(REPO, "data/validation/exclusions_commonvoice.json"))
+    ap.add_argument(
+        "--splits",
+        default=os.path.join(REPO, "data/splits/m3_speakers_commonvoice.json"),
+    )
+    ap.add_argument(
+        "--exclusions",
+        default=os.path.join(REPO, "data/validation/exclusions_commonvoice.json"),
+    )
     a = ap.parse_args(argv)
     excluded = {k.split("/", 1)[-1] for k in json.load(open(a.exclusions))["speakers"]}
     excluded |= set(json.load(open(a.drop_clients))["sids"])
     for f in sorted(glob.glob(os.path.join(REPO, "bench/real/*.json"))):
-        excluded |= set(re.findall(r"\b[0-9a-f]{16}\b", open(f, encoding="utf-8").read()))
+        excluded |= set(
+            re.findall(r"\b[0-9a-f]{16}\b", open(f, encoding="utf-8").read())
+        )
     rows, counts = pick(
-        json.load(open(a.splits)), read_table(a.table), read_ids(a.dev_list), read_ids(a.locked_list), excluded
+        json.load(open(a.splits)),
+        read_table(a.table),
+        read_ids(a.dev_list),
+        read_ids(a.locked_list),
+        excluded,
     )
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("".join(f"{s}\t{sub}\t{k}\t{sx}\t{p}\n" for s, sub, k, sx, p in rows))
-    json.dump({"picked": len(rows), "by_rule": counts}, open(a.counts, "w"), indent=1, sort_keys=True)
+    json.dump(
+        {"picked": len(rows), "by_rule": counts},
+        open(a.counts, "w"),
+        indent=1,
+        sort_keys=True,
+    )
     print("picked", len(rows))
 
 

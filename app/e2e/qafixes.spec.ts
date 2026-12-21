@@ -1,12 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
 import { mockGoogle } from './support/googleRoutes';
+import { fixture } from './support/fixture';
 
 // Release 1 internal QA fixes (docs/qa/release-1-internal-qa.md): the word budget (owner, 2026-12-18: "Don't use too many
 // words. Use visual cues."), the error toast, a second tab following the first, a clean timer after a too-short take.
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
 /** Words as a reader counts them: a run of letters or digits ("·", "→" and "−" alone are not words). */
 const words = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 const BUDGET = 120;

@@ -1,15 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fixture, untilFixtureEnds } from './support/fixture';
 
 // Storage settings, step 1 (docs/design/storage-architecture.md): "Before you record" on the first visit, the one-time
 // the save rules (no audio is written unless Keep recordings is on).
 // These specs start from an empty browser, not the seeded settings of playwright.config.ts.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
-const fixtureSeconds = (readFileSync(fixture).length - 44) / 32000;
 
 async function axe(page: Page, where: string) {
   const r = await new AxeBuilder({ page })
@@ -75,9 +72,7 @@ async function takeAndAnalyse(page: Page, passed?: { t0: number }) {
     await page.getByTestId('continue').click();
   }
   await page.getByTestId('start-reading').click();
-  await page.waitForTimeout(
-    Math.max(0, t0 + (fixtureSeconds - 0.7) * 1000 - Date.now()),
-  );
+  await untilFixtureEnds(page, t0);
   await page.getByTestId('stop-reading').click();
   await expect(page.getByTestId('session-title')).toHaveText(
     'Your result today',

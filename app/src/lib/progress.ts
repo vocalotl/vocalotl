@@ -1,5 +1,6 @@
 // Pure helpers of the Progress charts: series, shared time axis, y scales, the trend sentence, the
 // user's target bands and the calendar strip. No DOM.
+import { semitones } from './units';
 import { dateText } from './dates';
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale';
 import {
@@ -15,7 +16,6 @@ import type { Session } from './storage';
 
 export type Kind = 'pitch' | 'scale';
 
-export const semitones = (hz: number, ref: number) => 12 * Math.log2(hz / ref);
 
 /// The first session whose resonance counts (is not left out by a recording problem), or null.
 export const firstCounting = (oldestFirst: Session[]): Session | null =>
