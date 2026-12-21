@@ -1,6 +1,7 @@
 """Score the live weight and breathiness speech-gate study (docs/research/prereg-live-vq-gate.md). Standard library only.
    python3 -I bench/livevq/gate_score.py explore COST.json livevq_gate_*.jsonl.gz ...          (picks the gate; may be rerun)
-   python3 -I bench/livevq/gate_score.py confirm:G10 COST.json livevq_gate_*.jsonl.gz ...      (the registered decision; scored once)
+   python3 -I bench/livevq/gate_score.py confirm:G10 COST.json livevq_gate_*.jsonl.gz ...      (the registered decision; scored once;
+       G10 is the gate chosen on explore, given as the workflow input `gate`; confirm data never choose a gate)
 Criteria 1-8 as bench/livevq/score.py on the clean stream with the first study's calibration constants (bench/livevq/phone_score.py K,
 a gated candidate takes its base candidate's constant); criterion 9 carried over from COST.json (a gated candidate takes its base
 candidate's cost). Noise N1-N3 as the phone check, N3 coverage bound COVER_GATED for gated candidates. Noise alone: share of the
@@ -160,6 +161,16 @@ def choose(res):
     return g
 
 
+def parse_mode(mode):
+    """-> ("explore", None) or ("confirm", gate). Confirm needs the gate chosen on explore (`confirm:G15`); it never picks one."""
+    if mode == "explore":
+        return "explore", None
+    kind, _, g = mode.partition(":")
+    if kind == "confirm" and g in GATES:
+        return "confirm", g
+    raise SystemExit(f"refused: mode {mode!r}; use explore, or confirm:<gate> with the gate chosen on explore, one of {', '.join(GATES)}")
+
+
 def passes(res, c, w):
     """(clean 1-9, {snr: N1-N3}, noise alone A1-A2)."""
     return (
@@ -202,17 +213,17 @@ def decide(res, g):
 
 def main():
     mode, cost_p = sys.argv[1], sys.argv[2]
+    kind, gate = parse_mode(mode)
     cost = None if cost_p == "-" else json.load(open(cost_p))
     spk, base, var, res = evaluate(S.load(sys.argv[3:]), cost)
     print(f"mode {mode}")
     show(spk, base, var, res)
-    print("\nGate choice rule (explore only decides it):")
-    g = choose(res)
-    if mode.startswith("confirm:"):
-        decide(res, mode.split(":", 1)[1])
-    else:
-        decide(res, g)
+    if kind == "explore":
+        print("\nGate choice rule (explore only decides it):")
+        decide(res, choose(res))
         print("(explore: the decision above is a preview, not the result)")
+    else:
+        decide(res, gate)
 
 
 if __name__ == "__main__":
