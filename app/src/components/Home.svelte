@@ -36,7 +36,6 @@
   import Info from '@lucide/svelte/icons/info';
   import Ear from '@lucide/svelte/icons/ear';
   import BookOpen from '@lucide/svelte/icons/book-open';
-  import Dumbbell from '@lucide/svelte/icons/dumbbell';
 
   let {
     reference,
@@ -413,11 +412,11 @@
       <a class="btn ghost setgoal" href="#/goal" data-testid="set-goal">Set a goal</a>
     {/if}
 
-    <a class="soon coming" href="#/practice" data-testid="home-practice">
-      <Dumbbell size={20} aria-hidden="true" />
+    <a class="soon coming" href="#/live" data-testid="home-live">
+      <AudioLines size={20} aria-hidden="true" />
       <div>
-        <b>Practice</b>
-        <div class="small muted">Live meters, target range</div>
+        <b>Live</b>
+        <div class="small muted">Your pitch as you speak</div>
       </div>
     </a>
   </div>

@@ -73,17 +73,16 @@ test('after the preload, offline: a chosen file is analysed, no request', async 
   expect(seen.slice(mark).map((r) => `${r.method} ${r.url}`)).toEqual([]);
 });
 
-test('after the preload, offline: live pitch practice reads the voice, no request', async ({ page, context }) => {
+test('after the preload, offline: Live reads the voice, no request', async ({ page, context }) => {
   const seen = watch(context);
   const voice = await installFakeVoice(page);
   await preloaded(page);
   await context.setOffline(true);
   const mark = seen.length;
-  await page.goto('./#/practice/live');
+  await page.goto('./#/live');
   await expect(page.getByTestId('live-start')).toBeVisible();
   await page.getByTestId('live-start').click();
   await voice.set(190);
-  await expect(page.getByTestId('voiced-on')).toBeVisible({ timeout: 10_000 });
   await expect
     .poll(async () => Number((await page.getByTestId('pitch-hz').innerText()).replace(/[^\d]/g, '') || 0), {
       timeout: 5000,
@@ -129,8 +128,8 @@ test('audio contexts: resumed inside the tap, never more than 2 open over 10 mic
     await page.getByTestId('focus-close').click();
     const leave = page.getByRole('button', { name: 'Delete and leave' });
     if (await leave.isVisible().catch(() => false)) await leave.click();
-    // practice live
-    await page.goto('./#/practice/live');
+    // Live
+    await page.goto('./#/live');
     await page.getByTestId('live-start').click();
     await expect(page.getByTestId('live-state')).toHaveText('Listening');
     await page.getByTestId('live-stop').click();

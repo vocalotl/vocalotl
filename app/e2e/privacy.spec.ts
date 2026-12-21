@@ -86,10 +86,10 @@ test("fresh visit: only the site's own files, GET only, no query strings, no bod
   });
   await page.goto("./");
   await expect(page.getByTestId("start-mic")).toBeVisible();
-  for (const hash of ["#/progress", "#/map", "#/practice", "#/settings", "#/"])
+  for (const hash of ["#/progress", "#/map", "#/live", "#/settings", "#/"])
     await page.goto(`./${hash}`);
   await page.waitForLoadState("networkidle");
-  // the idle preload (src/lib/preload.ts) has fetched what analysis and practice need, all from this origin
+  // the idle preload (src/lib/preload.ts) has fetched what analysis and Live need, all from this origin
   await page.waitForFunction(
     () => (window as unknown as { __preload?: unknown }).__preload,
     null,
