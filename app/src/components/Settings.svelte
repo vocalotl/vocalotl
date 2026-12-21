@@ -2,6 +2,7 @@
   // Settings (design v3 step 7, `docs/design/mockups/settings.html`): appearance, your data (what is stored, export,
   // import, delete), the measurement method, about and credits. Every destructive action asks first and says what
   // happened in a toast.
+  import { dateText } from '../lib/dates';
   import { onMount, untrack } from 'svelte';
   import SunMoon from '@lucide/svelte/icons/sun-moon';
   import Monitor from '@lucide/svelte/icons/monitor';
@@ -352,7 +353,7 @@
   const dayText = (id: string) => {
     const s = sessions.find((x) => x.id === id);
     return s
-      ? new Date(s.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+      ? dateText(s.createdAt, { year: 'always' })
       : id.slice(0, 8);
   };
   const saveBlob = (blob: Blob, name: string) => {
@@ -405,7 +406,7 @@
     driveUi.conflictIds
       .map((id) => sessions.find((x) => x.id === id))
       .filter((x): x is Session => !!x)
-      .map((x) => `Session ${new Date(x.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`),
+      .map((x) => `Session ${dateText(x.createdAt)}`),
   );
 
   // Sign out: a dialog only when items are waiting
