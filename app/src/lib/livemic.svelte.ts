@@ -1,9 +1,9 @@
-// The microphone of a practice screen: opened when the person presses Start, closed when they stop or leave the screen.
+// The microphone of the Live screen: opened when the person presses Start, closed when they stop or leave the screen.
 import { openMic, type Mic } from './capture';
 import { explainError } from './errors';
 import { listMics, rememberMic, savedMic, type MicInfo } from './micpref';
 
-export class PracticeMic {
+export class LiveMic {
   mic: Mic | null = null;
   label = $state('');
   id = $state<string | undefined>();
