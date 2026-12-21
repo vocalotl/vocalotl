@@ -1,0 +1,10 @@
+{
+ "note": "Frozen on explore (bench/livepitch/eval.ts explore, rules of docs/research/prereg-live-pitch-smoothing.md with amendments 1-4), 2026-12-21, before any confirm audio was tracked.",
+ "gate": { "theta": 0, "marginDb": 10, "minRun": 8 },
+ "medianN": 3,
+ "oneEuro": { "minCutoff": 0.5, "beta": 0.5, "dCutoff": 1 },
+ "explore": {
+  "gate": { "falseVoiced": 0.021, "falseVoicedNoGate": 0.083, "missed": { "clean": 0.056, "snr30": 0.080, "snr20": 0.121, "snr10": 0.252 }, "missedNoGate": { "clean": 0.027, "snr30": 0.053, "snr20": 0.087, "snr10": 0.170 } },
+  "smoother": { "jitterCents": 3.3, "rawJitterCents": 5.5, "stepLagMs": 50, "glideLagMs": 20, "addedMs": 30, "glitchPerMinClean": 2.5, "offRefPerMinClean": 0.6 }
+ }
+}
