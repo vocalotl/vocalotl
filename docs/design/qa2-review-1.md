@@ -79,3 +79,12 @@ Not changed, for the owner or the build:
 - A1 recommendation rests on the Sessions list being an equivalent; the shipped list is `History` on the same page, and the calendar day buttons keep their "Open session, date" names.
 - Build notes: move focus to the result heading when it appears; the skip link target `main` needs `tabindex="-1"` as in the mockup.
 - Not run: real screen readers, keyboard run of the built app (nothing built).
+
+## Owner answers (2026-12-21)
+
+- O5 text control on Progress: "2×2 grid" — approved (option A).
+- O3 skip link: "No". Not built.
+- A1 calendar: "Keep 14 px". No change.
+- O1 wrong text on the mic: the owner asked "Why would this even happen". Still open; not built.
+
+Built: O5 option A in `app/src/components/Progress.svelte` (2-column grid of chips: mark, name, count; one row of four from 640 px). Tests: `app/e2e/qa2.spec.ts` (2, 3 and 4 texts at 360, 390 and 412 px, no overflow) and `app/e2e/passages.spec.ts`.

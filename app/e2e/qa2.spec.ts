@@ -50,22 +50,37 @@ const FOUR: [number, Id][] = [
   [2, 'storm'],
 ];
 
+const ALL: Id[] = ['rainbow', 'wind', 'bakery', 'storm'];
+
+// O5 (docs/design/qa2-review-1.md, option A): the texts you have are chips in a 2-column grid, all visible, none wider than the screen.
 for (const width of [360, 390, 412])
-  test(`Progress with all four texts: the text control wraps and stays on screen at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await seed(page, FOUR);
-    await page.goto('./#/progress');
-    const filter = page.getByTestId('passage-filter');
-    await expect(filter.getByRole('button')).toHaveCount(4);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    for (const id of ['rainbow', 'wind', 'bakery', 'storm']) {
-      const box = await page.getByTestId(`filter-${id}`).boundingBox();
-      expect(box!.x, id).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width, id).toBeLessThanOrEqual(width);
-      // a name never wraps inside its button
-      expect(box!.height, id).toBeLessThan(50);
-    }
-  });
+  for (const n of [2, 3, 4])
+    test(`Progress with ${n} texts: the 2 x 2 text grid stays on screen at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const ids = ALL.slice(0, n);
+      await seed(page, ids.map((id, i) => [30 - i * 7, id] as [number, Id]));
+      await page.goto('./#/progress');
+      const filter = page.getByTestId('passage-filter');
+      await expect(filter.getByRole('button')).toHaveCount(n);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      const boxes = [];
+      for (const id of ids) {
+        const box = await page.getByTestId(`filter-${id}`).boundingBox();
+        expect(box!.x, id).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, id).toBeLessThanOrEqual(width);
+        expect(box!.height, id).toBeGreaterThanOrEqual(44);
+        expect(box!.height, id).toBeLessThan(50); // a name never wraps inside its chip
+        boxes.push(box!);
+      }
+      // two columns: the 1st and 2nd share a row, the 3rd starts the next one
+      expect(boxes[1].y).toBe(boxes[0].y);
+      expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
+      if (n > 2) expect(boxes[2].y).toBeGreaterThan(boxes[0].y);
+      if (n > 2) expect(boxes[2].x).toBe(boxes[0].x);
+      // exactly one chip is pressed, and it is the text of the latest session
+      await expect(filter.locator('button[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByTestId(`filter-${ids[n - 1]}`)).toHaveAttribute('aria-pressed', 'true');
+    });
 
 test('the picker names a text with one session in the singular', async ({ page }) => {
   await seed(page, FOUR);
