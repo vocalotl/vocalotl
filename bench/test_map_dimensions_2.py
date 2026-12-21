@@ -84,6 +84,15 @@ def test_reliability_of_k_session_means_matches_analytic_value():
             arrs.append(np.array([s[:k].mean(0), s[k:].mean(0)]))
         expected = b.sum() / (b + w / k).sum()
         assert abs(MD.reliability(arrs) - expected) < 0.02, (k, MD.reliability(arrs), expected)
+    # primary estimator: a k-mean against one later session, R_k = b / (b + w / k)
+    for k in (1, 2, 3):
+        pairs = []
+        for _ in range(n):
+            mu = rng.normal(0, np.sqrt(b))
+            s = mu + rng.normal(0, np.sqrt(w), (k + 1, 3))
+            pairs.append((s[:k].mean(0), s[k]))
+        expected = b.sum() / (b + w / k).sum()
+        assert abs(M2.rel_kv1(pairs) - expected) < 0.03, (k, M2.rel_kv1(pairs), expected)
     # one coordinate: ICC(1,1) of V.anova equals b / (b + w)
     g = [rng.normal(0, 1) + rng.normal(0, math.sqrt(0.5), 2) for _ in range(8000)]
     assert abs(V.anova(g)[0] - 1 / 1.5) < 0.02
@@ -94,6 +103,7 @@ def test_disjoint_sets_are_the_last_2k_in_time_order():
     s = list(range(7))
     assert M2.disjoint_sets(s, 2) == ([3, 4], [5, 6]) and M2.disjoint_sets(s, 3) == ([1, 2, 3], [4, 5, 6])
     assert M2.disjoint_sets(s[:5], 3) is None
+    assert M2.k_vs_1(s, 2) == ([4, 5], [6]) and M2.k_vs_1(s[:3], 3) is None
 
 
 def test_shrinkage_weakens_with_k_and_reference_spaces_are_not_shrunk():
@@ -112,7 +122,9 @@ def test_averaging_lifts_a_noisy_space_and_no_id_is_written():
     text = Path(d / "explore.md").read_text()
     t1 = out["t1"]
     assert t1["as/k3/M"]["R"] > t1["as/k1/M"]["R"] + 0.1, (t1["as/k1/M"], t1["as/k3/M"])
-    assert t1["as/k1/M"]["n"] > t1["as/k3/M"]["n"]  # speakers with 3 sessions only count for k = 1
+    assert t1["as/k1/M"]["n"] > t1["as/k3/M"]["n"]  # speakers with 3 sessions do not count for k = 3
+    assert t1["a2s/k1/M"]["n"] < t1["as/k1/M"]["n"]  # shrunk spaces: round-1 confirm speakers only
+    assert out["t1b"]["as/k3/M"]["R"] > out["t1b"]["as/k1/M"]["R"]
     assert "librispeech" in out["t4"] and "as_minus_c_within_condition" in out["t4"]["librispeech"]
     assert "cvsF" not in text and "liF" not in text and "cvsM" not in text
     cnt = M2.run(args(d, "counts"))
