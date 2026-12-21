@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import type { Reference } from '../lib/reference';
   import { listSessions, type Session } from '../lib/storage';
@@ -62,17 +63,8 @@
   const gsl = $derived(comparableStart(goal, sessions ?? []));
   const now = new Date();
 
-  const day = (t: Date | string) =>
-    new Date(t).toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    });
-  const short = (t: string) =>
-    new Date(t).toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-    });
+  const day = (t: Date | string) => dateText(t, { weekday: true });
+  const short = (t: string) => dateText(t);
   const ago = (t: string) => {
     const a = new Date(t);
     const n = Math.round(

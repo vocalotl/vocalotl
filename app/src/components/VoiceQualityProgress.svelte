@@ -2,6 +2,7 @@
   // Weight and breathiness on Progress (docs/design/mockups/progress.html?q=...): change from the person's own baseline,
   // one chart per measure, the first 3 recordings shaded as the baseline, the noise band, outside-band points filled.
   // Display only: no verdict, no rule, no comparison with other voices (lib/voicequality.ts).
+  import { dateText } from '../lib/dates';
   import type { Session } from '../lib/storage';
   import {
     BASELINE_N,
@@ -39,8 +40,7 @@
   const ready = $derived(!!vq.weight.baseline || !!vq.breath.baseline);
   let howOpen = $state(false);
 
-  const day = (t: number) =>
-    new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const day = (t: number) => dateText(t);
   const mark = (x: number) => (x < 0 ? '\u2212' : x > 0 ? '+' : '');
 
   // Drawing: points are evenly spaced by recording, oldest left.

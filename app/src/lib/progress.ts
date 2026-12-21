@@ -1,5 +1,6 @@
 // Pure helpers of the Progress charts: series, shared time axis, y scales, the trend sentence, the
 // user's target bands and the calendar strip. No DOM.
+import { dateText } from './dates';
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale';
 import {
   reliableChange,
@@ -272,10 +273,7 @@ export function timeAxis(domain: [number, number], pw: number): AxisTick[] {
       .ticks(n)
       .map((d) => ({
         t: +d,
-        label: d.toLocaleDateString(undefined, {
-          day: 'numeric',
-          month: 'short',
-        }),
+        label: dateText(d),
         line: false,
       }));
   }

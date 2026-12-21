@@ -10,13 +10,46 @@ export interface Voice {
   blip(hz: number, ms: number, back: number): Promise<void>;
   /** Play a pitch for `ms`, then the next. Resolves when the last one has ended. */
   play(steps: [number, number][]): Promise<void>;
+  /** Random pitch wobble (cents, SD), low-passed at about 20 Hz, as a real voice has; 0 = none. */
+  wobble(cents: number): Promise<void>;
+  /** Background noise (white, pink or brown) at a level (RMS, linear); 0 = none. Independent of the voice. */
+  noise(kind: 'white' | 'pink' | 'brown', rms: number): Promise<void>;
+  /** A glide from the current pitch to `hz` over `ms`, on the audio clock. */
+  glide(hz: number, ms: number): Promise<void>;
+  /** Syllables: each pitch for `on` ms, then `off` ms of silence, scheduled on the audio clock. Resolves when they have ended. */
+  syllables(hzs: number[], on: number, off: number): Promise<void>;
+  /** What the live-pitch worker sent: every frame as last sent, and how many frames already shown changed afterwards. */
+  live(): Promise<{ frames: { i: number; f: number; st: string }[]; changed: number }>;
 }
 
-export async function installFakeVoice(page: Page): Promise<Voice> {
-  await page.addInitScript(() => {
+/** `noise`: background noise present from the moment the microphone opens (a room), until changed with `noise()`. */
+export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'pink' | 'brown', number] } = {}): Promise<Voice> {
+  await page.addInitScript((initial) => {
+    // Watch the live-pitch worker's messages: a frame already shown (not a gap) that is later sent again changed, or (the format
+    // before 2026-12-21) a `revisedFrom` that turned shown flagged frames into counted ones.
+    const live = { byI: new Map<number, { i: number; f: number; st: string }>(), changed: 0 };
+    (window as unknown as { __live: typeof live }).__live = live;
+    const W = window.Worker;
+    window.Worker = class extends W {
+      constructor(u: string | URL, o?: WorkerOptions) {
+        super(u, o);
+        this.addEventListener('message', (e: MessageEvent) => {
+          const d = e.data as { type?: string; frames?: { i: number; f: number; st: string }[]; revised?: { i: number; f: number; st: string }[]; revisedFrom?: number | null };
+          if (d?.type !== 'frames') return;
+          if (d.revisedFrom != null)
+            for (const [i, f] of live.byI) if (i >= d.revisedFrom && f.st !== 'gap' && f.st !== 'ok') live.changed++;
+          for (const r of d.revised ?? []) {
+            const old = live.byI.get(r.i);
+            if (old && old.st !== 'gap' && (old.st !== r.st || old.f !== r.f)) live.changed++;
+            live.byI.set(r.i, r);
+          }
+          for (const f of d.frames ?? []) live.byI.set(f.i, f);
+        });
+      }
+    };
     const md = navigator.mediaDevices;
     const orig = md.getUserMedia.bind(md);
-    const w = window as unknown as { __voice: { set(hz: number): void; blip(hz: number, ms: number, back: number): void }; __mics: number };
+    const w = window as unknown as { __voice: Record<string, (...a: never[]) => unknown>; __mics: number };
     w.__mics = 0;
     md.getUserMedia = async (c) => {
       if (!c || !c.audio) return orig(c);
@@ -35,7 +68,71 @@ export async function installFakeVoice(page: Page): Promise<Voice> {
       const dest = ctx.createMediaStreamDestination();
       osc.connect(gain).connect(dest);
       osc.start();
+      // pitch wobble: smoothed random noise, SD 1, looped, into the oscillator's detune (cents)
+      const loop = (fill: (d: Float32Array) => void) => {
+        const b = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+        fill(b.getChannelData(0));
+        const src = ctx.createBufferSource();
+        src.buffer = b;
+        src.loop = true;
+        src.start();
+        return src;
+      };
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32) * 2 - 1;
+      const wob = ctx.createGain();
+      wob.gain.value = 0;
+      loop((d) => {
+        const a = Math.exp((-2 * Math.PI * 20) / ctx.sampleRate);
+        let y = 0;
+        for (let i = 0; i < d.length; i++) d[i] = y = a * y + (1 - a) * rnd();
+        const m = Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length);
+        for (let i = 0; i < d.length; i++) d[i] /= m;
+      }).connect(wob).connect(osc.detune);
+      const noises: Record<string, GainNode> = {};
+      for (const kind of ['white', 'pink', 'brown']) {
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        loop((d) => {
+          let b0 = 0, b1 = 0, b2 = 0, br = 0;
+          for (let i = 0; i < d.length; i++) {
+            const x = rnd();
+            if (kind === 'white') d[i] = x;
+            else if (kind === 'pink') {
+              b0 = 0.99765 * b0 + x * 0.099046;
+              b1 = 0.963 * b1 + x * 0.2965164;
+              b2 = 0.57 * b2 + x * 1.0526913;
+              d[i] = b0 + b1 + b2 + x * 0.1848;
+            } else d[i] = br = 0.995 * br + 0.05 * x;
+          }
+          const m = Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length);
+          for (let i = 0; i < d.length; i++) d[i] /= m;
+        }).connect(g).connect(dest);
+        noises[kind] = g;
+      }
+      if (initial) noises[initial[0]].gain.value = initial[1];
       w.__voice = {
+        wobble(c: number) {
+          wob.gain.setValueAtTime(c, ctx.currentTime);
+        },
+        noise(kind: string, level: number) {
+          noises[kind].gain.setValueAtTime(level, ctx.currentTime);
+        },
+        glide(hz: number, ms: number) {
+          const t = ctx.currentTime;
+          osc.frequency.setValueAtTime(osc.frequency.value, t);
+          osc.frequency.exponentialRampToValueAtTime(hz, t + ms / 1000);
+        },
+        syllables(hzs: number[], on: number, off: number) {
+          let t = ctx.currentTime + 0.05;
+          for (const hz of hzs) {
+            osc.frequency.setValueAtTime(hz, t);
+            gain.gain.setValueAtTime(0.2, t);
+            gain.gain.setValueAtTime(0, t + on / 1000);
+            t += (on + off) / 1000;
+          }
+          return (t - ctx.currentTime) * 1000;
+        },
         set(hz: number) {
           const t = ctx.currentTime;
           if (hz > 0) {
@@ -51,13 +148,29 @@ export async function installFakeVoice(page: Page): Promise<Voice> {
       };
       return dest.stream;
     };
-  });
+  }, opts.noise ?? null);
   const set = (hz: number) =>
     page.evaluate((h) => (window as unknown as { __voice: { set(h: number): void } }).__voice.set(h), hz);
   return {
     set,
     blip: (hz, ms, back) =>
       page.evaluate(([h, m, b]) => (window as unknown as { __voice: { blip(h: number, m: number, b: number): void } }).__voice.blip(h, m, b), [hz, ms, back]),
+    wobble: (c) => page.evaluate((x) => (window as unknown as { __voice: { wobble(c: number): void } }).__voice.wobble(x), c),
+    noise: (kind, rms) =>
+      page.evaluate(([k, r]) => (window as unknown as { __voice: { noise(k: string, r: number): void } }).__voice.noise(k as string, r as number), [kind, rms] as const),
+    glide: (hz, ms) => page.evaluate(([h, m]) => (window as unknown as { __voice: { glide(h: number, m: number): void } }).__voice.glide(h, m), [hz, ms]),
+    async syllables(hzs, on, off) {
+      const ms = await page.evaluate(
+        ([h, a, b]) => (window as unknown as { __voice: { syllables(h: number[], a: number, b: number): number } }).__voice.syllables(h as number[], a as number, b as number),
+        [hzs, on, off] as const,
+      );
+      await page.waitForTimeout(ms + 100);
+    },
+    live: () =>
+      page.evaluate(() => {
+        const l = (window as unknown as { __live: { byI: Map<number, { i: number; f: number; st: string }>; changed: number } }).__live;
+        return { frames: [...l.byI.values()].sort((a, b) => a.i - b.i), changed: l.changed };
+      }),
     async play(steps) {
       for (const [hz, ms] of steps) {
         await set(hz);

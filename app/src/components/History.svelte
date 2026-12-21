@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sessionDay } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import { DropdownMenu } from 'bits-ui';
   import { deleteAudio, deleteSession, type Session } from '../lib/storage';
@@ -49,16 +50,7 @@
     confirmOpen = false;
     onchange();
   }
-  const thisYear = new Date().getFullYear();
-  const day = (s: Session) => {
-    const d = new Date(s.createdAt);
-    return d.toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      ...(d.getFullYear() !== thisYear ? { year: 'numeric' } : {}),
-    });
-  };
+  const day = (s: Session) => sessionDay(s.createdAt);
   const href = (s: Session) => `#/session/${encodeURIComponent(s.id)}`;
   const top = () => window.scrollTo({ top: 0 }); // the list was scrolled; the page starts at its top
 </script>
@@ -211,10 +203,6 @@
   .card-head .ico {
     display: grid;
     color: var(--text-muted);
-  }
-  .card:hover {
-    transform: none;
-    box-shadow: var(--elev-1);
   }
   .sess .card-head {
     padding: var(--sp-2) var(--sp-3) 0;

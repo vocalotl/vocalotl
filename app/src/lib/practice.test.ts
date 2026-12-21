@@ -52,7 +52,7 @@ describe('range', () => {
 
 describe('summarize', () => {
   it('adds up the counted voice, the time in range and the flagged stretches', () => {
-    const s = summarize(frames([...rep(190, 50), 95, 95, ...rep(190, 30), ...rep(0, 10), 380, ...rep(250, 10)]), {
+    const s = summarize(frames([...rep(190, 50), 95, 95, ...rep(190, 30), ...rep(0, 10), ...rep(250, 10), 500, ...rep(250, 5)]), {
       aim: 'keep',
       lo: 180,
       hi: 200,
@@ -126,5 +126,25 @@ describe('comparison voices', () => {
   });
   it('gives nothing when no voice has a clip', () => {
     expect(pickVoice({ ...ref(), clip: [] }, 190, 'nearest')).toBeNull();
+  });
+});
+
+import { keepRange, PITCH_MAX as KEEP_MAX, PITCH_MIN as KEEP_MIN } from './practice';
+describe('keepRange (UI audit 2026-12-21: Keep never collapses to 78 to 80 Hz)', () => {
+  it('is about a semitone either side of the centre', () => {
+    expect(keepRange(200)).toEqual([188, 212]);
+  });
+  it('is a wide default around 180 Hz with no centre', () => {
+    const [lo, hi] = keepRange(null);
+    expect(lo).toBeLessThan(180);
+    expect(hi).toBeGreaterThan(180);
+  });
+  it('stays on the slider and at least 12 Hz wide at the ends', () => {
+    for (const c of [1, 60, 80, 82, 399, 400, 900]) {
+      const [lo, hi] = keepRange(c);
+      expect(lo).toBeGreaterThanOrEqual(KEEP_MIN);
+      expect(hi).toBeLessThanOrEqual(KEEP_MAX);
+      expect(hi - lo).toBeGreaterThanOrEqual(12);
+    }
   });
 });
