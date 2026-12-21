@@ -270,10 +270,10 @@ export const FATAL_ORDER: FatalReason[] = ['quiet', 'noise', 'text', 'short', 's
 export type PipelineError = 'too-short' | 'no-alignment' | 'no-vowels';
 
 export const RECORDING_RULE = {
-  /** Voice over noise (aligner silence, `passage.snrDb`) below this: not saved. 11 dB, not 15: at 15 dB 6.0% of honest readings
-   *  were turned away (Common Voice 9.1%, VCTK mic2 10.9%); 11 dB is the registered change, the largest whole dB at which at most 2%
-   *  overall and 5% per device class are (1.3%, largest 4.1%; docs/research/rejection-rate-results.md). Pitch and weight hold in the
-   *  10-15 dB bin (docs/research/recording-problems-results.md). */
+  /** Voice over noise (aligner silence, `passage.snrDb`) below this: not saved. It was 15 dB; that turned away 6.0% of honest
+   *  readings (Common Voice 9.1%, VCTK mic2 10.9%). 11 dB is the registered change: the largest whole dB at which at most 2%
+   *  overall and 5% per device class are turned away (1.3%, largest 4.1%; docs/research/rejection-rate-results.md). Pitch and
+   *  weight hold in the 10-15 dB bin (docs/research/recording-problems-results.md). */
   fatalSnrDb: 11,
   /** Below this (and from `fatalSnrDb` up): breathiness and resonance are not compared. */
   measureSnrDb: 20,

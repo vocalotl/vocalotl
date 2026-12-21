@@ -22,7 +22,9 @@ jobs:
       cv: ${{ steps.m.outputs.cv }}
     steps:
       - id: m
-        run: python3 -I -c "import json; print('cv=' + json.dumps([s for s in '${{ inputs.cv_datasets }}'.split(',') if s]))" >> "$GITHUB_OUTPUT"
+        env:
+          CV_DATASETS: ${{ inputs.cv_datasets }}
+        run: python3 -I -c "import json, os; print('cv=' + json.dumps([s for s in os.environ['CV_DATASETS'].split(',') if s]))" >> "$GITHUB_OUTPUT"
 
   public:
     runs-on: ubuntu-latest
@@ -82,8 +84,10 @@ jobs:
           esac
           cat work/build.json
       - name: The app's take pipeline
+        env:
+          PART: ${{ matrix.part }}
         run: |
-          node bench/rejection/assess.mjs work/manifest.jsonl "results_${{ matrix.part }}.jsonl"
+          node bench/rejection/assess.mjs work/manifest.jsonl "results_${PART}.jsonl"
           rm -rf work vw
       - uses: actions/upload-artifact@v4
         with:
@@ -129,10 +133,11 @@ jobs:
         timeout-minutes: 120
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          DATASET: ${{ matrix.dataset }}
         run: |
           set -euo pipefail
           gh release download cv-sessions -R $DATA_REPO -p sessions_speakers_dev.txt -O speaker_list.txt --clobber
-          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "${{ matrix.dataset }}" \
+          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "$DATASET" \
             --sessions --speaker-list speaker_list.txt > adapter.log 2>&1 || { echo "adapter failed"; grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true; exit 1; }
           grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true
           rm -f speaker_list.txt adapter.log
@@ -141,12 +146,13 @@ jobs:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
           CMUDICT: ${{ github.workspace }}/cmudict.dict
           RUN_ID: ${{ github.run_id }}
+          DATASET: ${{ matrix.dataset }}
         run: |
           set -euo pipefail
           if [ ! -s cvw/manifest.tsv ]; then echo "no listed speaker in this dataset"; rm -rf cvw; exit 0; fi
           python3 -I bench/rejection/takes.py cv cvw work > takes.log 2>&1 || { echo "takes.py failed"; exit 1; }
           tail -n 1 takes.log; rm -f takes.log
-          TAG=$(printf '%s' "${{ matrix.dataset }}" | sed 's/common-voice-scripted-speech-26-0-//')
+          TAG=$(printf '%s' "$DATASET" | sed 's/common-voice-scripted-speech-26-0-//')
           OUT="rejection_cv_${TAG}.r${RUN_ID}.jsonl"
           node bench/rejection/assess.mjs work/manifest.jsonl "$OUT" > assess.log 2>&1 || { echo "assess.mjs failed"; exit 1; }
           tail -n 1 assess.log; rm -f assess.log

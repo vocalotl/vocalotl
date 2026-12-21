@@ -73,3 +73,13 @@ def test_writes_pooled_tables_without_ids():
     assert res["classes"]["vctk_mic1"]["first_reason"]["short"] == 1
     assert res["cross"] == {"n": 1, "not_saved": 1, "reasons": {"text": 1}}
     assert "Wrong-text guard" in md and "**Pass**" in md
+
+
+def test_pooled_speakers_count_distinct_people():
+    assert score.person(take("vctk_mic1", "p1")) == score.person(take("vctk_mic2", "p1"))
+    assert score.person(take("libri_dev-clean", "7")) != score.person(take("libri_dev-other", "8"))
+    c = {k: [] for k in score.CLASSES}
+    c["vctk_mic1"] = [take("vctk_mic1", "p1"), take("vctk_mic1", "p2")]
+    c["vctk_mic2"] = [take("vctk_mic2", "p1")]
+    c["cv"] = [take("cv", "p1")]  # another corpus: a different person with the same id string
+    assert len({score.person(r) for k in score.CLASSES for r in c[k]}) == 3

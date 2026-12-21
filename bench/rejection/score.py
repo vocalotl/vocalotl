@@ -12,6 +12,13 @@ LABEL = {
     "libri_dev-other": "LibriSpeech dev-other (home)",
     "cv": "Common Voice (browser, own devices)",
 }
+
+
+def person(r):
+    """One person once: VCTK mic1 and mic2 takes of a speaker are the same person (the corpus family, not the microphone, keys them)."""
+    return (r["group"].split("_")[0], r["speaker"])
+
+
 REASONS = ["quiet", "noise", "text", "short", "speech", "error"]
 MEASURES = ["scale", "breath", "weight"]
 MEASURE_LABEL = {"scale": "resonance", "breath": "breathiness", "weight": "weight"}
@@ -123,7 +130,7 @@ def main():
     allrows = [r for c in CLASSES for r in classes[c]]
     if allrows:
         lo, hi = boot(allrows, rate, rng)
-        md.append(f"| All takes pooled | {len(allrows)} | {len({(r['group'], r['speaker']) for r in allrows})} | {pct(rate(allrows))} | {pct(lo)}-{pct(hi)} |" + " |" * len(REASONS))
+        md.append(f"| All takes pooled | {len(allrows)} | {len({person(r) for r in allrows})} | {pct(rate(allrows))} | {pct(lo)}-{pct(hi)} |" + " |" * len(REASONS))
         res["pooled"] = {"n": len(allrows), "not_saved": rate(allrows), "ci95": [lo, hi]}
 
     d = decide(classes)
