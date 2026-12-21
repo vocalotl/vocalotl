@@ -119,7 +119,9 @@ for (const [k, take] of lines.entries()) {
     } catch (e) {
       r = { error: e instanceof Error ? e.message : String(e) };
     }
-    out.push({ id: take.id, group: take.group, speaker: take.speaker, text: take.passage, cross: c, fatal: r.fatal ?? null, error: r.error });
+    // every fatal reason, as for the take's own text: a wrong-text run that stops at "noise" first may still be stopped by the gate
+    if (r.fatal) Object.assign(r, fatalStats(take, c, r.fatal));
+    out.push({ id: take.id, group: take.group, speaker: take.speaker, text: take.passage, cross: c, fatal: r.fatal ?? null, error: r.error, fatals: r.fatals, snrDb: r.snrDb, words: r.words });
   }
   if (!take.passage) delete eng.graphs[pid];
   if ((k + 1) % 20 === 0) console.log(`${k + 1} of ${lines.length} takes, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
