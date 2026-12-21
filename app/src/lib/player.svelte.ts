@@ -41,6 +41,7 @@ export class ClipPlayer {
   #retried = false;
   readonly #base: string;
   readonly #make: () => HTMLAudioElement;
+  #waiting: { id: string; done: () => void }[] = [];
 
   constructor(base: string, make: () => HTMLAudioElement = () => new Audio()) {
     this.#base = base;
@@ -64,7 +65,7 @@ export class ClipPlayer {
         this.#retried = true;
         this.#fmt = AAC;
         this.#start(this.current);
-      } else this.state = 'error';
+      } else this.#fail();
     });
     this.#fmt = chooseFormat(a);
     this.#audio = a;
@@ -74,6 +75,16 @@ export class ClipPlayer {
   #end() {
     this.current = '';
     this.state = 'idle';
+    this.#settle();
+  }
+
+  #fail() {
+    this.state = 'error';
+    this.#settle();
+  }
+
+  #settle() {
+    this.#waiting = this.#waiting.filter((w) => this.active(w.id) || (w.done(), false));
   }
 
   #start(id: string) {
@@ -85,7 +96,7 @@ export class ClipPlayer {
         (e as { name?: string })?.name !== 'AbortError' &&
         this.current === id
       )
-        this.state = 'error';
+        this.#fail();
     });
   }
 
@@ -94,6 +105,7 @@ export class ClipPlayer {
     this.#element().pause();
     this.#retried = false;
     this.current = id;
+    this.#settle();
     this.#start(id);
   }
 
@@ -118,6 +130,12 @@ export class ClipPlayer {
   progress(): number {
     const { t, d } = this.position();
     return Number.isFinite(d) && d > 0 ? Math.min(1, t / d) : 0;
+  }
+
+  /** Resolves once the clip is no longer loading or playing: it ended, failed, was stopped or another clip started. */
+  settled(id: string): Promise<void> {
+    if (!this.active(id)) return Promise.resolve();
+    return new Promise((done) => this.#waiting.push({ id, done }));
   }
 
   /** True while this clip is loading or playing. */

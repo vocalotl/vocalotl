@@ -5,7 +5,7 @@ import { goalOf, seed, setGoal } from './support/seed';
 // M4b Goals: every screen and state at 390 and 1440 px, light and dark; axe, no sideways scrolling, the goal kept on the device
 // and in the export, Live reading it, and the five layout items of the round 1 self-critique. Synthetic data only.
 // 390 px screenshots go to SHOTS (set GOAL_SHOTS to change the folder).
-const SHOTS = process.env.GOAL_SHOTS ?? '/tmp/claude-0/s/887215258692/scratchpad/goals';
+const SHOTS = process.env.GOAL_SHOTS ?? 'test-results/goals';
 const HIGHER = goalOf('higher', { f0: { o: 'raise' }, p90: { o: 'raise' }, sc: { o: 'raise' } });
 const MIX = (favs: string[] = []) =>
   goalOf('mix', { f0: { o: 'target', lo: 185, hi: 215 }, var: { o: 'keep' }, sc: { o: 'target', lo: 1.1, hi: 1.2 } }, favs);
@@ -159,6 +159,17 @@ test('a goal is kept over a reload, written to the export, and removed with the 
   await page.getByTestId('goal-remove').click();
   await page.getByTestId('goal-remove-dialog').getByRole('button', { name: /Remove/ }).click();
   expect(await page.evaluate(() => localStorage.getItem('vocalotl-goal'))).toBeNull();
+});
+
+test('"Play A to D" stops when a clip cannot be played', async ({ page }) => {
+  await page.route('**/clips/**', (r) => r.abort());
+  await seed(page);
+  await setGoal(page, MIX(['x']));
+  await page.goto('./#/goal/compare');
+  const all = page.getByTestId('play-all-a');
+  await expect(all).toHaveText('Play A to D');
+  await all.click();
+  await expect(all).toHaveText('Play A to D', { timeout: 5_000 });
 });
 
 test('Explore saves at once and goes Home; no target is drawn', async ({ page }) => {
