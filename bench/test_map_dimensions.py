@@ -102,6 +102,7 @@ def test_stable_voices_pass_noisy_fail_and_embeddings_favour_model_space():
     out = MD.run(args(d))
     text = Path(d / "explore.md").read_text()
     assert out["t1_spaces"]["a"]["F"]["verdict"] == "pass" and out["t1_spaces"]["c"]["M"]["verdict"] == "pass"
+    assert out["t1_spaces"]["a3"]["M"]["verdict"] == "pass" and len(MD.coords(MODEL, np.zeros(7), "a3")) == 5
     lo = out["t4"]["librispeech"]["a_minus_c"][1][0]
     assert lo > 0, out["t4"]["librispeech"]
     assert out["t3"]["n"] > 0 and 0.85 < out["t3"]["coverage_speak"] <= 1

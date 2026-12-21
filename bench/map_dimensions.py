@@ -29,6 +29,7 @@ EXPLORE_FRAC = 0.20
 K = 10
 CUES = ["f0_med", "f0_p90", "f0_sd", "ln_s", "f2n", "ln_speak", "vdisp"]
 F0_IDX, LNS_IDX, SPEAK_IDX = (0, 1, 2), 3, 5
+STABLE_IDX = [0, 1, 3, 4, 5]  # (a3): the model space without F0 variability and dispersion (Amendment 1)
 CV_FOLDS = {"0", "1", "2", "3"}
 S_CUES = ("s_peak_hz_median", "s_cog_hz_median", "s_peak_edge_frac")  # blanked together for band-limited speakers (bench/m3/features.py)
 REF_CORPORA = ("librispeech", "vctk")
@@ -82,6 +83,7 @@ class Model:
         v2 = v2 - (v2 @ self.dhat) * self.dhat
         self.v2 = v2 / np.linalg.norm(v2)
         self.Wc = sym_power(self.sw[np.ix_([0, LNS_IDX], [0, LNS_IDX])], -0.5)
+        self.W3 = sym_power(self.sw[np.ix_(STABLE_IDX, STABLE_IDX)], -0.5)
 
     def z(self, raw):
         return (np.asarray(raw, float) - self.center) / self.scale
@@ -167,6 +169,8 @@ class Pos:
 def coords(model, z, space, y="y1", v1=None):
     if space == "c":
         return model.Wc @ z[[0, LNS_IDX]]
+    if space == "a3":
+        return model.W3 @ z[STABLE_IDX]
     u = model.W @ z
     if space in ("a", "a2"):
         return u
@@ -491,7 +495,7 @@ def run(args):
     L.append("")
     table(L, ["coordinate", "F", "M", "both sexes"], rows_md)
 
-    spaces = [("a", "(a) model space 7-D", "y1"), ("a2", "(a2) model space, shrunk 7-D", "y1"), ("b", f"(b) drawing x, {ychoice}", ychoice),
+    spaces = [("a", "(a) model space 7-D", "y1"), ("a2", "(a2) model space, shrunk 7-D", "y1"), ("a3", "(a3) model space without F0 variability and dispersion, 5-D", "y1"), ("b", f"(b) drawing x, {ychoice}", ychoice),
               ("c", "(c) pitch x resonance", "y1")]
     t1s = {}
     md = []
@@ -696,7 +700,7 @@ def run(args):
         Sc = np.where(np.isnan(S), -np.inf, S)
         ceil = np.sort(Sc, axis=1)[:, -K:].mean(1)
         sims, nns = {}, {}
-        sets = {"a": [coords(model, p.z, "a") for _, p in P], "b": [coords(model, p.z, "b", ychoice, v1) for _, p in P],
+        sets = {"a": [coords(model, p.z, "a") for _, p in P], "a3": [coords(model, p.z, "a3") for _, p in P], "b": [coords(model, p.z, "b", ychoice, v1) for _, p in P],
                 "c": [coords(model, p.z, "c") for _, p in P]}
         for name in SECONDARY:
             vals = np.array([p.extra[name] for _, p in P])
@@ -719,6 +723,9 @@ def run(args):
         md.append([corp, n, f"{f(rand.mean(), 3)} / {f(ceil.mean(), 3)}", f"{f(sims['a'].mean(), 3)} ({f(gap(sims['a']))})",
                    f"{f(sims['b'].mean(), 3)} ({f(gap(sims['b']))})", f"{f(sims['c'].mean(), 3)} ({f(gap(sims['c']))})",
                    f"{f(dac.mean(), 4)} {ci(cac, 4)}", f"{f(dbc.mean(), 4)} {ci(cbc, 4)}"])
+        d3 = sims["a3"] - sims["c"]
+        out["t4"][corp]["a3_minus_c"] = (float(d3.mean()), boot(lambda it: float(np.mean(it)), list(d3), rng))
+        out["t4"][corp]["gap_a3"] = gap(sims["a3"])
         for sp in [s for s in sims if s.startswith("a+")]:
             d = sims[sp] - sims["a"]
             c = boot(lambda it: float(np.mean(it)), list(d), rng)
@@ -750,6 +757,8 @@ def run(args):
             out["t4"][corp]["deciles"] = dec
     table(L, ["pool", "n", "random / ceiling", "(a) sim (gap share)", "(b) sim (gap share)", "(c) sim (gap share)", "(a) - (c) [95%]", "(b) - (c) [95%]"], md)
     for corp, v in out["t4"].items():
+        if "a3_minus_c" in v:
+            L.append(f"- {corp}: (a3) sim {f(v['sim_a3'], 3)} (gap share {f(v['gap_a3'])}); (a3) - (c) {f(v['a3_minus_c'][0], 4)} {ci(v['a3_minus_c'][1], 4)}")
         adds = [f"{k[:-8]} {f(x[0], 4)} {ci(x[1], 4)}" for k, x in v.items() if k.startswith("a+") and k.endswith("_minus_a")]
         if adds:
             L.append(f"- {corp}, secondary measure added to (a), minus (a): " + "; ".join(adds))
