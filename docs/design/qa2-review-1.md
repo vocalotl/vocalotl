@@ -13,7 +13,7 @@ Picked Storm, read Rainbow. On the mic path, run the same passage detection as f
 
 Source: `mockups/qa2-mic.html` (`?s=match`, `?s=nomatch`).
 
-- Match: the two marks with ≠, "Sounds like Rainbow", **Save as Rainbow** (primary), **Retake**. Nothing is saved or shown in Progress until a tap.
+- Match: the two marks with ≠ and one-word captions (Picked, Heard), "Sounds like Rainbow", **Save as Rainbow** (primary), **Retake**. Nothing is saved or shown in Progress until a tap.
 - No match: "Didn't match the text", a "Not saved" tag, **Retake**. No numbers, nothing enters Progress.
 - A good reading of the picked text shows neither screen.
 
@@ -45,7 +45,7 @@ Source: `mockups/qa2-skip.html` (`?s=focus`).
 A button-sized link, first in the tab order, off-screen until focused; then it sits top left over the bar with the focus ring. It moves focus to the main content. Mouse and touch users never see it.
 
 **Question:** Add it?
-**Recommendation:** Yes. It saves 7 tab stops on every page, at no cost to anyone else.
+**Recommendation:** Yes. It saves 7 tab stops on desktop (2 on a phone) on every page, at no cost to anyone else.
 
 ## A1. Progress calendar cells
 
@@ -61,4 +61,21 @@ Source: `mockups/qa2-calendar.html` (`?v=24|14`).
 
 ## Checks
 
-Mockups use only existing tokens, components and Lucide icons; no illustrations. Words: O1 four phrases, O5 and A1 none new, O3 three words. `charts.js` `calendar()` got an optional cell size (default 14, other pages unchanged).
+Mockups use only existing tokens, components and Lucide icons; no illustrations. Words: O1 four phrases plus the captions Picked and Heard, O5 and A1 none new, O3 three words. `charts.js` `calendar()` got an optional cell size (default 14, other pages unchanged).
+
+## Review (independent, before the owner)
+
+Checked: the four mockups against `guidelines.md` (words and visuals) and the shipped components (`Progress.svelte` text filter and calendar, `CalendarStrip.svelte`, `App.svelte` landmarks and tab order); axe-core 4.14.1 (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice) on 9 states (mic match and no match, text control grid, scroll and menu, skip hidden and focused, calendar 14 and 24 px) x light and dark x 390 and 1440 px = 36 runs. Before: 32 clean, 4 with one violation (`aria-allowed-attr`, 4 nodes: `aria-pressed` on the menu's `menuitemradio` rows, option C). After: 0 violations in all 36. Contrast: tokens documented at 5.4:1 or better for text; calendar cell vs empty cell about 3.2:1 light (non-text 3:1, SVG fills are not checked by axe, computed by hand). Targets: text options and menu rows 44 px; Save and Retake large buttons; calendar 14 px is the A1 case above. Focus order: skip link first, then logo, then the page. O1: the mismatch is stated in words ("Sounds like Rainbow", "Didn't match the text", "Not saved") as well as by the ≠ and x icons, so not by icon or colour alone.
+
+Changed:
+- O1 match: the two marks had no text (screen readers heard only the new text, sighted users had to know the cloud and rainbow marks). Added captions "Picked" and "Heard" and a hidden "Picked Storm, heard Rainbow." The visible line is now the page `h1` (it was a paragraph under a hidden `h1` with other wording, so it was read twice). Result area is `aria-live="polite"`.
+- O5: the mockup showed "Bakery 0", but the shipped filter lists only texts with at least one session. Counts now 7, 2, 1, 1 (all four present). Menu option C: removed `aria-pressed` from `menuitemradio` (the axe violation), selection styled from `aria-checked`.
+- A1: heading now "Recording dates" as shipped; the note badge was a sentence that ran out of the card at 390 px and repeated the Sessions list caveat; now "14 px · 12 weeks" / "24 px · 8 weeks".
+- O3 text: 7 tab stops is the desktop side nav; on a phone only the logo and Settings precede the content (the tab bar follows `main`).
+- PNGs re-rendered (`render.cjs --only qa2`) and quantised to 256 colours; the skip PNGs are unchanged.
+
+Not changed, for the owner or the build:
+- O5 A differs from the shipped control: the shipped filter is one grey segmented track that already wraps at four texts; A is separate chips in a grid. Both are one look, one tap; A is a restyle.
+- A1 recommendation rests on the Sessions list being an equivalent; the shipped list is `History` on the same page, and the calendar day buttons keep their "Open session, date" names.
+- Build notes: move focus to the result heading when it appears; the skip link target `main` needs `tabindex="-1"` as in the mockup.
+- Not run: real screen readers, keyboard run of the built app (nothing built).
