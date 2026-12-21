@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { untilFixtureEnds } from './support/fixture';
 
 // The sound check starts at once, takes about 5 s and can be skipped (owner, 2026-12-18). The fake microphone plays the
 // fixture file.
@@ -17,12 +18,10 @@ async function axe(page: Page, where: string) {
   expect(overflow, `${where} overflow`).toBeLessThanOrEqual(0);
 }
 
-// The fake device plays the fixture from the moment the microphone opens (t0); reading ends with it.
-const fixtureSeconds = 44;
 /** Read the passage until the fixture ends and stop; the result page opens. */
 async function readAndStop(page: Page, t0: number) {
   await page.getByTestId('start-reading').click();
-  await page.waitForTimeout(Math.max(0, t0 + (fixtureSeconds - 0.7) * 1000 - Date.now()));
+  await untilFixtureEnds(page, t0);
   await page.getByTestId('stop-reading').click();
   await expect(page.getByTestId('session-title')).toHaveText('Your result today', { timeout: 90_000 });
 }

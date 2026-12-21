@@ -1,14 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { variants } from './support/synth';
+import { fixture, untilFixtureEnds } from './support/fixture';
 
 // Bad recordings (docs/design/bad-recordings.md, owner answers in bad-recordings-review-1.md, 2026-12-21): a take that fails a hard
 // check is "Not saved" and nothing is stored; a saved take with a softer problem leaves one measure out ("Not compared · reason"),
 // and the Progress point is hollow. Every recording here is a synthetic variant of the committed fixture (e2e/support/synth.ts).
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
-const fixtureSeconds = (readFileSync(fixture).length - 44) / 32000;
 const DAY = 86400000;
 const V = variants();
 const file = (name: string, buffer: Buffer) => ({ name, mimeType: 'audio/wav', buffer });
@@ -96,7 +94,7 @@ test.describe('a take that fails a hard check is not saved', () => {
     await page.getByTestId('pick-storm').click(); // the fake microphone reads the Rainbow Passage
     const t0 = Date.now();
     await page.getByTestId('start-reading').click();
-    await page.waitForTimeout(Math.max(0, t0 + (fixtureSeconds - 5.7) * 1000 - Date.now()));
+    await untilFixtureEnds(page, t0, 5.7);
     await page.getByTestId('stop-reading').click();
     await expect(page.getByTestId('not-saved')).toBeVisible({ timeout: 90_000 });
     await expect(page.getByTestId('not-saved-reason')).toHaveText('Didn’t match the text');

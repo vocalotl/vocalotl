@@ -1,8 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { resolve } from 'node:path';
+import { fixture } from './support/fixture';
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
 
 // Home (both states), the result screen with the checks chip open, and the microphone screens, at both sizes and in
 // both themes: no WCAG A/AA violations, and no horizontal overflow.

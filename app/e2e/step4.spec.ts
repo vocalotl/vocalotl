@@ -1,9 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fixture } from './support/fixture';
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
 const DAY = 86_400_000;
 
 interface Seed {
