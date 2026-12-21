@@ -250,7 +250,10 @@
       padding: 0 0 var(--sp-3);
       font-size: var(--fs-sm);
     }
-    .lbl,
+    /* The rail's Record is the round icon button (design system, section 6); its name is its aria-label. */
+    .lbl {
+      display: none;
+    }
     .btn-record {
       width: 56px;
       height: 56px;

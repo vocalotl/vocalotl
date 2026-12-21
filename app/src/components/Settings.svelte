@@ -1072,6 +1072,14 @@
     .ctl {
       justify-content: flex-start;
     }
+    /* A switch stays at the end of its row, centred on the label, as in the mockup (perception-settings-390). */
+    .srow:has(> :global(.swrow)) {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+    .srow:has(> :global(.swrow)) .t {
+      min-width: 0;
+    }
     .credits {
       grid-template-columns: 1fr;
       row-gap: 0;

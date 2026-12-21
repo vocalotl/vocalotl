@@ -1,0 +1,46 @@
+tracked 1772.wav
+tracked 1809.wav
+tracked 1813.wav
+tracked 2997.wav
+tracked 310.wav
+tracked 3381.wav
+tracked 4420.wav
+tracked 6963.wav
+tracked 7096.wav
+tracked 7107.wav
+tracked 7609.wav
+tracked 8168.wav
+SHIPPED (no gate, no smoother) | jitter 5.4 c (ref 5.4, on screen 4.8) | lag 10/-3 ms, leap 50 | added 0 | false voiced 6.6 % (steady 6.5, onset 6.6) | missed 6.6/10.7/15.2/22.1 % | on-screen glitch 15.62/25.63 /min | offref 0.0 | rms 20 c | flagged 167.9/min | redraws 0.0/min
+CURRENT (earlier classifier; report only) | jitter 5.4 c (ref 5.4, on screen 4.8) | lag 10/-3 ms, leap 20 | added 0 | false voiced 6.3 % (steady 6.2, onset 6.3) | missed 8.0/12.1/16.4/23.4 % | on-screen glitch 195.74/199.78 /min | offref 0.1 | rms 22 c | flagged 245.2/min | redraws 189.6/min
+app default = shipped: true
+
+stage A: gate, floor and start of a run
+10 dB/80 ms, floor 3 s, plain | jitter 3.5 c (ref 5.4, on screen 3.5) | lag 40/19 ms, leap 50 | added 30 | false voiced 1.9 % (steady 1.5, onset 2.3) | missed 20.8/23.4/26.8/36.3 % | on-screen glitch 2.02/3.25 /min | offref 0.3 | rms 105 c | flagged 59.7/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points; missed voiced, clean, <= shipped + 3 points
+10 dB/80 ms, floor 3 s, seeded | jitter 3.5 c (ref 5.4, on screen 3.5) | lag 40/19 ms, leap 50 | added 30 | false voiced 1.9 % (steady 1.5, onset 2.3) | missed 20.8/23.4/26.8/36.3 % | on-screen glitch 1.84/2.90 /min | offref 0.4 | rms 106 c | flagged 59.4/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points; missed voiced, clean, <= shipped + 3 points
+10 dB/80 ms, floor 1 s (runs >= 50 ms), plain | jitter 3.5 c (ref 5.4, on screen 3.5) | lag 40/19 ms, leap 50 | added 30 | false voiced 0.9 % (steady 1.1, onset 0.7) | missed 28.0/29.4/32.8/44.2 % | on-screen glitch 1.32/1.67 /min | offref 0.3 | rms 99 c | flagged 29.9/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points; missed voiced, clean, <= shipped + 3 points
+10 dB/80 ms, floor 1 s (runs >= 50 ms), seeded | jitter 3.5 c (ref 5.4, on screen 3.5) | lag 40/19 ms, leap 50 | added 30 | false voiced 0.9 % (steady 1.1, onset 0.7) | missed 28.0/29.4/32.8/44.2 % | on-screen glitch 1.14/1.40 /min | offref 0.4 | rms 100 c | flagged 29.4/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points; missed voiced, clean, <= shipped + 3 points
+6 dB/60 ms, floor 3 s, plain | jitter 3.5 c (ref 5.4, on screen 3.5) | lag 40/19 ms, leap 50 | added 30 | false voiced 3.1 % (steady 3.0, onset 3.2) | missed 19.7/22.0/24.2/28.4 % | on-screen glitch 2.72/5.71 /min | offref 0.3 | rms 105 c | flagged 73.4/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points; missed voiced, clean, <= shipped + 3 points
+6 dB/60 ms, floor 3 s, seeded | jitter 3.5 c (ref 5.4, on screen 3.5) | lag 40/19 ms, leap 50 | added 30 | false voiced 3.1 % (steady 3.0, onset 3.2) | missed 19.7/22.0/24.1/28.4 % | on-screen glitch 2.46/5.18 /min | offref 0.3 | rms 105 c | flagged 73.1/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points; missed voiced, clean, <= shipped + 3 points
+6 dB/60 ms, floor 1 s (runs >= 50 ms), plain | jitter 3.5 c (ref 5.4, on screen 3.5) | lag 40/19 ms, leap 50 | added 30 | false voiced 2.5 % (steady 2.5, onset 2.4) | missed 25.4/26.4/28.3/34.2 % | on-screen glitch 2.02/3.51 /min | offref 0.3 | rms 101 c | flagged 42.0/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points; missed voiced, clean, <= shipped + 3 points
+6 dB/60 ms, floor 1 s (runs >= 50 ms), seeded | jitter 3.5 c (ref 5.4, on screen 3.5) | lag 40/19 ms, leap 50 | added 30 | false voiced 2.5 % (steady 2.5, onset 2.4) | missed 25.4/26.4/28.3/34.2 % | on-screen glitch 1.84/3.34 /min | offref 0.3 | rms 101 c | flagged 41.4/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points; missed voiced, clean, <= shipped + 3 points
+
+stage B: octave variants of SHIPPED (no gate, no smoother)
+SHIPPED (no gate, no smoother); octave reference reset with the smoother, 3 frames make a leap | jitter 5.4 c (ref 5.4, on screen 4.8) | lag 10/-3 ms, leap 50 | added 0 | false voiced 6.6 % (steady 6.5, onset 6.6) | missed 6.6/10.7/15.2/22.1 % | on-screen glitch 15.62/25.63 /min | offref 0.0 | rms 20 c | flagged 167.9/min | redraws 0.0/min
+   fails: on-screen glitches, clean speech, below shipped
+SHIPPED (no gate, no smoother); octave reference reset with the smoother, 8 frames make a leap | jitter 5.4 c (ref 5.4, on screen 4.8) | lag 10/-3 ms, leap 100 | added 0 | false voiced 6.6 % (steady 6.5, onset 6.6) | missed 6.9/10.9/15.4/22.3 % | on-screen glitch 15.10/25.10 /min | offref 0.0 | rms 21 c | flagged 178.7/min | redraws 0.0/min
+   fails: none
+SHIPPED (no gate, no smoother); octave reference kept across gaps up to 400 ms, 3 frames make a leap | jitter 5.4 c (ref 5.4, on screen 4.8) | lag 10/-3 ms, leap 50 | added 0 | false voiced 6.6 % (steady 6.5, onset 6.6) | missed 6.8/11.0/15.4/22.5 % | on-screen glitch 13.96/24.31 /min | offref 0.0 | rms 20 c | flagged 180.3/min | redraws 0.0/min
+   fails: none
+SHIPPED (no gate, no smoother); octave reference kept across gaps up to 400 ms, 8 frames make a leap | jitter 5.4 c (ref 5.4, on screen 4.8) | lag 10/-3 ms, leap 100 | added 0 | false voiced 6.5 % (steady 6.5, onset 6.6) | missed 7.3/11.6/16.0/22.9 % | on-screen glitch 12.64/22.30 /min | offref 0.0 | rms 22 c | flagged 198.8/min | redraws 0.0/min
+   fails: none
+
+stage A chosen: none passes 
+chosen for confirm: SHIPPED (no gate, no smoother); octave reference kept across gaps up to 400 ms, 8 frames make a leap

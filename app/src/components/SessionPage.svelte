@@ -475,14 +475,17 @@
             >
           {/if}
         {:else if !media.compact && !transient}
-          <Button
-            variant="secondary"
-            icon={ArrowLeft}
-            href="#/progress"
-            data-testid="back-progress"
-            >Back to Progress</Button
-          >
-          {@render more()}
+          <!-- Back and the menu wrap together: the menu never sits alone on a line (768 px). -->
+          <div class="endacts">
+            <Button
+              variant="secondary"
+              icon={ArrowLeft}
+              href="#/progress"
+              data-testid="back-progress"
+              >Back to Progress</Button
+            >
+            {@render more()}
+          </div>
         {/if}
       </div>
     </div>
@@ -935,6 +938,11 @@
     gap: var(--sp-2);
     flex-wrap: wrap;
   }
+  .endacts {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+  }
   .toprow {
     display: flex;
     align-items: center;
@@ -1041,6 +1049,10 @@
     align-items: baseline;
     gap: var(--sp-2);
     flex-wrap: wrap;
+  }
+  /* "Not compared · reason" is one line on wider screens (session-claim-nocomp-1440): it takes both value columns. */
+  .cmp .m.nc {
+    grid-column: span 2;
   }
   .cmp .m :global(.ic) {
     color: var(--text-muted);
@@ -1395,7 +1407,11 @@
     }
     .cmp .m .muted {
       flex-basis: 100%;
-      padding-left: 24px;
+      /* under the words, past the 28 px mark and its gap (session-claim-nocomp-390) */
+      padding-left: calc(28px + var(--sp-2));
+    }
+    .cmp .m.nc {
+      grid-column: auto;
     }
     .wide-only {
       display: none;

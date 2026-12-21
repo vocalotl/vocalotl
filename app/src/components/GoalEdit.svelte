@@ -116,7 +116,7 @@ goalDraft.back = false;
     sheet = false;
   }
   const baseLabel = $derived(
-    sl.base ? `${day(sl.base.createdAt)}${sessions.length && sl.base.id === sessions[sessions.length - 1].id ? ' · first session' : ''}` : 'No session yet',
+    sl.base ? `${day(sl.base.createdAt)}${sessions.length && sl.base.id === sessions[sessions.length - 1].id ? ' · first\u00a0session' : ''}` : 'No session yet',
   );
   const LATER = ['Vocal weight', 'Brightness of “s”', 'Vowel spread'];
 </script>

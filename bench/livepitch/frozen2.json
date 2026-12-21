@@ -1,0 +1,32 @@
+{
+ "note": "Frozen on explore (bench/livepitch/eval2.ts explore, livepitch2 run 50913619094, commit d73c6a8; docs/research/prereg-live-pitch-smoothing-2.md with amendment 1), 2026-12-21, before any confirm audio was fetched. Stage A: no gate/smoother candidate passed (all missed too much voice). Stage B on the shipped pipeline chose the octave variant below. The confirm run refuses to score if any file in `code` or the crates/dsp tree differs.",
+ "stage": "B (octave variants of the shipped pipeline)",
+ "candidate": {
+  "label": "SHIPPED (no gate, no smoother); octave reference kept across gaps up to 400 ms, 8 frames make a leap",
+  "spec": {
+   "theta": 0,
+   "marginDb": null,
+   "minRun": 1,
+   "medianN": 1,
+   "oneEuro": null,
+   "octRefS": 0.4,
+   "holdOct": 8
+  },
+  "changes": 2,
+  "gated": false
+ },
+ "code": {
+  "bench/livepitch/eval2.ts": "07f4403049efa0171539e58c80accbd4d2d47537d383f008c86af2658ce3dd9e",
+  "bench/livepitch/fetch2.py": "260369895ab9a501ed1a37023d4be5c3b4272d10e939fb509b886ebe41b81713",
+  "bench/livepitch/synth.ts": "27b3bd2b659bda4ac7179237bb35b80ff2021431c00cf24f0518c4745d41c0a9",
+  "bench/livepitch/ts-resolve.mjs": "8fc12c5a3017b85edd6a2026fd8b4a02154be10f262434dd2d5423db890629f2",
+  "bench/livepitch/current_livepitch.ts": "7bc758603fbb8117078759cb855733dac93a26054e281576d367ec4fd25552c9",
+  "bench/livepitch/speakers2.json": "b4e89e6009ba4e30b79a8336c144f4697c9f4fb292030fc455dbf1182967c5af",
+  "app/src/lib/livepitch.ts": "e5d31c6af13c7cc55fd26c0bac556518f350e42c7e5d8fc55515ee25a4a4b4d2",
+  "app/src/lib/livetrace.ts": "bab50a13ca15bb25b49976b34650e0c62e27ab3cb4df916218af42cc2bc5a5da",
+  "app/src/lib/dsp.ts": "f1a61153584b3e8aa5389157776cb159ce4951112762de916adac675d2df165a"
+ },
+ "dspTree": "b6baa7d30869149da1b2bdc484b04f9ab3e3f174",
+ "exploreRun": 50913619094,
+ "exploreCommit": "d73c6a839ee000255cf42ae58a3ae465bfce65db"
+}

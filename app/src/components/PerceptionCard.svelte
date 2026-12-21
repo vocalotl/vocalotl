@@ -429,11 +429,15 @@
   }
   .miss {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--sp-2);
     margin: 0;
     font-size: var(--fs-sm);
     color: var(--text-muted);
+  }
+  .miss :global(svg) {
+    flex: none;
+    margin-top: calc((1lh - 16px) / 2);
   }
   .foot {
     display: flex;

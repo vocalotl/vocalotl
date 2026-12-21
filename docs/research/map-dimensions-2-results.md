@@ -5,7 +5,7 @@ Registration: `docs/research/prereg-map-dimensions-2.md` (committed a07bd13 befo
 ## Answer
 
 - **No model space passes in both sexes at any k, because women cannot be scored at k = 2 or 3**: only 43 women have 3 usable sessions and 19 have 4 (60 needed). This was known from the counts before scoring and is the main limit of this round.
-- **Men: averaging helps, but more slowly than Spearman-Brown predicted.** The 4-cue model space without the /s/ peak, (a3−s), reaches R 0.74 [0.62, 0.84] from 3 sessions (passes in M) but only 0.67 [0.57, 0.77] from 2 (fails). The 6-cue space (a−s) is at 0.69 [0.59, 0.79] from 3 sessions: just short. Shrinkage did not help (0.55-0.59).
+- **Men: averaging helps, but more slowly than Spearman-Brown predicted.** The 4-cue model space without the /s/ peak, (a3−s), reaches R 0.74 [0.62, 0.84] from 3 sessions (passes in M) but only 0.67 [0.57, 0.77] from 2 (fails). The 6-cue space (a−s) is at 0.69 [0.59, 0.79] from 3 sessions: just short. ~~Shrinkage did not help (0.55-0.59).~~ Retracted: the shrunk-space numbers are an estimator artefact (Erratum 2026-12-21).
 - **Decision (registered rule 3): no change to the map.** (a3−s) passes in M at k = 3 with F untested, so the result is "passes in M; F untested". Pitch × resonance stays; the next step is data: at least 60 women with 4 usable 12-clip sessions (there are 19).
 - **The similarity advantage of the model space is partly channel, but not only.** With neighbours restricted to the same recording condition (subset, native rate, SNR tercile), the advantage over pitch × resonance in LibriSpeech drops by about 60-70% but stays above 0: (a−s) +0.0165 → +0.0051 [0.0028, 0.0075], (a3−s) +0.0130 → +0.0055 [0.0034, 0.0076]. Model-space neighbours are also slightly closer on SNR and hum level. VCTK (one studio, 84 speakers) still shows no difference. The registered "sounds like" criterion is met for both spaces, with that caveat on its size.
 - **The (x, y2) drawing cannot be the plot:** y2 fails the corpus-shift rule against VCTK (F 0.74 [0.36, 1.13]), and (x, y1) fails against both corpora (as in round 1).
@@ -19,6 +19,8 @@ Registration: `docs/research/prereg-map-dimensions-2.md` (committed a07bd13 befo
 | 50910379099 | counts | 31ead59 | valid (counts by number of sessions) |
 | 50911291771 | counts | c3f677f | valid; recorded the 92 embedding artifact ids and 150 embedding sha256 frozen in Amendment 1 |
 | 50913511932 | **confirm (scored once)** | 1f78bcb (script and registration as b1ff3b4) | valid |
+
+Confirm runs (scored once): 50913511932
 
 Counts runs compute no statistic (speaker counts and input hashes only). There was no real-data explore run. Inputs: the 19 dev session files of round 1 (sha256 checked by the script); `data/cues/{librispeech,vctk,commonvoice}.speakers.v3*.jsonl` (0a4e989a…, ee6fcd7a…, f1fb60b6…), `bench/m3/m3_model.json` a4d1d73d…, `bench/m3/frozen_params.json` 97977296…, `bench/map_dimensions_frozen.json` c0b9e203…; embeddings as frozen in `bench/map_dimensions_2_frozen.json` (checked). Confirm artifact `map-dimensions-2-confirm`: `map_dimensions_2_confirm.md` sha256 505dbbd5…, `.json` 6b27f3ef….
 
@@ -58,7 +60,7 @@ Same speakers at every k (4+ usable sessions; B = the last; A = the 1, 2, 3 sess
 | (c) | 0.70, 0.86 (0.82), 0.88 (0.87) | 0.81, 0.85 (0.90), 0.92 (0.93) |
 | x | 0.86, 0.89 (0.93), 0.92 (0.95) | 0.85, 0.84 (0.92), 0.89 (0.95) |
 
-In M the observed R_3 is 0.01-0.09 below Spearman-Brown (0.20-0.22 for the shrunk spaces, which did not gain at all); session errors of one speaker are not independent and equal (sessions earlier in time differ more from the last one). The F column has 19 speakers and is noise-dominated.
+In M the observed R_3 is 0.01-0.09 below Spearman-Brown for the unshrunk spaces (the shrunk-space rows, (a2) and (a2−s), are an estimator artefact: see the Erratum); session errors of one speaker are not independent and equal. Hypothesis, not tested: sessions earlier in time differ more from the last one. The F column has 19 speakers and is noise-dominated.
 
 ## T1b (secondary, descriptive) Two disjoint sets of k sessions each
 
@@ -171,13 +173,13 @@ Even placed from one session, a user's model-space neighbours are a little more 
 | Prediction | Outcome | Met |
 |---|---|---|
 | k = 1 within ±0.05 of round 1 per space | (c), x, (a) M, (a2) M, (x, y1) F within; (a) F 0.58 (round 1 0.52), (a2) F 0.69 (0.61), (a3) F 0.71 / M 0.55 (0.65 / 0.61), (x, y1) M 0.44 (0.56) outside | partly (different speakers: all, not confirm only; different sessions: last two, not largest) |
-| k = 2 M: (a) 0.60-0.72, (a2) 0.62-0.76, (a3) 0.68-0.80, (a−s) 0.57-0.71, (a2−s) 0.60-0.75, (a3−s) 0.67-0.80, (x, y1) 0.60-0.78, (x, y2) 0.68-0.84, (c) 0.80-0.91, x 0.84-0.93 | 0.64, 0.55, 0.67, 0.63, 0.55, 0.67, 0.56, 0.66, 0.75, 0.70 | (a), (a−s), (a3−s) yes; the other 7 below their ranges |
+| k = 2 M: (a) 0.60-0.72, (a2) 0.62-0.76, (a3) 0.68-0.80, (a−s) 0.57-0.71, (a2−s) 0.60-0.75, (a3−s) 0.67-0.80, (x, y1) 0.60-0.78, (x, y2) 0.68-0.84, (c) 0.80-0.91, x 0.84-0.93 | 0.64, 0.55, 0.67, 0.63, 0.55, 0.67, 0.56, 0.66, 0.75, 0.70 | (a), (a−s), (a3−s) yes; the other 7 below their ranges. The (a2) and (a2−s) misses are an estimator artefact (Erratum), not findings |
 | k = 2 M passes: (a3−s), (c), x likely | (c) passes; (a3−s) 0.67 and x 0.70 (lower end 0.53) fail | partly |
 | k = 3 M: (a) 0.68-0.80, (a3) 0.74-0.86, (a−s) 0.66-0.78, (a3−s) 0.74-0.86, (c) 0.85-0.94, x 0.88-0.95 | 0.70, 0.74, 0.69, 0.74, 0.92, 0.89 | yes (all at the low end) |
 | k = 3 M: (a3−s) and (a−s) pass (a−s borderline) | (a3−s) passes; (a−s) 0.69 fails | partly |
 | F not scorable at k = 2, 3; F estimates within M ± 0.05 | not scorable; F mostly higher than M by more than 0.05 at k = 2 | first yes, second no |
 | Decision: no candidate passes both sexes; (a3−s) passes M at k = 2, rule 3 | no candidate passes both; (a3−s) passes M at k = **3**; rule 3 | rule outcome yes, k no |
-| Same speakers: R_2, R_3 within 0.05 of Spearman-Brown, slightly below | M at k = 3: (a3−s), (c), (x, y1) within 0.05; (a), (a3), (a−s), x 0.06 below; (x, y2) 0.09; shrunk spaces 0.20-0.22 below; F up to 0.35 below (n 15-19) | partly |
+| Same speakers: R_2, R_3 within 0.05 of Spearman-Brown, slightly below | M at k = 3: (a3−s), (c), (x, y1) within 0.05; (a), (a3), (a−s), x 0.06 below; (x, y2) 0.09; F up to 0.35 below (n 15-19); the shrunk spaces' 0.20-0.22 is an artefact (Erratum) | partly |
 | y2 meets the rule against LibriSpeech; VCTK uncertain | LibriSpeech met; VCTK not met | yes (uncertain call resolved: fails) |
 | T4 LibriSpeech (a−s) +0.015 to +0.025, (a3−s) +0.010 to +0.022, both above 0; (x, y2) −0.012 to +0.005 | +0.0165, +0.0130, −0.0043 | yes |
 | Within condition: shrink by 0-40%, stay above 0; VCTK about 0 | shrink 69% and 58%; above 0; VCTK about 0 | shrink size no; rest yes |
@@ -190,5 +192,17 @@ Even placed from one session, a user's model-space neighbours are a little more 
 - The same speakers and sessions as round 1, whose single-session results were known; the estimator is new.
 - Only speakers with 3+ sessions inform k ≥ 2; they may differ from typical contributors (and from app users).
 - R_k assumes independent session errors; same-device sessions share device effects (devices are unknown), which would inflate R_k. Drift over time lowers it (B is the latest session).
+- The channel control uses coarse descriptors; for VCTK it split the pool into SNR terciles, although the registration said VCTK is one within-condition pool (a deviation; VCTK shows no difference either way). For LibriSpeech, clean/other is a speaker property, not only a channel one, so conditioning on it removes some real voice similarity: the 58-69 % drop is an upper bound on the channel share of the advantage.
 - The channel control uses coarse descriptors; ECAPA remains a proxy for "sounds alike".
 - The model was fitted on all dev folds, including these speakers' pooled lines (round 1).
+
+## Erratum 2026-12-21: T1 for the shrunk spaces (a2), (a2−s)
+
+An independent review found that T1's R_k is wrong for the shrunk spaces. A, the k-session mean, was shrunk with Σ_e / k, but B, one session, was shrunk as a single session (Σ_e / 1). The two sides then went through different linear maps, and R_k reduces to roughly a one-session reliability, flat in k. Simulated with the real model and frozen Σ_e, men: (a−s) 0.62 / 0.77 / 0.83 at k = 1 / 2 / 3 (correct, unshrunk) against (a2−s) 0.68 / 0.67 / 0.66 (flat). Unshrunk spaces, T1b, T4 and the rest are unaffected: B was never shrunk there.
+
+- **Retracted:** "Shrinkage did not help (0.55-0.59)"; "shrunk spaces 0.20-0.22 below Spearman-Brown … did not gain at all", with its explanation. The (a2) and (a2−s) k = 2 misses in the predictions table are not findings. No statement about shrinkage and T1 follows from this run; T1 values for (a2), (a2−s) in the tables above are not valid.
+- **Decision unchanged (no re-scoring; run 50913511932 stands).** (a2−s) at k = 3 in men has 59 speakers, below 60, so it is not scorable whatever its value; at k = 2 the corrected value is not expected to reach the criterion (the unshrunk (a−s) is 0.63 there, the corrected shrunk value is expected near that or a little above, not 0.70 with lower end 0.60); women are not scorable at k = 2 or 3. Rule 3 outcome and the lead decision stand: (a3−s) passes in M at k = 3 and the map stays pitch × resonance.
+- **Code fix** (`bench/map_dimensions_2.py`, `t1_pair`): A and B go through the same linear map (B shrunk with the same k). Test `test_shrunk_space_reliability_matches_analytic_value_and_grows_with_k` compares a shrunk space with the analytic R and fails on the old code.
+- The registration's "R_k … the same quantity as round 1's R" holds only for unshrunk spaces; for a shrunk space R_k is the reliability of the shrunk coordinates, with A and B in the same map.
+
+Also fixed for any future use (no effect on the scored run): the scored-once guard looked for a "## Confirm" heading that this document does not have, so it could never fire. It now refuses when the line "Confirm runs (scored once):" is present (above, with run 50913511932), and the workflow refuses that case and any re-run attempt (`run_attempt` > 1), which the earlier prior-run check excluded for the run's own id. Tests: `test_confirm_guards`, `test_confirm_marker_is_in_the_real_results_document_and_workflow_guards_reruns`.

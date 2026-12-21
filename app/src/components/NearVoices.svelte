@@ -95,6 +95,10 @@
 {/if}
 
 <style>
+  /* Closed, the card is as tall as its header, not stretched to the map card beside it (session page, 1280 px). */
+  .near:not(:has(details[open])) {
+    align-self: start;
+  }
   .card-head {
     display: flex;
     align-items: center;

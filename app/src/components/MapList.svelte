@@ -48,21 +48,34 @@
   const rows = $derived(
     closestList(reference, mask, anchor as Parameters<typeof closestList>[2], media.compact ? 6 : 10),
   );
+  // The table (map-free-list-1440) only where it fits. A card narrower than the table's own width, such as
+  // the map page next to its inspector, shows the row list instead of clipping the right columns.
+  let cardW = $state(0);
+  let need = $state(0);
+  let tbl = $state<HTMLTableElement>();
+  const table = $derived(!media.compact && cardW >= need);
+  $effect(() => {
+    void [labels, !!user, canFav];
+    need = 0;
+  });
+  $effect(() => {
+    if (tbl && table && tbl.scrollWidth > cardW + 1) need = tbl.scrollWidth;
+  });
   const sg = (v: number, d: number) => {
     const r = Number(v.toFixed(d));
     return r === 0 ? (0).toFixed(d) : `${r < 0 ? '−' : '+'}${Math.abs(r).toFixed(d)}`;
   };
 </script>
 
-<section class="card tablecard" aria-labelledby="lt" data-testid="map-list">
+<section class="card tablecard" aria-labelledby="lt" data-testid="map-list" bind:clientWidth={cardW}>
   <div class="head">
     <h2 id="lt">{user ? 'Closest to you' : 'Typical voices'}</h2>
     <span class="xs muted">{mask.filter(Boolean).length.toLocaleString('en')} voices</span>
   </div>
   {#if rows.length === 0}
     <p class="sm muted pad">No voices match these filters.</p>
-  {:else if !media.compact}
-    <table class="vt">
+  {:else if table}
+    <table class="vt" bind:this={tbl}>
       <caption class="sr-only">Comparison voices{user ? ' closest to you' : ''}, with the difference from you and its 95% range</caption>
       <thead>
         <tr>
@@ -119,19 +132,21 @@
             <span class="noclip" aria-hidden="true"><VolumeX size={18} /></span>
           {/if}
           <div class="body">
-            <div class="main-t num">{r.f0.toFixed(0)} Hz · {resPct(r.scale)} %{#if labels} <span class="xs muted">{r.label}</span>{/if}</div>
+            <div class="main-t num"><span class="nw">{r.f0.toFixed(0)} Hz · {resPct(r.scale)} %</span>{#if labels}<span class="xs muted">{` ${r.label}`}</span>{/if}</div>
             {#if user}
-              <div class="xs num">Pitch <b>{sg(r.st[0], 1)}</b> <span class="muted">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></div>
-              <div class="xs num">Resonance <b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></div>
+              <div class="xs num">Pitch <b>{sg(r.st[0], 1)}</b> <span class="muted nw">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></div>
+              <div class="xs num">Resonance <b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted nw">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></div>
             {/if}
             <div class="xs muted">{r.clip ? (r.dur ? `${r.dur.toFixed(1)} s clip` : 'Clip') : 'No clip'} · {r.corpus}</div>
           </div>
-          {#if canFav}
-            <span class="favbtn" class:on={favs.has(r.clip)}>
-              <IconButton icon={Star} size={18} label={favs.has(r.clip) ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={favs.has(r.clip)} disabled={!r.clip} onclick={() => onfav(r.clip)} />
-            </span>
-          {/if}
-          <IconButton icon={Locate} size={18} label="Show {r.f0.toFixed(0)} Hz, resonance {resPct(r.scale)} % on the map" onclick={() => onshow(r.i)} />
+          <div class="acts">
+            {#if canFav}
+              <span class="favbtn" class:on={favs.has(r.clip)}>
+                <IconButton icon={Star} size={18} label={favs.has(r.clip) ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={favs.has(r.clip)} disabled={!r.clip} onclick={() => onfav(r.clip)} />
+              </span>
+            {/if}
+            <IconButton icon={Locate} size={18} label="Show {r.f0.toFixed(0)} Hz, resonance {resPct(r.scale)} % on the map" onclick={() => onshow(r.i)} />
+          </div>
         </div>
       {/each}
     </div>
@@ -168,12 +183,18 @@
     font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    padding: var(--sp-2) var(--sp-3);
+    padding: var(--sp-2);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
+  .vt :is(th, td):first-child {
+    padding-left: var(--sp-4);
+  }
+  .vt :is(th, td):last-child {
+    padding-right: var(--sp-4);
+  }
   .vt td {
-    padding: var(--sp-2) var(--sp-3);
+    padding: var(--sp-2);
     border-bottom: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
     vertical-align: middle;
@@ -209,6 +230,15 @@
   }
   .main-t {
     font-weight: var(--fw-semibold);
+  }
+  .nw {
+    white-space: nowrap;
+  }
+  /* Favourite and show-on-map stacked in one column so the text keeps the row's width (map-free-list-390). */
+  .acts {
+    display: flex;
+    flex-direction: column;
+    flex: none;
   }
   .noclip {
     width: 44px;
