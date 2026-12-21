@@ -1,0 +1,76 @@
+# The core model's cue space as the map (docs/research/prereg-map-dimensions.md): stability across Common Voice dev sessions,
+# corpus shift, missing cues, embedding similarity and drawing faithfulness. Reads the private dev session files (release cv-sessions,
+# never a .locked. file) and Common Voice embeddings (release emb-v1) on the runner only; LibriSpeech and VCTK embeddings come from the
+# public extract-embeddings artifacts. Output: aggregate tables only (artifact map-dimensions-<phase>).
+name: map-dimensions
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: explore (may be repeated) or confirm (scored once, needs bench/map_dimensions_frozen.json and Amendment 1)
+        required: true
+        type: choice
+        options: [explore, confirm]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy
+      - name: Private inputs (dev sessions, Common Voice embeddings)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "DATA_REPO_TOKEN missing"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/priv/sessions" "$RUNNER_TEMP/priv/emb"
+          gh release download cv-sessions -R vocalotl/vocalotl-data -p 'sessions_dev_*-*_*of*.jsonl' -D "$RUNNER_TEMP/priv/sessions"
+          gh release download emb-v1 -R vocalotl/vocalotl-data -p 'emb-commonvoice-cv3-*of*.jsonl' -D "$RUNNER_TEMP/priv/emb"
+          ls "$RUNNER_TEMP/priv/sessions" | grep -c . ; ls "$RUNNER_TEMP/priv/emb" | grep -c .
+          (cd "$RUNNER_TEMP/priv/sessions" && sha256sum *.jsonl) > inputs.sha256
+      - name: Public embeddings (latest unexpired artifact per name)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/emb"
+          gh api --paginate "repos/${{ github.repository }}/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired == false) | select(.name | test("^emb-(librispeech|vctk)-")) | "\(.name) \(.created_at) \(.id)"' \
+            | sort -k1,1 -k2,2r | awk '!seen[$1]++ {print $3}' > ids.txt
+          wc -l < ids.txt
+          while read -r id; do
+            gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > a.zip
+            unzip -o -q a.zip -d "$RUNNER_TEMP/emb/$id"
+          done < ids.txt
+          find "$RUNNER_TEMP/emb" -name '*.jsonl' -exec cat {} + > "$RUNNER_TEMP/priv/emb/public.jsonl"
+          wc -l < "$RUNNER_TEMP/priv/emb/public.jsonl"
+      - name: Reference tables (Common Voice public v3 table under the loader's name)
+        run: |
+          cp data/cues/commonvoice.speakers.v3.public.jsonl data/cues/commonvoice.speakers.v3.jsonl
+          sha256sum data/cues/*.speakers.v3*.jsonl bench/m3/m3_model.json bench/m3/frozen_params.json >> inputs.sha256
+      - name: Analyse (${{ inputs.phase }})
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          FROZEN=""
+          if [ "${{ inputs.phase }}" = confirm ]; then FROZEN="--frozen bench/map_dimensions_frozen.json"; fi
+          emb_args=$(for f in "$RUNNER_TEMP"/priv/emb/*.jsonl; do printf -- '--emb %s ' "$f"; done)
+          python3 -I bench/map_dimensions.py --phase ${{ inputs.phase }} $FROZEN $emb_args \
+            --out out/map_dimensions_${{ inputs.phase }}.md --json out/map_dimensions_${{ inputs.phase }}.json "$RUNNER_TEMP"/priv/sessions/*.jsonl
+          cp inputs.sha256 out/
+          echo "commit ${{ github.sha }}" >> out/inputs.sha256
+          cat out/map_dimensions_${{ inputs.phase }}.md
+          rm -rf "$RUNNER_TEMP/priv"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: map-dimensions-${{ inputs.phase }}
+          path: out/
