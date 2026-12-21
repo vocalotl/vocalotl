@@ -123,9 +123,48 @@ pub unsafe extern "C" fn vl_f0_track(pcm: *const f32, n: usize, sample_rate: u32
     Box::into_raw(buf.into_boxed_slice()) as *mut u8
 }
 
+/// The F0 track and pYIN's voicing probability per 10 ms frame, for live pitch: `[u32 LE byte count][f32 LE F0 per frame][f32 LE
+/// voicing probability per frame]` (both halves the same length; F0 0 = unvoiced). Free with `vl_free_result`.
+///
+/// # Safety
+/// As `vl_analyze`.
+#[no_mangle]
+pub unsafe extern "C" fn vl_f0_track_vp(pcm: *const f32, n: usize, sample_rate: u32) -> *mut u8 {
+    let x: Vec<f64> = std::slice::from_raw_parts(pcm, n).iter().map(|&v| v as f64).collect();
+    let t = crate::f0::track_f0(&x, sample_rate);
+    let mut buf = Vec::with_capacity(4 + 8 * t.f0.len());
+    buf.extend_from_slice(&(8 * t.f0.len() as u32).to_le_bytes());
+    for v in t.f0.iter().chain(t.voiced_prob.iter()) {
+        buf.extend_from_slice(&(*v as f32).to_le_bytes());
+    }
+    Box::into_raw(buf.into_boxed_slice()) as *mut u8
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn f0_track_vp_returns_the_same_f0_and_a_probability_per_frame() {
+        let fs = 16000u32;
+        let x: Vec<f32> = (0..fs as usize)
+            .map(|i| ((2.0 * std::f64::consts::PI * 150.0 * i as f64 / fs as f64).sin() * 0.1) as f32)
+            .collect();
+        let read = |r: *mut u8| {
+            let n = u32::from_le_bytes(unsafe { [*r, *r.add(1), *r.add(2), *r.add(3)] }) as usize / 4;
+            let v: Vec<f32> = (0..n)
+                .map(|i| f32::from_le_bytes(unsafe { [*r.add(4 + 4 * i), *r.add(5 + 4 * i), *r.add(6 + 4 * i), *r.add(7 + 4 * i)] }))
+                .collect();
+            unsafe { vl_free_result(r) };
+            v
+        };
+        let f0 = read(unsafe { vl_f0_track(x.as_ptr(), x.len(), fs) });
+        let both = read(unsafe { vl_f0_track_vp(x.as_ptr(), x.len(), fs) });
+        assert_eq!(both.len(), 2 * f0.len());
+        assert_eq!(&both[..f0.len()], &f0[..]);
+        assert!(both[f0.len()..].iter().all(|p| (0.0..=1.0).contains(p)));
+        assert!(both[f0.len() + 50] > 0.5, "{}", both[f0.len() + 50]);
+    }
 
     #[test]
     fn f0_track_median_matches_the_analysis_summary() {

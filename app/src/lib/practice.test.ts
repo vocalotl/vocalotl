@@ -52,7 +52,7 @@ describe('range', () => {
 
 describe('summarize', () => {
   it('adds up the counted voice, the time in range and the flagged stretches', () => {
-    const s = summarize(frames([...rep(190, 50), 95, 95, ...rep(190, 30), ...rep(0, 10), 380, ...rep(250, 10)]), {
+    const s = summarize(frames([...rep(190, 50), 95, 95, ...rep(190, 30), ...rep(0, 10), ...rep(250, 10), 500, ...rep(250, 5)]), {
       aim: 'keep',
       lo: 180,
       hi: 200,
