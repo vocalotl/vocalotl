@@ -266,6 +266,21 @@ describe('analyzeTake: what a take comes to', () => {
   it('a 3 kHz low-pass: saved, resonance and weight not compared', () => {
     expect(excluded(take(lowpass(rec.samples, 3000)))).toEqual({ scale: 'band', weight: 'band' });
   });
+  it('a 4 kHz link (voice and noise cut): resonance and weight not compared', () => {
+    expect(excluded(take(lowpass(rec.samples, 3800)))).toEqual({ scale: 'band', weight: 'band' });
+  });
+  it('the pause noise cut at 3.5 kHz but not the voice (lossy coding, noise reduction): nothing left out', () => {
+    const checks = eng.dsp.check(rec.samples, rec.rate);
+    const cut = lowpass(rec.samples, 3500);
+    const x = Float32Array.from(rec.samples);
+    for (const [a, b] of checks.pause_runs) for (let i = Math.round(a * 16000); i < Math.min(x.length, Math.round(b * 16000)); i++) x[i] = cut[i];
+    const t = take(x);
+    // the pause spectrum alone does fall: the voice is what clears it
+    const p = eng.dsp.check(x, 16000).band_db;
+    expect((p[4] + p[5]) / 2 - Math.max(...p.slice(8, 13))).toBeGreaterThan(20);
+    expect(t.fatal ? null : t.result.checks.findings.find((f) => f.id === 'bandlimit')?.status).toBe('pass');
+    expect(excluded(t)).toEqual({});
+  });
   it('the browser kept its processing on: weight not compared', () => {
     const t = analyzeTake(eng, rec.samples, rec.rate, 'rainbow', { browserProcessing: true });
     expect(t.fatal ? null : t.result.quality!.excluded).toEqual({ weight: 'processing' });

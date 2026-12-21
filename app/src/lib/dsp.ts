@@ -17,7 +17,10 @@ export interface CheckReport {
   digital_silence_frac: number | null;
   pause_floor_change_db: number | null;
   pause_runs: [number, number][];
+  /** Mean pause spectrum in 500 Hz bands (dB). */
   band_db: number[];
+  /** Mean speech spectrum in 500 Hz bands (dB): a band limit must cut the voice too (crates/dsp/src/checks.rs `band_findings`). */
+  speech_band_db: number[];
   findings: Finding[];
   thresholds: { provisional: boolean } & Record<string, number | boolean>;
 }

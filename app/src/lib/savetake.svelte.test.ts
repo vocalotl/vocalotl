@@ -36,6 +36,7 @@ const check = (): CheckReport => ({
   pause_floor_change_db: null,
   pause_runs: [[0.5, 1]],
   band_db: [-40, -42],
+  speech_band_db: [-10, -12],
   findings: [],
   thresholds: { provisional: true, snr_min_db: 20 },
 });

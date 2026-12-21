@@ -101,6 +101,8 @@ pub struct Report {
     pub pause_runs: Vec<(f64, f64)>,
     /// Mean pause spectrum in 500 Hz bands (dB).
     pub band_db: Vec<f64>,
+    /// Mean speech spectrum (frames at or above the pause threshold) in 500 Hz bands (dB).
+    pub speech_band_db: Vec<f64>,
     pub findings: Vec<Finding>,
 }
 
@@ -118,28 +120,82 @@ fn mean(a: &[f64]) -> f64 {
     a.iter().sum::<f64>() / a.len().max(1) as f64
 }
 
-/// Band-limit and Voice Isolation findings from a pause spectrum (dB, band i covers i*500..(i+1)*500 Hz).
+/// Least fall (dB) of the speech spectrum across a band limit: every speech band above the cut at least this far under the
+/// mean of the two speech bands just below it. A microphone or codec band limit removes the voice above the cut along with
+/// the noise (an anti-alias or codec filter attenuates its stopband by 40 dB or more), while ordinary speech keeps its
+/// fricative energy there: the long-term average speech spectrum falls only about 10 dB from 2.5 to 6.3 kHz (Byrne et al.
+/// 1994, J. Acoust. Soc. Am. 96: 2108), and the strongest band above a cut, not the mean, is compared. 20 dB sits between.
+/// Registered in `docs/research/prereg-band-limit.md`.
+pub const SPEECH_DROP_DB: f64 = 20.0;
+
+/// Mean power spectrum (dB, 500 Hz bands up to Nyquist) of 2048-point Hann frames starting at the given 20 ms frames
+/// (frame length `fl` samples), at most `max` of them, evenly spread. Returns the bands and the number of spectra.
+fn band_spectrum(x: &[f32], sr: u32, fl: usize, frames: &[usize], max: usize) -> (Vec<f64>, usize) {
+    const N: usize = 2048;
+    let nbands = (sr as usize / 2) / 500;
+    let step = (frames.len() / max).max(1);
+    let fft = Fft::new(N);
+    let win: Vec<f64> = (0..N)
+        .map(|i| 0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / N as f64).cos())
+        .collect();
+    let (mut power, mut cnt) = (vec![0.0; nbands], vec![0.0; nbands]);
+    let mut nspec = 0;
+    for k in (0..frames.len()).step_by(step) {
+        let s0 = frames[k] * fl;
+        if s0 + N > x.len() {
+            continue;
+        }
+        let seg: Vec<f64> = (0..N).map(|i| x[s0 + i] as f64 * win[i]).collect();
+        let mut p = vec![];
+        fft.power(&seg, &mut p);
+        nspec += 1;
+        for k2 in 1..N / 2 {
+            let b = (k2 as f64 * sr as f64 / N as f64 / 500.0).floor() as usize;
+            if b < nbands {
+                power[b] += p[k2];
+                cnt[b] += 1.0;
+            }
+        }
+    }
+    let bands = power
+        .iter()
+        .zip(&cnt)
+        .map(|(p, c)| db(p / f64::max(*c, 1.0)).max(DB_CLAMP))
+        .collect();
+    (bands, nspec)
+}
+
+/// Band-limit and Voice Isolation findings from a pause spectrum and, when there is one, the speech spectrum (dB, band i
+/// covers i*500..(i+1)*500 Hz).
 ///
 /// - Normal anti-alias edge: a decimating converter keeps its passband to 5/12 of the sample rate (20 kHz at 48 kHz);
 ///   bands above it always fall, so only bands below it are judged.
-/// - Natural tilt bound: the steepest ordinary noise colour is brown noise, 6 dB per octave, so across the judged range
-///   (3 kHz up to the edge) a natural spectrum falls at most `6 log2(edge / 3000)` dB (16.4 dB at 48 kHz). A low-pass is
-///   a fall deeper than that, held to the edge. Level is compared only with the bands just before the fall.
+/// - Pause: every pause band from just above the cut to the edge lies at least `6 log2(edge / 3000)` dB (16.4 dB at
+///   48 kHz, 6.9 dB at 16 kHz) under the mean of the two pause bands just below it. Alone this is not enough: pause noise
+///   often falls faster than 6 dB per octave, and lossy coding or noise reduction empties the high bands of the pauses only.
+/// - Speech: the same holds for the speech spectrum with `SPEECH_DROP_DB` (the voice is cut too). Without a speech
+///   spectrum (the stored device pause spectra of the M0 spike) only the pause rule is applied.
 /// - Digital zero: see `DIGITAL_ZERO_DB`.
-pub fn band_findings(bands: &[f64], sr: u32) -> Vec<Finding> {
+pub fn band_findings(bands: &[f64], speech: Option<&[f64]>, sr: u32) -> Vec<Finding> {
     let nb = bands.len();
     let edge_hz = sr as f64 * 5.0 / 12.0;
     let e = nb.min((edge_hz / 500.0).floor() as usize);
     let t = 6.0 * (edge_hz / 3000.0).log2();
-    let m = |a: usize, b: usize| bands[a..b].iter().sum::<f64>() / (b - a) as f64;
+    let m = |v: &[f64], a: usize, b: usize| v[a..b].iter().sum::<f64>() / (b - a) as f64;
     let mut cut: Option<usize> = None;
     let mut drop_db = 0.0;
+    let mut speech_drop: Option<f64> = None;
     let mut b = 6;
     while b + 3 <= e && cut.is_none() {
-        let pre = m(b - 2, b);
-        if (b + 1..e).all(|i| bands[i] <= pre - t) {
+        let pre = m(bands, b - 2, b);
+        let in_speech = speech.is_none_or(|s| {
+            let sp = m(s, b - 2, b);
+            (b + 1..e).all(|i| s[i] <= sp - SPEECH_DROP_DB)
+        });
+        if (b + 1..e).all(|i| bands[i] <= pre - t) && in_speech {
             cut = Some(b * 500);
-            drop_db = pre - m(b + 1, e);
+            drop_db = pre - m(bands, b + 1, e);
+            speech_drop = speech.map(|s| m(s, b - 2, b) - (b + 1..e).map(|i| s[i]).fold(f64::MIN, f64::max));
         }
         b += 1;
     }
@@ -156,7 +212,8 @@ pub fn band_findings(bands: &[f64], sr: u32) -> Vec<Finding> {
             detail: match dz {
                 Some(d) => format!("pause spectrum is digital zero from {d} Hz upward"),
                 None => format!(
-                    "pause noise falls {drop_db:.0} dB (natural tilt allows {t:.0} dB) from about {c} Hz upward and stays low to the anti-alias edge ({:.0} kHz)",
+                    "pause noise falls {drop_db:.0} dB (natural tilt allows {t:.0} dB){} from about {c} Hz upward and stays low to the anti-alias edge ({:.0} kHz)",
+                    speech_drop.map_or(String::new(), |d| format!(", speech at least {d:.0} dB")),
                     edge_hz / 1000.0
                 ),
             },
@@ -421,39 +478,14 @@ pub fn check_audio(x: &[f32], sr: u32) -> Report {
             );
         }
     }
-    // Band limits from the pause spectrum (2048-point Hann frames, up to 60 of them, 500 Hz bands).
-    const N: usize = 2048;
-    let nbands = (sr as usize / 2) / 500;
+    // Band limits from the pause spectrum and the speech spectrum (2048-point Hann frames, 500 Hz bands; up to 60 pause
+    // frames, up to 120 speech frames: the frames at or above the pause threshold).
     let frames: Vec<usize> = runs.iter().flat_map(|&(a, b)| a..b).collect();
-    let step = (frames.len() / 60).max(1);
-    let fft = Fft::new(N);
-    let win: Vec<f64> = (0..N)
-        .map(|i| 0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / N as f64).cos())
-        .collect();
-    let (mut power, mut cnt) = (vec![0.0; nbands], vec![0.0; nbands]);
-    let mut nspec = 0;
-    for k in (0..frames.len()).step_by(step) {
-        let s0 = frames[k] * fl;
-        if s0 + N > x.len() {
-            continue;
-        }
-        let seg: Vec<f64> = (0..N).map(|i| x[s0 + i] as f64 * win[i]).collect();
-        let mut p = vec![];
-        fft.power(&seg, &mut p);
-        nspec += 1;
-        for k2 in 1..N / 2 {
-            let b = (k2 as f64 * sr as f64 / N as f64 / 500.0).floor() as usize;
-            if b < nbands {
-                power[b] += p[k2];
-                cnt[b] += 1.0;
-            }
-        }
-    }
-    r.band_db = power
-        .iter()
-        .zip(&cnt)
-        .map(|(p, c)| db(p / f64::max(*c, 1.0)).max(DB_CLAMP))
-        .collect();
+    let (band_db, nspec) = band_spectrum(x, sr, fl, &frames, 60);
+    r.band_db = band_db;
+    let loud: Vec<usize> = (0..nf).filter(|&f| !is_pause[f]).collect();
+    let (speech_db, nspeech) = band_spectrum(x, sr, fl, &loud, 120);
+    r.speech_band_db = speech_db;
     if zero_frac > GATE_FRACTION || nspec < 3 {
         add(
             &mut r.findings,
@@ -463,7 +495,8 @@ pub fn check_audio(x: &[f32], sr: u32) -> Report {
             "pause is digital silence or too short for its spectrum".into(),
         );
     } else {
-        let f = band_findings(&r.band_db, sr);
+        let speech = (nspeech >= 3).then_some(&r.speech_band_db[..]);
+        let f = band_findings(&r.band_db, speech, sr);
         r.findings.extend(f);
     }
     r
@@ -489,7 +522,7 @@ impl Report {
             concat!(
                 "{{\"sample_rate\":{},\"seconds\":{},\"peak_db\":{},\"peak_abs\":{},\"clip_frac\":{},\"voiced_seconds\":{},",
                 "\"noise_floor_db\":{},\"snr_db\":{},\"digital_silence_frac\":{},\"pause_floor_change_db\":{},",
-                "\"pause_runs\":[{}],\"band_db\":[{}],\"findings\":[{}],\"thresholds\":{}}}"
+                "\"pause_runs\":[{}],\"band_db\":[{}],\"speech_band_db\":[{}],\"findings\":[{}],\"thresholds\":{}}}"
             ),
             self.sample_rate,
             num(self.seconds),
@@ -503,6 +536,7 @@ impl Report {
             opt(self.pause_floor_change_db),
             self.pause_runs.iter().map(|(a, b)| format!("[{},{}]", num(*a), num(*b))).collect::<Vec<_>>().join(","),
             self.band_db.iter().map(|v| num(*v)).collect::<Vec<_>>().join(","),
+            self.speech_band_db.iter().map(|v| num(*v)).collect::<Vec<_>>().join(","),
             findings.join(","),
             THRESHOLDS_JSON
         )
@@ -665,38 +699,120 @@ mod tests {
         assert_eq!(status(&r, "nr-hangover"), Some(Status::Suspect), "{:?}", r.findings);
     }
 
+    /// Windowed-sinc (Blackman) low-pass at `fc` Hz of `taps` taps, causal, over a whole signal.
+    fn lowpass(x: &[f32], fc: f64, sr: u32, taps: usize) -> Vec<f32> {
+        let fc = fc / sr as f64;
+        let h: Vec<f64> = (0..taps)
+            .map(|i| {
+                let m = i as f64 - (taps - 1) as f64 / 2.0;
+                let s = if m == 0.0 {
+                    2.0 * fc
+                } else {
+                    (2.0 * std::f64::consts::PI * fc * m).sin() / (std::f64::consts::PI * m)
+                };
+                s * (0.42 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / (taps - 1) as f64).cos()
+                    + 0.08 * (4.0 * std::f64::consts::PI * i as f64 / (taps - 1) as f64).cos())
+            })
+            .collect();
+        (0..x.len())
+            .map(|i| h.iter().enumerate().filter(|(k, _)| i >= *k).map(|(k, hk)| hk * x[i - k] as f64).sum::<f64>() as f32)
+            .collect()
+    }
+
+    /// 0.3 s noise, 4 s voice, 3 s noise (one pause run, after the voice, so no analysis window of the pause reaches into
+    /// the voice). The voice has energy up to the Nyquist frequency as speech does: 150 Hz harmonics falling 6 dB per octave
+    /// up to 0.47 of the rate, plus a fricative-like noise (rms 0.01).
+    fn speech_session(sr: u32, nz: f64) -> Vec<f32> {
+        let mut g = Lcg(11);
+        let n = |s: f64| (s * sr as f64) as usize;
+        let (a, b) = (n(0.3), n(4.3));
+        (0..n(7.3))
+            .map(|i| {
+                let noise = nz * 1.7 * g.next();
+                if i < a || i >= b {
+                    return noise as f32;
+                }
+                let t = i as f64 / sr as f64;
+                let v: f64 = (1..=50)
+                    .filter(|k| 150.0 * (*k as f64) < sr as f64 * 0.47)
+                    .map(|k| (2.0 * std::f64::consts::PI * 150.0 * k as f64 * t).sin() / k as f64)
+                    .sum();
+                (0.1 * v + 0.017 * g.next() + noise) as f32
+            })
+            .collect()
+    }
+
+    fn edge(r: &Report) -> f64 {
+        r.findings.iter().find(|f| f.id == "bandlimit").map_or(f64::NAN, |f| f.value)
+    }
+
     #[test]
     fn low_pass_is_a_band_limit() {
-        // Brick-wall at 4 kHz on the pause noise: a long FIR (windowed sinc) over the whole take.
+        // Brick-wall at 4 kHz on the whole take (voice and pause noise): a long FIR (windowed sinc).
         let sr = 48000;
-        let x = session(sr, 0.01, |x| {
-            let taps = 255usize;
-            let fc = 4000.0 / sr as f64;
-            let h: Vec<f64> = (0..taps)
-                .map(|i| {
-                    let m = i as f64 - (taps - 1) as f64 / 2.0;
-                    let s = if m == 0.0 {
-                        2.0 * fc
-                    } else {
-                        (2.0 * std::f64::consts::PI * fc * m).sin() / (std::f64::consts::PI * m)
-                    };
-                    s * (0.42 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / (taps - 1) as f64).cos()
-                        + 0.08 * (4.0 * std::f64::consts::PI * i as f64 / (taps - 1) as f64).cos())
-                })
-                .collect();
-            let src = x.clone();
-            for (i, v) in x.iter_mut().enumerate() {
-                let mut acc = 0.0;
-                for (k, hk) in h.iter().enumerate() {
-                    if i >= k {
-                        acc += hk * src[i - k] as f64;
-                    }
-                }
-                *v = acc as f32;
-            }
-        });
+        let x = lowpass(&session(sr, 0.01, |_| {}), 4000.0, sr, 255);
         let r = check_audio(&x, sr);
         assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{:?}", r.findings);
+    }
+
+    #[test]
+    fn a_narrowband_link_at_16_khz_is_a_band_limit_under_5_khz() {
+        // A phone call or a narrowband Bluetooth headset recorded at 16 kHz: voice and noise cut at 4 kHz.
+        let sr = 16000;
+        let x = lowpass(&speech_session(sr, 0.001), 3800.0, sr, 255);
+        let r = check_audio(&x, sr);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{:?}", r.findings);
+        assert!(edge(&r) < 5000.0, "{:?}", r.findings);
+    }
+
+    #[test]
+    fn a_wideband_take_at_48_khz_cut_at_7_khz_gets_an_edge_in_the_note_range() {
+        let sr = 48000;
+        let x = lowpass(&speech_session(sr, 0.001), 7000.0, sr, 765);
+        let r = check_audio(&x, sr);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{:?}", r.findings);
+        assert!((5000.0..8000.0).contains(&edge(&r)), "{:?}", r.findings);
+    }
+
+    #[test]
+    fn a_cut_in_the_pauses_only_is_not_a_band_limit() {
+        // Lossy coding or noise reduction: the pause noise is cut at 3.5 kHz, the voice keeps its high sounds (16 kHz file).
+        let sr = 16000;
+        let mut x = speech_session(sr, 0.003);
+        let cut = lowpass(&x, 3500.0, sr, 255);
+        let b = (4.3 * sr as f64) as usize;
+        for (i, v) in x.iter_mut().enumerate() {
+            if i >= b {
+                *v = cut[i];
+            }
+        }
+        let r = check_audio(&x, sr);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Pass), "{:?}", r.findings);
+        // The pause spectrum alone (the rule before the speech spectrum) calls it a band limit at 3-3.5 kHz.
+        let pause_only = band_findings(&r.band_db, None, sr);
+        let f = pause_only.iter().find(|f| f.id == "bandlimit").unwrap();
+        assert_eq!(f.status, Status::Suspect, "{pause_only:?}");
+        assert!(f.value < 5000.0);
+    }
+
+    #[test]
+    fn the_cut_needs_the_speech_spectrum_to_fall_20_db_too() {
+        // 16 kHz: 16 bands, edge 6.7 kHz (13 judged), pause tilt allowance 6.9 dB. Pause: flat to 3 kHz, 10 dB lower above.
+        let pause: Vec<f64> = (0..16).map(|i| if i < 7 { -60.0 } else { -70.0 }).collect();
+        let speech = |fall: f64| -> Vec<f64> { (0..16).map(|i| if i < 7 { -20.0 } else { -20.0 - fall }).collect() };
+        let bl = |s: Option<&[f64]>| band_findings(&pause, s, 16000).into_iter().find(|f| f.id == "bandlimit").unwrap();
+        assert_eq!(bl(Some(&speech(10.0))).status, Status::Pass);
+        assert_eq!(bl(Some(&speech(19.0))).status, Status::Pass);
+        let f = bl(Some(&speech(25.0)));
+        assert_eq!((f.status, f.value), (Status::Suspect, 3000.0), "{f:?}");
+        assert!(f.detail.contains("speech"), "{f:?}");
+        // a later band where both fall is still found
+        let late: Vec<f64> = (0..16).map(|i| if i < 11 { -20.0 } else { -60.0 }).collect();
+        let pause_late: Vec<f64> = (0..16).map(|i| if i < 7 { -60.0 } else if i < 11 { -70.0 } else { -90.0 }).collect();
+        let f = band_findings(&pause_late, Some(&late), 16000).into_iter().find(|f| f.id == "bandlimit").unwrap();
+        assert_eq!((f.status, f.value), (Status::Suspect, 5000.0), "{f:?}");
+        // without a speech spectrum: the pause rule alone
+        assert_eq!(bl(None).status, Status::Suspect);
     }
 
     #[test]
@@ -765,7 +881,7 @@ mod tests {
                 .filter_map(Value::as_f64)
                 .collect();
             let sr = a.get("sampleRateAnalysed").and_then(Value::as_f64).unwrap() as u32;
-            let out = band_findings(&bands, sr);
+            let out = band_findings(&bands, None, sr);
             let bl = out.iter().find(|f| f.id == "bandlimit").unwrap().status;
             let vi = out.iter().any(|f| f.id == "voice-isolation");
             assert_eq!((bl, vi), (want_bl, want_vi), "{name}: {out:?}");
