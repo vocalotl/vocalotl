@@ -212,10 +212,6 @@
     display: grid;
     color: var(--text-muted);
   }
-  .card:hover {
-    transform: none;
-    box-shadow: var(--elev-1);
-  }
   .sess .card-head {
     padding: var(--sp-2) var(--sp-3) 0;
   }

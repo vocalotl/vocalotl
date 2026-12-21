@@ -18,7 +18,7 @@
       title: 'Pitch',
       time: '3 minutes',
       text: 'Hold your pitch in a range.',
-      chips: [{ t: 'Pitch: Raise, Lower, Keep or Explore', i: SlidersHorizontal }],
+      chips: [{ t: 'Pitch: your choice', i: SlidersHorizontal }],
     },
     {
       id: 'resonance',
@@ -119,23 +119,37 @@
   }
   .pcards {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-5);
-  }
-  @media (max-width: 1099px) {
-    .pcards {
-      grid-template-columns: 1fr;
-    }
   }
   .pcard {
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);
   }
+  /* side by side (docs/design/mockups/practice.html: three columns from 1100 px) the cards share their rows (title, text,
+     chips, button), so every card lines up with its neighbours, and the icon sits above the title so a title of a few words
+     has the full width of a narrow card */
+  @media (min-width: 1100px) {
+    .top {
+      flex-direction: column;
+      gap: var(--sp-2);
+    }
+    .pcards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0 var(--sp-5);
+    }
+    .pcard {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      row-gap: var(--sp-3);
+    }
+  }
   .top {
     display: flex;
     gap: var(--sp-3);
-    align-items: center;
+    align-items: flex-start;
   }
   .ic {
     display: grid;
@@ -149,7 +163,8 @@
   }
   .pcard h3 {
     margin: 0;
-    font-size: var(--fs-lg);
+    font-size: var(--fs-md);
+    line-height: 1.25;
   }
   .xs {
     font-size: var(--fs-xs);
@@ -157,6 +172,9 @@
   .pcard p {
     flex: 1;
     margin: 0;
+  }
+  .pcard .chips {
+    align-content: flex-start;
   }
   .chips {
     display: flex;
@@ -168,11 +186,15 @@
     align-items: center;
     gap: 6px;
     min-height: 28px;
-    padding: 0 var(--sp-3);
+    padding: 2px var(--sp-3);
+    line-height: 1.3;
     border-radius: var(--r-full);
     background: var(--surface-2);
     font-size: var(--fs-sm);
     font-weight: var(--fw-medium);
+  }
+  .objtag :global(svg) {
+    flex: none;
   }
   .note {
     display: flex;
