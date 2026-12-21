@@ -14,6 +14,7 @@ import type { Cues } from './analysis';
 import type { Reference } from './reference';
 import type { Range } from './practice';
 import { passageOf } from './passages';
+import { excludedReason, REASON_TEXT } from './quality';
 import type { Session } from './storage';
 
 export type PartId = 'f0' | 'p90' | 'var' | 'sc';
@@ -191,7 +192,7 @@ export const startOf = (s: Session | null): Start =>
         f0: ok(s.result.cues.f0MedianHz),
         p90: ok(s.result.cues.f0P90Hz),
         var: ok(s.result.cues.f0SdSt),
-        sc: ok(s.result.cues.scale),
+        sc: excludedReason(s.result, 'scale') ? undefined : ok(s.result.cues.scale),
       }
     : {};
 const ok = (v: number) => (Number.isFinite(v) && v > 0 ? v : undefined);
@@ -274,6 +275,14 @@ export function goalRows(g: Goal | null, base: Session | null, now: Session | nu
     out.push(row);
     if (row.now === null) {
       row.label = 'Not measured';
+      continue;
+    }
+    // a recording whose resonance is left out (recording problems) makes no resonance claim: not a target, not a change
+    const whyNow = part === 'sc' ? excludedReason(now.result, 'scale') : null;
+    const whyBase = part === 'sc' && !first ? excludedReason(base.result, 'scale') : null;
+    if (whyNow ?? (obj !== 'explore' && obj.o === 'target' ? null : whyBase)) {
+      const why = (whyNow ?? whyBase)!;
+      Object.assign(row, { label: 'Not compared', icon: 'equal-not', detail: REASON_TEXT[why] });
       continue;
     }
     const unit = unitOf(meta);

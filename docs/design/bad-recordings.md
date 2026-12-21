@@ -6,7 +6,7 @@ Owner, 2026-12-21, on QA round 2 item O1 (`docs/qa/release-1-internal-qa-round-2
 
 | Outcome | What happens | Screen |
 |---|---|---|
-| **Fatal** | The measures cannot be trusted. Nothing is saved (not in history, Progress, Home, the map or the export), the user is asked to retake. | "Not counted" (`mockups/badrec.html`) |
+| **Fatal** | The measures cannot be trusted. Nothing is saved (not in history, Progress, Home, the map or the export), the user is asked to retake. | "Not saved" (`mockups/badrec.html`, drawn as "Not counted"; renamed by the owner) |
 | **Caveat** | Saved and shown, with hollow markers. Not used for any change claim, trend, baseline or goal progress (the same exclusion as "Not compared · Different mic"); a hollow point on Progress charts. Scope can be one measure. | Saved result, "Not compared · reason" (`mockups/badrec-caveat.html`) |
 | **Note** | Information only, in the Recording checks list. Counts normally. | existing checks chip |
 
@@ -53,7 +53,7 @@ Fatal: Didn't match the text, Too short, Too quiet, Too noisy, Voice Isolation o
 ## What changes in the app (for the build, after approval)
 
 1. After analysis, compute the outcome from the flags (one pure function next to `assessPassage`; the limits stay in `PASSAGE_LIMITS` and checks.rs).
-2. Fatal: the Not counted screen; the take and its numbers are dropped (the "Save this session" path that saves nothing already exists). Same on the mic and file paths; file text detection (`detectPassage`) stays, the mic path gets no text switching.
+2. Fatal: the Not saved screen; the take and its numbers are dropped (the "Save this session" path that saves nothing already exists). Same on the mic and file paths; file text detection (`detectPassage`) stays, the mic path gets no text switching.
 3. Caveat: stored with the session (`caveat: {reason, measures}`); `reliableChange`, the Progress trend, Home "since your start", goal progress and the weight and breathiness baseline skip the excluded measures, as they skip a different setup today. Progress draws the point hollow.
 4. The checks chip and list stay as shipped, with the new labels of outcome.
 5. No migration (no real users).
@@ -62,3 +62,31 @@ Fatal: Didn't match the text, Too short, Too quiet, Too noisy, Voice Isolation o
 
 - No new measurement: every number is quoted. The provisional rules need a registered study of each problem's effect on pitch and resonance (synthetic degradation of dev takes, then a locked score), which the plan already asks for.
 - Real speech in noise below 15 dB, early stops and Voice Isolation were not measured against the gate or the measures.
+
+## Revision after the recording-problems study (2026-12-21, lead decisions; owner answers in `bad-recordings-review-1.md`)
+
+Evidence: `docs/research/recording-problems-results.md` (confirm run 50756398748, scored once; 76 takes, 61 conditions each). It measured how much each simulated problem moves each measure. The owner answered: fatal state built, tag **"Not saved"** (the mockups' "Not counted" is replaced everywhere), softer problems shown as a hollow point with the reason. This section replaces the outcome column of the tables above where they differ. The rule is in code in one place: `app/src/lib/quality.ts` (`assessRecording`), unit-tested row by row (`recordingrule.test.ts`).
+
+Three outcomes now: **Not saved** (nothing stored), **Not compared · reason** (saved; one measure left out of every comparison, trend, baseline and goal; hollow point on Progress), **note** (information in the Recording checks list, counts normally). Pitch is never left out.
+
+| Check | Outcome | Study row it rests on (results table; P95 of the shift) |
+|---|---|---|
+| Wrong text, fewer than 80% of the words, unmatched audio over 25% (the existing gate; mic path too, no text switching) | **Not saved**: "Didn't match the text" (garbage over 25%) or "Too short" | gate validation quoted above, unchanged; the study's truncation rows (pitch 1.30 st at 1/6 of the text, 20-39 vowels: pitch upper caveat) |
+| Too short for the script, no alignment, no vowels | **Not saved**: "Too short" / "Not enough speech" | as shipped |
+| Voice over noise (aligner silence) under 15 dB | **Not saved**: "Too noisy" | "SNR < 15 dB": resonance fatal (8.10), breathiness fatal (6.57); pitch (0.16 st) and weight (1.91 dB) stay note |
+| Loud frames under -60 dBFS | **Not saved**: "Too quiet" | "Too quiet": breathiness fatal (4.34), resonance caveat (5.75), fatal from -70 dBFS |
+| Voice over noise 15-20 dB | breathiness and resonance **Not compared · Too noisy** | "SNR 15-20 dB": breathiness fatal (4.49), resonance caveat (4.90), pitch and weight note |
+| Voice over noise 20 dB and above | nothing left out | "SNR >= 20 dB": breathiness caveat (2.58): **no check can protect breathiness above 20 dB** (the measured SNR cannot tell a clean take from one with 25-30 dB of added noise); stated, not fixed |
+| Band edge under 5 kHz | resonance and weight **Not compared · No high sounds** | band-limit: resonance fatal from 4 kHz (13.9), 3.4 kHz (30.9), 5.5 kHz note (1.98). Weight: see the deviation below |
+| Browser processing on (`settings-ignored`) | weight **Not compared · Sound processing** | "Browser processing": weight caveat (3.2-3.6 dB), the other measures note |
+| Fewer than 20 vowels | resonance **Not compared · Few vowels** | "Vowels used < 20": resonance caveat (5.56); weight not measured at all |
+| Voice Isolation signature | breathiness **Not compared · Voice Isolation** (no longer fatal) | the stand-in (DeepFilterNet3): breathiness caveat (1.46), pitch, resonance and weight note. Apple's model was not measured, so the physical detector stays and the effect size stays provisional |
+| Clipping, sound cut off, noise-reduction fade, automatic gain, no measurable SNR, band edge 5-8 kHz, hum, creaky voice, low alignment confidence | **note** | clipping, gate, fade, automatic gain, no pauses: note for every measure at every simulated severity (clipping breathiness caveat only at 3%); hum and creak as above |
+
+Deviations from the lead's list, where the study's table decides:
+- **Weight and a band edge under 5 kHz.** The table gives weight **note** at 4 kHz (0.84 dB) and 3.4 kHz (1.28 dB); it is fatal (22.8 dB, 8 of 39 lost) only in the 300-3400 Hz phone channel, whose cause is the 300 Hz high-pass as much as the low edge. The checks see only the high edge, so the rule keeps "weight Not compared when the edge is under 5 kHz" as the stand-in for the phone channel (a 5 kHz edge with no low cut is rarer than a phone). It is stricter than the table for a pure low-pass; if the owner prefers the table's reading, weight leaves this row.
+- **Pitch upper in the phone channel** (fatal, 20.0 st) is not left out: the app does not show an upper-pitch claim or trend.
+- **Too quiet and SNR < 15 dB are Not saved for the whole take**, although pitch and weight hold (note in both rows). This follows the lead's decision (a take that fails on breathiness and resonance is retaken; the fix is cheap) and the owner's answer; the study's take-level reading is that they are fatal only through breathiness and, below 15 dB, resonance.
+- Clipping, gate, fade and automatic gain are notes (the study), which the document above had as caveats.
+
+`badrec.html` now draws the tag as "Not saved" (the PNGs are re-rendered); the text above this section that says "Not counted" is the earlier wording.

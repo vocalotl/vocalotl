@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { speakPadded } from './support/synth';
 
 // Texts to read (docs/design/passages-review-1.md, approved 2026-12-18): the picker on the Read step, the mark on the result,
 // "Not compared · Different text", the text control on Progress, and the offline core with a text other than Rainbow.
@@ -285,9 +286,8 @@ const espeak = spawnSync('espeak-ng', ['--version']).status === 0;
 test('after the preload, offline: a Bakery reading is analysed on the Bakery graph, no request, and the session is Bakery', async ({ page, context }) => {
   test.skip(!espeak, 'espeak-ng is not installed');
   test.setTimeout(240_000);
-  const wav = join(mkdtempSync(join(tmpdir(), 'vocalotl-bakery-')), 'bakery.wav');
   const text = readFileSync(resolve(import.meta.dirname, '../../crates/align/data/bakery.txt'), 'utf8');
-  execFileSync('espeak-ng', ['-v', 'en-us', '-s', '160', '-w', wav, text]);
+  const wav = speakPadded(text); // padded with silence: see speakPadded
   const seen: string[] = [];
   context.on('request', (r) => {
     if (/^https?:/.test(r.url())) seen.push(`${r.method()} ${r.url()}`);
@@ -325,12 +325,8 @@ test('after the preload, offline: a Bakery reading is analysed on the Bakery gra
 });
 
 // A file chosen on Home is of whichever text it reads: every passage graph is tried, the last one used first, and the session
-// is stored with the one that matches. A reading of no passage still gets the wrong-text answer.
-const speak = (text: string) => {
-  const wav = join(mkdtempSync(join(tmpdir(), 'vocalotl-detect-')), 'reading.wav');
-  execFileSync('espeak-ng', ['-v', 'en-us', '-s', '160', '-w', wav, text]);
-  return wav;
-};
+// is stored with the one that matches. A reading of no passage is not saved (the passage gate).
+const speak = (text: string) => speakPadded(text); // padded with silence, or the take is "Too noisy": see speakPadded
 const storedPassages = (page: Page) =>
   page.evaluate(
     () =>
@@ -361,7 +357,7 @@ for (const id of Object.keys(TEXTS) as Id[])
     expect(await storedPassages(page)).toEqual([id]);
   });
 
-test('a reading of no passage still gets the wrong-text answer, not a text', async ({ page }) => {
+test('a reading of no passage is not saved (the words are not found: "Didn’t match the text", or "Too short" when little of it is unmatched)', async ({ page }) => {
   test.skip(!espeak, 'espeak-ng is not installed');
   test.setTimeout(240_000);
   const wav = speak(
@@ -370,7 +366,9 @@ test('a reading of no passage still gets the wrong-text answer, not a text', asy
   await page.goto('./');
   await expect(page.getByTestId('start-mic')).toBeVisible();
   await page.getByTestId('file-input').setInputFiles(wav);
-  // as before: analysed as the last text used, the result carries the "only N of M words" problem
-  await expect(page.getByText(/Only \d+ of \d+ words from the passage were found/).first()).toBeAttached({ timeout: 90_000 });
-  expect(await storedPassages(page)).toEqual(['rainbow']);
+  // analysed as the last text used; it fails the passage gate, so the take is not saved and nothing is stored
+  // which of the two words depends on the share of unmatched audio (over 25%: not the text); both come from the passage gate
+  await expect(page.getByTestId('not-saved')).toHaveAttribute('data-reason', /^(text|short)$/, { timeout: 90_000 });
+  await expect(page.getByTestId('not-saved-meter')).toHaveAttribute('aria-label', /of \d+ words heard/);
+  expect(await storedPassages(page)).toEqual([]);
 });

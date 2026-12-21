@@ -11,6 +11,7 @@
     type VqKind,
     type VqMeasure,
   } from '../lib/voicequality';
+  import { REASON_TEXT } from '../lib/quality';
   import Badge from '../design/Badge.svelte';
   import VoiceQualityHow from './VoiceQualityHow.svelte';
   import Activity from '@lucide/svelte/icons/activity';
@@ -49,9 +50,12 @@
   const W = 720;
   function chart(m: VqMeasure) {
     const shown = m.points.filter(
-      (p) => p.state === 'compared' || p.state === 'device',
+      (p) => p.state === 'compared' || p.state === 'device' || p.state === 'excluded',
     );
-    const dev = shown.some((p) => p.state === 'device');
+    // the strip under the chart holds the points that have no change from the baseline: other mic, or left out with no baseline on this setup
+    const strip = (p: (typeof shown)[number]) =>
+      p.state === 'device' || (p.state === 'excluded' && p.change === null);
+    const dev = shown.some(strip);
     const H = 190 + (dev ? 16 : 0);
     const B = 30 + (dev ? 16 : 0);
     const span = spanFor(
@@ -68,7 +72,7 @@
     const hidden = m.points.filter(
       (p) => p.state === 'quiet' || p.state === 'f0',
     ).length;
-    return { shown, dev, H, B, span, n, step, x, y, every, nb, hidden };
+    return { shown, dev, strip, H, B, span, n, step, x, y, every, nb, hidden };
   }
   const aria = (m: VqMeasure, name: string, c: ReturnType<typeof chart>) =>
     `${name} change from baseline over ${c.n} recordings, with the noise band of plus or minus ${m.bandDb.toFixed(1)} decibels. ${chartCaption(m)}.`;
@@ -128,7 +132,7 @@
             {/each}
             <text x={L - 6} y={c.H - c.B + 22} text-anchor="end">dB</text>
             {#each c.shown as p, i (p.id)}
-              {#if p.state === 'device'}
+              {#if c.strip(p)}
                 <rect
                   x={c.x(i) - 6}
                   y={c.H - c.B + 4}
@@ -139,6 +143,22 @@
                   stroke-width="2"
                   stroke-dasharray="3 2"
                 />
+                {#if p.state === 'excluded' && p.why}
+                  <text x={c.x(i)} y={c.H - c.B - 4} text-anchor="middle" data-testid="vq-hollow-label">{REASON_TEXT[p.why]}</text>
+                {/if}
+              {:else if p.state === 'excluded' && p.why}
+                <!-- left out of the baseline and every comparison: hollow, dashed, named -->
+                <circle
+                  cx={c.x(i)}
+                  cy={c.y(p.change as number)}
+                  r="6"
+                  fill="var(--surface)"
+                  stroke="var(--text-muted)"
+                  stroke-width="2"
+                  stroke-dasharray="3 2"
+                  data-testid="vq-hollow"
+                />
+                <text x={c.x(i)} y={c.y(p.change as number) - 12} text-anchor="middle" data-testid="vq-hollow-label">{REASON_TEXT[p.why]}</text>
               {:else}
                 <circle
                   cx={c.x(i)}
@@ -164,6 +184,9 @@
       <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="2" /></svg>Within noise</span>
       <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="var(--accent-data)" /></svg>Outside band</span>
       <span><svg width="22" height="14" aria-hidden="true"><rect x="1" y="2" width="20" height="10" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-dasharray="3 2" /></svg>Noise band</span>
+      {#if vq.weight.points.concat(vq.breath.points).some((p) => p.state === 'excluded')}
+        <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="3 2" /></svg>Not compared</span>
+      {/if}
       {#if vq.weight.points.concat(vq.breath.points).some((p) => p.state === 'device')}
         <span><svg width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="3 2" /></svg>Other mic</span>
       {/if}

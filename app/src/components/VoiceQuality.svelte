@@ -13,7 +13,9 @@
     type VqMeasure,
     type VqPoint,
   } from '../lib/voicequality';
+  import { REASON_TEXT } from '../lib/quality';
   import Badge from '../design/Badge.svelte';
+  import EqualNot from '@lucide/svelte/icons/equal-not';
   import Activity from '@lucide/svelte/icons/activity';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Equal from '@lucide/svelte/icons/equal';
@@ -72,6 +74,8 @@
             {:else if verdict === 'lower'}<MoveDownRight size={16} aria-hidden="true" />Lower
             {:else}<Equal size={16} aria-hidden="true" />Within noise{/if}
           </span>
+        {:else if p.state === 'excluded'}
+          <span class="chip"><EqualNot size={16} aria-hidden="true" />Not compared</span>
         {:else if p.state === 'quiet'}
           <span class="chip"><AudioLines size={16} aria-hidden="true" />Not measured</span>
         {:else if p.state === 'device'}
@@ -109,6 +113,11 @@
               <span>−{span}</span><span class="mid">0</span><span>+{span}</span>
             </div>
           </div>
+        </div>
+      {:else if p.state === 'excluded' && p.why}
+        <div class="meas">
+          <span class="val num">{v1(p.value as number)} dB</span>
+          <span class="muted" data-testid="{id}-excluded"><b>Not compared</b> · {REASON_TEXT[p.why]}</span>
         </div>
       {:else if p.state === 'nobase' || p.inBaseline}
         {@const bandW = BAND_W[r.kind]}

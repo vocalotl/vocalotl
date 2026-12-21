@@ -15,6 +15,8 @@
   import { downloadRecording } from '../lib/download';
   import { checkTiles, signed, verdict } from '../lib/sessionview';
   import { claimsFor } from '../lib/claims';
+  import { excludedReason, REASON_TEXT } from '../lib/quality';
+  import EqualNot from '@lucide/svelte/icons/equal-not';
   import ClaimMark from './ClaimMark.svelte';
   import NcIcon from './NcIcon.svelte';
   import PassageMark from './PassageMark.svelte';
@@ -184,6 +186,8 @@
   const checksWarn = $derived(
     problems > 0 || tiles.some((t) => t.status !== 'ok'),
   );
+  // a recording problem that leaves resonance out of comparisons, trends and goals (the number itself is still shown)
+  const scaleWhy = $derived(session ? excludedReason(session.result, 'scale') : null);
   const pitch = $derived(cues ? describePitch(cues) : null);
   const scaleText = $derived(cues ? describeScale(cues, reference) : null);
   const pitchVerdict = $derived(
@@ -651,6 +655,11 @@
             </span>
           {/if}
         </div>
+        {#if scaleWhy}
+          <div class="ncline" data-testid="resonance-excluded">
+            <EqualNot size={16} aria-hidden="true" /><b>Not compared</b> · {REASON_TEXT[scaleWhy]}
+          </div>
+        {/if}
         <div class="ci num">
           <span class="rg" title="95% range"
             ><MoveHorizontal size={16} aria-hidden="true" />{resPct(cues.scaleCi[0])}–{resPct(cues.scaleCi[1])} %</span
@@ -866,6 +875,16 @@
 />
 
 <style>
+  .ncline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+  }
+  .ncline b {
+    color: var(--text);
+  }
   .page-session {
     display: flex;
     flex-direction: column;

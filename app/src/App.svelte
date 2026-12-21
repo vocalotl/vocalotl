@@ -9,6 +9,8 @@
   import { toInt16 } from './lib/pcm';
   import type { CheckReport } from './lib/dsp';
   import { explainError } from './lib/errors';
+  import NotSaved from './components/NotSaved.svelte';
+  import type { Fatal } from './lib/quality';
   import {
     BLOCKING,
     findingsToFlags,
@@ -103,9 +105,12 @@
     | 'passage'
     | 'recording'
     | 'analyzing'
+    | 'not-saved'
     | 'results';
   let step = $state<Step>('start');
   let error = $state('');
+  // Why the last take was not saved (the "Not saved" screen): a take that failed a hard check is dropped, never stored.
+  let notSaved = $state<Fatal | null>(null);
   let theme = $state<Theme>(loadTheme());
   let reference = $state<Reference | null>(null);
   // The text to read: the one used last (the tiles on the reading screen change it). Every text is fetched at start, so
@@ -179,6 +184,7 @@
     'check-result',
     'passage',
     'recording',
+    'not-saved',
   ];
   // Live pitch and the drills are full-screen too; they draw their own header (components/PracticeShell.svelte).
   const pfocus = $derived(
@@ -189,7 +195,7 @@
   );
   const focus = $derived(router.route === 'home' && FOCUS_STEPS.includes(step));
   const stepIndex = $derived(
-    step === 'passage' || step === 'recording' ? 1 : 0,
+    step === 'not-saved' ? 2 : step === 'passage' || step === 'recording' ? 1 : 0,
   );
   // "Before you record" is a step of the first recording only; it names itself in the stepper, as in its mockup.
   const STEPS = $derived(
@@ -307,10 +313,20 @@
     mic = null;
     clearInterval(timer);
     error = '';
+    notSaved = null;
     unsaved = null;
     justSaved.id = null;
     step = 'start';
     location.hash = '#/';
+  }
+
+  // Retake after a take that was not saved: the microphone is still open and checked, so back to the text; a file goes back to Home.
+  function retake() {
+    notSaved = null;
+    elapsed = 0;
+    level = 0;
+    if (mic) step = 'passage';
+    else reset();
   }
 
   // The Record button of the navigation: resume a flow in progress, otherwise start one from Home.
@@ -497,12 +513,24 @@
     error = '';
     try {
       let used = passage;
-      let result;
+      let take;
+      // the browser kept its processing on although the microphone was asked for none: weight is then not compared
+      const processing =
+        source === 'microphone' &&
+        settingsFlag({ ...REQUESTED }, (mic?.settings ?? {}) as Record<string, unknown>).length > 0;
       if (source === 'file') {
         // a file is of any text: found by the gate on each graph, the last one used first
-        ({ passage: used, result } = await analyzeFile(audio, rate, usual));
+        ({ passage: used, take } = await analyzeFile(audio, rate, usual));
         passage = used;
-      } else result = await analyze(audio, rate, used);
+      } else take = await analyze(audio, rate, used, processing);
+      if (take.fatal) {
+        // a take that fails a hard check is not saved, not shown, not kept in memory: only the reason and Retake
+        memoryAudio.clear();
+        notSaved = take.fatal;
+        step = 'not-saved';
+        return;
+      }
+      const result = take.result;
       const s: Session = {
         id: newId(),
         createdAt: new Date().toISOString(),
@@ -820,6 +848,8 @@
           Measuring your recording. This takes a few seconds.
         </p>
       </div>
+    {:else if step === 'not-saved' && notSaved}
+      <NotSaved fatal={notSaved} onretake={retake} />
     {:else if step === 'results' && unsaved}
       <SessionPage
         id={unsaved.id}

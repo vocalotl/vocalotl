@@ -12,6 +12,8 @@ Owner, 2026-12-21 (on QA2 O1): "No we should detect bad recordings in general." 
 | Not counted: too noisy | `png/badrec-noise-390.png` | `png/badrec-noise-1440.png` | `png/badrec-noise-dark-*.png` |
 | Caveat on a saved result (too loud) | `png/badrec-caveat-390.png` (`-full`) | `png/badrec-caveat-1440.png` | `png/badrec-caveat-dark-*.png` |
 
+The rows below say "Not counted", the tag as first drawn; the owner renamed it "Not saved" (Owner answers) and `badrec.html` and the PNGs now show the new tag.
+
 Sources: `mockups/badrec.html` (`?s=text|short|quiet|noise`), `mockups/badrec-caveat.html`.
 
 - **Not counted** (one screen for every fatal reason, from the qa2 no-match card): the reason's icon in an amber circle, the reason as the headline (2–3 words), a "Not counted" tag (save-off icon), one meter (where the take landed against the "Needed" tick; words show "38 / 100", sound meters show no numbers), one fix line, **Retake**. Nothing saved, nothing shown.
@@ -40,6 +42,16 @@ Accessibility: axe-core 4.x (wcag2a, wcag2aa, wcag21aa, best-practice) through `
 Self-critique (design-critique checklist): one task per screen, one primary action; the meter shows how far off the take was without numbers a person cannot act on. Risk: "Too short" and "Didn't match the text" share the words meter, told apart only by headline, icon and fix line; that is intended (same measure, different cause). The amber colour of a fatal state matches the warn tone used for checks; red is kept for destructive actions.
 
 Build notes: move focus to the headline when the screen appears; keep the take's audio out of storage on the fatal path (today's "save off" path does this).
+
+## Owner answers (2026-12-21)
+
+The owner answered this review and the mockups `mockups/badrec.html` and `mockups/badrec-caveat.html`:
+
+1. **Build the fatal state** ("Build it"): a take that fails a hard check shows the mockup card and Retake, and is **not saved** (no history, no Progress).
+2. **Tag text: "Not saved"** replaces "Not counted" everywhere in the design ("Not compared" stays for saved takes).
+3. **Saved takes with a softer problem:** on Progress a **hollow point labelled with the reason**, left out of the trend and of progress claims.
+
+Earlier answers the build relies on: "No we should detect bad recordings in general" (the "save as the other text" flow is dropped; wrong text on the mic path is simply fatal). Which problem is fatal, which leaves one measure out and which is a note was decided by the lead from the recording-problems study (`bad-recordings.md`, "Revision after the recording-problems study"); the owner did not choose individual thresholds.
 
 ## Review (independent, 2026-12-21)
 

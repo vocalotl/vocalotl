@@ -11,6 +11,7 @@ import {
   type NotComparable,
 } from './change';
 import { fmtRes, resPct } from './resonance';
+import { excludedReason, REASON_TEXT } from './quality';
 import type { Session } from './storage';
 
 const signed = (v: number, digits = 0) => {
@@ -20,8 +21,9 @@ const signed = (v: number, digits = 0) => {
 const semitones = (hz: number, ref: number) => 12 * Math.log2(hz / ref);
 
 export type ClaimKind = 'pitch' | 'scale';
-/** up/down: clear; none: no clear change; missing: no pitch in one of the sessions. */
-export type Verdict = 'up' | 'down' | 'none' | 'missing';
+/** up/down: clear; none: no clear change; missing: no pitch in one of the sessions; excluded: a problem with one of the recordings
+ *  (too noisy, too few vowels...) leaves this measure out of the comparison ("Not compared · reason"). */
+export type Verdict = 'up' | 'down' | 'none' | 'missing' | 'excluded';
 
 export interface Claim {
   kind: ClaimKind;
@@ -48,6 +50,7 @@ const WORDS: Record<Verdict, string> = {
   down: 'clear drop',
   none: 'no clear change',
   missing: 'not measured',
+  excluded: 'Not compared',
 };
 
 /// The two verdicts from session `a` (earlier) to `b` (later).
@@ -71,6 +74,9 @@ export function claimsFor(a: Session, b: Session): Claims {
     : null;
   const v = (c: Change | null): Verdict => (c ? direction(c) : 'none');
   const pv: Verdict = pitchOk ? v(pc) : 'missing';
+  // a recording whose resonance is left out (recording problems, `assessRecording`) makes no resonance claim, whatever the size
+  const why = excludedReason(b.result, 'scale') ?? excludedReason(a.result, 'scale');
+  const sv: Verdict = why ? 'excluded' : v(sc);
   return {
     comparable: (sc?.comparable ?? true) && (pc?.comparable ?? true),
     why: sc?.why ?? pc?.why ?? null,
@@ -85,10 +91,10 @@ export function claimsFor(a: Session, b: Session): Claims {
     },
     scale: {
       kind: 'scale',
-      verdict: v(sc),
+      verdict: sv,
       name: 'Resonance',
-      words: WORDS[v(sc)],
-      nums: `${resPct(ca.scale)} → ${fmtRes(cb.scale)}`,
+      words: WORDS[sv],
+      nums: why ? REASON_TEXT[why] : `${resPct(ca.scale)} → ${fmtRes(cb.scale)}`,
     },
   };
 }

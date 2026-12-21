@@ -4,7 +4,16 @@
 import { DEFAULTS, loadAligner, type Aligner } from '@align/align.js';
 import { loadDsp, type CheckReport, type Dsp, type Interval } from './dsp';
 import { medianF0Ci } from './bootstrap';
-import { assessPassage, MIN_F0_VOICED_S, passesGate, type Flag } from './quality';
+import {
+  assessPassage,
+  assessRecording,
+  MIN_F0_VOICED_S,
+  passesGate,
+  type Fatal,
+  type Flag,
+  type PipelineError,
+  type Quality,
+} from './quality';
 import { voiceMeasures, type VoiceMeasures } from './voice';
 import { DEFAULT_PASSAGE, type PassageId } from './passages';
 
@@ -116,6 +125,8 @@ export interface AnalysisResult {
   passage: PassageStats;
   checks: CheckReport;
   flags: Flag[];
+  /** Measures left out of comparisons, trends and goals, and the problems that are notes (`assessRecording`). Absent in results made before it. */
+  quality?: Quality;
   /** Weight and CPPS, stored with units, usable counts and method names; suppressed when unusable. Not shown anywhere yet. */
   voice: VoiceMeasures;
 }
@@ -265,13 +276,19 @@ export function analysisRequest(iv: ReturnType<typeof extractIntervals>) {
   };
 }
 
+export interface TakeOptions {
+  /** The browser kept its sound processing on although it was asked not to (the sound check's `settings-ignored`). */
+  browserProcessing?: boolean;
+}
+
 export function analyzeRecording(
   eng: Engines,
   audio: Float32Array,
   rate: number,
   passageId: PassageId = DEFAULT_PASSAGE,
+  opts: TakeOptions & { checks?: CheckReport } = {},
 ): AnalysisResult {
-  const checks = eng.dsp.check(audio, rate);
+  const checks = opts.checks ?? eng.dsp.check(audio, rate);
   const pcm = rate === RATE ? audio : eng.dsp.resample(audio, rate, RATE);
   const { al, iv, graph } = alignPassage(eng, pcm, passageId);
   // The pitch statistics use the frames inside the aligned speech only; the mains line found in the aligner's silences is taken
@@ -318,7 +335,45 @@ export function analyzeRecording(
     cppsDb: an.weight.cpps_praat_vowels_db,
   };
   const flags = assessPassage(passage, checks);
-  return { cues, passage, checks, flags, voice: voiceMeasures(an, flags) };
+  const { quality } = assessRecording({
+    checks,
+    passage,
+    browserProcessing: opts.browserProcessing,
+  });
+  return { cues, passage, checks, flags, quality, voice: voiceMeasures(an, flags) };
+}
+
+/// What an analysis comes to: a result to save, or the reason the take is not saved (`assessRecording`).
+export type Take = { fatal: Fatal } | { fatal: null; result: AnalysisResult };
+
+const PIPELINE_ERRORS: string[] = ['too-short', 'no-alignment', 'no-vowels'] satisfies PipelineError[];
+
+/// `analyzeRecording` with the outcome rule applied: a take that fails a hard check (too quiet, too noisy, wrong text, too few
+/// words, too short, no speech) comes back as `fatal` and nothing else. The pipeline's own plain errors are fatal too, but a
+/// level problem is named first (a quiet take also fails to align).
+export function analyzeTake(
+  eng: Engines,
+  audio: Float32Array,
+  rate: number,
+  passageId: PassageId = DEFAULT_PASSAGE,
+  opts: TakeOptions = {},
+): Take {
+  const checks = eng.dsp.check(audio, rate);
+  let result: AnalysisResult;
+  try {
+    result = analyzeRecording(eng, audio, rate, passageId, { ...opts, checks });
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    if (!PIPELINE_ERRORS.includes(m)) throw e;
+    const { fatal } = assessRecording({ checks, passage: null, error: m as PipelineError });
+    return { fatal: fatal! };
+  }
+  const { fatal } = assessRecording({
+    checks,
+    passage: result.passage,
+    browserProcessing: opts.browserProcessing,
+  });
+  return fatal ? { fatal } : { fatal: null, result };
 }
 
 export { loadDsp };

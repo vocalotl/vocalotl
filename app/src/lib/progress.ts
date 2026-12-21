@@ -9,11 +9,16 @@ import {
   direction,
   type Change,
 } from './change';
+import { excludedReason, type Reason } from './quality';
 import type { Session } from './storage';
 
 export type Kind = 'pitch' | 'scale';
 
 export const semitones = (hz: number, ref: number) => 12 * Math.log2(hz / ref);
+
+/// The first session whose resonance counts (is not left out by a recording problem), or null.
+export const firstCounting = (oldestFirst: Session[]): Session | null =>
+  oldestFirst.find((s) => !excludedReason(s.result, 'scale')) ?? null;
 
 /// Baseline pitch: the first session with a measured median F0.
 export function baselineF0(oldestFirst: Session[]): number | null {
@@ -32,6 +37,8 @@ export interface Pt {
   hi: number | null;
   /** Semitones of F0 above the baseline (resonance tooltips). */
   f0St: number | null;
+  /** Why this point is left out of the line, trend and baseline (a recording problem: "Not compared · reason"); the chart draws it hollow. */
+  why?: Reason | null;
 }
 
 /// Points of one chart, oldest first. Pitch leaves out sessions without a measured pitch.
@@ -63,6 +70,7 @@ export function series(oldestFirst: Session[], kind: Kind): Pt[] {
         v: c.scale,
         lo: c.scaleCi[0],
         hi: c.scaleCi[1],
+        why: excludedReason(s.result, 'scale'),
       });
   }
   return out;
@@ -169,6 +177,8 @@ export function trends(
           setup: setupOf(s),
         };
   for (const k of ['scale', 'pitch'] as const) {
+    // a recording whose resonance is left out makes no resonance trend
+    if (k === 'scale' && (excludedReason(first.result, 'scale') || excludedReason(last.result, 'scale'))) continue;
     const c = reliableChange(
       rd(first, k),
       rd(last, k),

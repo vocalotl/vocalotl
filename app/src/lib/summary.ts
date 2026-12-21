@@ -1,5 +1,6 @@
 // What Home says about a list of sessions (newest first): the latest, the oldest session of the latest one's text (baseline), the change in resonance
 // since the first session, and the points for the sparkline. Pure.
+import { excludedReason } from './quality';
 import type { Session } from './storage';
 import { passageOf } from './passages';
 import { reliableChange, SDC_SCALE_REL, setupOf, type Change } from './change';
@@ -43,7 +44,8 @@ export function summarize(sessionsNewestFirst: Session[]): HomeSummary | null {
       sessionsNewestFirst.length < 2
         ? null
         : reliableChange(rd(first), rd(latest), SDC_SCALE_REL),
-    points: [...sessionsNewestFirst].reverse().map((s) => ({
+    // a recording whose resonance is left out of comparisons is not on the sparkline either
+    points: [...sessionsNewestFirst].reverse().filter((s) => !excludedReason(s.result, 'scale')).map((s) => ({
       t: Date.parse(s.createdAt),
       v: s.result.cues.scale,
       lo: s.result.cues.scaleCi[0],

@@ -1,5 +1,5 @@
 // Promise client of the analysis worker.
-import type { AnalysisResult } from './analysis';
+import type { Take } from './analysis';
 import type { CheckReport } from './dsp';
 import type { PassageId } from './passages';
 
@@ -55,21 +55,23 @@ function call<T>(
   audio: Float32Array,
   rate: number,
   passage?: PassageId,
+  processing?: boolean,
 ): Promise<T> {
   return new Promise<T>((ok, fail) => {
     const id = next++;
     pending.set(id, { ok: ok as (v: never) => void, fail });
-    get().postMessage({ id, type, audio, rate, passage });
+    get().postMessage({ id, type, audio, rate, passage, processing });
   });
 }
 
 export const checkAudio = (audio: Float32Array, rate: number) =>
   call<CheckReport>('check', audio, rate);
-export const analyze = (audio: Float32Array, rate: number, passage: PassageId) =>
-  call<AnalysisResult>('analyze', audio, rate, passage);
+/// `processing`: the browser kept its sound processing on (the take's weight is then not compared).
+export const analyze = (audio: Float32Array, rate: number, passage: PassageId, processing = false) =>
+  call<Take>('analyze', audio, rate, passage, processing);
 /// A file: its text is detected (`last` is tried first) and the result is of that text.
 export const analyzeFile = (audio: Float32Array, rate: number, last: PassageId) =>
-  call<{ passage: PassageId; result: AnalysisResult }>('detect', audio, rate, last);
+  call<{ passage: PassageId; take: Take }>('detect', audio, rate, last);
 /// The recording at 16 kHz, the rate it is stored and analysed at.
 export const resample16k = (audio: Float32Array, rate: number) =>
   call<Float32Array>('resample', audio, rate);

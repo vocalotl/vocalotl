@@ -6,6 +6,7 @@
 // Baseline: the mean of the first 3 recordings with a usable reading on one setup (`setupOf`). The baseline setup is the first
 // setup to collect 3. A later recording is compared only on that setup and only at a pitch close to the baseline's.
 import { SDC_F0_REL, setupOf } from './change';
+import { excludedReason, type Reason } from './quality';
 import type { Session } from './storage';
 import { trackerWorstErrorDb } from './voice';
 
@@ -51,7 +52,9 @@ export type VqState =
   /** Recorded on another microphone or setup than the baseline. */
   | 'device'
   /** Pitch is outside the baseline's range. */
-  | 'f0';
+  | 'f0'
+  /** A recording problem leaves this measure out (too noisy, Voice Isolation, no high sounds, sound processing): the value is shown, never compared, never in a baseline. */
+  | 'excluded';
 
 export interface VqPoint {
   id: string;
@@ -69,6 +72,8 @@ export interface VqPoint {
   nOnSetup: number;
   /** Median pitch (Hz) the reading was made at. */
   f0Hz: number | null;
+  /** Why the measure is left out, in state `excluded`. */
+  why?: Reason;
 }
 
 export interface VqMeasure {
@@ -84,7 +89,7 @@ const fin = (x: unknown): x is number =>
   typeof x === 'number' && Number.isFinite(x);
 
 type Vq = Pick<Session, 'id' | 'createdAt' | 'source' | 'device'> & {
-  result: { voice?: Session['result']['voice'] };
+  result: { voice?: Session['result']['voice']; quality?: Session['result']['quality'] };
 };
 
 /// The reading of one session: value and pitch. A session stored without voice measures counts as not measured.
@@ -109,12 +114,13 @@ export function voiceQualityMeasure(
     t: Date.parse(s.createdAt),
     setup: setupOf(s),
     ...readingOf(s, kind),
+    why: excludedReason(s.result, kind),
   }));
   // Usable recordings per setup, in order; the first setup to reach BASELINE_N owns the baseline.
   const bySetup = new Map<string, typeof rows>();
   let owner: string | null = null;
   for (const r of rows) {
-    if (r.value === null) continue;
+    if (r.value === null || r.why) continue; // a left-out reading is no part of a baseline
     const l = bySetup.get(r.setup) ?? [];
     l.push(r);
     bySetup.set(r.setup, l);
@@ -146,6 +152,11 @@ export function voiceQualityMeasure(
     };
     const n = total(r.setup);
     if (r.value === null) return { ...p, state: 'quiet', nOnSetup: n };
+    if (r.why) {
+      // shown against the baseline when there is one on the same setup (a hollow point), never compared
+      const change = baseline && r.setup === baseline.setup ? r.value - baseline.mean : null;
+      return { ...p, state: 'excluded', why: r.why, change, nOnSetup: n };
+    }
     if (!baseline || p.inBaseline) {
       // The baseline recordings are the baseline: no comparison with themselves. After the baseline exists they show their spread around it.
       const change = baseline ? r.value - baseline.mean : null;

@@ -4,13 +4,13 @@ Each module is **optional** for the participant and for the pilot. A participant
 
 | | Question it answers | Extra effort | Needs audio | Replaces / decides | Status |
 |---|---|---|---|---|---|
-| **a** Multi-day voice quality | How much do weight and breathiness move between days, same device, nothing trained? | check-in (same passage) on 5 days | no (export) | checks on phones the bands 5.0 dB (weight), 2.6 dB (breathiness) in `voicequality.ts`, measured on LibriSpeech chapters (`vq-multiday-results.md`) | ready for approval |
+| **a** Multi-day voice quality | How much do weight and breathiness move between days, same device, nothing trained? | check-in (same passage) on 5 days | no (export) | checks on phones the shipped bands 5.0 dB (weight), 2.6 dB (breathiness) in `voicequality.ts` (no longer provisional; measured on LibriSpeech chapters, `vq-multiday-results.md`) | ready for approval |
 | **b** Four passages | Can resonance (and pitch) be compared across Rainbow, North Wind, Bakery, Storm? Do the new texts align on real people? | read all 4 on 2 of the days (+3 min) | no (export) | "Not compared · Different text" rule in `change.ts` | ready for approval |
 | **c** Held "ee" | Does live resonance from a held /IY/ ("heed") agree with the check-in? | 5 x held "ee" (1-2 s) on 2 days | **yes** | whether live resonance enters the resonance drill | **pending owner decision** |
 
 ## a. Same-device multi-day bands (weight, breathiness)
 
-- Why: the bands now come from audiobook readers on home microphones, chapters as days (`docs/research/vq-multiday-results.md`); phones and browsers are not in them.
+- Why: the bands come from audiobook readers on home microphones, chapters as days (`docs/research/vq-multiday-results.md`) and are no longer provisional; phones and browsers are not in them, so this checks them there (rule 3 of `prereg-pilot.md` is moot).
 - Do: Rainbow check-in on **5 different days** within 14 days; same device, browser, microphone and room; no voice training in the 2 hours before; your everyday speaking voice, the same each day.
 - Data: `h1h2StarDb`, `cppsDb`, frame counts, median pitch, setup key, from the export.
 - Matches the app: one day compared with the mean of the first 3.

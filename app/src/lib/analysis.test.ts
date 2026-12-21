@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   analyzeRecording,
+  analyzeTake,
   createEngines,
   extractIntervals,
   parseGraph,
@@ -207,5 +208,66 @@ describe('interval extraction', () => {
     expect(r.noise).toEqual([[0, 0.5]]);
     expect(r.speech).toHaveLength(2);
     expect(r.garbage).toBeCloseTo(0.2);
+  });
+});
+
+// The outcome rule on the real pipeline (docs/design/bad-recordings.md): what each kind of bad take comes to. The variants are made
+// from the synthetic fixture (white noise from a fixed generator, gain, truncation, reversal, a windowed-sinc low-pass).
+describe('analyzeTake: what a take comes to', () => {
+  let seed = 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  const take = (x: Float32Array, rate = 16000) => analyzeTake(eng, x, rate, 'rainbow');
+  const lowpass = (x: Float32Array, fc: number, n = 255) => {
+    const h = new Float32Array(n);
+    const m = (n - 1) / 2;
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const k = i - m;
+      const w = 0.42 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1)) + 0.08 * Math.cos((4 * Math.PI * i) / (n - 1));
+      h[i] = (k === 0 ? (2 * fc) / 16000 : Math.sin(((2 * Math.PI * fc) / 16000) * k) / (Math.PI * k)) * w;
+      sum += h[i];
+    }
+    const y = new Float32Array(x.length);
+    for (let i = 0; i < x.length; i++) {
+      let a = 0;
+      for (let j = 0; j < n && i - j >= 0; j++) a += (h[j] / sum) * x[i - j];
+      y[i] = a;
+    }
+    return y;
+  };
+  const reason = (t: ReturnType<typeof take>) => (t.fatal ? t.fatal.reason : 'saved');
+  const excluded = (t: ReturnType<typeof take>) => (t.fatal ? null : t.result.quality!.excluded);
+
+  it('the clean fixture is saved with nothing left out', () => {
+    const t = take(rec.samples);
+    expect(reason(t)).toBe('saved');
+    expect(excluded(t)).toEqual({});
+  });
+  it('45 dB down: too quiet', () => {
+    expect(reason(take(rec.samples.map((v) => v * 10 ** (-45 / 20))))).toBe('quiet');
+  });
+  it('white noise at about 3 dB over the voice: too noisy', () => {
+    expect(reason(take(rec.samples.map((v) => v + 0.05 * rnd())))).toBe('noise');
+  });
+  it('white noise at about 17 dB: saved, breathiness and resonance not compared', () => {
+    expect(excluded(take(rec.samples.map((v) => v + 0.0105 * rnd())))).toEqual({ breath: 'noise', scale: 'noise' });
+  });
+  it('half the text: too short, with the words found', () => {
+    const t = take(rec.samples.slice(0, rec.samples.length >> 1));
+    expect(t.fatal).toMatchObject({ reason: 'short', meter: { label: 'Words' } });
+  });
+  it('the take played backwards: not the text', () => {
+    expect(reason(take(Float32Array.from([...rec.samples].reverse())))).toBe('text');
+  });
+  it('a steady tone: not enough speech', () => {
+    const tone = new Float32Array(16000 * 30).map((_, i) => 0.2 * Math.sin((2 * Math.PI * 200 * i) / 16000));
+    expect(take(tone).fatal).toMatchObject({ reason: 'speech', meter: null });
+  });
+  it('a 3 kHz low-pass: saved, resonance and weight not compared', () => {
+    expect(excluded(take(lowpass(rec.samples, 3000)))).toEqual({ scale: 'band', weight: 'band' });
+  });
+  it('the browser kept its processing on: weight not compared', () => {
+    const t = analyzeTake(eng, rec.samples, rec.rate, 'rainbow', { browserProcessing: true });
+    expect(t.fatal ? null : t.result.quality!.excluded).toEqual({ weight: 'processing' });
   });
 });

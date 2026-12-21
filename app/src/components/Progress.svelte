@@ -4,6 +4,7 @@
   import { sessionsRev, bumpSessions } from '../lib/sessionsStore.svelte';
   import {
     baselineF0,
+    firstCounting,
     inRange,
     series,
     timeDomain,
@@ -21,6 +22,7 @@
   import PassageMark from './PassageMark.svelte';
   import NcIcon from './NcIcon.svelte';
   import { reasonText } from '../lib/notcompared';
+  import { excludedReason, REASON_TEXT } from '../lib/quality';
   import { goalState } from '../lib/goalStore.svelte';
   import { startAndLatest, targetBand } from '../lib/goal';
   import Target from '@lucide/svelte/icons/target';
@@ -121,8 +123,12 @@
       ? startSession.result.cues.f0MedianHz
       : baselineF0(oldest),
   );
+  // the start line of the resonance chart: the start session, or the first one whose resonance counts
   const baseScale = $derived(
-    (startSession ?? oldest[0])?.result.cues.scale ?? null,
+    (startSession && !excludedReason(startSession.result, 'scale')
+      ? startSession
+      : firstCounting(oldest)
+    )?.result.cues.scale ?? null,
   );
   const claims = $derived(
     ready ? claimsFor(startSession ?? oldest[0], oldest[oldest.length - 1]) : null,
@@ -171,8 +177,9 @@
       value: fmtRes(c.scale),
       range: range2(resPct(c.scaleCi[0]), resPct(c.scaleCi[1]), 0),
     });
+    const why = excludedReason(s.result, 'scale');
     return {
-      when: `${dayStr(Date.parse(s.createdAt))} · ${s.source === 'file' ? 'from a file' : 'microphone'}`,
+      when: `${dayStr(Date.parse(s.createdAt))} · ${s.source === 'file' ? 'from a file' : 'microphone'}${why ? ` · Not compared · ${REASON_TEXT[why]}` : ''}`,
       items,
     };
   }

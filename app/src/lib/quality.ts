@@ -45,12 +45,12 @@ export const CHECK_COPY: Record<string, Copy> = {
     title: 'The recording is too quiet.',
     fix: 'Move the microphone closer, about a hand’s width from your mouth. Speak at your normal volume.',
     effect:
-      'Quiet sound is harder to tell from background noise, so the resonance is less accurate.',
+      'This take would not be saved: quiet sound is hard to tell from background noise.',
   },
   clipping: {
     title: 'The recording is too loud, so the loudest parts are cut off.',
     fix: 'Move the microphone farther away or lower the input volume.',
-    effect: 'Cut-off sound changes the result, and the resonance will be off.',
+    effect: 'A little cut-off sound barely moves your numbers. They still count.',
   },
   'voice-held': {
     title: 'No voice was heard.',
@@ -60,14 +60,14 @@ export const CHECK_COPY: Record<string, Copy> = {
   noise: {
     title: 'There is too much background noise.',
     fix: 'Find a quieter room and hold the microphone closer.',
-    effect: 'Background noise makes pitch and resonance less accurate.',
+    effect: 'Below 20 dB, breathiness and resonance are not compared. Below 15 dB the take is not saved. Pitch still counts.',
   },
   gate: {
     title:
       'Quiet moments are completely silent. Your microphone or device is cutting out quiet sound.',
     fix: 'Turn off noise reduction or Voice Isolation. On iPhone: open Control Center, tap Mic Mode, choose Standard. Or use another microphone.',
     effect:
-      'The start and end of words may be cut off, so the resonance may be off.',
+      'Your numbers still count. A device that cuts out quiet sound can clip word ends.',
   },
   hum: {
     title: 'There is a steady hum in the background.',
@@ -79,29 +79,29 @@ export const CHECK_COPY: Record<string, Copy> = {
     title: 'The microphone gets louder during pauses.',
     fix: 'Turn off automatic volume (also called auto gain) in your device settings, or use another microphone.',
     effect:
-      'This mostly affects voice weight (how heavy or light a voice sounds), which this app does not measure. It slightly affects pitch and resonance.',
+      'Your numbers still count. Automatic volume barely moves them.',
   },
   'nr-hangover': {
     title: 'Background sound fades out after you speak. Noise reduction is on.',
     fix: 'Turn off noise reduction or Voice Isolation. On iPhone: open Control Center, tap Mic Mode, choose Standard. Or use another microphone.',
-    effect: 'Noise reduction changes your voice, so the resonance may be off.',
+    effect: 'Your numbers still count. Noise reduction can change your voice a little.',
   },
   bandlimit: {
     title: 'This microphone does not pick up high sounds.',
     fix: 'Use the built-in microphone or a wired one. Do not use a Bluetooth headset.',
     effect:
-      'Missing high sounds mostly affect voice weight and “s” sounds. We do not know yet how much they affect resonance.',
+      'Below 5 kHz, resonance and weight are not compared. Pitch still counts.',
   },
   'voice-isolation': {
     title: 'Voice Isolation is on. It changes your voice.',
     fix: 'Open Control Center, tap Mic Mode, choose Standard. Then make a new recording.',
     effect:
-      'The filter removes parts of your voice. Do not rely on the numbers from this recording.',
+      'The filter changes how breathy your voice sounds, so breathiness is not compared. Pitch and resonance still count.',
   },
   'settings-ignored': {
     title: 'The browser did not turn off its sound processing.',
     fix: 'Try another browser or microphone.',
-    effect: 'Processed sound can change your pitch and resonance results.',
+    effect: 'Weight is not compared. Pitch and resonance still count.',
   },
 };
 
@@ -238,3 +238,176 @@ export function assessPassage(p: PassageLike, checks: CheckReport): Flag[] {
   }
   return flags;
 }
+
+// ---- What a take is worth: fatal, per measure, or a note
+//
+// One rule for the whole app (docs/design/bad-recordings.md, "Revision after the recording-problems study", numbers from
+// docs/research/recording-problems-results.md). A recording that fails a hard check is NOT SAVED ("Not saved" screen). A saved
+// take can have one measure left out of every comparison, trend and goal ("Not compared · reason"; the point is hollow on
+// Progress). Everything else is a note in the Recording checks list and counts normally. Pitch is never left out: no simulated
+// problem moved it by more than its threshold except truncation and the phone band.
+
+/** The measures a problem can leave out (pitch never is). */
+export type Measure = 'scale' | 'weight' | 'breath';
+export type Reason = 'noise' | 'band' | 'processing' | 'few-vowels' | 'isolation';
+/** Why a take is not saved, in the order the screen names them when several apply. */
+export type FatalReason = 'quiet' | 'noise' | 'text' | 'short' | 'speech';
+export const FATAL_ORDER: FatalReason[] = ['quiet', 'noise', 'text', 'short', 'speech'];
+/** The errors the alignment pipeline throws (analysis.ts). */
+export type PipelineError = 'too-short' | 'no-alignment' | 'no-vowels';
+
+export const RECORDING_RULE = {
+  /** Voice over noise (aligner silence, `passage.snrDb`) below this: not saved. Bottom of the benchmark's validated range. */
+  fatalSnrDb: 15,
+  /** Below this (and from `fatalSnrDb` up): breathiness always, resonance 15-20 dB, are not compared. */
+  measureSnrDb: 20,
+  /** Loud frames below this (dBFS, p95 of 20 ms RMS; the `level` check): not saved. */
+  quietDbfs: -60,
+  /** Band edge (Hz) below which resonance and weight are not compared; below `bandNoteHz` it is a note. */
+  bandMeasureHz: 5000,
+  bandNoteHz: 8000,
+  /** Meter scales of the "Not saved" screen: where the take landed against what is needed. */
+  meter: { loudnessFloorDbfs: -90, loudnessSpanDb: 60, snrSpanDb: 30 },
+} as const;
+
+/** The reason of a per-measure exclusion, in 1-3 words (the second half of "Not compared · reason"). */
+export const REASON_TEXT: Record<Reason, string> = {
+  noise: 'Too noisy',
+  band: 'No high sounds',
+  processing: 'Sound processing',
+  'few-vowels': 'Few vowels',
+  isolation: 'Voice Isolation',
+};
+
+export interface Quality {
+  /** Measures left out of comparisons, trends and goals, with the reason. */
+  excluded: Partial<Record<Measure, Reason>>;
+  /** Ids of the problems that are information only. */
+  notes: string[];
+}
+
+export interface Meter {
+  label: string;
+  /** Where the take landed, 0-1. */
+  value: number;
+  /** Where the needed level is, 0-1. */
+  need: number;
+  /** Right-hand text with the numbers (words only). */
+  right: string;
+  /** Text alternative. */
+  sr: string;
+}
+export interface Fatal {
+  reason: FatalReason;
+  meter: Meter | null;
+}
+
+export interface RecordingInput {
+  checks: Pick<CheckReport, 'findings'>;
+  /** The passage statistics; null when the alignment failed (`error` says how). */
+  passage: PassageLike | null;
+  error?: PipelineError | null;
+  /** The browser kept its sound processing on although it was asked not to (`settings-ignored`). */
+  browserProcessing?: boolean;
+}
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/// The one rule: every fatal reason (in `FATAL_ORDER`), the first of which is shown, the per-measure exclusions and the notes.
+export function assessRecording(i: RecordingInput): {
+  fatal: Fatal | null;
+  fatals: FatalReason[];
+  quality: Quality;
+} {
+  const R = RECORDING_RULE;
+  const fs = i.checks.findings;
+  const find = (id: string) => fs.find((f) => f.id === id);
+  const suspect = (id: string) => find(id)?.status === 'suspect';
+  const p = i.passage;
+  const snr = p && p.snrDb !== null && Number.isFinite(p.snrDb) ? p.snrDb : null;
+
+  // fatal
+  const level = find('level');
+  const quiet = level?.status === 'suspect';
+  const noisy = snr !== null && snr < R.fatalSnrDb;
+  const words = p ? p.wordsFound / p.wordsInScript : 1;
+  const text = p !== null && p.garbageFrac > PASSAGE_LIMITS.maxGarbageFrac;
+  const short =
+    i.error === 'too-short' || (p !== null && !text && words < PASSAGE_LIMITS.minWordsFoundFrac);
+  const speech = i.error === 'no-alignment' || i.error === 'no-vowels';
+  const on: Record<FatalReason, boolean> = {
+    quiet,
+    noise: noisy,
+    text,
+    short,
+    speech,
+  };
+  const fatals = FATAL_ORDER.filter((r) => on[r]);
+  const wordsMeter = (): Meter | null =>
+    p
+      ? {
+          label: 'Words',
+          value: clamp01(words),
+          need: PASSAGE_LIMITS.minWordsFoundFrac,
+          right: `${p.wordsFound} / ${p.wordsInScript}`,
+          sr: `${p.wordsFound} of ${p.wordsInScript} words heard; ${Math.ceil(PASSAGE_LIMITS.minWordsFoundFrac * p.wordsInScript)} needed.`,
+        }
+      : null;
+  const meterOf: Record<FatalReason, () => Meter | null> = {
+    quiet: () => ({
+      label: 'Loudness',
+      value: clamp01(((level?.value ?? R.meter.loudnessFloorDbfs) - R.meter.loudnessFloorDbfs) / R.meter.loudnessSpanDb),
+      need: (R.quietDbfs - R.meter.loudnessFloorDbfs) / R.meter.loudnessSpanDb,
+      right: '',
+      sr: 'Loudness below what is needed.',
+    }),
+    noise: () => ({
+      label: 'Voice over noise',
+      value: clamp01((snr ?? 0) / R.meter.snrSpanDb),
+      need: R.fatalSnrDb / R.meter.snrSpanDb,
+      right: '',
+      sr: 'Voice too close to the background noise.',
+    }),
+    text: wordsMeter,
+    short: wordsMeter,
+    speech: () => null,
+  };
+  const first = fatals[0];
+  const fatal: Fatal | null = first ? { reason: first, meter: meterOf[first]() } : null;
+
+  // per measure
+  const excluded: Quality['excluded'] = {};
+  const bf = find('bandlimit');
+  const edge =
+    bf && (bf.status === 'suspect' || bf.status === 'inconclusive') && bf.value !== null && Number.isFinite(bf.value)
+      ? bf.value
+      : null;
+  const lowBand = edge !== null && edge < R.bandMeasureHz;
+  const isolation = suspect('voice-isolation');
+  // breathiness: its own noise rule (CPPS is the most noise-sensitive measure), then the Voice Isolation signature
+  if (snr !== null && snr < R.measureSnrDb) excluded.breath = 'noise';
+  else if (isolation) excluded.breath = 'isolation';
+  // resonance: 15-20 dB, a band under 5 kHz, fewer than 20 vowels
+  if (snr !== null && snr < R.measureSnrDb) excluded.scale = 'noise';
+  else if (lowBand) excluded.scale = 'band';
+  else if (p && p.vowelTokens < PASSAGE_LIMITS.minVowelTokens) excluded.scale = 'few-vowels';
+  // weight: a band under 5 kHz (the phone-band row), browser processing
+  if (lowBand) excluded.weight = 'band';
+  else if (i.browserProcessing) excluded.weight = 'processing';
+
+  // notes: information only
+  const notes: string[] = [];
+  for (const id of ['clipping', 'gate', 'nr-hangover', 'agc-release', 'hum'])
+    if (suspect(id)) notes.push(id);
+  if (p && snr === null) notes.push('no-snr');
+  if (edge !== null && edge >= R.bandMeasureHz && edge < R.bandNoteHz) notes.push('bandlimit');
+  if (p && (p.creakFrac ?? 0) >= PASSAGE_LIMITS.creakNoteFrac) notes.push('creaky');
+  if (p && p.vowelConfMean < PASSAGE_LIMITS.minVowelConf) notes.push('unsure-alignment');
+  return { fatal, fatals, quality: { excluded, notes } };
+}
+
+/// The reason a result leaves a measure out, or null.
+export const excludedReason = (
+  r: { quality?: Quality } | undefined,
+  m: Measure,
+): Reason | null => r?.quality?.excluded[m] ?? null;

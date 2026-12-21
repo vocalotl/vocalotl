@@ -14,7 +14,7 @@
 
 ## a. Same-device multi-day bands (weight, breathiness)
 
-**Hypothesis:** day-to-day change on one phone or computer is about the LibriSpeech multi-day band (5.0 / 2.6 dB, `docs/research/vq-multiday-results.md`): larger than same-day (3.2 / 2.8 dB) and smaller than cross-session with device changes (10.9 / 2.74 dB).
+**Hypothesis:** day-to-day change on one phone or computer is about the LibriSpeech multi-day band (5.0 / 2.6 dB, `docs/research/vq-multiday-results.md`): larger than same-day (3.2 / 2.8 dB) and smaller than cross-session with device changes (10.9 / 2.74 dB). The 5.0 / 2.6 dB bands are already shipped and not provisional (`vq-multiday-results.md`); this module checks them on phones.
 
 | Item | Rule |
 |---|---|
@@ -25,9 +25,9 @@
 
 | # | Decision (weight and breathiness separately) |
 |---|---|
-| 1 | Not scorable: bands unchanged, provisional |
+| 1 | Not scorable: bands unchanged |
 | 2 | Scorable: `VQ_BAND_DB` = upper 95 % end of the band, rounded up to 0.1 dB, **in either direction** (this is the question the band answers) |
-| 3 | "Provisional" dropped only if, in addition, phones (iOS + Android) and desktop each have at least 10 participants and their bands are within 1.5x of each other |
+| 3 | **Moot (2026-12-21).** The 5.0 / 2.6 dB bands are no longer provisional: the registered LibriSpeech multi-day study dropped the flag under its rule 4 (`docs/research/vq-multiday-results.md`). Nothing is left to drop. Phones (iOS + Android) and desktop are still reported separately, descriptively, when each has at least 10 participants; a platform band more than 1.5x the shipped one goes to the owner as a question, with no automatic app change |
 
 **Predictions:** weight 4-8 dB; breathiness 2.0-3.5 dB; phone band larger than desktop.
 
