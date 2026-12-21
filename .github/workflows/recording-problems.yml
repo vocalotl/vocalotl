@@ -59,13 +59,17 @@ jobs:
           fi
           python3 -I bench/recfx/takes.py vctk bench/recfx/speakers.json $S --shard $K/8 vw work
           python3 -I bench/recfx/takes.py libri bench/recfx/speakers.json $S --shard $K/8 work
-          # every listed speaker must have a take (a VCTK speaker with some sentences missing in the corpus still has one)
+          # every listed speaker must have a take, except a VCTK speaker whose Rainbow sentences 006-011 are all absent from the
+          # corpus copy after a completed fetch (p315 has no audio in VCTK 0.92; p292 lacks 002-012 in the parquet copy): dropped, counted
           python3 -I -c "
-          import json
+          import json, os, re
           l = json.load(open('bench/recfx/speakers.json')); t = json.load(open('work/takes.json'))
-          want = [s for c in ('vctk', 'librispeech') for i, s in enumerate(l[c]['$S']) if i % 8 == $K]
-          miss = [s for s in want if s not in t]
-          print('takes', len(t), 'of', len(want))
+          vx = [s for i, s in enumerate(l['vctk']['$S']) if i % 8 == $K]
+          lx = [s for i, s in enumerate(l['librispeech']['$S']) if i % 8 == $K]
+          log = open('fetch.log').read() if os.path.exists('fetch.log') else ''
+          absent = {s for s in vx if all(f\"('{s}', {n})\" in log for n in range(6, 12))} if 'done ' in log else set()
+          miss = [s for s in vx + lx if s not in t and s not in absent]
+          print('takes', len(t), 'of', len(vx + lx), 'absent from the corpus copy', sorted(absent & (set(vx) - set(t))))
           assert not miss, miss
           "
       - name: Degrade

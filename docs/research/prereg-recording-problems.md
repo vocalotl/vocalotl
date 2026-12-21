@@ -85,5 +85,8 @@ Missed predictions are reported as missed.
 - The resonance measure moves even under the control (fuse can switch ceilings); the control row shows the size.
 - Truncated takes share their audio with the full take, which understates the shift of a short reading.
 
+## Amendment 1 (2026-12-21, before any confirm measure was scored)
+The first confirm dispatch (run 50754907126, at the registration commit f4c06aa) stopped in the take step of two shards: VCTK p315 has no audio in the corpus, and p292 has no Rainbow sentence (002-012) in the parquet copy, so neither has a take, and the take check required one for every listed speaker. The run was cancelled; no score was computed (the score job needs every shard). Change: a VCTK speaker whose sentences 006-011 are all absent after a completed fetch is dropped and counted (the workflow prints it); any other missing take still fails the run. Confirm: 48 VCTK + 28 LibriSpeech speakers. Nothing else changes. The confirm is then dispatched once from the amended commit.
+
 ## Reported
 `docs/research/recording-problems-results.md`: the tables of `score.py`, the per-check evidence categories, agreement with `bad-recordings.md`, predictions next to outcomes, run id and output hashes. Scored once.
