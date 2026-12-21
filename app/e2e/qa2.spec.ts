@@ -91,8 +91,9 @@ test('the picker names a text with one session in the singular', async ({ page }
   await expect(page.getByTestId('pick-wind')).toHaveAccessibleName('North Wind, 1 session');
 });
 
-test('a plain disclosure label is at least 24 px tall (Practice, "What happens to my voice?")', async ({ page }) => {
-  await page.goto('./#/practice');
-  const box = await page.locator('details > summary', { hasText: 'What happens to my voice?' }).boundingBox();
+test('a plain disclosure label is at least 24 px tall (Live, "How ranges are set")', async ({ page }) => {
+  await page.goto('./#/live');
+  await page.getByTestId('target-chip').click();
+  const box = await page.locator('details > summary', { hasText: 'How ranges are set' }).boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(24);
 });

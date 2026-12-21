@@ -735,7 +735,7 @@
       <div class="t">
         <b>Early version {version}</b
         ><span
-          >Pitch, resonance, practice, listener estimate.</span
+          >Pitch, resonance, live, listener estimate.</span
         >
       </div>
     </div>

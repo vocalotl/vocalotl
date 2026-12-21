@@ -43,7 +43,7 @@ export class LiveSession {
     private readonly mic: Mic,
     private readonly onChange: () => void,
     private readonly keepS = 40,
-    keepAudio = false,
+    onBlock?: (block: Float32Array) => void,
   ) {
     this.#worker = warmUp();
     this.#ready = new Promise((ok) => {
@@ -70,9 +70,9 @@ export class LiveSession {
       };
     });
     this.#worker.postMessage({ type: 'init', rate: mic.rate });
-    this.#keepAudio = keepAudio;
+    this.#onBlock = onBlock;
   }
-  #keepAudio: boolean;
+  #onBlock: ((block: Float32Array) => void) | undefined;
 
   #apply(add: Frame[], revisedFrom: number | null) {
     if (revisedFrom !== null)
@@ -85,7 +85,7 @@ export class LiveSession {
     this.first = this.frames[0]?.i ?? 0;
   }
 
-  /** Start listening. Resolves when the worker is ready. With `keepAudio` the audio is also collected (a drill attempt) and returned by `stop()`. */
+  /** Start listening. Resolves when the worker is ready. */
   async start(onLevel?: (rms: number, clipped: number, n: number) => void) {
     await this.#ready;
     performance.clearMeasures('vl-live-latency');
@@ -93,19 +93,19 @@ export class LiveSession {
       onLevel,
       (block) => {
         const audio = block;
+        this.#onBlock?.(audio);
         this.#worker.postMessage({ type: 'block', audio, sent: performance.now() }, [audio.buffer]);
       },
-      this.#keepAudio,
+      false,
     );
   }
 
-  /** Stop listening and end the worker. Returns the audio only when `keepAudio` was set. */
-  stop(): Float32Array {
-    const a = this.#rec?.stop() ?? new Float32Array(0);
+  /** Stop listening and end the worker. */
+  stop() {
+    this.#rec?.stop();
     this.#rec = null;
     this.#worker.onmessage = null;
     this.#worker.postMessage({ type: 'reset' });
-    return a;
   }
 }
 

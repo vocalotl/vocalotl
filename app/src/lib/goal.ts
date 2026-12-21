@@ -12,7 +12,6 @@ import {
 } from './change';
 import type { Cues } from './analysis';
 import type { Reference } from './reference';
-import type { Range } from './practice';
 import { passageOf } from './passages';
 import { excludedReason, REASON_TEXT } from './quality';
 import type { Session } from './storage';
@@ -357,23 +356,6 @@ export function toggleFav(g: Goal, clip: string): Goal {
   const has = g.favs.includes(clip);
   if (!has && g.favs.length >= MAX_FAVS) return g;
   return { ...g, favs: has ? g.favs.filter((c) => c !== clip) : [...g.favs, clip], updatedAt: Date.now() };
-}
-
-// ---- Live practice
-
-const PITCH_KEEP_ST = 1;
-/// The pitch range live practice starts from: a target band on pitch, else Raise (stay above the start), Lower (below it) or
-/// Keep (one semitone either side of it). Null: Explore, an ignored pitch, or no start pitch yet.
-export function liveRange(g: Goal | null, base: Session | null): Range | null {
-  const o = g?.obj?.f0;
-  if (!o || o.o === 'ignore') return null;
-  if (o.o === 'target') return { aim: 'keep', lo: o.lo, hi: o.hi };
-  const b = base?.result.cues.f0MedianHz;
-  if (!b || !Number.isFinite(b)) return null;
-  if (o.o === 'raise') return { aim: 'raise', lo: Math.round(b), hi: null };
-  if (o.o === 'lower') return { aim: 'lower', lo: null, hi: Math.round(b) };
-  const k = 2 ** (PITCH_KEEP_ST / 12);
-  return { aim: 'keep', lo: Math.round(b / k), hi: Math.round(b * k) };
 }
 
 // ---- Validation, storage

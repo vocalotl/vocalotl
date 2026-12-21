@@ -1,0 +1,485 @@
+// Live (M4c redesign): the one live screen, with a synthetic microphone of known pitch. Layout, contrast, touch targets,
+// hover, reduced motion, target and guide, replay, privacy. The layout checks follow docs/design/mockups/live.test.cjs.
+// Screenshots go to LIVE_SHOTS when it is set.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { goalOf, seed, setGoal } from './support/seed';
+import { installFakeVoice, wavTone } from './support/fakeVoice';
+
+const SHOTS = process.env.LIVE_SHOTS;
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+};
+
+async function axe(page: Page, where: string) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
+  expect(r.violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, `${where} overflow`).toBeLessThanOrEqual(0);
+}
+
+function watch(context: BrowserContext) {
+  const seen: { url: URL; method: string; body: string | null }[] = [];
+  context.on('request', (r) => {
+    if (!/^https?:/.test(r.url())) return;
+    seen.push({ url: new URL(r.url()), method: r.method(), body: r.postData() });
+  });
+  return seen;
+}
+
+const stored = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string>((ok) => {
+        const ls = JSON.stringify(Object.entries(localStorage).sort());
+        const req = indexedDB.open('vocalotl');
+        req.onerror = () => ok(ls + '|no-db');
+        req.onsuccess = () => {
+          const db = req.result;
+          const names = [...db.objectStoreNames];
+          const counts: Record<string, number> = {};
+          let left = names.length;
+          if (!left) return ok(ls + '|empty');
+          for (const n of names) {
+            const c = db.transaction(n).objectStore(n).count();
+            c.onsuccess = () => {
+              counts[n] = c.result;
+              if (!--left) {
+                db.close();
+                ok(ls + '|' + JSON.stringify(counts));
+              }
+            };
+          }
+        };
+      }),
+  );
+
+const hz = async (page: Page) => Number((await page.getByTestId('pitch-hz').innerText()).replace(/[^\d]/g, '') || 0);
+const live = async (page: Page, h = 190) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await voice.set(h);
+  await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(h - 5);
+  return voice;
+};
+const HIGHER = goalOf('higher', { f0: { o: 'raise' }, p90: { o: 'ignore' }, var: { o: 'ignore' }, sc: { o: 'ignore' } });
+const MIX = goalOf('mix', { f0: { o: 'target', lo: 185, hi: 215 }, p90: { o: 'ignore' }, var: { o: 'ignore' }, sc: { o: 'ignore' } });
+
+/// Positions and sizes of the parts that must not move when the state changes.
+const layout = (page: Page) =>
+  page.evaluate(() =>
+    ['[data-testid=pitch-now]', '.phead', '[data-testid=live-pill-slot]', '.num1', '[data-testid=live-trace]', '.lvctl', '.dock']
+      .map((s) => {
+        const r = document.querySelector(s)!.getBoundingClientRect();
+        return `${s}:${Math.round(r.top)}:${Math.round(r.height)}`;
+      })
+      .join(' '),
+  );
+
+test.describe('phone 390', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('ready: pitch meter first, above the dock, Start, nothing recorded, accessible', async ({ page }) => {
+    await page.goto('./#/live');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Live');
+    await expect(page.getByTestId('live-state')).toHaveText('Ready');
+    await expect(page.getByText('Nothing is saved.')).toBeVisible();
+    await expect(page.getByTestId('live-start')).toBeVisible();
+    await expect(page.getByText(/resonance|weight|breathiness/i)).toHaveCount(0);
+    await expect(page.getByTestId('target-chip')).toContainText('Feminine');
+    const r = await page.evaluate(() => ({
+      dock: document.querySelector('.dock')!.getBoundingClientRect().top,
+      cardTop: document.querySelector('[data-testid=pitch-now]')!.getBoundingClientRect().top,
+      cardBottom: document.querySelector('[data-testid=pitch-now]')!.getBoundingClientRect().bottom,
+    }));
+    expect(r.cardBottom).toBeLessThanOrEqual(r.dock);
+    expect(r.cardTop).toBeLessThan(160);
+    await expect(page.locator('[role=radiogroup][aria-label="Target range"]')).toHaveCount(0);
+    await shot(page, 'ready-390');
+    await axe(page, 'live ready');
+  });
+
+  test('live: reads a steady voice, one status pill, dotted line while unsure, no Voice pill', async ({ page }) => {
+    const voice = await live(page, 190);
+    expect(await hz(page)).toBeLessThan(195);
+    await expect(page.getByTestId('live-pill')).toHaveCount(1);
+    await expect(page.getByTestId('live-pill')).toHaveText('In range');
+    await expect(page.getByText(/^Voice( heard)?$/)).toHaveCount(0);
+    await expect(page.getByTestId('live-trace').locator('path[data-run=ok]').first()).toBeVisible();
+    await voice.set(260);
+    await expect(page.getByTestId('live-pill')).toHaveText('Above', { timeout: 6000 });
+    await shot(page, 'live-390');
+    await axe(page, 'live');
+  });
+
+  test('layout is identical while live and while silent; nothing is inserted; no banner', async ({ page }) => {
+    const voice = await live(page, 190);
+    const a = await layout(page);
+    await voice.set(0);
+    await expect(page.getByTestId('live-gap')).toBeVisible({ timeout: 8000 });
+    await expect(page.getByTestId('live-trace')).toContainText('No voice');
+    expect(await layout(page)).toBe(a);
+    await expect(page.getByTestId('live-pill')).toHaveCount(0);
+    await expect(page.locator('.banner, [role=note]')).toHaveCount(0);
+    await shot(page, 'silent-390');
+    await axe(page, 'live silent');
+    await voice.set(190);
+    await expect(page.getByTestId('live-gap')).toHaveCount(0, { timeout: 6000 });
+    expect(await layout(page)).toBe(a);
+  });
+
+  test('one quiet status region; the value is not live; announced after the status holds', async ({ page }) => {
+    await live(page, 190);
+    await expect(page.locator('[aria-live]')).toHaveCount(0);
+    await expect(page.locator('[role=status]')).toHaveCount(1);
+    await expect(page.getByTestId('live-announce')).toHaveText('In range', { timeout: 8000 });
+    expect(await page.getByTestId('live-announce').evaluate((e) => e.getBoundingClientRect().width), 'visually hidden').toBeLessThanOrEqual(1);
+  });
+
+  test('touch targets are at least 44 px: ready, Hear it open, Guide open, done, target sheet and Custom', async ({ page }) => {
+    const small = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('button, a, input, [role=slider], summary')]
+          .filter((e) => !e.closest('.vh') && e.getBoundingClientRect().width > 0)
+          .map((e) => {
+            const r = e.getBoundingClientRect();
+            return [e.getAttribute('aria-label') || e.textContent?.trim() || e.tagName, Math.round(r.width), Math.round(r.height)] as const;
+          })
+          .filter((x) => x[1] < 44 || x[2] < 44),
+      );
+    await installFakeVoice(page);
+    await page.goto('./#/live');
+    expect(await small(), 'ready').toEqual([]);
+    await page.getByTestId('hear-btn').click();
+    await expect(page.getByTestId('hear-pop')).toBeVisible();
+    expect(await small(), 'hear').toEqual([]);
+    await page.getByTestId('guide-btn').click();
+    expect(await small(), 'guide').toEqual([]);
+    await page.keyboard.press('Escape');
+    await page.getByTestId('target-chip').click();
+    expect(await small(), 'sheet').toEqual([]);
+    await page.getByTestId('target-custom').click();
+    expect(await small(), 'custom').toEqual([]);
+    await page.getByTestId('target-use').click();
+    await page.getByTestId('live-start').click();
+    await expect(page.getByTestId('live-state')).toHaveText('Listening');
+    await page.waitForTimeout(500);
+    await page.getByTestId('live-stop').click();
+    await expect(page.getByTestId('replay')).toBeVisible();
+    expect(await small(), 'done').toEqual([]);
+  });
+
+  test('no hover response on anything that is not clickable', async ({ page }) => {
+    await live(page, 190);
+    await page.getByTestId('live-stop').click();
+    await expect(page.getByTestId('replay')).toBeVisible();
+    const sels = ['[data-testid=pitch-now]', '.phead', '[data-testid=live-pill-slot]', '.num1', '[data-testid=live-trace]', '[data-testid=replay]', '[data-testid=inrange] .bar'];
+    for (const sel of sels) {
+      const el = page.locator(sel).first();
+      const get = () =>
+        el.evaluate((e) => {
+          const c = getComputedStyle(e);
+          return [c.backgroundColor, c.boxShadow, c.transform, c.cursor, c.color, c.borderColor].join('|');
+        });
+      const a = await get();
+      await el.hover();
+      await page.waitForTimeout(250);
+      expect(await get(), `hover on ${sel}`).toBe(a);
+    }
+  });
+
+  test('Guide draws a glide-up or a hold line on the trace; pressing it again removes it', async ({ page }) => {
+    await live(page, 190);
+    await page.getByTestId('guide-btn').click();
+    await page.getByTestId('guide-glide').click();
+    const svg = page.getByTestId('live-trace');
+    await expect(svg.locator('[data-guide=glide]')).toHaveCount(1);
+    await expect(svg).toContainText('Glide up');
+    await page.getByTestId('guide-hold').click();
+    await expect(svg.locator('[data-guide=hold]')).toHaveCount(1);
+    await expect(svg).toContainText('Hold');
+    await expect(svg.locator('[data-guide=glide]')).toHaveCount(0);
+    await shot(page, 'guide-390');
+    await page.getByTestId('guide-hold').click();
+    await expect(svg.locator('[data-guide]')).toHaveCount(0);
+  });
+
+  test('Hear it works before Start: a tone at the middle of the target, and the voice by rule', async ({ page }) => {
+    await page.route('**/clips/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: wavTone(190, 2) }));
+    await page.goto('./#/live');
+    await page.getByTestId('hear-btn').click();
+    const pop = page.getByTestId('hear-pop');
+    await expect(pop).toContainText('Tone');
+    await expect(pop).toContainText('198 Hz'); // the middle of 170 to 230 Hz
+    await pop.getByRole('button', { name: /tone/i }).click();
+    await expect(pop.getByRole('button', { name: /^Stop voice/ })).toBeVisible();
+    await shot(page, 'hear-390');
+    await page.keyboard.press('Escape');
+    await expect(pop).toHaveCount(0);
+  });
+
+  test('the target sheet: presets, Custom, No target; Use applies, the close button drops, the goal is never changed', async ({ page }) => {
+    await seed(page);
+    await setGoal(page, HIGHER);
+    const goalBefore = await page.evaluate(() => localStorage.getItem('vocalotl-goal'));
+    await page.goto('./#/live');
+    await expect(page.getByTestId('target-chip')).toContainText('My goal');
+    await page.getByTestId('target-chip').click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Target');
+    await expect(page.getByTestId('target-goal')).toHaveAttribute('aria-checked', 'true');
+    await shot(page, 'target-390');
+    await axe(page, 'target sheet');
+    await page.getByTestId('target-masc').click();
+    await page.getByTestId('target-use').click();
+    await expect(page.getByTestId('target-chip')).toContainText('Masculine');
+    expect(await page.evaluate(() => localStorage.getItem('vocalotl-goal'))).toBe(goalBefore);
+    // closing the sheet drops what was chosen in it
+    await page.getByTestId('target-chip').click();
+    await page.getByTestId('target-none').click();
+    await page.getByTestId('focus-close').click();
+    await expect(page.getByTestId('target-chip')).toContainText('Masculine');
+    // Custom: a range typed in Hz
+    await page.getByTestId('target-chip').click();
+    await page.getByTestId('target-custom').click();
+    await expect(page.getByTestId('aim-range')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('input-lo').fill('160');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('handle-lo')).toHaveAttribute('aria-valuenow', '160');
+    for (const t of ['Lowest pitch', 'Highest pitch']) {
+      const hidden = await page.locator('label.numin span.sr-only', { hasText: t }).evaluate((e) => e.getBoundingClientRect().width);
+      expect(hidden, `${t} label is for screen readers only`).toBeLessThanOrEqual(1);
+    }
+    await page.getByTestId('handle-hi').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('handle-hi')).toHaveAttribute('aria-valuenow', '201');
+    await shot(page, 'target-custom-390');
+    await axe(page, 'target custom');
+    await page.getByTestId('target-use').click();
+    await expect(page.getByTestId('target-chip')).toContainText('Custom');
+    // No target: no pill
+    await page.getByTestId('target-chip').click();
+    await page.getByTestId('target-none').click();
+    await page.getByTestId('target-use').click();
+    await expect(page.getByTestId('target-chip')).toContainText('No target');
+  });
+
+  test('a direction goal is a start line and a shaded side, with Above start; a range goal is one band', async ({ page }) => {
+    const voice = await installFakeVoice(page);
+    await seed(page);
+    await setGoal(page, HIGHER);
+    await page.goto('./#/live');
+    await page.getByTestId('live-start').click();
+    await expect(page.getByTestId('live-state')).toHaveText('Listening');
+    await voice.set(230);
+    await expect(page.getByTestId('live-pill')).toHaveText('Above start', { timeout: 8000 });
+    await expect(page.getByTestId('live-trace')).toContainText('Start 190');
+    await shot(page, 'goal-direction-390');
+    await voice.set(150);
+    await expect(page.getByTestId('live-pill')).toHaveText('Below start', { timeout: 8000 });
+    await page.getByTestId('live-stop').click();
+    await setGoal(page, MIX);
+    await page.goto('./#/live');
+    await expect(page.getByTestId('target-chip')).toContainText('My mix');
+    await expect(page.getByTestId('live-trace')).not.toContainText('Start ');
+  });
+
+  test('after Stop: replay of the take, the share of voiced time in range, and the example', async ({ page }) => {
+    await page.route('**/clips/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: wavTone(190, 2) }));
+    const voice = await live(page, 190);
+    await page.waitForTimeout(1200);
+    await voice.set(0);
+    await page.waitForTimeout(1500);
+    await page.getByTestId('live-stop').click();
+    const rep = page.getByTestId('replay');
+    await expect(rep).toContainText('Last 60 s');
+    await expect(rep).toContainText('In range');
+    await expect(page.getByTestId('live-state')).toHaveText('Done');
+    expect(await hz(page), 'the last reading stays on screen after Stop').toBeGreaterThan(180);
+    await expect(page.getByTestId('live-pill')).toHaveText('In range');
+    const pct = Number((await page.getByTestId('inrange').locator('b').innerText()).replace('%', ''));
+    expect(pct).toBeGreaterThan(80); // voiced time only: the silent seconds do not count against it
+    await expect(page.getByTestId('inrange').getByRole('img')).toHaveAccessibleName(/In range \d+ percent of the time you were speaking/);
+    await expect(rep.getByRole('button', { name: /Play voice: your take/ })).toBeVisible();
+    await expect(rep.getByRole('button', { name: /Play voice: the example/ })).toBeVisible();
+    await shot(page, 'done-390');
+    await axe(page, 'live done');
+    await page.getByTestId('live-again').click();
+    await expect(page.getByTestId('live-state')).toHaveText('Listening');
+    await expect(page.getByTestId('replay')).toHaveCount(0);
+  });
+
+  test('a microphone that is blocked is explained, not a blank screen', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+    });
+    await page.goto('./#/live');
+    await page.getByTestId('live-start').click();
+    await expect(page.getByTestId('error')).toContainText('microphone is blocked');
+    await expect(page.getByTestId('live-state')).toHaveText('Ready');
+  });
+
+  test('reduced motion: nothing animates on the Live screen', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await live(page, 190);
+    await page.getByTestId('hear-btn').click();
+    const n = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('main *, .dock *')].filter((e) => {
+          const c = getComputedStyle(e);
+          return parseFloat(c.transitionDuration) > 0 || parseFloat(c.animationDuration) > 0;
+        }).length,
+    );
+    expect(n).toBe(0);
+  });
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`band labels and the pill have at least 4.5:1 contrast, ${scheme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await seed(page);
+    await setGoal(page, HIGHER);
+    for (const pick of [null, 'masc', 'andro', 'fem']) {
+      await page.goto('./#/live');
+      if (pick) {
+        await page.getByTestId('target-chip').click();
+        await page.getByTestId(`target-${pick}`).click();
+        await page.getByTestId('target-use').click();
+      }
+      const res = await page.evaluate(() => {
+        const rgba = (s: string) => {
+          const m = s.match(/[\d.]+/g)!.map(Number);
+          return [m[0], m[1], m[2], m[3] ?? 1];
+        };
+        const lum = (c: number[]) => {
+          const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+        };
+        const ratio = (a: number[], b: number[]) => {
+          const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+          return (x + 0.05) / (y + 0.05);
+        };
+        const col = (v: string) => {
+          const i = document.createElement('i');
+          i.style.color = v;
+          document.body.append(i);
+          const c = rgba(getComputedStyle(i).color);
+          i.remove();
+          return c;
+        };
+        const bg = rgba(getComputedStyle(document.querySelector('[data-testid=pitch-now]')!).backgroundColor);
+        let worst = 99;
+        let n = 0;
+        for (const t of document.querySelectorAll<SVGTextElement>('[data-testid=live-trace] text.bl')) {
+          const tb = t.getBBox();
+          const cx = tb.x + tb.width / 2;
+          const cy = tb.y + tb.height / 2;
+          let under = bg.slice(0, 3);
+          for (const r of [...t.ownerSVGElement!.querySelectorAll<SVGRectElement>('rect')].filter((q) => {
+            const b = q.getBBox();
+            return cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height;
+          })) {
+            const f = getComputedStyle(r).fill;
+            if (f.startsWith('url')) {
+              const s3 = col('var(--surface-3)');
+              const tm = col('var(--text-muted)');
+              const al = r.dataset.sel === '1' ? 0.55 : 0.3;
+              under = s3.slice(0, 3).map((u, i) => u * (1 - al) + tm[i] * al);
+            } else {
+              const c = rgba(f);
+              const a = c[3] * (parseFloat(getComputedStyle(r).fillOpacity) || 1);
+              under = under.map((u, i) => u * (1 - a) + c[i] * a);
+            }
+          }
+          if (t.classList.contains('h')) under = bg.slice(0, 3);
+          worst = Math.min(worst, ratio(rgba(getComputedStyle(t).fill), under));
+          n++;
+        }
+        return { worst, n };
+      });
+      expect(res.n, `${scheme} ${pick}`).toBeGreaterThanOrEqual(3);
+      expect(res.worst, `${scheme} ${pick} worst label contrast`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
+test.describe('desktop 1440', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('controls on the left with their words, the meter on the right; everything above the dock; accessible', async ({ page }) => {
+    await live(page, 190);
+    const r = await page.evaluate(() => ({
+      ctl: document.querySelector('.lvctl')!.getBoundingClientRect(),
+      met: document.querySelector('.lvmeter')!.getBoundingClientRect(),
+      dock: document.querySelector('.dock')!.getBoundingClientRect().top,
+      lbl: getComputedStyle(document.querySelector('.ibtn .lbl')!).display,
+    }));
+    expect(r.ctl.right).toBeLessThanOrEqual(r.met.left);
+    expect(r.met.width).toBeGreaterThan(600);
+    expect(r.met.bottom).toBeLessThanOrEqual(r.dock);
+    expect(r.lbl).not.toBe('none');
+    await shot(page, 'live-1440');
+    await axe(page, 'live 1440');
+    await page.getByTestId('live-stop').click();
+    await shot(page, 'done-1440');
+    await page.getByTestId('target-chip').click();
+    await shot(page, 'target-1440');
+    await axe(page, 'target 1440');
+    await page.getByTestId('target-custom').click();
+    await shot(page, 'target-custom-1440');
+    await axe(page, 'target custom 1440');
+  });
+
+  test('dark theme screens', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await live(page, 190);
+    await shot(page, 'live-dark-1440');
+    await axe(page, 'live dark');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, 'live-dark-390');
+  });
+});
+
+test('Live: no request beyond the site, nothing stored, works offline once loaded, latency measured', async ({ page, context, baseURL }) => {
+  const seen = watch(context);
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/live');
+  await expect(page.getByTestId('live-start')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect.poll(() => seen.some((r) => /dsp\.wasm$/.test(r.url.pathname))).toBe(true);
+  await page.waitForTimeout(500);
+  const before = await stored(page);
+  const n0 = seen.length;
+  await context.setOffline(true);
+  await page.getByTestId('live-start').click();
+  await voice.set(190);
+  await expect.poll(() => hz(page), { timeout: 5000 }).toBeGreaterThan(186);
+  for (let f = 190; f <= 230; f += 4) await voice.play([[f, 100]]);
+  await page.waitForTimeout(500);
+  const lat = await page.evaluate(() => performance.getEntriesByName('vl-live-latency').map((e) => e.duration).sort((a, b) => a - b));
+  expect(lat.length).toBeGreaterThan(20);
+  expect(lat[lat.length >> 1]).toBeLessThan(150);
+  await page.getByTestId('live-stop').click();
+  await expect(page.getByTestId('replay')).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page).toHaveURL(/#\/$/);
+  await context.setOffline(false);
+  expect(seen.slice(n0)).toEqual([]);
+  const base = new URL(baseURL!);
+  for (const r of seen) {
+    expect(r.url.origin).toBe(base.origin);
+    expect(r.method).toBe('GET');
+    expect(r.url.search).toBe('');
+    expect(r.body).toBeNull();
+  }
+  expect(await stored(page)).toBe(before);
+});
+
+test('Live works with the browser fake microphone (a recorded voice)', async ({ page }) => {
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect.poll(() => hz(page), { timeout: 10_000 }).toBeGreaterThan(70);
+  await page.getByTestId('live-stop').click();
+});
