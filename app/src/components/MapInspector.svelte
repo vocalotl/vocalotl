@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resPct, fmtRes } from '../lib/resonance';
+  import { resPct, fmtRes, fmtResRange } from '../lib/resonance';
   // The inspector of the map: a side panel from 1024 px (an overlay on the medium layout, only while something is
   // selected) and a bottom sheet on a phone. It shows one reference voice (clip, "me, then this voice", values, how it
   // compares with you, nearby voices) or your session (its numbers and a link to its page). Not modal: the map stays usable.
@@ -135,7 +135,7 @@
     const out: { ok: boolean; text: string }[] = [];
     const chk = (name: string, v: number, b: [number, number] | null, d: number, u: string) => {
       if (!b) return;
-      const t = u === ' %' ? `${resPct(b[0])}–${resPct(b[1])} %` : `${b[0].toFixed(d)}–${b[1].toFixed(d)}${u}`;
+      const t = u === ' %' ? fmtResRange(b[0], b[1]) : `${b[0].toFixed(d)}–${b[1].toFixed(d)}${u}`;
       out.push(
         v < b[0]
           ? { ok: false, text: `${name} below ${t}` }
