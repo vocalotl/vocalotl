@@ -73,9 +73,9 @@ Three outcomes now: **Not saved** (nothing stored), **Not compared · reason** (
 |---|---|---|
 | Wrong text, fewer than 80% of the words, unmatched audio over 25% (the existing gate; mic path too, no text switching) | **Not saved**: "Too short" when the reader stopped early (`stoppedEarly`: some prefix of the script has at least 80% of its words found and holds at least 80% of all words found), else "Didn't match the text" (until 2026-12-21 the split was garbage over 25%, so another text with little unmatched audio said "Too short · Read to the end") | gate validation quoted above, unchanged; the study's truncation rows (pitch 1.30 st at 1/6 of the text, 20-39 vowels: pitch upper caveat) |
 | Too short for the script, no alignment, no vowels | **Not saved**: "Too short" / "Not enough speech" | as shipped |
-| Voice over noise (aligner silence) under 15 dB | **Not saved**: "Too noisy" | "SNR < 15 dB": resonance fatal (8.10), breathiness fatal (6.57); pitch (0.16 st) and weight (1.91 dB) stay note |
+| Voice over noise (aligner silence) under **11 dB** (15 dB until the rejection-rate study, below) | **Not saved**: "Too noisy" | "SNR < 15 dB": resonance fatal (8.10), breathiness fatal (6.57); pitch (0.16 st) and weight (1.91 dB) stay note |
 | Loud frames under -60 dBFS | **Not saved**: "Too quiet" | "Too quiet": breathiness fatal (4.34), resonance caveat (5.75), fatal from -70 dBFS |
-| Voice over noise 15-20 dB | breathiness and resonance **Not compared · Too noisy** | "SNR 15-20 dB": breathiness fatal (4.49), resonance caveat (4.90), pitch and weight note |
+| Voice over noise **11**-20 dB | breathiness and resonance **Not compared · Too noisy** | "SNR 15-20 dB": breathiness fatal (4.49), resonance caveat (4.90), pitch and weight note |
 | Voice over noise 20 dB and above | nothing left out | "SNR >= 20 dB": breathiness caveat (2.58): **no check can protect breathiness above 20 dB** (the measured SNR cannot tell a clean take from one with 25-30 dB of added noise); stated, not fixed |
 | Band edge under 5 kHz | resonance and weight **Not compared · No high sounds** | band-limit: resonance fatal from 4 kHz (13.9), 3.4 kHz (30.9), 5.5 kHz note (1.98). Weight: see the deviation below |
 | Browser processing on (`settings-ignored`) | weight **Not compared · Sound processing** | "Browser processing": weight caveat (3.2-3.6 dB), the other measures note |
@@ -90,3 +90,12 @@ Deviations from the lead's list, where the study's table decides:
 - Clipping, gate, fade and automatic gain are notes (the study), which the document above had as caveats.
 
 `badrec.html` now draws the tag as "Not saved" (the PNGs are re-rendered); the text above this section that says "Not counted" is the earlier wording.
+
+## Revision after the rejection-rate study (2026-12-21, registered change)
+
+Evidence: `docs/research/rejection-rate-results.md` (pre-registered in `prereg-rejection-rate.md`, run 50847234862, scored once): 911 good-faith readings from dev speakers (VCTK mic1 and mic2 on the app's Rainbow text, LibriSpeech dev-clean and dev-other, 516 Common Voice dev speakers on their own devices) through the app's own `analyzeTake`. At 15 dB the rule turned away **6.0%** of honest readings (mean of the class rates; Common Voice 9.1%, VCTK mic2 10.9%), nearly all as "Too noisy"; the registered limit was 2% overall and 5% per class.
+
+The registered change is applied: **voice over noise under 11 dB is Not saved** (`RECORDING_RULE.fatalSnrDb` = 11, the largest whole dB at which the rule passes: 1.3% overall, largest class Common Voice 4.1%), and **from 11 to 20 dB breathiness and resonance are Not compared · Too noisy** (the existing 15-20 dB band, extended down). Pitch and weight count; the recording-problems study measured them as note in the 10-15 dB bin (0.16 st, 1.91 dB). The "Too noisy" screen and its meter are unchanged (its need mark moves with the limit).
+
+Also found, not changed (owner or lead decision): at a 16 kHz file rate the band-limit check flags many studio and home readings as "No high sounds" (resonance and weight Not compared in 45-64% of the saved VCTK and LibriSpeech takes, against 5% of the Common Voice takes at their own rate), see the results.
+

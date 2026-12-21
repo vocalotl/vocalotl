@@ -83,14 +83,17 @@ export function variants() {
     speech: wav(new Float32Array(RATE * 30).map((_, i) => 0.2 * Math.sin((2 * Math.PI * 200 * i) / RATE))),
     /** White noise about 17 dB under the voice: saved, breathiness and resonance not compared. */
     noisy17: wav(withNoise(x, 0.0105)),
+    /** White noise about 13 dB under the voice (measured 13.0 dB): saved since the limit moved to 11 dB, breathiness and resonance not compared. */
+    noisy13: wav(withNoise(x, 0.0166)),
     /** A 3 kHz low-pass: saved, resonance and weight not compared. */
     lowband: wav(lowpass(x, 3000)),
   };
 }
 
 /// A synthetic reading (espeak-ng) of `text`, padded with digital silence. Its pauses are short and not silent between phrases, so the
-/// aligner's silence holds low-level speech tails and the voice-over-noise figure is only about 12 dB; the take would be "Too noisy" (under
-/// 15 dB). Silence at both ends adds silent aligner time and lifts the figure to what a quiet room gives. Written to a temp file.
+/// aligner's silence holds low-level speech tails and the voice-over-noise figure is only about 12 dB: breathiness and resonance would be
+/// left out (under 20 dB), close to the 11 dB "Too noisy" limit. Silence at both ends adds silent aligner time and lifts the figure to what
+/// a quiet room gives. Written to a temp file.
 export function speakPadded(text: string, padS = 10): string {
   const dir = mkdtempSync(join(tmpdir(), 'vocalotl-speak-'));
   const raw = join(dir, 'raw.wav');

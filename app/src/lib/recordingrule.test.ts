@@ -101,11 +101,12 @@ describe('fatal: the take is not saved', () => {
     expect(run({ passage: null, error: 'no-alignment' }).fatal).toMatchObject({ reason: 'speech', meter: null });
     expect(run({ passage: null, error: 'no-vowels' }).fatal).toMatchObject({ reason: 'speech', meter: null });
   });
-  it('voice over noise under 15 dB is "noise"; 15 dB is not', () => {
-    const r = run({ passage: { snrDb: 14.9 } });
+  it('voice over noise under 11 dB is "noise"; 11 dB is not (the rejection-rate study moved it from 15)', () => {
+    const r = run({ passage: { snrDb: 10.9 } });
     expect(r.fatal?.reason).toBe('noise');
-    expect(r.fatal?.meter?.need).toBeCloseTo(0.5);
-    expect(run({ passage: { snrDb: 15 } }).fatal).toBeNull();
+    expect(r.fatal?.meter?.need).toBeCloseTo(11 / 30);
+    expect(run({ passage: { snrDb: 11 } }).fatal).toBeNull();
+    expect(run({ passage: { snrDb: 14.9 } }).fatal).toBeNull();
   });
   it('loud frames under -60 dBFS (the level check) is "quiet"', () => {
     const r = run({ findings: [f('level', 'suspect', -63)] });
@@ -132,10 +133,12 @@ describe('fatal: the take is not saved', () => {
 });
 
 describe('per measure: saved, the measure is not compared', () => {
-  it('SNR 15-20 dB: breathiness and resonance, not weight, not pitch', () => {
-    const r = run({ passage: { snrDb: 17 } });
-    expect(r.fatal).toBeNull();
-    expect(r.quality.excluded).toEqual({ breath: 'noise', scale: 'noise' });
+  it('SNR 11-20 dB: breathiness and resonance, not weight, not pitch', () => {
+    for (const snrDb of [11, 13, 17, 19.9]) {
+      const r = run({ passage: { snrDb } });
+      expect(r.fatal).toBeNull();
+      expect(r.quality.excluded).toEqual({ breath: 'noise', scale: 'noise' });
+    }
   });
   it('SNR 20 dB and above leaves nothing out', () => {
     expect(run({ passage: { snrDb: 20 } }).quality.excluded).toEqual({});

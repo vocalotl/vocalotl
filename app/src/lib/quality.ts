@@ -60,7 +60,7 @@ export const CHECK_COPY: Record<string, Copy> = {
   noise: {
     title: 'There is too much background noise.',
     fix: 'Find a quieter room and hold the microphone closer.',
-    effect: 'Below 20 dB, breathiness and resonance are not compared. Below 15 dB the take is not saved. Pitch still counts.',
+    effect: 'Below 20 dB, breathiness and resonance are not compared. Below 11 dB the take is not saved. Pitch still counts.',
   },
   gate: {
     title:
@@ -270,9 +270,12 @@ export const FATAL_ORDER: FatalReason[] = ['quiet', 'noise', 'text', 'short', 's
 export type PipelineError = 'too-short' | 'no-alignment' | 'no-vowels';
 
 export const RECORDING_RULE = {
-  /** Voice over noise (aligner silence, `passage.snrDb`) below this: not saved. Bottom of the benchmark's validated range. */
-  fatalSnrDb: 15,
-  /** Below this (and from `fatalSnrDb` up): breathiness always, resonance 15-20 dB, are not compared. */
+  /** Voice over noise (aligner silence, `passage.snrDb`) below this: not saved. 11 dB, not 15: at 15 dB 6.0% of honest readings
+   *  were turned away (Common Voice 9.1%, VCTK mic2 10.9%); 11 dB is the registered change, the largest whole dB at which at most 2%
+   *  overall and 5% per device class are (1.3%, largest 4.1%; docs/research/rejection-rate-results.md). Pitch and weight hold in the
+   *  10-15 dB bin (docs/research/recording-problems-results.md). */
+  fatalSnrDb: 11,
+  /** Below this (and from `fatalSnrDb` up): breathiness and resonance are not compared. */
   measureSnrDb: 20,
   /** Loud frames below this (dBFS, p95 of 20 ms RMS; the `level` check): not saved. */
   quietDbfs: -60,
@@ -402,7 +405,7 @@ export function assessRecording(i: RecordingInput): {
   // breathiness: its own noise rule (CPPS is the most noise-sensitive measure), then the Voice Isolation signature
   if (snr !== null && snr < R.measureSnrDb) excluded.breath = 'noise';
   else if (isolation) excluded.breath = 'isolation';
-  // resonance: 15-20 dB, a band under 5 kHz, fewer than 20 vowels
+  // resonance: 11-20 dB, a band under 5 kHz, fewer than 20 vowels
   if (snr !== null && snr < R.measureSnrDb) excluded.scale = 'noise';
   else if (lowBand) excluded.scale = 'band';
   else if (p && p.vowelTokens < PASSAGE_LIMITS.minVowelTokens) excluded.scale = 'few-vowels';

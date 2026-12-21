@@ -143,6 +143,18 @@ test.describe('a saved take with a softer problem leaves one measure out', () =>
     await clean(page, 'session with exclusions');
   });
 
+  test('noise 11-15 dB (Not saved under the earlier 15 dB limit): saved, breathiness and resonance not compared', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('./');
+    await page.getByTestId('file-input').setInputFiles(file('noisy13.wav', V.noisy13));
+    await expect(page.getByTestId('pitch')).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId('not-saved')).toHaveCount(0);
+    await expect(page.getByTestId('resonance-excluded')).toContainText('Not compared · Too noisy');
+    await expect(page.getByTestId('vq-breath-excluded')).toContainText('Not compared · Too noisy');
+    await expect(page.getByTestId('vq-weight-excluded')).toHaveCount(0);
+    expect(await stored(page)).toBeGreaterThan(0);
+  });
+
   test('a band under 5 kHz: resonance and weight, not breathiness', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('./');
