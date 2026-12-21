@@ -1,0 +1,21 @@
+{
+ "rule": "Per candidate: the grid point passing the most of criteria 1-5 over both conditions; ties: higher mean of the four sentence-correct values (1a, 1b x clean, phone); then lower cost (C1: longer R; C2: equal cost); round 2 (C3) then: fewer spurious episodes per take (mean of the two conditions), shorter lag L, then the configuration text.",
+ "explore_run": "50747913109",
+ "configs": {
+  "C3": "C3 loud=0 J=40 L=50 M=30 HF=0 B=next"
+ },
+ "explore": {
+  "C3": {
+   "passes_of_14": 13,
+   "mean_sentence_correct": 0.9939,
+   "runner_up": "C3 loud=0 J=40 L=50 M=20 HF=0 B=next W=0",
+   "runner_up_passes": 13,
+   "runner_up_mean": 0.9929
+  }
+ },
+ "selected": "C3 loud=0 J=40 L=50 M=30 HF=0 B=next W=0",
+ "note": "The selected grid point, run with its word timeline (W=0 only kept the explore output small; it does not change the decision).",
+ "reference": {
+  "C2_round1": "C2 loud=0 J=40 H=15"
+ }
+}
