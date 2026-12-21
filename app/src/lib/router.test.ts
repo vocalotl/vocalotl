@@ -3,6 +3,7 @@ import {
   mapHref,
   mapSessionOf,
   mapVoiceOf,
+  liveRedirect,
   parseHash,
   sessionIdOf,
 } from './router.svelte';
@@ -16,13 +17,10 @@ describe('parseHash', () => {
     ['#/progress/', 'progress'],
     ['#/map', 'map'],
     ['#/map?x=1', 'map'],
-    ['#/practice', 'practice'],
+    ['#/live', 'live'],
+    ['#/practice', 'live'],
     ['#/practice/live', 'live'],
-    ['#/practice/drill/pitch', 'drill'],
-    ['#/practice/drill/resonance', 'drill'],
-    ['#/practice/drill/both', 'drill'],
-    ['#/practice/drill/nope', 'home'],
-    ['#/practice/drill', 'home'],
+    ['#/practice/drill/pitch', 'live'],
     ['#/gallery', 'gallery'],
     ['#/listen', 'listen'],
     ['#/nowhere', 'home'],
@@ -55,5 +53,13 @@ describe('map voice addresses', () => {
     expect(mapSessionOf(h)).toBe('s 2');
     expect(mapHref('vctk-p225')).toBe('#/map?voice=vctk-p225');
     expect(mapVoiceOf('#/map')).toBeNull();
+  });
+});
+
+describe('old Practice addresses', () => {
+  it('redirect to #/live; nothing else does', () => {
+    for (const h of ['#/practice', '#/practice/', '#/practice/live', '#/practice/drill/both'])
+      expect(liveRedirect(h)).toBe('#/live');
+    for (const h of ['#/live', '#/', '#/practiced', '#/map?x=practice']) expect(liveRedirect(h)).toBeNull();
   });
 });

@@ -6,7 +6,7 @@
   import House from '@lucide/svelte/icons/house';
   import ChartSpline from '@lucide/svelte/icons/chart-spline';
   import MapIcon from '@lucide/svelte/icons/map';
-  import Dumbbell from '@lucide/svelte/icons/dumbbell';
+  import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Mic from '@lucide/svelte/icons/mic';
   import Settings from '@lucide/svelte/icons/settings';
   import Square from '@lucide/svelte/icons/square';
@@ -33,17 +33,15 @@
     home: House,
     progress: ChartSpline,
     map: MapIcon,
-    practice: Dumbbell,
+    live: AudioLines,
   };
   const recLabel = $derived(live ? `Stop recording, ${time}` : 'Record');
   // A session's page belongs to Progress; the result right after a recording belongs to Home.
   const section = $derived<Route>(
     router.route !== 'session'
-      ? router.route === 'live' || router.route === 'drill'
-        ? 'practice'
-        : router.route === 'compare'
-          ? 'map'
-          : router.route
+      ? router.route === 'compare'
+        ? 'map'
+        : router.route
       : justSaved.id === router.id
         ? 'home'
         : 'progress',
