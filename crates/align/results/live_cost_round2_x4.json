@@ -1,0 +1,107 @@
+{
+ "throttle": 4,
+ "live": {
+  "loud": 0,
+  "jump": 40,
+  "hyst": 0,
+  "lag": 50,
+  "margin": 30,
+  "fwdHyst": 0,
+  "nextOnly": true
+ },
+ "runs": [
+  {
+   "audioSec": 71.404375,
+   "ticks": 709,
+   "mean_ms": 8.061953455546007,
+   "p50_ms": 8.324999999254942,
+   "p95_ms": 10.525000000372529,
+   "max_ms": 46.52500000037253,
+   "last10s_p95_ms": 11.634999999776483,
+   "wasmMemBeforeMB": 6.4375,
+   "wasmMemAfterMB": 12.25,
+   "sentencesShown": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "reruns": [
+    {
+     "sec": 30,
+     "posteriors_ms": 1642.3450000006706,
+     "decode_ms": 266.679999999702
+    },
+    {
+     "sec": 60,
+     "posteriors_ms": 3254.234999999404,
+     "decode_ms": 622.7400000002235
+    }
+   ]
+  },
+  {
+   "audioSec": 71.404375,
+   "ticks": 709,
+   "mean_ms": 8.66205923835391,
+   "p50_ms": 8.66499999910593,
+   "p95_ms": 10.655000001192093,
+   "max_ms": 27.820000000298023,
+   "last10s_p95_ms": 11.304999999701977,
+   "wasmMemBeforeMB": 6.4375,
+   "wasmMemAfterMB": 12.25,
+   "sentencesShown": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "reruns": [
+    {
+     "sec": 30,
+     "posteriors_ms": 1611.5999999996275,
+     "decode_ms": 311.320000000298
+    },
+    {
+     "sec": 60,
+     "posteriors_ms": 3246.535000000149,
+     "decode_ms": 590.2750000003725
+    }
+   ]
+  },
+  {
+   "audioSec": 71.404375,
+   "ticks": 709,
+   "mean_ms": 8.411071932305843,
+   "p50_ms": 8.554999999701977,
+   "p95_ms": 10.160000000149012,
+   "max_ms": 25.054999999701977,
+   "last10s_p95_ms": 10.765000000596046,
+   "wasmMemBeforeMB": 6.4375,
+   "wasmMemAfterMB": 12.25,
+   "sentencesShown": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "reruns": [
+    {
+     "sec": 30,
+     "posteriors_ms": 1622.3849999997765,
+     "decode_ms": 307.8650000002235
+    },
+    {
+     "sec": 60,
+     "posteriors_ms": 3249.635000001639,
+     "decode_ms": 617.5800000000745
+    }
+   ]
+  }
+ ]
+}
