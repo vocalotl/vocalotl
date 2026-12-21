@@ -5,7 +5,8 @@
 //
 // Baseline: the mean of the first 3 recordings with a usable reading on one setup (`setupOf`). The baseline setup is the first
 // setup to collect 3. A later recording is compared only on that setup and only at a pitch close to the baseline's.
-import { SDC_F0_REL, setupOf } from './change';
+import { semitones } from './units';
+import { SDC_F0_ST, setupOf } from './change';
 import { excludedReason, type Reason } from './quality';
 import type { Session } from './storage';
 import { trackerWorstErrorDb } from './voice';
@@ -40,7 +41,7 @@ export function provisionalNote(p: Record<VqKind, boolean> = VQ_BAND_PROVISIONAL
 
 /// A recording is compared only when its pitch is within the registered pitch SDC (3.8 st) of the baseline's median pitch:
 /// the weight measure moves with pitch, and a clear pitch change is exactly what the pitch rule calls clear.
-export const VQ_F0_RANGE_ST = 12 * Math.log2(1 + SDC_F0_REL);
+export const VQ_F0_RANGE_ST = SDC_F0_ST;
 
 export type VqState =
   /** Not enough recordings for a baseline yet: only the plain value is shown. `n` of 3 on this setup. */
@@ -172,7 +173,7 @@ export function voiceQualityMeasure(
     if (
       baseline.f0Hz !== null &&
       r.f0Hz !== null &&
-      Math.abs(12 * Math.log2(r.f0Hz / baseline.f0Hz)) > VQ_F0_RANGE_ST
+      Math.abs(semitones(r.f0Hz, baseline.f0Hz)) > VQ_F0_RANGE_ST
     )
       return { ...p, state: 'f0', nOnSetup: n };
     const change = r.value - baseline.mean;

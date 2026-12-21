@@ -1,6 +1,7 @@
 // The measurement pipeline of the app: recording -> checks -> 16 kHz -> alignment -> vowel intervals -> cues.
 // The same steps as crates/pipeline/src/process.rs (the code that produced the reference tables), with the aligner's
 // robust graph because a person reading aloud skips, repeats and stumbles.
+import { stToHz } from './units';
 import { DEFAULTS, loadAligner, type Aligner } from '@align/align.js';
 import { loadDsp, type CheckReport, type Dsp, type Interval } from './dsp';
 import { medianF0Ci } from './bootstrap';
@@ -162,8 +163,6 @@ export async function createEngines(urls: {
     graphs: Object.fromEntries(ids.map((id, i) => [id, parseGraph(graphTexts[i])])),
   };
 }
-
-export const stToHz = (st: number) => 100 * 2 ** (st / 12);
 
 /// Vowel intervals, /s/-free: the vowels of the alignment with their ARPAbet label (upper case, as the dsp norms).
 export function extractIntervals(

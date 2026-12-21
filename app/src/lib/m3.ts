@@ -3,6 +3,7 @@
 // one Gaussian per class on standardised cues; ln s carries its measurement variance; a new device has corpus offset 0 and
 // extra variance tau2 on the corpus-effect cues; missing cues are marginalised exactly (the observed sub-vector).
 // Parity with the Python model is tested in m3.test.ts against a committed fixture (bench/m3/gen_parity_fixture.py).
+import { semitones } from './units';
 import type { Cues } from './analysis';
 
 export interface M3Model {
@@ -83,7 +84,7 @@ export type M3Result =
 
 const num = (x: unknown): number =>
   typeof x === 'number' && Number.isFinite(x) ? x : NaN;
-const st = (hz: number) => (hz > 0 ? 12 * Math.log2(hz / 100) : NaN);
+const st = (hz: number) => (hz > 0 ? semitones(hz, 100) : NaN);
 const ln = (x: number) => (x > 0 ? Math.log(x) : NaN);
 const Z95 = 1.959963984540054;
 

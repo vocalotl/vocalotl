@@ -1,6 +1,7 @@
 // The Map's List view: the comparison voices closest to you, each with its difference from you on both axes and the 95% range
 // of that difference (from your own 95% range). Distance is the same standardised log pitch and log scale as "voices near
 // you" (reference.ts nearestVoices) but over every voice that passes the filters, with or without a clip.
+import { semitones } from './units';
 import type { Reference } from './reference';
 
 export interface ListRow {
@@ -39,14 +40,13 @@ export function closestList(
   for (let i = 0; i < ref.n; i++)
     if (mask[i]) idx.push({ i, d: ((lf[i] - yf) / a.sd) ** 2 + ((ls[i] - ys) / b.sd) ** 2 });
   idx.sort((p, q) => p.d - q.d || p.i - q.i);
-  const st = (hz: number, yhz: number) => 12 * Math.log2(hz / yhz);
   const fCi = you.f0Ci ?? [you.f0, you.f0];
   const sCi = you.ci ?? [you.scale, you.scale];
   return idx.slice(0, k).map(({ i }) => ({
     i,
     f0: ref.f0[i],
     scale: ref.scale[i],
-    st: [st(ref.f0[i], you.f0), st(ref.f0[i], fCi[1]), st(ref.f0[i], fCi[0])],
+    st: [semitones(ref.f0[i], you.f0), semitones(ref.f0[i], fCi[1]), semitones(ref.f0[i], fCi[0])],
     sc: [ref.scale[i] - you.scale, ref.scale[i] - sCi[1], ref.scale[i] - sCi[0]],
     clip: ref.clip?.[i] ?? '',
     dur: ref.dur?.[i] ?? 0,

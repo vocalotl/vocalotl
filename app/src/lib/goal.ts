@@ -3,6 +3,7 @@
 // point (owner, 2026-12-15). New measures (perceived gender after M3, weight) become new parts, not a new layout.
 // The goal never uses the perception estimate. Verdicts come from `change.ts`; nothing here sets a threshold.
 // Stored on this device, exported with the sessions, and synced through the Drive destination (lib/drive/goalsync.ts).
+import { semitones } from './units';
 import {
   reliableChange,
   SDC_F0_REL,
@@ -233,7 +234,6 @@ export interface GoalRow {
   detail: string;
 }
 
-const stDiff = (a: number, b: number) => 12 * Math.log2(b / a);
 export const signed = (v: number, d: number) => {
   const r = Number(v.toFixed(d));
   return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toFixed(d)}`;
@@ -243,7 +243,7 @@ export const signed = (v: number, d: number) => {
 export function diffText(part: PartId, base: number, now: number): string {
   if (part === 'sc') return `${Math.round(base * 100)} → ${Math.round(now * 100)} %`;
   if (part === 'var') return `${signed(now - base, 1)} st`;
-  return `${signed(stDiff(base, now), 1)} st`;
+  return `${signed(semitones(now, base), 1)} st`;
 }
 
 const SDC: Partial<Record<PartId, number>> = { f0: SDC_F0_REL, sc: SDC_SCALE_REL };
