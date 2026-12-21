@@ -234,6 +234,7 @@
   .main-t {
     font-weight: var(--fw-semibold);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .sm {
     font-size: var(--fs-sm);
@@ -319,9 +320,6 @@
   @media (max-width: 639px) {
     .li {
       gap: var(--sp-2);
-    }
-    .open {
-      width: 84px;
     }
     :global(.iconbtn.more),
     .li :global(.badge) {

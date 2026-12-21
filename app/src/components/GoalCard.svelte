@@ -67,8 +67,8 @@
         </div>
         <div class="v">
           {#if r.now !== null}
-            <b>{#if r.base !== null && !first}{fmtPart(m, r.base)} → {/if}{fmtPart(m, r.now)}{u ? ' ' + u : ''}</b>
-            {#if r.ci}<span class="sm muted">95% range {fmtPart(m, r.ci[0])}–{fmtPart(m, r.ci[1])}</span>{/if}
+            <b>{#if r.base !== null && !first}{`${fmtPart(m, r.base)} → `}{/if}{fmtPart(m, r.now)}{u ? ' ' + u : ''}</b>
+            {#if r.ci}<span class="sm muted">95% range <span class="nw">{fmtPart(m, r.ci[0])}–{fmtPart(m, r.ci[1])}</span></span>{/if}
           {:else}
             <span class="sm muted">Not measured</span>
           {/if}
@@ -87,6 +87,10 @@
 </section>
 
 <style>
+  /* a range never breaks at its dash ("197– / 205") */
+  .nw {
+    white-space: nowrap;
+  }
   .card-head {
     display: flex;
     align-items: center;

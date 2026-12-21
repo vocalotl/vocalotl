@@ -24,7 +24,7 @@
     {#each rows as r, ri (ri)}
       <tr>
         <th scope="row">{r[0]}</th>
-        {#each r.slice(1) as c, i (i)}<td class="r" data-l={head[i + 1]}>{c}</td>{/each}
+        {#each r.slice(1) as c, i (i)}<td class="r" class:blank={c === ''} data-l={head[i + 1]}>{c}</td>{/each}
         {#if bars}<td class="barc" aria-hidden="true"><span class="bar"><i style="width:{Math.round(bars[ri] * 100)}%"></i></span></td>{/if}
       </tr>
     {/each}
@@ -102,6 +102,13 @@
       border: 0;
       padding: 2px 0;
       text-align: left;
+    }
+    /* Phone rows read "label: value" from the left (perception-evidence-390), and a row with no value has no line. */
+    .r {
+      text-align: left;
+    }
+    .blank {
+      display: none;
     }
     td[data-l]::before {
       content: attr(data-l) ': ';
