@@ -568,6 +568,8 @@ Internal QA on iOS Safari, Android Chrome and desktop across the whole workflow,
 
 Status 2026-12-18: internal QA run on desktop, iPhone 13 and Pixel 7 emulation (`docs/qa/release-1-internal-qa.md`). Real iPhone Safari: pass, per the owner ("I tested it on iPhone and it works": recording, saving, live practice); QA item B8 closed. Real Android Chrome not yet tried.
 
+Formative round: draft pack for owner approval in `docs/pilot/` (protocol, consent, optional measurement modules, pre-registration draft), 2026-12-21. Nobody recruited.
+
 ### After Release 1
 
 M5 (owner, 2026-12-15: no shifted own-voice previews, that is, no playing the user's voice back with altered pitch or resonance), blind A/B of two takes, several profiles, next-step suggestions (opt-in, only for users who chose a direction, directional goals only; they may rank cues by how far each moves the prediction, but success is never scored as distance from a binary label), a broader curriculum, voluntary research studies (each with its own consent, recipient, fields, retention and withdrawal terms; raw audio needs separate permission; a voice can identify someone, so anonymity is never promised).
