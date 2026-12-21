@@ -103,6 +103,7 @@ describe('quality copy', () => {
     const p = {
       wordsInScript: 98,
       wordsFound: 40,
+      wordsAt: Array.from({ length: 40 }, (_, i) => i),
       garbageFrac: 0.4,
       vowelConfMean: 0.3,
       vowelTokens: 5,
@@ -123,6 +124,7 @@ describe('creak and censored pitch', () => {
   const base = {
     wordsInScript: 98,
     wordsFound: 97,
+    wordsAt: Array.from({ length: 97 }, (_, i) => i),
     garbageFrac: 0,
     vowelConfMean: 0.7,
     vowelTokens: 50,

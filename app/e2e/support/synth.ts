@@ -74,6 +74,11 @@ export function variants() {
     short: wav(x.slice(0, x.length >> 1)),
     /** The take played backwards: no text matches. */
     text: wav(Float32Array.from([...x].reverse())),
+    /** The same, then 40 s of digital silence: the unmatched audio falls under 25% of the take, the words are still scattered over
+     * the script (another text, not a reading that stopped early). */
+    textQuiet: wav(Float32Array.from([...[...x].reverse(), ...new Float32Array(RATE * 40)])),
+    /** The first 32 s (about two thirds of the words), then 12 s of the fixture's own room tone: the reader stopped early. */
+    stopped: wav(Float32Array.from([...x.subarray(0, RATE * 32), ...x.subarray(0, RATE * 12)])),
     /** A steady 200 Hz tone: no speech. */
     speech: wav(new Float32Array(RATE * 30).map((_, i) => 0.2 * Math.sin((2 * Math.PI * 200 * i) / RATE))),
     /** White noise about 17 dB under the voice: saved, breathiness and resonance not compared. */

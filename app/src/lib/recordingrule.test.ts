@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { claimsFor } from './claims';
 import { goalRows, newGoal } from './goal';
 import { firstCounting, series, trends } from './progress';
-import { assessRecording, REASON_TEXT, type PassageLike, type RecordingInput } from './quality';
+import { assessRecording, REASON_TEXT, stoppedEarly, type PassageLike, type RecordingInput } from './quality';
 import { mkSession } from './testkit';
 import { summarize } from './summary';
 import { voiceQualityMeasure } from './voicequality';
@@ -11,9 +11,14 @@ import type { Finding } from './dsp';
 
 const f = (id: string, status: Finding['status'], value: number | null = null): Finding => ({ id, status, value, detail: '' });
 const PASSING = ['level', 'clipping', 'noise', 'gate', 'agc-release', 'bandlimit'].map((id) => f(id, 'pass'));
+/** The first n words of the script found (a reader who stopped early, or a full reading). */
+const prefix = (n: number) => Array.from({ length: n }, (_, i) => i);
+/** n words spread evenly over a 100-word script (another text: a match here and there). */
+const scattered = (n: number) => Array.from({ length: n }, (_, i) => Math.floor((i * 100) / n));
 const good: PassageLike = {
   wordsInScript: 100,
   wordsFound: 98,
+  wordsAt: prefix(98),
   garbageFrac: 0.03,
   creakFrac: 0,
   vowelConfMean: 0.8,
@@ -24,7 +29,15 @@ function run(over: { passage?: Partial<PassageLike> | null; findings?: Finding[]
   const base = over.findings ? PASSING.filter((p) => !over.findings!.some((x) => x.id === p.id)) : PASSING;
   return assessRecording({
     checks: { findings: [...base, ...(over.findings ?? [])] },
-    passage: over.passage === null ? null : { ...good, ...over.passage },
+    passage:
+      over.passage === null
+        ? null
+        : {
+            ...good,
+            ...over.passage,
+            // wordsAt follows wordsFound unless given: the first words of the script
+            wordsAt: over.passage?.wordsAt ?? (over.passage?.wordsFound !== undefined ? prefix(over.passage.wordsFound) : good.wordsAt),
+          },
     error: over.error,
     browserProcessing: over.processing,
   });
@@ -40,19 +53,47 @@ describe('a clean take', () => {
 
 describe('fatal: the take is not saved', () => {
   it('wrong text (garbage above 25%) is "text", with the words meter', () => {
-    const r = run({ passage: { wordsFound: 38, garbageFrac: 0.4 } });
+    const r = run({ passage: { wordsFound: 38, wordsAt: scattered(38), garbageFrac: 0.4 } });
     expect(r.fatal?.reason).toBe('text');
     expect(r.fatal?.meter).toMatchObject({ label: 'Words', right: '38 / 100', need: 0.8 });
     expect(r.fatal?.meter?.sr).toBe('38 of 100 words heard; 80 needed.');
   });
-  it('too few words with little garbage is "short"', () => {
+  it('wrong text with little garbage is still "text", not "Too short" (QA round 2, O1: Rainbow read on Storm, 38 of 100 words)', () => {
+    const r = run({ passage: { wordsFound: 38, wordsAt: scattered(38), garbageFrac: 0.1 } });
+    expect(r.fatal?.reason).toBe('text');
+    expect(r.fatals).toEqual(['text']);
+  });
+  it('too few words, all from the start of the script (the reader stopped early), is "short"', () => {
     const r = run({ passage: { wordsFound: 41, garbageFrac: 0.1 } });
     expect(r.fatal?.reason).toBe('short');
     expect(r.fatal?.meter?.value).toBeCloseTo(0.41);
   });
+  it('stopped early is "short" whatever the garbage, and a stray match near the end does not change it', () => {
+    expect(run({ passage: { wordsFound: 41, garbageFrac: 0.4 } }).fatal?.reason).toBe('short');
+    expect(run({ passage: { wordsFound: 41, wordsAt: [...prefix(40), 97], garbageFrac: 0.05 } }).fatal?.reason).toBe('short');
+    // a few words the aligner missed inside the part read
+    const read = prefix(50).filter((w) => w % 10 !== 3);
+    expect(run({ passage: { wordsFound: read.length, wordsAt: read } }).fatal?.reason).toBe('short');
+  });
+  it('words from the start and the end with the middle skipped is "text"', () => {
+    const at = [...prefix(30), ...prefix(35).map((w) => w + 65)];
+    expect(run({ passage: { wordsFound: at.length, wordsAt: at } }).fatal?.reason).toBe('text');
+  });
+  it('enough words but too much unmatched audio is "text"', () => {
+    expect(run({ passage: { garbageFrac: 0.3 } }).fatal?.reason).toBe('text');
+  });
+  it('stoppedEarly: dense from the start, at least 80% of the found words there', () => {
+    expect(stoppedEarly({ wordsAt: [] })).toBe(false);
+    expect(stoppedEarly({ wordsAt: prefix(10) })).toBe(true);
+    expect(stoppedEarly({ wordsAt: [1, 2, 3, 4] })).toBe(true); // the first word missed
+    expect(stoppedEarly({ wordsAt: scattered(38) })).toBe(false);
+    expect(stoppedEarly({ wordsAt: [...prefix(8), 60, 90] })).toBe(true); // 8 of 10 in a dense prefix
+    expect(stoppedEarly({ wordsAt: [...prefix(7), 60, 70, 90] })).toBe(false); // 7 of 10
+  });
   it('the gate edges: 80% of the words and 25% garbage still pass', () => {
     expect(run({ passage: { wordsFound: 80, garbageFrac: 0.25 } }).fatal).toBeNull();
     expect(run({ passage: { wordsFound: 79 } }).fatal?.reason).toBe('short');
+    expect(run({ passage: { wordsFound: 60, wordsAt: scattered(60) } }).fatal?.reason).toBe('text');
     expect(run({ passage: { garbageFrac: 0.26 } }).fatal?.reason).toBe('text');
   });
   it('the pipeline errors: too-short is "short", no-alignment and no-vowels are "speech" (no meter)', () => {
@@ -77,7 +118,7 @@ describe('fatal: the take is not saved', () => {
     expect(r.fatal?.reason).toBe('quiet');
   });
   it('several reasons: the first of quiet, noise, text, short, speech is shown', () => {
-    const r = run({ passage: { snrDb: 10, wordsFound: 30, garbageFrac: 0.5 }, findings: [f('level', 'suspect', -65)] });
+    const r = run({ passage: { snrDb: 10, wordsFound: 30, wordsAt: scattered(30), garbageFrac: 0.5 }, findings: [f('level', 'suspect', -65)] });
     expect(r.fatals).toEqual(['quiet', 'noise', 'text']);
     expect(r.fatal?.reason).toBe('quiet');
     expect(run({ passage: { snrDb: 10, wordsFound: 30, garbageFrac: 0.5 } }).fatal?.reason).toBe('noise');

@@ -168,6 +168,8 @@ export function settingsFlag(
 export interface PassageLike {
   wordsInScript: number;
   wordsFound: number;
+  /** Script positions of the words found, ascending (`PassageStats.wordsAt`). */
+  wordsAt: number[];
   garbageFrac: number;
   creakFrac?: number;
   vowelConfMean: number;
@@ -181,6 +183,17 @@ export function passesGate(p: { wordsFound: number; wordsInScript: number; garba
     p.wordsFound / p.wordsInScript >= PASSAGE_LIMITS.minWordsFoundFrac &&
     p.garbageFrac <= PASSAGE_LIMITS.maxGarbageFrac
   );
+}
+
+/// The reader stopped early: the words found sit densely at the start of the script. Some prefix of the script has at least
+/// `minWordsFoundFrac` of its words found (the part read is covered as densely as the gate asks of a whole reading) and holds at least
+/// that share of all the words found (a stray match elsewhere, which the aligner can place anywhere, does not break it). The words of
+/// another text match here and there over the whole script, never densely from the start.
+export function stoppedEarly(p: Pick<PassageLike, 'wordsAt'>): boolean {
+  const at = p.wordsAt;
+  const f = PASSAGE_LIMITS.minWordsFoundFrac;
+  // at is ascending: at[k] < L for the first k + 1 words, so the best prefix ending at a found word is L = at[k] + 1, count k + 1
+  return at.some((w, k) => k + 1 >= f * (w + 1) && k + 1 >= f * at.length);
 }
 
 /// Flags of a read passage: the audio checks plus how well the reading matched the script.
@@ -331,9 +344,11 @@ export function assessRecording(i: RecordingInput): {
   const quiet = level?.status === 'suspect';
   const noisy = snr !== null && snr < R.fatalSnrDb;
   const words = p ? p.wordsFound / p.wordsInScript : 1;
-  const text = p !== null && p.garbageFrac > PASSAGE_LIMITS.maxGarbageFrac;
-  const short =
-    i.error === 'too-short' || (p !== null && !text && words < PASSAGE_LIMITS.minWordsFoundFrac);
+  // The gate failed: "Too short" when the reader stopped early (few words, and those at the start), else "Didn't match the text".
+  const gate = p !== null && !passesGate(p);
+  const early = p !== null && words < PASSAGE_LIMITS.minWordsFoundFrac && stoppedEarly(p);
+  const short = i.error === 'too-short' || (gate && early);
+  const text = gate && !early;
   const speech = i.error === 'no-alignment' || i.error === 'no-vowels';
   const on: Record<FatalReason, boolean> = {
     quiet,

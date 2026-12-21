@@ -62,6 +62,7 @@ export function mkSession(
         durationS: 60,
         wordsInScript: 100,
         wordsFound: 100,
+        wordsAt: Array.from({ length: 100 }, (_, i) => i),
         garbageFrac: 0,
         creakFrac: 0,
         vowelConfMean: 0.9,

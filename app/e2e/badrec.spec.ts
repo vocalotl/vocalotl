@@ -48,29 +48,34 @@ async function stored(page: Page): Promise<number> {
   );
 }
 
-const REASONS: [keyof typeof V, string, string, boolean][] = [
-  ['quiet', 'Too quiet', 'Hold the mic a hand’s width away.', true],
-  ['noise', 'Too noisy', 'Find a quieter room.', true],
-  ['short', 'Too short', 'Read to the end.', true],
-  ['text', 'Didn’t match the text', 'Read the words on screen.', true],
-  ['speech', 'Not enough speech', 'Read the passage aloud.', false],
+// [variant, reason, headline, fix, meter shown]
+const REASONS: [keyof typeof V, string, string, string, boolean][] = [
+  ['quiet', 'quiet', 'Too quiet', 'Hold the mic a hand’s width away.', true],
+  ['noise', 'noise', 'Too noisy', 'Find a quieter room.', true],
+  ['short', 'short', 'Too short', 'Read to the end.', true],
+  // stopped early, then quiet: the words found are the first ones of the text
+  ['stopped', 'short', 'Too short', 'Read to the end.', true],
+  ['text', 'text', 'Didn’t match the text', 'Read the words on screen.', true],
+  // another text with little unmatched audio: its words are scattered over the script, so not "Too short"
+  ['textQuiet', 'text', 'Didn’t match the text', 'Read the words on screen.', true],
+  ['speech', 'speech', 'Not enough speech', 'Read the passage aloud.', false],
 ];
 
 test.describe('a take that fails a hard check is not saved', () => {
-  for (const [key, head, fix, meter] of REASONS)
+  for (const [key, reason, head, fix, meter] of REASONS)
     test(`${key}: "${head}", a Not saved tag, Retake; nothing is stored`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.goto('./');
       await page.getByTestId('file-input').setInputFiles(file(`${key}.wav`, V[key]));
       const card = page.getByTestId('not-saved');
       await expect(card).toBeVisible({ timeout: 90_000 });
-      await expect(card).toHaveAttribute('data-reason', key);
+      await expect(card).toHaveAttribute('data-reason', reason);
       await expect(page.getByTestId('not-saved-reason')).toHaveText(head);
       await expect(page.getByTestId('not-saved-reason')).toBeFocused();
       await expect(card).toContainText('Not saved');
       await expect(card).toContainText(fix);
       await expect(page.getByTestId('not-saved-meter')).toHaveCount(meter ? 1 : 0);
-      if (key === 'text' || key === 'short') await expect(page.getByTestId('not-saved-meter')).toHaveAttribute('aria-label', /of \d+ words heard; \d+ needed\./);
+      if (reason === 'text' || reason === 'short') await expect(page.getByTestId('not-saved-meter')).toHaveAttribute('aria-label', /of \d+ words heard; \d+ needed\./);
       // no session page, no result, nothing in storage
       await expect(page.getByTestId('pitch')).toHaveCount(0);
       await expect(page).not.toHaveURL(/#\/session\//);

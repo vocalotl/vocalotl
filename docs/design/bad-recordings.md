@@ -71,7 +71,7 @@ Three outcomes now: **Not saved** (nothing stored), **Not compared · reason** (
 
 | Check | Outcome | Study row it rests on (results table; P95 of the shift) |
 |---|---|---|
-| Wrong text, fewer than 80% of the words, unmatched audio over 25% (the existing gate; mic path too, no text switching) | **Not saved**: "Didn't match the text" (garbage over 25%) or "Too short" | gate validation quoted above, unchanged; the study's truncation rows (pitch 1.30 st at 1/6 of the text, 20-39 vowels: pitch upper caveat) |
+| Wrong text, fewer than 80% of the words, unmatched audio over 25% (the existing gate; mic path too, no text switching) | **Not saved**: "Too short" when the reader stopped early (`stoppedEarly`: some prefix of the script has at least 80% of its words found and holds at least 80% of all words found), else "Didn't match the text" (until 2026-12-21 the split was garbage over 25%, so another text with little unmatched audio said "Too short · Read to the end") | gate validation quoted above, unchanged; the study's truncation rows (pitch 1.30 st at 1/6 of the text, 20-39 vowels: pitch upper caveat) |
 | Too short for the script, no alignment, no vowels | **Not saved**: "Too short" / "Not enough speech" | as shipped |
 | Voice over noise (aligner silence) under 15 dB | **Not saved**: "Too noisy" | "SNR < 15 dB": resonance fatal (8.10), breathiness fatal (6.57); pitch (0.16 st) and weight (1.91 dB) stay note |
 | Loud frames under -60 dBFS | **Not saved**: "Too quiet" | "Too quiet": breathiness fatal (4.34), resonance caveat (5.75), fatal from -70 dBFS |

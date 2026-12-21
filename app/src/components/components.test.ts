@@ -25,6 +25,7 @@ const result: AnalysisResult = {
     durationS: 40,
     wordsInScript: 98,
     wordsFound: 97,
+    wordsAt: Array.from({ length: 97 }, (_, i) => i),
     garbageFrac: 0,
     creakFrac: 0,
     vowelConfMean: 0.7,

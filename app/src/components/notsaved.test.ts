@@ -3,16 +3,17 @@ import { describe, expect, it, vi } from 'vitest';
 import NotSaved from './NotSaved.svelte';
 import { assessRecording, FATAL_ORDER, type Fatal } from '../lib/quality';
 
-const words = (found: number, garbage: number): Fatal =>
+/** found words: the first ones of the script (stopped early) or spread over it (another text). */
+const words = (found: number, garbage: number, spread = false): Fatal =>
   assessRecording({
     checks: { findings: [] },
-    passage: { wordsInScript: 100, wordsFound: found, garbageFrac: garbage, vowelConfMean: 0.8, vowelTokens: 40, snrDb: 25 },
+    passage: { wordsInScript: 100, wordsFound: found, wordsAt: Array.from({ length: found }, (_, i) => (spread ? Math.floor((i * 100) / found) : i)), garbageFrac: garbage, vowelConfMean: 0.8, vowelTokens: 40, snrDb: 25 },
   }).fatal!;
 
 describe('the Not saved screen', () => {
   it('the wrong text: reason, tag, the words meter with a text alternative, one fix line, Retake', async () => {
     const onretake = vi.fn();
-    render(NotSaved, { fatal: words(38, 0.4), onretake });
+    render(NotSaved, { fatal: words(38, 0.4, true), onretake });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Didn’t match the text');
     expect(screen.getByText('Not saved')).toBeInTheDocument();
     expect(screen.getByText('Nothing from this take was saved.')).toBeInTheDocument();

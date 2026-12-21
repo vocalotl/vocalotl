@@ -111,6 +111,8 @@ export interface PassageStats {
   durationS: number;
   wordsInScript: number;
   wordsFound: number;
+  /** The script positions (0-based) of the words found, ascending; a repeated word once. */
+  wordsAt: number[];
   garbageFrac: number;
   /** Share of voiced frames that were creaky (at the tracker floor) and left out of the pitch. */
   creakFrac: number;
@@ -228,6 +230,10 @@ export function alignPassage(
   return { al, iv, graph };
 }
 
+/// The script positions of the words the alignment found, ascending, each once.
+export const wordsAt = (visits: { word: number }[]): number[] =>
+  [...new Set(visits.map((v) => v.word))].sort((a, b) => a - b);
+
 /// Which text a recording is of: the passages are tried in the order given (the last one used first) and the first whose
 /// alignment passes the gate (`passesGate`) wins; null when none does. The posteriors are computed once; only the alignment
 /// is repeated, so a file of another text costs one alignment per text tried, not a second analysis.
@@ -307,6 +313,7 @@ export function analyzeRecording(
     durationS: dur,
     wordsInScript: graph.length,
     wordsFound: new Set(al.visits.map((v) => v.word)).size, // a repeated word has two visits, counted once
+    wordsAt: wordsAt(al.visits),
     garbageFrac: iv.garbage / dur,
     creakFrac: an.f0.creak_frac,
     vowelConfMean: mean(iv.vowelConf),
