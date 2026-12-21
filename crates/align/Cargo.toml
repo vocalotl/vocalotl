@@ -15,6 +15,10 @@ name = "align_cli"
 path = "src/bin/align_cli.rs"
 
 [[bin]]
+name = "livevowel_cli"
+path = "src/bin/livevowel_cli.rs"
+
+[[bin]]
 name = "live_eval"
 path = "src/bin/live_eval.rs"
 

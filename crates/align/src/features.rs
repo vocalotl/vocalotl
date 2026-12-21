@@ -242,3 +242,65 @@ impl FeatStream {
         out
     }
 }
+
+/// Causal feature normalisation of the live vowel labeller (mirror of `train/feats.py` `causal_normalise`). Each raw log-mel frame is
+/// normalised once, with statistics of the frames up to it:
+/// peak P = max(max_b L[b], P_prev - DECAY), clamp C[b] = max(L[b], P - range); level e = mean_b L[b], E = max(e, E_prev - DECAY);
+/// the frame is loud if e >= E - GATE; on the k-th loud frame the band means M += max(1/k, 1/N0) (C - M); output (C - M) / scale.
+/// Constant memory: a live session can run for any length.
+pub struct CausalNorm {
+    p: f64,
+    e: f64,
+    k: u64,
+    m: [f64; NMEL],
+}
+
+pub const NORM_DECAY: f64 = 0.0046;
+pub const NORM_GATE: f64 = 6.91;
+pub const NORM_N0: f64 = 1000.0;
+
+impl Default for CausalNorm {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl CausalNorm {
+    pub fn new() -> CausalNorm {
+        CausalNorm { p: f64::NEG_INFINITY, e: f64::NEG_INFINITY, k: 0, m: [0.0; NMEL] }
+    }
+
+    /// One raw frame (NMEL values) -> normalised frame appended to `out`.
+    pub fn push(&mut self, raw: &[f32], range: f32, scale: f32, out: &mut Vec<f32>) {
+        let mx = raw.iter().cloned().fold(f32::MIN, f32::max) as f64;
+        let lv = raw.iter().map(|&v| v as f64).sum::<f64>() / NMEL as f64;
+        self.p = mx.max(self.p - NORM_DECAY);
+        self.e = lv.max(self.e - NORM_DECAY);
+        let floor = self.p - range as f64;
+        let mut c = [0f64; NMEL];
+        for b in 0..NMEL {
+            c[b] = (raw[b] as f64).max(floor);
+        }
+        if lv >= self.e - NORM_GATE {
+            self.k += 1;
+            let a = (1.0 / self.k as f64).max(1.0 / NORM_N0);
+            for b in 0..NMEL {
+                self.m[b] += a * (c[b] - self.m[b]);
+            }
+        }
+        for b in 0..NMEL {
+            out.push(((c[b] - self.m[b]) / scale as f64) as f32);
+        }
+    }
+}
+
+/// Causally normalised features of a whole recording (T x NMEL), as the live labeller sees them.
+pub fn features_causal(fe: &FrontEnd, x: &[f32], range: f32, scale: f32) -> Vec<f32> {
+    let raw = fe.raw_logmel(x);
+    let mut n = CausalNorm::new();
+    let mut out = Vec::with_capacity(raw.len());
+    for f in raw.chunks(NMEL) {
+        n.push(f, range, scale, &mut out);
+    }
+    out
+}
