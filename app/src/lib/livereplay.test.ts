@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STORE_RATE } from './pcm';
-import { REPLAY_S, ReplayBuffer, resample } from './livereplay';
+import { REPLAY_S, ReplayBuffer } from './livereplay';
 
 const sine = (hz: number, seconds: number, rate: number) => Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
 
@@ -26,23 +26,57 @@ describe('replay buffer', () => {
     expect(t.length).toBe(60 * STORE_RATE);
     expect(t[0]).toBeGreaterThan(0);
     expect(t[t.length - 1]).toBeLessThan(0);
-    expect(t[t.length - 1000]).toBeLessThan(0);
-    expect(t[t.length - 1001]).toBeGreaterThan(0);
+    expect(t[t.length - 960]).toBeLessThan(0);
+    expect(t[t.length - 1040]).toBeGreaterThan(0);
   });
   it('is empty before any audio', () => {
     expect(new ReplayBuffer(48000).take().length).toBe(0);
   });
 });
 
-describe('resampling', () => {
-  it('3:1 gives a third of the samples and keeps the tone', () => {
-    const y = resample(sine(200, 1, 48000), 48000, 16000);
-    expect(y.length).toBe(16000);
-    const ref = sine(200, 1, 16000);
-    for (const i of [100, 2000, 9000]) expect(y[i]).toBeCloseTo(ref[i], 1);
+const pitch = (x: Int16Array, rate: number) => {
+  let crossings = 0;
+  let first = -1;
+  let last = -1;
+  for (let i = 1; i < x.length; i++)
+    if (x[i - 1] < 0 && x[i] >= 0) {
+      const f = i - 1 + -x[i - 1] / (x[i] - x[i - 1]);
+      if (first < 0) first = f;
+      last = f;
+      crossings++;
+    }
+  return ((crossings - 1) * rate) / (last - first);
+};
+const cents = (a: number, b: number) => 1200 * Math.log2(a / b);
+
+describe('replay in blocks of 128 samples, as the microphone delivers them', () => {
+  for (const rate of [48000, 44100, 32000]) {
+    it(`a 200 Hz tone at ${rate} Hz keeps its length and pitch`, () => {
+      const b = new ReplayBuffer(rate);
+      const all = sine(200, 4, rate);
+      for (let i = 0; i + 128 <= all.length; i += 128) b.push(all.slice(i, i + 128));
+      const t = b.take();
+      expect(Math.abs(t.length / STORE_RATE - 4)).toBeLessThan(0.02);
+      expect(Math.abs(cents(pitch(t.slice(200), STORE_RATE), 200))).toBeLessThan(2);
+    });
+  }
+  it('a tone above the new Nyquist does not fold into the replay', () => {
+    const b = new ReplayBuffer(48000);
+    const all = sine(11000, 1, 48000);
+    for (let i = 0; i + 128 <= all.length; i += 128) b.push(all.slice(i, i + 128));
+    const t = b.take();
+    const peak = t.slice(200).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(peak / 32768).toBeLessThan(0.05);
   });
-  it('the same rate is returned as is', () => {
-    const x = new Float32Array(10);
-    expect(resample(x, 16000, 16000)).toBe(x);
+  it('blocks of any size give the same audio as one long push', () => {
+    const all = sine(300, 1, 44100);
+    const one = new ReplayBuffer(44100);
+    one.push(all);
+    const many = new ReplayBuffer(44100);
+    for (let i = 0; i < all.length; i += 100) many.push(all.slice(i, i + 100));
+    const a = one.take();
+    const c = many.take();
+    expect(c.length).toBe(a.length);
+    for (let i = 0; i < a.length; i++) expect(Math.abs(a[i] - c[i])).toBeLessThanOrEqual(1);
   });
 });

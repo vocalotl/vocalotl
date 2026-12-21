@@ -9,22 +9,32 @@
   import Compass from '@lucide/svelte/icons/compass';
   import Pencil from '@lucide/svelte/icons/pencil';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import LiveBandDefs from './LiveBandDefs.svelte';
+  import LiveSwatch from './LiveSwatch.svelte';
+  import { bandFill, bandStroke } from '../lib/livebands';
   import type { Goal } from '../lib/goal';
   import {
     DEFAULT_CUSTOM,
     goalTarget,
-    PITCH_DOMAIN,
     PITCH_PRESETS,
     PRESET_IDS,
     PRESET_NAME,
     PRESET_SHORT,
+    type PresetId,
     resolvePitch,
     type CustomAim,
     type CustomPitch,
     type TargetChoice,
   } from '../lib/livetarget';
 
-  let { choice, goal, startHz, ontarget }: { choice: TargetChoice; goal: Goal | null; startHz: number | null; ontarget: (c: TargetChoice) => void } = $props();
+  let {
+    choice,
+    goal,
+    startHz,
+    axis,
+    ontarget,
+  }: { choice: TargetChoice; goal: Goal | null; startHz: number | null; axis: [number, number]; ontarget: (c: TargetChoice) => void } = $props();
 
   type Key = 'goal' | 'masc' | 'andro' | 'fem' | 'none' | 'custom';
   const keyOf = (c: TargetChoice): Key => (c.kind === 'preset' ? c.id : c.kind);
@@ -65,41 +75,51 @@
 
   let W = $state(320);
   const lg = Math.log;
-  const sx = (v: number) => 4 + ((lg(Math.min(PITCH_DOMAIN[1], Math.max(PITCH_DOMAIN[0], v))) - lg(PITCH_DOMAIN[0])) / (lg(PITCH_DOMAIN[1]) - lg(PITCH_DOMAIN[0]))) * (W - 8);
-  const fromX = (px: number) => Math.round(Math.exp(lg(PITCH_DOMAIN[0]) + ((px - 4) / (W - 8)) * (lg(PITCH_DOMAIN[1]) - lg(PITCH_DOMAIN[0])))) ;
+  const sx = (v: number) => 4 + ((lg(Math.min(axis[1], Math.max(axis[0], v))) - lg(axis[0])) / (lg(axis[1]) - lg(axis[0]))) * (W - 8);
+  const fromX = (px: number) => Math.round(Math.exp(lg(axis[0]) + ((px - 4) / (W - 8)) * (lg(axis[1]) - lg(axis[0]))));
+  const clampLo = (v: number) => Math.max(axis[0], Math.min(v, custom.hi - 1));
+  const clampHi = (v: number) => Math.min(axis[1], Math.max(v, custom.lo + 1));
   let strip: HTMLDivElement | undefined = $state();
   function drag(end: 'lo' | 'hi', e: PointerEvent) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     const move = (m: PointerEvent) => {
-      const px = m.clientX - strip!.getBoundingClientRect().left;
-      const v = fromX(px);
-      if (end === 'lo') setCustom({ lo: Math.max(PITCH_DOMAIN[0], Math.min(v, custom.hi - 1)) });
-      else setCustom({ hi: Math.min(PITCH_DOMAIN[1], Math.max(v, custom.lo + 1)) });
+      const v = fromX(m.clientX - strip!.getBoundingClientRect().left);
+      setCustom(end === 'lo' ? { lo: clampLo(v) } : { hi: clampHi(v) });
     };
     const up = () => {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
     };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
   }
   function step(end: 'lo' | 'hi', e: KeyboardEvent) {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
     const k = e.shiftKey ? 5 : 1;
-    if (end === 'lo') setCustom({ lo: Math.max(PITCH_DOMAIN[0], Math.min(custom.lo + d * k, custom.hi - 1)) });
-    else setCustom({ hi: Math.min(PITCH_DOMAIN[1], Math.max(custom.hi + d * k, custom.lo + 1)) });
+    setCustom(end === 'lo' ? { lo: clampLo(custom.lo + d * k) } : { hi: clampHi(custom.hi + d * k) });
   }
   const typed = (end: 'lo' | 'hi', e: Event) => {
-    const v = Number((e.currentTarget as HTMLInputElement).value);
-    if (!Number.isFinite(v) || v <= 0) return;
-    if (end === 'lo' && v < custom.hi) setCustom({ lo: v });
-    if (end === 'hi' && v > custom.lo) setCustom({ hi: v });
+    const input = e.currentTarget as HTMLInputElement;
+    const v = Number(input.value);
+    const ok = Number.isFinite(v) && v >= axis[0] && v <= axis[1] && (end === 'lo' ? v < custom.hi : v > custom.lo);
+    if (ok) setCustom(end === 'lo' ? { lo: Math.round(v) } : { hi: Math.round(v) });
+    else input.value = String(end === 'lo' ? custom.lo : custom.hi);
   };
   const showRange = $derived(key === 'custom' && custom.aim === 'range');
-  const ticks = [95, 145, 170, 230];
+  const ticks = $derived([95, 145, 170, 230].filter((v) => v >= axis[0] && v <= axis[1]));
+  const labelW = (k: PresetId) => PRESET_SHORT[k].length * 8 + 6;
+  const labelHidden = (k: PresetId) => {
+    const [lo] = PITCH_PRESETS[k];
+    const from = sx(lo) + 6;
+    const to = from + labelW(k);
+    if (target.kind !== 'band' || target.preset) return false;
+    return from < sx(target.hi) && to > sx(target.lo);
+  };
   const startX = $derived(target.kind === 'above' || target.kind === 'below' ? sx(target.start) : 0);
 </script>
 
@@ -107,13 +127,13 @@
   {#each keys as k (k)}
     <button type="button" class="pk" role="radio" aria-checked={key === k} tabindex={key === k ? 0 : -1} data-testid="target-{k}" onclick={() => pick(k)} onkeydown={(e) => arrows(e, keys, key, pick)}>
       {#if k === 'goal'}
-        <span class="sw goal"></span>
+        <LiveSwatch kind="goal" block />
       {:else if k === 'none'}
         <span class="ic"><Compass size={16} aria-hidden="true" /></span>
       {:else if k === 'custom'}
         <span class="ic"><Pencil size={16} aria-hidden="true" /></span>
       {:else}
-        <span class="sw {k}"></span>
+        <LiveSwatch kind={k} block />
       {/if}
       <span class="t">{k === 'goal' ? 'Your goal' : k === 'none' ? 'No target' : k === 'custom' ? 'Custom' : PRESET_NAME[k]}<span class="ck" aria-hidden="true"><CircleCheck size={18} /></span></span>
     </button>
@@ -136,16 +156,7 @@
   {/if}
   <div class="strip" bind:this={strip} bind:clientWidth={W} data-testid="target-strip">
     <svg viewBox="0 0 {W} 52" role="img" aria-label="Pitch ranges, {target.kind === 'band' ? `target ${target.lo} to ${target.hi} hertz` : target.kind === 'none' ? 'no target' : `start ${target.start} hertz`}">
-      <defs>
-        <pattern id="ts-h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill="var(--surface-3)" />
-          <line x1="0" y1="0" x2="0" y2="6" stroke="var(--text-muted)" stroke-opacity=".3" stroke-width="2" />
-        </pattern>
-        <pattern id="ts-k" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill="var(--surface-3)" />
-          <line x1="0" y1="0" x2="0" y2="6" stroke="var(--text-muted)" stroke-opacity=".55" stroke-width="2.5" />
-        </pattern>
-      </defs>
+      <LiveBandDefs prefix="ts" />
       <rect x="4" y="4" width={W - 8} height="24" rx="4" fill="var(--surface-2)" />
       {#each PRESET_IDS as k (k)}
         {@const [lo, hi] = PITCH_PRESETS[k]}
@@ -157,11 +168,10 @@
           y="4"
           width={sx(hi) - sx(lo)}
           height="24"
-          fill={k === 'andro' ? `url(#ts-${sel ? 'k' : 'h'})` : `var(--${k === 'masc' ? 'male' : 'female'}-band${sel ? '-core' : ''})`}
-          stroke={sel ? (k === 'masc' ? 'var(--male)' : k === 'fem' ? 'var(--female)' : 'var(--text-muted)') : undefined}
+          fill={bandFill(k, sel, 'ts')}
+          stroke={sel ? bandStroke(k) : undefined}
           stroke-width={sel ? 2 : undefined}
         />
-        {#if sx(hi) - sx(lo) >= 46}<text x={sx(lo) + 6} y="20" class="bl" class:h={k === 'andro'}>{PRESET_SHORT[k]}</text>{/if}
       {/each}
       {#if target.kind === 'above' || target.kind === 'below'}
         <rect x={target.kind === 'above' ? startX : 4} y="4" width={target.kind === 'above' ? W - 4 - startX : startX - 4} height="24" fill="var(--accent-soft)" fill-opacity=".75" />
@@ -169,6 +179,10 @@
       {:else if target.kind === 'band' && !target.preset}
         <rect x={sx(target.lo)} y="2" width={sx(target.hi) - sx(target.lo)} height="28" rx="3" fill="var(--accent-soft)" fill-opacity=".7" stroke="var(--accent-data)" stroke-width="2" stroke-dasharray={showRange ? '5 3' : undefined} />
       {/if}
+      {#each PRESET_IDS as k (k)}
+        {@const [lo, hi] = PITCH_PRESETS[k]}
+        {#if sx(hi) - sx(lo) >= 46 && !labelHidden(k)}<text data-label={k} x={sx(lo) + 6} y="20" class="bl">{PRESET_SHORT[k]}</text>{/if}
+      {/each}
       {#each ticks as t (t)}<text x={sx(t)} y="44" text-anchor="middle">{t}</text>{/each}
     </svg>
     {#if showRange}
@@ -178,8 +192,8 @@
           class="handle"
           role="slider"
           aria-label={name as string}
-          aria-valuemin={PITCH_DOMAIN[0]}
-          aria-valuemax={PITCH_DOMAIN[1]}
+          aria-valuemin={axis[0]}
+          aria-valuemax={axis[1]}
           aria-valuenow={v as number}
           aria-valuetext="{v} hertz"
           style="left:{sx(v as number)}px"
@@ -197,15 +211,15 @@
   {/if}
   {#if showRange}
     <div class="vals">
-      <label class="numin"><span class="sr-only">Lowest pitch</span><input type="number" inputmode="numeric" min="40" max="600" data-testid="input-lo" value={custom.lo} onchange={(e) => typed('lo', e)} /><span class="u">Hz</span></label>
+      <label class="numin"><span class="sr-only">Lowest pitch</span><input type="number" inputmode="numeric" min={axis[0]} max={axis[1]} data-testid="input-lo" value={custom.lo} onchange={(e) => typed('lo', e)} /><span class="u">Hz</span></label>
       <span class="muted">to</span>
-      <label class="numin"><span class="sr-only">Highest pitch</span><input type="number" inputmode="numeric" min="40" max="600" data-testid="input-hi" value={custom.hi} onchange={(e) => typed('hi', e)} /><span class="u">Hz</span></label>
+      <label class="numin"><span class="sr-only">Highest pitch</span><input type="number" inputmode="numeric" min={axis[0]} max={axis[1]} data-testid="input-hi" value={custom.hi} onchange={(e) => typed('hi', e)} /><span class="u">Hz</span></label>
     </div>
   {/if}
 </section>
 
 <details class="how">
-  <summary>How ranges are set</summary>
+  <summary>How ranges are set<ChevronDown size={18} aria-hidden="true" /></summary>
   <p class="muted">Masculine and Feminine: the middle 80% of male- and female-labelled reference voices. Androgynous: the gap between them. They describe measures, not how you sound.</p>
 </details>
 
@@ -237,7 +251,6 @@
   }
   .pk:focus-visible,
   .obj button:focus-visible,
-  .handle:focus-visible,
   .numin input:focus-visible,
   .how summary:focus-visible {
     outline: 2px solid var(--focus-ring);
@@ -247,9 +260,6 @@
     border: 2px solid var(--accent);
     background: var(--accent-soft);
     padding: calc(var(--sp-3) - 1px);
-  }
-  .pk .sw {
-    width: 100%;
   }
   .ic {
     height: 12px;
@@ -268,28 +278,6 @@
   }
   .pk[aria-checked='true'] .ck {
     display: grid;
-  }
-  .sw {
-    display: inline-block;
-    height: 12px;
-    border-radius: var(--r-full);
-    flex: none;
-  }
-  .sw.masc {
-    background: var(--male-band-core);
-    box-shadow: inset 0 0 0 1.5px var(--male);
-  }
-  .sw.fem {
-    background: var(--female-band-core);
-    box-shadow: inset 0 0 0 1.5px var(--female);
-  }
-  .sw.andro {
-    background: repeating-linear-gradient(45deg, var(--surface-3) 0 4px, var(--border-strong) 4px 6px);
-    box-shadow: inset 0 0 0 1.5px var(--text-muted);
-  }
-  .sw.goal {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1.5px var(--accent-data);
   }
   .goalname {
     display: flex;
@@ -361,7 +349,7 @@
     font-weight: 600;
     fill: var(--text);
   }
-  .strip text.h {
+  .strip text.bl {
     paint-order: stroke;
     stroke: var(--surface);
     stroke-width: 3px;
@@ -381,6 +369,13 @@
     border-radius: 50%;
     cursor: grab;
     touch-action: none;
+  }
+  .handle:focus-visible {
+    outline: none;
+  }
+  .handle:focus-visible span {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .handle span {
     width: 24px;
@@ -432,8 +427,16 @@
     min-height: 44px;
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    list-style: none;
     cursor: pointer;
     font-weight: var(--fw-semibold);
+  }
+  .how summary::-webkit-details-marker {
+    display: none;
+  }
+  .how[open] summary :global(svg) {
+    transform: rotate(180deg);
   }
   .how p {
     margin: 0;

@@ -96,3 +96,10 @@ Superseded mockups: `practice`, `practice-live`, `drill`. Left in place for hist
 3. **Is a direction goal ("Higher and brighter") enough for Live,** shown as "Above start", or do you want users to see a fixed target band even then? Recommend direction only; presets are a click away.
 4. **Masculine / Androgynous / Feminine as target names** next to the result screen's "Female range / Between groups / Male range" (same numbers). Recommend keep both, as written above.
 5. **Resonance Androgynous band:** nothing is drawn until the vowel-label check passes; widths are set from the measured error then. Recommend wait; no owner action now.
+
+## Axis and lifetime (review fixes, 2026-12-21)
+
+- The pitch axis is set before Start from the target, the start pitch and the person's own range (their saved sessions), with a two-semitone margin, never narrower than 85 to 250 Hz. It is held while listening; a reading outside it is drawn at the edge with a chevron.
+- The window is anchored at the newest reading, so the dot is at "now" from the first second.
+- The microphone is closed when Live is left (also while it is still opening), when the page is hidden (listening resumes only on a tap) and when the input goes away (a message says so).
+- The replay is resampled once, with a low-pass, from the microphone's rate to 16 kHz.
