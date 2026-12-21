@@ -26,29 +26,37 @@ CHECKS = [
 RANK = {"note": 0, "caveat": 1, "fatal": 2}
 
 
+def label(k):
+    for a, b in (("quiet_70", "-70 dBFS"), ("band_3400_hp", "300-3400 Hz"), ("band_3400", "3.4 kHz"), ("band_4000", "4 kHz"),
+                 ("band_5500", "5.5 kHz"), ("snrbin < 10", "SNR < 10"), ("clip_0.03", "3%"), ("clip_0.01", "1%")):
+        if k == a:
+            return b
+    return k
+
+
 def main():
     cells = json.load(open(sys.argv[1]))["cells"]
-    out = ["| Check | " + " | ".join(SHORT[m] for m in MEAS) + " | Agrees with bad-recordings.md |", "|---" * (len(MEAS) + 2) + "|"]
+    out = ["| Check | " + " | ".join(SHORT[m] for m in MEAS) + " | bad-recordings.md | Agrees for | Evidence milder for | Evidence stricter for |",
+           "|---" * (len(MEAS) + 5) + "|"]
     for name, key, esc, doc in CHECKS:
-        row, agree, dis = [], [], []
+        row, agree, milder, stricter = [], [], [], []
         for m in MEAS:
             c = cells.get(f"{key}|{m}")
             if not c or c["n"] == 0:
-                row.append(f"lost {c['lost']}/{c['n_ref']}" if c else "-")
-                dis.append(f"{SHORT[m]} not measurable (doc {doc[m]})")
+                row.append(f"not measured ({c['lost']}/{c['n_ref']} lost)" if c else "-")
+                agree.append(SHORT[m] + " (n/a)")
                 continue
             cat = c["cat"]
             s = f"{cat} ({c['p95']:.2f})"
             first = next((e for e in esc if cells.get(f"{e}|{m}", {}).get("cat") == "fatal"), None)
             if first and first != key:
-                s += f"; fatal from {first}"
+                s += f"; fatal from {label(first)}"
             row.append(s)
-            if cat == doc[m]:
-                agree.append(SHORT[m])
-            else:
-                dis.append(f"{SHORT[m]}: evidence {cat}, doc {doc[m]} ({'milder' if RANK[cat] < RANK[doc[m]] else 'stricter'})")
-        verdict = "yes" if not dis else ("no: " + "; ".join(dis))
-        out.append(f"| {name} | " + " | ".join(row) + f" | {verdict} |")
+            (agree if cat == doc[m] else milder if RANK[cat] < RANK[doc[m]] else stricter).append(SHORT[m])
+        docs = sorted(set(doc.values()), key=lambda x: -RANK[x])
+        dtxt = doc[MEAS[0]] if len(docs) == 1 else "; ".join(f"{d}: " + ", ".join(SHORT[m] for m in MEAS if doc[m] == d) for d in docs)
+        j = lambda v: ", ".join(v) or "-"
+        out.append(f"| {name} | " + " | ".join(row) + f" | {dtxt} | {j(agree)} | {j(milder)} | {j(stricter)} |")
     print("\n".join(out))
 
 
