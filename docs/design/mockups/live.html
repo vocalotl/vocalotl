@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/goals.css"><link rel="stylesheet" href="assets/practice.css"><link rel="stylesheet" href="assets/live.css">
+<script src="assets/icons.js"></script><script src="assets/goals-icons.js"></script><script src="assets/practice-icons.js"></script><script src="assets/claims-icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/practice.js"></script><script src="assets/charts.js"></script><script src="assets/live.js"></script>
+<title>Live (vocalotl mockup)</title></head>
+<body class="focus lv" data-page="practice"><div class="app">
+<header class="fhead"><button class="iconbtn" aria-label="Close Live" data-i="x" data-s="22"></button><h1 style="font-size:var(--fs-lg)">Live</h1><span class="spacer"></span><button class="chip" aria-label="Microphone: Built-in microphone. Change"><span data-i="mic" data-s="16"></span>Built-in</button></header>
+<main class="focusmain" id="w"></main>
+<section class="dock" id="dk" aria-label="Controls"></section></div>
+<script>
+// ?m=pitch (ships first) | all (pitch, resonance, weight, breathiness)   ?s=live | ready | silent | noise | hear | done   ?aim=masc | andro | fem | none
+const m=PQ.get('m')||'pitch',s=PQ.get('s')||'live',aim=PQ.get('aim')||'fem';
+const on=s!=='ready',done=s==='done',gap=s==='silent'||s==='noise'?s:null,hear=on&&!gap;
+const range=aim==='none'?null:LV.pitch.presets[aim],pv=176;
+const pstate=hear&&range?rangeState(pv,range):null;
+const voice=(!on||done)?'':s==='silent'?`<span class="voiced off"><span class="dotm"></span>No voice</span>`:s==='noise'?`<span class="pillx out" style="margin:0">${icon('volume-x',16)}Noise</span>`:`<span class="voiced"><span class="dotm"></span>Voice</span>`;
+const banner=s==='silent'?`<div class="banner" role="status">${icon('mic',20)}Say “aaah”</div>`:s==='noise'?`<div class="banner warn" role="status">${icon('volume-x',20)}Background noise, not voice</div>`:'';
+const aimNm=aim==='none'?'No target':LV.FULL[aim]+' '+range[0]+'–'+range[1]+' Hz';
+document.getElementById('w').innerHTML=`
+<section aria-labelledby="tg"><h2 class="lbl" id="tg">Target</h2>${aimPicker(aim)}</section>
+${on&&!done?`<section aria-labelledby="ty"><h2 class="lbl" id="ty">Try</h2><div class="chips"><button class="chip" aria-expanded="${s==='hear'}">${icon('headphones',16)}Hear it${icon('chevron-down',14)}</button><span class="sep" aria-hidden="true"></span><div class="chips" role="radiogroup" aria-label="Prompt"><button class="chip" role="radio" aria-checked="false">${icon('trending-up',16)}Glide up</button><button class="chip" role="radio" aria-checked="true">Hold “ee”</button><button class="chip" role="radio" aria-checked="false">Read aloud</button></div></div></section>`:''}
+${s==='hear'?`<section class="card" aria-label="Examples"><div class="exs"><div class="ex"><button class="ring" aria-label="Play a tone at ${aim==='none'?'your pitch':Math.round(Math.sqrt(LV.pitch.presets[aim][0]*LV.pitch.presets[aim][1]))+' hertz'}">${icon('play',18)}</button><div class="t"><b>Tone</b><span class="sm muted">${aim==='none'?'':Math.round(Math.sqrt(LV.pitch.presets[aim][0]*LV.pitch.presets[aim][1]))+' Hz'}</span></div></div><div class="ex"><button class="ring" aria-label="Play an example voice">${icon('play',18)}</button><div class="t"><b>Voice</b><span class="sm muted">${aim==='none'?'Near you':LV.FULL[aim]}</span></div></div></div></section>`:''}
+${banner}
+<section class="card" aria-label="Pitch"><div class="lane"><div class="hd"><span class="ico">${icon('audio-lines',20)}</span><b>Pitch</b><span style="margin-left:auto;display:flex;gap:var(--sp-2);align-items:center">${voice}<span aria-live="polite">${hear&&pstate?statusPill(pstate):''}</span></span></div>
+ <div class="big ${hear?'':'dim'}">${hear?pv:'—'}<small>Hz</small></div>
+ <div class="trace" id="tc"></div></div>
+${m==='all'?`<div class="lane ${gap?'off':''}" id="r1"></div><div class="lane ${gap?'off':''}" id="r2"></div><div class="lane ${gap?'off':''}" id="r3"></div>`:''}</section>`;
+const data=on?sampleSmooth(gap||'live'):[];
+trace3(document.getElementById('tc'),{aim,data,gap,aria:'Pitch, last 10 seconds, smoothed. '+(gap?(gap==='noise'?'Noise now, no reading.':'No voice now.'):(range?'Now '+pv+' hertz, '+(pstate==="in"?"in":pstate)+' '+aimNm+'.':'Now '+pv+' hertz.'))});
+if(m==='all'){
+ const row=(id,mm,val,state,extra,o)=>{const el=document.getElementById(id);el.innerHTML=`<div class="hd"><span class="ico">${icon(mm.icon,20)}</span><b>${mm.name}</b>${mm.own?`<span class="own">${icon('user-round',14)}vs you</span>`:''}${gap?statusPill('none'):statusPill(state)}</div><div class="strip"></div>`;
+  strip(el.querySelector('.strip'),mm,Object.assign({aim,q:!!gap,v:gap?null:val,aria:mm.name+(gap?', no reading':': '+extra)},o||{}));};
+ const rr=aim==='none'?null:LV.res.presets[aim];
+ row('r1',LV.res,98,rr?rangeState(98,rr):'in','98 percent, below the '+(rr?LV.FULL[aim]+' range':'range'),{trail:[96,97,99,98]});
+ row('r2',LV.weight,.78,'higher','higher than your usual',{own:[.35,.65]});
+ row('r3',LV.breath,.5,'usual','near your usual',{own:[.35,.65]});
+}
+if(done){document.getElementById('w').insertAdjacentHTML('beforeend',`<section class="card" aria-labelledby="rp"><div class="card-head"><span class="ico">${icon('history',18)}</span><h2 id="rp">Replay</h2></div><div class="row" style="gap:var(--sp-4)"><span id="pl"></span><div style="flex:1;min-width:0" id="wf"></div></div>
+ <div class="row" style="gap:var(--sp-3);margin-top:var(--sp-4)"><span class="ico" style="display:grid">${icon('target',20)}</span><div style="flex:1" role="img" aria-label="In range 74 percent of the time"><div style="height:12px;border-radius:6px;background:var(--surface-3);overflow:hidden"><div style="width:74%;height:100%;background:var(--ok)"></div></div></div><b class="num">74%</b></div>
+ <div class="exs" style="margin-top:var(--sp-4)"><div class="ex"><button class="ring" aria-label="Play your take">${icon('play',18)}</button><div class="t"><b>You</b></div></div><div class="ex"><button class="ring" aria-label="Play the example">${icon('play',18)}</button><div class="t"><b>Example</b></div></div></div></section>`);
+ document.getElementById('pl').innerHTML=ring(0,{lg:true,label:'Play your take'});waveform(document.getElementById('wf'),{w:500,h:48,n:90,progress:0});}
+document.getElementById('dk').innerHTML=done?`<div class="in"><div class="dockl"><span class="muted">${icon('history',22)}</span><div><b>Done</b><div class="xs muted">Nothing is saved.</div></div></div><button class="btn btn-primary btn-lg">${icon('repeat',18)}Again</button></div>`:`<div class="in"><div class="dockl"><span class="muted">${icon('mic',22)}</span><div><b>${on?'Listening':'Ready'}</b><div class="xs muted">Nothing is saved.</div></div></div>${on?`<button class="btn btn-stop btn-lg">${icon('square',18)}Stop</button>`:`<button class="btn btn-primary btn-lg">${icon('mic',20)}Start</button>`}</div>`;
+</script></body></html>

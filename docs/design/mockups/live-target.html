@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/goals.css"><link rel="stylesheet" href="assets/practice.css"><link rel="stylesheet" href="assets/live.css">
+<script src="assets/icons.js"></script><script src="assets/goals-icons.js"></script><script src="assets/practice-icons.js"></script><script src="assets/claims-icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/practice.js"></script><script src="assets/live.js"></script>
+<title>Live target (vocalotl mockup)</title></head>
+<body class="focus lv" data-page="practice"><div class="app">
+<header class="fhead"><button class="iconbtn" aria-label="Back to Live" data-i="x" data-s="22"></button><h1 style="font-size:var(--fs-lg)">Target</h1></header>
+<main class="focusmain" id="w"></main>
+<section class="dock" id="dk" aria-label="Controls"></section></div>
+<script>
+// ?s=presets (default) | custom      ?aim=masc | andro | fem (which preset is chosen when s=presets)
+const s=PQ.get('s')||'presets',aim=s==='custom'?'custom':(PQ.get('aim')||'fem'),cu={pitch:[165,200],res:[100,110]};
+const card=k=>{const p=LV.pitch.presets[k],r=LV.res.presets[k];
+ return `<div class="pst" role="radio" aria-checked="${aim===k}" tabindex="${aim===k?0:-1}" aria-label="${LV.FULL[k]}: pitch ${p[0]} to ${p[1]} hertz, resonance ${r[0]} to ${r[1]} percent"><div class="top"><span class="pk" style="min-height:0;padding:0;border:0;width:56px;background:none"><span class="sw ${k}" style="width:56px"></span></span><span>${LV.FULL[k]}</span><span class="tick">${icon('circle-check',22)}</span></div>
+ <div class="row2"><span class="ic">${icon('audio-lines',20)}</span><div class="strip" data-m="pitch" data-k="${k}"></div></div><div class="row2"><span class="ic">${icon('waves',20)}</span><div class="strip" data-m="res" data-k="${k}"></div></div>
+</div>`;};
+const cust=`<div class="pst" role="radio" aria-checked="${aim==='custom'}" tabindex="${aim==='custom'?0:-1}" aria-label="Custom range"><div class="top">${icon('pencil',20)}<span>Custom</span><span class="tick">${icon('circle-check',22)}</span></div>${aim==='custom'?`
+ <div class="slr"><span class="ic">${icon('audio-lines',20)}</span><div><div class="strip" data-m="pitch" data-k="custom"></div><div class="vals"><span class="numin">${cu.pitch[0]}<span class="u">Hz</span></span><span class="muted">to</span><span class="numin">${cu.pitch[1]}<span class="u">Hz</span></span></div></div></div>
+ <div class="slr"><span class="ic">${icon('waves',20)}</span><div><div class="strip" data-m="res" data-k="custom"></div><div class="vals"><span class="numin">${cu.res[0]}<span class="u">%</span></span><span class="muted">to</span><span class="numin">${cu.res[1]}<span class="u">%</span></span></div></div></div>`:''}</div>`;
+document.getElementById('w').innerHTML=`<div class="tcard" role="radiogroup" aria-label="Target range">${['masc','andro','fem'].map(card).join('')}${cust}</div>
+<div class="row" style="gap:var(--sp-3)"><span class="muted">${icon('scale',20)}${''}</span><span class="muted" style="display:flex;gap:var(--sp-2);align-items:center">${icon('wind',20)}</span><span class="sm muted">Weight, breathiness: your own usual</span></div>
+<details class="sm"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600">How ranges are set</summary><p class="muted">Pitch and resonance: the middle 80% of reference voices labelled male or female. Androgynous is the gap between them. They describe measures, not how you sound.</p></details>`;
+document.querySelectorAll('.strip[data-m]').forEach(el=>{const m=LV[el.dataset.m],k=el.dataset.k;strip(el,m,{aim:k==='custom'?cu[el.dataset.m]:k,h:48,aria:m.name+', '+(k==='custom'?'custom range':LV.FULL[k]+' range')});});
+document.getElementById('dk').innerHTML=`<div class="in"><div class="dockl"></div><button class="btn btn-primary btn-lg">${icon('check',20)}Use</button></div>`;
+</script></body></html>
