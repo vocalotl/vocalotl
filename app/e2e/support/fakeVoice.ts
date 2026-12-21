@@ -19,6 +19,12 @@ export interface Voice {
   /** Syllables: each pitch for `on` ms, then `off` ms of silence, scheduled on the audio clock. Resolves when they have ended. */
   syllables(hzs: number[], on: number, off: number): Promise<void>;
   /** What the live-pitch worker sent: every frame as last sent, and how many frames already shown changed afterwards. */
+  /** Make the next microphone requests take `ms` to be granted. */
+  micDelay(ms: number): Promise<void>;
+  /** The microphone tracks handed out so far, and how many are still live. */
+  tracks(): Promise<{ total: number; live: number }>;
+  /** The input goes away on its own (unplugged): every track fires `ended`. */
+  unplug(): Promise<void>;
   live(): Promise<{ frames: { i: number; f: number; st: string }[]; changed: number }>;
 }
 
@@ -49,11 +55,14 @@ export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'p
     };
     const md = navigator.mediaDevices;
     const orig = md.getUserMedia.bind(md);
-    const w = window as unknown as { __voice: Record<string, (...a: never[]) => unknown>; __mics: number };
+    const w = window as unknown as { __voice: Record<string, (...a: never[]) => unknown>; __mics: number; __micDelay: number; __tracks: MediaStreamTrack[] };
     w.__mics = 0;
+    w.__micDelay = 0;
+    w.__tracks = [];
     md.getUserMedia = async (c) => {
       if (!c || !c.audio) return orig(c);
       w.__mics++;
+      if (w.__micDelay) await new Promise((ok) => setTimeout(ok, w.__micDelay));
       const ctx = new AudioContext();
       await ctx.resume();
       const n = 8;
@@ -146,6 +155,7 @@ export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'p
           osc.frequency.setValueAtTime(back, t + ms / 1000);
         },
       };
+      w.__tracks.push(...dest.stream.getAudioTracks());
       return dest.stream;
     };
   }, opts.noise ?? null);
@@ -166,6 +176,16 @@ export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'p
       );
       await page.waitForTimeout(ms + 100);
     },
+    micDelay: (ms) => page.evaluate((m) => void ((window as unknown as { __micDelay: number }).__micDelay = m), ms),
+    tracks: () =>
+      page.evaluate(() => {
+        const t = (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks;
+        return { total: t.length, live: t.filter((x) => x.readyState === 'live').length };
+      }),
+    unplug: () =>
+      page.evaluate(() => {
+        for (const t of (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks) t.dispatchEvent(new Event('ended'));
+      }),
     live: () =>
       page.evaluate(() => {
         const l = (window as unknown as { __live: { byI: Map<number, { i: number; f: number; st: string }>; changed: number } }).__live;

@@ -115,13 +115,15 @@ for (const scheme of ['light', 'dark'] as const) {
           text: r.querySelector('.main-t')!.textContent!,
           bodyW: body.getBoundingClientRect().width,
           rowW: r.getBoundingClientRect().width,
-          lines: Array.from(body.children).map((c) => Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight))),
+          // "199 Hz · 108 %" and each 95 % range hold together; where a line breaks depends on the system font
+          lines: Array.from(body.querySelectorAll('.nw')).map((c) => c.getClientRects().length),
         };
       }),
     );
     for (const r of info) {
       expect(r.text).toMatch(/% (female|male)/);
       expect(r.bodyW / r.rowW).toBeGreaterThan(0.6);
+      expect(r.lines.length).toBe(3);
       expect(r.lines.every((n) => n === 1), r.text + ' ' + r.lines.join(',')).toBe(true);
     }
   });

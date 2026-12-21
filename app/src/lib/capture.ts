@@ -22,6 +22,8 @@ export interface Mic {
     /// False: the blocks are not collected, `stop()` returns an empty array (nothing is recorded; live pitch).
     keep?: boolean,
   ): Recorder;
+  /// Called once if the input goes away on its own (unplugged, permission withdrawn).
+  onEnded(cb: () => void): void;
   close(): void;
 }
 
@@ -156,6 +158,9 @@ export async function openMic(
           return out;
         },
       };
+    },
+    onEnded(cb) {
+      track.addEventListener("ended", cb, { once: true });
     },
     close() {
       node.disconnect();

@@ -59,4 +59,12 @@ describe('settling', () => {
     expect(s.update('Above', 600)).toBe('In range');
     expect(s.update('Above', 900)).toBe('Above');
   });
+  it('reset forgets what was shown, so the next take starts empty', () => {
+    const s = new Settle<string | null>(null, 300);
+    s.update('Above', 0);
+    expect(s.update('Above', 400)).toBe('Above');
+    s.reset(null);
+    expect(s.update('Above', 500)).toBeNull();
+    expect(s.update('Above', 900)).toBe('Above');
+  });
 });
