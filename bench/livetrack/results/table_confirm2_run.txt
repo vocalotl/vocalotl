@@ -1,0 +1,24 @@
+## decision
+config | cond | 1a | 1b | 2 p95 s | 3 p95 s | 3 rec | 4 ep/take | 5 | 7 words | 8 texts | pass 1-5
+C2 loud=0 J=40 H=15 | clean | 0.984 | 0.985 | 0.73 | 1.26 | 0.956 | 0.36 | 0.957 | 0.566 | libritts=0.990 stella_saa=0.980 | 5/7
+C2 loud=0 J=40 H=15 | phone | 0.966 | 0.965 | 0.81 | 1.53 | 0.919 | 0.67 | 0.936 | 0.540 | libritts=0.976 stella_saa=0.955 | 4/7
+C3 loud=0 J=40 L=50 M=30 HF=0 B=next | clean | 0.998 | 0.993 | 0.47 | 1.44 | 0.929 | 0.11 | 0.995 | 0.566 | libritts=1.000 stella_saa=0.996 | 6/7
+C3 loud=0 J=40 L=50 M=30 HF=0 B=next | phone | 0.996 | 0.986 | 0.57 | 1.83 | 0.858 | 0.13 | 0.991 | 0.540 | libritts=0.996 stella_saa=0.995 | 6/7
+## libritts
+config | cond | 1a | 1b | 2 p95 s | 3 p95 s | 3 rec | 4 ep/take | 5 | 7 words | 8 texts | pass 1-5
+C2 loud=0 J=40 H=15 | clean | 0.988 | 0.988 | 0.67 | 1.28 | 0.976 | 0.27 | 0.963 | 0.586 | libritts=0.990 | 5/7
+C2 loud=0 J=40 H=15 | phone | 0.973 | 0.972 | 0.81 | 1.47 | 0.976 | 0.66 | 0.947 | 0.559 | libritts=0.976 | 5/7
+C3 loud=0 J=40 L=50 M=30 HF=0 B=next | clean | 1.000 | 0.995 | 0.46 | 1.51 | 0.982 | 0.05 | 0.998 | 0.586 | libritts=1.000 | 7/7
+C3 loud=0 J=40 L=50 M=30 HF=0 B=next | phone | 0.995 | 0.987 | 0.53 | 1.81 | 0.957 | 0.15 | 0.991 | 0.559 | libritts=0.996 | 7/7
+## saa_l1
+config | cond | 1a | 1b | 2 p95 s | 3 p95 s | 3 rec | 4 ep/take | 5 | 7 words | 8 texts | pass 1-5
+C2 loud=0 J=40 H=15 | clean | 0.979 | 0.979 | 0.78 | 1.20 | 0.932 | 0.47 | 0.945 | 0.528 | stella_saa=0.980 | 4/7
+C2 loud=0 J=40 H=15 | phone | 0.953 | 0.952 | 0.81 | 1.59 | 0.848 | 0.67 | 0.914 | 0.502 | stella_saa=0.955 | 4/7
+C3 loud=0 J=40 L=50 M=30 HF=0 B=next | clean | 0.995 | 0.991 | 0.58 | 1.26 | 0.864 | 0.18 | 0.989 | 0.528 | stella_saa=0.996 | 6/7
+C3 loud=0 J=40 L=50 M=30 HF=0 B=next | phone | 0.997 | 0.983 | 0.59 | 1.84 | 0.735 | 0.11 | 0.991 | 0.502 | stella_saa=0.995 | 6/7
+## saa_l2
+config | cond | 1a | 1b | 2 p95 s | 3 p95 s | 3 rec | 4 ep/take | 5 | 7 words | 8 texts | pass 1-5
+C2 loud=0 J=40 H=15 | clean | 0.972 | 0.966 | 0.88 | 1.13 | 0.885 | 0.77 | 0.927 | 0.580 | stella_saa=0.965 | 4/7
+C2 loud=0 J=40 H=15 | phone | 0.927 | 0.932 | 1.01 | 1.46 | 0.769 | 1.31 | 0.894 | 0.546 | stella_saa=0.933 | 2/7
+C3 loud=0 J=40 L=50 M=30 HF=0 B=next | clean | 0.989 | 0.980 | 0.85 | 1.12 | 0.808 | 0.27 | 0.979 | 0.580 | stella_saa=0.986 | 5/7
+C3 loud=0 J=40 L=50 M=30 HF=0 B=next | phone | 0.992 | 0.979 | 0.76 | 1.65 | 0.615 | 0.12 | 0.981 | 0.546 | stella_saa=0.994 | 6/7

@@ -217,6 +217,19 @@ test.describe('Progress, one text at a time', () => {
     await expect(page.getByTestId('trend-nocomp')).toHaveCount(0);
   });
 
+  test('the text control is a labelled group of toggle buttons that works from the keyboard', async ({ page }) => {
+    await seed(page, MIXED);
+    await page.goto('./#/progress');
+    await expect(page.getByRole('group', { name: 'Text' })).toBeVisible();
+    await page.getByTestId('filter-rainbow').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('filter-rainbow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('filter-wind')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('filter-wind').focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('filter-wind')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('with one text there is no control and no faint squares', async ({ page }) => {
     await seed(page, [
       [30, 'rainbow', 168, 0.94],

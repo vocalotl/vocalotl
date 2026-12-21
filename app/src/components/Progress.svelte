@@ -196,20 +196,6 @@
       >
     {/if}
     <span class="spacer"></span>
-    {#if present.length > 1}
-      <div class="pfilter" role="group" aria-label="Text" data-testid="passage-filter">
-        {#each present as p (p.id)}
-          <button
-            type="button"
-            aria-pressed={p.id === chosen}
-            onclick={() => (picked = p.id)}
-            data-testid="filter-{p.id}"
-          >
-            <PassageMark id={p.id} size={22} />{p.name}<span class="c">{counts[p.id]}</span>
-          </button>
-        {/each}
-      </div>
-    {/if}
     {#if ready}
       <Segmented label="Time range" bind:value={range} options={RANGES} />
       <Button
@@ -220,6 +206,20 @@
       >
     {/if}
   </div>
+  {#if present.length > 1}
+    <div class="pfilter" role="group" aria-label="Text" data-testid="passage-filter">
+      {#each present as p (p.id)}
+        <button
+          type="button"
+          aria-pressed={p.id === chosen}
+          onclick={() => (picked = p.id)}
+          data-testid="filter-{p.id}"
+        >
+          <PassageMark id={p.id} size={24} />{p.name}<span class="c">{counts[p.id]}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
   {#if ready && claims}
     <div class="trends" class:one={!claims?.comparable} data-testid="trend">
       {#if claims && !claims.comparable}
@@ -451,56 +451,44 @@
   .pagehead:has(:global(.seg)) {
     align-items: center;
   }
-  /* The text control: a segmented control of the texts you have sessions with (mark, name, count). */
+  /* The text control (docs/design/qa2-review-1.md, O5 option A): the texts you have sessions with as chips in a 2-column grid
+     (mark, name, count); four texts are all visible at 390 px. */
   .pfilter {
-    display: inline-flex;
-    flex-wrap: wrap; /* four texts do not fit one row at 390 px: they wrap instead of running off the screen */
-    gap: 2px;
-    padding: 3px;
-    border-radius: var(--r-lg);
-    background: var(--surface-2);
-    max-width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
+  @media (min-width: 640px) {
+    .pfilter {
+      grid-template-columns: repeat(4, max-content);
+    }
   }
   .pfilter button {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-height: 34px;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 44px;
     white-space: nowrap;
-    padding: 0 var(--sp-3) 0 6px;
-    border: 0;
-    border-radius: var(--r-full);
-    background: transparent;
-    color: var(--text-muted);
+    padding: 0 var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
     font: inherit;
     font-size: var(--fs-sm);
     font-weight: var(--fw-medium);
     cursor: pointer;
   }
-  .pfilter button:hover {
-    color: var(--text);
-  }
   .pfilter button[aria-pressed='true'] {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--elev-1);
+    border: 2px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 0 calc(var(--sp-3) - 1px);
   }
   .pfilter .c {
     font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
     font-weight: var(--fw-regular);
-  }
-  @media (pointer: coarse) {
-    .pfilter {
-      padding: 0;
-    }
-    .pfilter button {
-      min-height: var(--touch);
-    }
-  }
-  @media (max-width: 639px) {
-    .pfilter button {
-      padding: 0 var(--sp-2) 0 4px;
-    }
   }
   .trends {
     display: grid;
