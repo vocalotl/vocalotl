@@ -78,9 +78,7 @@
   import Toast from './design/Toast.svelte';
   import ConfirmDialog from './design/ConfirmDialog.svelte';
   import { media, startMedia } from './lib/media.svelte';
-  import Practice from './components/Practice.svelte';
-  import LivePitch from './components/LivePitch.svelte';
-  import Drill from './components/Drill.svelte';
+  import Live from './components/Live.svelte';
   import GoalStart from './components/GoalStart.svelte';
   import GoalEdit from './components/GoalEdit.svelte';
   import GoalCompare from './components/GoalCompare.svelte';
@@ -186,10 +184,9 @@
     'recording',
     'not-saved',
   ];
-  // Live pitch and the drills are full-screen too; they draw their own header (components/PracticeShell.svelte).
+  // Live is full-screen too; it draws its own header (components/LiveShell.svelte).
   const pfocus = $derived(
     router.route === 'live' ||
-      router.route === 'drill' ||
       router.route === 'goal' ||
       router.route === 'goaledit',
   );
@@ -682,9 +679,7 @@
   {:else if router.route === 'goaledit'}
     <GoalEdit {reference} />
   {:else if router.route === 'live'}
-    <LivePitch />
-  {:else if router.route === 'drill' && router.drill}
-    {#key router.drill}<Drill id={router.drill} {reference} />{/key}
+    <Live {reference} />
   {:else}
   {#if focus}
     <FocusHeader
@@ -761,8 +756,6 @@
       <MapPage {reference} />
     {:else if router.route === 'compare'}
       <GoalCompare {reference} />
-    {:else if router.route === 'practice'}
-      <Practice />
     {:else if router.route === 'settings'}
       <SettingsPage
         {theme}

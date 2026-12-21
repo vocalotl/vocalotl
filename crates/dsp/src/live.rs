@@ -91,7 +91,7 @@ impl LiveModels {
 }
 
 /// Frame level (dB re full scale, 25 ms RMS) at the F0 frame centres.
-fn frame_levels(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<f64> {
+pub(crate) fn frame_levels(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<f64> {
     let half = (0.0125 * fs as f64) as usize;
     (0..n)
         .map(|i| {
@@ -114,6 +114,11 @@ pub fn voiced_chunks(x: &[f32], fs: u32, f0: &F0Track) -> Vec<(f64, f64)> {
 
 /// [`voiced_chunks`] with another level gate: frames within `drop_db` of the loudest frame of the last `LEVEL_MEMORY_S`.
 pub fn voiced_chunks_gate(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64) -> Vec<(f64, f64)> {
+    voiced_chunks_mask(x, fs, f0, drop_db, None)
+}
+
+/// [`voiced_chunks_gate`] keeping only the frames where `mask` (one per F0 frame) is true, when given.
+pub fn voiced_chunks_mask(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64, mask: Option<&[bool]>) -> Vec<(f64, f64)> {
     let n = f0.f0.len();
     let hop = f0.hop;
     let lv = frame_levels(x, fs, hop, n);
@@ -129,7 +134,8 @@ pub fn voiced_chunks_gate(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64) -> Vec
             dq.pop_front();
         }
         let mx = lv[*dq.front().unwrap()];
-        ok[i] = f0.f0[i] > F0_CENSOR_HZ && lv[i] >= mx - drop_db;
+        ok[i] =
+            f0.f0[i] > F0_CENSOR_HZ && lv[i] >= mx - drop_db && mask.is_none_or(|m| m.get(i).copied().unwrap_or(false));
     }
     let mut out = vec![];
     let mut i = 0;

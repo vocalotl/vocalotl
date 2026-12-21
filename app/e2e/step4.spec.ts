@@ -1,9 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fixture } from './support/fixture';
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
 const DAY = 86_400_000;
 
 interface Seed {
@@ -109,7 +108,7 @@ test('progress charts: points, target band, trend, tooltip, keyboard', async ({ 
   await expect(page.getByTestId('charts')).toBeVisible();
   await expect(page.getByTestId('pt-pitch')).toHaveCount(6);
   await expect(page.getByTestId('pt-scale')).toHaveCount(6);
-  // a pitch rise no longer marks a point or adds a note (owner, 2026-12-15)
+  // a pitch rise marks no point and adds no note
   await expect(page.getByTestId('flag-note')).toHaveCount(0);
   await expect(page.getByTestId('trend-scale')).toContainText(
     'Resonance: clear rise',

@@ -1,0 +1,96 @@
+# Round 2 of the map-dimensions study (docs/research/prereg-map-dimensions-2.md): positions averaged over k = 1, 2, 3 Common Voice dev
+# sessions, reliability between disjoint session sets, with a channel control for the similarity result. Reads exactly the 19 dev
+# session files frozen in round 1 (release cv-sessions; never a .locked. or other file) and the ECAPA embeddings (Common Voice from
+# private release emb-v1; LibriSpeech and VCTK from public extract-embeddings artifacts, pinned by id on confirm). Output: aggregate
+# tables only (artifact map-dimensions-2-<phase>). counts = speaker counts and input hashes only; confirm is scored once. There is no
+# real-data explore phase: nothing is fitted, and rehearsal uses the synthetic tests (bench/test_map_dimensions_2.py).
+name: map-dimensions-2
+run-name: map-dimensions-2 ${{ inputs.phase }}
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: counts (speaker counts and input hashes only, no statistic) or confirm (scored once; needs Amendment 1 and bench/map_dimensions_2_frozen.json)
+        required: true
+        type: choice
+        options: [counts, confirm]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Scored once (confirm only)
+        if: inputs.phase == 'confirm'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prior=$(gh api --paginate "repos/${{ github.repository }}/actions/workflows/map-dimensions-2.yml/runs?per_page=100" \
+            --jq '.workflow_runs[] | select(.display_title == "map-dimensions-2 confirm") | select(.id != ${{ github.run_id }})
+                  | select(.status != "completed" or .conclusion == "success") | .id')
+          if [ -n "$prior" ]; then echo "confirm already run (runs: $prior); scored once"; exit 1; fi
+          arts=$(gh api --paginate "repos/${{ github.repository }}/actions/artifacts?per_page=100&name=map-dimensions-2-confirm" --jq '.artifacts[].id')
+          if [ -n "$arts" ]; then echo "a confirm artifact exists; scored once"; exit 1; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy
+      - name: Private inputs (the 19 frozen dev session files, Common Voice embeddings)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "DATA_REPO_TOKEN missing"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/priv/sessions" "$RUNNER_TEMP/priv/emb"
+          python3 -I -c 'import json; print("\n".join(json.load(open("bench/map_dimensions_frozen.json"))["inputs_sha256"]))' > names.txt
+          while read -r n; do gh release download cv-sessions -R vocalotl/vocalotl-data -p "$n" -D "$RUNNER_TEMP/priv/sessions"; done < names.txt
+          ls "$RUNNER_TEMP/priv/sessions" | grep -c .
+          gh release download emb-v1 -R vocalotl/vocalotl-data -p 'emb-commonvoice-cv3-*of*.jsonl' -D "$RUNNER_TEMP/priv/emb"
+          ls "$RUNNER_TEMP/priv/emb" | grep -c .
+      - name: Public embeddings (counts - latest unexpired artifact per name, ids and sha256 recorded; confirm - the frozen artifact ids)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/emb" out
+          if [ "${{ inputs.phase }}" = confirm ]; then
+            python3 -I -c 'import json; print("\n".join(str(i) for i in json.load(open("bench/map_dimensions_2_frozen.json"))["emb_artifacts"]))' > ids.txt
+          else
+            gh api --paginate "repos/${{ github.repository }}/actions/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | select(.name | test("^emb-(librispeech|vctk)-")) | "\(.name) \(.created_at) \(.id)"' \
+              | sort -k1,1 -k2,2r | awk '!seen[$1]++ {print $3}' | sort -n > ids.txt
+          fi
+          cp ids.txt out/emb_artifact_ids.txt
+          wc -l < ids.txt
+          while read -r id; do
+            gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > a.zip
+            mkdir -p "$RUNNER_TEMP/emb/$id"
+            unzip -o -q a.zip -d "$RUNNER_TEMP/emb/$id"
+            find "$RUNNER_TEMP/emb/$id" -name '*.jsonl' | while read -r f; do mv "$f" "$RUNNER_TEMP/priv/emb/$id-$(basename "$f")"; done
+          done < ids.txt
+      - name: Reference tables (Common Voice public v3 table under the loader's name)
+        run: |
+          cp data/cues/commonvoice.speakers.v3.public.jsonl data/cues/commonvoice.speakers.v3.jsonl
+          mkdir -p out
+          sha256sum data/cues/*.speakers.v3*.jsonl bench/m3/m3_model.json bench/m3/frozen_params.json bench/map_dimensions_frozen.json > out/inputs.sha256
+      - name: Analyse (${{ inputs.phase }})
+        run: |
+          set -euo pipefail
+          FROZEN2=""
+          if [ "${{ inputs.phase }}" = confirm ]; then FROZEN2="--frozen2 bench/map_dimensions_2_frozen.json"; fi
+          emb_args=$(for f in "$RUNNER_TEMP"/priv/emb/*.jsonl; do [ -e "$f" ] && printf -- '--emb %s ' "$f"; done || true)
+          python3 -I bench/map_dimensions_2.py --phase ${{ inputs.phase }} $FROZEN2 $emb_args \
+            --out out/map_dimensions_2_${{ inputs.phase }}.md --json out/map_dimensions_2_${{ inputs.phase }}.json "$RUNNER_TEMP"/priv/sessions/*.jsonl
+          echo "commit ${{ github.sha }}" >> out/inputs.sha256
+          cat out/map_dimensions_2_${{ inputs.phase }}.md
+          rm -rf "$RUNNER_TEMP/priv"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: map-dimensions-2-${{ inputs.phase }}
+          path: out/

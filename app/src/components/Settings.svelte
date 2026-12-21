@@ -151,7 +151,6 @@
     );
   }
 
-  // import
   let fileInput: HTMLInputElement | undefined = $state();
   async function upload(e: Event) {
     const input = e.target as HTMLInputElement;
@@ -736,7 +735,7 @@
       <div class="t">
         <b>Early version {version}</b
         ><span
-          >Pitch, resonance, practice, listener estimate.</span
+          >Pitch, resonance, live, listener estimate.</span
         >
       </div>
     </div>

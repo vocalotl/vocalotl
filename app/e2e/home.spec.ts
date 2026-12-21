@@ -142,7 +142,7 @@ test('returning: check-in card, Latest, Since you started, Open session', async 
   await expect(page.getByTestId('calendar')).toContainText(
     '7 sessions in 9 weeks',
   );
-  await expect(page.getByTestId('home-practice')).toBeVisible();
+  await expect(page.getByTestId('home-live')).toBeVisible();
   // the whole Latest card opens the session (its Open session button covers the card)
   const box = await page
     .getByRole('heading', { name: /^Latest/ })

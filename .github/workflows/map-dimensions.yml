@@ -35,6 +35,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/priv/sessions" "$RUNNER_TEMP/priv/emb"
           gh release download cv-sessions -R vocalotl/vocalotl-data -p 'sessions_dev_*-*_*of*.jsonl' -D "$RUNNER_TEMP/priv/sessions"
           gh release download emb-v1 -R vocalotl/vocalotl-data -p 'emb-commonvoice-cv3-*of*.jsonl' -D "$RUNNER_TEMP/priv/emb"
+          find "$RUNNER_TEMP/priv/sessions" -type f -regextype posix-extended ! -regex '.*/sessions_dev_[a-z]+-[0-9a-f]{8}_[0-9]+of[0-9]+\.jsonl' -delete
           ls "$RUNNER_TEMP/priv/sessions" | grep -c . ; ls "$RUNNER_TEMP/priv/emb" | grep -c .
           (cd "$RUNNER_TEMP/priv/sessions" && sha256sum *.jsonl) > inputs.sha256
       - name: Public embeddings (latest unexpired artifact per name)

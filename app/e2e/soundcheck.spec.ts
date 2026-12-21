@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { untilFixtureEnds } from './support/fixture';
 
-// The sound check starts at once, takes about 5 s and can be skipped (owner, 2026-12-18). The fake microphone plays the
+// The sound check starts at once, takes about 5 s and can be skipped. The fake microphone plays the
 // fixture file.
 
 async function axe(page: Page, where: string) {
@@ -17,12 +18,10 @@ async function axe(page: Page, where: string) {
   expect(overflow, `${where} overflow`).toBeLessThanOrEqual(0);
 }
 
-// The fake device plays the fixture from the moment the microphone opens (t0); reading ends with it.
-const fixtureSeconds = 44;
 /** Read the passage until the fixture ends and stop; the result page opens. */
 async function readAndStop(page: Page, t0: number) {
   await page.getByTestId('start-reading').click();
-  await page.waitForTimeout(Math.max(0, t0 + (fixtureSeconds - 0.7) * 1000 - Date.now()));
+  await untilFixtureEnds(page, t0);
   await page.getByTestId('stop-reading').click();
   await expect(page.getByTestId('session-title')).toHaveText('Your result today', { timeout: 90_000 });
 }
@@ -36,7 +35,7 @@ test('check, then the passage: no intro, about 5 s, the result is a short state'
   await expect(page.getByTestId('check-result')).toBeVisible({ timeout: 15_000 });
   const took = (Date.now() - t0) / 1000;
   expect(took).toBeGreaterThan(4.5);
-  expect(took).toBeLessThan(9); // it was 9 s plus the intro
+  expect(took).toBeLessThan(9);
   const words = (await page.getByTestId('check-result').innerText()).trim().split(/\s+/);
   expect(words.length).toBeLessThanOrEqual(3);
   await page.getByTestId('continue').click();
@@ -92,7 +91,7 @@ test('a microphone checked earlier in this visit goes straight to the passage', 
   await expect(page.getByTestId('phase')).toBeVisible();
 });
 
-// "Save this session" lives on the passage screen, so every path reaches it (owner, 2026-12-18).
+// "Save this session" lives on the passage screen, so every path reaches it.
 const count = (page: Page, store: 'sessions' | 'audio') =>
   page.evaluate(
     (name) =>
@@ -174,13 +173,13 @@ for (const width of [390, 1440]) {
       await axe(page, 'check-live');
       if (width === 390 && scheme === 'light')
         await page.screenshot({
-          path: '/tmp/claude-0/s/887215258692/scratchpad/soundcheck/check-390.png',
+          path: 'test-results/soundcheck/check-390.png',
         });
       await expect(page.getByTestId('check-result')).toBeVisible({ timeout: 15_000 });
       await axe(page, 'check-result');
       if (width === 390 && scheme === 'light')
         await page.screenshot({
-          path: '/tmp/claude-0/s/887215258692/scratchpad/soundcheck/result-390.png',
+          path: 'test-results/soundcheck/result-390.png',
         });
     });
   }

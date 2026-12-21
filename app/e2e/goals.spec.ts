@@ -1,81 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { goalOf, seed, setGoal } from './support/seed';
 
 // M4b Goals: every screen and state at 390 and 1440 px, light and dark; axe, no sideways scrolling, the goal kept on the device
-// and in the export, live practice reading it, and the five layout items of the round 1 self-critique. Synthetic data only.
+// and in the export, Live reading it, and the five layout items of the round 1 self-critique. Synthetic data only.
 // 390 px screenshots go to SHOTS (set GOAL_SHOTS to change the folder).
-const SHOTS = process.env.GOAL_SHOTS ?? '/tmp/claude-0/s/887215258692/scratchpad/goals';
-const DAY = 86_400_000;
-const CUES = { f0P90Hz: 260, f0SdSt: 3, f0VoicedSeconds: 25, ceilingHz: 5000, vowelTokens: 50 };
-
-interface Seed {
-  id: string;
-  daysAgo: number;
-  f0: number;
-  scale: number;
-}
-const session = (s: Seed) => ({
-  id: s.id,
-  createdAt: new Date(Date.now() - s.daysAgo * DAY).toISOString(),
-  source: 'file',
-  device: { userAgent: 'seed', sampleRate: 16000 },
-  appVersion: '0.1.0',
-  methodVersion: 2,
-  result: {
-    cues: { ...CUES, f0MedianHz: s.f0, f0MedianCi: [s.f0 * 0.97, s.f0 * 1.03], scale: s.scale, scaleCi: [s.scale - 0.025, s.scale + 0.025] },
-    passage: { durationS: 60, wordsInScript: 100, wordsFound: 100, garbageFrac: 0, creakFrac: 0, vowelConfMean: 0.9, vowelIntervals: 60, vowelTokens: 50, snrDb: 30, clipFrac: 0 },
-    checks: { findings: [] },
-    flags: [],
-  },
-});
-const SIX: Seed[] = [
-  { id: 'a', daysAgo: 42, f0: 190, scale: 0.96 },
-  { id: 'b', daysAgo: 35, f0: 195, scale: 0.99 },
-  { id: 'c', daysAgo: 28, f0: 192, scale: 1.02 },
-  { id: 'd', daysAgo: 20, f0: 240, scale: 1.08 },
-  { id: 'e', daysAgo: 9, f0: 198, scale: 1.1 },
-  { id: 'f', daysAgo: 2, f0: 200, scale: 1.15 },
-];
-
-async function seed(page: Page, list: Seed[] = SIX) {
-  await page.goto('./');
-  await expect(page.getByTestId('start-mic')).toBeVisible();
-  await page.evaluate(async (sessions) => {
-    const open = indexedDB.open('vocalotl');
-    const db = await new Promise<IDBDatabase>((ok, fail) => {
-      open.onsuccess = () => ok(open.result);
-      open.onerror = () => fail(open.error);
-    });
-    const tx = db.transaction(['sessions'], 'readwrite');
-    for (const s of sessions) tx.objectStore('sessions').put(s);
-    await new Promise((ok) => (tx.oncomplete = ok));
-    db.close();
-  }, list.map(session));
-}
-
-type Obj = { o: 'ignore' | 'keep' | 'raise' | 'lower' } | { o: 'target'; lo: number; hi: number };
-const IGN: Obj = { o: 'ignore' };
-function goalOf(start: string, obj: Record<string, Obj> | null, favs: string[] = [], baseId: string | null = null) {
-  return {
-    v: 1,
-    id: 'g1',
-    name: start === 'mix' ? 'My mix' : 'My goal',
-    start,
-    baseId,
-    obj: obj && { f0: IGN, p90: IGN, var: IGN, sc: IGN, ...obj },
-    favs,
-    updatedAt: Date.now(),
-  };
-}
+const SHOTS = process.env.GOAL_SHOTS ?? 'test-results/goals';
 const HIGHER = goalOf('higher', { f0: { o: 'raise' }, p90: { o: 'raise' }, sc: { o: 'raise' } });
 const MIX = (favs: string[] = []) =>
   goalOf('mix', { f0: { o: 'target', lo: 185, hi: 215 }, var: { o: 'keep' }, sc: { o: 'target', lo: 1.1, hi: 1.2 } }, favs);
 const EXPLORE = goalOf('explore', null);
 
-async function setGoal(page: Page, g: unknown) {
-  await page.evaluate((x) => localStorage.setItem('vocalotl-goal', JSON.stringify(x)), g);
-  await page.reload(); // the app reads the stored goal when it starts
-}
 async function noOverflow(page: Page, where: string) {
   const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(o, `${where}: sideways scroll`).toBeLessThanOrEqual(0);
@@ -226,6 +161,17 @@ test('a goal is kept over a reload, written to the export, and removed with the 
   expect(await page.evaluate(() => localStorage.getItem('vocalotl-goal'))).toBeNull();
 });
 
+test('"Play A to D" stops when a clip cannot be played', async ({ page }) => {
+  await page.route('**/clips/**', (r) => r.abort());
+  await seed(page);
+  await setGoal(page, MIX(['x']));
+  await page.goto('./#/goal/compare');
+  const all = page.getByTestId('play-all-a');
+  await expect(all).toHaveText('Play A to D');
+  await all.click();
+  await expect(all).toHaveText('Play A to D', { timeout: 5_000 });
+});
+
 test('Explore saves at once and goes Home; no target is drawn', async ({ page }) => {
   await seed(page);
   await page.goto('./#/goal');
@@ -237,13 +183,13 @@ test('Explore saves at once and goes Home; no target is drawn', async ({ page })
   await expect(page.getByTestId('target-scale')).toHaveCount(0);
 });
 
-test('live practice reads the goal: a pitch target is its range, no goal is Explore', async ({ page }) => {
+test('Live opens on the goal when it has a pitch part, else on Feminine', async ({ page }) => {
   await seed(page);
-  await page.goto('./#/practice/live');
-  await expect(page.getByText('Explore: no range')).toBeVisible();
+  await page.goto('./#/live');
+  await expect(page.getByTestId('target-chip')).toContainText('Feminine');
   await setGoal(page, MIX());
-  await page.goto('./#/practice/live');
-  await expect(page.getByText('Aim: Keep in range')).toBeVisible();
+  await page.goto('./#/live');
+  await expect(page.getByTestId('target-chip')).toContainText('My mix');
 });
 
 // ---- the five layout items from the round 1 self-critique, each by measuring the screen

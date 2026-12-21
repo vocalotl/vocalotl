@@ -1,6 +1,7 @@
 // M3c: what the perception estimate shows (pure). Bands and wording, the seven cues quantified (value, likely range, pull,
 // effect in one recording, noise band), the "less certain" detail. The model itself is `m3.ts`; nothing here feeds goals,
 // progress verdicts, Home or `change.ts`. Nothing here is sent anywhere.
+import { stToHz } from './units';
 import type { Cues } from './analysis';
 import {
   cueVector,
@@ -130,7 +131,7 @@ export function toDisplay(id: M3Cue, v: number): number {
   switch (id) {
     case 'f0_med':
     case 'f0_p90':
-      return 100 * 2 ** (v / 12); // semitones re 100 Hz -> Hz
+      return stToHz(v);
     case 'ln_s':
       return Math.exp(v) * 100; // % of the reference
     case 'ln_speak':

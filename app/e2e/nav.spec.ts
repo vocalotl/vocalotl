@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
+import { fixture } from './support/fixture';
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
 const TITLES = {
   '#/': /See how your voice compares/,
   '#/progress': /^Progress$/,
   '#/map': /^Map$/,
-  '#/practice': /^Practice$/,
+  '#/live': /^Live$/,
   '#/settings': /^Settings$/,
 };
 
@@ -32,7 +31,6 @@ for (const [name, size] of [
       for (const [hash, label] of [
         ['#/progress', 'Progress'],
         ['#/map', 'Map'],
-        ['#/practice', 'Practice'],
         ['#/', 'Home'],
       ] as const) {
         const link = nav.getByRole('link', { name: label });
@@ -101,7 +99,7 @@ test('keyboard only: reach each page and the Settings page', async ({ page }) =>
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/progress$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress');
-  // focus moved to the page; Settings, Practice and then the Map link are before it
+  // focus moved to the page; Settings, Live and then the Map link are before it
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
@@ -185,14 +183,14 @@ test('without reduced motion the motion tokens apply (150 ms card lift)', async 
 import AxeBuilder from '@axe-core/playwright';
 for (const width of [390, 800, 1440]) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`axe: no WCAG A/AA violations on Home, Progress, Map, Practice, Settings at ${width} px, ${scheme}`, async ({ page }) => {
+    test(`axe: no WCAG A/AA violations on Home, Progress, Map, Live, Settings at ${width} px, ${scheme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.emulateMedia({ colorScheme: scheme });
       for (const hash of [
         '#/',
         '#/progress',
         '#/map',
-        '#/practice',
+        '#/live',
         '#/settings',
       ]) {
         await page.goto(`./${hash}`);
@@ -226,7 +224,7 @@ for (const [width, kind] of [
     });
     await expect(nav).toBeVisible();
     await expect(nav.getByTestId('nav-record')).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Practice' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Live' })).toBeVisible();
     if (kind === 'tabs') {
       await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
       expect((await nav.boundingBox())?.height).toBeGreaterThanOrEqual(64);
@@ -235,11 +233,25 @@ for (const [width, kind] of [
       expect(Math.round((await nav.boundingBox())?.width ?? 0)).toBe(
         kind === 'rail' ? 88 : 240,
       );
-      // Practice ships with real content: no "Soon" label anywhere in the navigation
+      // Live ships with real content: no "Soon" label anywhere in the navigation
       await expect(nav.getByText('Soon')).toHaveCount(0);
     }
   });
 }
+
+test('the Live tab opens the full-screen Live screen; the old Practice addresses go there', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('./');
+  await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Live' }).click();
+  await expect(page).toHaveURL(/#\/live$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Live');
+  for (const old of ['#/practice', '#/practice/live', '#/practice/drill/pitch']) {
+    await page.goto('./#/');
+    await page.goto(`./${old}`);
+    await expect(page).toHaveURL(/#\/live$/);
+    await expect(page.getByTestId('live-start')).toBeVisible();
+  }
+});
 
 test('focus mode: the sound check hides the navigation, shows the stepper, and leaving mid-take asks first', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

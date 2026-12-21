@@ -1,6 +1,9 @@
 # Live (M4c redesign, 2026-12-21)
 
-Phase 1, no app code. Sources `mockups/live.html`, `mockups/live-target.html` (`?theme=dark`; states below). PNGs in `png/live-*`. Tests: `mockups/live.test.cjs` (layout, contrast, targets, hover, reduced motion, axe; run command in its header). Round 2 applies `live-review-1.md`. Not yet reviewed by the owner.
+Phase 1, no app code. Sources `mockups/live.html`, `mockups/live-target.html` (`?theme=dark`; states below). PNGs in `png/live-*`. Tests: `mockups/live.test.cjs` (layout, contrast, targets, hover, reduced motion, axe; run command in its header). Round 2 applies `live-review-1.md`. Approved by the owner on 2026-12-21 (see "Owner approval"); building.
+
+## Owner approval (2026-12-21)
+Round 2 of the Live screen is approved, with the recommendations under "Open questions": the Practice tab is renamed Live (`audio-lines` icon); weight and breathiness ship only after their live test passes; a direction goal shows as "Above start" / "Below start"; Masculine / Androgynous / Feminine are the target names, and the result screen keeps its wording. Choosing a preset does not change the saved goal: a target is a choice for Live only, "Your goal" stays one tap away. Build order: pitch only; resonance, weight and breathiness rows are built behind a per-measure availability flag, off until their checks pass.
 
 ## Decisions (owner, 2026-12-21)
 1. **One Live screen.** "Live pitch" becomes Live: every measure we can show live, drawn only when available. Practice, Live pitch and the three drills collapse into it.

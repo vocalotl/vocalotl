@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   baselineF0,
   calendar,
-  semitones,
   series,
   timeDomain,
   trends,
@@ -12,6 +11,7 @@ import {
   yScale,
 } from './progress';
 import { mkSession } from './testkit';
+import { semitones } from './units';
 
 const S = (id: string, d: string, o = {}) => mkSession(id, `${d}T12:00:00Z`, o);
 

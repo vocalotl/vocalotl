@@ -1,5 +1,6 @@
 //! vocalotl-livevq: data of the live weight and breathiness research (`docs/research/prereg-live-vq.md`). Not part of the app.
 //! usage: vocalotl-livevq --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4] [--noise DIR]
+//!        [--gate-study]
 //! Manifest as for vocalotl-cues (meta `sex=F|M`). A speaker's first `n-a` utterances in manifest order are take A (the saved take
 //! of an earlier check-in), the rest take B (the live session). A unit `ID~variant` holds WORLD copies of the first `n-world`
 //! utterances of B. One work item per speaker (its base unit and its copies), one JSON line per unit:
@@ -10,12 +11,14 @@
 //! - with `--noise DIR` (`docs/research/prereg-live-vq-phone.md`; DIR holds one noise recording per environment as `<ENV>.f32`, raw
 //!   little-endian 16 kHz): the stream of B with that noise added at each of [`SNRS`] dB (W1f and B1h only), the same noise alone, and
 //!   the app's voice-over-noise figure (`checks::check_audio`) of every version of the stream. See [`noisy`] for the mixing rule.
+//! - with `--gate-study` as well (`docs/research/prereg-live-vq-gate.md`): only W1f and B1h, each also with every speech gate of
+//!   `livevq::GATES` (named `W1f.G10` and so on), on every stream; and the noise alone of every environment, not only the speaker's.
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use vocalotl_align::cnn::Model;
 use vocalotl_dsp::json::{num, parse, string, Value};
-use vocalotl_dsp::livevq::{candidates, run_stream};
+use vocalotl_dsp::livevq::{candidates, gate, run_stream, Spec, GATES};
 use vocalotl_pipeline::process::{process_speaker, process_utt, Config, UttIn, UttOut};
 use vocalotl_pipeline::text;
 
@@ -26,6 +29,23 @@ const UPDATE_S: f64 = 0.1;
 const WINDOWS: [f64; 3] = [1.0, 3.0, 6.0];
 const SNRS: [f64; 3] = [30.0, 20.0, 15.0];
 const NOISE_CANDS: [&str; 2] = ["W1f", "B1h"];
+
+/// The candidates run: every one of `livevq::candidates`, or (gate study) W1f and B1h without and with each speech gate.
+fn specs(ceiling: f64, gate_study: bool) -> Vec<(String, Spec)> {
+    let base = candidates(ceiling).into_iter().map(|(n, s)| (n.to_string(), s));
+    if !gate_study {
+        return base.collect();
+    }
+    base.filter(|(n, _)| NOISE_CANDS.contains(&n.as_str()))
+        .flat_map(|(n, s)| {
+            let gated: Vec<(String, Spec)> = GATES
+                .iter()
+                .map(|g| (format!("{n}.{}", g.0), Spec { speech: gate(g.0), ..s }))
+                .collect();
+            std::iter::once((n, s)).chain(gated)
+        })
+        .collect()
+}
 const ALONE_S: f64 = 20.0;
 const ALONE_SNR: f64 = 20.0;
 
@@ -163,7 +183,7 @@ fn load_noises(dir: &str) -> Vec<(String, Vec<f32>)> {
 }
 
 /// The noise conditions of a base stream as JSON (`--noise`).
-fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)]) -> String {
+fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)], gate_study: bool) -> String {
     let (env, n) = noise_of(noises, id, s.len());
     let conds: Vec<String> = SNRS
         .iter()
@@ -172,10 +192,39 @@ fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)]) 
             format!(
                 "{{\"snr\":{snr},\"von\":{},\"runs\":[{}]}}",
                 num(von(&y)),
-                runs(&y, ceiling, Some(&NOISE_CANDS)).join(",")
+                runs(&y, ceiling, Some(&NOISE_CANDS), gate_study).join(",")
             )
         })
         .collect();
+    if gate_study {
+        // the noise alone of every environment: ALONE_S from a start fixed by the speaker and the environment, at the gain that puts
+        // it ALONE_SNR dB below the speech power of the speaker's clean stream
+        let ps = speech_power(s);
+        let alone: Vec<String> = noises
+            .iter()
+            .map(|(env, n)| {
+                let k = ((ALONE_S * FS as f64) as usize).min(n.len());
+                let start = (fnv(&format!("{id}:{env}")) % n.len() as u64) as usize;
+                let seg: Vec<f32> = (0..k).map(|i| n[(start + i) % n.len()]).collect();
+                let pn = seg.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / k.max(1) as f64;
+                let g = (ps / (pn * 10f64.powf(ALONE_SNR / 10.0))).sqrt();
+                let y: Vec<f32> = seg.iter().map(|v| (g * *v as f64) as f32).collect();
+                format!(
+                    "{{\"env\":{},\"dur_s\":{},\"runs\":[{}]}}",
+                    string(env),
+                    num(k as f64 / FS as f64),
+                    runs(&y, ceiling, Some(&NOISE_CANDS), true).join(",")
+                )
+            })
+            .collect();
+        return format!(
+            "{{\"env\":{},\"von_clean\":{},\"conds\":[{}],\"alone_all\":[{}]}}",
+            string(env),
+            num(von(s)),
+            conds.join(","),
+            alone.join(",")
+        );
+    }
     let (_, g) = noisy(s, &n, ALONE_SNR);
     let k = ((ALONE_S * FS as f64) as usize).min(n.len());
     let alone: Vec<f32> = n[..k].iter().map(|v| (g * *v as f64) as f32).collect();
@@ -185,18 +234,19 @@ fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)]) 
         num(von(s)),
         conds.join(","),
         num(k as f64 / FS as f64),
-        runs(&alone, ceiling, Some(&NOISE_CANDS)).join(",")
+        runs(&alone, ceiling, Some(&NOISE_CANDS), false).join(",")
     )
 }
 
-fn runs(stream: &[f32], ceiling: f64, only: Option<&[&str]>) -> Vec<String> {
+/// The live runs of the candidates on a stream; `only` keeps the candidates of these base names (a gated one by its base name).
+fn runs(stream: &[f32], ceiling: f64, only: Option<&[&str]>, gate_study: bool) -> Vec<String> {
     let x: Vec<f64> = stream.iter().map(|&v| v as f64).collect();
     let f0 = vocalotl_dsp::f0::track_f0(&x, FS);
     let st = std::time::Instant::now();
     let mut clock = || st.elapsed().as_secs_f64();
-    candidates(ceiling)
+    specs(ceiling, gate_study)
         .into_iter()
-        .filter(|(name, _)| only.map_or(true, |o| o.contains(name)))
+        .filter(|(name, _)| only.is_none_or(|o| o.contains(&name.split('.').next().unwrap_or(""))))
         .map(|(name, spec)| {
             let r = run_stream(stream, FS, &f0, spec, &WINDOWS, UPDATE_S, &mut clock);
             let ms: Vec<f64> = r.cost_s.iter().map(|c| c * 1e3).collect();
@@ -210,7 +260,7 @@ fn runs(stream: &[f32], ceiling: f64, only: Option<&[&str]>) -> Vec<String> {
             };
             format!(
                 "{{\"cand\":{},\"value\":{{{}}},\"eligible\":{{{}}},\"cost_ms\":{}}}",
-                string(name),
+                string(&name),
                 per_w(&|j| arr(&r.value[j], 2)),
                 per_w(&|j| arr(
                     &r.eligible[j]
@@ -229,13 +279,14 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (Some(man), Some(cm), Some(out)) = (arg(&a, "--manifest"), arg(&a, "--cmudict"), arg(&a, "--out")) else {
         eprintln!(
-            "usage: vocalotl-livevq --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4] [--noise DIR]"
+            "usage: vocalotl-livevq --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4] [--noise DIR] [--gate-study]"
         );
         std::process::exit(2)
     };
     let n_a: usize = arg(&a, "--n-a").and_then(|v| v.parse().ok()).unwrap_or(4);
     let n_world: usize = arg(&a, "--n-world").and_then(|v| v.parse().ok()).unwrap_or(4);
     let noises = Arc::new(arg(&a, "--noise").map(|d| load_noises(&d)));
+    let gate_study = a.iter().any(|x| x == "--gate-study");
     let dict = Arc::new(text::load_cmudict(&std::fs::read(cm).expect("cmudict")));
     let dir = std::path::Path::new(&man)
         .parent()
@@ -338,9 +389,9 @@ fn main() {
                     };
                     let (name, r) = if base { ("b", b_rng.clone()) } else { ("w", w_rng.clone()) };
                     let s = join(&pcm_of(r), UTT_GAP_S);
-                    let rs = runs(&s, ceiling, None);
+                    let rs = runs(&s, ceiling, None, gate_study);
                     let nz = match (base, noises.as_ref()) {
-                        (true, Some(ns)) => noise_json(&s, id, ceiling, ns),
+                        (true, Some(ns)) => noise_json(&s, id, ceiling, ns, gate_study),
                         _ => "null".into(),
                     };
                     let line = format!(
@@ -403,6 +454,17 @@ mod tests {
             let got = 10.0 * (speech_power(&speech) / pn).log10();
             assert!((got - snr).abs() < 0.01, "{snr} {got} {g}");
         }
+    }
+
+    #[test]
+    fn gate_study_runs_w1f_and_b1h_with_and_without_each_gate() {
+        let names: Vec<String> = specs(5000.0, true).into_iter().map(|x| x.0).collect();
+        assert_eq!(names.len(), 2 * (1 + GATES.len()));
+        assert!(names.contains(&"W1f".to_string()) && names.contains(&"B1h.G10".to_string()));
+        assert!(specs(5000.0, true)
+            .iter()
+            .all(|(n, s)| n.contains('.') == s.speech.is_some()));
+        assert_eq!(specs(5000.0, false).len(), candidates(5000.0).len());
     }
 
     #[test]
