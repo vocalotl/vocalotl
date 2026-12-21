@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from '../lib/level';
   import { onDestroy } from 'svelte';
   import ClipButton from './ClipButton.svelte';
   import { localPlayer, type LocalPlayer } from '../lib/localplayer.svelte';
@@ -76,8 +77,6 @@
     if (source.current === id) source.stop();
   });
 
-  const fmt = (s: number) =>
-    `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   function seekTo(clientX: number) {
     if (!box) return;
     const r = box.getBoundingClientRect();
@@ -126,7 +125,7 @@
         aria-valuemin="0"
         aria-valuemax={Math.round(dur)}
         aria-valuenow={Math.round(pos * dur)}
-        aria-valuetext="{fmt(pos * dur)} of {fmt(dur)}"
+        aria-valuetext="{clock(pos * dur)} of {clock(dur)}"
         data-pos={pos.toFixed(3)}
         onpointerdown={down}
         onpointermove={move}
@@ -154,7 +153,7 @@
       </div>
     </div>
     <span class="num small muted times" data-testid="wave-time"
-      >{fmt(pos * dur)} / {fmt(dur)}
+      >{clock(pos * dur)} / {clock(dur)}
       {#if where}
         <span class="where"> · {where}</span>
       {/if}

@@ -1,6 +1,7 @@
 // What Progress, Home and the Session compare row say about a change between two sessions (design: docs/design/mockups
 // progress.html?v=, owner round 2: icon + 2-4 words + the numbers). The verdict is only ever `reliableChange` (change.ts):
 // pitch and resonance share the setup rule, so both switch to "not compared" together. Pure.
+import { dateText } from './dates';
 import {
   direction,
   reliableChange,
@@ -99,8 +100,7 @@ export function claimsFor(a: Session, b: Session): Claims {
   };
 }
 
-const dayOf = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const dayOf = (iso: string) => dateText(iso);
 
 /// For a "not compared" card: the day of the earliest earlier session on the latest session's setup (the one that can be
 /// compared with it), or null when there is none.
