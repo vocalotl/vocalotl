@@ -1,16 +1,14 @@
 import { justSaved } from './sessionsStore.svelte';
 import { memoryAudio } from './storage';
-// Hash router: `#/` Home, `#/progress` Progress, `#/map` Map, `#/practice` (live pitch and guided drills), `#/practice/live` (live pitch), `#/practice/drill/<pitch|resonance|both>` (a guided drill; both are full-screen and belong to Practice in the navigation), `#/gallery` (component gallery, not in the navigation), `#/listen` (blinded listening audit, dev and test builds only like the gallery, not in the navigation), `#/goal` (choose a starting point), `#/goal/edit` (edit the goal; `?new=1` is step 2 of the first set-up), `#/goal/compare` (compare voices for the goal; belongs to Map), `#/settings`, `#/session/<id>` (the details page of one saved session, also the result right after a recording; not in the navigation). An unknown hash is Home. Static hosting needs no server rules.
+// Hash router: `#/` Home, `#/progress` Progress, `#/map` Map, `#/live` (Live: full-screen, the Live tab in the navigation; the old `#/practice`, `#/practice/live` and `#/practice/drill/*` addresses go there), `#/gallery` (component gallery, not in the navigation), `#/listen` (blinded listening audit, dev and test builds only like the gallery, not in the navigation), `#/goal` (choose a starting point), `#/goal/edit` (edit the goal; `?new=1` is step 2 of the first set-up), `#/goal/compare` (compare voices for the goal; belongs to Map), `#/settings`, `#/session/<id>` (the details page of one saved session, also the result right after a recording; not in the navigation). An unknown hash is Home. Static hosting needs no server rules.
 export type Route =
   | 'home'
   | 'progress'
   | 'map'
-  | 'practice'
   | 'live'
   | 'goal'
   | 'goaledit'
   | 'compare'
-  | 'drill'
   | 'gallery'
   | 'settings'
   | 'listen'
@@ -21,7 +19,7 @@ export const ROUTES: { id: Route; hash: string; label: string }[] = [
   { id: 'home', hash: '#/', label: 'Home' },
   { id: 'progress', hash: '#/progress', label: 'Progress' },
   { id: 'map', hash: '#/map', label: 'Map' },
-  { id: 'practice', hash: '#/practice', label: 'Practice' },
+  { id: 'live', hash: '#/live', label: 'Live' },
   { id: 'gallery', hash: '#/gallery', label: 'Component gallery' },
   { id: 'settings', hash: '#/settings', label: 'Settings' },
   { id: 'listen', hash: '#/listen', label: 'Listening audit' },
@@ -76,19 +74,15 @@ export function mapHref(voice: string, session?: string): string {
   return `#/map?${q}`;
 }
 
-export const DRILLS = ['pitch', 'resonance', 'both'] as const;
-export type DrillId = (typeof DRILLS)[number];
-/// The drill of `#/practice/drill/<id>`, or null for any other address (an unknown drill is no drill).
-export function drillIdOf(hash: string): DrillId | null {
-  const m = /^practice\/drill\/([^/]+)$/.exec(pathOf(hash));
-  return m && (DRILLS as readonly string[]).includes(m[1]) ? (m[1] as DrillId) : null;
+/// The Live address an old Practice address stands for, or null for any other address.
+export function liveRedirect(hash: string): string | null {
+  return /^practice(\/|$)/.test(pathOf(hash)) ? '#/live' : null;
 }
 
 export function parseHash(hash: string): Route {
   const path = pathOf(hash);
   if (sessionIdOf(hash) !== null) return 'session';
-  if (drillIdOf(hash) !== null) return 'drill';
-  if (path === 'practice/live') return 'live';
+  if (liveRedirect(hash)) return 'live';
   if (path === 'goal') return 'goal';
   if (path === 'goal/edit') return 'goaledit';
   if (path === 'goal/compare') return 'compare';
@@ -102,9 +96,7 @@ export function parseHash(hash: string): Route {
 export const router = $state<{
   route: Route;
   id: string | null;
-  drill: DrillId | null;
 }>({
-  drill: typeof location === 'undefined' ? null : drillIdOf(location.hash),
   route: typeof location === 'undefined' ? 'home' : parseHash(location.hash),
   id: typeof location === 'undefined' ? null : sessionIdOf(location.hash),
 });
@@ -116,9 +108,12 @@ export function startRouter(): () => void {
   // first navigation to anything else.
   const on = (e?: HashChangeEvent) => {
     const h = e ? new URL(e.newURL).hash : location.hash;
+    if (liveRedirect(h)) {
+      location.replace('#/live');
+      return;
+    }
     router.route = parseHash(h);
     router.id = sessionIdOf(h);
-    router.drill = drillIdOf(h);
     if (justSaved.id !== null && router.id !== justSaved.id) {
       justSaved.id = null;
       justSaved.note = '';

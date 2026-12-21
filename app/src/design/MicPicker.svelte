@@ -63,8 +63,8 @@
     align-items: center;
     gap: 6px;
     max-width: 100%;
-    height: 28px;
-    padding: 0 var(--sp-3);
+    height: var(--touch);
+    padding: 0 var(--sp-4);
     border: 0;
     border-radius: var(--r-full);
     background: var(--surface-2);

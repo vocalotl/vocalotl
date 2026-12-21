@@ -30,7 +30,10 @@ def tone(path, f, secs=1.0, fs=16000):
     t = np.arange(int(secs * fs)) / fs
     y = (0.3 * np.sin(2 * np.pi * f * t) * 32767).astype("<i2")
     with wave.open(path, "wb") as w:
-        w.setnchannels(1), w.setsampwidth(2), w.setframerate(fs), w.writeframes(y.tobytes())
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(fs)
+        w.writeframes(y.tobytes())
 
 
 def rms_db(path):

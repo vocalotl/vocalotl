@@ -10,9 +10,6 @@ as units `<speaker>~<variant>` in VARIANTS order) and OUT/wav/. Prints counts on
 import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from copies import copies, VARIANTS, FS  # noqa: E402
-
 N_CLIPS, N_A, MIN_B, N_WORLD = 20, 6, 8, 8
 NUM = re.compile(r"_(\d+)$")
 
@@ -47,9 +44,16 @@ def main():
     import numpy as np, soundfile as sf
     from scipy.signal import resample_poly
 
+    sys.path.insert(0, HERE)
+    from copies import copies, VARIANTS, FS
+
     want = read_list(sys.argv[1])
     work, out = sys.argv[2], sys.argv[3]
-    rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(work, "manifest.tsv"), encoding="utf-8") if l.strip()]
+    rows = [
+        l.rstrip("\n").split("\t")
+        for l in open(os.path.join(work, "manifest.tsv"), encoding="utf-8")
+        if l.strip()
+    ]
     os.makedirs(os.path.join(out, "wav"), exist_ok=True)
     counts = {"in_this_dataset": 0, "skipped_few_clips": 0, "speakers": 0, "clips": 0}
     base, world = [], []
@@ -76,7 +80,9 @@ def main():
                     vrel = f"wav/{s}~{var}_{j:02d}.wav"
                     sf.write(os.path.join(out, vrel), y, FS, subtype="PCM_16")
                     world.append(("world", f"{s}~{var}", f"{j:02d}", vrel, r[4], meta))
-    world.sort(key=lambda r: (r[1].split("~")[0], VARIANTS.index(r[1].split("~")[1]), r[2]))
+    world.sort(
+        key=lambda r: (r[1].split("~")[0], VARIANTS.index(r[1].split("~")[1]), r[2])
+    )
     with open(os.path.join(out, "manifest.tsv"), "w", encoding="utf-8") as f:
         for r in base + world:
             f.write("\t".join(r) + "\n")

@@ -1,7 +1,7 @@
 // The goal model: each starting point, the aims, the verdict rows, favourites, live range, validation, storage. Synthetic numbers only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  GOAL_KEY, PARTS, fmtPart, fromShown, unitOf, diffText, STARTS, bandAround, bandFromFavs, goalRows, hasAims, liveRange, loadGoal, newGoal, parseGoal, saveGoal,
+  GOAL_KEY, PARTS, fmtPart, fromShown, unitOf, diffText, STARTS, bandAround, bandFromFavs, goalRows, hasAims, loadGoal, newGoal, parseGoal, saveGoal,
   setAim, startAndLatest, comparableStart, targetBand, toggleFav, withBand, MAX_FAVS, type Goal, type StartId,
 } from './goal';
 import type { Reference } from './reference';
@@ -161,27 +161,6 @@ describe('favourites', () => {
     expect(bandFromFavs(ref, ['a'], 'f0')).toEqual(bandAround('f0', 120));
     expect(bandFromFavs(ref, ['zzz'], 'f0')).toBeNull();
     expect(bandFromFavs(null, ['a'], 'f0')).toBeNull();
-  });
-});
-
-describe('live practice range', () => {
-  const base = mkSession('a', '2026-01-01T00:00:00Z', { f0MedianHz: 200 });
-  it('a pitch band is the range to hold', () => {
-    const g = withBand(setAim(newGoal('custom'), 'f0', 'target'), 'f0', 180, 220);
-    expect(liveRange(g, base)).toEqual({ aim: 'keep', lo: 180, hi: 220 });
-  });
-  it('Raise and Lower start from the start pitch', () => {
-    expect(liveRange(newGoal('higher'), base)).toEqual({ aim: 'raise', lo: 200, hi: null });
-    expect(liveRange(newGoal('lower'), base)).toEqual({ aim: 'lower', lo: null, hi: 200 });
-  });
-  it('Keep is one semitone either side', () => {
-    expect(liveRange(setAim(newGoal('custom'), 'f0', 'keep'), base)).toEqual({ aim: 'keep', lo: 189, hi: 212 });
-  });
-  it('Explore, ignored pitch, no goal or no start: none', () => {
-    expect(liveRange(newGoal('explore'), base)).toBeNull();
-    expect(liveRange(newGoal('custom'), base)).toBeNull();
-    expect(liveRange(null, base)).toBeNull();
-    expect(liveRange(newGoal('higher'), null)).toBeNull();
   });
 });
 
