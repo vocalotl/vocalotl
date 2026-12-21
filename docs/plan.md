@@ -168,6 +168,7 @@ Source: `docs/research/datasets.md`.
 - A 2D map (pitch × resonance scale) showing the user, the predicted perception range, and reference voices from the open datasets (self-reported gender, licences checked).
 - "Voices similar to yours" are the user's nearest neighbours on the map, and can be played. Common Voice speakers are never playable (Mozilla Data Collective terms, `data/clips/README.md`); reference clips are LibriSpeech and VCTK (EARS after its test).
 - The map can show each gender's distribution as the core model sees it.
+- **Map dimensions tested (2026-12-21)** (`docs/research/prereg-map-dimensions.md`, `docs/research/map-dimensions-results.md`): pitch × resonance is stable across Common Voice sessions (R 0.82 F, 0.77 M) with no corpus shift, so it stays the map. The full model cue space places like-sounding voices closer (speaker-embedding similarity +0.025 in LibriSpeech) but one session's position in it is not stable (R 0.52 / 0.53), so it is not drawn as distance; the model's gender direction alone is stable (ICC 0.87 / 0.81). No other measure (speaking rate, creak, /s/ centre of gravity, hull area) qualifies.
 
 ## 4. Guidance
 
