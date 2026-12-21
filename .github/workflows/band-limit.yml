@@ -1,0 +1,210 @@
+# Band-limit check on clean and band-limited takes (docs/research/prereg-band-limit.md): the rejection-rate study's takes
+# (bench/rejection/takes.py; VCTK fetched at its own 48 kHz), their versions (bench/bandlimit/variants.py), the app's band-limit
+# check before and after the change (bench/bandlimit/bands.mjs: app/src/lib/dsp.ts with two builds of crates/dsp), scored once
+# by bench/bandlimit/score.py. Public corpora (VCTK, LibriSpeech dev; CC BY 4.0): per-version lines are artifacts. Common Voice
+# (dev session speakers, release cv-sessions of the private data repo): takes and per-version lines stay in the job and the
+# private release `cv-bandlimit`; the log prints counts only, and only pooled rates leave the score job. No locked list is read.
+name: band-limit
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Commit of the rule before the change (its crates/dsp is built as the "before" WASM)
+        required: true
+      cv_datasets:
+        description: Common Voice dataset slugs (comma-separated; a job per slug)
+        default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
+permissions:
+  contents: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cv: ${{ steps.m.outputs.cv }}
+    steps:
+      - id: m
+        run: python3 -I -c "import json; print('cv=' + json.dumps([s for s in '${{ inputs.cv_datasets }}'.split(',') if s]))" >> "$GITHUB_OUTPUT"
+
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [vctk0, vctk1, vctk2, libri_dev-clean, libri_dev-other]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 0
+      - name: Rust toolchain and the dsp WASM, before and after
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          (cd crates/dsp && cargo build --release --target wasm32-unknown-unknown)
+          cp crates/dsp/target/wasm32-unknown-unknown/release/vocalotl_dsp.wasm after.wasm
+          git worktree add -q ../before "$BEFORE"
+          (cd ../before/crates/dsp && cargo build --release --target wasm32-unknown-unknown)
+          cp ../before/crates/dsp/target/wasm32-unknown-unknown/release/vocalotl_dsp.wasm before.wasm
+          sha256sum before.wasm after.wasm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The app's code
+        working-directory: app
+        run: npm ci
+      - name: Python, ffmpeg, CMUdict (pinned by sha256)
+        run: |
+          sudo python3 -m pip install --quiet --break-system-packages pyarrow "numpy>=2,<2.8"
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Takes and their versions
+        shell: bash
+        env:
+          CMUDICT: ${{ github.workspace }}/cmudict.dict
+          PART: ${{ matrix.part }}
+        run: |
+          set -euo pipefail
+          case "$PART" in
+            vctk*)
+              K=${PART#vctk}
+              sleep $((K * 30))  # stagger: the Hugging Face API answers 429 to parallel listings
+              python3 -I -c "
+          import json; d = json.load(open('bench/recfx/speakers.json'))['vctk']
+          l = [s for i, s in enumerate(d['explore'] + d['confirm']) if i % 3 == $K]
+          json.dump({'vctk': {'explore': l, 'confirm': []}}, open('vl.json', 'w'))"
+              for i in 1 2 3 4 5 6; do python3 -I bench/rejection/fetch_vctk.py vl.json vw 48000 > fetch.log 2>&1 && break; tail -2 fetch.log; sleep $((60 * i)); done
+              tail -1 fetch.log
+              python3 -I bench/rejection/takes.py vctk vw work ;;
+            libri_*)
+              S=${PART#libri_}
+              python3 -I -c "
+          import json; d = json.load(open('bench/recfx/speakers.json'))['librispeech']
+          l = [s for s in d['explore'] + d['confirm'] if d['subset'][s] == '$S']
+          json.dump({'librispeech': {'explore': l, 'confirm': [], 'subset': d['subset'], 'sex': d['sex']}}, open('ll.json', 'w'))"
+              python3 -I bench/rejection/takes.py libri ll.json work ;;
+          esac
+          cat work/build.json
+          python3 -I bench/bandlimit/variants.py work ver
+      - name: The app's band-limit check, before and after
+        run: |
+          node bench/bandlimit/bands.mjs before.wasm after.wasm ver/manifest.jsonl "bands_${{ matrix.part }}.jsonl"
+          rm -rf work ver vw
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bands-${{ matrix.part }}
+          path: bands_${{ matrix.part }}.jsonl
+
+  commonvoice:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: ${{ fromJson(needs.plan.outputs.cv) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 0
+      - name: Data token present
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: test -n "$DATA_REPO_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
+      - name: Rust toolchain and the dsp WASM, before and after
+        env:
+          BEFORE: ${{ inputs.before }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          (cd crates/dsp && cargo build --release --target wasm32-unknown-unknown)
+          cp crates/dsp/target/wasm32-unknown-unknown/release/vocalotl_dsp.wasm after.wasm
+          git worktree add -q ../before "$BEFORE"
+          (cd ../before/crates/dsp && cargo build --release --target wasm32-unknown-unknown)
+          cp ../before/crates/dsp/target/wasm32-unknown-unknown/release/vocalotl_dsp.wasm before.wasm
+          sha256sum before.wasm after.wasm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The app's code
+        working-directory: app
+        run: npm ci
+      - name: Python, ffmpeg, CMUdict (pinned by sha256)
+        run: |
+          sudo python3 -m pip install --quiet --break-system-packages pyarrow "numpy>=2,<2.8"
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Dev session speakers of this dataset (private; counts only in the log)
+        timeout-minutes: 120
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download cv-sessions -R $DATA_REPO -p sessions_speakers_dev.txt -O speaker_list.txt --clobber
+          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "${{ matrix.dataset }}" \
+            --sessions --speaker-list speaker_list.txt > adapter.log 2>&1 || { echo "adapter failed"; grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true; exit 1; }
+          grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true
+          rm -f speaker_list.txt adapter.log
+      - name: Takes, versions and the band-limit check (private; counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          CMUDICT: ${{ github.workspace }}/cmudict.dict
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ ! -s cvw/manifest.tsv ]; then echo "no listed speaker in this dataset"; rm -rf cvw; exit 0; fi
+          python3 -I bench/rejection/takes.py cv cvw work > takes.log 2>&1 || { echo "takes.py failed"; exit 1; }
+          tail -n 1 takes.log; rm -f takes.log
+          python3 -I bench/bandlimit/variants.py work ver > ver.log 2>&1 || { echo "variants.py failed"; exit 1; }
+          tail -n 1 ver.log; rm -f ver.log
+          TAG=$(printf '%s' "${{ matrix.dataset }}" | sed 's/common-voice-scripted-speech-26-0-//')
+          OUT="bandlimit_cv_${TAG}.r${RUN_ID}.jsonl"
+          node bench/bandlimit/bands.mjs before.wasm after.wasm ver/manifest.jsonl "$OUT" > bands.log 2>&1 || { echo "bands.mjs failed"; exit 1; }
+          tail -n 1 bands.log; rm -f bands.log
+          gh release view cv-bandlimit -R $DATA_REPO >/dev/null 2>&1 || gh release create cv-bandlimit -R $DATA_REPO --title cv-bandlimit --notes "Band-limit study: per-version band-limit findings of Common Voice dev takes (hashed ids; private)" >/dev/null
+          gh release upload cv-bandlimit "$OUT" -R $DATA_REPO --clobber
+          rm -rf cvw work ver "$OUT"
+
+  score:
+    needs: [public, commonvoice]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bands-*
+          path: in
+          merge-multiple: true
+      - name: Score (pooled rates only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p cv
+          gh release download cv-bandlimit -R $DATA_REPO -p "bandlimit_cv_*.r${RUN_ID}.jsonl" -D cv --clobber
+          ls in | wc -l; ls cv | wc -l
+          python3 -I bench/bandlimit/score.py bandlimit.md bandlimit.json in/*.jsonl cv/*.jsonl
+          rm -rf cv
+          sha256sum bandlimit.md bandlimit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bandlimit-score
+          path: |
+            bandlimit.md
+            bandlimit.json
