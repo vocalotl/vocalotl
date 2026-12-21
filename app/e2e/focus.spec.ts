@@ -197,3 +197,34 @@ for (const width of [390, 800, 1440]) {
     });
   }
 }
+
+test('Escape closes the focus screens like the Close button (asks mid-take, leaves on the passage step)', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('start-mic').click();
+  // sound check: Escape asks first, exactly as Close does; Escape again closes the question and keeps the check
+  await expect(page.getByTestId('phase')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('confirm-leave')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('confirm-leave')).toHaveCount(0);
+  await expect(page.getByTestId('phase')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Delete and leave' }).click();
+  await expect(page.getByTestId('start-mic')).toBeVisible();
+
+  // reading: skip the check; before recording, Escape leaves like Close (no question); mid-take it asks
+  await page.getByTestId('start-mic').click();
+  await page.getByTestId('skip-check').click();
+  await expect(page.getByTestId('start-reading')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('start-mic')).toBeVisible();
+  await page.getByTestId('start-mic').click();
+  await page.getByTestId('skip-check').click();
+  await expect(page.getByTestId('start-reading')).toBeVisible();
+  await page.getByTestId('start-reading').click();
+  await expect(page.getByTestId('stop-reading')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('confirm-leave')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep recording' }).click();
+  await expect(page.getByTestId('stop-reading')).toBeVisible();
+});

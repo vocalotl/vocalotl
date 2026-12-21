@@ -327,6 +327,13 @@
     if (step === 'checking' || step === 'recording') leaveOpen = true;
     else reset();
   }
+  // Escape does what the close button does. An open dialog or menu takes its own Escape first.
+  function onEscape(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || e.defaultPrevented || !focus) return;
+    if (leaveOpen || document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [aria-expanded="true"]')) return;
+    e.preventDefault();
+    leave();
+  }
   function leaveNow() {
     leaveOpen = false;
     reset();
@@ -633,6 +640,8 @@
     window.scrollTo({ top: 0 }); // the list was scrolled; the page starts at its top
   }
 </script>
+
+<svelte:window onkeydown={onEscape} />
 
 <div
   class="app"
