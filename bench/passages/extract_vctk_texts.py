@@ -1,13 +1,18 @@
-"""Manifest of VCTK dev speakers x texts (docs/research/prereg-passage-shift.md), parallel range fetch. usage: extract_vctk_texts.py SPLITS.json WORK VCTK-Corpus-0.92.zip (the 11.7 GB zip, downloaded once)"""
+"""Manifest of VCTK dev speakers x texts (docs/research/prereg-passage-shift.md), parallel range fetch. usage: extract_vctk_texts.py SPLITS.json WORK VCTK-Corpus-0.92.zip (the 11.7 GB zip, downloaded once)
+Speakers on a locked list under bench/real/ are left out (bench/real/lists.py; since 2026-12-21, the 2026-12-18 runs read them:
+docs/research/locked-list-incident-2026-12-21.md)."""
 import os as _os
 ROOT = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', '..') + '/'
 import sys, os, re, json, zipfile, struct, zlib, urllib.request, concurrent.futures as cf, subprocess
 sys.path.insert(0, '' + ROOT + 'crates/pipeline/adapters')
 import common
+sys.path.insert(0, ROOT + 'bench/real')
+import lists
 URL = "https://datashare.ed.ac.uk/bitstream/handle/10283/3443/VCTK-Corpus-0.92.zip"
 words = lambda s: len(re.findall(r"[a-z]+(?:'[a-z]+)*", s.lower()))
 sp = json.load(open(sys.argv[1]))['speakers']
-dev = sorted(s['speaker'] for s in sp if s['corpus'] == 'vctk' and s['fold'] not in ('test', 'excluded'))
+LOCKED = lists.locked_ids()
+dev = sorted(s['speaker'] for s in sp if s['corpus'] == 'vctk' and s['fold'] not in ('test', 'excluded') and s['speaker'] not in LOCKED)
 Z = sys.argv[3]; z = zipfile.ZipFile(Z); info_by = {i.filename: i for i in z.infolist()}
 import threading
 TL = threading.local()

@@ -1,5 +1,7 @@
 # Device and channel effects on weight and breathiness (docs/research/vq-device-diagnosis.md, docs/research/prereg-vq-device.md):
-# `sim`: LibriSpeech dev takes (public, CC BY 4.0; no locked-list speaker) through simulated channels (bench/vq_device/sim.py);
+# `sim`: LibriSpeech dev takes (public, CC BY 4.0) through simulated channels (bench/vq_device/sim.py). Speakers on any locked list
+# under bench/real/ are left out by bench/real/lists.py (since 2026-12-21; run 50902380491 still read 55 speakers of the spent M1
+# lists: docs/research/locked-list-incident-2026-12-21.md);
 # `daps`: DAPS script 1 (CC BY-NC 4.0) on studio and iPhone/iPad versions of the same reading (bench/vq_device/daps_takes.py).
 # Both measured with the app's pipeline with every weight frame. Outputs: cue lines (derived measures only; no audio leaves the runners).
 name: vq-device
@@ -39,7 +41,7 @@ jobs:
         timeout-minutes: 60
         run: |
           mkdir -p out
-          python3 -I bench/vq_sameday/libri_halves.py data/splits/m3_speakers.json bench/real/m3b_test_list_v3.json work | tee out/takes.json
+          python3 -I bench/vq_sameday/libri_halves.py data/splits/m3_speakers.json work | tee out/takes.json
           python3 -I bench/vq_device/sim.py work sim | tee out/counts.json
       - name: Extract cues
         run: |

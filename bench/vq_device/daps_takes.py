@@ -8,11 +8,32 @@ DAPS (sentence times and text of the clean script 1), so every version is measur
 Writes WORK/manifest.tsv (speaker ids `<speaker>~<version>`, meta sex and version) and 16 kHz WAVs; prints counts and the
 alignment lags (seconds) only. Needs numpy and ffmpeg."""
 
-import argparse, glob, json, os, subprocess, sys, wave
+import argparse, glob, json, os, re, subprocess, sys, wave
 import numpy as np
 
 FS = 16000
 PAD = 0.15
+# A DAPS version file: <speaker>_script1_<version>.wav, version in lower case letters, digits and "_" (clean, ipad_balcony1, ...).
+# Segmented DAPS sentence files (<speaker>_script1_clean-00001.wav) do not match.
+VERSION_FILE = re.compile(r"^([fm]\d+)_script1_([a-z0-9_]+)\.wav$")
+
+
+def version_files(daps, seg=None):
+    """{speaker: {version: path}} of the DAPS script-1 version files under daps; files under seg (Segmented DAPS, which may be
+    unpacked inside daps) and names that are not version files are skipped; two files for one speaker and version are an error."""
+    skip = os.path.realpath(seg) + os.sep if seg else None
+    by = {}
+    for f in sorted(glob.glob(os.path.join(daps, "**", "*_script1_*.wav"), recursive=True)):
+        if skip and os.path.realpath(f).startswith(skip):
+            continue
+        m = VERSION_FILE.match(os.path.basename(f))
+        if not m:
+            continue
+        spk, ver = m.groups()
+        if ver in by.setdefault(spk, {}):
+            raise ValueError(f"two files for {spk} {ver}: {by[spk][ver]} and {f}")
+        by[spk][ver] = f
+    return by
 
 
 def load(path):
@@ -67,14 +88,7 @@ def main():
     ap.add_argument("--versions", default="")
     a = ap.parse_args()
     os.makedirs(os.path.join(a.work, "wav"), exist_ok=True)
-    files = glob.glob(os.path.join(a.daps, "**", "*_script1_*.wav"), recursive=True)
-    by = {}
-    for f in files:
-        b = os.path.basename(f)[:-4]
-        if b.startswith("."):
-            continue
-        spk, _, ver = b.split("_", 2)
-        by.setdefault(spk, {})[ver] = f
+    by = version_files(a.daps, a.seg)
     versions = a.versions.split(",") if a.versions else sorted({v for d in by.values() for v in d})
     man = open(os.path.join(a.work, "manifest.tsv"), "w", encoding="utf-8")
     counts = {"speakers": 0, "takes": 0, "sentences": 0, "missing": []}

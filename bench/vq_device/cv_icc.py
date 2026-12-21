@@ -6,8 +6,10 @@ candidates of docs/research/prereg-vq-device.md, and the diagnosis of what moves
 Inputs: the private per-session files with weight frames (release cv-sessions of vocalotl/vocalotl-data); keep them outside
 the checkout. Files whose name contains 'locked' are refused. Speakers: the hash split of the original registration
 (voice_quality_compare.split_speakers); `--phase explore` uses its explore 20% only; `all` uses every dev speaker (diagnosis
-only, never a pass/fail result: the confirm 80% was scored once for the original measures). `--k K`: the ICC of the mean of K
-sessions, by the Spearman-Brown formula on the same variance components (k0 as registered), with the speaker bootstrap.
+only, never a pass/fail result: the confirm 80% was scored once for the original measures). `--k K`: the projected ICC of a
+mean of K sessions, not an observed one: the Spearman-Brown projection from the single-session variance components (k0 as
+registered), with the speaker bootstrap. It assumes independent session errors of equal variance; Common Voice sessions are
+gaps in clip numbers, not guaranteed separate days, so it can over-state what K takes on separate days give.
 Prints aggregates only (counts, ICC, SD, SDC, intervals); no speaker id or per-speaker value."""
 
 import argparse, json, math, os, sys

@@ -1,18 +1,23 @@
 """Same-day repeat takes from LibriSpeech (CC BY 4.0) for docs/research/prereg-vq-sameday.md: per speaker, two consecutive
 stretches of one chapter (one recording sitting), each at least 34 s, written as a vocalotl-cues manifest.
 
-    python3 -I libri_halves.py SPLITS.json M3B_TEST_LIST.json WORK [--subsets dev-clean,dev-other,test-clean,test-other]
+    python3 -I libri_halves.py SPLITS.json WORK [--subsets dev-clean,dev-other,test-clean,test-other]
 
 Speakers: LibriSpeech speakers of the given subsets whose fold in SPLITS (data/splits/m3_speakers.json) is a dev fold (0-4; not
-"test", not "excluded") and who are not on the M3b locked test list. Chapter: the speaker's chapter with the most audio (ties: the
+"test", not "excluded") and who are on no locked list under bench/real/ (bench/real/lists.py). Until 2026-12-21 only the M3b
+list was excluded, so 55 speakers of the spent M1 lists were read (docs/research/locked-list-incident-2026-12-21.md).
+Chapter: the speaker's chapter with the most audio (ties: the
 lower chapter id). Take a: utterances in id order (reading order) from the first until the take holds at least MIN_S seconds;
 take b: the following utterances until it holds at least MIN_S. A chapter too short for both is dropped (counted).
 Manifest speaker ids `<spk>-a` and `<spk>-b`; meta sex (the split's label), chapter, subset. Prints counts only."""
 
 import json, os, sys, tarfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "crates", "pipeline", "adapters"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "crates", "pipeline", "adapters"))
+sys.path.insert(0, os.path.join(HERE, "..", "real"))
 import common  # noqa: E402
+import lists  # noqa: E402
 
 URL = "https://openslr.elda.org/resources/12/{subset}.tar.gz"
 MIN_S = 34.0
@@ -28,8 +33,9 @@ def flac_seconds(b):
     return total / rate
 
 
-def eligible(splits, test_list, subsets):
-    locked = set(test_list.get("libri", {}))
+def eligible(splits, subsets, locked=None):
+    """{speaker: (label, subset)}; locked: ids to leave out (default: every locked list under bench/real/)."""
+    locked = lists.locked_ids() if locked is None else locked
     return {
         s["speaker"]: (s["label"], s["subset"])
         for s in splits["speakers"]
@@ -54,12 +60,11 @@ def halves(utts, min_s=MIN_S):
 
 def main():
     splits = json.load(open(sys.argv[1]))
-    test_list = json.load(open(sys.argv[2]))
-    work = sys.argv[3]
+    work = sys.argv[2]
     subsets = ["dev-clean", "dev-other", "test-clean", "test-other"]
     if "--subsets" in sys.argv:
         subsets = sys.argv[sys.argv.index("--subsets") + 1].split(",")
-    el = eligible(splits, test_list, set(subsets))
+    el = eligible(splits, set(subsets))
     man = common.Manifest(work)
     counts = {"eligible": len(el), "written": {"F": 0, "M": 0}, "too_short": 0, "missing": 0}
     seen = set()

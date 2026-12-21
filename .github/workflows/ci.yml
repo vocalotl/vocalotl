@@ -59,6 +59,13 @@ jobs:
         run: python3 -I bench/vq_sameday/test_analyze.py
       - name: Live weight and breathiness phone check (speaker pick, sessions)
         run: python3 -I bench/livevq/test_phone.py
+      - name: Locked-list exclusion (bench/real/lists.py and the studies that use it)
+        run: python3 -I bench/real/test_lists.py
+      - name: Device study helpers (measures, ICC of a mean, channel table, DAPS files, simulated channels)
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          python3 -m pip install --quiet pytest
+          python3 -I -m pytest bench/vq_device -q
   crates:
     runs-on: ubuntu-latest
     steps:
