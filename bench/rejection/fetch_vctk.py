@@ -1,7 +1,7 @@
 """VCTK 0.92 (CC BY 4.0) Rainbow sentences 006-011 (the app's Rainbow text), both microphones (mic1 DPA 4035 omni, mic2
 Sennheiser MKH 800), from the Hugging Face parquet copy, reading only the needed column chunks (bench/livetrack/fetch_vctk.py).
-usage: python3 -I fetch_vctk.py SPEAKERS.json WORK   (SPEAKERS.json: bench/recfx/speakers.json, vctk explore + confirm)
-Writes WORK/wav/<spk>_<nnn>_<mic>.wav (16 kHz mono 16-bit). No audio leaves WORK."""
+usage: python3 -I fetch_vctk.py SPEAKERS.json WORK [RATE]   (SPEAKERS.json: bench/recfx/speakers.json, vctk explore + confirm)
+Writes WORK/wav/<spk>_<nnn>_<mic>.wav (mono 16-bit at RATE, default 16 kHz; 48000 keeps the corpus rate). No audio leaves WORK."""
 import json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +17,7 @@ def main():
     lst = json.load(open(sys.argv[1]))["vctk"]
     want = set(lst["explore"]) | set(lst["confirm"])
     work = sys.argv[2]
+    rate = sys.argv[3] if len(sys.argv) > 3 else "16000"
     os.makedirs(f"{work}/wav", exist_ok=True)
     files = json.loads(get("https://huggingface.co/api/datasets/sanchit-gandhi/vctk/tree/main/data"))
     need = {(s, n, m) for s in want for n in UTTS for m in MICS}
@@ -44,7 +45,7 @@ def main():
             for i, mic in rows:
                 s, n = tb["speaker_id"][i], int(tb["text_id"][i])
                 out = f"{work}/wav/{s}_{n:03d}_{mic}.wav"
-                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "pipe:0", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", out],
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "pipe:0", "-ac", "1", "-ar", rate, "-c:a", "pcm_s16le", out],
                                input=tb["audio"][i]["bytes"], check=True)
                 need.discard((s, n, mic))
             print(fi["path"][-40:], g, len(rows), "left", len(need), flush=True)

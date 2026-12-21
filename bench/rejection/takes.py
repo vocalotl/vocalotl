@@ -105,7 +105,7 @@ class Out:
 
 
 def vctk(work, o):
-    """VCTK_WORK/wav/<spk>_<nnn>_<mic>.wav (16 kHz)."""
+    """VCTK_WORK/wav/<spk>_<nnn>_<mic>.wav (16 kHz as fetched for the rejection study; any one rate per take)."""
     have = {}
     for f in os.listdir(os.path.join(work, "wav")):
         m = re.fullmatch(r"(p\d+)_(\d{3})_(mic[12])\.wav", f)
@@ -115,12 +115,13 @@ def vctk(work, o):
         if any(n not in files for n in RAINBOW):
             o.count(f"skipped vctk_{mic}: not all six Rainbow sentences")
             continue
-        parts = []
+        parts, rates = [], set()
         for n in RAINBOW:
             rate, x = read_wav(files[n])
-            assert rate == FS
+            rates.add(rate)
             parts.append(x)
-        o.take(f"vctk_{mic}_{spk}", f"vctk_{mic}", spk, np.concatenate(parts), FS, passage="rainbow",
+        assert len(rates) == 1, (spk, mic, rates)
+        o.take(f"vctk_{mic}_{spk}", f"vctk_{mic}", spk, np.concatenate(parts), rates.pop(), passage="rainbow",
                cross=CROSS if mic == "mic1" else None)
 
 
