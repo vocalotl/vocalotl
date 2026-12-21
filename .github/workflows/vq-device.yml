@@ -4,9 +4,16 @@
 # Both measured with the app's pipeline with every weight frame. Outputs: cue lines (derived measures only; no audio leaves the runners).
 name: vq-device
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "sim, daps or both"
+        type: choice
+        options: [both, sim, daps]
+        default: both
 jobs:
   sim:
+    if: inputs.part != 'daps'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -45,6 +52,7 @@ jobs:
           name: vq-device-sim
           path: out/
   daps:
+    if: inputs.part != 'sim'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -74,9 +82,13 @@ jobs:
         timeout-minutes: 120
         run: |
           mkdir -p daps
+          sudo mkdir -p /mnt/dl && sudo chown "$USER" /mnt/dl
+          command -v aria2c || (sudo apt-get update -qq || true; sudo apt-get install -y -qq aria2)
           curl -sSL --fail --retry 5 https://zenodo.org/api/records/4783456/files/daps-segmented.tar.gz/content | tar -xz -C daps
-          curl -sSL --fail --retry 5 https://zenodo.org/api/records/4660670/files/daps.tar.gz/content \
-            | tar -xz -C daps --wildcards --no-anchored '*_script1_*.wav'
+          aria2c -q -x 16 -s 16 -k 64M --max-tries=10 --retry-wait=10 -d /mnt/dl -o daps.tar.gz \
+            https://zenodo.org/api/records/4660670/files/daps.tar.gz/content
+          tar -xzf /mnt/dl/daps.tar.gz -C daps --wildcards --no-anchored '*_script1_*.wav'
+          rm /mnt/dl/daps.tar.gz
           find daps -name '*_script1_*.wav' | wc -l
       - name: Sentences
         run: |
