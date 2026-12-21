@@ -86,18 +86,34 @@ fn parse_u16_graph(a: &[u16]) -> Option<decode::Words> {
     Some(words)
 }
 
-/// Live passage tracking (`live::Tracker`, docs/research/live-passage-tracking-results.md). Graph as in `set_graph`; `starts`:
-/// the first word of every sentence (u16). loud: band means over loud frames; jump: sentence jump cost (>= 1e8 off); hyst: frames
-/// that must agree before the shown sentence changes. Returns the number of HMM states, or -1. Replaces any running tracker.
+/// Live passage tracking (`live::Tracker`, docs/research/live-passage-tracking-results.md, live-tracking-round2-results.md). Graph as
+/// in `set_graph`; `starts`: the first word of every sentence (u16). loud: band means over loud frames; jump: sentence jump cost
+/// (>= 1e8 off); hyst: frames that must agree before the shown sentence changes (round 1). lag >= 0 selects the round-2 decision
+/// (`live::LagRule`: lag frames, margin, fwd_hyst, next_only != 0) in place of the hysteresis; lag < 0: hysteresis.
+/// Returns the number of HMM states, or -1. Replaces any running tracker.
 #[no_mangle]
-pub unsafe extern "C" fn live_start(p: *const u16, len: usize, starts: *const u16, n_starts: usize, loud: i32, jump: f32, hyst: usize) -> i32 {
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn live_start(
+    p: *const u16,
+    len: usize,
+    starts: *const u16,
+    n_starts: usize,
+    loud: i32,
+    jump: f32,
+    hyst: usize,
+    lag: i32,
+    margin: f32,
+    fwd_hyst: usize,
+    next_only: i32,
+) -> i32 {
     let Some(m) = MODEL.as_ref() else { return -1 };
     let Some(words) = parse_u16_graph(std::slice::from_raw_parts(p, len)) else { return -1 };
     let st: Vec<usize> = std::slice::from_raw_parts(starts, n_starts).iter().map(|&x| x as usize).collect();
     if words.is_empty() || st.first() != Some(&0) || st.windows(2).any(|w| w[0] >= w[1]) || st.iter().any(|&x| x >= words.len()) {
         return -1;
     }
-    let cfg = live::LiveConfig { loud: loud != 0, jump, hyst, ..Default::default() };
+    let rule = (lag >= 0).then(|| live::LagRule { lag: lag as usize, margin, fwd_hyst, next_only: next_only != 0 });
+    let cfg = live::LiveConfig { loud: loud != 0, jump, hyst, rule, ..Default::default() };
     let t = live::Tracker::new(m, &words, &st, cfg);
     let n = t.n_states() as i32;
     LIVE = Some(t);
