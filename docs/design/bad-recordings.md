@@ -101,3 +101,7 @@ The registered change is applied: **voice over noise under 11 dB is Not saved** 
 
 Also found, not changed (owner or lead decision): at a 16 kHz file rate the band-limit check flags many studio and home readings as "No high sounds" (resonance Not compared through the band edge in 45-60% and weight in 51-64% of the saved VCTK and LibriSpeech takes, against 5% of the Common Voice takes at their own rate), see the results.
 
+
+## Owner decision on the band edge (2026-12-21)
+
+A band edge from 5 kHz up shows **nothing** to the user: no problem flag, no "No high sounds" chip or tile, no note, no count on Home. This supersedes the "note" in the Band limit row (edge 5-8 kHz) and the "band edge 5-8 kHz" entry in the note row of the revision table: both are now silent. Only an edge **under 5 kHz** stays a problem (the Bluetooth/microphone copy, and resonance and weight **Not compared · No high sounds**). The threshold is `BAND_PASS_HZ` = 5000 in `app/src/lib/quality.ts`; `shownStatus` applies it for flags, the sound-check chip, the session tiles and so the Home count. The finding itself is still measured and stored. e2e: `flow.spec.ts` (16 kHz fixture, edge 7.5 kHz: nothing shown), `band.spec.ts` (microphone cut at 4 kHz: problem shown).
