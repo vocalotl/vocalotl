@@ -4,10 +4,10 @@ Registration: `docs/research/prereg-map-dimensions.md` (committed 1214444 before
 
 ## Answer
 
-- **Pitch × resonance (c) is the only registered space that passes**: stable across Common Voice sessions and devices in both sexes (multivariate reliability R 0.82 F, 0.77 M) and placed alike in Common Voice, LibriSpeech and VCTK.
+- **Pitch × resonance (c) is the only registered space that passes**: stable across Common Voice sessions in both sexes (multivariate reliability R 0.82 F, 0.77 M; devices not tested: 9 F and 36 M device-change pairs, under the 60 required) and meets the corpus-shift rule against LibriSpeech and VCTK (residual shifts remain, e.g. ln s against VCTK in F 0.37 [0.04, 0.73]).
 - **The full model space fails stability** (R 0.52 F, 0.53 M; shrunk 0.61 / 0.57; without F0 variability and dispersion 0.65 / 0.61). A 12-clip session moves a person about as far in 7-D as the typical gap between two people of the same sex (displacement ratio 0.62-0.65).
-- **Model-space neighbours do sound more alike**: speaker-embedding similarity of the 10 nearest voices is higher in the model space than in pitch × resonance, LibriSpeech +0.025 [0.022, 0.027], Common Voice +0.020 [0.018, 0.022] (VCTK, 84 speakers: no difference, -0.000 [-0.008, 0.007]). The neighbours are also closer on held-out creak share, H1\*-H2\*, CPPS and syllable rate in LibriSpeech and Common Voice. So the owner's observation ("nearby voices don't actually sound the same") is right, and the model's other cues help. But one session places a person too unreliably in that space to draw distances from it.
-- **One model coordinate passes on its own:** x, the model's gender direction (the pooled-covariance discriminant over all 7 cues): ICC 0.87 F, 0.81 M, no corpus shift against either reference corpus.
+- **Model-space neighbours do sound more alike**: speaker-embedding similarity of the 10 nearest voices is higher in the model space than in pitch × resonance, LibriSpeech +0.025 [0.022, 0.027], Common Voice +0.020 [0.018, 0.022] (VCTK, 84 speakers: no difference, -0.000 [-0.008, 0.007]). The neighbours are also closer on held-out H1\*-H2\*, CPPS and syllable rate in LibriSpeech and Common Voice, and on creak share in LibriSpeech (in Common Voice the creak interval includes 0: -0.013 [-0.026, 0.001]). Part of this may be channel, not voice: the /s/ peak and F2 are channel-sensitive, and ECAPA embeddings, H1\*-H2\* and CPPS all carry channel, so recording-condition similarity can raise the score of the model space (see the erratum). So the owner's observation ("nearby voices don't actually sound the same") is right, and the model's other cues help. But one session places a person too unreliably in that space to draw distances from it.
+- **One model coordinate passes on its own:** x, the model's gender direction (the pooled-covariance discriminant over all 7 cues): ICC 0.87 F, 0.81 M; meets the corpus-shift rule against both reference corpora (but x against LibriSpeech in F, offsets removed, is -0.17 [-0.30, -0.02], a small shift).
 - **No 2-D drawing keeps the 7-D neighbours**: 4% of a voice's 10 nearest in 7-D are among its 10 nearest in any of the 2-D drawings.
 - **No secondary measure qualifies** (syllable rate, creak share, /s/ centre of gravity, vowel hull area). Pause pattern could not be tested on Common Voice (single prompts).
 
@@ -26,7 +26,7 @@ Confirm counts: Common Voice 98 F, 317 M speakers in the phase (96 F and 310 M w
 
 ## Explore (20%; not the scored result)
 
-24 F, 79 M speakers. (a) R 0.50 F / 0.53 M, (a2) 0.60 / 0.61, (a3) 0.66 / 0.59, (b) 0.79 / 0.63, (c) 0.80 / 0.77. x ICC 0.93 / 0.80. LibriSpeech embedding (a) - (c) +0.014 [0.009, 0.019], (b) - (c) -0.009. y choice: y1 (overlap 0.092 against 0.100, within the tie margin). Full tables in the explore artifacts.
+24 F, 79 M speakers. (a) R 0.55 F / 0.53 M, (a2) 0.62 / 0.60 (corrected 2026-12-21, see the erratum), (a3) 0.66 / 0.59, (b) 0.79 / 0.63, (c) 0.80 / 0.77. x ICC 0.93 / 0.80. LibriSpeech embedding (a) - (c) +0.014 [0.009, 0.019], (b) - (c) -0.009. y choice: y1 (overlap 0.092 against 0.100, within the tie margin). Full tables in the explore artifacts.
 
 ## Confirm (80%; scored once)
 
@@ -234,7 +234,7 @@ The registration's priors: per-cue ICC ranges met except F0 upper range in M (0.
 
 ## Decision (registered rule)
 
-- The map stays **pitch × resonance**, with LibriSpeech and VCTK reference voices (both pass the corpus rule for F0 median and ln s). It is now tested, not assumed: stable across sessions in both sexes and free of corpus shift.
+- The map stays **pitch × resonance**, with LibriSpeech and VCTK reference voices (both pass the corpus rule for F0 median and ln s). It is now tested, not assumed: stable across sessions in both sexes (devices not tested) and within the corpus-shift rule (not free of shift: ln s against VCTK in F 0.37 [0.04, 0.73]).
 - The model space is **not shown as distance**: it fails T1 (and the corpus rule through the /s/ peak). Its better neighbour similarity is real, but under the rule a space that fails T1 is not used.
 - No secondary measure becomes a map coordinate or a similarity factor.
 
@@ -246,7 +246,7 @@ What the result does and does not say:
 
 ## Recommendation for the designer (no UI built)
 
-- **Axes:** keep pitch (F0 median) horizontally and resonance vertically, scaled in within-gender SDs so a step means the same on both axes. Optionally a third, separate 1-D strip for the model's overall direction x (stable, no corpus shift); it shows position only, no percentage or gender words, and it is not a distance between voices.
+- **Axes:** keep pitch (F0 median) horizontally and resonance vertically, scaled in within-gender SDs so a step means the same on both axes. Optionally a third, separate 1-D strip for the model's overall direction x (stable, within the corpus-shift rule); it shows position only, no percentage or gender words, and it is not a distance between voices.
 - **What distance means:** distance on the map is pitch-and-resonance distance only. Voices near you share pitch and resonance, not necessarily the rest of the voice. Say this once, in "How this is measured", not on the card.
 - **Uncertainty:** draw the user as a soft region, not a dot. One session's position wobbles by about 0.45-0.55 within-gender SD on each axis (95% about ±1 SD), so references inside that region are "about as close". Several sessions can be shown as their mean with a tighter region.
 - **Voices similar to yours:** today, nearest on the map, shown as a short list that highlights the voices on the map, without claiming they sound the same. Do not let the plot suggest closeness on cues it does not draw: no 2-D layout keeps the full model's neighbours.
@@ -255,3 +255,13 @@ What the result does and does not say:
 ## Threats
 
 The model was fitted on all dev folds (including these speakers' pooled lines and the reference speakers), so neither T1 nor T4 is fully independent of the fit. Sessions are not days; devices are unknown (native sample rate only). (a3) was defined after explore and is labelled so. The neighbour-stability predictions ignored the pool size. Embeddings encode channel and accent; T4 is within-corpus for that reason.
+
+## Erratum (2026-12-21, after an independent review; no result was re-scored)
+
+- **Explore numbers from a discarded run.** Amendment 1 of the registration and the explore paragraph above quoted (a) R 0.50 F / 0.53 M and (a2) 0.60 / 0.61, which came from run 50903470017, the run discarded for reading the `_frames` files. The valid explore runs (50902500549, 50904491071) give (a) 0.55 / 0.53 and (a2) 0.62 / 0.60. The explore paragraph is corrected; the registration is left as committed. The frozen quantities (Σ_e, y, y1 direction) were taken from the valid run 50904491071 and are unaffected; confirm is unaffected.
+- **Devices.** "Stable across sessions and devices" overclaimed: the device-change check had 9 F and 34-36 M pairs, under the 60 required, so it is "not tested" for every coordinate and space.
+- **Corpus shift.** "No corpus shift" / "free of corpus shift" overclaimed (also in `docs/plan.md`): the coordinates meet the registered rule (|shift| ≤ 0.5, interval within ±1.0), but some shifts are not zero, e.g. ln s against VCTK in F 0.37 [0.04, 0.73] and x against LibriSpeech in F (offsets removed) -0.17 [-0.30, -0.02].
+- **Creak share in Common Voice.** The (a) - (c) difference is -0.013 [-0.026, 0.001]; its interval includes 0, so the neighbours are not shown to be closer on creak share in Common Voice.
+- **Similarity and channel.** The ECAPA and held-out results are within-corpus but not within recording condition. The /s/ peak and F2 are channel-sensitive, and ECAPA embeddings, H1\*-H2\* and CPPS carry channel; part of the model space's advantage over pitch × resonance may be shared recording conditions rather than voice. Round 2 (`docs/research/prereg-map-dimensions-2.md`) adds a channel control.
+- **Amendment 1 item 3 changed the T2 wording.** The registration applied the corpus rule to "every coordinate of the space" (the whitened coordinates); Amendment 1 applied it to the cues the space uses (offsets removed). This was a change of the rule, made before confirm, not a clarification.
+- **All missed prior predictions** (the registration's priors, before Amendment 1, against confirm): F0 upper range ICC in M 0.63 (prior 0.65-0.85); x ICC in F 0.87 (prior 0.60-0.85); /s/ centre of gravity ICC in M 0.76 (prior 0.40-0.75); creak share ICC 0.09 / 0.13 (prior 0.30-0.60); (a2) R in M 0.57 (prior 0.60-0.80) and "(a2) may pass" did not; (a) displacement ratio in M 0.62 (prior 0.65-0.80); neighbour stability of (c) 0.14 / 0.09 (prior 0.20-0.40); F0 variability of sessions against long speaker lines differs by more than 0.5 SD (raw -0.54 F against LibriSpeech, 0.65 / 0.87 against VCTK; prior "up to 0.5"); T5 neighbour overlap of (b) 0.04 (prior 0.10-0.30) and of (c) 0.04 (prior 0.05-0.20); T5 Spearman of (b) 0.81 (prior 0.55-0.80). The misses against Amendment 1's final predictions are in the table above.
