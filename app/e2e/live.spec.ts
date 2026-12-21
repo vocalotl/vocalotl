@@ -509,6 +509,57 @@ test('the pitch axis does not rescale while listening when readings scroll out o
   await page.getByTestId('live-stop').click();
 });
 
+// What the shipped classifier does with a 70 ms octave error (review of round 1): the first HOLD_OCT (3) frames are flagged as an octave
+// jump, then the error is taken as a real leap and drawn. Round 2 (docs/research/prereg-live-pitch-smoothing-2.md) tests HOLD_OCT 8.
+test('a 70 ms octave error inside a steady voice: the first 3 frames are flagged, the rest drawn as a leap (shipped HOLD_OCT)', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await voice.set(190);
+  await page.waitForTimeout(800);
+  await voice.blip(95, 70, 190);
+  await page.waitForTimeout(800);
+  const fr = (await voice.live()).frames;
+  const low = fr.filter((x) => x.f > 80 && x.f < 120).map((x) => x.st);
+  expect(low.slice(0, 3)).toEqual(['oct', 'oct', 'oct']);
+  expect(low.slice(3).length).toBeGreaterThan(0);
+  expect(low.slice(3).every((x) => x === 'ok')).toBe(true);
+  // back at 190 Hz the voice is again 3 flagged frames, then counted
+  const lastLow = Math.max(...fr.filter((x) => x.f > 80 && x.f < 120).map((x) => x.i));
+  const after = fr.filter((x) => x.i > lastLow && x.st !== 'gap').map((x) => x.st);
+  expect(after.slice(0, 3)).toEqual(['oct', 'oct', 'oct']);
+  expect(after.slice(3, 20).every((x) => x === 'ok')).toBe(true);
+  await page.getByTestId('live-stop').click();
+});
+
+// The trace's 100 ms slices were counted from the window's left edge, which moves with every update, so the whole line moved up and
+// down a little 25 times a second even after the voice stopped (round 2 of docs/research/prereg-live-pitch-smoothing-2.md).
+test('the drawn line keeps its shape while it scrolls: after the voice stops, only its position in time changes', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(9000); // the window scrolls once 10 s have been heard
+  await voice.wobble(40);
+  await voice.set(190);
+  await page.waitForTimeout(2000);
+  await voice.set(0);
+  await page.waitForTimeout(600);
+  const ys = async () => {
+    const d = await page.getByTestId('live-trace').locator('path[data-run=ok]').last().getAttribute('d');
+    return [...(d ?? '').matchAll(/-?\d+\.\d/g)].map((m) => Number(m[0])).filter((_, k) => k % 2 === 1);
+  };
+  const a = await ys();
+  expect(a.length).toBeGreaterThan(10);
+  // the line's points keep their pitch at every update (the voice started 9 s in, so nothing has scrolled out at the left yet)
+  for (let k = 0; k < 6; k++) {
+    await page.waitForTimeout(130);
+    expect((await ys()).slice(0, 20)).toEqual(a.slice(0, 20));
+  }
+  await page.getByTestId('live-stop').click();
+});
+
 test('a glide: the trace follows it through the middle and arrives', async ({ page }) => {
   const voice = await installFakeVoice(page);
   await page.goto('./#/live');

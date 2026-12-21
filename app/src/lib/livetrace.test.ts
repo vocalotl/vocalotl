@@ -26,6 +26,16 @@ describe('trace points', () => {
     expect(last.u).toBe(true);
     expect(runs(p).map((r) => r.u)).toEqual([false, true]);
   });
+  // Slices were counted from the window's left edge, which moves 40 ms with every update, so every point of the line moved too.
+  it('do not change as the window scrolls: a point keeps its pitch and moves only in time', () => {
+    const fs = frames(Array.from({ length: 300 }, (_, i) => 150 * 2 ** ((3 * Math.sin(i / 7)) / 12)));
+    const a = tracePoints(fs, 100, 10);
+    const b = tracePoints(fs, 104, 10);
+    const byT = new Map(a.map((p) => [Math.round((p.t - 0.04) * 1000), p.f]));
+    const same = b.filter((p) => byT.get(Math.round(p.t * 1000)) === p.f);
+    expect(b.length).toBeGreaterThan(15);
+    expect(same.length).toBe(b.length);
+  });
   it('keep to the window', () => {
     const p = tracePoints(frames(rep(180, 50)), 20, 10);
     expect(p).toHaveLength(3);

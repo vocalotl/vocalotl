@@ -61,6 +61,23 @@ describe('Classifier', () => {
     expect(after.every((f) => f.st === 'ok')).toBe(true);
     expect(Math.abs(st(after[after.length - 1].f, 95))).toBeLessThan(0.3);
   });
+  // Review of round 1: the octave reference went with the smoother after a 50 ms gap, so an octave error on the first frame of a
+  // phrase was drawn as counted and the true voice after it flagged as the octave error.
+  it('with octRefS: an octave error at the start of a phrase after a short pause is flagged, and the true voice is counted', () => {
+    const fs = [...steady(190, 5), ...steady(0, 6), 380, ...steady(190, 6)];
+    const before = run(fs).states.slice(11);
+    expect(before.slice(0, 4)).toEqual(['ok', 'oct', 'oct', 'oct']); // the shipped default (documents the weakness)
+    const after = run(fs, { octRefS: 0.4 }).states.slice(11);
+    expect(after).toEqual(['oct', ...Array(6).fill('ok')]);
+    // after a long pause (over 400 ms) the reference is gone: a new phrase an octave away is counted at once
+    expect(run([...steady(190, 5), ...steady(0, 50), ...steady(380, 5)], { octRefS: 0.4 }).states.slice(55)).toEqual(Array(5).fill('ok'));
+  });
+  it('holdOct sets how many octave-like frames in a row make a real leap', () => {
+    const fs = [...steady(150, 20), ...steady(300, 12)];
+    const k = (h?: number) => run(fs, h === undefined ? {} : { holdOct: h }).states.slice(20).indexOf('ok');
+    expect(k()).toBe(HOLD_OCT);
+    expect(k(8)).toBe(8);
+  });
   it('flags creak and the tracker floor', () => {
     const { states } = run([...steady(190, 10), FLOOR_HZ - 1, 190]);
     expect(states[10]).toBe('unsure');
@@ -87,6 +104,44 @@ describe('Classifier with the candidate gate and smoother (not shipped)', () => 
     expect(c.floorDb).toBe(-50);
     for (let k = 0; k < 600; k++) c.push(190, 0.9, -25); // a voice, held 6 s: the floor stays where the quiet was
     expect(c.frames.slice(300).filter((f) => f.st === 'ok').length).toBe(600);
+  });
+  // Round 2 (docs/research/prereg-live-pitch-smoothing-2.md): the floor expired its old entries on every frame, so in a voice held
+  // longer than the window it rose to the last unvoiced frame before the voice (a breath onset, nearly as loud) and the gate closed.
+  it('keeps the noise floor through a held note longer than its window, even after a loud breath onset', () => {
+    const c = new Classifier(CANDIDATE);
+    for (let k = 0; k < 100; k++) c.push(0, 0, -50); // a quiet room
+    c.push(0, 0, -30); // the breath just before the voice
+    c.push(0, 0, -29);
+    for (let k = 0; k < 500; k++) c.push(190, 0.9, -25); // a note held 5 s, 5 dB over the breath
+    expect(c.floorDb).toBe(-50);
+    expect(c.frames.slice(102).filter((f) => f.st === 'ok').length).toBe(500);
+  });
+  it('with floorS and floorRun: a sudden steady noise raises the floor within about a second; a 1-frame dropout inside a voice does not', () => {
+    const s = { ...CANDIDATE, floorS: 1, floorRun: 5 };
+    const c = new Classifier(s);
+    for (let k = 0; k < 300; k++) c.push(0, 0, -60); // a quiet room
+    // a noise starts: mostly unvoiced, every 10th frame called voiced at a random pitch
+    for (let k = 0; k < 150; k++) c.push(k % 10 === 0 ? 120 + (k % 9) * 15 : 0, 0.2, -35);
+    expect(c.floorDb).toBe(-35);
+    expect(c.frames.slice(300 + 110).filter((f) => f.st !== 'gap')).toEqual([]);
+    const slow = new Classifier(CANDIDATE); // the 3 s floor still shows that noise after 1 s
+    for (let k = 0; k < 300; k++) slow.push(0, 0, -60);
+    for (let k = 0; k < 150; k++) slow.push(k % 10 === 0 ? 120 + (k % 9) * 15 : 0, 0.2, -35);
+    expect(slow.floorDb).toBe(-60);
+    const v = new Classifier(s);
+    for (let k = 0; k < 100; k++) v.push(0, 0, -50);
+    for (let k = 0; k < 400; k++) v.push(k % 50 === 25 ? 0 : 190, 0.9, -25); // a held voice with a dropout every 0.5 s
+    expect(v.floorDb).toBe(-50);
+    expect(v.frames.slice(100).filter((f) => f.st === 'ok').length).toBeGreaterThan(380);
+  });
+  it('seeded: a run that starts with a stray reading is shown from the median of its start, not dragged from the stray value', () => {
+    const fs = [...steady(0, 20), 300, 290, ...steady(200, 30)]; // the first two readings 7 st high, then the voice
+    const plain = new Classifier({ ...CANDIDATE, seed: false });
+    const seeded = new Classifier({ ...CANDIDATE, seed: true });
+    fs.forEach((f) => (plain.push(f), seeded.push(f)));
+    const off = (c: Classifier) => Math.max(...c.frames.slice(20).filter((f) => f.st === 'ok').map((f) => Math.abs(st(f.f, 200))));
+    expect(off(plain)).toBeGreaterThan(2);
+    expect(off(seeded)).toBeLessThan(0.5);
   });
   it('smooths a wobbling steady voice and still follows a step within about 60 ms', () => {
     let seed = 3;
