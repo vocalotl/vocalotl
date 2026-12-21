@@ -3,82 +3,123 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadDsp, type Dsp } from './dsp';
-import {
-  Classifier,
-  FLOOR_HZ,
-  HOP_S,
-  HOLD_JUMP,
-  HOLD_OCT,
-  PitchStream,
-  reading,
-  type Frame,
-} from './livepitch';
+import { CANDIDATE, Classifier, FLOOR_HZ, HOP_S, HOLD_OCT, PitchStream, reading, st, type Frame } from './livepitch';
 
-const run = (fs: number[]) => {
-  const c = new Classifier();
+const run = (fs: number[], settings = {}) => {
+  const c = new Classifier(settings);
   const rev = fs.map((f) => c.push(f));
   return { c, rev, states: c.frames.map((x) => x.st) };
 };
 const steady = (f: number, n: number) => Array<number>(n).fill(f);
+const cents = (a: number, b: number) => 1200 * Math.log2(a / b);
+const sd = (v: number[]) => {
+  const m = v.reduce((a, b) => a + b, 0) / v.length;
+  return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1));
+};
 
 describe('Classifier', () => {
   it('counts a steady voice and marks silence as a gap', () => {
-    const { states } = run([...steady(190, 10), ...steady(0, 5), ...steady(191, 5)]);
+    const { states } = run([...steady(190, 10), ...steady(0, 10), ...steady(191, 10)]);
     expect(states.slice(0, 10)).toEqual(Array(10).fill('ok'));
-    expect(states.slice(10, 15)).toEqual(Array(5).fill('gap'));
-    expect(states.slice(15)).toEqual(Array(5).fill('ok'));
+    expect(states.slice(10, 20)).toEqual(Array(10).fill('gap'));
+    expect(states.slice(20)).toEqual(Array(10).fill('ok'));
   });
-  it('flags a single octave error and does not count it', () => {
-    const { states } = run([...steady(190, 10), 95, ...steady(190, 5)]);
-    expect(states[10]).toBe('oct');
-    expect(states[11]).toBe('ok');
-    const { states: up } = run([...steady(190, 10), 380, 190]);
-    expect(up[10]).toBe('oct');
+  // The owner's "glitches out and realigns during speech" (2026-12-21): the classifier before this fix flagged any reading over
+  // 4 semitones from the recent level (kept across pauses up to 400 ms), drew it as unsure dots, and 50 ms later turned those frames
+  // into counted ones, redrawing the trace backwards. Speech does this at almost every new phrase.
+  it('shows a new syllable that starts 5 semitones away after a short pause at once, and never changes a frame it has shown', () => {
+    const fs = [...steady(190, 20), ...steady(0, 10), ...steady(254, 20), ...steady(0, 6), ...steady(150, 20), 200, 205, 210, 215, 220];
+    const c = new Classifier();
+    const seen = new Map<number, string>();
+    let changed = 0;
+    for (const f of fs) {
+      c.push(f);
+      for (const fr of c.frames) {
+        const key = `${fr.st}:${fr.f.toFixed(3)}`;
+        const was = seen.get(fr.i);
+        if (was !== undefined && !was.startsWith('gap') && was !== key) changed++;
+        seen.set(fr.i, key);
+      }
+    }
+    expect(changed).toBe(0);
+    expect(c.frames.filter((f) => f.st === 'unsure' || f.st === 'oct')).toEqual([]);
+    expect(c.frames.slice(30, 50).every((f) => f.st === 'ok')).toBe(true);
+    expect(Math.abs(st(c.frames[49].f, 254))).toBeLessThan(0.3);
   });
-  it('flags a sudden jump that does not hold', () => {
-    const { states } = run([...steady(190, 10), 240, 243, ...steady(190, 5)]);
-    expect(states.slice(10, 12)).toEqual(['unsure', 'unsure']);
-    expect(states[12]).toBe('ok');
+  it('flags a single octave error, does not count it, and keeps the line where it was', () => {
+    const { c, states } = run([...steady(190, 20), 95, ...steady(190, 5)]);
+    expect(states[20]).toBe('oct');
+    expect(states.slice(21)).toEqual(Array(5).fill('ok'));
+    for (const f of c.frames.slice(21)) expect(Math.abs(st(f.f, 190))).toBeLessThan(0.1);
+    const { states: up } = run([...steady(190, 20), 380, 190]);
+    expect(up[20]).toBe('oct');
   });
-  it('accepts a real move once it holds, counting the held frames', () => {
-    const { c, rev } = run([...steady(190, 10), ...steady(240, HOLD_JUMP + 2)]);
-    expect(c.frames.slice(10).every((f) => f.st === 'ok')).toBe(true);
-    expect(rev[10 + HOLD_JUMP - 1]).toBe(10);
-  });
-  it('holds an octave leap to a longer test than an ordinary jump', () => {
-    const { c } = run([...steady(190, 10), ...steady(95, HOLD_OCT - 1)]);
-    expect(c.frames.slice(10).every((f) => f.st === 'oct')).toBe(true);
-    const { c: d } = run([...steady(190, 10), ...steady(95, HOLD_OCT)]);
-    expect(d.frames.slice(10).every((f) => f.st === 'ok')).toBe(true);
+  it('follows a real octave leap once it holds for HOLD_OCT frames', () => {
+    const { c } = run([...steady(190, 20), ...steady(95, HOLD_OCT + 10)]);
+    expect(c.frames.slice(20, 20 + HOLD_OCT).every((f) => f.st === 'oct')).toBe(true);
+    const after = c.frames.slice(20 + HOLD_OCT);
+    expect(after.every((f) => f.st === 'ok')).toBe(true);
+    expect(Math.abs(st(after[after.length - 1].f, 95))).toBeLessThan(0.3);
   });
   it('flags creak and the tracker floor', () => {
-    const { states } = run([...steady(190, 5), FLOOR_HZ - 1, 190]);
-    expect(states[5]).toBe('unsure');
-  });
-  it('takes any pitch as the start of a new phrase after a pause', () => {
-    const { states } = run([...steady(190, 10), ...steady(0, 50), ...steady(120, 3)]);
-    expect(states.slice(-3)).toEqual(['ok', 'ok', 'ok']);
+    const { states } = run([...steady(190, 10), FLOOR_HZ - 1, 190]);
+    expect(states[10]).toBe('unsure');
   });
   it('a first frame has no level to compare with', () => {
-    expect(run([300]).states).toEqual(['ok']);
+    expect(run(steady(300, 8)).states).toEqual(Array(8).fill('ok'));
+  });
+});
+
+// The registered candidate gate and smoother (CANDIDATE): built and tested, not shipped (it failed two registered confirm checks,
+// docs/research/live-pitch-smoothing-results.md). These tests keep it working for the next round.
+describe('Classifier with the candidate gate and smoother (not shipped)', () => {
+  it('shows a voiced run only once it lasts 80 ms, then fills it in from its start; shorter blips stay gaps', () => {
+    const blip = run([...steady(0, 20), ...steady(190, 5), ...steady(0, 20)], CANDIDATE);
+    expect(blip.states.every((x) => x === 'gap')).toBe(true);
+    const r = run([...steady(0, 20), ...steady(190, 12)], CANDIDATE);
+    expect(r.rev[27]).toBe(20);
+    expect(r.states.slice(20)).toEqual(Array(12).fill('ok'));
+  });
+  it('gates frames less than 10 dB above the noise floor (the quietest unvoiced frame of the last 3 s), even if pYIN calls them voiced', () => {
+    const c = new Classifier(CANDIDATE);
+    for (let k = 0; k < 300; k++) c.push(k % 7 === 0 ? 150 + (k % 5) * 20 : 0, 0.3, -50 + (k % 3)); // noise, with "voiced" frames
+    expect(c.frames.filter((f) => f.st !== 'gap')).toEqual([]);
+    expect(c.floorDb).toBe(-50);
+    for (let k = 0; k < 600; k++) c.push(190, 0.9, -25); // a voice, held 6 s: the floor stays where the quiet was
+    expect(c.frames.slice(300).filter((f) => f.st === 'ok').length).toBe(600);
+  });
+  it('smooths a wobbling steady voice and still follows a step within about 60 ms', () => {
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32) * 2 - 1;
+    const raw = Array.from({ length: 300 }, () => 190 * 2 ** ((25 * (rnd() + rnd() + rnd())) / 1200));
+    const c = new Classifier(CANDIDATE);
+    raw.forEach((f) => c.push(f));
+    const shown = c.frames.slice(20).map((f) => f.f);
+    const rawSd = sd(raw.slice(20).map((f) => cents(f, 190)));
+    expect(sd(shown.map((f) => cents(f, 190)))).toBeLessThan(0.6 * rawSd);
+    const s = new Classifier(CANDIDATE);
+    [...steady(190, 50), ...steady(254, 30)].forEach((f) => s.push(f));
+    const k = s.frames.slice(50).findIndex((f) => st(f.f, 190) >= 0.9 * st(254, 190));
+    expect(k).toBeGreaterThanOrEqual(0);
+    expect(k * 10).toBeLessThanOrEqual(60);
   });
 });
 
 describe('reading', () => {
   const fr = (fs: number[]): Frame[] => run(fs).c.frames;
-  it('smooths the newest counted frames and reports a voiced input', () => {
-    const r = reading(fr(steady(190, 8)));
+  it('shows the median of the newest counted frames and reports a voiced input', () => {
+    const r = reading(fr(steady(190, 10)));
     expect(r.hz).toBeCloseTo(190, 5);
     expect(r.voiced).toBe(true);
   });
   it('shows no number while the newest frame is flagged', () => {
-    const r = reading(fr([...steady(190, 8), 95]));
+    const r = reading(fr([...steady(190, 10), 95]));
     expect(r.hz).toBeNull();
     expect(r.unsure).toBe(true);
     expect(r.voiced).toBe(true);
   });
   it('reports silence after 300 ms of gaps and counts the quiet time', () => {
-    const r = reading(fr([...steady(190, 8), ...steady(0, 320 / 10)]));
+    const r = reading(fr([...steady(190, 10), ...steady(0, 320 / 10)]));
     expect(r.voiced).toBe(false);
     expect(r.quietS).toBeCloseTo(0.32, 5);
     expect(reading([]).quietS).toBe(Infinity);
@@ -86,13 +127,18 @@ describe('reading', () => {
 });
 
 // A harmonic voice with a given F0 track (Hz per 10 ms, 0 = silence) at `rate`.
-function voice(f0: number[], rate: number, noise = 0): Float32Array {
+function voice(f0: number[], rate: number, noise = 0, wobbleCents = 0): Float32Array {
   const n = Math.round(f0.length * HOP_S * rate);
   const x = new Float32Array(n);
   let ph = 0;
   let seed = 1;
+  let w = 0;
+  const a = Math.exp((-2 * Math.PI * 20) / rate); // wobble: noise low-passed at 20 Hz, scaled to about `wobbleCents` SD
+  const wScale = wobbleCents / Math.sqrt((1 - a) / (1 + a)) / Math.sqrt(1 / 3);
   for (let i = 0; i < n; i++) {
-    const f = f0[Math.min(f0.length - 1, Math.floor(i / rate / HOP_S))];
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    w = a * w + (1 - a) * ((seed / 2 ** 32) * 2 - 1);
+    const f = f0[Math.min(f0.length - 1, Math.floor(i / rate / HOP_S))] * 2 ** ((wScale * w) / 1200);
     ph += (2 * Math.PI * f) / rate;
     let v = 0;
     if (f > 0) for (let k = 1; k <= 8; k++) v += Math.sin(k * ph) / k;
@@ -101,13 +147,36 @@ function voice(f0: number[], rate: number, noise = 0): Float32Array {
   }
   return x;
 }
+// Background noise: white, pink (Kellet's filter) or brown, `seconds` long, at RMS `level`.
+function noise(kind: 'white' | 'pink' | 'brown', seconds: number, rate: number, level: number): Float32Array {
+  const n = Math.round(seconds * rate);
+  const x = new Float32Array(n);
+  let seed = 11;
+  let b0 = 0,
+    b1 = 0,
+    b2 = 0,
+    br = 0;
+  for (let i = 0; i < n; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const w = (seed / 2 ** 32) * 2 - 1;
+    if (kind === 'white') x[i] = w;
+    else if (kind === 'pink') {
+      b0 = 0.99765 * b0 + w * 0.099046;
+      b1 = 0.963 * b1 + w * 0.2965164;
+      b2 = 0.57 * b2 + w * 1.0526913;
+      x[i] = b0 + b1 + b2 + w * 0.1848;
+    } else x[i] = br = 0.995 * br + 0.05 * w;
+  }
+  const r = Math.sqrt(x.reduce((a, v) => a + v * v, 0) / n);
+  return x.map((v) => (v * level) / r);
+}
 let dsp: Dsp;
 beforeAll(async () => {
   const b = readFileSync(resolve(process.cwd(), 'public/data/dsp.wasm'));
   dsp = await loadDsp(b);
 });
-const feed = (x: Float32Array, rate: number, block = 128) => {
-  const s = new PitchStream((p, r) => dsp.f0Track(p, r), rate);
+const feed = (x: Float32Array, rate: number, block = 128, settings = {}) => {
+  const s = new PitchStream((p, r) => dsp.f0TrackVp(p, r), rate, settings);
   for (let i = 0; i < x.length; i += block) s.push(x.subarray(i, i + block));
   return s;
 };
@@ -138,9 +207,34 @@ describe('PitchStream on synthetic voices (real dsp WASM)', () => {
   it('marks silence and noise as gaps, not pitch', () => {
     const silent = feed(new Float32Array(48000), 48000);
     expect(silent.cls.frames.every((f) => f.st === 'gap')).toBe(true);
-    const noise = feed(voice(steady(0, 100), 48000, 0.2), 48000);
-    const counted = noise.cls.frames.filter((f) => f.st === 'ok').length;
-    expect(counted / noise.cls.frames.length).toBeLessThan(0.2);
+    // background noise of three colours, 10 s each: the shipped settings show what the tracker calls voiced (a little); the
+    // candidate gate shows nothing
+    for (const kind of ['white', 'pink', 'brown'] as const) {
+      const x = noise(kind, 10, 48000, 0.05);
+      const s = feed(x, 48000);
+      expect(s.cls.frames.filter((f) => f.st === 'ok').length / s.cls.frames.length, kind).toBeLessThan(0.2);
+      const g = feed(x, 48000, 128, CANDIDATE);
+      expect(g.cls.frames.filter((f) => f.st !== 'gap').length, kind).toBe(0);
+    }
+  });
+  it('candidate gate: shows a voice over steady background noise, and nothing of the noise before it', () => {
+    const rate = 48000;
+    const bg = noise('pink', 4, rate, 0.01);
+    const v = voice([...steady(0, 200), ...steady(190, 200)], rate);
+    const s = feed(bg.map((b, i) => b + v[i]), rate, 128, CANDIDATE);
+    expect(s.cls.frames.slice(0, 196).filter((f) => f.st !== "gap").length).toBe(0); // frame 197 on hears the voice (25 ms window)
+    expect(s.cls.frames.slice(215, 400).filter((f) => f.st === 'ok').length).toBeGreaterThan(175);
+  });
+  it('candidate smoother: the shown pitch of a wobbling voice varies less than the raw tracker', () => {
+    const rate = 48000;
+    const raw: number[] = [];
+    const s = new PitchStream((p, r) => dsp.f0TrackVp(p, r), rate, CANDIDATE, (f) => raw.push(f));
+    const x = voice(steady(190, 300), rate, 0, 20);
+    for (let i = 0; i < x.length; i += 128) s.push(x.subarray(i, i + 128));
+    const shown = s.cls.frames.slice(20, 280).filter((f) => f.st === 'ok').map((f) => cents(f.f, 190));
+    const rawC = raw.slice(20, 280).filter((f) => f > 0).map((f) => cents(f, 190));
+    expect(shown.length).toBeGreaterThan(250);
+    expect(sd(shown)).toBeLessThan(0.75 * sd(rawC));
   });
   it('finds the voice again after a pause', () => {
     const f0 = [...steady(180, 60), ...steady(0, 80), ...steady(180, 60)];
@@ -155,7 +249,7 @@ describe('live latency (Node, real dsp WASM)', () => {
   it('a reading is ready within about 100 ms of the sound, and one update costs a few ms', () => {
     const rate = 48000;
     const x = voice(Array.from({ length: 400 }, (_, i) => 150 + 40 * Math.sin(i / 60)), rate); // 4 s of a moving voice
-    const s = new PitchStream((p, r) => dsp.f0Track(p, r), rate);
+    const s = new PitchStream((p, r) => dsp.f0TrackVp(p, r), rate);
     const cost: number[] = [];
     const age: number[] = [];
     for (let i = 0; i < x.length; i += 128) {

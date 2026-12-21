@@ -126,13 +126,11 @@ for (const [name, size] of [
       // a short octave error is flagged on the trace and not counted
       await voice.blip(95, 70, 190);
       await expect(page.getByTestId('pitch-trace').getByText(/octave jump/i)).toBeVisible({ timeout: 5000 });
-      // an unsure newest reading shows a dash and the note (the pitch flips between octaves)
-      const flip = (async () => {
-        for (let i = 0; i < 40; i++) await voice.play([[95, 50], [190, 50]]);
-      })();
+      // an unsure newest reading shows a dash and the note (creak: a pitch at the tracker's floor). A voice flipping between
+      // octaves is no longer flagged: the tracker follows a real flip, and only its instant octave errors are flagged (above).
+      const flip = voice.play([[62, 6000], [190, 10]]);
       await expect(page.getByTestId('unsure-pill')).toBeVisible({ timeout: 8000 });
-      // The note exists only while the newest reading is unsure, and the flip keeps ending that, so a click from outside can lose
-      // the element between steps. Press the summary and read the opened text in one step, until the note is there to press.
+      // The note exists only while the newest reading is unsure, so a click from outside can lose the element between steps. Press the summary and read the opened text in one step, until the note is there to press.
       await expect
         .poll(
           () =>
@@ -202,6 +200,65 @@ test('live pitch: no request beyond the site, nothing stored, works offline once
     expect(r.body).toBeNull();
   }
   expect(await stored(page)).toBe(before);
+});
+
+// Owner, 2026-12-21: live pitch "glitches out and realigns during speech". Fixed: nothing shown is redrawn, the axis holds while
+// listening. The smoother and noise gate tried for "too jumpy" and "background noise" failed their registered checks and are not
+// shipped (docs/research/live-pitch-smoothing-results.md); their tests are unit tests of the candidate.
+const ok = (fr: { f: number; st: string }[]) => fr.filter((f) => f.st === 'ok');
+
+test('live pitch, speech-like syllables: each is drawn at once, no unsure dots, nothing already drawn is redrawn', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/practice/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(500);
+  // pitch resets of 5-7 semitones after 120 ms pauses, as at the start of words and phrases
+  await voice.syllables([190, 254, 150, 220, 170, 240, 160, 230], 250, 120);
+  const l = await voice.live();
+  expect(ok(l.frames).length).toBeGreaterThan(120);
+  expect(l.changed).toBe(0);
+  await expect(page.getByTestId('pitch-trace').locator('svg[role="img"] circle[r="4.5"]')).toHaveCount(0);
+  await page.getByTestId('live-stop').click();
+});
+
+test('live pitch: the pitch axis does not rescale while listening when readings scroll out of view', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/practice/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  const ticks = () =>
+    page.getByTestId('pitch-trace').locator('svg[role="img"] > text').allTextContents().then((t) => t.filter((x) => /^\d+$/.test(x)).join(','));
+  await voice.set(330);
+  await page.waitForTimeout(1000);
+  await voice.set(190);
+  await page.waitForTimeout(1500);
+  const before = await ticks();
+  expect(before).toMatch(/3\d0/); // the 330 Hz stretch is in view and on the axis
+  await page.waitForTimeout(10_000); // it has scrolled out of the 10-second window
+  expect(await ticks()).toBe(before);
+  await page.getByTestId('live-stop').click();
+});
+
+test('live pitch, a glide: the trace follows it through the middle and arrives', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/practice/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(500);
+  await voice.set(150);
+  await page.waitForTimeout(800);
+  await voice.glide(300, 1000);
+  await page.waitForTimeout(1300);
+  const f = ok((await voice.live()).frames).map((x) => x.f);
+  // about 100 frames of glide: most are drawn on the way (no hold and jump), in order, and it ends at 300 Hz
+  const mid = f.filter((x) => x > 160 && x < 285);
+  expect(mid.length).toBeGreaterThan(60);
+  let back = 0;
+  for (let k = 1; k < mid.length; k++) if (mid[k] < mid[k - 1] * 0.99) back++;
+  expect(back).toBeLessThanOrEqual(2);
+  expect(Math.abs(1200 * Math.log2(f[f.length - 1] / 300))).toBeLessThan(50);
+  await page.getByTestId('live-stop').click();
 });
 
 test('live pitch works with the browser fake microphone (a recorded voice)', async ({ page }) => {
