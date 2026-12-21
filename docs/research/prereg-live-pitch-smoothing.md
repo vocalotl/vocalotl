@@ -45,3 +45,11 @@ Reference: offline pYIN (`vl_f0_track`) of the clean audio (speech: the clean sp
 - Out of scope: other voices (background talkers, TV, music). They are voiced and pitched; a level and voicing gate cannot tell them from the user. Said once, in the results.
 - Steady phonation and glides are synthetic; read speech has no known true pitch, so it is scored against offline pYIN, which is itself an estimate.
 - DEMAND channel 1 is one microphone of an array, not a phone; the noise is mixed digitally, not acoustically.
+
+## Amendments after the first explore run (2026-12-21, before any confirm audio was tracked)
+The first explore run (gate grid and smoother grid) showed three faults of the set-up, not of a candidate; they were fixed and the explore run repeated. Nothing else changed (grids, measures, rules).
+1. **Noise floor.** The minimum level of all frames of the last 3 s rises to the voice itself in a note held longer than 3 s, and in a recording that starts with voice, so the gate closed on steady voices (every synthetic item failed). Now: the minimum level of the frames the tracker calls unvoiced in the last 3 s, kept while there is none.
+2. **Synthetic items** start with 0.5 s of room noise only (the generator's breath noise at its quiet level), as a live session does; all times above are counted from the end of that lead-in.
+3. **Glitch rate.** A smoother shows a real jump a few frames late, and the first definition (the reference over the same 30 ms) counted that as a glitch. A jump now counts as in the reference when the voiced reference moved at least half as far within the last 130 ms (frames i-13 to i).
+Also seen in that run and reported, not changed: pYIN's voicing probability is low on real read speech (median 0.16 on reference-voiced frames, against 0.86 on the synthetic vowels), so every theta >= 0.1 loses about half of the speech; the rule then selects theta = 0.
+
