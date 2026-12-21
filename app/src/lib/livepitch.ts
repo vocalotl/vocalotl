@@ -4,9 +4,10 @@
 //    look-ahead) plus one update step after the sound.
 //  - `Classifier` decides, frame by frame, what is shown. A frame is final once sent: nothing is held back and redrawn later (the
 //    earlier classifier flagged every jump over 4 semitones and redrew it 50 ms later, which is how speech "glitched and realigned").
-//    Octave-like frames (12 or 24 semitones off) are flagged; 3 in a row are a real leap. Creak is flagged. Optional, and off in
-//    the shipped settings (docs/research/live-pitch-smoothing-results.md): a voicing gate (pYIN's voicing probability, the level
-//    above an adaptive noise floor, a shortest voiced run whose start is filled in) and a causal smoother in semitones.
+//    Octave-like frames (12 or 24 semitones off the last shown pitch, kept across pauses up to 400 ms) are flagged; 8 in a row are
+//    a real leap (round 2, docs/research/live-pitch-smoothing-results-2.md). Creak is flagged. Optional, and off in the shipped
+//    settings (round 1 and 2 results): a voicing gate (pYIN's voicing probability, the level above an adaptive noise floor, a
+//    shortest voiced run whose start is filled in) and a causal smoother in semitones.
 export const HOP_S = 0.01;
 /** Look-ahead of the tracker (s): 25 ms of window half-width plus the longest lag (tau_max, 17 ms), rounded up. */
 export const LOOKAHEAD_S = 0.045;
@@ -19,7 +20,10 @@ export const FLOOR_HZ = 63.57;
 /** An octave error: the reading is within this many semitones of 1 or 2 octaves from the shown pitch. */
 export const OCT_TOL_ST = 1.5;
 /** Octave-like frames in a row (within OCT_TOL_ST of each other) that make an octave leap real: the smoother restarts there. */
-export const HOLD_OCT = 3;
+export const HOLD_OCT = 8;
+/** The last shown pitch stays the octave reference across a pause up to this long (s), so an octave error that starts a phrase is
+ *  flagged (round 2; before, the reference went after 50 ms, the error was drawn and the true voice after it flagged). */
+export const OCT_REF_S = 0.4;
 /** With `Settings.seed`: held readings further than this (semitones) from the median of their run are shown at the median. */
 export const SEED_ST = 2;
 /** A gap longer than this (frames) restarts the smoother. */
@@ -105,8 +109,8 @@ export interface Settings {
   holdOct?: number;
   /**
    * Keep the octave reference (the last shown pitch) across a gap of up to this long (s), for the octave check only, so an octave
-   * error at the start of a phrase is flagged instead of drawn (and the true voice after it flagged). Default: none (the reference
-   * goes with the smoother after RESET_GAP frames).
+   * error at the start of a phrase is flagged instead of drawn (and the true voice after it flagged). Shipped: OCT_REF_S; undefined:
+   * the reference goes with the smoother after RESET_GAP frames.
    */
   octRefS?: number;
 }
@@ -114,7 +118,8 @@ export interface Settings {
  * The registered candidate (bench/livepitch/frozen.json, chosen on explore data): 10 dB above the noise floor, runs of 80 ms, a median
  * of 3, then One Euro (0.5 Hz, beta 0.5). It failed two of its registered ship checks on the confirm data (missed voice at 20 dB SNR
  * 6.6 points over no gate, limit 5; read-speech jump rate 2.7 a minute against 1.4 for the earlier classifier), so it is not shipped
- * (docs/research/live-pitch-smoothing-results.md). Kept for the next round and the research harness.
+ * (docs/research/live-pitch-smoothing-results.md). Round 2 (live-pitch-smoothing-results-2.md): no gate and smoother variant kept
+ * missed voice within the limit either. Kept for the research harness.
  */
 export const CANDIDATE: Settings = {
   theta: 0,
@@ -123,13 +128,17 @@ export const CANDIDATE: Settings = {
   medianN: 3,
   smoother: () => new OneEuro(0.5, 0.5),
 };
-/** Shipped: no gate beyond the tracker's own voicing, no smoothing; frames are never held back or redrawn. */
+/** Shipped: no gate beyond the tracker's own voicing, no smoothing; frames are never held back or redrawn; the octave reference is
+ *  kept across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read
+ *  speech 11.2 a minute against 13.7, octave leaps followed in 110 ms). */
 export const SETTINGS: Settings = {
   theta: 0,
   marginDb: null,
   minRun: 1,
   medianN: 1,
   smoother: () => new Pass(),
+  holdOct: HOLD_OCT,
+  octRefS: OCT_REF_S,
 };
 
 export class Classifier {

@@ -509,27 +509,26 @@ test('the pitch axis does not rescale while listening when readings scroll out o
   await page.getByTestId('live-stop').click();
 });
 
-// What the shipped classifier does with a 70 ms octave error (review of round 1): the first HOLD_OCT (3) frames are flagged as an octave
-// jump, then the error is taken as a real leap and drawn. Round 2 (docs/research/prereg-live-pitch-smoothing-2.md) tests HOLD_OCT 8.
-test('a 70 ms octave error inside a steady voice: the first 3 frames are flagged, the rest drawn as a leap (shipped HOLD_OCT)', async ({ page }) => {
+// Review of round 1: with 3 frames making a leap, a 70 ms octave error was drawn as a real reading (3 flagged frames, then counted),
+// and the voice after it flagged. Round 2 (docs/research/live-pitch-smoothing-results-2.md) ships HOLD_OCT 8: an error the tracker
+// reports for up to 70 ms (a 50 ms blip, smeared by its 50 ms window) is flagged throughout; a longer one is taken as a leap.
+test('a 50 ms octave error inside a steady voice is flagged throughout and never drawn as a reading', async ({ page }) => {
   const voice = await installFakeVoice(page);
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
   await voice.set(190);
   await page.waitForTimeout(800);
-  await voice.blip(95, 70, 190);
+  await voice.blip(95, 50, 190);
   await page.waitForTimeout(800);
   const fr = (await voice.live()).frames;
-  const low = fr.filter((x) => x.f > 80 && x.f < 120).map((x) => x.st);
-  expect(low.slice(0, 3)).toEqual(['oct', 'oct', 'oct']);
-  expect(low.slice(3).length).toBeGreaterThan(0);
-  expect(low.slice(3).every((x) => x === 'ok')).toBe(true);
-  // back at 190 Hz the voice is again 3 flagged frames, then counted
-  const lastLow = Math.max(...fr.filter((x) => x.f > 80 && x.f < 120).map((x) => x.i));
-  const after = fr.filter((x) => x.i > lastLow && x.st !== 'gap').map((x) => x.st);
-  expect(after.slice(0, 3)).toEqual(['oct', 'oct', 'oct']);
-  expect(after.slice(3, 20).every((x) => x === 'ok')).toBe(true);
+  const low = fr.filter((x) => x.f > 80 && x.f < 120);
+  expect(low.length).toBeGreaterThan(3);
+  expect(low.every((x) => x.st === 'oct')).toBe(true);
+  expect(okFrames(fr).every((x) => x.f > 160)).toBe(true);
+  // back at 190 Hz the voice is counted at once
+  const lastLow = Math.max(...low.map((x) => x.i));
+  expect(fr.filter((x) => x.i > lastLow && x.st !== 'gap').slice(0, 20).every((x) => x.st === 'ok')).toBe(true);
   await page.getByTestId('live-stop').click();
 });
 

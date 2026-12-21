@@ -1,0 +1,245 @@
+{
+ "split": "confirm",
+ "commit": "75ca5a3fbf31b15065f7dee2d9acd49527a54f9c",
+ "code": {
+  "bench/livepitch/eval2.ts": "07f4403049efa0171539e58c80accbd4d2d47537d383f008c86af2658ce3dd9e",
+  "bench/livepitch/fetch2.py": "260369895ab9a501ed1a37023d4be5c3b4272d10e939fb509b886ebe41b81713",
+  "bench/livepitch/synth.ts": "27b3bd2b659bda4ac7179237bb35b80ff2021431c00cf24f0518c4745d41c0a9",
+  "bench/livepitch/ts-resolve.mjs": "8fc12c5a3017b85edd6a2026fd8b4a02154be10f262434dd2d5423db890629f2",
+  "bench/livepitch/current_livepitch.ts": "7bc758603fbb8117078759cb855733dac93a26054e281576d367ec4fd25552c9",
+  "bench/livepitch/speakers2.json": "b4e89e6009ba4e30b79a8336c144f4697c9f4fb292030fc455dbf1182967c5af",
+  "app/src/lib/livepitch.ts": "e5d31c6af13c7cc55fd26c0bac556518f350e42c7e5d8fc55515ee25a4a4b4d2",
+  "app/src/lib/livetrace.ts": "bab50a13ca15bb25b49976b34650e0c62e27ab3cb4df916218af42cc2bc5a5da",
+  "app/src/lib/dsp.ts": "f1a61153584b3e8aa5389157776cb159ce4951112762de916adac675d2df165a"
+ },
+ "appDefaultEqualsShipped": true,
+ "shipped": {
+  "jitter": 4.7477161247628565,
+  "jitterRef": 4.7477161247628725,
+  "jitterOnScreen": 4.173670156100043,
+  "leapLag": 60,
+  "stepLag": 10,
+  "glideLag": -1.9395638176977759,
+  "lag": 10,
+  "falseVoicedSteady": 0.15781354236157438,
+  "falseVoicedOnset": 0.12985274431057564,
+  "falseVoiced": 0.143833143336075,
+  "missed": {
+   "clean": 0.05726132227658752,
+   "snr10": 0.20770061460930314,
+   "snr20": 0.12313517405042196,
+   "snr30": 0.09280467156398736
+  },
+  "glitch": {
+   "clean": 13.65726979756578,
+   "snr10": 27.502268389599816,
+   "snr20": 22.715184130659235,
+   "snr30": 21.21335377491317
+  },
+  "offRef": {
+   "clean": 0.2815931917023872,
+   "snr10": 6.429711210537842,
+   "snr20": 3.8953724852163565,
+   "snr30": 2.7689997184068074
+  },
+  "rmsCents": {
+   "clean": 47.650015189346306,
+   "snr10": 255.04995853816686,
+   "snr20": 224.26433194100935,
+   "snr30": 225.588586726952
+  },
+  "flaggedPerMin": {
+   "clean": 183.83342198304177,
+   "snr10": 67.91089139889237,
+   "snr20": 70.06977253527735,
+   "snr30": 85.22887268858919
+  },
+  "redraws": 0,
+  "added": 0
+ },
+ "current": {
+  "jitter": 4.7477161247628725,
+  "jitterRef": 4.7477161247628725,
+  "jitterOnScreen": 4.173670156100051,
+  "leapLag": 30,
+  "stepLag": 10,
+  "glideLag": -1.9395638176977759,
+  "lag": 10,
+  "falseVoicedSteady": 0.14833500111185235,
+  "falseVoicedOnset": 0.1214859437751004,
+  "falseVoiced": 0.13491047244347637,
+  "missed": {
+   "clean": 0.07107336648579465,
+   "snr10": 0.2214326662844801,
+   "snr20": 0.13381417734344794,
+   "snr30": 0.10443025317637021
+  },
+  "glitch": {
+   "clean": 190.21620099496255,
+   "snr10": 201.52686086167512,
+   "snr20": 208.8013516473201,
+   "snr30": 205.75075873721093
+  },
+  "offRef": {
+   "clean": 0.2815931917023872,
+   "snr10": 6.241982416069583,
+   "snr20": 3.8015080879822274,
+   "snr30": 2.7689997184068074
+  },
+  "rmsCents": {
+   "clean": 45.90170193485912,
+   "snr10": 236.11959064517907,
+   "snr20": 206.24110288162345,
+   "snr30": 218.5285046014503
+  },
+  "flaggedPerMin": {
+   "clean": 257.61083820906725,
+   "snr10": 168.4396608366446,
+   "snr20": 150.7462219580113,
+   "snr30": 164.91974594036478
+  },
+  "redraws": 184.77206595538308,
+  "added": 0
+ },
+ "rows": [
+  {
+   "label": "SHIPPED (no gate, no smoother); octave reference kept across gaps up to 400 ms, 8 frames make a leap",
+   "spec": {
+    "theta": 0,
+    "marginDb": null,
+    "minRun": 1,
+    "medianN": 1,
+    "oneEuro": null,
+    "octRefS": 0.4,
+    "holdOct": 8
+   },
+   "changes": 2,
+   "pass": true,
+   "checks": {
+    "added latency <= 80 ms": true,
+    "glide lag <= 150 ms": true,
+    "jitter not above shipped": true,
+    "on-screen glitches, clean speech, below shipped": true,
+    "on-screen glitches, 20 dB SNR, not above shipped": true,
+    "off-reference episodes, clean, <= shipped + 1/min": true,
+    "noise false voiced not above shipped": true,
+    "missed voiced at 20 dB <= shipped + 5 points": true,
+    "octave leap lag <= 150 ms": true
+   },
+   "jitter": 4.7477161247628565,
+   "jitterRef": 4.7477161247628725,
+   "jitterOnScreen": 4.173670156100043,
+   "leapLag": 110,
+   "stepLag": 10,
+   "glideLag": -2.550933754711382,
+   "lag": 10,
+   "falseVoicedSteady": 0.15379697576161885,
+   "falseVoicedOnset": 0.12491633199464525,
+   "falseVoiced": 0.13935665387813206,
+   "missed": {
+    "clean": 0.06647379577906062,
+    "snr10": 0.21863292759342462,
+    "snr20": 0.133320890050262,
+    "snr30": 0.1030037196528324
+   },
+   "glitch": {
+    "clean": 11.16986327086136,
+    "snr10": 22.949845123744556,
+    "snr20": 19.47686242608178,
+    "snr30": 17.92809987171865
+   },
+   "offRef": {
+    "clean": 0.2815931917023872,
+    "snr10": 6.101185820218389,
+    "snr20": 3.8953724852163565,
+    "snr30": 2.722067519789743
+   },
+   "rmsCents": {
+    "clean": 46.997909233651605,
+    "snr10": 251.17687322088102,
+    "snr20": 222.75635504204888,
+    "snr30": 220.82677137279308
+   },
+   "flaggedPerMin": {
+    "clean": 221.33224867807635,
+    "snr10": 117.75288633021492,
+    "snr20": 115.07775100904223,
+    "snr30": 128.3595632176715
+   },
+   "redraws": 0,
+   "added": 0
+  },
+  {
+   "label": "10 dB/80 ms, floor 3 s, plain",
+   "spec": {
+    "theta": 0,
+    "marginDb": 10,
+    "minRun": 8,
+    "medianN": 3,
+    "oneEuro": {
+     "minCutoff": 0.5,
+     "beta": 0.5
+    },
+    "floorS": 3,
+    "floorRun": 1,
+    "seed": false
+   },
+   "changes": 0,
+   "pass": false,
+   "checks": {
+    "added latency <= 80 ms": true,
+    "glide lag <= 150 ms": true,
+    "jitter below shipped": true,
+    "on-screen glitches, clean speech, below shipped": true,
+    "on-screen glitches, 20 dB SNR, below shipped": true,
+    "off-reference episodes, clean, <= shipped + 1/min": true,
+    "noise false voiced below shipped": true,
+    "missed voiced at 20 dB <= shipped + 5 points": false,
+    "octave leap lag <= 150 ms": true
+   },
+   "jitter": 3.3052932713120877,
+   "jitterRef": 4.7477161247628725,
+   "jitterOnScreen": 3.3627125425732074,
+   "leapLag": 60,
+   "stepLag": 45,
+   "glideLag": 20.255457826842793,
+   "lag": 45,
+   "falseVoicedSteady": 0.028449521903491218,
+   "falseVoicedOnset": 0.06492637215528782,
+   "falseVoiced": 0.04668794702938952,
+   "missed": {
+    "clean": 0.09621768634927406,
+    "snr10": 0.36837895129787884,
+    "snr20": 0.19492847334248803,
+    "snr30": 0.13252096470996041
+   },
+   "glitch": {
+    "clean": 2.5343387253214846,
+    "snr10": 3.7076436907480983,
+    "snr20": 2.815931917023872,
+    "snr30": 3.097525108726259
+   },
+   "offRef": {
+    "clean": 0.5631863834047744,
+    "snr10": 2.6282031225556137,
+    "snr20": 1.0794405681924844,
+    "snr30": 0.6570507806389034
+   },
+   "rmsCents": {
+    "clean": 110.18462679477966,
+    "snr10": 176.10322488488708,
+    "snr20": 132.6798596543972,
+    "snr30": 118.47223735917093
+   },
+   "flaggedPerMin": {
+    "clean": 48.85641876036418,
+    "snr10": 25.812709239385494,
+    "snr20": 31.820030662369753,
+    "snr30": 34.87062357247895
+   },
+   "redraws": 0,
+   "added": 30
+  }
+ ],
+ "decision": "ship: SHIPPED (no gate, no smoother); octave reference kept across gaps up to 400 ms, 8 frames make a leap"
+}
