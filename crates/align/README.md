@@ -15,7 +15,7 @@ residual CNN phone classifier, word-graph Viterbi with skips, repeats and garbag
 - Rainbow Passage: `data/rainbow.txt`, `data/rainbow.graph` (98 words, 135 pronunciation variants from CMUdict; regenerate with `train/make_rainbow_graph.py`). `tests/rainbow.rs` aligns it with variants, a skipped sentence and a restart.
 
 ## Layout
-`src/` engine (`ffi.rs` is the C ABI), `web/align.js` JS wrapper, `web/bench.*` Playwright bench, `models/` shipped model (`align.bin` 1.06 MB, `vocalotl_align.wasm` 75 KB),
+`src/` engine (`ffi.rs` is the C ABI; `live.rs` the live passage tracker, research only: `docs/research/live-passage-tracking-results.md`), `web/align.js` JS wrapper, `web/bench.*` Playwright bench, `models/` shipped model (`align.bin` 1.06 MB, `vocalotl_align.wasm` 75 KB),
 `train/` data, training and evaluation scripts, `results/` every printed number, `DATA_LICENCES.md`, workflow `.github/workflows/train-align.yml`
 (`gh workflow run train-align.yml -f minutes=45 -f width=256 -f dil=1,2,4,8,16 -f final=true`; `final=true` scores the test speakers once).
 Check: `cargo test`; rebuild wasm: `cargo build --release --target wasm32-unknown-unknown --lib`.
