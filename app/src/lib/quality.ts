@@ -114,9 +114,9 @@ export const INCONCLUSIVE_COPY: Record<string, string> = {
   bandlimit: 'The check for missing high sounds could not run.',
 };
 
-/// Band edge (Hz) from which a band-limit finding is not a problem: the analysis runs at 16 kHz (an 8 kHz band), so an edge
-/// at or above this (Chrome's 12 kHz default) cannot touch it (docs/design/bad-recordings.md, "Band limit" row).
-export const BAND_PASS_HZ = 8000;
+/// Band edge (Hz) from which a band-limit finding is not a problem and nothing is shown (owner, 2026-12-21): an edge at or
+/// above this (Chrome's 12 kHz default, a 5-8 kHz recording) is the same as no limit (docs/design/bad-recordings.md, "Band limit").
+export const BAND_PASS_HZ = 5000;
 
 /// The status the app shows for a finding. One place, so the sound check, the session tiles and the flags (and so the Home
 /// count) agree: a `suspect` band-limit finding with its edge at or above `BAND_PASS_HZ` is treated as passing.
@@ -292,9 +292,8 @@ export const RECORDING_RULE = {
   measureSnrDb: 20,
   /** Loud frames below this (dBFS, p95 of 20 ms RMS; the `level` check): not saved. */
   quietDbfs: -60,
-  /** Band edge (Hz) below which resonance and weight are not compared; below `bandNoteHz` it is a note. */
-  bandMeasureHz: 5000,
-  bandNoteHz: BAND_PASS_HZ,
+  /** Band edge (Hz) below which resonance and weight are not compared; from it up nothing is shown (owner, 2026-12-21). */
+  bandMeasureHz: BAND_PASS_HZ,
   /** Meter scales of the "Not saved" screen: where the take landed against what is needed. */
   meter: { loudnessFloorDbfs: -90, loudnessSpanDb: 60, snrSpanDb: 30 },
 } as const;
@@ -431,7 +430,6 @@ export function assessRecording(i: RecordingInput): {
   for (const id of ['clipping', 'gate', 'nr-hangover', 'agc-release', 'hum'])
     if (suspect(id)) notes.push(id);
   if (p && snr === null) notes.push('no-snr');
-  if (edge !== null && edge >= R.bandMeasureHz && edge < R.bandNoteHz) notes.push('bandlimit');
   if (p && (p.creakFrac ?? 0) >= PASSAGE_LIMITS.creakNoteFrac) notes.push('creaky');
   if (p && p.vowelConfMean < PASSAGE_LIMITS.minVowelConf) notes.push('unsure-alignment');
   return { fatal, fatals, quality: { excluded, notes } };
