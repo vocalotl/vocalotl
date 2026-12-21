@@ -156,7 +156,7 @@ test('microphone flow: sound check, reading, results (fake device plays the fixt
   await expect(
     page.getByTestId('check-result'),
   ).toBeVisible({ timeout: 30_000 });
-  // The fixture is 16 kHz: above 8 kHz the capture is empty. The check reports its edge at 7.5 kHz, which is 5 kHz or above (owner, 2026-12-21): nothing is shown. The under-5 kHz path is in band.spec.ts.
+  // The fixture is 16 kHz: above 8 kHz the capture is empty. The check reports its edge at 7.5 kHz, which is 5 kHz or above: nothing is shown. The under-5 kHz path is in band.spec.ts.
   await expect(page.getByTestId('problems')).toHaveCount(0);
   await page.getByTestId('continue').click();
   await expect(page.getByTestId('passage')).toContainText(

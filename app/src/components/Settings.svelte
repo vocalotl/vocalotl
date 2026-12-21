@@ -151,7 +151,6 @@
     );
   }
 
-  // import
   let fileInput: HTMLInputElement | undefined = $state();
   async function upload(e: Event) {
     const input = e.target as HTMLInputElement;
