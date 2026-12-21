@@ -101,3 +101,7 @@ Decision:
 - The same-day figures above stay as results, not as app bands.
 
 Later work: the correct band (same device, different days) is not measured yet. (Update 2026-12-21: measured on LibriSpeech chapters as days, `vq-multiday-results.md`; bands now 5.0 / 2.6 dB.) It needs same-device multi-day data, e.g. the pilot or Common Voice sessions filtered to one device fingerprint via the private tables.
+
+## Note (2026-12-21): locked-list speakers in both corpora
+
+The registered "not on the M3b test list" left out only `bench/real/m3b_test_list_v3.json`. Both corpora also hold speakers of the spent M1 lists. In LibriSpeech, 55 of 131: 28 in `test_list.json`, 27 in `test_list_v2.json`. In VCTK, 40 of 105, taken from the passage-shift run: 30 in `test_list.json`, 10 in `test_list_v2.json`. Both lists were scored once on 2026-12-12 and have no pending scoring, so no locked result is affected. The numbers above are not re-scored and stay as computed once. `libri_halves.py` and `extract_vctk_texts.py` now leave out every locked list, so a re-run gives fewer speakers. Details: `locked-list-incident-2026-12-21.md`.

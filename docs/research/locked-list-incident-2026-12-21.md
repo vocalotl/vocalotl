@@ -36,5 +36,5 @@ By design, not a speaker study: the M3 fit (`bench/m3/data.py`), the reference r
 - `bench/real/lists.py`, the one shared helper. It treats every JSON list in `bench/real/` as locked, except the declared dev list `m3b_dev_list.json`, so a new list counts as locked until someone declares it dev. The dev list is not excluded: it is a development list, and excluding it would leave 6 of 131 speakers.
 - `libri_halves.py`, `extract_vctk_texts.py` and `fetch_base.py` now use the helper. `vq-device.yml` and `vq-sameday.yml` no longer pass a single list.
 - Tests: `bench/real/test_lists.py`, run in `ci.yml`. It fails on the old code: the old `eligible()` read 55 locked-list speakers.
-- The channel simulation was re-run on the 76 clean speakers. The device study's numbers come from that run (`vq-device-diagnosis.md`, erratum).
+- The channel simulation was re-run on the 76 clean speakers (run 50921857109; its artifact holds no locked-list speaker, checked). Its numbers equal those of the first run restricted to the same 76 speakers and replace the device study's numbers (`vq-device-diagnosis.md`, section 8).
 - The registered results of the same-day and passage-shift studies are not re-scored. Each has a dated note.

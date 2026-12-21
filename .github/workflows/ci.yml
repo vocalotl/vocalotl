@@ -65,7 +65,7 @@ jobs:
         run: |
           command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
           python3 -m pip install --quiet pytest
-          python3 -I -m pytest bench/vq_device -q
+          python3 -m pytest bench/vq_device -q
   crates:
     runs-on: ubuntu-latest
     steps:
