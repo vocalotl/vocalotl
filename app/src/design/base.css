@@ -92,7 +92,8 @@ details > summary {
     transform var(--dur-fast) var(--ease-standard),
     box-shadow var(--dur-fast) var(--ease-standard);
 }
-.card:hover {
+/* Only a card that is a link responds to the pointer; a plain card (a panel, a tile, a chart) does not. */
+a.card.pressable:hover {
   transform: translateY(-2px);
   box-shadow: var(--elev-2);
 }
@@ -240,7 +241,7 @@ time {
     animation: none !important;
     scroll-behavior: auto !important;
   }
-  .card:hover,
+  a.card.pressable:hover,
   .btn:hover,
   .btn:active,
   .pressable:active {
