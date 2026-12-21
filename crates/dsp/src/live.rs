@@ -101,6 +101,11 @@ fn frame_levels(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<f64> {
 /// Voiced chunks (start, end) in s of a stream, causally: frames voiced by the F0 track (above the creak floor) and within
 /// `LEVEL_DROP_DB` of the loudest frame of the last `LEVEL_MEMORY_S`; runs split into equal pieces of at most `CHUNK_MAX_S`.
 pub fn voiced_chunks(x: &[f32], fs: u32, f0: &F0Track) -> Vec<(f64, f64)> {
+    voiced_chunks_gate(x, fs, f0, LEVEL_DROP_DB)
+}
+
+/// [`voiced_chunks`] with another level gate: frames within `drop_db` of the loudest frame of the last `LEVEL_MEMORY_S`.
+pub fn voiced_chunks_gate(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64) -> Vec<(f64, f64)> {
     let n = f0.f0.len();
     let hop = f0.hop;
     let lv = frame_levels(x, fs, hop, n);
@@ -116,7 +121,7 @@ pub fn voiced_chunks(x: &[f32], fs: u32, f0: &F0Track) -> Vec<(f64, f64)> {
             dq.pop_front();
         }
         let mx = lv[*dq.front().unwrap()];
-        ok[i] = f0.f0[i] > F0_CENSOR_HZ && lv[i] >= mx - LEVEL_DROP_DB;
+        ok[i] = f0.f0[i] > F0_CENSOR_HZ && lv[i] >= mx - drop_db;
     }
     let mut out = vec![];
     let mut i = 0;
