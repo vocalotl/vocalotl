@@ -46,17 +46,34 @@ jobs:
       - name: ffmpeg
         run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
       - name: Clean takes
+        shell: bash
         run: |
+          set -euo pipefail
           S=${{ inputs.set }}; K=${{ matrix.shard }}
+          sleep $((K * 25))  # stagger the shards: the Hugging Face API answers 429 to 8 parallel listings
           spk=$(python3 -I -c "import json; l=json.load(open('bench/recfx/speakers.json'))['vctk']['$S']; print(','.join(s for i, s in enumerate(l) if i % 8 == $K))")
           python3 -I -c "import json; d=json.load(open('bench/recfx/speakers.json'))['vctk']; json.dump({'explore': d['explore'], 'confirm': d['confirm']}, open('vl.json', 'w'))"
-          if [ -n "$spk" ]; then python3 -I bench/livetrack/fetch_vctk.py vl.json "$spk" vw | tail -1; fi
+          if [ -n "$spk" ]; then
+            for i in 1 2 3 4 5 6; do python3 -I bench/livetrack/fetch_vctk.py vl.json "$spk" vw > fetch.log 2>&1 && break; tail -2 fetch.log; sleep $((60 * i)); done
+            tail -1 fetch.log
+          fi
           python3 -I bench/recfx/takes.py vctk bench/recfx/speakers.json $S --shard $K/8 vw work
           python3 -I bench/recfx/takes.py libri bench/recfx/speakers.json $S --shard $K/8 work
+          # every listed speaker must have a take (a VCTK speaker with some sentences missing in the corpus still has one)
+          python3 -I -c "
+          import json
+          l = json.load(open('bench/recfx/speakers.json')); t = json.load(open('work/takes.json'))
+          want = [s for c in ('vctk', 'librispeech') for i, s in enumerate(l[c]['$S']) if i % 8 == $K]
+          miss = [s for s in want if s not in t]
+          print('takes', len(t), 'of', len(want))
+          assert not miss, miss
+          "
       - name: Degrade
         run: python3 -I bench/recfx/degrade.py work --deep-filter "$PWD/deep-filter" --jobs 4
       - name: Extract cues
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p out
           crates/pipeline/target/release/vocalotl-cues --manifest work/manifest.tsv --cmudict cmudict.dict \
             --scale-method 2 --f0-track --out out/cues.jsonl 2>&1 | tail -3 | tee out/summary.txt

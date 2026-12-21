@@ -199,7 +199,7 @@ def conds():
          # control: an inaudible perturbation, to show how much the measures move for any change of the samples at all
          "control": ("control", "pink 45 dB", lambda x, t, r, e: add_noise(x, 45, "pink", r), "clean")}
     for kind in ("white", "pink"):
-        for snr in (30, 20, 15, 12, 10, 5):
+        for snr in (30, 25, 20, 15, 12, 10, 5):
             C[f"noise_{kind}_{snr}"] = ("noise", f"{kind} {snr} dB", lambda x, t, r, e, k=kind, s=snr: add_noise(x, s, k, r), "clean")
     for lv in (-45, -55, -60, -65, -70):
         C[f"quiet_{-lv}"] = ("quiet", f"{lv} dBFS", lambda x, t, r, e, v=lv: quiet(x, v, r), "clean")
@@ -216,6 +216,7 @@ def conds():
         C[f"agc_{g}"] = ("auto-volume", f"+{g} dB max", lambda x, t, r, e, g=g: agc(base(x, t), g), "base30")
     for ns in (1, 2, 3, 4):
         C[f"webrtc_ns{ns}"] = ("browser", f"WebRTC NS {ns}", lambda x, t, r, e, n=ns: webrtc(base(x, t), n, 0), "base30")
+    C["webrtc_hpf"] = ("browser", "WebRTC high-pass only", lambda x, t, r, e: webrtc(base(x, t), 0, 0), "base30")
     C["webrtc_agc"] = ("browser", "WebRTC AGC", lambda x, t, r, e: webrtc(base(x, t), 0, 3), "base30")
     C["webrtc_ns2_agc"] = ("browser", "WebRTC NS 2 + AGC", lambda x, t, r, e: webrtc(base(x, t), 2, 3), "base30")
     for a, pf in ((12, False), (24, False), (100, False), (100, True)):

@@ -142,7 +142,7 @@ def main():
         if ref is None:
             continue
         for m in MEAS:
-            sh, ratio, outside, lost, nref = [], [], [], 0, 0
+            sh, ratio, outside, lost, nref, corp = [], [], [], 0, 0, []
             for tid in sorted(takes):
                 if (tid, cond) not in V or (tid, ref) not in V:
                     continue
@@ -155,6 +155,7 @@ def main():
                     continue
                 s = x[m] - r[m]
                 sh.append(s)
+                corp.append(takes[tid]["corpus"])
                 c = CI[(tid, ref)].get(m)
                 if c:
                     half = (c[1] - c[0]) / 2
@@ -163,6 +164,7 @@ def main():
                         outside.append(not (c[0] <= x[m] <= c[1]))
             if nref:
                 res[f"{cond}|{m}"] = cell(sh, lost, nref, T[m], rng, ratio if m in ("pitch", "res") else None, outside)
+                res[f"{cond}|{m}"]["p95_by_corpus"] = {k: p95([a for a, b in zip(sh, corp) if b == k]) for k in sorted(set(corp))}
     # measured-SNR bins over every noise condition (the app's rule reads the measured SNR)
     bins = [(20, 99, ">= 20"), (15, 20, "15-20"), (10, 15, "10-15"), (-99, 10, "< 10")]
     for lo_, hi_, lab in bins:
