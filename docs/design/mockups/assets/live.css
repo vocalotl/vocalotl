@@ -1,0 +1,70 @@
+/* Live round 2 (M4c, 2026-12-21). Tokens from docs/design/tokens.css. Only clickable things react to hover; nothing here animates. */
+.lv .focusmain{max-width:640px;gap:var(--sp-4)}
+.lvgrid{display:flex;flex-direction:column;gap:var(--sp-4)}
+.lvctl{display:flex;gap:var(--sp-2);align-items:center}
+.lvctl .tchip{flex:1;min-width:0;justify-content:flex-start;min-height:44px;height:44px;font-weight:var(--fw-semibold);font-size:var(--fs-md);padding:0 var(--sp-4);gap:var(--sp-2);text-decoration:none;color:var(--text)}
+.lvctl .tchip .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.sw{display:inline-block;width:28px;height:12px;border-radius:var(--r-full);flex:none}
+.sw.masc{background:var(--male-band-core);box-shadow:inset 0 0 0 1.5px var(--male)}
+.sw.fem{background:var(--female-band-core);box-shadow:inset 0 0 0 1.5px var(--female)}
+.sw.andro{background:repeating-linear-gradient(45deg,var(--surface-3) 0 4px,var(--border-strong) 4px 6px);box-shadow:inset 0 0 0 1.5px var(--text-muted)}
+.sw.goal{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent-data)}
+.lvctl .ibtn{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;padding:0}
+.lvctl .ibtn:hover{background:var(--surface-2)}
+.lvctl .ibtn[aria-pressed="true"]{background:var(--accent-soft);border:2px solid var(--accent)}
+.lvctl .ibtn .lbl{display:none}
+.lvctl .ibtn:focus-visible,.lvctl .tchip:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.lvctl{position:relative}
+.pop{position:absolute;left:0;right:0;top:52px;z-index:5;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--elev-3);padding:var(--sp-3);display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2)}
+.pop .ex{min-height:56px}
+.lane{display:flex;flex-direction:column;gap:var(--sp-1)}
+.lane+.lane{border-top:1px solid var(--border);padding-top:var(--sp-3);margin-top:var(--sp-2)}
+.lane .hd{display:flex;align-items:center;gap:var(--sp-2);min-height:32px}
+.lane .hd .ico{color:var(--text-muted);display:grid}
+.lane .hd b{font-weight:var(--fw-semibold)}
+.lane .own{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);color:var(--text-muted)}
+.lane.off .hd b{color:var(--text-muted)} .lane.off .strip{opacity:.55}
+.pillx{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-width:116px;padding:0 var(--sp-3);border-radius:var(--r-full);font-size:var(--fs-sm);font-weight:var(--fw-semibold);background:var(--surface-2);color:var(--text);margin-left:auto;white-space:nowrap}
+.pillx.in{background:var(--ok-soft);color:var(--ok)} .pillx.out{background:var(--warn-soft);color:var(--warn)} .pillx.neu{background:var(--surface-2);color:var(--text)}
+.pillx.ph{background:transparent}
+.lv .num1{display:flex;align-items:baseline;gap:var(--sp-2);min-height:48px}
+.lv .big{font-family:var(--font-display);font-size:var(--fs-4xl);font-weight:var(--fw-semibold);line-height:1;letter-spacing:-0.03em;font-variant-numeric:tabular-nums}
+.lv .big.dim{color:var(--text-muted)}
+.lv .unit{font-size:var(--fs-lg);font-weight:var(--fw-medium);color:var(--text-muted)}
+.lv .phead{display:flex;align-items:center;gap:var(--sp-2);min-height:32px}
+.lv .phead .ico{color:var(--text-muted);display:grid}
+.strip svg,.lv .trace svg{display:block;width:100%;height:auto;overflow:visible}
+.strip text,.lv .trace text{font-family:var(--font-sans);font-size:12px;fill:var(--text-muted)}
+.strip text.bl,.lv .trace text.bl{font-weight:600;fill:var(--text)}
+.mocknote{border:1px dashed var(--border-strong);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-xs);color:var(--text-muted);display:flex;gap:var(--sp-2);align-items:center}
+.rep .row3{display:flex;align-items:center;gap:var(--sp-3)}
+.rep .bar{flex:1;height:12px;border-radius:6px;background:var(--surface-3);overflow:hidden}
+.rep .bar>i{display:block;height:100%;background:var(--ok)}
+/* target sheet */
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-2)}
+.pk{display:flex;flex-direction:column;gap:var(--sp-2);justify-content:center;min-height:64px;padding:var(--sp-3);border-radius:var(--r-md);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:var(--fw-semibold);text-align:left;cursor:pointer}
+.pk:hover{background:var(--surface-2)}
+.pk .sw{width:100%}
+.pk .t{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.pk .ck{display:none;color:var(--accent-link,var(--accent))}
+.pk[aria-checked="true"]{border:2px solid var(--accent);background:var(--accent-soft);padding:calc(var(--sp-3) - 1px)}
+.pk[aria-checked="true"] .ck{display:grid}
+.pk:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.mrow{display:flex;flex-direction:column;gap:var(--sp-2)}
+.mrow+.mrow{border-top:1px solid var(--border);padding-top:var(--sp-4)}
+.mrow .hd{display:flex;align-items:center;gap:var(--sp-2);min-height:32px;font-weight:var(--fw-semibold)}
+.mrow .hd .ico{color:var(--text-muted);display:grid}
+.mrow .vals{display:flex;gap:var(--sp-2);align-items:center;font-size:var(--fs-sm);flex-wrap:wrap}
+.tag{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp-2);border-radius:var(--r-full);font-size:var(--fs-xs);font-weight:var(--fw-semibold);background:var(--surface-2);color:var(--text-muted);margin-left:auto}
+@media (min-width:1024px){
+ .lv .focusmain{max-width:1040px}
+ .lvgrid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:var(--sp-6);align-items:start}
+ .lvctl{flex-direction:column;align-items:stretch}
+ .lvctl .ibtn{width:100%;border-radius:var(--r-full);gap:var(--sp-2);display:flex;justify-content:flex-start;padding:0 var(--sp-4);font:inherit;font-weight:var(--fw-semibold)}
+ .lvctl .ibtn .lbl{display:inline}
+ .pop{left:0;right:auto;width:280px}
+}
+@media (prefers-reduced-motion:reduce){.lv *,.lv *::before,.lv *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.lv .obj{width:100%} .lv .obj [role="radio"]{flex:1;justify-content:center;padding:0 var(--sp-2);min-height:44px}
+.slot{margin-left:auto;display:flex}
+.strip text.bl.h,.lv .trace text.bl.h{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}

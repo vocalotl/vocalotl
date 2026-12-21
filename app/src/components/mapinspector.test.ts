@@ -63,6 +63,22 @@ describe('MapInspector', () => {
     );
   });
 
+  it('compares the voice with the target bands', () => {
+    render(MapInspector, {
+      reference: ref,
+      user,
+      hasAudio: true,
+      selected: { kind: 'ref', index: 0 },
+      sheet: false,
+      goal: { f0: [150, 180], sc: [0.954, 1.276] },
+      onclose: () => {},
+      onpick: () => {},
+    });
+    const t = screen.getByTestId('vs-target');
+    expect(t).toHaveTextContent('Pitch above 150–180 Hz');
+    expect(t).toHaveTextContent('Resonance inside 95–128 %');
+  });
+
   it('"Play mine, then this voice" plays your recording, then the clip', async () => {
     const playThen = vi.spyOn(localPlayer, 'playThen').mockResolvedValue();
     render(MapInspector, {

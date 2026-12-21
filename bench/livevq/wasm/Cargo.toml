@@ -1,0 +1,22 @@
+[package]
+name = "vocalotl-livevq-bench"
+version = "0.1.0"
+edition = "2021"
+description = "WASM cost bench of the live weight and breathiness candidates (docs/research/prereg-live-vq.md); research only, not in the app"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+vocalotl-dsp = { path = "../../../crates/dsp" }
+
+[profile.release]
+opt-level = 3
+lto = true
+panic = "abort"
+codegen-units = 1
+
+[workspace]

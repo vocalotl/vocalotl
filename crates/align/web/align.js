@@ -5,6 +5,8 @@
 //   const r = eng.align(lp, T, { alpha: 0.5, d: 4, ...penalties });  // { segs, visits }
 //   eng.liveStart(words, sentenceStarts, LIVE);  then per audio block  eng.livePush(block16k)  -> { sentence, word, frames }
 //   (live passage tracking, src/live.rs; settings frozen in bench/livetrack/frozen.json)
+//   With a live vowel model (livevowel.bin): eng.liveVowelStart(); then per block eng.liveVowelPush(block16k) -> Float32Array (frames x 11
+//   group posteriors: AA AE AH AO EH ER IH IY UH UW, other), frames in order (src/livevowel.rs; research, docs/research/prereg-live-vowels.md).
 // Frame t is centred at 12.5 ms + 10 ms * t; its left edge is 7.5 ms + 10 ms * t (frameTime).
 export const HOP = 0.01, T0 = 0.0075;
 export const frameTime = (f) => T0 + HOP * f;
@@ -48,6 +50,14 @@ export async function loadAligner(wasmUrl, modelUrl) {
       return { sentence, word: x.live_word(), frames: x.live_frames() };
     },
     liveStop() { x.live_stop(); },
+    liveVowelStart() { const r = x.lv_start(); if (r < 0) throw new Error('not a live vowel model'); return r; },
+    liveVowelPush(audio) {
+      const a = put(audio); const n = x.lv_push(a, audio.length); x.dealloc(a, audio.byteLength);
+      if (n < 0) throw new Error('live vowel labeller not started');
+      const o = x.alloc(n * 44 || 4); x.lv_copy(o); const g = new Float32Array(x.memory.buffer.slice(o, o + n * 44)); x.dealloc(o, n * 44 || 4);
+      return g;
+    },
+    liveVowelStop() { x.lv_stop(); },
     align(lp, T, o = {}) {
       const q = { ...DEFAULTS, ...o }; const par = Float32Array.from([q.alpha, q.d, q.skip, q.rep, q.back, q.garb, q.enter, q.garbOn]);
       const l = put(lp), pp = put(par); const n = x.align(l, T, pp); x.dealloc(l, lp.byteLength); x.dealloc(pp, 32);

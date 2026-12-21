@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>live vowel bench</title>
+<script type="module">
+import { loadAligner } from './align.js';
+// Cost of the live vowel labeller (docs/research/prereg-live-vowels.md, criterion 9): one push per 100 ms block.
+window.runLV = async ({ wasmUrl, modelUrl, audioUrl }) => {
+  const eng = await loadAligner(wasmUrl, modelUrl);
+  const x = new Float32Array(await (await fetch(audioUrl)).arrayBuffer());
+  const mem0 = eng.memoryBytes();
+  const look = eng.liveVowelStart();
+  const ticks = []; let frames = 0;
+  for (let i = 0; i + 1600 <= x.length; i += 1600) {
+    const b = x.subarray(i, i + 1600);
+    const t0 = performance.now(); const g = eng.liveVowelPush(b); ticks.push(performance.now() - t0); frames += g.length / 11;
+  }
+  const mem1 = eng.memoryBytes();
+  eng.liveVowelStop();
+  return { audioSec: x.length / 16000, look, frames, ticks, wasmMemBeforeMB: mem0 / 1048576, wasmMemAfterMB: mem1 / 1048576, modelBytes: eng.modelBytes, wasmBytes: eng.wasmBytes };
+};
+window.ready = true;
+</script>

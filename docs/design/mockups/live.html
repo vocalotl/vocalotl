@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/goals.css"><link rel="stylesheet" href="assets/practice.css"><link rel="stylesheet" href="assets/live.css">
+<script src="assets/icons.js"></script><script src="assets/goals-icons.js"></script><script src="assets/practice-icons.js"></script><script src="assets/claims-icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/goals.js"></script><script src="assets/charts.js"></script><script src="assets/practice.js"></script><script src="assets/live.js"></script>
+<title>Live (vocalotl mockup)</title></head>
+<body class="focus lv" data-page="practice"><div class="app">
+<header class="fhead"><button class="iconbtn" aria-label="Close Live" data-i="x" data-s="22"></button><h1 style="font-size:var(--fs-lg)">Live</h1><span class="spacer"></span><button class="chip" style="min-height:44px" aria-label="Microphone: Built-in microphone. Change"><span data-i="mic" data-s="16"></span>Built-in</button></header>
+<main class="focusmain" id="w"></main>
+<section class="dock" id="dk" aria-label="Controls"></section></div>
+<script>
+// ?m=pitch (ships first) | all (+ resonance, weight, breathiness) | later (resonance after its check passes)
+// ?s=live | ready | silent | noise | hear | done      ?goal=higher | mix | none      ?aim=goal | masc | andro | fem | none      ?g=glide | hold
+const m=PQ.get('m')||'pitch',s=PQ.get('s')||'live',goal=PQ.get('goal')==='none'?null:goalOf(PQ.get('goal')||'higher'),guide=PQ.get('g'),
+ aim=PQ.get('aim')||(goal?'goal':'fem'),done=s==='done',on=s!=='ready',gap=s==='silent'||s==='noise'?s:null,hear=on&&!gap,all=m!=='pitch';
+const pv=176,pst=hear?statusOf(LV.pitch,pv,aim,goal):null;
+const tname=aim==='goal'?goal.name:aim==='none'?'No target':LV.FULL[aim],tsw=aim==='goal'?'goal':aim==='none'?'':aim;
+const prange=aim==='goal'?(goal.f0?goal.f0.join('–')+' Hz':goal.dir==='raise'?'above your start, 168 Hz':'below your start, 168 Hz'):aim==='none'?'':LV.pitch.presets[aim].join('–')+' Hz';
+const tone=aim==='goal'?(goal.f0?Math.round((goal.f0[0]+goal.f0[1])/2):Math.round(LV.pitch.start*(goal.dir==='lower'?.89:1.12))):aim==='none'?190:Math.round(Math.sqrt(LV.pitch.presets[aim][0]*LV.pitch.presets[aim][1]));
+const trH=all&&innerWidth<1024?150:innerWidth<1024?240:280;
+document.getElementById('w').innerHTML=`
+<div class="lvgrid"><div class="lvctl">
+ <a class="chip tchip" href="live-target.html" aria-label="Target: ${tname}. Change">${tsw?`<span class="sw ${tsw}" aria-hidden="true"></span>`:icon('compass',16)}<span class="t">${tname}</span>${icon('chevron-down',16)}</a>
+ <button class="ibtn" aria-label="Hear it: a tone or an example voice" aria-expanded="${s==='hear'}">${icon('headphones',20)}<span class="lbl">Hear it</span></button>
+ <button class="ibtn" aria-label="Guide on the trace: ${guide==='glide'?'glide up':guide==='hold'?'hold':'off'}" aria-pressed="${!!guide}">${icon('trending-up',20)}<span class="lbl">Guide</span></button>
+ ${s==='hear'?`<div class="pop" role="group" aria-label="Examples"><div class="ex"><button class="ring" aria-label="Play a tone at ${tone} hertz">${icon('play',18)}</button><div class="t"><b>Tone</b><span class="sm muted">${tone} Hz</span></div></div><div class="ex"><button class="ring" aria-label="Play an example voice">${icon('play',18)}</button><div class="t"><b>Voice</b></div></div></div>`:''}</div>
+<div class="lvmeter" style="display:flex;flex-direction:column;gap:var(--sp-4)">
+<section class="card" aria-label="Live meter"><div class="phead"><span class="ico">${icon('audio-lines',20)}</span><b>Pitch</b><span id="ps" class="slot">${hear&&pst?statusPill(pst):statusPill('')}</span><span class="vh" role="status" id="lr">${hear&&pst?statusText(pst):''}</span></div>
+ <div class="num1"><span class="big ${hear||done?'':'dim'}">${hear||done?pv:'—'}</span><span class="unit">Hz</span></div>
+ <div class="trace" id="tc"></div>
+ ${all?`<div class="lane ${gap?'off':''}" id="r1"></div><div class="lane ${gap?'off':''}" id="r2"></div><div class="lane ${gap?'off':''}" id="r3"></div>`:''}</section>
+${done?`<section class="card rep" aria-labelledby="rp"><div class="phead"><span class="ico">${icon('history',20)}</span><b id="rp">Replay</b><span class="tag">Last 60 s</span></div><div class="row3" style="margin-top:var(--sp-2)"><span id="pl"></span><div style="flex:1;min-width:0" id="wf"></div></div>
+ <div class="row3" style="margin-top:var(--sp-4)"><span class="sm">In range</span><div class="bar" role="img" aria-label="In range 74 percent of the time you were speaking"><i style="width:74%"></i></div><b class="num">74%</b></div>
+ <div class="exs" style="margin-top:var(--sp-4)"><div class="ex"><button class="ring" aria-label="Play your take">${icon('play',18)}</button><div class="t"><b>You</b></div></div><div class="ex"><button class="ring" aria-label="Play the example">${icon('play',18)}</button><div class="t"><b>Example</b></div></div></div></section>`:''}
+${m==='all'?`<div class="mocknote">${icon('flask-conical',14)}<span>Mock note: weight and breathiness ship only if their live test passes. Resonance has no bands or status until live vowel labels pass their check.</span></div>`:''}
+${m==='later'?`<div class="mocknote">${icon('flask-conical',14)}<span>Mock note: the state after the vowel-label check passes. Zone widths and ±5% error are placeholders until measured.</span></div>`:''}
+</div></div>`;
+const data=on?sampleSmooth(gap||(done?'done':'live')):[];
+trace3(document.getElementById('tc'),{aim,goal,data,gap,guide,h:trH,aria:'Pitch, last 10 seconds, smoothed. '+(gap?(gap==='noise'?'Noise now, no reading.':'No voice now.'):'Now '+pv+' hertz.'+(pst?' '+statusText(pst)+'.':''))});
+if(all){
+ const row=(id,mm,val,state,extra,o)=>{const el=document.getElementById(id);el.innerHTML=`<div class="hd"><span class="ico">${icon(mm.icon,20)}</span><b>${mm.name}</b>${mm.own?`<span class="own">${icon('user-round',14)}vs you</span>`:''}<span class="slot">${gap?statusPill(''):statusPill(state)}</span></div><div class="strip"></div>`;
+  strip(el.querySelector('.strip'),mm,Object.assign({aim,goal,q:!!gap,v:gap?null:val,aria:mm.name+(gap?', no reading':': '+extra)},o||{}));};
+ const later=m==='later',rv=later?114:100,rst=later?statusOf(LV.res,rv,aim,goal,.05):null;
+ row('r1',LV.res,rv,rst||'',later?(rst?statusText(rst)+', error margin shown':'error margin shown'):'about 100 percent, with its error margin',{bands:later,later:true,err:later?.05:.12,trail:[96,97,99,98]});
+ row('r2',LV.weight,.78,'higher','higher than your usual',{own:[.35,.65]});
+ row('r3',LV.breath,.58,'usual','near your usual',{own:[.35,.65]});
+}
+if(done){document.getElementById('pl').innerHTML=ring(0,{lg:true,label:'Play your take'});waveform(document.getElementById('wf'),{w:500,h:48,n:90,progress:0});}
+document.getElementById('dk').innerHTML=done?`<div class="in"><div class="dockl"><div><b>Done</b><div class="xs muted">Nothing is saved.</div></div></div><button class="btn btn-primary btn-lg">${icon('repeat',18)}Again</button></div>`:`<div class="in"><div class="dockl"><div><b>${on?'Listening':'Ready'}</b><div class="xs muted">Nothing is saved.</div></div></div>${on?`<button class="btn btn-stop btn-lg">${icon('square',18)}Stop</button>`:`<button class="btn btn-primary btn-lg">${icon('mic',20)}Start</button>`}</div>`;
+</script></body></html>

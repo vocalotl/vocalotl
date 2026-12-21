@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/goals.css"><link rel="stylesheet" href="assets/practice.css"><link rel="stylesheet" href="assets/live.css">
+<script src="assets/icons.js"></script><script src="assets/goals-icons.js"></script><script src="assets/practice-icons.js"></script><script src="assets/claims-icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/goals.js"></script><script src="assets/practice.js"></script><script src="assets/live.js"></script>
+<title>Live target (vocalotl mockup)</title></head>
+<body class="focus lv" data-page="practice"><div class="app">
+<header class="fhead"><button class="iconbtn" aria-label="Back to Live" data-i="x" data-s="22"></button><h1 style="font-size:var(--fs-lg)">Target</h1></header>
+<main class="focusmain" id="w"></main>
+<section class="dock" id="dk" aria-label="Controls"></section></div>
+<script>
+// ?goal=higher | mix | none   ?aim=goal | masc | andro | fem | none | custom (default: the goal, else fem)   ?pa= pitch aim in Custom: raise | lower | keep | range | off (default range)
+const goal=PQ.get('goal')==='none'?null:goalOf(PQ.get('goal')||'higher'),aim=PQ.get('aim')||(goal?'goal':'fem'),pa=PQ.get('pa')||'range',cu=[165,200];
+const card=(k,t)=>`<button class="pk" role="radio" aria-checked="${aim===k}" tabindex="${aim===k?0:-1}"><span class="sw ${k==='goal'?'goal':k}"></span><span class="t">${t}<span class="ck" aria-hidden="true">${icon('circle-check',18)}</span></span></button>`;
+const none=`<button class="pk" role="radio" aria-checked="${aim==='none'}" tabindex="${aim==='none'?0:-1}"><span class="vh">No target</span><span style="height:12px;display:grid;align-items:center">${icon('compass',16)}</span><span class="t">No target<span class="ck" aria-hidden="true">${icon('circle-check',18)}</span></span></button>`;
+const custom=`<button class="pk" role="radio" aria-checked="${aim==='custom'}" tabindex="${aim==='custom'?0:-1}"><span style="height:12px;display:grid;align-items:center">${icon('pencil',16)}</span><span class="t">Custom<span class="ck" aria-hidden="true">${icon('circle-check',18)}</span></span></button>`;
+const seg=(name,val,opts)=>`<div class="obj" role="radiogroup" aria-label="${name}: what to aim for">${opts.map(([k,l,ic])=>`<button role="radio" aria-checked="${k===val}" tabindex="${k===val?0:-1}">${l}</button>`).join('')}</div>`;
+const AIMS=[['raise','Raise','arrow-up'],['lower','Lower','arrow-down'],['keep','Keep','equal'],['range','Range','target'],['off','Off','compass']];
+const isC=aim==='custom';
+const prow=`<div class="mrow"><div class="hd"><span class="ico">${icon('audio-lines',20)}</span>Pitch</div>${isC?seg('Pitch',pa,AIMS):''}<div class="strip" id="s1"></div>${isC&&pa==='keep'?`<div class="sm muted">Near your usual, 168 Hz ±1 semitone</div>`:''}${isC&&pa==='range'?`<div class="vals"><span class="numin">${cu[0]}<span class="u">Hz</span></span><span class="muted">to</span><span class="numin">${cu[1]}<span class="u">Hz</span></span></div>`:''}</div>`;
+const rrow=`<div class="mrow"><div class="hd"><span class="ico">${icon('waves',20)}</span>Resonance<span class="tag">Not live yet</span></div>${isC?seg('Resonance',goal?'off':'off',AIMS):''}</div>`;
+document.getElementById('w').innerHTML=`<div class="opts" role="radiogroup" aria-label="Target">${goal?card('goal','Your goal'):''}${card('masc','Masculine')}${card('andro','Androgynous')}${card('fem','Feminine')}${none}${custom}</div>
+${aim==='goal'?`<div class="row" style="gap:var(--sp-2)"><span class="muted" style="display:grid">${icon(goal.dir==='raise'?'arrow-up':goal.dir==='lower'?'arrow-down':'target',18)}</span><span class="sm">${goal.name}</span></div>`:''}
+<section class="card" aria-label="Ranges">${prow}${rrow}</section>
+<details class="sm"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600">How ranges are set</summary><p class="muted">Masculine and Feminine: the middle 80% of male- and female-labelled reference voices. Androgynous: the gap between them. They describe measures, not how you sound.</p></details>`;
+const A=isC?(pa==='range'?cu:pa==='off'?'none':'none'):aim;
+strip(document.getElementById('s1'),LV.pitch,{aim:A==='none'?'none':A,goal,ticks:[95,145,170,230],aria:'Pitch, '+(aim==='goal'?goal.name:aim)});
+document.getElementById('dk').innerHTML=`<div class="in"><div class="dockl"></div><button class="btn btn-primary btn-lg">${icon('check',20)}Use</button></div>`;
+</script></body></html>

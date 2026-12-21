@@ -124,7 +124,6 @@ export const CUES: CueMeta[] = [
     missing: 'Too few different vowels were clear (at least 5 are needed).',
   },
 ];
-export const CUE_BY_ID = Object.fromEntries(CUES.map((c) => [c.id, c])) as Record<M3Cue, CueMeta>;
 
 /// A cue value in the unit shown. `model` values are in the model's units (see `cueVector`).
 export function toDisplay(id: M3Cue, v: number): number {

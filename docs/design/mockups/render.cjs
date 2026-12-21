@@ -155,6 +155,27 @@ variants.push(
   ['badrec-caveat', 's=progress', 'badrec-progress', [1440, 390], , ['light', 'dark']],
   ['badrec-caveat', '', 'badrec-caveat', [1440, 390], , ['light', 'dark']],
 );
+// Live round 2 (2026-12-21): one Live screen replaces Practice, Live pitch and the drills. Design: docs/design/live.md. Tests: live.test.cjs.
+pages.push('live', 'live-target');
+dark.push('live', 'live-target');
+variants.push(
+  ['live', 'm=all', 'live-all', [1440, 390], , ['light', 'dark']],
+  ['live', 'm=later&aim=fem', 'live-later', [390], , ['light', 'dark']],
+  ['live', 'aim=fem', 'live-preset', [390]],
+  ['live', 'goal=mix', 'live-goal-mix', [390]],
+  ['live', 'goal=none', 'live-nogoal', [390]],
+  ['live', 'aim=masc&m=all', 'live-all-masc', [390]],
+  ['live', 'aim=andro&m=all', 'live-all-andro', [390]],
+  ['live', 's=ready', 'live-ready', [390]],
+  ['live', 's=hear', 'live-hear', [390]],
+  ['live', 'm=all&g=glide', 'live-guide-glide', [390]],
+  ['live', 'g=hold', 'live-guide-hold', [390]],
+  ['live', 's=done', 'live-done', [390]],
+  ['live', 'm=all&s=silent', 'live-all-silent', [390], , ['light', 'dark']],
+  ['live', 'm=all&s=noise', 'live-all-noise', [390], , ['light', 'dark']],
+  ['live-target', 'aim=custom', 'live-target-custom', [390, 1440]],
+  ['live-target', 'goal=none&aim=fem', 'live-target-nogoal', [390]],
+);
 const onlyAt = process.argv.indexOf('--only'); // --only first-use,result-save : render just those output names (prefix match)
 const onlyList = onlyAt > 0 ? process.argv[onlyAt + 1].split(',') : null;
 const axeAt = process.argv.indexOf('--axe');
