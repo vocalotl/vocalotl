@@ -3,11 +3,15 @@
 //   const { T, lp } = eng.posteriors(audioFloat32_16k);            // log posteriors, T frames x eng.nClasses
 //   eng.setGraph(words, d);                                           // words[i][v] = array of class ids (pronunciation variant v of word i)
 //   const r = eng.align(lp, T, { alpha: 0.5, d: 4, ...penalties });  // { segs, visits }
+//   eng.liveStart(words, sentenceStarts, LIVE);  then per audio block  eng.livePush(block16k)  -> { sentence, word, frames }
+//   (live passage tracking, src/live.rs; settings frozen in bench/livetrack/frozen.json)
 // Frame t is centred at 12.5 ms + 10 ms * t; its left edge is 7.5 ms + 10 ms * t (frameTime).
 export const HOP = 0.01, T0 = 0.0075;
 export const frameTime = (f) => T0 + HOP * f;
 export const STRICT = { skip: 1e9, rep: 1e9, back: 0, garb: 0, enter: 0, garbOn: 0 };
 export const DEFAULTS = { alpha: 0.5, d: 4, skip: 16, rep: 12, back: 12, garb: 2, enter: 12, garbOn: 1 };
+// Live tracker settings (C2 of docs/research/prereg-live-passage-tracking.md); see bench/livetrack/frozen.json.
+export const LIVE = { loud: 0, jump: 40, hyst: 15 };
 
 export async function loadAligner(wasmUrl, modelUrl) {
   const [w, m] = await Promise.all([fetch(wasmUrl).then((r) => r.arrayBuffer()), fetch(modelUrl).then((r) => r.arrayBuffer())]);
@@ -31,6 +35,19 @@ export async function loadAligner(wasmUrl, modelUrl) {
       const u = Uint16Array.from(a); const p = put(u); const s = x.set_graph(p, u.length, d); x.dealloc(p, u.byteLength);
       if (s < 0) throw new Error('bad graph'); return s;
     },
+    liveStart(words, starts, o = {}) {
+      const q = { ...LIVE, ...o };
+      const a = [words.length]; for (const w of words) { a.push(w.length); for (const v of w) { a.push(v.length, ...v); } }
+      const u = Uint16Array.from(a); const st = Uint16Array.from(starts); const p = put(u); const ps = put(st);
+      const s = x.live_start(p, u.length, ps, st.length, q.loud, q.jump, q.hyst); x.dealloc(p, u.byteLength); x.dealloc(ps, st.byteLength);
+      if (s < 0) throw new Error('live tracker: bad graph or sentence starts'); return s;
+    },
+    livePush(audio) {
+      const a = put(audio); const sentence = x.live_push(a, audio.length); x.dealloc(a, audio.byteLength);
+      if (sentence < 0) throw new Error('live tracker not started');
+      return { sentence, word: x.live_word(), frames: x.live_frames() };
+    },
+    liveStop() { x.live_stop(); },
     align(lp, T, o = {}) {
       const q = { ...DEFAULTS, ...o }; const par = Float32Array.from([q.alpha, q.d, q.skip, q.rep, q.back, q.garb, q.enter, q.garbOn]);
       const l = put(lp), pp = put(par); const n = x.align(l, T, pp); x.dealloc(l, lp.byteLength); x.dealloc(pp, 32);

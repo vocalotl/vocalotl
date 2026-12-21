@@ -1,0 +1,24 @@
+{
+ "rule": "Per candidate: the grid point passing the most of criteria 1-5 over both conditions; ties: higher mean of the four sentence-correct values (1a, 1b x clean, phone); then lower cost (C1: longer R; C2: equal cost).",
+ "explore_run": "50732453801",
+ "configs": {
+  "C1": "C1 R=1 E=0 J=40",
+  "C2": "C2 loud=0 J=40 H=15"
+ },
+ "explore": {
+  "C1": {
+   "passes_of_14": 7,
+   "mean_sentence_correct": 0.9582,
+   "runner_up": "C1 R=1 E=0 J=20",
+   "runner_up_passes": 7,
+   "runner_up_mean": 0.9493
+  },
+  "C2": {
+   "passes_of_14": 10,
+   "mean_sentence_correct": 0.9721,
+   "runner_up": "C2 loud=1 J=40 H=15",
+   "runner_up_passes": 10,
+   "runner_up_mean": 0.9715
+  }
+ }
+}

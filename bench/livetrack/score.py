@@ -70,6 +70,9 @@ def main():
         spk, text, sc, cond = tid.split("|")
         na = int(na)
         t = truth[tid]
+        # a reading is its speech: from its first word's start to its last word's end (the sentence files keep some silence)
+        for r in t["readings"]:
+            r["a"], r["b"] = r["words"][0][1], r["words"][-1][2]
         d = unrle(ds, na)
         w = unrle(dw, na)
         acc, prev, rid, wlo, whi, since = truth_frames(t, na)
