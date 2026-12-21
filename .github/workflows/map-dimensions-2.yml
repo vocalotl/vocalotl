@@ -2,17 +2,18 @@
 # sessions, reliability between disjoint session sets, with a channel control for the similarity result. Reads exactly the 19 dev
 # session files frozen in round 1 (release cv-sessions; never a .locked. or other file) and the ECAPA embeddings (Common Voice from
 # private release emb-v1; LibriSpeech and VCTK from public extract-embeddings artifacts, pinned by id on confirm). Output: aggregate
-# tables only (artifact map-dimensions-2-<phase>). counts = speaker counts only; explore may be repeated; confirm is scored once.
+# tables only (artifact map-dimensions-2-<phase>). counts = speaker counts and input hashes only; confirm is scored once. There is no
+# real-data explore phase: nothing is fitted, and rehearsal uses the synthetic tests (bench/test_map_dimensions_2.py).
 name: map-dimensions-2
 run-name: map-dimensions-2 ${{ inputs.phase }}
 on:
   workflow_dispatch:
     inputs:
       phase:
-        description: counts, explore (may be repeated) or confirm (scored once; needs Amendment 1 and bench/map_dimensions_2_frozen.json)
+        description: counts (speaker counts and input hashes only, no statistic) or confirm (scored once; needs Amendment 1 and bench/map_dimensions_2_frozen.json)
         required: true
         type: choice
-        options: [counts, explore, confirm]
+        options: [counts, confirm]
 permissions:
   contents: read
   actions: read
@@ -50,12 +51,9 @@ jobs:
           python3 -I -c 'import json; print("\n".join(json.load(open("bench/map_dimensions_frozen.json"))["inputs_sha256"]))' > names.txt
           while read -r n; do gh release download cv-sessions -R vocalotl/vocalotl-data -p "$n" -D "$RUNNER_TEMP/priv/sessions"; done < names.txt
           ls "$RUNNER_TEMP/priv/sessions" | grep -c .
-          if [ "${{ inputs.phase }}" != counts ]; then
-            gh release download emb-v1 -R vocalotl/vocalotl-data -p 'emb-commonvoice-cv3-*of*.jsonl' -D "$RUNNER_TEMP/priv/emb"
-            ls "$RUNNER_TEMP/priv/emb" | grep -c .
-          fi
-      - name: Public embeddings (explore - latest unexpired artifact per name; confirm - the frozen artifact ids)
-        if: inputs.phase != 'counts'
+          gh release download emb-v1 -R vocalotl/vocalotl-data -p 'emb-commonvoice-cv3-*of*.jsonl' -D "$RUNNER_TEMP/priv/emb"
+          ls "$RUNNER_TEMP/priv/emb" | grep -c .
+      - name: Public embeddings (counts - latest unexpired artifact per name, ids and sha256 recorded; confirm - the frozen artifact ids)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

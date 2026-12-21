@@ -47,7 +47,8 @@ SPACES = [
 LABEL = dict(SPACES)
 MODEL_ORDER = ("as", "a2s", "a3s")  # candidates for the map, in the registered order of preference
 SIM_SPACES = ("a", "a3", "as", "a3s", "b1", "b2")  # compared with (c) on reference voices
-REF_SPACE = {"a2": "a", "a2s": "as"}  # references (long recordings) are not shrunk (round 1)
+REF_SPACE = {"a2": "a", "a2s": "as"}
+SHRUNK = ("a2", "a2s")  # use the frozen Sigma_e, estimated on the round-1 explore speakers' sessions  # references (long recordings) are not shrunk (round 1)
 CHANNEL = ["SNR", "hum level", "native rate"]
 RESULTS_DOC = "docs/research/map-dimensions-2-results.md"
 
@@ -116,6 +117,32 @@ def usable_sessions(spk, k, placed):
     peak, F0 tracked and ln s finite."""
     return [placed[(k, i)] for i, j in enumerate(spk[k]["sessions"])
             if j.get("status") == "ok" and j.get("complete") and placed[(k, i)].ok]
+
+
+def k_vs_1(sessions, k):
+    """The last k + 1 usable sessions: A = the earlier k, B = the last one; None if fewer than k + 1."""
+    if len(sessions) < k + 1:
+        return None
+    last = sessions[-(k + 1):]
+    return last[:k], last[k:]
+
+
+def rel_kv1(pairs, rng=None):
+    """Reliability of the k-mean A, with B an independent later session: sum over dimensions of cov(A, B) / sum of var(A), across
+    speakers (ddof 1); with rng, also the speaker-bootstrap 95% interval."""
+    A = np.array([a for a, _ in pairs], float)
+    B = np.array([b for _, b in pairs], float)
+
+    def r(idx):
+        a, b = A[idx], B[idx]
+        ac, bc = a - a.mean(0), b - b.mean(0)
+        return float((ac * bc).sum() / (ac * ac).sum())
+
+    point = r(np.arange(len(A)))
+    if rng is None:
+        return point
+    vals = [r(rng.integers(0, len(A), len(A))) for _ in range(V.boot_ci.__defaults__[0])]
+    return point, (float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5)))
 
 
 def disjoint_sets(sessions, k):
@@ -220,7 +247,7 @@ def run(args):
             out["counts"][f"{ph}/{sex}"] = {"speakers": len(ids), "usable_sessions": sum(len(us[k]) for k in ids),
                                             **{f"ge{n}_usable": sum(len(us[i]) >= n for i in ids) for n in range(2, 7)}}
     L = [f"# Map dimensions round 2, {args.phase} phase", "", f"Registration `docs/research/prereg-map-dimensions-2.md`. Seed {SEED}. Aggregates only.", "",
-         "## Counts (speakers with at least 2k usable sessions)", "", "```", json.dumps(out["counts"], indent=1), "```", ""]
+         "## Counts (speakers by number of usable sessions; round-1 phase)", "", "```", json.dumps(out["counts"], indent=1), "```", ""]
     if args.phase == "counts":
         Path(args.out).write_text("\n".join(L) + "\n")
         if args.json:
@@ -229,75 +256,100 @@ def run(args):
 
     refs, rpl, ph_ref, v1 = place_references(model, args.repo, args.emb or [])
     emb_of = {(r["corpus"], str(r["speaker"])): r["_emb"] for r in refs if r["_emb"] is not None}
-    ref_ph = [(r, pl) for r, pl in rpl if ph_ref[(r["corpus"], str(r["speaker"]))] == args.phase]
+    ref_ph = [(r, pl) for r, pl in rpl if ph_ref[(r["corpus"], str(r["speaker"]))] == "confirm"]  # round-1 confirm reference pool
     assert np.allclose(v1, frozen["y1_direction"], atol=1e-9), "y1 direction differs from the frozen one"
     geo = Geometry(model, frozen["sigma_e"], v1)
-    ids = {sex: [k for k, v in spk.items() if v["sex"] == sex and ph_cv[("commonvoice", k)] == args.phase] for sex in ("F", "M")}
+    # scored speakers: every eligible speaker (nothing of round 2 is fitted on Common Voice sessions); the shrunk spaces only on
+    # round-1 confirm speakers, because Sigma_e was estimated on the round-1 explore speakers' sessions
+    ids_all = {sex: [k for k, v in spk.items() if v["sex"] == sex] for sex in ("F", "M")}
+    ids_conf = {sex: [k for k in ids_all[sex] if ph_cv[("commonvoice", k)] == "confirm"] for sex in ("F", "M")}
+    ids_for = lambda sp: ids_conf if sp in SHRUNK else ids_all
+    ids = ids_all
     out["counts"]["refs_phase"] = {c: sum(r["corpus"] == c for r, _ in ref_ph) for c in ("librispeech", "vctk", "commonvoice")}
     out["counts"]["refs_phase_with_embedding"] = sum(r["_emb"] is not None for r, _ in ref_ph)
-    out["counts"]["cv_phase_speakers_with_embedding"] = sum(("commonvoice", k) in emb_of for s in ids for k in ids[s])
+    out["counts"]["cv_speakers_with_embedding"] = sum(("commonvoice", k) in emb_of for s in ids for k in ids[s])
 
-    # ---------------- T1: reliability between two disjoint sets of k sessions
-    L += ["## T1 Reliability between two disjoint sets of k sessions (within sex)", "",
-          "Per space and k: speakers; R [95%]; displacement ratio; verdict. (x alone: R = ICC.)", ""]
-    t1, pairs_of = {}, {}
+    # ---------------- T1 (primary): reliability of a k-session mean against one later disjoint session
+    L += ["## T1 Reliability of a k-session mean (primary: k sessions against the next, disjoint session; within sex)", "",
+          "Per space and k: speakers; R_k [95%]; verdict. R_k = sum of between-speaker covariances of the k-mean A with the later session B "
+          "/ sum of variances of A (the share of the k-mean's spread that is the person).", ""]
+    t1 = {}
     md = []
     for sp, label in SPACES:
         row = [label]
         for k in KS:
             for sex in ("F", "M"):
                 pairs = []
-                for i in ids[sex]:
-                    d = disjoint_sets(us[i], k)
+                for i in ids_for(sp)[sex]:
+                    d = k_vs_1(us[i], k)
                     if d:
-                        pairs.append((set_pos(geo, sp, d[0], k), set_pos(geo, sp, d[1], k)))
-                pairs_of[(sp, k, sex)] = pairs
+                        pairs.append((set_pos(geo, sp, d[0], k), set_pos(geo, sp, d[1], 1)))
                 n = len(pairs)
-                if n < 5:
+                if n < 10:
                     t1[f"{sp}/k{k}/{sex}"] = {"n": n, "verdict": "not scorable"}
-                    row.append(f"k{k} {sex}: n {n}")
+                    row.append(f"{n}; not scorable")
                     continue
-                R, Rci = MD.reliability([np.array(p) for p in pairs], rng)
-                disp = MD.displacement_ratio(pairs) if sp != "x" else None
-                verdict, why = r_verdict(n, R, Rci, disp if sp != "x" else None)
-                t1[f"{sp}/k{k}/{sex}"] = {"n": n, "R": R, "R_ci": Rci, "disp": disp, "verdict": verdict, "why": why}
-                row.append(f"k{k} {sex}: {n}; {V.f(R)} {V.ci(Rci)}; {V.f(disp)}; {verdict}")
+                R, Rci = rel_kv1(pairs, rng)
+                verdict, why = r_verdict(n, R, Rci, None)
+                t1[f"{sp}/k{k}/{sex}"] = {"n": n, "R": R, "R_ci": Rci, "verdict": verdict, "why": why}
+                row.append(f"{n}; {V.f(R)} {V.ci(Rci)}; {verdict}")
         md.append(row)
-    L += ["| space | " + " | ".join(f"k{k} {s}" for k in KS for s in ("F", "M")) + " |", "|---|" + "---|" * 6]
-    for row in md:
-        L.append("| " + row[0] + " | " + " | ".join(c.split(": ", 1)[1] for c in row[1:]) + " |")
-    L.append("")
-    passing = {}
-    for sp, label in SPACES:
-        for k in KS:
-            ok = all(t1[f"{sp}/k{k}/{s}"].get("verdict") == "pass" for s in ("F", "M"))
-            passing[(sp, k)] = ok
+    MD.table(L, ["space"] + [f"k{k} {s}" for k in KS for s in ("F", "M")], md)
+    passing = {(sp, k): all(t1[f"{sp}/k{k}/{s}"].get("verdict") == "pass" for s in ("F", "M")) for sp, _ in SPACES for k in KS}
+    m_only = {(sp, k): t1[f"{sp}/k{k}/M"].get("verdict") == "pass" and t1[f"{sp}/k{k}/F"].get("verdict") == "not scorable"
+              for sp, _ in SPACES for k in KS}
     out["t1"] = t1
-    L += ["Both sexes pass: " + ("; ".join(f"{sp} k{k}" for (sp, k), ok in passing.items() if ok) or "none"), ""]
+    L += ["Both sexes pass: " + ("; ".join(f"{sp} k{k}" for (sp, k), ok in passing.items() if ok) or "none"),
+          "", "M passes, F not scorable: " + ("; ".join(f"{sp} k{k}" for (sp, k), ok in m_only.items() if ok) or "none"), ""]
 
-    # same speakers at every k (those with 6+ usable sessions): R by k and the Spearman-Brown prediction from k = 1
-    L += ["Same speakers at every k (6+ usable sessions; the last 6: k=1 uses sessions 5-6, k=2 3-6, k=3 1-6): R, and Spearman-Brown from k=1", ""]
+    # same speakers at every k (4+ usable sessions; B = the 4th of the last 4, A = the 1, 2 or 3 before): R_k and Spearman-Brown from k = 1
+    L += ["Same speakers at every k (4+ usable sessions; B = the last, A = the 1, 2, 3 sessions before it): R_k, and Spearman-Brown from R_1", ""]
     md = []
     out["common_subset"] = {}
     for sp, label in SPACES:
         row = [label]
         for sex in ("F", "M"):
-            sub = [i for i in ids[sex] if len(us[i]) >= 6]
-            if len(sub) < 5:
-                row.append("n/a")
+            sub = [i for i in ids_for(sp)[sex] if len(us[i]) >= 4]
+            if len(sub) < 10:
+                row.append(f"n {len(sub)}")
                 continue
-            Rs = {}
-            for k in KS:
-                arrs = [np.array([set_pos(geo, sp, s[0], k), set_pos(geo, sp, s[1], k)]) for s in (disjoint_sets(us[i][-6:][-2 * k:], k) for i in sub)]
-                Rs[k] = MD.reliability(arrs)
+            Rs = {k: rel_kv1([(set_pos(geo, sp, a, k), set_pos(geo, sp, b, 1)) for a, b in (k_vs_1(us[i][-4:][-(k + 1):], k) for i in sub)])
+                  for k in KS}
             out["common_subset"][f"{sp}/{sex}"] = {"n": len(sub), **{f"R_k{k}": Rs[k] for k in KS}}
             row.append(f"n {len(sub)}: " + ", ".join(f"{V.f(Rs[k])} (SB {V.f(spearman_brown(Rs[1], k))})" for k in KS))
         md.append(row)
     MD.table(L, ["space", "F: R k1, k2, k3", "M: R k1, k2, k3"], md)
 
+    # ---------------- T1b (secondary, descriptive): two disjoint sets of k sessions each; R (ANOVA), displacement ratio
+    L += ["## T1b Two disjoint sets of k sessions each (secondary; the last 2k usable sessions)", "",
+          "Per space and k: speakers; R [95%]; displacement ratio.", ""]
+    pairs_of = {}
+    md = []
+    out["t1b"] = {}
+    for sp, label in SPACES:
+        row = [label]
+        for k in KS:
+            for sex in ("F", "M"):
+                pairs = []
+                for i in ids_for(sp)[sex]:
+                    d = disjoint_sets(us[i], k)
+                    if d:
+                        pairs.append((set_pos(geo, sp, d[0], k), set_pos(geo, sp, d[1], k)))
+                pairs_of[(sp, k, sex)] = pairs
+                n = len(pairs)
+                if n < 10:
+                    row.append(f"{n}")
+                    continue
+                R, Rci = MD.reliability([np.array(p) for p in pairs], rng)
+                disp = MD.displacement_ratio(pairs) if sp != "x" else None
+                out["t1b"][f"{sp}/k{k}/{sex}"] = {"n": n, "R": R, "R_ci": Rci, "disp": disp}
+                row.append(f"{n}; {V.f(R)} {V.ci(Rci)}; {V.f(disp)}")
+        md.append(row)
+    MD.table(L, ["space"] + [f"k{k} {s}" for k in KS for s in ("F", "M")], md)
+
     # neighbour stability: the 10 nearest LibriSpeech + VCTK reference voices of this phase from set A and from set B
     pool = [(r, pl) for r, pl in ref_ph if r["corpus"] in MD.REF_CORPORA]
-    L += ["Neighbour stability: share of the 10 nearest reference voices (this phase's LibriSpeech + VCTK) in common between sets A and B:", ""]
+    L += ["Neighbour stability: share of the 10 nearest reference voices (round-1 confirm LibriSpeech + VCTK) in common between sets A and B:", ""]
     md = []
     out["neighbour_stability"] = {}
     for sp, label in SPACES:
@@ -433,7 +485,7 @@ def run(args):
     L += ["Channel control 2 and held-out descriptors: mean |difference| to the 10 neighbours in pool SD units ((c); space - (c) [95%]; negative = closer):", ""]
     MD.table(L, ["pool", "descriptor", "(c)", "(a-s) - (c)", "(a3-s) - (c)"], md_held)
 
-    # ---------------- T4u: neighbours of a Common Voice speaker placed from k sessions (set B), among this phase's CV references
+    # ---------------- T4u: neighbours of a Common Voice speaker placed from k sessions (set B), among the round-1 confirm Common Voice references
     L += ["## T4u Neighbours of a user placed from k sessions (descriptive): ECAPA cosine to the 10 nearest Common Voice reference voices", ""]
     cvref = [(r, pl) for r, pl in ref_ph if r["corpus"] == "commonvoice" and r["_emb"] is not None]
     md = []
@@ -470,7 +522,7 @@ def run(args):
     MD.table(L, ["k", "n", "(c) sim"] + [f"{LABEL[s]} - (c)" for s in MODEL_ORDER + ("b2",)], md)
 
     # ---------------- T5 drawing faithfulness against the model spaces without the /s/ peak (descriptive)
-    L += ["## T5 Drawing faithfulness (this phase's reference voices, all corpora): 10-NN overlap / Spearman of distances", ""]
+    L += ["## T5 Drawing faithfulness (round-1 confirm reference voices, all corpora): 10-NN overlap / Spearman of distances", ""]
     Z = [pl for _, pl in ref_ph]
     md = []
     out["t5"] = {}
@@ -500,6 +552,7 @@ def run(args):
                 break
         if dec["space"]:
             break
+    dec["m_passes_f_not_scorable"] = [f"{sp} k{k}" for (sp, k), ok in m_only.items() if ok]
     dec["drawing_b2_passes_at"] = [k for k in KS if passing[("b2", k)]]
     dec["c_passes_at"] = [k for k in KS if passing[("c", k)]]
     out["decision_inputs"] = dec
