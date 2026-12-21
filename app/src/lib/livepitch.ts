@@ -24,7 +24,7 @@ export const HOLD_OCT = 3;
 export const RESET_GAP = 5;
 /** A gap of at most this many frames inside a shown run does not restart the shortest-run count. */
 export const HANGOVER = 3;
-/** The noise floor is the lowest level of the unvoiced frames among the last this many frames (3 s). */
+/** The noise floor is the lowest level of the unvoiced frames among the last this many frames (3 s; see `Settings.floorS`). */
 export const FLOOR_N = 300;
 
 export type FrameState = 'ok' | 'unsure' | 'oct' | 'gap';
@@ -89,6 +89,16 @@ export interface Settings {
   medianN: number;
   /** The second stage, made new at each restart. */
   smoother: () => Smoother;
+  /** Window of the noise floor (s): the quietest unvoiced frame of this long ago counts (default 3 s, FLOOR_N frames). */
+  floorS?: number;
+  /**
+   * Start each voiced run from a short median: when a run held back by `minRun` is shown and the smoother has restarted, the smoother,
+   * the running median and the octave check start at the median of the run's held readings, so a stray first reading does not drag
+   * the start of a syllable.
+   */
+  seed?: boolean;
+  /** Only unvoiced runs of at least this many frames move the noise floor (default 1: every unvoiced frame). */
+  floorRun?: number;
 }
 /**
  * The registered candidate (bench/livepitch/frozen.json, chosen on explore data): 10 dB above the noise floor, runs of 80 ms, a median
@@ -117,6 +127,8 @@ export class Classifier {
   #s: Settings;
   // gate
   #lv: { i: number; db: number }[] = []; // monotone deque of unvoiced frame levels: its head is the noise floor
+  #uv: { i: number; db: number }[] = []; // unvoiced frames of the current run not yet counted (shorter than floorRun)
+  #uvRun = 0;
   #pending: { fr: Frame; f: number }[] = [];
   #lastShown = -1e9;
   // smoother
@@ -143,12 +155,24 @@ export class Classifier {
   push(f: number, vp?: number, db?: number): number | null {
     const i = this.frames.length;
     const s = this.#s;
-    // the noise floor: the quietest frame the tracker calls unvoiced in the last 3 s (kept while there is none, as in a long held note)
+    // the noise floor: the quietest frame the tracker calls unvoiced in the last 3 s (`floorS`). It moves only on unvoiced frames, so
+    // in a long held note it stays where it was (it does not rise to the last, loudest unvoiced frame before the note).
+    // With `floorRun`, only unvoiced runs of at least that many frames count (a pause or a noise, not a dropout inside the voice).
     if (db !== undefined && !(f > 0)) {
-      while (this.#lv.length && this.#lv[this.#lv.length - 1].db >= db) this.#lv.pop();
-      this.#lv.push({ i, db });
+      this.#uv.push({ i, db });
+      if (++this.#uvRun >= (s.floorRun ?? 1)) {
+        for (const u of this.#uv) {
+          while (this.#lv.length && this.#lv[this.#lv.length - 1].db >= u.db) this.#lv.pop();
+          this.#lv.push(u);
+        }
+        this.#uv = [];
+        const floorN = s.floorS === undefined ? FLOOR_N : Math.round(s.floorS / HOP_S);
+        while (this.#lv.length > 1 && this.#lv[0].i <= i - floorN) this.#lv.shift();
+      }
+    } else if (f > 0) {
+      this.#uv = [];
+      this.#uvRun = 0;
     }
-    while (this.#lv.length > 1 && this.#lv[0].i <= i - FLOOR_N) this.#lv.shift();
     const floor = this.floorDb;
     const pass =
       f > 0 &&
@@ -169,6 +193,7 @@ export class Classifier {
     this.#pending.push({ fr, f });
     if (this.#pending.length < s.minRun) return null;
     const first = this.#pending[0].fr.i;
+    if (s.seed && this.#sm === null) this.#seed(this.#pending.map((p) => p.f));
     for (const p of this.#pending) this.#show(p.fr, p.f);
     this.#pending = [];
     return first < i ? first : null;
@@ -179,6 +204,17 @@ export class Classifier {
     this.#sm = null;
     this.#y = null;
     this.#oct = [];
+  }
+
+  /** Start the smoother, the running median and the octave check at the median of these readings (Hz; creak left out). */
+  #seed(hz: number[]) {
+    const v = hz.filter((f) => f > FLOOR_HZ).map(toSt);
+    if (!v.length) return;
+    const m = median(v);
+    this.#sm = this.#s.smoother();
+    this.#sm.step(m);
+    this.#med = Array<number>(this.#s.medianN - 1).fill(m);
+    this.#y = m;
   }
 
   #show(fr: Frame, f: number) {

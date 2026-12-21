@@ -173,13 +173,13 @@ for (const width of [390, 1440]) {
       await axe(page, 'check-live');
       if (width === 390 && scheme === 'light')
         await page.screenshot({
-          path: '/tmp/claude-0/s/887215258692/scratchpad/soundcheck/check-390.png',
+          path: 'test-results/soundcheck/check-390.png',
         });
       await expect(page.getByTestId('check-result')).toBeVisible({ timeout: 15_000 });
       await axe(page, 'check-result');
       if (width === 390 && scheme === 'light')
         await page.screenshot({
-          path: '/tmp/claude-0/s/887215258692/scratchpad/soundcheck/result-390.png',
+          path: 'test-results/soundcheck/result-390.png',
         });
     });
   }
