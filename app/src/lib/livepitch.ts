@@ -20,6 +20,8 @@ export const FLOOR_HZ = 63.57;
 export const OCT_TOL_ST = 1.5;
 /** Octave-like frames in a row (within OCT_TOL_ST of each other) that make an octave leap real: the smoother restarts there. */
 export const HOLD_OCT = 3;
+/** With `Settings.seed`: held readings further than this (semitones) from the median of their run are shown at the median. */
+export const SEED_ST = 2;
 /** A gap longer than this (frames) restarts the smoother. */
 export const RESET_GAP = 5;
 /** A gap of at most this many frames inside a shown run does not restart the shortest-run count. */
@@ -93,12 +95,20 @@ export interface Settings {
   floorS?: number;
   /**
    * Start each voiced run from a short median: when a run held back by `minRun` is shown and the smoother has restarted, the smoother,
-   * the running median and the octave check start at the median of the run's held readings, so a stray first reading does not drag
-   * the start of a syllable.
+   * the running median and the octave check start at the median of the run's held readings, and held readings more than SEED_ST
+   * from that median are shown at it, so stray first readings do not drag the start of a syllable.
    */
   seed?: boolean;
   /** Only unvoiced runs of at least this many frames move the noise floor (default 1: every unvoiced frame). */
   floorRun?: number;
+  /** Octave-like frames in a row that make an octave leap real (default HOLD_OCT). */
+  holdOct?: number;
+  /**
+   * Keep the octave reference (the last shown pitch) across a gap of up to this long (s), for the octave check only, so an octave
+   * error at the start of a phrase is flagged instead of drawn (and the true voice after it flagged). Default: none (the reference
+   * goes with the smoother after RESET_GAP frames).
+   */
+  octRefS?: number;
 }
 /**
  * The registered candidate (bench/livepitch/frozen.json, chosen on explore data): 10 dB above the noise floor, runs of 80 ms, a median
@@ -137,6 +147,7 @@ export class Classifier {
   #sm: Smoother | null = null;
   #y: number | null = null; // last shown value (st)
   #oct: number[] = [];
+  #ref: { i: number; y: number } | null = null; // the last shown pitch (st), for the octave check across gaps (octRefS)
 
   constructor(s: Partial<Settings> = {}) {
     this.#s = { ...SETTINGS, ...s };
@@ -193,8 +204,8 @@ export class Classifier {
     this.#pending.push({ fr, f });
     if (this.#pending.length < s.minRun) return null;
     const first = this.#pending[0].fr.i;
-    if (s.seed && this.#sm === null) this.#seed(this.#pending.map((p) => p.f));
-    for (const p of this.#pending) this.#show(p.fr, p.f);
+    const m = s.seed && this.#sm === null ? this.#seed(this.#pending.map((p) => p.f)) : null;
+    for (const p of this.#pending) this.#show(p.fr, m !== null && p.f > FLOOR_HZ && Math.abs(toSt(p.f) - m) > SEED_ST ? toHz(m) : p.f);
     this.#pending = [];
     return first < i ? first : null;
   }
@@ -207,14 +218,15 @@ export class Classifier {
   }
 
   /** Start the smoother, the running median and the octave check at the median of these readings (Hz; creak left out). */
-  #seed(hz: number[]) {
+  #seed(hz: number[]): number | null {
     const v = hz.filter((f) => f > FLOOR_HZ).map(toSt);
-    if (!v.length) return;
+    if (!v.length) return null;
     const m = median(v);
     this.#sm = this.#s.smoother();
     this.#sm.step(m);
     this.#med = Array<number>(this.#s.medianN - 1).fill(m);
     this.#y = m;
+    return m;
   }
 
   #show(fr: Frame, f: number) {
@@ -226,15 +238,20 @@ export class Classifier {
       return;
     }
     const x = toSt(f);
-    if (this.#y !== null) {
-      const d = Math.abs(x - this.#y);
+    const s = this.#s;
+    const ref = this.#y ?? (s.octRefS !== undefined && this.#ref && fr.i - this.#ref.i <= s.octRefS / HOP_S ? this.#ref.y : null);
+    if (ref !== null) {
+      const d = Math.abs(x - ref);
       if (Math.abs(d - 12) <= OCT_TOL_ST || Math.abs(d - 24) <= OCT_TOL_ST) {
         const last = this.#oct[this.#oct.length - 1];
         if (last !== undefined && Math.abs(x - last) > OCT_TOL_ST) this.#oct = [];
         this.#oct.push(x);
         fr.st = 'oct';
         fr.f = f;
-        if (this.#oct.length >= HOLD_OCT) this.#restart();
+        if (this.#oct.length >= (s.holdOct ?? HOLD_OCT)) {
+          this.#restart();
+          this.#ref = null;
+        }
         return;
       }
     }
@@ -244,6 +261,7 @@ export class Classifier {
     this.#sm ??= this.#s.smoother();
     const y = this.#sm.step(this.#med.length > 1 ? median(this.#med) : x);
     this.#y = y;
+    this.#ref = { i: fr.i, y };
     fr.st = 'ok';
     fr.f = toHz(y);
   }
