@@ -22,15 +22,18 @@ pub struct Params {
     pub garb_pen: f32,
     pub garb_enter: f32,
     pub garb_on: bool,
+    /// Sentence jumps (live tracking): from the end of any word, or the silence / garbage after it, to the start of any sentence
+    /// (see `Compiled::set_sentence_starts`), forward or back, at this cost. 1e9 = off (the offline decoders).
+    pub jump_pen: f32,
 }
 
 impl Params {
     /// Strict forced alignment: no skips, repeats or garbage (the M0 behaviour).
     pub fn strict(alpha: f32, d: usize) -> Params {
-        Params { alpha, d, skip_pen: 1e9, rep_pen: 1e9, rep_back: 0, garb_pen: 0.0, garb_enter: 0.0, garb_on: false }
+        Params { alpha, d, skip_pen: 1e9, rep_pen: 1e9, rep_back: 0, garb_pen: 0.0, garb_enter: 0.0, garb_on: false, jump_pen: 1e9 }
     }
     pub fn robust(alpha: f32, d: usize) -> Params {
-        Params { alpha, d, skip_pen: DEFAULT_SKIP, rep_pen: DEFAULT_REP, rep_back: 12, garb_pen: DEFAULT_GARB, garb_enter: DEFAULT_GARB_ENTER, garb_on: true }
+        Params { alpha, d, skip_pen: DEFAULT_SKIP, rep_pen: DEFAULT_REP, rep_back: 12, garb_pen: DEFAULT_GARB, garb_enter: DEFAULT_GARB_ENTER, garb_on: true, jump_pen: 1e9 }
     }
 }
 // Chosen on the dev speakers (coordinate search, run 48915156302; see README).
@@ -59,12 +62,13 @@ pub struct Compiled {
     gar: Vec<usize>,
     firsts: Vec<Vec<usize>>,
     ends: Vec<Vec<usize>>,
+    sent_start: Vec<bool>,
 }
 
 pub fn compile(words: &Words, d: usize) -> Compiled {
     assert!(d >= 2, "min duration must be at least 2 states");
     let nw = words.len();
-    let mut c = Compiled { s: 0, nw, d, kind: vec![], cls: vec![], sub: vec![], meta: vec![], first: vec![], sil: vec![], gar: vec![], firsts: vec![], ends: vec![] };
+    let mut c = Compiled { s: 0, nw, d, kind: vec![], cls: vec![], sub: vec![], meta: vec![], first: vec![], sil: vec![], gar: vec![], firsts: vec![], ends: vec![], sent_start: vec![false; nw] };
     let push = |c: &mut Compiled, kind: u8, cls: u16, sub: u16, meta: (u32, u16, u16), first: bool| -> usize {
         c.kind.push(kind);
         c.cls.push(cls);
@@ -113,6 +117,31 @@ impl Compiled {
         self.s
     }
 
+    pub fn n_words(&self) -> usize {
+        self.nw
+    }
+
+    /// Word indices that start a sentence (targets of sentence jumps).
+    pub fn set_sentence_starts(&mut self, starts: &[usize]) {
+        self.sent_start = vec![false; self.nw];
+        for &i in starts {
+            if i < self.nw {
+                self.sent_start[i] = true;
+            }
+        }
+    }
+
+    /// The word a state stands for: a phone state its word, the silence or garbage before word i the last word read (i - 1),
+    /// -1 before the first word.
+    pub fn state_word(&self, s: usize) -> i32 {
+        let w = self.meta[s].0 as i32;
+        if self.kind[s] == K_PH {
+            w
+        } else {
+            w - 1
+        }
+    }
+
     fn init(&self) -> Vec<f32> {
         let mut v = vec![NEG; self.s + 1];
         v[self.s] = 0.0;
@@ -144,6 +173,17 @@ impl Compiled {
                 }
             }
             sc.rep.push(best);
+        }
+        // best source of a sentence jump: any word end or the silence / garbage after it, or the start
+        let mut jump = (NEG, s_v);
+        if p.jump_pen < 1e8 {
+            jump = (prev[self.s], s_v);
+            for r in &sc.rep {
+                if r.0 > jump.0 {
+                    jump = *r;
+                }
+            }
+            jump.0 -= p.jump_pen;
         }
         let mut r_prev = (NEG, s_v);
         for i in 0..=self.nw {
@@ -205,6 +245,10 @@ impl Compiled {
             if r_prev.0 - p.skip_pen > rb {
                 rb = r_prev.0 - p.skip_pen;
                 rf = r_prev.1;
+            }
+            if self.sent_start[i] && jump.0 > rb {
+                rb = jump.0;
+                rf = jump.1;
             }
             r_prev = (rb, rf);
             for &f0 in &self.firsts[i] {
@@ -299,6 +343,43 @@ impl Compiled {
     /// Decode peak working set in bytes (for reporting): checkpoints plus one block of backpointers.
     pub fn working_bytes(&self, t: usize, block: usize) -> usize {
         ((t + block - 1) / block) * (self.s + 1) * 4 + block * self.s * 4
+    }
+}
+
+/// Online forward pass (live tracking): one frame at a time, no traceback. After each frame the best state is the best
+/// hypothesis of where the reader is (every hypothesis has the same length, so no end penalty applies).
+pub struct Online {
+    prev: Vec<f32>,
+    nx: Vec<f32>,
+    sc: Scratch,
+    pub frames: usize,
+}
+
+impl Online {
+    pub fn new(g: &Compiled) -> Online {
+        Online { prev: g.init(), nx: vec![NEG; g.s + 1], sc: Scratch::default(), frames: 0 }
+    }
+
+    /// One frame of emissions (n_classes, already `log post - alpha log prior`). Returns the best state.
+    pub fn step(&mut self, g: &Compiled, p: &Params, e: &[f32]) -> usize {
+        g.step(p, &mut self.sc, &self.prev, e, &mut self.nx, None);
+        std::mem::swap(&mut self.prev, &mut self.nx);
+        self.frames += 1;
+        // keep the scores bounded (f32 over long takes): subtract the best
+        let mut best = (NEG, 0usize);
+        for (s, &v) in self.prev[..g.s].iter().enumerate() {
+            if v > best.0 {
+                best = (v, s);
+            }
+        }
+        if best.0 > NEG / 2.0 {
+            for v in self.prev.iter_mut() {
+                if *v > NEG / 2.0 {
+                    *v -= best.0;
+                }
+            }
+        }
+        best.1
     }
 }
 

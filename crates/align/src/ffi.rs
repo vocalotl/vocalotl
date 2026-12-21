@@ -103,7 +103,7 @@ pub unsafe extern "C" fn align(lp: *const f32, t: usize, params: *const f32) -> 
     if q[1] as usize != GRAPH_D || t == 0 {
         return -1;
     }
-    let p = decode::Params { alpha: q[0], d: q[1] as usize, skip_pen: q[2], rep_pen: q[3], rep_back: q[4] as usize, garb_pen: q[5], garb_enter: q[6], garb_on: q[7] != 0.0 };
+    let p = decode::Params { alpha: q[0], d: q[1] as usize, skip_pen: q[2], rep_pen: q[3], rep_back: q[4] as usize, garb_pen: q[5], garb_enter: q[6], garb_on: q[7] != 0.0, jump_pen: 1e9 };
     let c = m.ncls;
     let r = decode::align(g, &p, std::slice::from_raw_parts(lp, t * c), t, c, &m.log_prior);
     LAST_WORK = g.working_bytes(t, decode::default_block(t));

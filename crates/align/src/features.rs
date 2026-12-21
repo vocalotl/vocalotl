@@ -151,3 +151,94 @@ impl FrontEnd {
         feat
     }
 }
+
+/// Log-mel features as audio arrives (live tracking). The raw log-mel frames are kept; each new frame is normalised once, when it
+/// is taken, with the statistics of all frames so far: the clamp floor `range` below their 99.9th percentile (a 0.01-nat
+/// histogram) and the band means of the clamped values, over all frames or (`loud`) only over frames whose mean log-mel is
+/// within 30 dB (6.91 nats) of the loudest frame so far.
+pub struct FeatStream {
+    pend: Vec<f32>,   // samples not yet consumed (a frame needs WIN, the hop is HOP)
+    raw: Vec<f32>,    // raw log-mel of every frame so far
+    level: Vec<f32>,  // mean raw log-mel per frame
+    hist: Vec<u32>,
+    taken: usize,
+    pub loud: bool,
+}
+
+const H_LO: f32 = -30.0;
+const H_STEP: f32 = 0.01;
+const H_N: usize = 6000;
+
+impl FeatStream {
+    pub fn new(loud: bool) -> FeatStream {
+        FeatStream { pend: vec![], raw: vec![], level: vec![], hist: vec![0; H_N], taken: 0, loud }
+    }
+
+    pub fn frames(&self) -> usize {
+        self.level.len()
+    }
+
+    pub fn taken(&self) -> usize {
+        self.taken
+    }
+
+    /// Append audio; computes the raw log-mel of every frame that is now complete.
+    pub fn push(&mut self, fe: &FrontEnd, x: &[f32]) {
+        self.pend.extend_from_slice(x);
+        let n = n_frames(self.pend.len());
+        if n == 0 {
+            return;
+        }
+        let used = n * HOP;
+        let need = (n - 1) * HOP + WIN;
+        let r = fe.raw_logmel(&self.pend[..need]);
+        for f in r.chunks(NMEL) {
+            for &v in f {
+                let b = (((v - H_LO) / H_STEP) as isize).clamp(0, H_N as isize - 1) as usize;
+                self.hist[b] += 1;
+            }
+            self.level.push(f.iter().sum::<f32>() / NMEL as f32);
+        }
+        self.raw.extend_from_slice(&r);
+        self.pend.drain(..used);
+    }
+
+    /// Normalise and return the frames not yet taken (n x NMEL), with the statistics of all frames so far.
+    pub fn take(&mut self, range: f32, scale: f32) -> Vec<f32> {
+        let t = self.frames();
+        if t == self.taken {
+            return vec![];
+        }
+        let total = (t * NMEL) as u64;
+        let k = ((total - 1) as f64 * PCTL).floor() as u64;
+        let (mut acc, mut bin) = (0u64, 0usize);
+        for (i, &c) in self.hist.iter().enumerate() {
+            acc += c as u64;
+            if acc > k {
+                bin = i;
+                break;
+            }
+        }
+        let floor = H_LO + (bin as f32 + 0.5) * H_STEP - range;
+        let top = self.level.iter().cloned().fold(f32::MIN, f32::max);
+        let mut mu = [0f64; NMEL];
+        let mut cnt = 0f64;
+        for (ti, f) in self.raw.chunks(NMEL).enumerate() {
+            if self.loud && self.level[ti] < top - 6.91 {
+                continue;
+            }
+            cnt += 1.0;
+            for b in 0..NMEL {
+                mu[b] += f[b].max(floor) as f64;
+            }
+        }
+        let mut out = Vec::with_capacity((t - self.taken) * NMEL);
+        for ti in self.taken..t {
+            for b in 0..NMEL {
+                out.push((self.raw[ti * NMEL + b].max(floor) - (mu[b] / cnt) as f32) / scale);
+            }
+        }
+        self.taken = t;
+        out
+    }
+}

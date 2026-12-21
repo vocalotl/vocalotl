@@ -35,10 +35,10 @@ The word shown (secondary question) is the best state's word at the newest decid
 Time runs in 10 ms frames of audio time. The **truth** at each frame is known by construction: inside a sentence reading, that sentence; in a gap or pause between the reading of sentence a and the next reading b, either a or b counts as right; before the first sentence, the first. For words: inside word w (reference boundaries), w - 1, w or w + 1 counts as right; between words, the neighbours.
 The **display** at audio time t is what the tracker emitted at its last tick at or before t (C2: every 100 ms; C1: every R s), so the CNN look-ahead, the block size and the hysteresis all count as delay. Computation time is measured separately (criterion 6) and added to the delay in criterion 2.
 
-1. **Sentence-correct time:** share of frames from the first to the last speech frame where the displayed sentence is right. Pooled per condition over (a) *faithful + pauses* and (b) *skip + false start + go back*.
+1. **Sentence-correct time:** share of frames from the first to the last speech frame where the displayed sentence is right. Pooled per condition over (a) *faithful + pauses* and (b) *skip + false start + go back*. *Amended 2026-12-21, before any VCTK audio was aligned (see below):* during the first 1.0 s of a reading, the sentence read just before it also counts as right (the delay that criterion 2 allows); later, it is wrong.
 2. **Delay sound to highlight:** for every reading of a sentence that follows the previous sentence in order (all scenarios), the time from its first speech frame to the first display of that sentence (0 if already shown; if never shown during the reading, its whole duration). 95th percentile, per condition, plus the 95th-percentile computation time per tick from criterion 6.
 3. **Recovery:** the same delay for readings that follow a discontinuity (the sentence after a skip; the sentence gone back to), per condition: 95th percentile, and the share recovered before that reading ends.
-4. **Spurious highlights:** episodes (maximal runs of frames) with a wrong display, per take, on *faithful + pauses*, per condition.
+4. **Spurious highlights:** episodes (maximal runs of frames) with a wrong display, per take, on *faithful + pauses*, per condition. *Amended (as 1):* a frame showing the sentence just read is late, not spurious (criterion 2 measures it), so it does not start an episode.
 5. **Agreement with the offline alignment:** the offline app alignment of the finished take (robust decoder, unchanged parameters) gives a sentence per frame; the share of speech frames where the live tracker's decision for that frame (as first emitted) is the same sentence, on *faithful + pauses*, per condition.
 6. **Cost:** WebAssembly in headless Chromium (Playwright) with 4x CPU throttling (the phone proxy used in `crates/align/README.md`), a 60 s Rainbow take in 100 ms blocks: computation per tick (C1: per run at the end of the 60 s buffer). Plus the tracker's added memory.
 7. **Words (secondary):** share of speech frames with a right word displayed, *faithful + pauses*, per condition.
@@ -61,6 +61,9 @@ The app's sentences last about 2-10 s (8-47 words; Rainbow median 15 words, abou
 3. **Ship (sentence highlight is feasible)** if a candidate passes every criterion 1-6 and 8 in both conditions on confirm. If both pass, the cheaper one. If none passes: don't ship, and the reading screen keeps the plain passage.
 4. Word highlight: only if the shipped candidate also passes 7.
 5. If a candidate ships, only a worker-level API is added (no UI); the mockup round decides how the highlight looks.
+
+## Amendment (2026-12-21, before any explore or confirm audio was aligned)
+The scorer's first run, on the espeak-ng plumbing takes only, showed that criteria 1 and 4 as first written counted the onset delay a second time: every new sentence starts with a few hundred milliseconds in which the previous sentence is still shown (the CNN alone needs 0.33 s of audio after a frame), so a 6-sentence reading lost about 8 % of its time to the delay that criterion 2 already allows up to 1.0 s, and every sentence change would have been a "wrong episode". The definitions were changed as marked in 1 and 4; no threshold, candidate, grid or data changed. Delay beyond 1.0 s still counts as wrong time.
 
 ## Known limits
 - Jumps, pauses and restarts are built from joined real sentence recordings, not from people actually losing their place; a restart repeats the same audio. Mid-sentence cuts end at aligned word boundaries.
