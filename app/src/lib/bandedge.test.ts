@@ -1,4 +1,4 @@
-// A band-limit finding is a problem only below 8 kHz: the analysis runs at 16 kHz, so a higher edge cannot touch it
+// A band-limit finding is a problem only below 5 kHz (owner, 2026-12-21); 5 kHz and above shows nothing
 // (docs/design/bad-recordings.md, "Band limit"). Flags, tiles and the sound check share `shownStatus`.
 import { describe, expect, it } from 'vitest';
 import type { Finding } from './dsp';
@@ -11,8 +11,8 @@ const band = (hz: number): Finding => ({ id: 'bandlimit', status: 'suspect', val
 describe('band edge', () => {
   it.each([
     [4900, true],
-    [5000, true],
-    [7900, true],
+    [5000, false],
+    [7900, false],
     [8000, false],
     [11000, false],
   ])('edge %i Hz: problem flag %s', (hz, problem) => {
@@ -27,12 +27,13 @@ describe('band edge', () => {
     expect(flags.filter((f) => f.level === 'problem')).toHaveLength(problem ? 1 : 0);
   });
 
-  it('the recording rule: under 5 kHz leaves resonance and weight out, 5-8 kHz is a note, 8 kHz and above nothing', () => {
+  it('the recording rule: under 5 kHz leaves resonance and weight out, 5 kHz and above nothing', () => {
     const run = (hz: number) =>
       assessRecording({ checks: { findings: [band(hz)] }, passage: null } as never).quality;
     expect(run(4900).excluded).toEqual({ scale: 'band', weight: 'band' });
-    expect(run(5000)).toEqual({ excluded: {}, notes: ['bandlimit'] });
-    expect(run(7900).notes).toContain('bandlimit');
+    expect(run(5000)).toEqual({ excluded: {}, notes: [] });
+    expect(run(7900)).toEqual({ excluded: {}, notes: [] });
+    expect(run(8000)).toEqual({ excluded: {}, notes: [] });
     expect(run(BAND_PASS_HZ)).toEqual({ excluded: {}, notes: [] });
     expect(run(11000)).toEqual({ excluded: {}, notes: [] });
   });

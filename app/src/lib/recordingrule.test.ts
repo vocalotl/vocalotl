@@ -148,10 +148,10 @@ describe('per measure: saved, the measure is not compared', () => {
     // a native rate under 10 kHz: the check is inconclusive, its value is half the rate
     expect(run({ findings: [f('bandlimit', 'inconclusive', 4000)] }).quality.excluded).toEqual({ scale: 'band', weight: 'band' });
   });
-  it('a band edge from 5 to 8 kHz is a note only', () => {
+  it('a band edge from 5 kHz up shows nothing', () => {
     const r = run({ findings: [f('bandlimit', 'suspect', 6000)] });
     expect(r.quality.excluded).toEqual({});
-    expect(r.quality.notes).toContain('bandlimit');
+    expect(r.quality.notes).not.toContain('bandlimit');
   });
   it('browser processing on: weight only', () => {
     expect(run({ processing: true }).quality.excluded).toEqual({ weight: 'processing' });
