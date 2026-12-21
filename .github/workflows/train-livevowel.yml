@@ -1,0 +1,127 @@
+name: train-livevowel
+
+# Live vowel research (docs/research/prereg-live-vowels.md). Trains the live vowel labeller (crates/align/train/train_live.py: limited
+# look-ahead CNN, causal normalisation) on augmented LibriSpeech train-clean-100 without the 40 held-out stage-A speakers, then runs stage A
+# (frame labels against our MFA labels) on the held-out speakers of one set. With model_run set, no training: the model is the artifact of
+# that run (the frozen model), used for the stage-A confirm scoring (once).
+#   gh api repos/OWNER/REPO/actions/workflows/train-livevowel.yml/dispatches -f ref=main -f 'inputs[stage_a]=explore'
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: training time in minutes (cosine schedule over the time)
+        default: '150'
+      width:
+        default: '160'
+      stage_a:
+        description: 'stage-A set to score: explore | confirm | none'
+        default: 'explore'
+      model_run:
+        description: 'run id whose livevowel model artifact to use instead of training (empty: train)'
+        default: ''
+      seed:
+        default: '0'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      DATA: ${{ github.workspace }}/../align-data
+      WORK: ${{ github.workspace }}/../align-work
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
+          df -h / | tail -1
+      - name: Tools
+        run: |
+          sudo apt-get update -q || true; sudo apt-get install -y -q ffmpeg unzip
+          python3 -m pip install --quiet numpy scipy soundfile pandas pyarrow
+          python3 -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Rust tests and native CLI
+        working-directory: crates/align
+        run: |
+          cargo test --release
+          cargo build --release
+      - name: Fetch corpora (train-clean-100 with our MFA labels, RIRs, DEMAND)
+        run: sh crates/align/train/fetch_data.sh "$DATA" libri rirs demand; df -h / | tail -1
+      - name: Restore pools
+        id: pools
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.WORK }}/pools
+          key: align-pools-v2-${{ hashFiles('crates/align/train/prep_pools.py', 'crates/align/train/augment.py', 'crates/align/train/codec.py', 'crates/align/train/data.py', 'crates/align/train/fetch_data.sh') }}-4000
+      - name: Build pools (noise, RIR, codec)
+        if: steps.pools.outputs.cache-hit != 'true'
+        working-directory: crates/align/train
+        run: |
+          mkdir -p "$WORK/pools"
+          python3 prep_pools.py noise --demand "$DATA/demand" --rirs "$DATA/rirs" --out "$WORK/pools"
+          python3 prep_pools.py rir --rirs "$DATA/rirs" --out "$WORK/pools"
+          python3 prep_pools.py codec --libri "$DATA/train/LibriSpeech/train-clean-100" --parquet "$DATA/ref/train100.parquet" --out "$WORK/pools" --n 4000 --procs 2
+      - name: Save pools
+        if: steps.pools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.WORK }}/pools
+          key: align-pools-v2-${{ hashFiles('crates/align/train/prep_pools.py', 'crates/align/train/augment.py', 'crates/align/train/codec.py', 'crates/align/train/data.py', 'crates/align/train/fetch_data.sh') }}-4000
+      - name: Train
+        if: inputs.model_run == ''
+        working-directory: crates/align/train
+        run: |
+          mkdir -p "$WORK/model" "$WORK/res"
+          python3 train_live.py --libri "$DATA/train/LibriSpeech/train-clean-100" --parquet "$DATA/ref/train100.parquet" --pools "$WORK/pools" \
+            --speakers ../../../bench/livevowel/speakers.json --out "$WORK/model" --minutes "${{ inputs.minutes }}" --width "${{ inputs.width }}" \
+            --seed "${{ inputs.seed }}" 2>&1 | tee "$WORK/res/train.log"
+          sha256sum "$WORK/model/livevowel.bin" | tee "$WORK/res/model.sha256"
+      - name: Frozen model from an earlier run
+        if: inputs.model_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: livevowel-model
+          run-id: ${{ inputs.model_run }}
+          github-token: ${{ github.token }}
+          path: ${{ env.WORK }}/model
+      - name: Stage A (held-out train-clean-100 speakers)
+        if: inputs.stage_a != 'none'
+        working-directory: crates/align/train
+        run: |
+          mkdir -p "$WORK/res"
+          sha256sum "$WORK/model/livevowel.bin" | tee -a "$WORK/res/model.sha256"
+          SA="$WORK/stage_a_${{ inputs.stage_a }}"
+          python3 stage_a.py render --libri "$DATA/train/LibriSpeech/train-clean-100" --parquet "$DATA/ref/train100.parquet" --pools "$WORK/pools" \
+            --speakers ../../../bench/livevowel/speakers.json --set "${{ inputs.stage_a }}" --out "$SA"
+          awk -F'\t' '{print $1".live\t"$2}' "$SA/list.tsv" > "$SA/list_live.tsv"
+          awk -F'\t' '{print $1".offline\t"$2}' "$SA/list.tsv" > "$SA/list_offline.tsv"
+          ../target/release/livevowel_cli "$WORK/model/livevowel.bin" "$SA/list_live.tsv" "$SA" | tee "$WORK/res/stage_a_cost_native.txt"
+          ../target/release/livevowel_cli ../models/align.bin "$SA/list_offline.tsv" "$SA"
+          for th in 0.0 0.5 0.7; do
+            python3 stage_a.py score --dir "$SA" --lp live --lp offline --theta $th --out "$WORK/res/stage_a_${{ inputs.stage_a }}_t$th.json" \
+              | tee "$WORK/res/stage_a_${{ inputs.stage_a }}_t$th.txt"
+          done
+          cp "$SA/manifest.json" "$WORK/res/stage_a_${{ inputs.stage_a }}_manifest.json"
+      - name: Collect outputs
+        if: always()
+        run: |
+          mkdir -p out/model
+          cp -r "$WORK/res" out/res || true
+          cp "$WORK/model/livevowel.bin" "$WORK/model/train_info.json" out/model/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: livevowel-res-${{ inputs.stage_a }}-${{ github.run_id }}
+          path: out/res
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: inputs.model_run == ''
+        with:
+          name: livevowel-model
+          path: out/model
+          retention-days: 30

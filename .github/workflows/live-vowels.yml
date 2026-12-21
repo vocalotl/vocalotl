@@ -1,0 +1,66 @@
+# Live vowel research, stage B (docs/research/prereg-live-vowels.md): fetch the stage-B LibriSpeech speakers of one set
+# (bench/livevowel/fetch.py), make the WORLD copies, and run the saved-take fuse and the labelled live candidates (vocalotl-livevowel) with
+# the labeller of a train-livevowel run. One JSONL of readings per shard; no audio is uploaded.
+name: live-vowels
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: 'explore | confirm'
+        default: explore
+      model_run:
+        description: run id of the train-livevowel run whose livevowel-model artifact is the labeller
+        required: true
+      shards:
+        default: "[0,1,2,3]"
+      nshards:
+        default: "4"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy soundfile pyworld pyarrow "setuptools<81"
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/pipeline && cargo build --release --bin vocalotl-livevowel
+      - name: Labeller
+        uses: actions/download-artifact@v4
+        with:
+          name: livevowel-model
+          run-id: ${{ inputs.model_run }}
+          github-token: ${{ github.token }}
+          path: model
+      - run: sha256sum model/livevowel.bin
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: fetch
+        run: python3 bench/livevowel/fetch.py bench/livevowel/speakers.json ${{ inputs.set }} work ${{ matrix.shard }}/${{ inputs.nshards }}
+      - name: live
+        run: crates/pipeline/target/release/vocalotl-livevowel --manifest work/manifest.tsv --cmudict cmudict.dict --labeller model/livevowel.bin --out live.jsonl --threads 4
+      - run: gzip -k live.jsonl && ls -la live.jsonl.gz && sha256sum live.jsonl.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-vowels-${{ inputs.set }}-${{ matrix.shard }}
+          path: live.jsonl.gz
+          retention-days: 30
+          compression-level: 0

@@ -5,9 +5,13 @@
 //!   i32 n_classes, f32 range (nats), f32 scale, n_classes x f32 log prior,
 //!   per layer: cout x f32 scale, cout x f32 bias, then int8 weights laid out (K, Cin, Cout).
 //! Layer kinds: 0 = conv + ReLU, 1 = residual (h = h + ReLU(conv h)), 2 = linear output (log-softmax follows).
+//! Format CNN3 (live vowel labeller, `train/train_live.py`): magic 0x434e4e33, each layer has a sixth i32 `right` (look-ahead frames of the
+//! layer; left padding dil (k-1) - right), and an i32 normalisation kind follows n_classes (0 = whole recording, 1 = causal,
+//! `features::CausalNorm`). CNN2 layers are centred (right = dil (k-1) / 2) with normalisation 0.
 use crate::features::{FrontEnd, NMEL};
 
 pub const MAGIC: i32 = 0x434e4e32;
+pub const MAGIC3: i32 = 0x434e4e33;
 
 pub struct Layer {
     pub cout: usize,
@@ -15,6 +19,8 @@ pub struct Layer {
     pub k: usize,
     pub dil: usize,
     pub kind: i32,
+    /// Look-ahead frames (inputs after the output frame); the layer uses dil (k-1) - right frames before it.
+    pub right: usize,
     pub bias: Vec<f32>,
     pub w: Vec<f32>, // (K, Cin, Cout), dequantised once at load
 }
@@ -25,6 +31,8 @@ pub struct Model {
     pub range: f32,
     pub scale: f32,
     pub log_prior: Vec<f32>,
+    /// Feature normalisation: 0 = over the whole recording (`FrontEnd::features`), 1 = causal (`CausalNorm`).
+    pub norm: i32,
     pub fe: FrontEnd,
 }
 
@@ -37,9 +45,11 @@ fn rd_f(b: &[u8], o: usize) -> Result<f32, String> {
 
 impl Model {
     pub fn load(b: &[u8]) -> Result<Model, String> {
-        if rd_i(b, 0)? != MAGIC {
+        let magic = rd_i(b, 0)?;
+        if magic != MAGIC && magic != MAGIC3 {
             return Err("bad magic".into());
         }
+        let v3 = magic == MAGIC3;
         let n = rd_i(b, 4)? as usize;
         if n == 0 || n > 64 {
             return Err("bad layer count".into());
@@ -48,20 +58,32 @@ impl Model {
         let mut o = 8;
         for _ in 0..n {
             let g = |i: usize| rd_i(b, o + 4 * i).map(|v| v as usize);
-            dims.push((g(0)?, g(1)?, g(2)?, g(3)?, rd_i(b, o + 16)?));
-            o += 20;
+            let (k, d) = (g(2)?, g(3)?);
+            let right = if v3 { g(5)? } else { d * k.saturating_sub(1) / 2 };
+            if k == 0 || right > d * (k - 1) {
+                return Err("bad layer padding".into());
+            }
+            dims.push((g(0)?, g(1)?, k, d, rd_i(b, o + 16)?, right));
+            o += if v3 { 24 } else { 20 };
         }
         let ncls = rd_i(b, o)? as usize;
-        let range = rd_f(b, o + 4)?;
-        let scale = rd_f(b, o + 8)?;
-        o += 12;
+        o += 4;
+        let norm = if v3 {
+            o += 4;
+            rd_i(b, o - 4)?
+        } else {
+            0
+        };
+        let range = rd_f(b, o)?;
+        let scale = rd_f(b, o + 4)?;
+        o += 8;
         let mut log_prior = Vec::with_capacity(ncls);
         for i in 0..ncls {
             log_prior.push(rd_f(b, o + 4 * i)?);
         }
         o += 4 * ncls;
         let mut layers = vec![];
-        for &(cout, cin, k, dil, kind) in &dims {
+        for &(cout, cin, k, dil, kind, right) in &dims {
             let sc: Vec<f32> = (0..cout).map(|i| rd_f(b, o + 4 * i)).collect::<Result<_, _>>()?;
             o += 4 * cout;
             let bias: Vec<f32> = (0..cout).map(|i| rd_f(b, o + 4 * i)).collect::<Result<_, _>>()?;
@@ -70,20 +92,25 @@ impl Model {
             let raw = b.get(o..o + nw).ok_or("model file truncated")?;
             let w: Vec<f32> = raw.iter().enumerate().map(|(i, &q)| (q as i8) as f32 * sc[i % cout]).collect();
             o += nw;
-            layers.push(Layer { cout, cin, k, dil, kind, bias, w });
+            layers.push(Layer { cout, cin, k, dil, kind, right, bias, w });
         }
         if layers[0].cin != NMEL || layers[n - 1].cout != ncls {
             return Err("model dimensions do not match the front-end".into());
         }
-        Ok(Model { layers, ncls, range, scale, log_prior, fe: FrontEnd::new() })
+        Ok(Model { layers, ncls, range, scale, log_prior, norm, fe: FrontEnd::new() })
     }
 
-    /// Convolution, same padding, dilation d, optional ReLU and residual add. x, y: (T, C) row-major.
+    /// Look-ahead of the whole network in frames (sum over layers).
+    pub fn lookahead(&self) -> usize {
+        self.layers.iter().map(|l| l.right).sum()
+    }
+
+    /// Convolution, same length (left padding dil (k-1) - right, right padding `right`), dilation d, optional ReLU and residual add. x, y: (T, C) row-major.
     /// For each frame the non-zero inputs of the kernel window are listed once (in tap, then channel order); each tile of output channels
     /// then runs through that list with its accumulators in registers. Every output channel still adds the same products to the bias in the
     /// same order (taps ascending, channels ascending, zeros skipped), so the result is the same as the plain loop nest.
     fn conv(l: &Layer, x: &[f32], t: usize, relu: bool, resid: Option<&[f32]>, y: &mut [f32]) {
-        let pad = (l.dil * (l.k - 1) / 2) as isize;
+        let pad = (l.dil * (l.k - 1) - l.right) as isize;
         let mut nz: Vec<(usize, f32)> = Vec::with_capacity(l.k * l.cin);
         for ti in 0..t {
             nz.clear();
@@ -183,7 +210,11 @@ impl Model {
 
     /// Audio (16 kHz mono) -> (T, log posteriors T x ncls).
     pub fn posteriors(&self, audio: &[f32]) -> (usize, Vec<f32>) {
-        let feat = self.fe.features(audio, self.range, self.scale);
+        let feat = if self.norm == 1 {
+            crate::features::features_causal(&self.fe, audio, self.range, self.scale)
+        } else {
+            self.fe.features(audio, self.range, self.scale)
+        };
         let t = feat.len() / NMEL;
         if t == 0 {
             return (0, vec![]);
@@ -232,7 +263,8 @@ impl CnnStream {
         let mut out = vec![];
         for li in 0..nl {
             let l = &m.layers[li];
-            let h = l.dil * (l.k - 1) / 2;
+            let h = l.right;
+            let left = l.dil * (l.k - 1) - l.right;
             let upto = if fin { self.n_in[li] } else { self.n_in[li].saturating_sub(h) };
             let from = self.n_out[li];
             if upto <= from {
@@ -241,7 +273,7 @@ impl CnnStream {
             let mut y = vec![0f32; (upto - from) * l.cout];
             {
                 let (buf, base, n_in) = (&self.bufs[li], self.base[li], self.n_in[li]);
-                let pad = h as isize;
+                let pad = left as isize;
                 for t in from..upto {
                     self.nz.clear();
                     for kk in 0..l.k {
@@ -289,7 +321,7 @@ impl CnnStream {
             }
             self.n_out[li] = upto;
             // drop input rows no later output of this layer needs
-            let keep_from = upto.saturating_sub(h);
+            let keep_from = upto.saturating_sub(left);
             if keep_from > self.base[li] + 256 {
                 let drop = keep_from - self.base[li];
                 self.bufs[li].drain(..drop * l.cin);
