@@ -16,6 +16,7 @@ residual CNN phone classifier, word-graph Viterbi with skips, repeats and garbag
 
 ## Layout
 `src/` engine (`ffi.rs` is the C ABI; `live.rs` the live passage tracker, research only: `docs/research/live-passage-tracking-results.md`, `live-tracking-round2-results.md`), `web/align.js` JS wrapper, `web/bench.*` Playwright bench, `models/` shipped model (`align.bin` 1.06 MB, `vocalotl_align.wasm` 75 KB),
+`src/livevowel.rs` the live vowel labeller (research: a CNN3 model with 92.5 ms look-ahead and causal normalisation, `train/train_live.py`, stage A `train/stage_a.py`, `livevowel_cli`, `web/bench_livevowel.mjs`, workflow `train-livevowel.yml`; `docs/research/prereg-live-vowels.md`),
 `train/` data, training and evaluation scripts, `results/` every printed number, `DATA_LICENCES.md`, workflow `.github/workflows/train-align.yml`
 (`gh workflow run train-align.yml -f minutes=45 -f width=256 -f dil=1,2,4,8,16 -f final=true`; `final=true` scores the test speakers once).
 Check: `cargo test`; rebuild wasm: `cargo build --release --target wasm32-unknown-unknown --lib`.

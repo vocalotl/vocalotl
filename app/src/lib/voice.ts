@@ -41,15 +41,6 @@ export type SuppressedReason =
   /** No pitch was tracked, so the harmonics cannot be placed. */
   | 'no-pitch';
 
-/// What to tell the person later (no UI exists yet): a retry hint per reason, in plain language.
-export const RETRY_HINT: Record<SuppressedReason, string> = {
-  'not-computed':
-    'Read the whole passage again in a quiet room, steadily and at your usual volume.',
-  'too-few-frames':
-    'Read the whole passage again, without skipping words, so more of your voiced sound can be measured.',
-  'no-pitch':
-    'Read the passage again in your usual voice; whispering or very low volume cannot be measured.',
-};
 
 export interface Reading {
   /** The measure; null when suppressed. */

@@ -89,10 +89,6 @@
     flex-wrap: wrap;
     padding: var(--sp-3) var(--sp-5);
   }
-  .statusline:hover {
-    transform: none;
-    box-shadow: var(--elev-1);
-  }
   .t {
     flex: 1;
     min-width: 200px;

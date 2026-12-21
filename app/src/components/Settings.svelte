@@ -880,10 +880,6 @@
     padding: 0;
     overflow: hidden;
   }
-  .group:hover {
-    transform: none;
-    box-shadow: var(--elev-1);
-  }
   .group h2 {
     margin: 0;
     padding: var(--sp-4) var(--sp-5) var(--sp-2);

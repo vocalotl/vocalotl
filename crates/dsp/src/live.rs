@@ -10,6 +10,11 @@
 //! - [`Kind::HeldVowel`] (L3): the vowel is known because the drill asks for it ("heed" /IY/, "who'd" /UW/): `m0avg` with that vowel's
 //!   norm and HSTW with that vowel's template, averaged with weight 1/2 each (fixed; no bootstrap live).
 //!
+//! - [`Kind::Labelled`] (LV, `docs/research/prereg-live-vowels.md`): running speech with a frame-level vowel label from outside (the live
+//!   vowel labeller of `crates/align`, or the forced alignment as an oracle). Chunks are runs of voiced, loud frames with one vowel label;
+//!   each chunk is a token of that vowel; the reading is 1/2 `m0avg` (each token against its vowel's norm) + 1/2 HSTW (each token's frames
+//!   against its vowel's template), as L3 with many vowels.
+//!
 //! The frozen models are the saved-take fuse models (`analysis::FUSE_MODELS`); nothing here is fitted. Readings are ln s in the gauge
 //! of those models, before the per-candidate calibration constant of the research (applied by the scorer, not here).
 
@@ -36,6 +41,8 @@ pub enum Kind {
     PooledFormant,
     /// The known vowel's label in the fuse models ("IY" or "UW").
     HeldVowel(&'static str),
+    /// Running speech, each chunk labelled with a vowel from outside.
+    Labelled,
 }
 
 impl Kind {
@@ -44,6 +51,7 @@ impl Kind {
             Kind::FreeHstw => "L1".into(),
             Kind::PooledFormant => "L2".into(),
             Kind::HeldVowel(v) => format!("L3_{}", v.to_lowercase()),
+            Kind::Labelled => "LV".into(),
         }
     }
     fn needs_formants(&self) -> bool {
@@ -55,7 +63,7 @@ impl Kind {
     /// Fewest analysed frames and chunks in the window for a reading.
     pub fn min_frames(&self) -> (usize, usize) {
         match self {
-            Kind::HeldVowel(_) => (20, 3),
+            Kind::HeldVowel(_) | Kind::Labelled => (20, 3),
             _ => (40, 3),
         }
     }
@@ -304,17 +312,28 @@ impl<'a> Live<'a> {
 
     /// Measure one closed chunk of the stream `x` (the F0 track `f0` must cover it).
     pub fn push(&mut self, x: &[f64], fs: u32, f0: &F0Track, iv: (f64, f64)) {
-        let label = match self.kind {
+        self.push_vowel(x, fs, f0, iv, None)
+    }
+
+    /// As `push`; for `Kind::Labelled` the chunk's vowel (index into the fuse templates).
+    pub fn push_vowel(&mut self, x: &[f64], fs: u32, f0: &F0Track, iv: (f64, f64), vowel: Option<usize>) {
+        let names = &self.lm.models.tmpl.names;
+        let label: &str = match self.kind {
             Kind::PooledFormant => "*",
             Kind::HeldVowel(v) => v,
             Kind::FreeHstw => "",
+            Kind::Labelled => match vowel {
+                Some(v) if v < names.len() => names[v].as_str(),
+                _ => return,
+            },
         };
+        let label = label.to_string();
         let Some(tok) = chunk_token(
             x,
             fs,
             f0,
             iv,
-            label,
+            &label,
             self.kind.needs_formants(),
             &mut self.tracker,
             &mut self.hs,
@@ -322,7 +341,11 @@ impl<'a> Live<'a> {
             return;
         };
         let (curve, nh) = if self.kind.needs_curve() {
-            hstw_curve(&tok, &self.lm.models.tmpl, self.vowel)
+            hstw_curve(
+                &tok,
+                &self.lm.models.tmpl,
+                if self.kind == Kind::Labelled { vowel } else { self.vowel },
+            )
         } else {
             (vec![], 0)
         };
@@ -366,7 +389,7 @@ impl<'a> Live<'a> {
                 let toks: Vec<&Token> = inw.iter().filter_map(|c| c.token.as_ref()).collect();
                 pooled_formant(&toks, self.lm.mu_star)?
             }
-            Kind::HeldVowel(_) => {
+            Kind::HeldVowel(_) | Kind::Labelled => {
                 let toks: Vec<&Token> = inw.iter().filter_map(|c| c.token.as_ref()).collect();
                 let hs = curve();
                 match m0avg(&toks, &self.lm.models.norms, None) {
@@ -400,8 +423,100 @@ pub fn run_stream(
     lm: &LiveModels,
     clock: &mut dyn FnMut() -> f64,
 ) -> RunOut {
+    let chunks: Vec<(f64, f64, Option<usize>)> = voiced_chunks(pcm, fs, f0)
+        .into_iter()
+        .map(|(a, b)| (a, b, None))
+        .collect();
+    run_chunks(
+        pcm,
+        fs,
+        f0,
+        kind,
+        &chunks,
+        LOOKAHEAD_S,
+        window_s,
+        update_s,
+        min_voiced_s,
+        lm,
+        clock,
+    )
+}
+
+/// Labelled chunks (start, end, vowel) of a stream, causally: frames voiced and loud as in `voiced_chunks` whose label is a vowel; runs of
+/// one vowel split into equal pieces of at most `CHUNK_MAX_S`, pieces under `CHUNK_MIN_S` dropped. `labels[j]` is the vowel (index into
+/// the fuse templates) of labeller frame j, centred at `lab_t0 + lab_hop j` s; the F0 frame at time t takes the nearest labeller frame.
+pub fn labelled_chunks(
+    x: &[f32],
+    fs: u32,
+    f0: &F0Track,
+    labels: &[Option<usize>],
+    lab_t0: f64,
+    lab_hop: f64,
+) -> Vec<(f64, f64, Option<usize>)> {
+    let n = f0.f0.len();
+    let hop = f0.hop;
+    let lv = frame_levels(x, fs, hop, n);
+    let mem = (LEVEL_MEMORY_S / hop).round() as usize;
+    let mut lab: Vec<Option<usize>> = vec![None; n];
+    let mut dq: std::collections::VecDeque<usize> = Default::default();
+    for i in 0..n {
+        while dq.back().map_or(false, |&j| lv[j] <= lv[i]) {
+            dq.pop_back();
+        }
+        dq.push_back(i);
+        while dq.front().map_or(false, |&j| j + mem < i) {
+            dq.pop_front();
+        }
+        let mx = lv[*dq.front().unwrap()];
+        if f0.f0[i] > F0_CENSOR_HZ && lv[i] >= mx - LEVEL_DROP_DB {
+            let j = ((i as f64 * hop - lab_t0) / lab_hop).round();
+            if j >= 0.0 && (j as usize) < labels.len() {
+                lab[i] = labels[j as usize];
+            }
+        }
+    }
+    let mut out = vec![];
+    let mut i = 0;
+    while i < n {
+        let Some(v) = lab[i] else {
+            i += 1;
+            continue;
+        };
+        let a = i;
+        while i < n && lab[i] == Some(v) {
+            i += 1;
+        }
+        let (t0, t1) = ((a as f64 * hop - hop / 2.0).max(0.0), (i - 1) as f64 * hop + hop / 2.0);
+        let len = t1 - t0;
+        let k = (len / CHUNK_MAX_S).ceil().max(1.0) as usize;
+        let piece = len / k as f64;
+        if piece < CHUNK_MIN_S {
+            continue;
+        }
+        for j in 0..k {
+            out.push((t0 + j as f64 * piece, t0 + (j + 1) as f64 * piece, Some(v)));
+        }
+    }
+    out
+}
+
+/// `run_stream` on given chunks (start, end, vowel); a chunk is pushed at the first update after `end + delay_s` (the look-ahead of
+/// whatever decided the chunk: the F0 tracker, or the vowel labeller when it waits longer).
+#[allow(clippy::too_many_arguments)]
+pub fn run_chunks(
+    pcm: &[f32],
+    fs: u32,
+    f0: &F0Track,
+    kind: Kind,
+    chunks: &[(f64, f64, Option<usize>)],
+    delay_s: f64,
+    window_s: f64,
+    update_s: f64,
+    min_voiced_s: f64,
+    lm: &LiveModels,
+    clock: &mut dyn FnMut() -> f64,
+) -> RunOut {
     let x: Vec<f64> = pcm.iter().map(|&v| v as f64).collect();
-    let chunks = voiced_chunks(pcm, fs, f0);
     let dur = pcm.len() as f64 / fs as f64;
     let mut live = Live::new(kind, window_s, lm);
     let mut out = RunOut {
@@ -418,18 +533,19 @@ pub fn run_stream(
     let mut k = 1;
     loop {
         let now = k as f64 * update_s;
-        if now > dur + LOOKAHEAD_S + 1e-9 {
+        if now > dur + delay_s + 1e-9 {
             break;
         }
         let t0 = clock();
-        while next < chunks.len() && chunks[next].1 + LOOKAHEAD_S <= now + 1e-9 {
-            live.push(&x, fs, f0, chunks[next]);
+        while next < chunks.len() && chunks[next].1 + delay_s <= now + 1e-9 {
+            let (a, b, v) = chunks[next];
+            live.push_vowel(&x, fs, f0, (a, b), v);
             next += 1;
         }
-        let v = live.reading(now - LOOKAHEAD_S);
+        let v = live.reading(now - delay_s);
         let cost = clock() - t0;
-        let lo = now - LOOKAHEAD_S - window_s;
-        let nv = voiced.iter().filter(|&&t| t > lo && t <= now - LOOKAHEAD_S).count() as f64 * f0.hop;
+        let lo = now - delay_s - window_s;
+        let nv = voiced.iter().filter(|&&t| t > lo && t <= now - delay_s).count() as f64 * f0.hop;
         out.t.push(now);
         out.value.push(v.unwrap_or(f64::NAN));
         out.eligible.push(nv >= min_voiced_s);
@@ -519,5 +635,47 @@ mod tests {
             let d = med[1] - med[0];
             assert!(d > 0.05, "{kind:?}: ln s moved {d:.3} for a 0.2 ln change");
         }
+    }
+
+    #[test]
+    fn labelled_candidate_moves_with_the_scale() {
+        let fs = 16000;
+        let lm = LiveModels::frozen();
+        let names = ["AA", "IY", "UW", "EH", "AO"];
+        let mut med = vec![];
+        for s in [0.9, 1.1] {
+            let x = talker(s, 130.0, fs, 4.0);
+            let f0 = track_f0(&x.iter().map(|&v| v as f64).collect::<Vec<_>>(), fs);
+            // labeller frames every 10 ms from 12.5 ms: the talker's vowel while voiced
+            let labels: Vec<Option<usize>> = (0..400)
+                .map(|j| {
+                    let t = 0.0125 + 0.01 * j as f64;
+                    let seg = (t / 0.25) as usize;
+                    (t - seg as f64 * 0.25 < 0.2).then(|| lm.models.tmpl.index(names[seg % 5]).unwrap())
+                })
+                .collect();
+            let ch = labelled_chunks(&x, fs, &f0, &labels, 0.0125, 0.01);
+            assert!(ch.len() >= 8, "{}", ch.len());
+            let r = run_chunks(
+                &x,
+                fs,
+                &f0,
+                Kind::Labelled,
+                &ch,
+                0.0925,
+                3.0,
+                0.1,
+                1.0,
+                &lm,
+                &mut || 0.0,
+            );
+            let mut v: Vec<f64> = r.value.iter().cloned().filter(|v| v.is_finite()).collect();
+            assert!(!v.is_empty(), "no reading");
+            med.push(crate::scale::median(&mut v));
+        }
+        let d = med[1] - med[0];
+        // m0avg alone moves by more than 0.1 here; the HSTW half barely moves on this two-resonance talker (its templates are fitted to
+        // real voices), so the blend is only checked for direction and some size. Real warps are tested in the research run.
+        assert!(d > 0.03, "ln s moved {d:.3} for a 0.2 ln change");
     }
 }

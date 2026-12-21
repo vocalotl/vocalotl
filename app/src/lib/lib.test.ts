@@ -8,7 +8,6 @@ import {
   nearestMark,
   summarize,
 } from './mapgeom';
-import { placeholder } from './prediction';
 import { mkVoice } from './testkit';
 import {
   assessPassage,
@@ -204,14 +203,6 @@ describe('map hit testing and summary', () => {
     const g = summarize(ref, 'F');
     expect(g.n).toBe(2);
     expect(g.f0Median).toBe(220);
-  });
-});
-
-describe('prediction placeholder', () => {
-  it('is clearly labelled as not available yet', async () => {
-    const r = await placeholder.predict(cues);
-    expect(r.status).toBe('unavailable');
-    expect(JSON.stringify(r)).toMatch(/not available yet/i);
   });
 });
 

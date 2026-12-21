@@ -43,3 +43,42 @@ def normalise(m, scale, rng=RANGE):
 
 def features(x, scale):
     return normalise(raw_logmel(x), scale)
+
+
+# ---- causal normalisation (live vowel labeller, docs/research/prereg-live-vowels.md); mirror of src/features.rs `CausalNorm` ----
+# Per frame, with statistics of frames <= t only:
+#   peak P[t] = max(max_b L[t,b], P[t-1] - DECAY); clamp C[t,b] = max(L[t,b], P[t] - RANGE)
+#   level e[t] = mean_b L[t,b], E[t] = max(e[t], E[t-1] - DECAY); frame t is "loud" if e[t] >= E[t] - GATE
+#   band mean M[t] over loud frames: k-th loud frame M_k = M_{k-1} + max(1/k, 1/N0) (C_k - M_{k-1}); unchanged on other frames
+#   output (C[t] - M[t]) / scale.
+DECAY = 0.0046        # nats per frame (about 2 dB/s)
+GATE = 6.91           # 30 dB
+N0 = 1000             # frames: running mean over the first 10 s of loud frames, then an EMA with that time constant
+
+
+def causal_normalise(m, scale, rng=RANGE):
+    """m: raw log-mel (T, NMEL) float32 -> causally normalised features (T, NMEL) float32."""
+    T = m.shape[0]
+    if T == 0:
+        return m.astype(np.float32)
+    mx = m.max(1).astype(np.float64); lv = m.mean(1, dtype=np.float64)
+    P = np.empty(T); E = np.empty(T); p = e = -np.inf
+    for t in range(T):
+        p = max(mx[t], p-DECAY); e = max(lv[t], e-DECAY); P[t] = p; E[t] = e
+    C = np.maximum(m.astype(np.float64), (P-rng)[:, None])
+    loud = lv >= E-GATE
+    idx = np.nonzero(loud)[0]
+    S = C[idx]; K = len(idx)
+    M = np.empty_like(S)
+    acc = np.zeros(m.shape[1])
+    for k in range(K):
+        a = max(1.0/(k+1), 1.0/N0)
+        acc = acc + a*(S[k]-acc)
+        M[k] = acc
+    cnt = np.cumsum(loud)-1          # index of the last loud frame <= t (frame 0 is always loud)
+    out = (C-M[cnt])/scale
+    return out.astype(np.float32)
+
+
+def features_causal(x, scale):
+    return causal_normalise(raw_logmel(x), scale)

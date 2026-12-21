@@ -26,6 +26,10 @@ name = "vocalotl-live"
 path = "src/bin/live.rs"
 
 [[bin]]
+name = "vocalotl-livevowel"
+path = "src/bin/livevowel.rs"
+
+[[bin]]
 name = "vocalotl-held"
 path = "src/bin/held.rs"
 

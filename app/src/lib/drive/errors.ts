@@ -36,11 +36,3 @@ export class DriveError extends Error {
 
 export const isDriveError = (e: unknown): e is DriveError =>
   e instanceof DriveError;
-
-/// Kinds that mean "the person must sign in again", not "something broke".
-export const needsSignIn = (e: unknown) =>
-  isDriveError(e) &&
-  (e.kind === 'auth' ||
-    e.kind === 'scope' ||
-    e.kind === 'popup-blocked' ||
-    e.kind === 'popup-closed');

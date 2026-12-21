@@ -284,10 +284,6 @@
     flex-direction: column;
     gap: var(--sp-2);
   }
-  .meter:hover {
-    transform: none;
-    box-shadow: var(--elev-1);
-  }
   .mrow {
     display: flex;
     align-items: center;

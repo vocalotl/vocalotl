@@ -113,19 +113,6 @@ fn db(v: f64) -> f64 {
     (v + 1e-30).ln() * (10.0 / std::f64::consts::LN_10)
 }
 
-fn median_in_place(v: &mut [f64]) -> f64 {
-    let n = v.len();
-    let cmp = |a: &f64, b: &f64| a.partial_cmp(b).unwrap();
-    let (_, hi, _) = v.select_nth_unstable_by(n / 2, cmp);
-    let hi = *hi;
-    if n % 2 == 1 {
-        hi
-    } else {
-        let lo = v[..n / 2].iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        0.5 * (lo + hi)
-    }
-}
-
 /// Line y = m x + b through the points, by the chosen method.
 fn fit_line(x: &[f64], y: &[f64], fit: TrendFit, scratch: &mut Vec<f64>) -> (f64, f64) {
     let n = x.len();
@@ -157,10 +144,10 @@ fn fit_line(x: &[f64], y: &[f64], fit: TrendFit, scratch: &mut Vec<f64>) -> (f64
                     }
                 }
             }
-            let m = median_in_place(scratch);
+            let m = crate::scale::median(scratch);
             scratch.clear();
             scratch.extend((0..n).map(|i| y[i] - m * x[i]));
-            (m, median_in_place(scratch))
+            (m, crate::scale::median(scratch))
         }
     }
 }
@@ -502,4 +489,24 @@ pub fn cpps_within(x: &[f64], fs: u32, s: &CppsSettings, keep: Option<&[(f64, f6
         t: out_t,
         cpp_db: out_c,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn robust_fits_ignore_an_outlier_and_take_the_mean_of_the_middle_slopes() {
+        let x = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
+        let mut y: Vec<f64> = x.iter().map(|v| 2.0 * v + 1.0).collect();
+        y[5] = 100.0;
+        let mut s = Vec::new();
+        for fit in [TrendFit::Robust, TrendFit::RobustSlow] {
+            let (m, b) = fit_line(&x, &y, fit, &mut s);
+            assert!((m - 2.0).abs() < 1e-12 && (b - 1.0).abs() < 1e-12, "{fit:?}: {m} {b}");
+        }
+        // slopes 1 and 3, residuals 0, -2, -2, 0: an even count takes the mean of the middle two
+        let (m, b) = fit_line(&[0.0, 1.0, 2.0, 3.0], &[0.0, 0.0, 2.0, 6.0], TrendFit::Robust, &mut s);
+        assert!((m - 2.0).abs() < 1e-12 && (b + 1.0).abs() < 1e-12, "{m} {b}");
+    }
 }

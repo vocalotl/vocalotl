@@ -1,7 +1,7 @@
 //! Raw C ABI for WebAssembly (single-threaded; state lives in statics). Called from web/align.js.
 //! Typical call order: load_model, set_graph, posteriors, align, result_len / result_copy.
 #![allow(static_mut_refs)]
-use crate::{cnn::Model, decode, live};
+use crate::{cnn::Model, decode, live, livevowel};
 
 static mut MODEL: Option<Model> = None;
 static mut GRAPH: Option<decode::Compiled> = None;
@@ -9,6 +9,8 @@ static mut GRAPH_D: usize = 0;
 static mut RESULT: Option<decode::Alignment> = None;
 static mut LAST_WORK: usize = 0;
 static mut LIVE: Option<live::Tracker> = None;
+static mut LV: Option<livevowel::LiveVowel> = None;
+static mut LV_BUF: Vec<f32> = Vec::new();
 
 #[no_mangle]
 pub extern "C" fn alloc(n: usize) -> *mut u8 {
@@ -218,4 +220,42 @@ pub unsafe extern "C" fn result_copy(kind: i32, out: *mut f32) {
             o[8 * i..8 * i + 8].copy_from_slice(&[v.word as f32, v.var as f32, v.n_phones as f32, v.start as f32, v.end as f32, v.conf_mean, v.conf_min, 0.0]);
         }
     }
+}
+
+/// Start the live vowel labeller (`livevowel.rs`) with the loaded model. Returns its look-ahead in frames, or -1 (no model, or not a
+/// live (causal) model).
+#[no_mangle]
+pub unsafe extern "C" fn lv_start() -> i32 {
+    let Some(m) = MODEL.as_ref() else { return -1 };
+    if m.norm != 1 {
+        return -1;
+    }
+    LV = Some(livevowel::LiveVowel::new(m));
+    LV_BUF.clear();
+    m.lookahead() as i32
+}
+
+/// Feed audio (16 kHz mono f32). Returns the number of new frames, or -1 without a labeller; their group posteriors (11 f32 per frame:
+/// AA AE AH AO EH ER IH IY UH UW, other) are read with `lv_copy`.
+#[no_mangle]
+pub unsafe extern "C" fn lv_push(audio: *const f32, n: usize) -> i32 {
+    let (Some(m), Some(l)) = (MODEL.as_ref(), LV.as_mut()) else { return -1 };
+    let lp = l.push(m, std::slice::from_raw_parts(audio, n));
+    LV_BUF.clear();
+    for r in lp.chunks(m.ncls) {
+        LV_BUF.extend_from_slice(&livevowel::groups(r));
+    }
+    (LV_BUF.len() / 11) as i32
+}
+
+/// Copies the group posteriors of the last `lv_push` (frames x 11 f32) to `out`.
+#[no_mangle]
+pub unsafe extern "C" fn lv_copy(out: *mut f32) {
+    std::slice::from_raw_parts_mut(out, LV_BUF.len()).copy_from_slice(&LV_BUF);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lv_stop() {
+    LV = None;
+    LV_BUF.clear();
 }
