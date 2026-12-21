@@ -38,3 +38,18 @@ export async function listMics(): Promise<MicInfo[]> {
     label: d.label || `Microphone ${i + 1}`,
   }));
 }
+
+/// A device label for a narrow button: the system's "Default - " prefix, USB ids and trademark marks dropped, a
+/// "Microphone (...)" wrapper unwrapped, long names cut with an ellipsis. The full label stays in the title.
+export function shortMicLabel(label: string, max = 26): string {
+  let s = label
+    .replace(/^(default|communications)\s*[-–:]\s*/i, '')
+    .replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/gi, '')
+    .replace(/\((R|TM)\)/gi, '')
+    .replace(/\s*\((built-in|internal)\)/gi, '')
+    .replace(/^(microphone|mic)\s*\((.+)\)$/i, '$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s) s = label.trim();
+  return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
+}

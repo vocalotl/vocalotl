@@ -24,7 +24,8 @@
   import ClipButton from './ClipButton.svelte';
   import Button from '../design/Button.svelte';
   import { LiveMic } from '../lib/livemic.svelte';
-  import { dropWorker, LiveSession, warmUp } from '../lib/liveclient';
+  import LiveSwatch from './LiveSwatch.svelte';
+  import { LiveSession, warmUp } from '../lib/liveclient';
   import { HOP_S, reading, type Frame } from '../lib/livepitch';
   import { startAndLatest } from '../lib/goal';
   import { goalState } from '../lib/goalStore.svelte';
@@ -45,6 +46,7 @@
     inRangeShare,
     isMet,
     pitchStatus,
+    axisFor,
     resolvePitch,
     PILL_TEXT,
     STATUS_TEXT,
@@ -67,6 +69,9 @@
   let timer: ReturnType<typeof setInterval> | undefined;
   let held = $state.raw<Frame[]>([]);
   let startHz = $state<number | null>(null);
+  let own = $state<[number, number] | null>(null);
+  let sessionsLoaded = $state(false);
+  let axisHeld = $state<[number, number] | null>(null);
   let sheet = $state(false);
   let draft = $state<TargetChoice>({ kind: 'none' });
   let open = $state<'hear' | 'guide' | null>(null);
@@ -77,7 +82,6 @@
   const mem = new Map<string, AudioRecord>();
   const local = new LocalPlayer(async (k) => mem.get(k) ?? null);
   let takePeaks = $state<number[]>([]);
-  let share = $state<number | null>(null);
 
   const goal = $derived(goalState.goal);
   const choice = $derived(liveTarget.choice ?? defaultChoice(goal, startHz));
@@ -86,17 +90,22 @@
 
   onMount(() => {
     warmUp();
-    void listSessions().then(
-      (all) => {
-        const f = (startAndLatest(goal, all).base ?? all[0])?.result?.cues.f0MedianHz;
-        if (f && Number.isFinite(f)) startHz = f;
-      },
-      () => {},
-    );
+    void listSessions()
+      .then(
+        (all) => {
+          const f = startAndLatest(goal, all).base?.result?.cues.f0MedianHz;
+          if (f && Number.isFinite(f)) startHz = f;
+          const medians = all.map((a) => a.result?.cues.f0MedianHz).filter((v): v is number => !!v && Number.isFinite(v));
+          if (medians.length) own = [Math.min(...medians), Math.max(...medians)];
+        },
+        () => {},
+      )
+      .finally(() => (sessionsLoaded = true));
   });
+  let destroyed = false;
   onDestroy(() => {
+    destroyed = true;
     stop();
-    dropWorker();
     local.stop();
     for (const k of [...mem.keys()]) local.forget(k);
     mem.clear();
@@ -117,16 +126,34 @@
     starting = true;
     release();
     const mic = await pm.open();
+    if (destroyed) {
+      pm.close();
+      return;
+    }
     if (!mic) {
       starting = false;
       return;
     }
     buffer = new ReplayBuffer(mic.rate);
-    session = new LiveSession(mic, changed, 60, (b) => buffer?.push(b));
-    await session.start();
+    const s = new LiveSession(mic, changed, 60, (b) => buffer?.push(b));
+    session = s;
+    mic.onEnded(() => {
+      if (session !== s) return;
+      stop();
+      pm.error = 'Microphone lost. Reconnect it, then press Start.';
+    });
+    await s.start();
+    if (destroyed) {
+      s.stop();
+      pm.close();
+      return;
+    }
+    axisHeld = axisFor(target, startHz, own);
     t0 = performance.now();
     heardS = 0;
     announcer.reset();
+    settle.reset(null);
+    shown = null;
     listening = true;
     done = false;
     starting = false;
@@ -145,22 +172,23 @@
         mem.set('take', { id: 'take', rate: 16000, pcm });
         takePeaks = peaks(pcm, 90);
         done = true;
-        const ok = held.filter((f) => f.st === 'ok').map((f) => f.f);
-        share = inRangeShare(target, ok);
       }
     }
     session = null;
     buffer = null;
+    axisHeld = null;
     pm.close();
     listening = false;
     starting = false;
+  }
+  function hidden() {
+    if (document.hidden && listening) stop();
   }
   function release() {
     local.forget('take');
     mem.delete('take');
     takePeaks = [];
     lastHz = null;
-    share = null;
     held = [];
     done = false;
   }
@@ -186,7 +214,10 @@
   });
   const r = $derived<LiveReading>(reading(frames));
   const newest = $derived(frames.length ? frames[frames.length - 1].i : 0);
-  const from = $derived(Math.max(0, newest - Math.round(10 / HOP_S) + 1));
+  const from = $derived(newest - Math.round(10 / HOP_S) + 1);
+  const axis = $derived(axisHeld ?? axisFor(target, startHz, own));
+  const sheetAxis = $derived(axisFor({ kind: 'none' }, startHz, own));
+  const chipReady = $derived(sessionsLoaded || liveTarget.choice !== null);
   const gap = $derived(gapOf(r, listening, heardS));
   const hzNow = $derived(listening ? r.hz : done ? lastHz : null);
   const status = $derived(gap ? null : pitchStatus(target, hzNow));
@@ -234,11 +265,20 @@
     liveTarget.choice = draft;
     sheet = false;
   }
-  const swatch = $derived(choice.kind === 'goal' ? 'goal' : choice.kind === 'preset' ? choice.id : '');
+  const swatch = $derived(choice.kind === 'goal' ? 'goal' : choice.kind === 'preset' ? choice.id : null);
+  const share = $derived(
+    done
+      ? inRangeShare(
+          target,
+          held.filter((f) => f.st === 'ok').map((f) => f.f),
+        )
+      : null,
+  );
   const pct = $derived(share === null ? null : Math.round(share * 100));
 </script>
 
 <svelte:window onclick={outside} onkeydown={(e) => e.key === 'Escape' && (open = null)} />
+<svelte:document onvisibilitychange={hidden} />
 
 <LiveShell
   title={sheet ? 'Target' : 'Live'}
@@ -251,29 +291,30 @@
   onmics={() => void pm.refresh()}
 >
   {#if sheet}
-    <LiveTargetSheet choice={draft} {goal} {startHz} ontarget={(c) => (draft = c)} />
+    <LiveTargetSheet choice={draft} {goal} {startHz} axis={sheetAxis} ontarget={(c) => (draft = c)} />
   {:else}
     {#if pm.error}
       <p class="notice" role="alert" data-testid="error">{pm.error}</p>
     {/if}
     <div class="lvgrid lv">
       <div class="lvctl" data-pop>
-        <button type="button" class="tchip" data-testid="target-chip" aria-label="Target: {choiceName(choice, goal)}. Change" onclick={openSheet}>
-          {#if swatch}<span class="sw {swatch}" aria-hidden="true"></span>{:else if choice.kind === 'custom'}<Pencil size={16} aria-hidden="true" />{:else}<Compass size={16} aria-hidden="true" />{/if}
-          <span class="t">{choiceName(choice, goal)}</span><ChevronDown size={16} aria-hidden="true" />
+        <button type="button" class="tchip" data-testid="target-chip" aria-label={chipReady ? `Target: ${choiceName(choice, goal)}. Change` : 'Target. Change'} onclick={openSheet}>
+          {#if !chipReady}<span class="skel" aria-hidden="true"></span>{:else if swatch}<LiveSwatch kind={swatch} />{:else if choice.kind === 'custom'}<Pencil size={16} aria-hidden="true" />{:else}<Compass size={16} aria-hidden="true" />{/if}
+          <span class="t">{chipReady ? choiceName(choice, goal) : ""}</span><ChevronDown size={16} aria-hidden="true" />
         </button>
         <button type="button" class="ibtn" data-testid="hear-btn" aria-label="Hear it: a tone or an example voice" aria-expanded={open === 'hear'} onclick={() => toggle('hear')}>
           <Headphones size={20} aria-hidden="true" /><span class="lbl">Hear it</span>
-        </button>
-        <button type="button" class="ibtn" data-testid="guide-btn" aria-label="Guide on the trace: {guide === 'glide' ? 'glide up' : guide === 'hold' ? 'hold' : 'off'}" aria-pressed={!!guide} aria-expanded={open === 'guide'} onclick={() => toggle('guide')}>
-          <TrendingUp size={20} aria-hidden="true" /><span class="lbl">Guide</span>
         </button>
         {#if open === 'hear'}
           <div class="pop" role="group" aria-label="Examples" data-testid="hear-pop">
             <div class="ex"><ClipButton clip="tone" what="a tone at {hz} hertz" source={local} /><div class="et"><b>Tone</b><span class="sm muted">{hz} Hz</span></div></div>
             {#if voice}<div class="ex"><ClipButton clip={voice.clip} what="an example voice" /><div class="et"><b>Voice</b></div></div>{/if}
           </div>
-        {:else if open === 'guide'}
+        {/if}
+        <button type="button" class="ibtn" data-testid="guide-btn" aria-label="Guide on the trace: {guide === 'glide' ? 'glide up' : guide === 'hold' ? 'hold' : 'off'}" aria-pressed={!!guide} aria-expanded={open === 'guide'} onclick={() => toggle('guide')}>
+          <TrendingUp size={20} aria-hidden="true" /><span class="lbl">Guide</span>
+        </button>
+        {#if open === 'guide'}
           <div class="pop" role="group" aria-label="Guide on the trace">
             {#each [['glide', 'Glide up'], ['hold', 'Hold']] as [g, name] (g)}
               <button type="button" class="ex gbtn" aria-pressed={guide === g} data-testid="guide-{g}" onclick={() => (guide = guide === g ? null : (g as 'glide' | 'hold'))}>
@@ -297,7 +338,7 @@
             <span class="sr-only" role="status" data-testid="live-announce">{announced}</span>
           </div>
           <div class="num1"><span class="big" class:dim={hzNow === null} data-testid="pitch-hz">{hzNow === null ? '—' : Math.round(hzNow)}</span><span class="unit">Hz</span></div>
-          <LiveTrace {frames} {from} {target} {guide} {gap} current={listening} {label} />
+          <LiveTrace {frames} {from} {target} {axis} {guide} {gap} current={listening} {label} />
           {#each measures as m (m)}<LiveLane id={m} />{/each}
         </section>
         {#if done}
@@ -379,6 +420,12 @@
     font-weight: var(--fw-semibold);
     cursor: pointer;
   }
+  .skel {
+    width: 28px;
+    height: 12px;
+    border-radius: var(--r-full);
+    background: var(--surface-3);
+  }
   .tchip .t {
     flex: 1;
     min-width: 0;
@@ -416,29 +463,6 @@
   .gbtn:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
-  }
-  .sw {
-    display: inline-block;
-    width: 28px;
-    height: 12px;
-    border-radius: var(--r-full);
-    flex: none;
-  }
-  .sw.masc {
-    background: var(--male-band-core);
-    box-shadow: inset 0 0 0 1.5px var(--male);
-  }
-  .sw.fem {
-    background: var(--female-band-core);
-    box-shadow: inset 0 0 0 1.5px var(--female);
-  }
-  .sw.andro {
-    background: repeating-linear-gradient(45deg, var(--surface-3) 0 4px, var(--border-strong) 4px 6px);
-    box-shadow: inset 0 0 0 1.5px var(--text-muted);
-  }
-  .sw.goal {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1.5px var(--accent-data);
   }
   .pop {
     position: absolute;
@@ -649,8 +673,7 @@
       display: inline;
     }
     .pop {
-      right: auto;
-      width: 280px;
+      position: static;
     }
   }
 </style>

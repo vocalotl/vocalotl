@@ -104,6 +104,8 @@ A missed prediction is reported as missed.
 
 Confirm runs once (`map-dimensions-2.yml`, phase confirm). Guards: the workflow refuses if any earlier confirm run of this workflow succeeded or is in progress, or if a `map-dimensions-2-confirm` artifact exists; the script refuses without Amendment 1 and the frozen file, if the embedding hashes differ from the frozen ones, if the session files differ from round 1's, or if `docs/research/map-dimensions-2-results.md` already holds a confirm section. A run that fails on a code error is reported; it is fixed on synthetic tests and rerun.
 
+Erratum 2026-12-21 (after confirm; registration text above unchanged): the script's guard looked for a confirm section heading the results document never had, so it could not fire. The script now refuses if the results document records a confirm run ("Confirm runs (scored once):"), and the workflow refuses re-run attempts. See the erratum in `map-dimensions-2-results.md`.
+
 ## Reported
 
 Aggregates only (counts, R with intervals, shifts, similarity differences, overlaps), input sha256 sums and run ids. No speaker id, clip id, per-speaker value or embedding.
