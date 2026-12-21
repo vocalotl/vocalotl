@@ -116,3 +116,8 @@ Aggregates only (counts, R with intervals, shifts, similarity differences, overl
 - R_k assumes session errors are independent across sessions; sessions of one speaker on one device share device effects, which would inflate cov(A, B) and R_k. The device-change split was "not tested" in round 1 (too few pairs) and is not repeated.
 - The model was fitted on all dev folds, including these speakers' pooled speaker lines (round 1 threat).
 - The channel control uses coarse descriptors (subset family, native rate, SNR); it cannot remove channel effects they do not capture.
+
+## Amendment 1 (2026-12-21, before confirm; no statistic of this round has been computed)
+
+- **Frozen** (`bench/map_dimensions_2_frozen.json`): the 92 public embedding artifact ids and the sha256 of all 150 embedding files (92 LibriSpeech and VCTK files, 58 Common Voice files of release `emb-v1`) as recorded by counts run 50911291771. Confirm downloads those artifact ids and the `emb-v1` files and refuses if any hash differs.
+- The registration (commit a07bd13) was committed before this amendment and before any confirm run. The registered code is `bench/map_dimensions_2.py` as of a07bd13 (synthetic tests pass). Nothing else changes.
