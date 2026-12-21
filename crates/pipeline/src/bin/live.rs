@@ -163,6 +163,7 @@ fn main() {
                 seed: 1,
                 synth: None,
                 scale_method: 2,
+                f0_track: false,
             };
             loop {
                 let i = next.fetch_add(1, Ordering::SeqCst);

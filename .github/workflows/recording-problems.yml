@@ -1,0 +1,109 @@
+# Recording problems and the app's measures (docs/research/prereg-recording-problems.md): clean dev takes (VCTK Rainbow sentences,
+# LibriSpeech dev chapters; bench/recfx/speakers.json, no speaker of a locked list), each problem simulated at graded severities
+# (bench/recfx/degrade.py), measured with the app's native pipeline (crates/pipeline, method 2), scored by bench/recfx/score.py.
+# set=explore: the explore speakers (plumbing and severity checks). set=confirm: the registered score, run once.
+# Outputs: cue lines (no audio) per shard and the aggregate tables. Public corpora only (CC BY 4.0).
+name: recording-problems
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: 'explore | confirm'
+        required: true
+        default: explore
+jobs:
+  cues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyarrow "numpy>=2,<2.8" "scipy==1.16.*" webrtc-noise-gain==1.3.0
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build vocalotl-cues
+        working-directory: crates/pipeline
+        env:
+          VOCALOTL_GIT_SHA: ${{ github.sha }}
+        run: cargo build --release
+      - name: CMUdict and deep-filter (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          curl -sSL --fail --retry 5 -o deep-filter https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/deep-filter-0.5.6-x86_64-unknown-linux-musl
+          echo "70775e251eee44c0f2451a1e833326cf8bcbbe304d3e7cd12851e6fce72ef7da  deep-filter" | sha256sum -c -
+          chmod +x deep-filter
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Clean takes
+        run: |
+          S=${{ inputs.set }}; K=${{ matrix.shard }}
+          spk=$(python3 -I -c "import json; l=json.load(open('bench/recfx/speakers.json'))['vctk']['$S']; print(','.join(s for i, s in enumerate(l) if i % 8 == $K))")
+          python3 -I -c "import json; d=json.load(open('bench/recfx/speakers.json'))['vctk']; json.dump({'explore': d['explore'], 'confirm': d['confirm']}, open('vl.json', 'w'))"
+          if [ -n "$spk" ]; then python3 -I bench/livetrack/fetch_vctk.py vl.json "$spk" vw | tail -1; fi
+          python3 -I bench/recfx/takes.py vctk bench/recfx/speakers.json $S --shard $K/8 vw work
+          python3 -I bench/recfx/takes.py libri bench/recfx/speakers.json $S --shard $K/8 work
+      - name: Degrade
+        run: python3 -I bench/recfx/degrade.py work --deep-filter "$PWD/deep-filter" --jobs 4
+      - name: Extract cues
+        run: |
+          mkdir -p out
+          crates/pipeline/target/release/vocalotl-cues --manifest work/manifest.tsv --cmudict cmudict.dict \
+            --scale-method 2 --f0-track --out out/cues.jsonl 2>&1 | tail -3 | tee out/summary.txt
+          cp work/conditions.json work/takes.json out/
+          sha256sum out/cues.jsonl | tee -a out/summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recfx-${{ inputs.set }}-${{ matrix.shard }}
+          path: out/
+          retention-days: 90
+  score:
+    needs: cues
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "numpy>=2,<2.8"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: recfx-${{ inputs.set }}-*
+          path: shards
+      - name: Merge and score
+        run: |
+          python3 -I -c "
+          import json, glob
+          t, c = {}, {'takes': {}}
+          for d in sorted(glob.glob('shards/*/')):
+              t.update(json.load(open(d + 'takes.json')))
+              x = json.load(open(d + 'conditions.json'))
+              c['order'], c['conditions'] = x['order'], x['conditions']
+              c['takes'].update(x['takes'])
+          json.dump(t, open('takes.json', 'w'), sort_keys=True)
+          json.dump(c, open('conditions.json', 'w'), sort_keys=True)
+          print('takes', len(t))
+          "
+          mkdir -p result
+          python3 -I bench/recfx/score.py conditions.json takes.json result/score-${{ inputs.set }}.md shards/*/cues.jsonl
+          cat shards/*/summary.txt > result/shards.txt
+          sha256sum shards/*/cues.jsonl >> result/shards.txt
+          cp takes.json conditions.json result/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recfx-${{ inputs.set }}-result
+          path: result/
+          retention-days: 90

@@ -15,6 +15,8 @@ target/release/vocalotl-cues --audio a.wav --text "any English text" --cmudict c
 python3 -I tools/summarize.py OUT.jsonl      # table per speaker and failure reasons
 ```
 
+`--f0-track` adds the per-frame gated F0 track (`dsp.f0.track`, Hz per 10 ms, 0 = not counted) to every line, for the app's median-F0 interval (`app/src/lib/bootstrap.ts`); off by default.
+
 Manifest (UTF-8 TSV, paths relative to the manifest): `corpus  speaker  utt  wav  transcript  [key=value;key=value]` (the last column
 is passed through as `meta`, e.g. `sex=F`; it is never used in a measurement). WAV in any rate (resampled to 16 kHz with the dsp
 resampler), PCM or float, any channel count (mixed to mono). Output order and content are deterministic (same bytes for any `--threads`).

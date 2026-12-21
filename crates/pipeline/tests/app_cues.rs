@@ -51,7 +51,7 @@ fn cues_of(hum: bool) -> Vec<(&'static str, Option<f64>)> {
         text: std::fs::read_to_string(format!("{ROOT}/crates/align/data/rainbow.txt")).unwrap(),
         meta: vec![],
     };
-    let cfg = Config { n_boot: 100, seed: 1, synth: None, scale_method: 2 };
+    let cfg = Config { n_boot: 100, seed: 1, synth: None, scale_method: 2, f0_track: false };
     let line = process_utt(&model, &dict, &u, &cfg).line;
     let v = parse(&line).unwrap();
     assert_eq!(v.get("status").and_then(Value::as_str), Some("ok"), "{line}");

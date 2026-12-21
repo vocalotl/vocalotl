@@ -1,7 +1,7 @@
 //! vocalotl-cues: recording + transcript -> cue vector, one JSON line per utterance and per speaker.
 //!
 //! usage:
-//!   vocalotl-cues --manifest M.tsv --cmudict cmudict.dict --out OUT.jsonl [--threads N] [--boot N] [--seed N] [--scale-method 1|2] [--sessions N]
+//!   vocalotl-cues --manifest M.tsv --cmudict cmudict.dict --out OUT.jsonl [--threads N] [--boot N] [--seed N] [--scale-method 1|2] [--sessions N] [--f0-track]
 //!   vocalotl-cues --audio A.wav --text "words spoken" --cmudict cmudict.dict [--speaker ID] [--out OUT.jsonl]
 //! Manifest: UTF-8 TSV, one utterance per line: corpus, speaker, utt, wav (relative to the manifest), transcript,
 //! optional meta ("key=value;key=value", passed through). Lines starting with # are skipped. Utterances of one speaker
@@ -33,7 +33,7 @@ struct Work {
 static MODEL: &[u8] = include_bytes!("../../align/models/align.bin");
 
 fn usage() -> ! {
-    eprintln!("usage: vocalotl-cues --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--boot N] [--seed N] [--scale-method 1|2] [--sessions N]\n       vocalotl-cues --audio A.wav --text TEXT --cmudict D [--speaker ID] [--out OUT.jsonl]");
+    eprintln!("usage: vocalotl-cues --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--boot N] [--seed N] [--scale-method 1|2] [--sessions N] [--f0-track]\n       vocalotl-cues --audio A.wav --text TEXT --cmudict D [--speaker ID] [--out OUT.jsonl]");
     std::process::exit(2)
 }
 
@@ -136,6 +136,7 @@ fn main() {
                 std::process::exit(2)
             }
         },
+        f0_track: a.iter().any(|x| x == "--f0-track"),
     });
     let threads = arg(&a, "--threads")
         .and_then(|v| v.parse().ok())

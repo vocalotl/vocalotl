@@ -31,6 +31,9 @@ pub struct Config {
     /// the speaker line runs `analyze` once on the concatenated audio and intervals of all its utterances, so method 2 fuses on all the
     /// speaker's tokens (it is not an average of utterance fuses).
     pub scale_method: u32,
+    /// Put the per-frame gated F0 track in the `dsp` block (`f0.track`, `--f0-track`), for the app's median-F0 interval
+    /// (`app/src/lib/bootstrap.ts`); off by default.
+    pub f0_track: bool,
 }
 
 /// A recording made from a trimmed corpus utterance for the F0-gating experiment (docs/research/f0-gating-hum.md): `pad_s` of room
@@ -355,6 +358,7 @@ fn measure(
         f0_pcm: Some(pcm_f0.to_vec()),
         hum: Some(hum.clone()),
         scale_method: cfg.scale_method,
+        f0_track: cfg.f0_track,
         ..Request::default()
     };
     req.norms = vocalotl_dsp::norms::arpa_norms();
