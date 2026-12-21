@@ -1,0 +1,17 @@
+units 1400; base speakers 200
+  R (ref_a): finite for 194, at the warp bound 1
+  R_i (ref_i): finite for 200, at the warp bound 0
+  R_au (ref_au): finite for 198, at the warp bound 2
+calibration constants (explore): {'R': -0.0093, 'R_i': -0.006, 'R_au': -0.0411}
+
+confirm: 160 listed speakers
+ref n cover bias biasF biasM r_ws LoA repSD warp(ref) f0x0.7 f0x1.4 p95ms latency | pass
+R 155 1.00 -0.021 -0.009 -0.032 0.37 [-0.208,+0.167] 0.033 0.81(0.87) +0.027 +0.020 5.0 210 | fail: 1 bias,3 r,4 loa,5 repeat
+   bias 95% CI [-0.034, -0.008]; r within sex 95% CI [0.23, 0.52]; n repeat 154
+R_i 160 1.00 -0.003 -0.013 +0.008 0.83 [-0.113,+0.108] 0.033 0.81(0.91) +0.006 +0.006 5.0 210 | fail: 4 loa,5 repeat
+   bias 95% CI [-0.008, +0.003]; r within sex 95% CI [0.78, 0.89]; n repeat 158
+R_au 158 1.00 -0.036 -0.026 -0.046 0.20 [-0.264,+0.192] 0.033 0.81(0.55) +0.014 -0.011 5.0 210 | fail: 1 bias,3 r,4 loa,5 repeat
+   bias 95% CI [-0.053, -0.019]; r within sex 95% CI [0.05, 0.37]; n repeat 156
+secondary, i_n alone vs R: n 155 coverage 1.00 bias -0.006 r 0.35 LoA [-0.182,+0.170]
+
+Outcome (confirm): DON'T SHIP
