@@ -155,6 +155,21 @@ variants.push(
   ['badrec-caveat', 's=progress', 'badrec-progress', [1440, 390], , ['light', 'dark']],
   ['badrec-caveat', '', 'badrec-caveat', [1440, 390], , ['light', 'dark']],
 );
+// Live round (2026-12-21): one Live screen replaces Practice, Live pitch and the drills. Design: docs/design/live.md.
+pages.push('live', 'live-target');
+dark.push('live', 'live-target');
+variants.push(
+  ['live', 'm=all', 'live-all', [1440, 390], , ['light', 'dark']],
+  ['live', 'm=all&aim=masc', 'live-all-masc', [390]],
+  ['live', 'm=all&aim=andro', 'live-all-andro', [390]],
+  ['live', 'm=all&aim=none', 'live-all-none', [390]],
+  ['live', 's=ready', 'live-ready', [390]],
+  ['live', 's=hear', 'live-hear', [390]],
+  ['live', 's=done', 'live-done', [390]],
+  ['live', 's=silent', 'live-silent', [390], , ['light', 'dark']],
+  ['live', 'm=all&s=noise', 'live-all-noise', [390], , ['light', 'dark']],
+  ['live-target', 's=custom', 'live-target-custom', [390]],
+);
 const onlyAt = process.argv.indexOf('--only'); // --only first-use,result-save : render just those output names (prefix match)
 const onlyList = onlyAt > 0 ? process.argv[onlyAt + 1].split(',') : null;
 const axeAt = process.argv.indexOf('--axe');
