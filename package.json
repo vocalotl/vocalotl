@@ -1,0 +1,13 @@
+{
+  "name": "vocalotl-tools",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "lint": "sudsy lint",
+    "format": "sudsy format",
+    "format:check": "sudsy format --check"
+  },
+  "devDependencies": {
+    "@sudsylint/sudsy": "0.0.4"
+  }
+}

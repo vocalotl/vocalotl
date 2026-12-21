@@ -129,7 +129,6 @@ goalDraft.back = false;
   closeLabel={isNew ? 'Back' : undefined}
   wide
 >
-  {#snippet children()}
     {#if g.obj}
       <div class="col" style="gap: var(--sp-2)">
         {#if isNew}<h1 data-testid="goal-edit">Set the details</h1>{/if}
@@ -271,7 +270,6 @@ goalDraft.back = false;
         </div>
       </div>
     {/if}
-  {/snippet}
   {#snippet dock()}
     <Button variant="primary" size="lg" onclick={save} data-testid="goal-save" data-autofocus>Save goal</Button>
   {/snippet}

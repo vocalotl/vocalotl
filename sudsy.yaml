@@ -1,0 +1,77 @@
+# Sudsy config: https://bingsubandit.github.io/sudsy/
+# Formatting uses Sudsy's defaults (80 columns, single quotes in TS, 88 in Python): they match the bulk of the existing code.
+# Rust is not supported by sudsy 0.0.4 (cargo fmt and rustfmt.toml stay in charge of crates/).
+analysis: standard
+yaml: { format: { quote_style: preserve } }
+json: { format: { collapse: preserve } }
+# Rules whose findings were fixed once are errors, so CI fails if they come back.
+lint:
+  rules:
+    no-loss-of-precision: error
+    no-useless-children-snippet: error
+    f-string-missing-placeholders: error
+    no-sparse-arrays: error
+    function-call-in-default: error
+    declaration-block-no-shorthand-property-overrides: error
+exclude:
+  # build output, dependencies, fetched or generated data
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "app/public/data/**"
+  - "app/tests/fixtures/**"
+  - "app/src/lib/m3_parity.fixture.json"
+  - "crates/*/target/**"
+  - "crates/*/tests/golden/**"
+  - "crates/align/models/**"
+  - "crates/align/results/**"
+  - "data/**"
+  - "package-lock.json"
+  # one-off research code and scratch spikes
+  - "spikes/**"
+  - "bench/diag/**"
+  # registered results and pre-registrations: content is fixed
+  - "docs/research/**"
+  - "bench/RESULTS*.md"
+  - "bench/PREREGISTRATION*.md"
+  - "bench/*results*.json"
+  - "bench/**/results/**"
+  - "bench/m1v2_frozen_params.json"
+  # files whose sha256 is pinned in a FROZEN.json (bench/FROZEN.json, bench/m3/FROZEN.json, eval_human/FROZEN.json)
+  - "bench/vtlgen/**"
+  - "bench/features.py"
+  - "bench/metrics.py"
+  - "bench/m3/{__init__,challenger,compare,data,evaluate,external,features,freeze,metrics,model,run,score_locked}.py"
+  - "bench/**/FROZEN.json"
+  - "eval_human/**"
+  - "crates/align/train/{common,score,evalsets,augment,codec,pools,prep_pools}.py"
+  - "crates/align/train/classes.json"
+  - "crates/align/data/eval_utterances_m0.json"
+overrides:
+  # Variables in CI and fetch scripts are repo-controlled constants; $PRIVATE, $CV and similar are word-split on purpose.
+  - files: [".github/workflows/**", "**/*.sh"]
+    shell:
+      lint:
+        rules:
+          quote-variable: "off"
+          cd-without-exit: "off"
+          no-ls-grep: "off"
+          quote-command-substitution: "off"
+  # Svelte: both rules misfire on component props (`steps={[...]}`, `id="x"` passed to a child) and on ids in exclusive {#if} branches.
+  - files: ["**/*.svelte"]
+    svelte:
+      lint:
+        rules:
+          no-object-in-text-mustaches: "off"
+          no-duplicate-id: "off"
+  # `x == x` is the NaN test in the scoring scripts.
+  - files: ["**/*.py"]
+    python:
+      lint:
+        rules:
+          no-self-compare: "off"
+  # TEMPORARY: sudsy 0.0.4 reads `a.list[...]` / `a.set[...]` as a subscript of the builtin type; drop when fixed upstream.
+  - files: ["bench/m3/resynth/fetch_base_locked.py", "crates/align/train/stage_a.py"]
+    python:
+      lint:
+        rules:
+          undefined-variable: "off"

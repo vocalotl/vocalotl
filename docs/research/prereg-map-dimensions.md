@@ -81,3 +81,30 @@ Aggregates only (counts, ICC, R, ratios, shifts, overlaps, similarity difference
 - ECAPA embeddings are a proxy for "sounds alike"; they are trained to separate speakers, also encode channel and accent, and encode pitch and formants partly. T4 is within-corpus to limit channel effects.
 - The 2-D drawing is linear; a non-linear layout might draw neighbours better but would make axes meaningless.
 - Only about 120 F speakers: F intervals are wide.
+
+## Amendment 1 (2026-12-21, end of the explore phase, before confirm is scored)
+
+Owner direction received after registration and before any scoring (2026-12-21, via the lead): the map should reflect the core model's cue space as physical distance; weight and breathiness alternatives are dropped from this study (owned elsewhere). The registration above already follows this; nothing of it is relaxed.
+
+Explore runs (20% of speakers; workflow `map-dimensions.yml`, phase explore):
+- run 50902500549 (code 2f8a90b): valid; inputs the 19 dev session files.
+- run 50903470017 (code add66f7): **invalid, discarded.** New `sessions_dev_*_frames.jsonl` assets appeared in release `cv-sessions` (uploaded by another study between the runs), the download pattern matched them, and their lines overwrote session lines. Fixed in e1a1aa3: the script refuses any input that is not named `sessions_dev_<subset>_<k>of<n>.jsonl`, the workflow deletes other files, and confirm checks the 19 files' sha256 against the frozen list.
+- run 50904491071 (code e1a1aa3): valid; the reference explore result. Point estimates equal run 50902500549's (bootstrap intervals differ in the second decimal because the random stream moved).
+Counts on explore: 24 F and 79 M Common Voice speakers (2 sessions without a position; /s/ peak missing in 18 sessions, F0 in 6); reference voices LibriSpeech 374, VCTK 21, Common Voice 880; 1,275 with an embedding.
+
+Explore result (aggregates; nothing of confirm was read): (a) R 0.50 F / 0.53 M, (a2) 0.60 / 0.61, (c) 0.80 / 0.77; x ICC 0.93 F / 0.80 M; F0 variability ICC 0.37 / 0.47 and dispersion 0.33 / 0.35 are the least stable cues. Embedding neighbours (LibriSpeech): (a) - (c) +0.014 [0.009, 0.019], (b) - (c) -0.009 [-0.014, -0.004]. Drawing: 10-NN overlap with (a) 0.09 for (b) and (c). Missing /s/ peak: coverage 0.94.
+
+Changes:
+1. **Frozen** (`bench/map_dimensions_frozen.json`): Σ_e of explore; y = **y1** (overlap 0.092 against 0.100 for y2, within the 0.01 tie margin, so y1 by the rule); the y1 direction; the sha256 of the 19 session files.
+2. **New candidate (a3), explore-derived and labelled so:** the model space without F0 variability and dispersion (5-D: F0 median, upper range, ln s, normalised F2, ln /s/ peak), Mahalanobis in the 5 × 5 block of Σ_w, same missing-cue filling. Reason: the two dropped cues have the lowest cross-session ICC on explore. It is judged by the same T1 criterion and reported in T4 ((a3) - (c)) and neighbour stability. Explore: R 0.66 F / 0.59 M; (a3) - (c) +0.015 [0.011, 0.020] in LibriSpeech. Decision rule order: (a), then (a2), then (a3), then (c).
+3. **T2 for a space:** the reference-corpus rule for a space is applied to the cues it uses (offsets removed); the shift-vector length in (a) stays descriptive.
+4. **Final predictions for confirm** (replace the priors for scoring):
+   - T1: (a), (a2) and (a3) fail (R 0.45-0.68 in each sex); (b) fails in M (R 0.50-0.72); (c) passes in M (R 0.70-0.85) and F is uncertain (0.65-0.85).
+   - x passes the coordinate criterion in both sexes (ICC 0.72-0.92; SDC/range under 0.60); device-change pairs fewer than 60, so "not tested". F0 median passes in both sexes; ln s passes in at most one sex; the other five cues, y1 and y2 fail.
+   - T2 (offsets removed): x within the rule against LibriSpeech and VCTK in both sexes; F0 variability outside against both; at least one model cue outside against VCTK, so the full model space fails the corpus rule for VCTK; against LibriSpeech, F upper range, F2 and /s/ peak are near the limit (outcome uncertain).
+   - T3: coverage of the filled /s/ peak 0.92-0.96; displacement 0.2-0.4 of the cross-session displacement.
+   - T4 (LibriSpeech): (a) - (c) between +0.008 and +0.020 with interval above 0; (a3) - (c) above 0; (b) - (c) negative (interval below 0). Common Voice pool the same directions. VCTK (about 85 speakers): wide, direction as LibriSpeech.
+   - T5: 10-NN overlap 0.06-0.14 for (b) and (c), Spearman 0.75-0.85: both "projection".
+   - Neighbour stability: (b) 0.32-0.45, (a2) 0.30-0.42, (a) 0.22-0.34, (c) 0.25-0.38.
+   - Secondary: none passes T1 in both sexes (syllable rate 0.60-0.75, /s/ centre of gravity 0.60-0.75, creak share and hull area under 0.55); syllable rate and hull area fail T2.
+Nothing else in the registration changes.

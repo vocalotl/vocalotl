@@ -54,6 +54,11 @@ on:
         type: choice
         options: [dev, locked]
         default: dev
+      weight_frames:
+        description: "With sessions=true: also write every weight frame (vocalotl-cues --weight-frames; docs/research/prereg-vq-device.md); output names get _frames"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
       confirm_locked:
         description: "With session_set=locked: type LOCKED to confirm the lead has decided to extract the locked set (it is scored once)"
         default: ""
@@ -156,19 +161,22 @@ jobs:
           SHARD: ${{ inputs.shard }}
           SHARDS: ${{ inputs.shards }}
           DATASETS: ${{ inputs.datasets }}
+          WEIGHT_FRAMES: ${{ inputs.weight_frames }}
         run: |
           mkdir -p out
           # the subset (dataset slug) is part of the name, so shards of different subsets never replace each other
           TAG=$(printf '%s' "$DATASETS" | sed 's/common-voice-scripted-speech-26-0-//g; s/[^A-Za-z0-9-]/+/g')
           if [ -z "$TAG" ]; then echo "sessions=true needs datasets"; exit 1; fi
-          if [ "$SESSION_SET" = "locked" ]; then NAME="sessions_${TAG}_${SHARD}of${SHARDS}.locked.jsonl"; else NAME="sessions_dev_${TAG}_${SHARD}of${SHARDS}.jsonl"; fi
+          FR=""; WF=""
+          if [ "$WEIGHT_FRAMES" = "true" ]; then FR="_frames"; WF="--weight-frames"; fi
+          if [ "$SESSION_SET" = "locked" ]; then NAME="sessions_${TAG}_${SHARD}of${SHARDS}${FR}.locked.jsonl"; else NAME="sessions_dev_${TAG}_${SHARD}of${SHARDS}${FR}.jsonl"; fi
           # method 2 (fuse) is forced: the session pass measures pitch and resonance together
           if [ ! -s work/manifest.tsv ]; then
             echo "0 sessions: no listed speaker in this subset (manifest empty); nothing written, upload skipped"
             rm -rf out work speaker_list.txt
             exit 0
           fi
-          crates/pipeline/target/release/vocalotl-cues --manifest work/manifest.tsv --cmudict cmudict.dict --sessions 12 --scale-method 2 --out "out/$NAME" 2>&1 | tail -n 1
+          crates/pipeline/target/release/vocalotl-cues --manifest work/manifest.tsv --cmudict cmudict.dict --sessions 12 --scale-method 2 $WF --out "out/$NAME" 2>&1 | tail -n 1
           if [ ! -s "out/$NAME" ]; then
             echo "0 sessions in this shard; nothing written, upload skipped"
             rm -rf out work speaker_list.txt

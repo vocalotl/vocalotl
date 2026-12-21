@@ -54,10 +54,13 @@ jobs:
     if: ${{ !inputs.plan_only }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - name: DEMAND channel 1, six environments, as raw f32 at 16 kHz
         run: |
           set -euo pipefail
-          pip install --quiet numpy soundfile
+          python3 -m pip install --quiet numpy soundfile
           mkdir -p noise
           for n in DKITCHEN DLIVING DWASHING OOFFICE PCAFETER STRAFFIC; do
             curl -sSL --fail --retry 8 --retry-all-errors -o z.zip https://zenodo.org/records/1227121/files/${n}_16k.zip

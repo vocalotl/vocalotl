@@ -49,7 +49,7 @@ fn status(line: &str) -> (String, String) {
 fn failures_are_reported_not_fatal() {
     let model = Model::load(MODEL).unwrap();
     let dict = text::load_cmudict(DICT);
-    let cfg = Config { n_boot: 10, seed: 1, synth: None, scale_method: 1, f0_track: false };
+    let cfg = Config { n_boot: 10, seed: 1, synth: None, scale_method: 1, f0_track: false, weight_frames: false };
     let good = wav::write16(&buzz(3.0, 16000), 16000);
     let cases: Vec<(UttIn, &str)> = vec![
         (
@@ -88,7 +88,7 @@ fn failures_are_reported_not_fatal() {
 fn output_is_valid_and_deterministic() {
     let model = Model::load(MODEL).unwrap();
     let dict = text::load_cmudict(DICT);
-    let cfg = Config { n_boot: 10, seed: 1, synth: None, scale_method: 1, f0_track: false };
+    let cfg = Config { n_boot: 10, seed: 1, synth: None, scale_method: 1, f0_track: false, weight_frames: false };
     let w48 = wav::write16(&buzz(4.0, 48000), 48000); // other rate: resampled to 16 kHz
     let u = utt("a", &w48, "the sea saw the father sit on the bed");
     let (a, b) = (
@@ -138,7 +138,7 @@ fn scale_method_2_is_fuse_default_is_m0avg() {
     let dict = text::load_cmudict(&std::fs::read(format!("{}/tests/fixtures/rainbow.dict", env!("CARGO_MANIFEST_DIR"))).unwrap());
     let u = rainbow_utt();
     let run = |sm: u32| {
-        let cfg = Config { n_boot: 20, seed: 1, synth: None, scale_method: sm, f0_track: false };
+        let cfg = Config { n_boot: 20, seed: 1, synth: None, scale_method: sm, f0_track: false, weight_frames: false };
         let outs = vec![process_utt(&model, &dict, &u, &cfg)];
         let spk = process_speaker(&u, &outs, &cfg);
         (outs[0].line.clone(), spk)
