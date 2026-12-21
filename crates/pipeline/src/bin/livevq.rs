@@ -192,6 +192,7 @@ fn main() {
                 synth: None,
                 scale_method: 2,
                 f0_track: false,
+                weight_frames: false,
             };
             loop {
                 let i = next.fetch_add(1, Ordering::SeqCst);
