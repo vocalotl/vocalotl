@@ -66,7 +66,7 @@ def make_tree(n_cv=330, n_ref=300, noise=0.1, seed=1):
     for name, sp in (("m3_speakers.json", splits["librispeech"]), ("m3_speakers_commonvoice.json", splits["commonvoice"])):
         (d / "data" / "splits" / name).write_text(json.dumps({"speakers": sp}))
     (d / "emb.jsonl").write_text("\n".join(emb) + "\n")
-    (d / "sessions_dev_x_0of1.jsonl").write_text("\n".join(sessions) + "\n")
+    (d / "sessions_dev_test-0123abcd_0of1.jsonl").write_text("\n".join(sessions) + "\n")
     return d
 
 
@@ -74,7 +74,7 @@ def args(d, phase="explore", frozen=None, files=None):
     return argparse.Namespace(phase=phase, repo=str(d), model=str(HERE / "m3" / "m3_model.json"),
                               frozen_params=str(HERE / "m3" / "frozen_params.json"), frozen=frozen, prereg=str(d / "prereg.md"),
                               emb=[str(d / "emb.jsonl")], out=str(d / f"{phase}.md"), json=str(d / f"{phase}.json"),
-                              files=files or [str(d / "sessions_dev_x_0of1.jsonl")])
+                              files=files or [str(d / "sessions_dev_test-0123abcd_0of1.jsonl")])
 
 
 def test_fill_is_calibrated_and_leaves_observed_cues():
@@ -116,7 +116,9 @@ def test_confirm_needs_amendment_and_frozen_file_and_locked_is_refused():
     d = make_tree(n_cv=80, n_ref=80)
     exp = MD.run(args(d))
     fz = d / "frozen.json"
-    fz.write_text(json.dumps({"sigma_e": exp["sigma_e"], "y": exp["y"], "y1_direction": exp["y1_direction"]}))
+    sess = d / "sessions_dev_test-0123abcd_0of1.jsonl"
+    fz.write_text(json.dumps({"sigma_e": exp["sigma_e"], "y": exp["y"], "y1_direction": exp["y1_direction"],
+                              "inputs_sha256": {sess.name: MD.hashlib.sha256(sess.read_bytes()).hexdigest()}}))
     (d / "prereg.md").write_text("registration without amendment\n")
     for a in (args(d, "confirm"), args(d, "confirm", frozen=str(fz))):
         try:
@@ -126,12 +128,20 @@ def test_confirm_needs_amendment_and_frozen_file_and_locked_is_refused():
             assert "Amendment 1" in str(e)
     (d / "prereg.md").write_text("## Amendment 1\n")
     MD.run(args(d, "confirm", frozen=str(fz)))
-    (d / "sessions_x.locked.jsonl").write_text((d / "sessions_dev_x_0of1.jsonl").read_text())
+    for name in ("sessions_x.locked.jsonl", "sessions_dev_test-0123abcd_0of1_frames.jsonl"):
+        (d / name).write_text(sess.read_text())
+        try:
+            MD.run(args(d, files=[str(d / name)]))
+            raise AssertionError(f"{name} was read")
+        except SystemExit as e:
+            assert "refusing" in str(e)
+    with open(sess, "a") as fh:
+        fh.write(sess.read_text().splitlines()[0] + "\n")
     try:
-        MD.run(args(d, files=[str(d / "sessions_x.locked.jsonl")]))
-        raise AssertionError("locked input was read")
+        MD.run(args(d, "confirm", frozen=str(fz)))
+        raise AssertionError("changed confirm inputs were read")
     except SystemExit as e:
-        assert "locked" in str(e)
+        assert "frozen session files" in str(e)
 
 
 def test_split_is_deterministic_and_20_percent():

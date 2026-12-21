@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -216,6 +217,21 @@ def band_limited(repo):
     return {k.split("/", 1)[1] for k in d["speakers"]}, d["cues"]
 
 
+SESSION_FILE = re.compile(r"^sessions_dev_[a-z]+-[0-9a-f]{8}_\d+of\d+\.jsonl$")
+
+
+def check_inputs(paths, frozen):
+    """Only the dev session files of the per-session pass (no '.locked.', no other outputs of the release); on confirm, exactly the
+    files and contents frozen in Amendment 1."""
+    for p in paths:
+        if not SESSION_FILE.match(Path(p).name):
+            sys.exit(f"refusing an input that is not a dev session file (locked or other output): {Path(p).name}")
+    if frozen:
+        got = {Path(p).name: hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths}
+        if got != frozen["inputs_sha256"]:
+            sys.exit("confirm inputs differ from the frozen session files")
+
+
 def load_sessions(paths, repo):
     spk = V.load(paths)
     split = m3data.read_splits(m3data.Paths(repo=repo), ["commonvoice"])
@@ -374,6 +390,7 @@ def run(args):
             sys.exit("confirm needs --frozen (Amendment 1 of the registration)")
         if "## Amendment 1" not in Path(args.prereg).read_text():
             sys.exit("confirm needs Amendment 1 committed in the registration")
+    check_inputs(args.files, frozen if args.phase == "confirm" else None)
     spk, n_other_fold = load_sessions(args.files, args.repo)
     bl, bl_cues = band_limited(args.repo)
     refs = load_refs(args.repo, args.emb or [])
