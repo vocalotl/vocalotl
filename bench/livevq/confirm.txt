@@ -1,0 +1,58 @@
+units 880; base speakers 80 of 80 listed; copies 800
+  saved take B shown by the app (weight): 80
+  saved take B shown by the app (breath): 80
+calibration constants (explore, dB): {'W1@1': 0.38, 'W1@3': 0.25, 'W1@6': 0.37, 'W1n@1': -0.34, 'W1n@3': -0.23, 'W1n@6': -0.38, 'W1f@1': 0.7, 'W1f@3': 0.56, 'W1f@6': 0.53, 'W2@1': -2.35, 'W2@3': -2.3, 'W2@6': -2.36, 'B1@1': -1.42, 'B1@3': -1.38, 'B1@6': -1.36, 'B1n@1': 0.69, 'B1n@3': 0.62, 'B1n@6': 0.63, 'B1h@1': -1.42, 'B1h@3': -1.38, 'B1h@6': -1.36}
+
+confirm: 60 listed speakers
+
+## weight (band 5.0 dB; bias <= 1.3, sex <= 2.0, r >= 0.8, repeat SD <= 2.0, F0 <= 2.0)
+cand n cover bias biasF biasM r_ws LoA repSD slope(live~saved) [live~design saved~design] f0x0.7 f0x1.4 p95ms latency | pass ; relative: noise band | pass
+W1@1 60 0.76 +0.29 +0.40 +0.18 0.97 [-5.51,+6.09] 2.13 0.91 [0.75 0.81] -0.12 -0.66 5.6 201 | fail 4,5,6 ; rel 5.85 (n 60) | fail R,6
+   bias 95% CI [-0.01, +0.58]; sd of mean live minus take A 2.68; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+W1@3 60 0.95 +0.40 +0.51 +0.29 0.97 [-4.30,+5.11] 1.38 0.91 [0.75 0.81] -0.13 -0.67 5.6 201 | fail 4 ; rel 5.55 (n 60) | fail R
+   bias 95% CI [+0.12, +0.67]; sd of mean live minus take A 2.62; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+W1@6 60 1.00 +0.24 +0.33 +0.15 0.96 [-3.97,+4.46] 1.02 0.91 [0.75 0.81] -0.13 -0.66 5.6 201 | ALL ; rel 4.05 (n 60) | ALL
+   bias 95% CI [-0.08, +0.53]; sd of mean live minus take A 2.84; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+W1n@1 59 0.20 +0.47 +0.69 +0.27 0.93 [-5.37,+6.31] 2.00 0.99 [0.82 0.81] -0.08 -0.59 7.8 203 | fail 4,5,6 ; rel 6.12 (n 46) | fail R,6
+   bias 95% CI [+0.05, +0.83]; sd of mean live minus take A 3.10; n repeat 56; n slope pairs 207; n F0 53/53; saved B not shown 0
+W1n@3 55 0.34 +0.12 +0.30 -0.06 0.85 [-5.21,+5.45] 1.40 1.03 [0.85 0.82] -0.01 -0.62 7.8 203 | fail 4,6 ; rel 4.53 (n 42) | fail 6
+   bias 95% CI [-0.53, +0.63]; sd of mean live minus take A 4.05; n repeat 47; n slope pairs 193; n F0 51/48; saved B not shown 0
+W1n@6 54 0.52 +0.27 +0.27 +0.28 0.88 [-4.47,+5.02] 1.15 1.01 [0.84 0.83] +0.15 -0.32 7.8 203 | fail 4,6 ; rel 4.13 (n 44) | fail 6
+   bias 95% CI [-0.35, +0.75]; sd of mean live minus take A 3.94; n repeat 49; n slope pairs 183; n F0 50/47; saved B not shown 0
+W1f@1 60 0.76 +0.02 +0.22 -0.17 0.96 [-5.86,+5.91] 2.11 0.91 [0.75 0.81] -0.11 -0.74 8.6 204 | fail 4,5,6 ; rel 5.85 (n 60) | fail R,6
+   bias 95% CI [-0.31, +0.35]; sd of mean live minus take A 2.73; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+W1f@3 60 0.95 +0.15 +0.35 -0.04 0.97 [-4.64,+4.95] 1.38 0.92 [0.75 0.81] -0.13 -0.73 8.6 204 | ALL ; rel 5.55 (n 60) | fail R
+   bias 95% CI [-0.16, +0.46]; sd of mean live minus take A 2.67; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+W1f@6 60 1.00 +0.14 +0.32 -0.03 0.96 [-4.16,+4.44] 1.04 0.91 [0.75 0.81] -0.14 -0.72 8.6 204 | ALL ; rel 4.04 (n 60) | ALL
+   bias 95% CI [-0.20, +0.47]; sd of mean live minus take A 2.88; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+W2@1 60 0.76 +0.40 +0.49 +0.30 0.93 [-7.30,+8.10] 3.18 1.15 [0.99 0.81] +0.83 +1.15 3.1 198 | fail 4,5,6 ; rel 7.75 (n 60) | fail R,6
+   bias 95% CI [-0.02, +0.83]; sd of mean live minus take A 2.92; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+W2@3 60 0.95 +0.23 +0.23 +0.23 0.94 [-5.79,+6.25] 1.84 1.16 [1.00 0.81] +0.92 +1.09 3.1 198 | fail 4 ; rel 6.41 (n 60) | fail R
+   bias 95% CI [-0.18, +0.65]; sd of mean live minus take A 2.86; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+W2@6 60 1.00 +0.23 +0.21 +0.25 0.93 [-5.09,+5.55] 1.38 1.16 [1.00 0.81] +0.97 +1.18 3.1 198 | fail 4 ; rel 4.69 (n 60) | ALL
+   bias 95% CI [-0.20, +0.67]; sd of mean live minus take A 3.05; n repeat 60; n slope pairs 236; n F0 59/59; saved B not shown 0
+
+## breath (band 2.6 dB; bias <= 0.7, sex <= 1.0, r >= 0.8, repeat SD <= 1.0, F0 <= 1.0)
+cand n cover bias biasF biasM r_ws LoA repSD slope(live~saved) [live~design saved~design] f0x0.7 f0x1.4 p95ms latency | pass ; relative: noise band | pass
+B1@1 60 0.98 +0.15 +0.02 +0.28 0.91 [-3.08,+3.38] 1.51 0.90 [-0.17 -0.19] +0.47 -0.03 19.2 249 | fail 4,5 ; rel 3.27 (n 60) | fail R
+   bias 95% CI [-0.01, +0.32]; sd of mean live minus take A 0.87; n repeat 60; n slope pairs 177; n F0 59/59; saved B not shown 0
+B1@3 60 1.00 +0.13 -0.02 +0.28 0.91 [-2.21,+2.46] 0.92 0.90 [-0.17 -0.19] +0.46 -0.03 19.2 249 | ALL ; rel 2.25 (n 60) | ALL
+   bias 95% CI [-0.03, +0.29]; sd of mean live minus take A 0.87; n repeat 60; n slope pairs 177; n F0 59/59; saved B not shown 0
+B1@6 60 1.00 +0.12 -0.04 +0.28 0.91 [-1.85,+2.08] 0.75 0.90 [-0.17 -0.19] +0.47 -0.02 19.2 249 | ALL ; rel 1.85 (n 60) | ALL
+   bias 95% CI [-0.04, +0.29]; sd of mean live minus take A 0.88; n repeat 60; n slope pairs 177; n F0 59/59; saved B not shown 0
+B1n@1 60 0.68 -0.00 -0.38 +0.37 0.88 [-3.66,+3.66] 1.74 1.12 [-0.22 -0.19] +0.48 -0.33 17.3 247 | fail 4,5,6 ; rel 3.68 (n 60) | fail R,6
+   bias 95% CI [-0.22, +0.22]; sd of mean live minus take A 1.05; n repeat 60; n slope pairs 177; n F0 59/59; saved B not shown 0
+B1n@3 60 0.83 +0.09 -0.29 +0.47 0.88 [-2.86,+3.04] 1.25 1.12 [-0.21 -0.19] +0.46 -0.33 17.3 247 | fail 4,5,6 ; rel 2.83 (n 59) | fail R,6
+   bias 95% CI [-0.13, +0.32]; sd of mean live minus take A 1.06; n repeat 60; n slope pairs 174; n F0 58/58; saved B not shown 0
+B1n@6 60 0.93 +0.09 -0.29 +0.47 0.88 [-2.49,+2.68] 0.99 1.12 [-0.21 -0.19] +0.47 -0.30 17.3 247 | fail 4 ; rel 2.37 (n 58) | ALL
+   bias 95% CI [-0.13, +0.32]; sd of mean live minus take A 1.07; n repeat 60; n slope pairs 174; n F0 58/58; saved B not shown 0
+B1h@1 60 0.98 +0.16 +0.02 +0.30 0.91 [-3.08,+3.40] 1.51 0.91 [-0.18 -0.19] +0.47 -0.04 9.9 240 | fail 4,5 ; rel 3.27 (n 60) | fail R
+   bias 95% CI [+0.00, +0.33]; sd of mean live minus take A 0.87; n repeat 60; n slope pairs 177; n F0 59/59; saved B not shown 0
+B1h@3 60 1.00 +0.13 -0.02 +0.28 0.91 [-2.21,+2.47] 0.93 0.91 [-0.18 -0.19] +0.46 -0.04 9.9 240 | ALL ; rel 2.26 (n 60) | ALL
+   bias 95% CI [-0.03, +0.30]; sd of mean live minus take A 0.87; n repeat 60; n slope pairs 177; n F0 59/59; saved B not shown 0
+B1h@6 60 1.00 +0.12 -0.04 +0.28 0.91 [-1.85,+2.09] 0.75 0.91 [-0.18 -0.19] +0.47 -0.03 9.9 240 | ALL ; rel 1.86 (n 60) | ALL
+   bias 95% CI [-0.04, +0.29]; sd of mean live minus take A 0.88; n repeat 60; n slope pairs 177; n F0 59/59; saved B not shown 0
+
+Decision (confirm):
+  weight: SHOW LIVE ON THE CHECK-IN SCALE: W1f with a 3 s window
+  breath: SHOW LIVE ON THE CHECK-IN SCALE: B1 with a 3 s window
