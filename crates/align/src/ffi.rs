@@ -1,13 +1,14 @@
 //! Raw C ABI for WebAssembly (single-threaded; state lives in statics). Called from web/align.js.
 //! Typical call order: load_model, set_graph, posteriors, align, result_len / result_copy.
 #![allow(static_mut_refs)]
-use crate::{cnn::Model, decode};
+use crate::{cnn::Model, decode, live};
 
 static mut MODEL: Option<Model> = None;
 static mut GRAPH: Option<decode::Compiled> = None;
 static mut GRAPH_D: usize = 0;
 static mut RESULT: Option<decode::Alignment> = None;
 static mut LAST_WORK: usize = 0;
+static mut LIVE: Option<live::Tracker> = None;
 
 #[no_mangle]
 pub extern "C" fn alloc(n: usize) -> *mut u8 {
@@ -62,6 +63,69 @@ pub unsafe extern "C" fn posteriors(audio: *const f32, n: usize, out: *mut f32) 
 
 /// Graph as u16 array: n_words, then per word n_variants, then per variant n_phones followed by class ids.
 /// `d` = states per phone (min duration in frames, at least 2). Returns the number of HMM states, or -1.
+fn parse_u16_graph(a: &[u16]) -> Option<decode::Words> {
+    let mut o = 1usize;
+    let mut words: decode::Words = vec![];
+    let nw = *a.first().unwrap_or(&0) as usize;
+    for _ in 0..nw {
+        let nv = *a.get(o)?;
+        o += 1;
+        let mut vars = vec![];
+        for _ in 0..nv {
+            let n = *a.get(o)? as usize;
+            o += 1;
+            let ph = a.get(o..o + n)?;
+            if n == 0 {
+                return None;
+            }
+            vars.push(ph.to_vec());
+            o += n;
+        }
+        words.push(vars);
+    }
+    Some(words)
+}
+
+/// Live passage tracking (`live::Tracker`, docs/research/live-passage-tracking-results.md). Graph as in `set_graph`; `starts`:
+/// the first word of every sentence (u16). loud: band means over loud frames; jump: sentence jump cost (>= 1e8 off); hyst: frames
+/// that must agree before the shown sentence changes. Returns the number of HMM states, or -1. Replaces any running tracker.
+#[no_mangle]
+pub unsafe extern "C" fn live_start(p: *const u16, len: usize, starts: *const u16, n_starts: usize, loud: i32, jump: f32, hyst: usize) -> i32 {
+    let Some(m) = MODEL.as_ref() else { return -1 };
+    let Some(words) = parse_u16_graph(std::slice::from_raw_parts(p, len)) else { return -1 };
+    let st: Vec<usize> = std::slice::from_raw_parts(starts, n_starts).iter().map(|&x| x as usize).collect();
+    if words.is_empty() || st.first() != Some(&0) || st.windows(2).any(|w| w[0] >= w[1]) || st.iter().any(|&x| x >= words.len()) {
+        return -1;
+    }
+    let cfg = live::LiveConfig { loud: loud != 0, jump, hyst, ..Default::default() };
+    let t = live::Tracker::new(m, &words, &st, cfg);
+    let n = t.n_states() as i32;
+    LIVE = Some(t);
+    n
+}
+
+/// Feed audio (16 kHz mono f32) to the live tracker. Returns the sentence shown (0-based), or -1 without a tracker.
+/// The word and the frames decided so far: `live_word`, `live_frames`.
+#[no_mangle]
+pub unsafe extern "C" fn live_push(audio: *const f32, n: usize) -> i32 {
+    let (Some(m), Some(t)) = (MODEL.as_ref(), LIVE.as_mut()) else { return -1 };
+    let pos = t.push(m, std::slice::from_raw_parts(audio, n));
+    t.frames.clear();
+    pos.sentence
+}
+#[no_mangle]
+pub unsafe extern "C" fn live_word() -> i32 {
+    LIVE.as_ref().map_or(-1, |t| t.pos.word)
+}
+#[no_mangle]
+pub unsafe extern "C" fn live_frames() -> usize {
+    LIVE.as_ref().map_or(0, |t| t.pos.frames)
+}
+#[no_mangle]
+pub unsafe extern "C" fn live_stop() {
+    LIVE = None;
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn set_graph(p: *const u16, len: usize, d: usize) -> i32 {
     let a = std::slice::from_raw_parts(p, len);
@@ -103,7 +167,7 @@ pub unsafe extern "C" fn align(lp: *const f32, t: usize, params: *const f32) -> 
     if q[1] as usize != GRAPH_D || t == 0 {
         return -1;
     }
-    let p = decode::Params { alpha: q[0], d: q[1] as usize, skip_pen: q[2], rep_pen: q[3], rep_back: q[4] as usize, garb_pen: q[5], garb_enter: q[6], garb_on: q[7] != 0.0 };
+    let p = decode::Params { alpha: q[0], d: q[1] as usize, skip_pen: q[2], rep_pen: q[3], rep_back: q[4] as usize, garb_pen: q[5], garb_enter: q[6], garb_on: q[7] != 0.0, jump_pen: 1e9 };
     let c = m.ncls;
     let r = decode::align(g, &p, std::slice::from_raw_parts(lp, t * c), t, c, &m.log_prior);
     LAST_WORK = g.working_bytes(t, decode::default_block(t));

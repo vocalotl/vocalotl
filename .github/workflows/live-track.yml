@@ -1,0 +1,106 @@
+# Live passage tracking research (docs/research/prereg-live-passage-tracking.md): fetch the VCTK speakers of one set (bench/livetrack/fetch_vctk.py,
+# Hugging Face parquet copy, HTTP ranges), build the takes (make_takes.py), run the candidates (crates/align live_eval) and score them (score.py).
+# Uploads per-take display timelines and the scores; no audio leaves the runner.
+# explore: the grid (bench/livetrack/explore_configs.txt). confirm: the frozen settings (bench/livetrack/frozen.json), scored once.
+# Dispatch (REST): POST repos/vocalotl/vocalotl/actions/workflows/live-track.yml/dispatches {"ref":"main","inputs":{"set":"explore"}}
+name: live-track
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "explore | confirm"
+        default: explore
+      nshards:
+        default: "4"
+      shards:
+        default: "[0,1,2,3]"
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy pyarrow
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/align && cargo build --release --bins
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Configs
+        run: |
+          if [ "${{ inputs.set }}" = confirm ]; then
+            python3 -I -c "import json; print('OFF'); [print(c) for c in json.load(open('bench/livetrack/frozen.json'))['configs'].values()]" > configs.txt
+          else
+            cp bench/livetrack/explore_configs.txt configs.txt
+          fi
+          cat configs.txt
+      - name: Speakers of this shard
+        run: |
+          python3 -I -c "
+          import json; s = json.load(open('bench/livetrack/speakers.json'))['${{ inputs.set }}']
+          print(','.join(x for i, x in enumerate(sorted(s)) if i % ${{ inputs.nshards }} == ${{ matrix.shard }}))" > spk.txt
+          cat spk.txt
+      - name: Fetch VCTK
+        run: python3 -I bench/livetrack/fetch_vctk.py bench/livetrack/speakers.json "$(cat spk.txt)" work
+      - name: Takes
+        run: CMUDICT="$PWD/cmudict.dict" python3 -I bench/livetrack/make_takes.py vctk work bench/livetrack/speakers.json "$(cat spk.txt)"
+      - name: Candidates
+        run: crates/align/target/release/live_eval crates/align/models/align.bin work/takes.tsv configs.txt live.tsv 4
+      - name: Shard score (plumbing check; the decision uses the pooled score)
+        run: python3 -I bench/livetrack/score.py work/truth.json live.tsv shard.json | tail -5
+      - run: mkdir -p out && cp work/truth.json out/truth.json && gzip -c live.tsv > out/live.tsv.gz && ls -la out && sha256sum out/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-track-${{ inputs.set }}-${{ matrix.shard }}
+          path: out
+          retention-days: 30
+  score:
+    needs: run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: live-track-${{ inputs.set }}-*
+          path: parts
+      - name: Pool and score
+        run: |
+          set -o pipefail
+          python3 -I -c "
+          import json, glob, gzip
+          t = {}
+          for f in sorted(glob.glob('parts/*/truth.json')): t.update(json.load(open(f)))
+          json.dump(t, open('truth.json', 'w'))
+          with open('live.tsv', 'w') as o:
+              for f in sorted(glob.glob('parts/*/live.tsv.gz')): o.write(gzip.open(f, 'rt').read())
+          print('takes', len(t))"
+          python3 -I bench/livetrack/score.py truth.json live.tsv score_${{ inputs.set }}.json | tee table.txt
+          cat table.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-track-${{ inputs.set }}-score
+          path: |
+            score_${{ inputs.set }}.json
+            table.txt
+          retention-days: 90

@@ -191,3 +191,125 @@ impl Model {
         (t, self.forward(&feat))
     }
 }
+
+/// The CNN run incrementally (live tracking): feature frames are pushed as they arrive and each layer computes the frames whose
+/// inputs are complete (a layer of half-width h waits for h more input frames). Every output frame is computed with the same
+/// products in the same order as `Model::forward`, so for the same features the log posteriors are identical; `finish` pads
+/// the end with zeros as the batch CNN does. Only the input frames a layer still needs are kept.
+pub struct CnnStream {
+    bufs: Vec<Vec<f32>>, // input rows of layer l, frames base[l]..n_in[l]
+    base: Vec<usize>,
+    n_in: Vec<usize>,
+    n_out: Vec<usize>,
+    nz: Vec<(usize, f32)>,
+}
+
+impl CnnStream {
+    pub fn new(m: &Model) -> CnnStream {
+        let n = m.layers.len();
+        CnnStream { bufs: vec![vec![]; n], base: vec![0; n], n_in: vec![0; n], n_out: vec![0; n], nz: vec![] }
+    }
+
+    /// Frames of log posteriors produced so far.
+    pub fn frames_out(&self) -> usize {
+        *self.n_out.last().unwrap()
+    }
+
+    /// Push feature frames (n x NMEL); returns the new log-posterior rows (n_new x ncls).
+    pub fn push(&mut self, m: &Model, feat: &[f32]) -> Vec<f32> {
+        self.run(m, feat, false)
+    }
+
+    /// End of audio: the remaining frames, zero-padded on the right as in the batch CNN.
+    pub fn finish(&mut self, m: &Model) -> Vec<f32> {
+        self.run(m, &[], true)
+    }
+
+    fn run(&mut self, m: &Model, feat: &[f32], fin: bool) -> Vec<f32> {
+        let nl = m.layers.len();
+        self.bufs[0].extend_from_slice(feat);
+        self.n_in[0] += feat.len() / NMEL;
+        let mut out = vec![];
+        for li in 0..nl {
+            let l = &m.layers[li];
+            let h = l.dil * (l.k - 1) / 2;
+            let upto = if fin { self.n_in[li] } else { self.n_in[li].saturating_sub(h) };
+            let from = self.n_out[li];
+            if upto <= from {
+                continue;
+            }
+            let mut y = vec![0f32; (upto - from) * l.cout];
+            {
+                let (buf, base, n_in) = (&self.bufs[li], self.base[li], self.n_in[li]);
+                let pad = h as isize;
+                for t in from..upto {
+                    self.nz.clear();
+                    for kk in 0..l.k {
+                        let src = t as isize + (kk * l.dil) as isize - pad;
+                        if src < 0 || src >= n_in as isize {
+                            continue;
+                        }
+                        let o = (src as usize - base) * l.cin;
+                        for (ci, &xv) in buf[o..o + l.cin].iter().enumerate() {
+                            if xv == 0.0 {
+                                continue;
+                            }
+                            self.nz.push(((kk * l.cin + ci) * l.cout, xv));
+                        }
+                    }
+                    let row = &mut y[(t - from) * l.cout..(t - from + 1) * l.cout];
+                    let mut co0 = 0;
+                    while co0 < l.cout {
+                        let left = l.cout - co0;
+                        if left >= 32 {
+                            Model::tile::<32>(l, &self.nz, co0, row);
+                            co0 += 32;
+                        } else if left >= 8 {
+                            Model::tile::<8>(l, &self.nz, co0, row);
+                            co0 += 8;
+                        } else {
+                            Model::tile::<1>(l, &self.nz, co0, row);
+                            co0 += 1;
+                        }
+                    }
+                    if l.kind != 2 {
+                        for v in row.iter_mut() {
+                            if *v < 0.0 {
+                                *v = 0.0;
+                            }
+                        }
+                    }
+                    if l.kind == 1 {
+                        let o = (t - base) * l.cin;
+                        for co in 0..l.cout {
+                            row[co] += buf[o + co];
+                        }
+                    }
+                }
+            }
+            self.n_out[li] = upto;
+            // drop input rows no later output of this layer needs
+            let keep_from = upto.saturating_sub(h);
+            if keep_from > self.base[li] + 256 {
+                let drop = keep_from - self.base[li];
+                self.bufs[li].drain(..drop * l.cin);
+                self.base[li] = keep_from;
+            }
+            if li + 1 < nl {
+                self.bufs[li + 1].extend_from_slice(&y);
+                self.n_in[li + 1] = upto;
+            } else {
+                out = y;
+            }
+        }
+        for r in out.chunks_mut(m.ncls) {
+            let mx = r.iter().cloned().fold(f32::MIN, f32::max);
+            let s: f32 = r.iter().map(|v| (v - mx).exp()).sum();
+            let ls = s.ln() + mx;
+            for v in r.iter_mut() {
+                *v -= ls;
+            }
+        }
+        out
+    }
+}
