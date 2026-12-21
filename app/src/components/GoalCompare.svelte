@@ -85,16 +85,8 @@
     playingSet = name;
     for (const v of vs) {
       if (playingSet !== name || cancelled) return;
-      player.toggle(v.clip);
-      // wait until this clip ends (or fails, or is stopped by the person)
-      await new Promise<void>((done) => {
-        const t = setInterval(() => {
-          if (player.current !== v.clip || cancelled) {
-            clearInterval(t);
-            done();
-          }
-        }, 120);
-      });
+      player.play(v.clip);
+      await player.settled(v.clip);
       if (player.state === 'error') break;
     }
     if (playingSet === name) playingSet = '';
