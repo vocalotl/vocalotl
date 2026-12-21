@@ -116,6 +116,38 @@ def test_shrinkage_weakens_with_k_and_reference_spaces_are_not_shrunk():
     assert len(geo.pos("a3s", z, 0.0, z, 0.0)) == 4 and len(geo.pos("as", z, 0.0, z, 0.0)) == 6
 
 
+def test_shrunk_space_reliability_matches_analytic_value_and_grows_with_k():
+    """R_k of a shrunk space: A (k-mean) and B (one session) through the same linear map. The old code shrank B as a single session,
+    which made R_k flat in k (about the one-session value)."""
+    rng = np.random.default_rng(11)
+    se = np.diag([0.8, 0.6, 1.0, 0.7, 0.9, 0.5, 0.8])
+    geo = M2.Geometry(MODEL, se, MODEL.dhat)
+    idx = list(range(7))
+    m, sw = MODEL.mu[1], MODEL.sw
+    L = np.linalg.cholesky(sw)
+    Le = np.linalg.cholesky(se)
+
+    class S:  # a placed session with the fields set_pos reads
+        def __init__(self, z):
+            self.p = self.s = argparse.Namespace(z=z, pf=0.0)
+
+    n = 4000
+    mus = m + rng.normal(size=(n, 7)) @ L.T
+    prev = []
+    for k in (1, 2, 3):
+        pairs = []
+        for mu in mus:
+            ss = [S(mu + Le @ rng.normal(size=7)) for _ in range(k + 1)]
+            pairs.append(M2.t1_pair(geo, "a2", (ss[:k], ss[k:]), k))
+        K = sw @ np.linalg.inv(sw + se / k)
+        P = MODEL.W @ K
+        expected = np.trace(P @ sw @ P.T) / np.trace(P @ (sw + se / k) @ P.T)
+        R = M2.rel_kv1(pairs)
+        assert abs(R - expected) < 0.03, (k, R, expected)
+        prev.append(R)
+    assert prev[2] > prev[0] + 0.05, prev  # grows with k (the old code: flat)
+
+
 def test_averaging_lifts_a_noisy_space_and_no_id_is_written():
     d = make_tree(noise=0.75)
     out = M2.run(args(d))
@@ -129,6 +161,13 @@ def test_averaging_lifts_a_noisy_space_and_no_id_is_written():
     assert "cvsF" not in text and "liF" not in text and "cvsM" not in text
     cnt = M2.run(args(d, "counts"))
     assert cnt["counts"]["explore/M"]["ge6_usable"] < cnt["counts"]["explore/M"]["ge2_usable"] and "t1" not in cnt
+
+
+def test_confirm_marker_is_in_the_real_results_document_and_workflow_guards_reruns():
+    doc = (HERE.parent / M2.RESULTS_DOC).read_text()
+    assert M2.CONFIRM_MARKER in doc and "50913511932" in doc.split(M2.CONFIRM_MARKER)[1].splitlines()[0]
+    wf = (HERE.parent / ".github" / "workflows" / "map-dimensions-2.yml").read_text()
+    assert "github.run_attempt" in wf and M2.CONFIRM_MARKER in wf and "map-dimensions-2-results.md" in wf
 
 
 def test_confirm_guards():
@@ -152,7 +191,7 @@ def test_confirm_guards():
     refused(args(d, "confirm", frozen2=str(fz2)), "embedding")
     (d / "emb.jsonl").write_text((d / "emb.jsonl").read_text()[:-1])
     (d / "docs" / "research").mkdir(parents=True)
-    (d / M2.RESULTS_DOC).write_text("# results\n\n## Confirm\n")
+    (d / M2.RESULTS_DOC).write_text("# results\n\n" + M2.CONFIRM_MARKER + " 123\n")
     refused(args(d, "confirm", frozen2=str(fz2)), "scored once")
     (d / M2.RESULTS_DOC).write_text("# results\n\n## Explore\n")
     M2.run(args(d, "confirm", frozen2=str(fz2)))

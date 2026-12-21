@@ -31,6 +31,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          if [ "${{ github.run_attempt }}" != 1 ]; then echo "a re-run of a confirm run; scored once"; exit 1; fi
+          if grep -q "Confirm runs (scored once):" docs/research/map-dimensions-2-results.md; then echo "a confirm run is recorded in the results document; scored once"; exit 1; fi
           prior=$(gh api --paginate "repos/${{ github.repository }}/actions/workflows/map-dimensions-2.yml/runs?per_page=100" \
             --jq '.workflow_runs[] | select(.display_title == "map-dimensions-2 confirm") | select(.id != ${{ github.run_id }})
                   | select(.status != "completed" or .conclusion == "success") | .id')

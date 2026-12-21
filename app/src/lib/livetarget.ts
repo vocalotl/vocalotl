@@ -19,8 +19,28 @@ export const PITCH_PRESETS: Record<PresetId, [number, number]> = {
   fem: [170, 230],
 };
 
-/** Axis of the pitch trace (Hz, log scale). */
+/** The least the pitch axis shows (Hz, log scale); it widens to hold the target and the person's own pitch. */
 export const PITCH_DOMAIN: [number, number] = [85, 250];
+
+/**
+ * The pitch axis for a target, before listening starts: the usual domain, widened to take in the target, the start pitch
+ * (with room to move a third either way) and the person's own range, with a margin of `marginSt` semitones.
+ */
+export function axisFor(t: PitchTarget, startHz: number | null, own: [number, number] | null, marginSt = 2): [number, number] {
+  let lo: number = PITCH_DOMAIN[0];
+  let hi: number = PITCH_DOMAIN[1];
+  const k = 2 ** (marginSt / 12);
+  const take = (v: number) => {
+    if (!Number.isFinite(v) || v <= 0) return;
+    lo = Math.min(lo, v / k);
+    hi = Math.max(hi, v * k);
+  };
+  if (t.kind === 'band') [t.lo, t.hi].forEach(take);
+  if (t.kind === 'above' || t.kind === 'below') [t.start / 1.25, t.start * 1.25].forEach(take);
+  if (startHz) take(startHz);
+  own?.forEach(take);
+  return [Math.floor(lo), Math.ceil(hi)];
+}
 
 /** A Custom pitch aim: Keep means near your usual pitch, one semitone either side. */
 export type CustomAim = 'raise' | 'lower' | 'keep' | 'range' | 'off';

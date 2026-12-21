@@ -49,4 +49,10 @@ export class Settle<T> {
     if (this.#cand !== this.#shown && nowMs - this.#since >= this.holdMs) this.#shown = this.#cand;
     return this.#shown;
   }
+
+  reset(initial: T) {
+    this.#cand = initial;
+    this.#shown = initial;
+    this.#since = 0;
+  }
 }

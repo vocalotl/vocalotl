@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { newGoal, setAim, withBand } from './goal';
 import {
+  axisFor,
   choiceName,
   defaultChoice,
   goalTarget,
   inRangeShare,
+  PITCH_DOMAIN,
   PITCH_PRESETS,
   pitchStatus,
   resolvePitch,
   toneHz,
+  type PitchTarget,
   type TargetChoice,
 } from './livetarget';
 
@@ -129,5 +132,30 @@ describe('pill words', () => {
     const { PILL_TEXT, STATUS_TEXT } = await import('./livetarget');
     expect(PILL_TEXT).toEqual({ in: 'In range', above: 'Above', below: 'Below', abovestart: 'Above start', belowstart: 'Below start' });
     expect(STATUS_TEXT.above).toBe('Above range');
+  });
+});
+
+describe('axisFor', () => {
+  const fem: PitchTarget = { kind: 'band', lo: 170, hi: 230, preset: 'fem' };
+  it('is the usual axis for a usual voice', () => {
+    const [lo, hi] = axisFor(fem, 190, [180, 200]);
+    expect(lo).toBe(PITCH_DOMAIN[0]);
+    expect(hi).toBeLessThan(265);
+  });
+  it('reaches below a bass voice, with a margin', () => {
+    const [lo] = axisFor(fem, 75, [70, 80]);
+    expect(lo).toBeLessThan(65);
+  });
+  it('reaches above a high voice and a high start for a glide', () => {
+    const [, hi] = axisFor({ kind: 'above', start: 320 }, 320, null);
+    expect(hi).toBeGreaterThan(400);
+  });
+  it('takes in a custom range outside the usual axis', () => {
+    const [lo, hi] = axisFor({ kind: 'band', lo: 60, hi: 400, preset: null }, null, null);
+    expect(lo).toBeLessThan(60);
+    expect(hi).toBeGreaterThan(400);
+  });
+  it('ignores values that are not pitches', () => {
+    expect(axisFor({ kind: 'none' }, NaN, [0, Infinity])).toEqual(PITCH_DOMAIN);
   });
 });

@@ -51,6 +51,7 @@ REF_SPACE = {"a2": "a", "a2s": "as"}
 SHRUNK = ("a2", "a2s")  # use the frozen Sigma_e, estimated on the round-1 explore speakers' sessions  # references (long recordings) are not shrunk (round 1)
 CHANNEL = ["SNR", "hum level", "native rate"]
 RESULTS_DOC = "docs/research/map-dimensions-2-results.md"
+CONFIRM_MARKER = "Confirm runs (scored once):"  # the results document records the confirm run id(s) after this text
 
 
 class Geometry:
@@ -110,6 +111,13 @@ def set_pos(geo, space, items, k):
     zf = np.mean([s.p.z for s in items], axis=0)
     zs = np.mean([s.s.z for s in items], axis=0)
     return geo.pos(space, zf, float(np.mean([s.p.pf for s in items])), zs, float(np.mean([s.s.pf for s in items])), k)
+
+
+def t1_pair(geo, space, d, k):
+    """(A, B) positions of one speaker for T1. A is the k-session mean; B is one session. Both go through the same linear map: for
+    the shrunk spaces the shrinkage of a k-mean (Sigma_e / k), also applied to B. Shrinking B as a single session (k = 1) made
+    R_k a one-session reliability, flat in k (erratum 2026-12-21)."""
+    return set_pos(geo, space, d[0], k), set_pos(geo, space, d[1], k)
 
 
 def usable_sessions(spk, k, placed):
@@ -217,8 +225,8 @@ def check_confirm(args, frozen2, emb_sha):
     if "## Amendment 1" not in Path(args.prereg).read_text():
         sys.exit("confirm needs Amendment 1 committed in the registration")
     res = Path(args.repo) / RESULTS_DOC
-    if res.exists() and "## Confirm" in res.read_text():
-        sys.exit("confirm is scored once: a confirm result is already in the results document")
+    if res.exists() and CONFIRM_MARKER in res.read_text():
+        sys.exit("confirm is scored once: a confirm run is recorded in the results document")
     if emb_sha != frozen2["emb_sha256"]:
         sys.exit("confirm embedding inputs differ from the frozen embedding files")
 
@@ -283,7 +291,7 @@ def run(args):
                 for i in ids_for(sp)[sex]:
                     d = k_vs_1(us[i], k)
                     if d:
-                        pairs.append((set_pos(geo, sp, d[0], k), set_pos(geo, sp, d[1], 1)))
+                        pairs.append(t1_pair(geo, sp, d, k))
                 n = len(pairs)
                 if n < 10:
                     t1[f"{sp}/k{k}/{sex}"] = {"n": n, "verdict": "not scorable"}
@@ -313,7 +321,7 @@ def run(args):
             if len(sub) < 10:
                 row.append(f"n {len(sub)}")
                 continue
-            Rs = {k: rel_kv1([(set_pos(geo, sp, a, k), set_pos(geo, sp, b, 1)) for a, b in (k_vs_1(us[i][-4:][-(k + 1):], k) for i in sub)])
+            Rs = {k: rel_kv1([t1_pair(geo, sp, k_vs_1(us[i][-4:][-(k + 1):], k), k) for i in sub])
                   for k in KS}
             out["common_subset"][f"{sp}/{sex}"] = {"n": len(sub), **{f"R_k{k}": Rs[k] for k in KS}}
             row.append(f"n {len(sub)}: " + ", ".join(f"{V.f(Rs[k])} (SB {V.f(spearman_brown(Rs[1], k))})" for k in KS))

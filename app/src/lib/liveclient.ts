@@ -4,29 +4,27 @@ import type { Mic, Recorder } from './capture';
 import { Classifier, HOP_S, type Frame } from './livepitch';
 
 let shared: Worker | null = null;
-/** The one live-pitch worker. Opening a practice screen creates it, which starts loading the dsp WASM at once. */
+let loaded: Promise<number> | null = null;
+/** The one live-pitch worker. Opening the Live screen creates it, which starts loading the dsp WASM at once. The worker stays (it holds only the dsp, about 0.4 MB) so the next visit needs no network offline. */
 export function warmUp(): Worker {
-  shared ??= new Worker(new URL('./livepitch.worker.ts', import.meta.url), {
-    type: 'module',
-  });
+  if (!shared) {
+    const w = new Worker(new URL('./livepitch.worker.ts', import.meta.url), { type: 'module' });
+    shared = w;
+    loaded = new Promise((ok) => {
+      const on = (e: MessageEvent) => {
+        if ((e.data as { type?: string }).type !== 'loaded') return;
+        w.removeEventListener('message', on);
+        ok((e.data as { bytes?: number }).bytes ?? 0);
+      };
+      w.addEventListener('message', on);
+    });
+  }
   return shared;
-}
-/** Called when a practice screen is left. The worker stays (it holds only the dsp, about 0.4 MB) so the next practice needs no network offline. */
-export function dropWorker() {
-  if (shared) shared.onmessage = null;
 }
 /** Start the worker and resolve with the bytes it fetched. */
 export function warmLive(): Promise<number> {
-  const w = warmUp();
-  return new Promise((ok) => {
-    const prev = w.onmessage;
-    w.onmessage = (e: MessageEvent) => {
-      if ((e.data as { type?: string }).type === 'loaded') {
-        w.onmessage = prev;
-        ok((e.data as { bytes?: number }).bytes ?? 0);
-      } else prev?.call(w, e);
-    };
-  });
+  warmUp();
+  return loaded!;
 }
 
 export class LiveSession {
@@ -38,6 +36,7 @@ export class LiveSession {
   latencies: number[] = [];
   #worker: Worker;
   #rec: Recorder | null = null;
+  #listener: (e: MessageEvent) => void = () => {};
   #ready: Promise<void>;
   constructor(
     private readonly mic: Mic,
@@ -47,7 +46,7 @@ export class LiveSession {
   ) {
     this.#worker = warmUp();
     this.#ready = new Promise((ok) => {
-      this.#worker.onmessage = (e: MessageEvent) => {
+      this.#listener = (e: MessageEvent) => {
         const m = e.data as
           | { type: 'ready' }
           | { type: 'loaded' }
@@ -68,6 +67,7 @@ export class LiveSession {
         performance.measure('vl-live-latency', { start: m.sent, end });
         this.onChange();
       };
+      this.#worker.addEventListener('message', this.#listener);
     });
     this.#worker.postMessage({ type: 'init', rate: mic.rate });
     this.#onBlock = onBlock;
@@ -107,7 +107,7 @@ export class LiveSession {
   stop() {
     this.#rec?.stop();
     this.#rec = null;
-    this.#worker.onmessage = null;
+    this.#worker.removeEventListener('message', this.#listener);
     this.#worker.postMessage({ type: 'reset' });
   }
 }

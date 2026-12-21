@@ -40,3 +40,10 @@ Dropped after explore, recorded here so they are not tried again as new: the F0-
 ## Decision rule
 
 A measure that passes 1–4 on confirm may be shown against other voices with its interval, only once the user has 3 usable takes, after an owner-approved mockup. Otherwise it stays as change against the user's own baseline. Nothing is re-tuned after confirm.
+
+## Amendment 1 (2026-12-21, end of explore; nothing scored on confirm)
+
+- Also dropped on explore: H1\*-H2\* normalised to a fixed F0 (robust within-take fit on log F0, read at 200 Hz F / 120 Hz M): ICC 0.52 F, 0.57 M, worse than the plain reading.
+- DAPS consumer versions are loudspeaker playback in rooms: against the studio they add loudspeaker, room and distance to the device. Only iPhone against iPad in the same room isolates the microphone. A confirm set for criterion 2 must be live talkers at the app's distance (diagnosis, section 6, option 1).
+- Explore outcome: criterion 1 met by W3, W3t, A3 and B3 in both sexes; criterion 2 not met by any (iPhone − iPad offsets 0.5–1.2 between-speaker SD for H1\*-H2\* in women, up to 0.63 in men; larger for CPPS); criterion 4 met by W3t (r 0.94 F, 0.99 M; mean difference −0.01 and +0.05 dB on clean LibriSpeech takes; F is 0.94, just under 0.95). Full numbers: `docs/research/vq-device-results.md`.
+- Confirm is not run: no unused held-out set exists. Waiting for the owner's decision.
