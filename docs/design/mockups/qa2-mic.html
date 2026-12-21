@@ -9,25 +9,26 @@
 .big.warn{background:var(--warn-soft);color:var(--warn)}
 .big.neutral{background:var(--surface-2);color:var(--text-muted)}
 .acts{display:flex;gap:var(--sp-3);flex-wrap:wrap;justify-content:center}
-.h{font-size:var(--fs-xl);font-weight:var(--fw-semibold)}
+.h{font-size:var(--fs-xl);font-weight:var(--fw-semibold);margin:0}
+.pair figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:var(--sp-1)}
+.pair figcaption{font-size:var(--fs-xs);color:var(--text-muted)}
+.pair .ne{display:grid;place-items:center;align-self:flex-start;height:36px}
 .card.c{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);max-width:420px;width:100%}
 </style></head>
 <body class="focus" data-page="home"><div class="app">
 <header class="fhead"><button class="iconbtn" aria-label="Close" data-i="x" data-s="22"></button>
  <nav class="stepper" aria-label="Steps"><span class="st done"><span class="n">✓</span><span class="lbl">Sound check</span></span><span class="ln"></span><span class="st done"><span class="n">✓</span><span class="lbl">Read</span></span><span class="ln"></span><span class="st cur" aria-current="step"><span class="n">3</span><span class="lbl">Result</span></span></nav></header>
-<main class="focusmain"><h1 class="vh" id="h1"></h1><section class="card c" id="c"></section></main></div>
+<main class="focusmain"><section class="card c" id="c" aria-live="polite"></section></main></div>
 <script>
 const s=new URLSearchParams(location.search).get('s')||'match';
 // Picked Storm, read Rainbow.
 if(s==='match'){
- document.getElementById('h1').textContent='Different text found';
- document.getElementById('c').innerHTML=`<span class="pair" aria-hidden="true">${pmark('storm',36)}${icon('equal-not',20)}${pmark('rainbow',36)}</span>
- <p class="h">Sounds like Rainbow</p>
+  document.getElementById('c').innerHTML=`<div class="pair"><figure><span aria-hidden="true">${pmark('storm',36)}</span><figcaption>Picked</figcaption></figure><span class="ne" aria-hidden="true">${icon('equal-not',20)}</span><figure><span aria-hidden="true">${pmark('rainbow',36)}</span><figcaption>Heard</figcaption></figure></div>
+ <h1 class="h" id="h1">Sounds like Rainbow</h1><span class="vh">Picked Storm, heard Rainbow.</span>
  <div class="acts"><button class="btn btn-primary btn-lg" data-i="save" data-s="20">Save as Rainbow</button><button class="btn btn-secondary btn-lg" data-i="rotate-ccw" data-s="20">Retake</button></div>`;
 }else{
- document.getElementById('h1').textContent="Didn't match the text";
- document.getElementById('c').innerHTML=`<span class="big neutral" aria-hidden="true">${icon('circle-x',34)}</span>
- <p class="h">Didn’t match the text</p>
+  document.getElementById('c').innerHTML=`<span class="big neutral" aria-hidden="true">${icon('circle-x',34)}</span>
+ <h1 class="h" id="h1">Didn’t match the text</h1>
  <span class="badge" data-i="save-off" data-s="14">Not saved</span>
  <div class="acts"><button class="btn btn-primary btn-lg" data-i="rotate-ccw" data-s="20">Retake</button></div>`;
 }

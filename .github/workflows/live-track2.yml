@@ -1,0 +1,131 @@
+# Live passage tracking, round 2 (docs/research/prereg-live-tracking-round2.md): fetch the readers of one set, build the takes
+# (bench/livetrack/make_takes.py), run the configurations (crates/align live_eval) and score them (score.py) on the registered subsets.
+# explore: round-1 VCTK speakers (all 66, already seen) + the LibriTTS and SAA explore readers, grid bench/livetrack/explore2_configs.txt.
+# confirm: the LibriTTS and SAA confirm readers (+ SAA other-L1 readers, reported apart), settings bench/livetrack/frozen2.json, scored once.
+# Uploads per-take display timelines and scores; no audio leaves the runner.
+# Dispatch (REST): POST repos/vocalotl/vocalotl/actions/workflows/live-track2.yml/dispatches {"ref":"main","inputs":{"set":"explore"}}
+name: live-track2
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "explore | confirm"
+        default: explore
+      nshards:
+        default: "8"
+      shards:
+        default: "[0,1,2,3,4,5,6,7]"
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy pyarrow
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/align && cargo build --release --bins
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Configs
+        run: |
+          if [ "${{ inputs.set }}" = confirm ]; then
+            python3 -I -c "import json; f = json.load(open('bench/livetrack/frozen2.json')); print('OFF'); [print(c) for c in f['configs'].values()]; [print(c) for c in f.get('reference', {}).values()]" > configs.txt
+          else
+            cp bench/livetrack/explore2_configs.txt configs.txt
+          fi
+          cat configs.txt | head -5; wc -l configs.txt
+      - name: VCTK (explore only)
+        if: inputs.set == 'explore'
+        run: |
+          spk=$(python3 -I -c "
+          import json; s = json.load(open('bench/livetrack/round2.json'))['vctk_dev']
+          print(','.join(x for i, x in enumerate(sorted(s)) if i % ${{ inputs.nshards }} == ${{ matrix.shard }}))")
+          echo "$spk"
+          python3 -I bench/livetrack/fetch_vctk.py bench/livetrack/speakers.json "$spk" wv
+          CMUDICT="$PWD/cmudict.dict" python3 -I bench/livetrack/make_takes.py vctk wv bench/livetrack/speakers.json "$spk"
+      - name: LibriTTS and SAA
+        run: |
+          python3 -I bench/livetrack/fetch2.py libritts bench/livetrack/round2.json ${{ inputs.set }} w2 ${{ matrix.shard }} ${{ inputs.nshards }}
+          python3 -I bench/livetrack/fetch2.py saa bench/livetrack/round2.json ${{ inputs.set }} w2 ${{ matrix.shard }} ${{ inputs.nshards }}
+          if [ "${{ inputs.set }}" = confirm ]; then
+            mkdir -p w2l2 && python3 -I bench/livetrack/fetch2.py saa bench/livetrack/round2.json confirm_l2 w2l2 ${{ matrix.shard }} ${{ inputs.nshards }}
+            python3 -I -c "
+          import json; a = json.load(open('w2/units_saa.json')); a.update(json.load(open('w2l2/units_saa.json'))); json.dump(a, open('w2/units_saa.json', 'w'))"
+            mv w2l2/wav/* w2/wav/ || true
+          fi
+          CMUDICT="$PWD/cmudict.dict" python3 -I bench/livetrack/make_takes.py round2 w2
+          cat w2/units_used.json
+      - name: Candidates
+        run: |
+          cat w2/takes.tsv $( [ -f wv/takes.tsv ] && echo wv/takes.tsv ) > takes.tsv
+          python3 -I -c "
+          import json, os
+          t = json.load(open('w2/truth.json'))
+          if os.path.exists('wv/truth.json'): t.update(json.load(open('wv/truth.json')))
+          json.dump(t, open('truth.json', 'w')); print('takes', len(t))"
+          crates/align/target/release/live_eval crates/align/models/align.bin takes.tsv configs.txt live.tsv 4
+      - name: Shard score (plumbing check; the decision uses the pooled score)
+        run: python3 -I bench/livetrack/score.py truth.json live.tsv shard.json | tail -3
+      - run: mkdir -p out && cp truth.json out/truth.json && cp w2/units_used.json out/ && gzip -c live.tsv > out/live.tsv.gz && ls -la out && sha256sum out/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-track2-${{ inputs.set }}-${{ matrix.shard }}
+          path: out
+          retention-days: 30
+  score:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: live-track2-${{ inputs.set }}-*
+          path: parts
+      - name: Pool and score
+        run: |
+          set -o pipefail
+          python3 -I bench/livetrack/pool2.py parts bench/livetrack/round2.json ${{ inputs.set }} pooled
+          python3 -I -c "
+          import json, glob; c = {}
+          for f in sorted(glob.glob('parts/*/units_used.json')):
+              for k, v in json.load(open(f)).items():
+                  c[k] = {x: c.get(k, {}).get(x, 0) + y for x, y in v.items()} if isinstance(v, dict) else c.get(k, 0) + v
+          print(json.dumps(c)); json.dump(c, open('pooled/units_used.json', 'w'))"
+          mkdir -p res
+          for t in pooled/truth_*.json; do
+            n=$(basename "$t" .json); n=${n#truth_}
+            echo "## $n" | tee -a table.txt
+            python3 -I bench/livetrack/score.py "$t" pooled/live.tsv "res/score_${{ inputs.set }}_$n.json" | tee -a table.txt
+          done
+          cat table.txt >> "$GITHUB_STEP_SUMMARY"
+          cp pooled/units_used.json res/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-track2-${{ inputs.set }}-score
+          path: |
+            res
+            table.txt
+          retention-days: 90

@@ -3,6 +3,8 @@
 //! usage: live_eval MODEL.bin TAKES.tsv CONFIGS.txt OUT.tsv [threads]
 //!   TAKES.tsv: id, audio.f32 (16 kHz), graph (lib.rs parse_graph), sentence start words (comma separated)
 //!   CONFIGS.txt, one per line:  OFF  |  C2 loud=0|1 J=<cost|off> H=<frames>  |  C1 R=<seconds> E=<frames> J=<cost|off>
+//!   |  C3 loud=0|1 J=<cost|off> L=<lag frames> M=<margin> HF=<frames> B=next|fwd [W=0]   (round 2: live::LagRule; B: fast changes
+//!   only to the next sentence, or any forward change; W=0: no word timeline in the output, which keeps a large grid small)
 //! OUT.tsv rows: id, config, n_audio_frames, shown sentence per 10 ms of audio time (run-length "v:n,..."), shown word per 10 ms,
 //!   decision per decided frame (sentence; OFF: the offline alignment's sentence per frame).
 //! Audio arrives in 100 ms blocks; what a block makes the tracker show is shown from the end of that block (C2) or from the
@@ -12,7 +14,7 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 use vocalotl_align::cnn::Model;
 use vocalotl_align::decode::{self, Online};
-use vocalotl_align::live::{live_params, sentence_of_words, Front, Hysteresis};
+use vocalotl_align::live::{live_params, sentence_margin, sentence_of_words, state_sentences, Decider, Front, Hysteresis, LagRule};
 use vocalotl_align::parse_graph;
 
 const BLOCK: usize = 1600;
@@ -22,6 +24,17 @@ enum Cfg {
     Off,
     C2 { loud: bool, j: f32, h: usize },
     C1 { r: f32, e: usize, j: f32 },
+    C3 { loud: bool, j: f32, rule: LagRule, words: bool },
+}
+
+impl Cfg {
+    /// (loud, jump) of the streaming candidates
+    fn stream(&self) -> Option<(bool, f32)> {
+        match *self {
+            Cfg::C2 { loud, j, .. } | Cfg::C3 { loud, j, .. } => Some((loud, j)),
+            _ => None,
+        }
+    }
 }
 
 fn jv(s: &str) -> f32 {
@@ -39,6 +52,21 @@ fn parse_cfg(l: &str) -> Cfg {
         "OFF" => Cfg::Off,
         "C2" => Cfg::C2 { loud: kv("loud") == "1", j: jv(kv("J")), h: kv("H").parse().unwrap() },
         "C1" => Cfg::C1 { r: kv("R").parse().unwrap(), e: kv("E").parse().unwrap(), j: jv(kv("J")) },
+        "C3" => Cfg::C3 {
+            loud: kv("loud") == "1",
+            j: jv(kv("J")),
+            rule: LagRule {
+                lag: kv("L").parse().unwrap(),
+                margin: kv("M").parse().unwrap(),
+                fwd_hyst: kv("HF").parse().unwrap(),
+                next_only: match kv("B") {
+                    "next" => true,
+                    "fwd" => false,
+                    x => panic!("B={}", x),
+                },
+            },
+            words: f.iter().find_map(|x| x.strip_prefix("W=")) != Some("0"),
+        },
         _ => panic!("bad config {}", l),
     }
 }
@@ -95,8 +123,8 @@ fn eval_take(m: &Model, line: &str, cfgs: &[(String, Cfg)]) -> Vec<String> {
         out.push(row("OFF", &[], &[], &dec));
     }
 
-    // C2: posteriors per front-end variant, with the block each frame arrived in
-    let louds: BTreeSet<bool> = cfgs.iter().filter_map(|c| if let Cfg::C2 { loud, .. } = c.1 { Some(loud) } else { None }).collect();
+    // C2 / C3: posteriors per front-end variant, with the block each frame arrived in
+    let louds: BTreeSet<bool> = cfgs.iter().filter_map(|c| c.1.stream().map(|x| x.0)).collect();
     for loud in louds {
         let mut front = Front::new(m, loud, 50);
         let mut lp = vec![];
@@ -106,28 +134,71 @@ fn eval_take(m: &Model, line: &str, cfgs: &[(String, Cfg)]) -> Vec<String> {
             blk.extend(std::iter::repeat(k).take(r.len() / m.ncls));
             lp.extend(r);
         }
-        let js: BTreeSet<u32> = cfgs.iter().filter_map(|c| if let Cfg::C2 { loud: l, j, .. } = c.1 { if l == loud { Some(j.to_bits()) } else { None } } else { None }).collect();
+        let js: BTreeSet<u32> = cfgs.iter().filter_map(|c| c.1.stream().filter(|x| x.0 == loud).map(|x| x.1.to_bits())).collect();
         for jb in js {
             let j = f32::from_bits(jb);
             let p = live_params(j);
             let mut g = decode::compile(&words, p.d);
             g.set_sentence_starts(&starts);
+            let ns = g.n_states();
+            let ss = state_sentences(&g, &sent);
+            let need_bp = cfgs.iter().any(|c| matches!(c.1, Cfg::C3 { loud: l, j: cj, .. } if l == loud && cj.to_bits() == jb));
             let mut on = Online::new(&g);
             let mut em = vec![0f32; m.ncls];
-            let mut ws = Vec::with_capacity(blk.len());
-            for r in lp.chunks(m.ncls) {
+            let nf = blk.len();
+            let mut ws = Vec::with_capacity(nf);
+            let mut best = Vec::with_capacity(nf);
+            let mut marg = Vec::with_capacity(nf);
+            let mut bp = if need_bp { vec![0u32; nf * ns] } else { vec![] };
+            for (t, r) in lp.chunks(m.ncls).enumerate() {
                 for k in 0..m.ncls {
                     em[k] = r[k] - p.alpha * m.log_prior[k];
                 }
-                ws.push(g.state_word(on.step(&g, &p, &em)));
+                let s = if need_bp { on.step_bp(&g, &p, &em, Some(&mut bp[t * ns..(t + 1) * ns])) } else { on.step(&g, &p, &em) };
+                ws.push(g.state_word(s));
+                best.push(s);
+                if need_bp {
+                    marg.push(sentence_margin(on.scores(), &ss, s));
+                }
+            }
+            // the state `lag` frames back on the best path ending at frame t (ns: before the first frame)
+            let trace = |t: usize, lag: usize| -> usize {
+                let mut cur = best[t];
+                for k in 0..lag {
+                    if k > t || cur >= ns {
+                        return ns;
+                    }
+                    cur = bp[(t - k) * ns + cur] as usize;
+                }
+                cur
+            };
+            if let Ok(dir) = std::env::var("LIVE_DUMP") {
+                // development only: per decided frame the block, the best state's sentence and word, the margin and the lagged sentences
+                if need_bp {
+                    let lags = [25usize, 50, 75, 100, 150, 200];
+                    let mut o = format!("{{\"id\":\"{}\",\"loud\":{},\"j\":{},\"na\":{},\"blk\":{:?},\"now\":{:?},\"word\":{:?},\"marg\":[", id, loud, j, na, blk, best.iter().map(|&s| ss[s]).collect::<Vec<_>>(), ws);
+                    o += &marg.iter().map(|x| format!("{:.2}", x.min(999.0))).collect::<Vec<_>>().join(",");
+                    o += "],\"lag\":{";
+                    o += &lags.iter().map(|&l| format!("\"{}\":{:?}", l, (0..nf).map(|t| ss[trace(t, l)]).collect::<Vec<_>>())).collect::<Vec<_>>().join(",");
+                    o += "}}\n";
+                    let f = format!("{}/{}_{}_{}.json", dir, id.replace('|', "_"), loud as u8, j);
+                    std::fs::write(f, o).unwrap();
+                }
             }
             for (name, c) in cfgs {
-                let Cfg::C2 { loud: l, j: cj, h } = *c else { continue };
-                if l != loud || cj.to_bits() != jb {
-                    continue;
-                }
-                let mut hy = Hysteresis::new(0, h);
-                let dec: Vec<i32> = ws.iter().map(|&w| hy.feed(so(w))).collect();
+                let mut with_words = true;
+                let dec: Vec<i32> = match *c {
+                    Cfg::C2 { loud: l, j: cj, h } if l == loud && cj.to_bits() == jb => {
+                        let mut hy = Hysteresis::new(0, h);
+                        ws.iter().map(|&w| hy.feed(so(w))).collect()
+                    }
+                    Cfg::C3 { loud: l, j: cj, rule, words } if l == loud && cj.to_bits() == jb => {
+                        with_words = words;
+                        let mut d = Decider::new(0, rule);
+                        (0..nf).map(|t| d.feed(ss[best[t]], ss[trace(t, rule.lag)], marg[t])).collect()
+                    }
+                    _ => continue,
+                };
                 let (mut us, mut uw) = (vec![], vec![]);
                 for (fi, &k) in blk.iter().enumerate() {
                     let last = blk.get(fi + 1).map_or(true, |&k2| k2 != k);
@@ -136,7 +207,7 @@ fn eval_take(m: &Model, line: &str, cfgs: &[(String, Cfg)]) -> Vec<String> {
                         uw.push((10 * (k + 1), ws[fi]));
                     }
                 }
-                out.push(row(name, &timeline(na, &us, 0), &timeline(na, &uw, -1), &dec));
+                out.push(row(name, &timeline(na, &us, 0), &if with_words { timeline(na, &uw, -1) } else { vec![] }, &dec));
             }
         }
     }

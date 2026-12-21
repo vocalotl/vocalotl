@@ -362,7 +362,13 @@ impl Online {
 
     /// One frame of emissions (n_classes, already `log post - alpha log prior`). Returns the best state.
     pub fn step(&mut self, g: &Compiled, p: &Params, e: &[f32]) -> usize {
-        g.step(p, &mut self.sc, &self.prev, e, &mut self.nx, None);
+        self.step_bp(g, p, e, None)
+    }
+
+    /// As `step`, and writes the frame's backpointers (`g.n_states()` entries: the previous frame's state, or `g.n_states()` for
+    /// the virtual start) into `bp` when given (fixed-lag traceback, `live::LagRule`).
+    pub fn step_bp(&mut self, g: &Compiled, p: &Params, e: &[f32], bp: Option<&mut [u32]>) -> usize {
+        g.step(p, &mut self.sc, &self.prev, e, &mut self.nx, bp);
         std::mem::swap(&mut self.prev, &mut self.nx);
         self.frames += 1;
         // keep the scores bounded (f32 over long takes): subtract the best
@@ -380,6 +386,13 @@ impl Online {
             }
         }
         best.1
+    }
+}
+
+impl Online {
+    /// Scores of the newest frame per state (`n_states`), shifted so that the best is 0.
+    pub fn scores(&self) -> &[f32] {
+        &self.prev[..self.prev.len() - 1]
     }
 }
 

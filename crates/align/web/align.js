@@ -39,7 +39,7 @@ export async function loadAligner(wasmUrl, modelUrl) {
       const q = { ...LIVE, ...o };
       const a = [words.length]; for (const w of words) { a.push(w.length); for (const v of w) { a.push(v.length, ...v); } }
       const u = Uint16Array.from(a); const st = Uint16Array.from(starts); const p = put(u); const ps = put(st);
-      const s = x.live_start(p, u.length, ps, st.length, q.loud, q.jump, q.hyst); x.dealloc(p, u.byteLength); x.dealloc(ps, st.byteLength);
+      const s = x.live_start(p, u.length, ps, st.length, q.loud, q.jump, q.hyst ?? 0, q.lag ?? -1, q.margin ?? 0, q.fwdHyst ?? 0, q.nextOnly ? 1 : 0); x.dealloc(p, u.byteLength); x.dealloc(ps, st.byteLength);
       if (s < 0) throw new Error('live tracker: bad graph or sentence starts'); return s;
     },
     livePush(audio) {

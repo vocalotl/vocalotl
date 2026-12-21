@@ -1,5 +1,6 @@
 """Scores live_eval output against the takes' truth (docs/research/prereg-live-passage-tracking.md).
-usage: python3 -I score.py TRUTH.json LIVE.tsv OUT.json [--cost-p95-ms X]
+usage: python3 -I score.py TRUTH.json LIVE.tsv OUT.json [--cost-p95-ms X]   (rows of takes not in TRUTH are skipped: score a subset by
+passing a subset of the truth)
 Per config and condition: (1a) sentence-correct time on faithful + pauses, (1b) on skip + false start + go back; (2) delay p95 of in-order
 readings (+ the computation p95 when given); (3) recovery p95 and share recovered after a skip or going back; (4) spurious episodes per
 take on faithful + pauses; (5) agreement with the offline alignment on faithful + pauses; (7) word-correct time on faithful + pauses;
@@ -64,18 +65,22 @@ def main():
     cost = float(sys.argv[sys.argv.index("--cost-p95-ms") + 1]) / 1000 if "--cost-p95-ms" in sys.argv else 0.0
     off = {r[0]: unrle(r[5]) for r in rows if r[1] == "OFF"}
     agg = defaultdict(lambda: defaultdict(list))
+    cache = {}
     for tid, cfg, na, ds, dw, dec in rows:
-        if cfg == "OFF":
+        if cfg == "OFF" or tid not in truth:
             continue
         spk, text, sc, cond = tid.split("|")
         na = int(na)
         t = truth[tid]
-        # a reading is its speech: from its first word's start to its last word's end (the sentence files keep some silence)
-        for r in t["readings"]:
-            r["a"], r["b"] = r["words"][0][1], r["words"][-1][2]
         d = unrle(ds, na)
         w = unrle(dw, na)
-        acc, prev, rid, wlo, whi, since = truth_frames(t, na)
+        if (tid, na) not in cache:
+            # a reading is its speech: from its first word's start to its last word's end (the sentence files keep some silence)
+            for r in t["readings"]:
+                r["a"], r["b"] = r["words"][0][1], r["words"][-1][2]
+            cache.clear()
+            cache[(tid, na)] = truth_frames(t, na)
+        acc, prev, rid, wlo, whi, since = cache[(tid, na)]
         R = t["readings"]
         f0, f1 = R[0]["a"] // 160, R[-1]["b"] // 160
         reg = slice(f0, f1)

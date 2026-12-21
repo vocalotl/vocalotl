@@ -1,0 +1,2490 @@
+{
+ "rule": "- vctk_dev: the 66 VCTK speakers of round 1 (bench/livetrack/speakers.json, explore + confirm), all already seen: tuning only.\n- LibriTTS (CC BY 4.0; the LibriSpeech dev and test speakers, read from the Hugging Face parquet copy mythicinfinity/libritts):\n  speakers of LibriSpeech dev-clean, dev-other, test-clean and test-other that are dev speakers of data/splits/m3_speakers.json\n  (folds 0-4), in no locked list under bench/real/ (test_list.json libri_dev_clean, test_list_v2.json libri_test_other,\n  test_list_v3.json librispeech, m3b_test_list_v3.json libri) and not aligner test speakers (crates/align/data/eval_utterances_m0.json).\n  A text is 6 consecutive utterances of one chapter (LibriTTS id order), each 5-40 words, every word in CMUdict; one utterance is one\n  sentence of the text. Per speaker up to 2 texts, from different chapters where possible: candidate windows (start every utterance,\n  windows of one speaker never overlap) are ordered by sha256(\"20261221:livetrack2:<first utterance id>\"); a window is taken if it does\n  not overlap a taken one and (for the second) its chapter differs, else the next; if no second chapter has one, a second window of\n  the same chapter. Per sex, speakers ordered by sha256(\"20261221:livetrack2:libritts:<speaker>\"): the first 4 explore, the rest confirm.\n- Speech Accent Archive (CC BY-NC-SA 4.0; FLAC copy osf.io/e2j5y): the adult speakers of bench/m3/saa_frozen_list.json (hashed ids).\n  English L1 (\"l1_english\" yes), per sex ordered by sha256(\"20261221:livetrack2:saa:<id>\"): the first 10 explore, the next 40 confirm.\n  Other L1, per sex in the same order: the first 20 \"confirm_l2\" (confirm, reported separately, not part of the decision).\n  The text is the \"Please call Stella\" paragraph in VCTK's five sentences.",
+ "vctk_dev": [
+  "p225",
+  "p227",
+  "p228",
+  "p230",
+  "p231",
+  "p233",
+  "p234",
+  "p236",
+  "p237",
+  "p238",
+  "p239",
+  "p243",
+  "p244",
+  "p247",
+  "p249",
+  "p250",
+  "p252",
+  "p256",
+  "p257",
+  "p260",
+  "p261",
+  "p262",
+  "p264",
+  "p267",
+  "p272",
+  "p273",
+  "p274",
+  "p275",
+  "p276",
+  "p277",
+  "p278",
+  "p280",
+  "p281",
+  "p282",
+  "p285",
+  "p286",
+  "p287",
+  "p288",
+  "p292",
+  "p295",
+  "p298",
+  "p299",
+  "p300",
+  "p301",
+  "p302",
+  "p304",
+  "p306",
+  "p310",
+  "p312",
+  "p313",
+  "p314",
+  "p315",
+  "p318",
+  "p323",
+  "p326",
+  "p330",
+  "p334",
+  "p336",
+  "p340",
+  "p341",
+  "p347",
+  "p351",
+  "p362",
+  "p374",
+  "p376",
+  "s5"
+ ],
+ "libritts": {
+  "eligible": 67,
+  "with_text": 54,
+  "explore": [
+   "1651-0",
+   "1686-0",
+   "1686-1",
+   "237-0",
+   "237-1",
+   "3570-0",
+   "3570-1",
+   "4570-0",
+   "4570-1",
+   "533-0",
+   "533-1",
+   "8230-0",
+   "8230-1",
+   "8455-0"
+  ],
+  "confirm": [
+   "1089-0",
+   "116-0",
+   "116-1",
+   "121-0",
+   "121-1",
+   "1320-0",
+   "1320-1",
+   "1630-0",
+   "1630-1",
+   "1650-0",
+   "1650-1",
+   "1701-0",
+   "1995-0",
+   "1995-1",
+   "2277-0",
+   "2277-1",
+   "2300-0",
+   "2300-1",
+   "260-0",
+   "260-1",
+   "2830-0",
+   "3663-0",
+   "3663-1",
+   "3752-0",
+   "3752-1",
+   "3915-0",
+   "3915-1",
+   "4153-0",
+   "4323-0",
+   "4323-1",
+   "4446-0",
+   "4446-1",
+   "4507-0",
+   "4507-1",
+   "4515-0",
+   "4831-0",
+   "4831-1",
+   "4970-0",
+   "4970-1",
+   "4992-0",
+   "4992-1",
+   "5142-0",
+   "5142-1",
+   "5338-0",
+   "5338-1",
+   "5536-0",
+   "5536-1",
+   "5639-0",
+   "5683-0",
+   "5683-1",
+   "5849-0",
+   "5849-1",
+   "6123-0",
+   "6123-1",
+   "6267-0",
+   "6267-1",
+   "6467-0",
+   "6599-0",
+   "6829-0",
+   "6829-1",
+   "6841-0",
+   "6841-1",
+   "700-0",
+   "700-1",
+   "7021-0",
+   "7021-1",
+   "7127-0",
+   "7176-0",
+   "7176-1",
+   "7697-0",
+   "7697-1",
+   "7902-0",
+   "7902-1",
+   "8173-0",
+   "8173-1",
+   "8254-0",
+   "8254-1",
+   "8288-0",
+   "8288-1",
+   "84-0",
+   "84-1",
+   "8463-0"
+  ],
+  "units": {
+   "1089-0": {
+    "speaker": "1089",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "1089_134691_000052_000000",
+     "1089_134691_000053_000001",
+     "1089_134691_000053_000002",
+     "1089_134691_000053_000003",
+     "1089_134691_000054_000000",
+     "1089_134691_000055_000000"
+    ],
+    "texts": [
+     "He felt above him the vast indifferent dome and the calm processes of the heavenly bodies; and the earth beneath him, the earth that had borne him, had taken him to her breast.",
+     "His eyelids trembled as if they felt the vast cyclic movement of the earth and her watchers, trembled as if they felt the strange light of some new world.",
+     "His soul was swooning into some new world, fantastic, dim, uncertain as under sea, traversed by cloudy shapes and beings.",
+     "A world, a glimmer or a flower?",
+     "Evening had fallen when he woke and the sand and arid grasses of his bed glowed no longer.",
+     "He climbed to the crest of the sandhill and gazed about him."
+    ]
+   },
+   "116-0": {
+    "speaker": "116",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "116_288048_000021_000000",
+     "116_288048_000021_000003",
+     "116_288048_000021_000004",
+     "116_288048_000022_000000",
+     "116_288048_000022_000002",
+     "116_288048_000022_000007"
+    ],
+    "texts": [
+     "The number forty figures also in many primitive myths.",
+     "The biographers of Lincoln or of Socrates do not seem to be interested in numbers.",
+     "They write history, not stories.",
+     "Again, many of the contemporaries of Lincoln bear written witness to his existence.",
+     "It is impossible to explain why the contemporaries of Jesus, the authors and historians of his time, do not take notice of him.",
+     "And he was unknown to them because no such Jesus existed in their day."
+    ]
+   },
+   "116-1": {
+    "speaker": "116",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "116_288047_000002_000006",
+     "116_288047_000002_000007",
+     "116_288047_000002_000008",
+     "116_288047_000002_000009",
+     "116_288047_000003_000003",
+     "116_288047_000003_000005"
+    ],
+    "texts": [
+     "Man feels ill at ease with a sense of a mental vacuum, until his questions are answered.",
+     "Before the days of science, a fanciful answer was all that could be given to man's questions about the physical world.",
+     "The primitive man guessed where knowledge failed him-what else could he do?",
+     "A myth, then, is a guess, a story, a speculation, or a fanciful explanation of a phenomenon, in the absence of accurate information.",
+     "Now and then they came close enough to snap at each other.",
+     "Science was born of that realization."
+    ]
+   },
+   "121-0": {
+    "speaker": "121",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "121_127105_000013_000000",
+     "121_127105_000014_000000",
+     "121_127105_000014_000001",
+     "121_127105_000015_000000",
+     "121_127105_000016_000000",
+     "121_127105_000016_000001"
+    ],
+    "texts": [
+     "\"Oh, how delicious!\" cried one of the women.",
+     "He took no notice of her; he looked at me, but as if, instead of me, he saw what he spoke of.",
+     "\"For general uncanny ugliness and horror and pain.\"",
+     "\"Well then,\" I said, \"just sit right down and begin.\"",
+     "He turned round to the fire, gave a kick to a log, watched it an instant.",
+     "Then as he faced us again: \"I can't begin."
+    ]
+   },
+   "121-1": {
+    "speaker": "121",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "121_127105_000007_000004",
+     "121_127105_000008_000000",
+     "121_127105_000008_000001",
+     "121_127105_000008_000002",
+     "121_127105_000009_000000",
+     "121_127105_000010_000000"
+    ],
+    "texts": [
+     "We waited in fact till two nights later; but that same evening, before we scattered, he brought out what was in his mind.",
+     "\"I quite agree-in regard to Griffin's ghost, or whatever it was-that its appearing first to the little boy, at so tender an age, adds a particular touch.",
+     "But it's not the first occurrence of its charming kind that I know to have involved a child.",
+     "If the child gives the effect another turn of the screw, what do you say to TWO children-?\"",
+     "\"We say, of course,\" somebody exclaimed, \"that they give two turns!",
+     "I can see Douglas there before the fire, to which he had got up to present his back, looking down at his interlocutor with his hands in his pockets."
+    ]
+   },
+   "1320-0": {
+    "speaker": "1320",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "1320_122612_000044_000005",
+     "1320_122612_000046_000000",
+     "1320_122612_000047_000000",
+     "1320_122612_000047_000001",
+     "1320_122612_000048_000002",
+     "1320_122612_000049_000000"
+    ],
+    "texts": [
+     "Altogether, the appearance of the individual was forlorn and miserable.",
+     "\"You see we have reached their settlement or encampment,\" whispered the young man; \"and here is one of the savages himself, in a very embarrassing position for our further movements.\"",
+     "Hawkeye started, and dropped his rifle, when, directed by the finger of his companion, the stranger came under his view.",
+     "Then lowering the dangerous muzzle he stretched forward his long neck, as if to assist a scrutiny that was already intensely keen.",
+     "Can you see where he has put his rifle or his bow?\"",
+     "\"He appears to have no arms; nor does he seem to be viciously inclined. Unless he communicate the alarm to his fellows, who, as you see, are dodging about the water, we have but little to fear from him.\""
+    ]
+   },
+   "1320-1": {
+    "speaker": "1320",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "1320_122612_000056_000000",
+     "1320_122612_000056_000002",
+     "1320_122612_000056_000003",
+     "1320_122612_000056_000006",
+     "1320_122612_000056_000007",
+     "1320_122612_000057_000000"
+    ],
+    "texts": [
+     "In the next moment he was concealed by the leaves.",
+     "Then he reappeared, creeping along the earth, from which his dress was hardly distinguishable, directly in the rear of his intended captive.",
+     "Having reached within a few yards of the latter, he arose to his feet, silently and slowly.",
+     "Instead of taking the alarm, the unconscious savage stretched forward his neck, as if he also watched the movements about the gloomy lake, with a sort of silly curiosity.",
+     "In the meantime, the uplifted hand of Hawkeye was above him.",
+     "\"How now, friend! have you a mind to teach the beavers to sing?\""
+    ]
+   },
+   "1630-0": {
+    "speaker": "1630",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "1630_73710_000007_000001",
+     "1630_73710_000007_000004",
+     "1630_73710_000007_000007",
+     "1630_73710_000007_000008",
+     "1630_73710_000007_000009",
+     "1630_73710_000007_000010"
+    ],
+    "texts": [
+     "I have not lain down the whole night.",
+     "How I longed to be with you!",
+     "Until my messenger return I can imagine only evil.",
+     "How often I was on the point of sending out the household, and yet I thought it must be useless, and might displease him!",
+     "I knew not what to do.",
+     "I beat about my chamber like a silly bird in a cage."
+    ]
+   },
+   "1630-1": {
+    "speaker": "1630",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "1630_102884_000004_000000",
+     "1630_102884_000004_000001",
+     "1630_102884_000005_000000",
+     "1630_102884_000006_000000",
+     "1630_102884_000006_000001",
+     "1630_102884_000007_000000"
+    ],
+    "texts": [
+     "In the age of monarchy the king lived surrounded by a miasma of intrigue.",
+     "At court there was an endless whispering of lies and calumny, and much plotting and planning among the conspiring courtiers to manipulate the king as the instrument of their own purposes.",
+     "In the present age intrigue plays a wider part, and affects the whole country.",
+     "In the old order the king was given to understand that he was the freest individual in the world.",
+     "A greater semblance of external freedom, no doubt, he had than other individuals.",
+     "The same thing is happening now with the people of the West."
+    ]
+   },
+   "1650-0": {
+    "speaker": "1650",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "1650_157641_000023_000000",
+     "1650_157641_000023_000003",
+     "1650_157641_000023_000007",
+     "1650_157641_000025_000002",
+     "1650_157641_000028_000000",
+     "1650_157641_000029_000001"
+    ],
+    "texts": [
+     "Another correspondent of the same journal, Colonel w f",
+     "University men used to be rather particular about the pipes they smoked.",
+     "Of course, in those days no one ever thought of smoking a pipe in the presence of ladies.\"",
+     "Consequently, men had either to indulge in the practice out of doors, or else, as you say, sneak away to the kitchen when the servants had gone to bed, and puff up the chimney.",
+     "The growth of cigar smoking was rapid.",
+     "This must have been before eighteen forty one, when Sir Astley died."
+    ]
+   },
+   "1650-1": {
+    "speaker": "1650",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "1650_167613_000050_000003",
+     "1650_167613_000050_000006",
+     "1650_167613_000050_000009",
+     "1650_167613_000051_000001",
+     "1650_167613_000051_000004",
+     "1650_167613_000053_000000"
+    ],
+    "texts": [
+     "And then the determination of the troops would be quite different.",
+     "We ought to accept this terrible necessity sternly and seriously.",
+     "The military calling is the most highly honored.",
+     "What is needed for success in warfare?",
+     "The habits of the military class are the absence of freedom, that is, discipline, idleness, ignorance, cruelty, debauchery, and drunkenness.",
+     "\"However, you're sleepy, and it's time for me to sleep."
+    ]
+   },
+   "1651-0": {
+    "speaker": "1651",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "1651_136854_000026_000001",
+     "1651_136854_000030_000000",
+     "1651_136854_000030_000001",
+     "1651_136854_000036_000000",
+     "1651_136854_000038_000000",
+     "1651_136854_000045_000000"
+    ],
+    "texts": [
+     "Superiority produces insolence and envy. Too much regard in each to private interest-too little.",
+     "'Man and wife hardly united;--scarce ever without children.",
+     "Computation, if two to one against two, how many against five?",
+     "Yet, very soon after its commencement, there were who felt and acknowledged its uncommon excellence.",
+     "Johnson told me, with an amiable fondness, a little pleasing circumstance relative to this work.",
+     "'I cannot but confess the failures of my correspondence, but hope the same regard which you express for me on every other occasion, will incline you to forgive me."
+    ]
+   },
+   "1686-0": {
+    "speaker": "1686",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "1686_142278_000028_000002",
+     "1686_142278_000028_000004",
+     "1686_142278_000028_000005",
+     "1686_142278_000029_000000",
+     "1686_142278_000029_000001",
+     "1686_142278_000030_000000"
+    ],
+    "texts": [
+     "I shall have to take my deed of resignation, and wait upon the bishop myself, to bid him farewell.",
+     "There is a curate appointed to read prayers-a mr Brown.",
+     "He will come to stay with us to morrow.",
+     "Was it to be so sudden then?",
+     "thought Margaret; and yet perhaps it was as well.",
+     "To her surprise, her father began to walk about again before he answered."
+    ]
+   },
+   "1686-1": {
+    "speaker": "1686",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "1686_142278_000049_000003",
+     "1686_142278_000049_000004",
+     "1686_142278_000049_000005",
+     "1686_142278_000049_000006",
+     "1686_142278_000049_000007",
+     "1686_142278_000049_000009"
+    ],
+    "texts": [
+     "At any rate, he has property there, which has very much increased in value since Milton has become such a large manufacturing town.",
+     "Well, I had reason to suspect-to imagine-I had better say nothing about it, however.",
+     "But I felt sure of sympathy from mr Bell.",
+     "I don't know that he gave me much strength.",
+     "He has lived an easy life in his college all his days.",
+     "And it is owing to him we are going to Milton.'"
+    ]
+   },
+   "1701-0": {
+    "speaker": "1701",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "1701_141759_000038_000002",
+     "1701_141759_000040_000000",
+     "1701_141759_000040_000001",
+     "1701_141759_000040_000002",
+     "1701_141759_000040_000003",
+     "1701_141759_000041_000000"
+    ],
+    "texts": [
+     "No!\" (She shut her eyes.) \"No! there's nothing at all.\"",
+     "Natasha looked at Sonya with wondering and inquisitive eyes, and said nothing.",
+     "She felt that Sonya was speaking the truth, that there was such love as Sonya was speaking of.",
+     "But Natasha had not yet felt anything like it.",
+     "She believed it could be, but did not understand it.",
+     "\"Shall you write to him?\" she asked."
+    ]
+   },
+   "1995-0": {
+    "speaker": "1995",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "1995_1837_000023_000000",
+     "1995_1837_000023_000003",
+     "1995_1837_000023_000006",
+     "1995_1837_000024_000000",
+     "1995_1837_000024_000001",
+     "1995_1837_000024_000003"
+    ],
+    "texts": [
+     "Then suddenly a panic seized her.",
+     "The dark mystery of the Swamp swept over her; the place was hers.",
+     "A great white foam was spread upon its brown and green; the whole field was waving and shivering in the sunlight.",
+     "He heard that she was down stairs and ran to meet her with beating heart.",
+     "The chair was empty; but he knew.",
+     "Yet it was far, and he feared, and ran with startled eyes."
+    ]
+   },
+   "1995-1": {
+    "speaker": "1995",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "1995_1826_000004_000003",
+     "1995_1826_000005_000001",
+     "1995_1826_000005_000002",
+     "1995_1826_000005_000003",
+     "1995_1826_000006_000001",
+     "1995_1826_000008_000000"
+    ],
+    "texts": [
+     "Nevertheless, when the end of the summer came and the only opening facing her was the teaching of children at Miss Smith's experiment in the Alabama swamps, it must be frankly confessed that Miss Taylor was disappointed.",
+     "She had pictured herself earning this by teaching one or two of her \"specialties\" in some private school near New York or Boston, or even in a Western college.",
+     "The South she had not thought of seriously; and yet, knowing of its delightful hospitality and mild climate, she was not averse to Charleston or New Orleans.",
+     "But from the offer that came to teach Negroes-country Negroes, and little ones at that-she shrank, and, indeed, probably would have refused it out of hand had it not been for her queer brother, john.",
+     "\"Might learn something useful down there.\"",
+     "\"But, john, there's no society-just elementary work-\""
+    ]
+   },
+   "2277-0": {
+    "speaker": "2277",
+    "subset": "dev-clean",
+    "sex": "F",
+    "utts": [
+     "2277_149874_000025_000003",
+     "2277_149874_000026_000000",
+     "2277_149874_000028_000000",
+     "2277_149874_000029_000000",
+     "2277_149874_000030_000005",
+     "2277_149874_000030_000006"
+    ],
+    "texts": [
+     "If Hanson sat every evening in the front room and read his paper, if he went to bed at nine, and Minnie a little later, what would they expect of her?",
+     "\"No,\" she said to herself, \"he can't come here.\"",
+     "\"I cannot have you call on me here.",
+     "She troubled herself over what else to put in the letter.",
+     "She was pleased to see her in a way, but reflected her husband's point of view in the matter of work.",
+     "Anything was good enough so long as it paid-say, five dollars a week to begin with."
+    ]
+   },
+   "2277-1": {
+    "speaker": "2277",
+    "subset": "dev-clean",
+    "sex": "F",
+    "utts": [
+     "2277_149897_000035_000002",
+     "2277_149897_000035_000004",
+     "2277_149897_000037_000000",
+     "2277_149897_000037_000001",
+     "2277_149897_000038_000000",
+     "2277_149897_000039_000000"
+    ],
+    "texts": [
+     "Three o'clock came, four, five, six, and no letter.",
+     "It was the worst Sunday he had spent in his life.",
+     "He read it through carefully several times, and then merely shook his head.",
+     "It seemed as if his family troubles were just beginning.",
+     "\"Well!\" he said after a time, quite audibly, \"I don't know.\"",
+     "Then he folded it up and put it in his pocket."
+    ]
+   },
+   "2300-0": {
+    "speaker": "2300",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "2300_131720_000035_000001",
+     "2300_131720_000035_000002",
+     "2300_131720_000035_000003",
+     "2300_131720_000035_000004",
+     "2300_131720_000037_000001",
+     "2300_131720_000037_000002"
+    ],
+    "texts": [
+     "We then went to the dynamo room, where I pointed out the machines converting the steam power into electricity, appearing later in the form of light in the lamps.",
+     "After that they were shown the meters by which the consumption of current was measured.",
+     "They appeared to be interested, and I proceeded to enter upon a comparison of coal made into gas or burned under a boiler to be converted into electricity.",
+     "The ladies thanked me effusively and brought their visit to a close.",
+     "The Jury of Awards, in presenting four medals to the Edison company, took occasion to pay a high compliment to the efficiency of the system.",
+     "It has been thought by many that the magnificent success of this plant did more to stimulate the growth of the incandescent lighting business than any other event in the history of the Edison company."
+    ]
+   },
+   "2300-1": {
+    "speaker": "2300",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "2300_131720_000016_000004",
+     "2300_131720_000016_000005",
+     "2300_131720_000016_000006",
+     "2300_131720_000016_000008",
+     "2300_131720_000016_000009",
+     "2300_131720_000016_000010"
+    ],
+    "texts": [
+     "The electrical work had to be done in forty eight hours!",
+     "Having travelled around the world, I had cultivated an indifference to any special difficulties of that kind.",
+     "mr Andrews and I worked in collaboration until the night of the third.",
+     "I said we were sent over to get going, and insisted on starting up on the night of the third.",
+     "We had an Armington and Sims engine with sight feed oiler.",
+     "I had never seen one, and did not know how it worked, with the result that we soon burned up the babbitt metal in the bearings and spent a good part of the night getting them in order."
+    ]
+   },
+   "237-0": {
+    "speaker": "237",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "237_134500_000027_000001",
+     "237_134500_000027_000003",
+     "237_134500_000028_000000",
+     "237_134500_000028_000001",
+     "237_134500_000028_000002",
+     "237_134500_000029_000001"
+    ],
+    "texts": [
+     "I must go somewhere, mustn't I?\"",
+     "\"Would you rather I went off in the sand hills and lived like Ivar?\"",
+     "Marie's face fell under his brooding gaze.",
+     "She looked down at his wet leggings.",
+     "\"I'm sure Alexandra hopes you will stay on here,\" she murmured.",
+     "Alexandra can run the farm all right, without me."
+    ]
+   },
+   "237-1": {
+    "speaker": "237",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "237_134493_000008_000000",
+     "237_134493_000008_000001",
+     "237_134493_000008_000002",
+     "237_134493_000008_000003",
+     "237_134493_000008_000005",
+     "237_134493_000008_000006"
+    ],
+    "texts": [
+     "\"What time did you get over here?",
+     "That's not much of a job for an athlete.",
+     "Here I've been to town and back.",
+     "Alexandra lets you sleep late.",
+     "Lou's wife was telling me about the way she spoils you.",
+     "I was going to give you a lift, if you were done.\" She gathered up her reins."
+    ]
+   },
+   "260-0": {
+    "speaker": "260",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "260_123440_000024_000000",
+     "260_123440_000024_000001",
+     "260_123440_000024_000002",
+     "260_123440_000024_000003",
+     "260_123440_000025_000002",
+     "260_123440_000026_000000"
+    ],
+    "texts": [
+     "'We indeed!' cried the Mouse, who was trembling down to the end of his tail.",
+     "'As if I would talk on such a subject!",
+     "Our family always HATED cats: nasty, low, vulgar things!",
+     "Don't let me hear the name again!'",
+     "A little bright eyed terrier, you know, with oh, such long curly brown hair!",
+     "So she called softly after it, 'Mouse dear!"
+    ]
+   },
+   "260-1": {
+    "speaker": "260",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "260_123288_000033_000002",
+     "260_123288_000034_000001",
+     "260_123288_000034_000002",
+     "260_123288_000035_000000",
+     "260_123288_000035_000002",
+     "260_123288_000036_000000"
+    ],
+    "texts": [
+     "Each of us is lashed to some part of the raft.",
+     "Our mouths open, our lips move, but not a word can be heard.",
+     "We cannot even make ourselves heard by approaching our mouth close to the ear.",
+     "My uncle has drawn nearer to me.",
+     "They seem to be 'We are lost'; but I am not sure.",
+     "At last I write down the words: \"Let us lower the sail.\""
+    ]
+   },
+   "2830-0": {
+    "speaker": "2830",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "2830_3980_000024_000003",
+     "2830_3980_000026_000005",
+     "2830_3980_000026_000008",
+     "2830_3980_000070_000001",
+     "2830_3980_000091_000002",
+     "2830_3980_000091_000005"
+    ],
+    "texts": [
+     "My call is the highest possible, for it is by Jesus Christ, and God the Father.\"",
+     "The most they could claim is that they were sent by others.",
+     "In fact I am an apostle.\"",
+     "If he says, \"Thou shalt be damned,\" you tell him: \"No, for I fly to Christ who gave Himself for my sins.",
+     "I am angry with you.\" But his purpose was to call them back to the Gospel.",
+     "It indicates his sorrow and his displeasure."
+    ]
+   },
+   "3570-0": {
+    "speaker": "3570",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "3570_5695_000000_000000",
+     "3570_5695_000000_000002",
+     "3570_5695_000000_000004",
+     "3570_5695_000001_000000",
+     "3570_5695_000001_000001",
+     "3570_5695_000001_000002"
+    ],
+    "texts": [
+     "With the disappearance of servitude, the number of vicarious consumers attached to any one gentleman tends, on the whole, to decrease.",
+     "In a general way, though not wholly nor consistently, these two groups coincide.",
+     "But as we descend the social scale, the point is presently reached where the duties of vicarious leisure and consumption devolve upon the wife alone.",
+     "And here occurs a curious inversion.",
+     "It is a fact of common observance that in this lower middle class there is no pretense of leisure on the part of the head of the household.",
+     "Through force of circumstances it has fallen into disuse."
+    ]
+   },
+   "3570-1": {
+    "speaker": "3570",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "3570_5695_000008_000007",
+     "3570_5695_000008_000008",
+     "3570_5695_000009_000000",
+     "3570_5695_000009_000001",
+     "3570_5695_000009_000002",
+     "3570_5695_000009_000004"
+    ],
+    "texts": [
+     "The requirement of conformity to this higher conventional standard becomes mandatory.",
+     "The standard of decency is higher, class for class, and this requirement of decent appearance must be lived up to on pain of losing caste.",
+     "Consumption becomes a larger element in the standard of living in the city than in the country.",
+     "Among the country population its place is to some extent taken by savings and home comforts known through the medium of neighborhood gossip sufficiently to serve the like general purpose of Pecuniary repute.",
+     "These home comforts and the leisure indulged in-where the indulgence is found-are of course also in great part to be classed as items of conspicuous consumption; and much the same is to be said of the savings.",
+     "Among the latter, everybody's affairs, especially everybody's pecuniary status, are known to everybody else."
+    ]
+   },
+   "3663-0": {
+    "speaker": "3663",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "3663_172005_000010_000002",
+     "3663_172005_000011_000000",
+     "3663_172005_000011_000001",
+     "3663_172005_000012_000000",
+     "3663_172005_000012_000001",
+     "3663_172005_000013_000001"
+    ],
+    "texts": [
+     "The doe had no doubt now.",
+     "Time enough to fly; time enough to put miles between her and the hound before he should come upon her fresh trail; yes, time enough.",
+     "But there was the fawn.",
+     "The cry of the hound was repeated, more distinct this time.",
+     "The mother bounded away a few paces.",
+     "The doe bounded in advance and waited."
+    ]
+   },
+   "3663-1": {
+    "speaker": "3663",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "3663_172528_000016_000004",
+     "3663_172528_000016_000008",
+     "3663_172528_000023_000001",
+     "3663_172528_000023_000003",
+     "3663_172528_000023_000004",
+     "3663_172528_000023_000005"
+    ],
+    "texts": [
+     "For these deserts, then, he told Duke Alessandro that I had abused his Excellency, and had bragged I meant to be the first to leap upon the walls of Florence with his foes the exiles.",
+     "He had been brought by my very dear friend Luca Martini, who passed the larger portion of the day with me.",
+     "He denied that it was so, and that he had ever said anything of the sort.",
+     "Then, after a short while, the Duke came by; whereupon I had myself raised up before his Excellency, and he halted.",
+     "I told him that I had come therein that way solely in order to clear my character.",
+     "The Duke gazed at me, and marvelled I was still alive; afterwards he bade me take heed to be an honest man and regain my health."
+    ]
+   },
+   "3752-0": {
+    "speaker": "3752",
+    "subset": "dev-clean",
+    "sex": "M",
+    "utts": [
+     "3752_4943_000017_000000",
+     "3752_4943_000018_000000",
+     "3752_4943_000018_000001",
+     "3752_4943_000019_000000",
+     "3752_4943_000020_000000",
+     "3752_4943_000021_000000"
+    ],
+    "texts": [
+     "\"What, Kirkland!\" cried North, who was ignorant of the vengeance of the Commandant.",
+     "But Kirkland could do nothing but cry,--\"Oh, mr North!",
+     "For God's sake, mr North!\" and beat on the bars with white and sweating hands.",
+     "\"Let him out, watchman!\" said North.",
+     "\"Can't sir, without an order from the Commandant.\"",
+     "\"I order you, sir!\" North cried, indignant."
+    ]
+   },
+   "3752-1": {
+    "speaker": "3752",
+    "subset": "dev-clean",
+    "sex": "M",
+    "utts": [
+     "3752_4944_000099_000002",
+     "3752_4944_000099_000003",
+     "3752_4944_000100_000000",
+     "3752_4944_000100_000001",
+     "3752_4944_000100_000003",
+     "3752_4944_000100_000005"
+    ],
+    "texts": [
+     "Sleep would not come to him.",
+     "It was as though he had reached the crisis of a disease which had been for days gathering force. \"I must have a teaspoonful,\" he said, \"to allay the craving.\"",
+     "Twice he paused on the way to the sitting room, and twice was he driven on by a power stronger than his will.",
+     "He reached it at length, and opening the cupboard, pulled out what he sought.",
+     "He raised it to his lips and eagerly drank.",
+     "Still he could not sleep."
+    ]
+   },
+   "3915-0": {
+    "speaker": "3915",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "3915_98647_000006_000004",
+     "3915_98647_000006_000005",
+     "3915_98647_000007_000001",
+     "3915_98647_000007_000002",
+     "3915_98647_000008_000000",
+     "3915_98647_000008_000001"
+    ],
+    "texts": [
+     "The house owner then decides whether the day set by the builder is a lucky one for himself and his family.",
+     "If it is not, a delay in the building is always preferable to any danger of incurring the displeasure of the luck gods.",
+     "So far as possible, everything in the old house will be packed and ready the day before, and very early in the morning the relatives and friends of the mover will begin to rally around him.",
+     "All come who can, and those who cannot come send servants or provisions.",
+     "As I have already said, much of a woman's time and thought must be given to the proper distribution of presents among friends and dependents.",
+     "The subject of what to give, when to give, to whom to give, and how to do up the gift acceptably, is one the thorough understanding of which requires the study of years."
+    ]
+   },
+   "3915-1": {
+    "speaker": "3915",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "3915_57461_000017_000002",
+     "3915_57461_000017_000003",
+     "3915_57461_000017_000004",
+     "3915_57461_000017_000005",
+     "3915_57461_000017_000006",
+     "3915_57461_000017_000007"
+    ],
+    "texts": [
+     "Thinking I could divine its cause, I came to see you, and am glad to find I was not mistaken.",
+     "You have done a hateful deed; but am I not a priest, and have I not forsaken the things of this world?",
+     "and would it not ill become me to bear malice?",
+     "Repent, therefore, and abandon your evil ways.",
+     "To see you do so I should esteem the height of happiness.",
+     "Be of good cheer, now, and look me in the face, and you will see that I am really a living man, and no vengeful goblin come to torment you.\""
+    ]
+   },
+   "4153-0": {
+    "speaker": "4153",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "4153_61735_000009_000000",
+     "4153_61735_000010_000000",
+     "4153_61735_000010_000002",
+     "4153_61735_000011_000002",
+     "4153_61735_000012_000000",
+     "4153_61735_000017_000000"
+    ],
+    "texts": [
+     "Could he have but dreamt it when slumbering upon his soft couch, the dream would have startled him from his sleep like the call of the eternal trumpet!",
+     "He had no suspicion-not the slightest.",
+     "Its very monstrosity would have disarmed him, had the thought been suggested.",
+     "He could well concede so much to her caprice: since her staying at home could be no disadvantage to the cause that had prompted him to the stern counsel.",
+     "Her ready obedience had almost influenced him to regret the prohibition. Walking in confidence by day, and sleeping in security by night, he fancied, it might be recalled.",
+     "It is already known, that this road passed the hacienda of Casa del Corvo, at some distance from the house, and on the opposite side of the river."
+    ]
+   },
+   "4323-0": {
+    "speaker": "4323",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "4323_13259_000012_000001",
+     "4323_13259_000012_000002",
+     "4323_13259_000012_000003",
+     "4323_13259_000012_000004",
+     "4323_13259_000012_000005",
+     "4323_13259_000012_000006"
+    ],
+    "texts": [
+     "But when the congregation had finally gone, and he had entered the lecture room, it needed but a glance to show him that the original company of followers had been largely increased.",
+     "The meeting was tender; it glowed with the Spirit's presence; it was alive with strong and lasting resolve to begin a war on the whiskey power in Raymond that would break its reign forever.",
+     "Since the first Sunday when the first company of volunteers had pledged themselves to do as Jesus would do, the different meetings had been characterized by distinct impulses or impressions.",
+     "Today, the entire force of the gathering seemed to be directed to this one large purpose.",
+     "It was a meeting full of broken prayers of contrition, of confession, of strong yearning for a new and better city life.",
+     "And all through it ran one general cry for deliverance from the saloon and its awful curse."
+    ]
+   },
+   "4323-1": {
+    "speaker": "4323",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "4323_18416_000000_000000",
+     "4323_18416_000000_000001",
+     "4323_18416_000000_000002",
+     "4323_18416_000002_000000",
+     "4323_18416_000002_000001",
+     "4323_18416_000002_000002"
+    ],
+    "texts": [
+     "\"I do believe something is in the room with Charlotte,\" she said, as Polly came running up the stairs.",
+     "Then she sat down on the top step and clasped her hands.",
+     "\"I heard it raging up and down.\"",
+     "Charlotte flung wide the door.",
+     "Two red spots burned on her cheeks, and her pale blue eyes snapped.",
+     "But when she saw Polly, she said, \"I'm sorry I frightened you, but I'm best alone.\""
+    ]
+   },
+   "4446-0": {
+    "speaker": "4446",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "4446_2271_000022_000003",
+     "4446_2271_000022_000005",
+     "4446_2271_000022_000006",
+     "4446_2271_000022_000010",
+     "4446_2271_000022_000012",
+     "4446_2271_000022_000013"
+    ],
+    "texts": [
+     "Hilda had never replied to his letter.",
+     "When he wrote her that everything was changed for him, he was telling the truth.",
+     "After he met Winifred Pemberton he seemed to himself like a different man.",
+     "I should torture myself-I couldn't help it.\" After that it was easy to forget, actually to forget.",
+     "He had been in London more or less, but he had never happened to hear of her.",
+     "\"All the same,\" he lifted his glass, \"here's to you, little Hilda."
+    ]
+   },
+   "4446-1": {
+    "speaker": "4446",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "4446_2275_000002_000011",
+     "4446_2275_000002_000012",
+     "4446_2275_000002_000013",
+     "4446_2275_000003_000000",
+     "4446_2275_000004_000001",
+     "4446_2275_000005_000000"
+    ],
+    "texts": [
+     "I never dreamed it would be you, Bartley.",
+     "But why do you let me chatter on like this?",
+     "Come over to the fire; you're chilled through.\"",
+     "She pushed him toward the big chair by the fire, and sat down on a stool at the opposite side of the hearth, her knees drawn up to her chin, laughing like a happy little girl.",
+     "You haven't spoken a word.\"",
+     "\"I got in about ten minutes ago."
+    ]
+   },
+   "4507-0": {
+    "speaker": "4507",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "4507_16021_000029_000005",
+     "4507_16021_000030_000000",
+     "4507_16021_000030_000001",
+     "4507_16021_000031_000001",
+     "4507_16021_000031_000002",
+     "4507_16021_000032_000000"
+    ],
+    "texts": [
+     "True history being a mixture of all things, the true historian mingles in everything.",
+     "Man is not a circle with a single centre; he is an ellipse with a double focus.",
+     "Facts form one of these, and ideas the other.",
+     "There it clothes itself in word masks, in metaphor rags.",
+     "In this guise it becomes horrible.",
+     "One finds it difficult to recognize."
+    ]
+   },
+   "4507-1": {
+    "speaker": "4507",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "4507_16021_000032_000001",
+     "4507_16021_000032_000002",
+     "4507_16021_000033_000000",
+     "4507_16021_000033_000001",
+     "4507_16021_000033_000002",
+     "4507_16021_000033_000003"
+    ],
+    "texts": [
+     "Is it really the French tongue, the great human tongue?",
+     "Behold it ready to step upon the stage and to retort upon crime, and prepared for all the employments of the repertory of evil.",
+     "When one listens, by the side of honest men, at the portals of society, one overhears the dialogues of those who are on the outside. One distinguishes questions and replies.",
+     "One perceives, without understanding it, a hideous murmur, sounding almost like human accents, but more nearly resembling a howl than an articulate word.",
+     "It is slang. The words are misshapen and stamped with an indescribable and fantastic bestiality.",
+     "One thinks one hears hydras talking."
+    ]
+   },
+   "4515-0": {
+    "speaker": "4515",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "4515_11057_000133_000007",
+     "4515_11057_000133_000008",
+     "4515_11057_000134_000000",
+     "4515_11057_000135_000000",
+     "4515_11057_000135_000001",
+     "4515_11057_000136_000000"
+    ],
+    "texts": [
+     "Dearest Marian, do not cease to think of me as your friend because my brother has disgraced himself.",
+     "If you can't see me, at least let us write to each other.",
+     "And much more of the same tenor.",
+     "Several days passed before there came a reply.",
+     "It was written with undisturbed kindness of feeling, but in few words.",
+     "'For the present we cannot see each other, but I am very far from wishing that our friendship should come to an end."
+    ]
+   },
+   "4570-0": {
+    "speaker": "4570",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "4570_56594_000007_000000",
+     "4570_56594_000007_000001",
+     "4570_56594_000008_000000",
+     "4570_56594_000010_000000",
+     "4570_56594_000010_000001",
+     "4570_56594_000011_000000"
+    ],
+    "texts": [
+     "\"'No, sir,' says the old gentleman.",
+     "'There's very little grazing here, and the range is pretty much wore out.'",
+     "\"Then there was nothing said again for some time.",
+     "\"The old gentleman with the cane didn't say nothing, and the preacher gave a long groan.",
+     "The young lady smiled through her veil, and the old lady snapped her eyes and looked sideways at the speaker.",
+     "\"'Don't make much beef here, I reckon,' says the hoosier."
+    ]
+   },
+   "4570-1": {
+    "speaker": "4570",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "4570_102353_000004_000002",
+     "4570_102353_000005_000000",
+     "4570_102353_000005_000001",
+     "4570_102353_000007_000000",
+     "4570_102353_000007_000002",
+     "4570_102353_000008_000001"
+    ],
+    "texts": [
+     "The arguments which I had used as a Senator were \"the military necessity for such means of transportation, and the need of safe and rapid communication with the Pacific slope, to secure its continuance as a part of the Union.\"",
+     "In the organization and equipment of these parties, and in the selection of their officers, care was taken to provide for securing full and accurate information upon every point involved in the determination of the route.",
+     "The only discrimination made was in the more prompt and thorough equipment of the parties for the extreme northern line, and this was only because that was supposed to be the most difficult of execution of all the surveys.",
+     "During my administration of the War Department, material changes were made in the models of arms.",
+     "Inquiries were made with regard to gunpowder, which subsequently led to the use of a coarser grain for artillery.",
+     "The officers of these regiments were chosen partly by selection from those already in service in the regular army and partly by appointment from civil life."
+    ]
+   },
+   "4831-0": {
+    "speaker": "4831",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "4831_29134_000014_000007",
+     "4831_29134_000014_000008",
+     "4831_29134_000014_000009",
+     "4831_29134_000014_000011",
+     "4831_29134_000015_000000",
+     "4831_29134_000016_000001"
+    ],
+    "texts": [
+     "What did my consciousness reply?",
+     "I ask you, my little friends, What did my consciousness reply?",
+     "It replied, It is the temple of the Lord!",
+     "I could hardly keep the tears back, I was so grateful.",
+     "\"Children, honor your parents and be grateful to them for providing for you the precious privileges of a Sunday School.",
+     "They could not give him a costly education; but they were good and wise and they sent him to the Sunday School."
+    ]
+   },
+   "4831-1": {
+    "speaker": "4831",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "4831_18525_000044_000000",
+     "4831_18525_000044_000001",
+     "4831_18525_000045_000000",
+     "4831_18525_000046_000000",
+     "4831_18525_000047_000000",
+     "4831_18525_000048_000001"
+    ],
+    "texts": [
+     "\"Dare!\" said Tom, delighted to think that no terrible result had really ensued from his words, that after they were out, had scared him mightily.",
+     "\"Oh, if you knew granddaddy!\" And he sank into a chair by the table, and played with the heap of picture postal cards that Polly was going to address next.",
+     "\"We might,\" said Polly, slowly, \"write a letter, all of us.",
+     "\"So we could,\" cried Jasper; \"how would that do, Tom?\"",
+     "\"The very thing!\" exclaimed Tom, striking his hand so heavily on the table, that for a minute it looked as if the ink bottle hopped.",
+     "\"Well, let's leave our letters to day, Polly, and set to on the Round Robin.\""
+    ]
+   },
+   "4970-0": {
+    "speaker": "4970",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "4970_29095_000028_000002",
+     "4970_29095_000028_000003",
+     "4970_29095_000028_000004",
+     "4970_29095_000029_000000",
+     "4970_29095_000029_000001",
+     "4970_29095_000030_000001"
+    ],
+    "texts": [
+     "Think of the stone shingles of the roof eight inches thick!",
+     "ruth asked the enthusiasts if they would like to live in such a sounding mausoleum, with its great halls and echoing rooms, and no comfortable place in it for the accommodation of any body?",
+     "If they were orphans, would they like to be brought up in a Grecian temple?",
+     "And then there was Broad street!",
+     "Wasn't it the broadest and the longest street in the world?",
+     "The truth is that the country cousins had come to town to attend the Yearly Meeting, and the amount of shopping that preceded that religious event was scarcely exceeded by the preparations for the opera in more worldly circles."
+    ]
+   },
+   "4970-1": {
+    "speaker": "4970",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "4970_29093_000050_000000",
+     "4970_29093_000050_000001",
+     "4970_29093_000050_000002",
+     "4970_29093_000050_000003",
+     "4970_29093_000050_000004",
+     "4970_29093_000050_000005"
+    ],
+    "texts": [
+     "It was to ruth Bolton that Philip wrote last.",
+     "He might never see her again; he went to seek his fortune.",
+     "He well knew the perils of the frontier, the savage state of society, the lurking Indians and the dangers of fever.",
+     "But there was no real danger to a person who took care of himself.",
+     "Might he write to her often and, tell her of his life.",
+     "If he returned with a fortune, perhaps and perhaps."
+    ]
+   },
+   "4992-0": {
+    "speaker": "4992",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "4992_23283_000047_000001",
+     "4992_23283_000047_000002",
+     "4992_23283_000048_000000",
+     "4992_23283_000050_000000",
+     "4992_23283_000051_000000",
+     "4992_23283_000052_000000"
+    ],
+    "texts": [
+     "They are confused-they are triumphant at present.",
+     "I have never yet, however, been vanquished by them; and even upon this occasion, my reason shall combat them to the last-and my reason shall fail me, before I do wrong.\"",
+     "He was going to leave the room-she followed him, and cried, \"But, my Lord, how shall I see again the unhappy object of my treachery?\"",
+     "\"But she would account it an injury.\"",
+     "\"We are not judges of what belongs to ourselves,\" he replied-\"I am transported at the tidings you have revealed, and yet, perhaps, I had better never have heard them.\"",
+     "Miss Woodley was going to say something farther, but as if incapable of attending to her, he hastened out of the room."
+    ]
+   },
+   "4992-1": {
+    "speaker": "4992",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "4992_41806_000020_000002",
+     "4992_41806_000022_000000",
+     "4992_41806_000023_000001",
+     "4992_41806_000024_000001",
+     "4992_41806_000025_000001",
+     "4992_41806_000026_000000"
+    ],
+    "texts": [
+     "Grant that trust and peace and comfort may abide within, and that love and light and usefulness may go out from this house forever.",
+     "\"Ain't they the greatest?\" murmured Lallie Joy, turning to her father, but he had disappeared from the group.",
+     "Mother Carey poured coffee, Nancy chocolate, and the others helped serve the sandwiches and cake, doughnuts and tarts.",
+     "\"We cannot be happy without mr Popham.\"",
+     "Approaching the dining table, he carefully placed the article in the centre and removed the cloth.",
+     "It was the Dirty Boy, carefully mended!"
+    ]
+   },
+   "5142-0": {
+    "speaker": "5142",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "5142_33396_000040_000002",
+     "5142_33396_000041_000001",
+     "5142_33396_000042_000000",
+     "5142_33396_000042_000001",
+     "5142_33396_000044_000001",
+     "5142_33396_000045_000000"
+    ],
+    "texts": [
+     "I drink this to your health.'",
+     "He took it and smiled, saying:",
+     "\"'Since it is to my health, I will drink it.",
+     "I thought that all this night's work would be my death.'",
+     "At last I stood up and said:",
+     "\"'I like this little taste of your hospitality, friend farmer."
+    ]
+   },
+   "5142-1": {
+    "speaker": "5142",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "5142_36377_000008_000000",
+     "5142_36377_000008_000001",
+     "5142_36377_000008_000005",
+     "5142_36377_000010_000002",
+     "5142_36377_000010_000004",
+     "5142_36377_000010_000006"
+    ],
+    "texts": [
+     "He was short, spare, and wiry; singularly pale for a person whose life was passed in the country.",
+     "The face was in other respects, besides this, a striking face to see.",
+     "\"A little cracked\"--that in the popular phrase was my impression of the stranger who now made his appearance in the supper room.",
+     "He is not well; he has come over the ocean for rest, and change of scene.",
+     "I hope you have no prejudice against Americans.",
+     "They pointedly drew back from john Jago as he approached the empty chair next to me and moved round to the opposite side of the table."
+    ]
+   },
+   "533-0": {
+    "speaker": "533",
+    "subset": "test-other",
+    "sex": "F",
+    "utts": [
+     "533_1066_000007_000000",
+     "533_1066_000008_000000",
+     "533_1066_000009_000000",
+     "533_1066_000009_000001",
+     "533_1066_000010_000000",
+     "533_1066_000010_000002"
+    ],
+    "texts": [
+     "\"I have none,\" I said happily.",
+     "\"I mean,\" he persisted, \"do you feel as though you could go through with something rather unusual?\"",
+     "\"The most unusual thing I can think of would be a peaceful night.",
+     "But if anything is going to occur, don't dare to let me miss it.\"",
+     "\"Something is going to occur,\" he said.",
+     "\"Don't ask me any questions, Miss Innes."
+    ]
+   },
+   "533-1": {
+    "speaker": "533",
+    "subset": "test-other",
+    "sex": "F",
+    "utts": [
+     "533_131564_000035_000000",
+     "533_131564_000035_000002",
+     "533_131564_000035_000003",
+     "533_131564_000037_000002",
+     "533_131564_000039_000001",
+     "533_131564_000040_000000"
+    ],
+    "texts": [
+     "'Then why lay the blame on them?--I'll tell you what it is: it's silent fretting and constant anxiety on your account, mingled, I suspect, with something of bodily fear on her own.",
+     "In patient endurance of evil, she forgets it is our duty to admonish our neighbours of their transgressions.",
+     "Since you will mistake her silence for indifference, come with me, and I'll show you one or two of her letters-no breach of confidence, I hope, since you are her other half.'",
+     "Could it be to dash away a tear?",
+     "If you intend to reform, invoke God's blessing, His mercy, and His aid; not His curse.'",
+     "'God help me, then-for I'm sure I need it."
+    ]
+   },
+   "5338-0": {
+    "speaker": "5338",
+    "subset": "dev-clean",
+    "sex": "F",
+    "utts": [
+     "5338_284437_000031_000000",
+     "5338_284437_000031_000001",
+     "5338_284437_000031_000002",
+     "5338_284437_000032_000000",
+     "5338_284437_000032_000002",
+     "5338_284437_000032_000003"
+    ],
+    "texts": [
+     "\"In that case,\" said Button Bright, \"you're entitled to the best there is, to pay for your trouble.",
+     "A powerful ruler ought to be rich and to live in a splendid palace.",
+     "Your folks ought to treat you with great respect, as Trot says.\"",
+     "\"Oh, no,\" responded Tourmaline quickly; \"that would indeed be very wrong.",
+     "If, with my great power, conferred upon me by the people, I also possessed great wealth, I might be tempted to be cruel and overbearing.",
+     "In that case my subjects would justly grow envious of my superior station."
+    ]
+   },
+   "5338-1": {
+    "speaker": "5338",
+    "subset": "dev-clean",
+    "sex": "F",
+    "utts": [
+     "5338_284437_000054_000000",
+     "5338_284437_000054_000001",
+     "5338_284437_000054_000002",
+     "5338_284437_000054_000003",
+     "5338_284437_000054_000004",
+     "5338_284437_000054_000005"
+    ],
+    "texts": [
+     "\"I know of one witch,\" said Tourmaline, thoughtfully, \"but she is not very obliging.",
+     "She says it makes her head ache to perform witchcraft and so she seldom indulges in it.",
+     "But, if there is no other way, I may be obliged to call upon Rosalie for help.",
+     "I'll look in the Great Book first.",
+     "Meantime you will go home with Coralie, who will feed you and give you entertainment.",
+     "To morrow morning come to me again and then I will decree your fate.\""
+    ]
+   },
+   "5536-0": {
+    "speaker": "5536",
+    "subset": "dev-clean",
+    "sex": "M",
+    "utts": [
+     "5536_43363_000013_000000",
+     "5536_43363_000014_000000",
+     "5536_43363_000014_000001",
+     "5536_43363_000015_000000",
+     "5536_43363_000015_000002",
+     "5536_43363_000015_000004"
+    ],
+    "texts": [
+     "This child lived to become great among us, as was intimated to the superstitious by the circumstances of his birth.",
+     "The father of Little Crow, the chief who led the \"Minnesota massacre\" of eighteen sixty two, was another prophet of some note.",
+     "One of his characteristic prophecies was made only a few years before he died, when he had declared that, although already an old man, he would go once more upon the war path.",
+     "There are many trustworthy men, and men of Christian faith, to vouch for these and similar events occurring as foretold.",
+     "Some of us seemed to have a peculiar intuition for the locality of a grave, which they explained by saying that they had received a communication from the spirit of the departed.",
+     "Of course, the outward signs of burial had been long since obliterated."
+    ]
+   },
+   "5536-1": {
+    "speaker": "5536",
+    "subset": "dev-clean",
+    "sex": "M",
+    "utts": [
+     "5536_43358_000018_000002",
+     "5536_43358_000019_000001",
+     "5536_43358_000019_000003",
+     "5536_43358_000020_000000",
+     "5536_43358_000020_000001",
+     "5536_43358_000020_000002"
+    ],
+    "texts": [
+     "In this type of prayer there was no beseeching of favor or help.",
+     "From the Sun, as the universal father, proceeds the quickening principle in nature, and in the patient and fruitful womb of our mother, the Earth, are hidden embryos of plants and men.",
+     "This is the material or physical prayer.",
+     "The elements and majestic forces in nature, Lightning, Wind, Water, Fire, and Frost, were regarded with awe as spiritual powers, but always secondary and intermediate in character.",
+     "We believed that the spirit pervades all creation and that every creature possesses a soul in some degree, though not necessarily a soul conscious of itself.",
+     "The tree, the waterfall, the grizzly bear, each is an embodied Force, and as such an object of reverence."
+    ]
+   },
+   "5639-0": {
+    "speaker": "5639",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "5639_40744_000011_000001",
+     "5639_40744_000012_000000",
+     "5639_40744_000012_000002",
+     "5639_40744_000012_000003",
+     "5639_40744_000012_000006",
+     "5639_40744_000012_000007"
+    ],
+    "texts": [
+     "In spite of all their tenderness her anguish was too poignant to be soon allayed; and from that fatal night, she continued to live the life of a recluse under the protection of her parents.",
+     "Rodolfo meanwhile having returned home, and having missed the crucifix, guessed who had taken it, but gave himself no concern about it.",
+     "Rodolfo had long contemplated a visit to Italy; and his father, who himself had been there, encouraged him in that design, telling him that no one could be a finished gentleman without seeing foreign countries.",
+     "For this and other reasons, Rodolfo readily complied with the wishes of his father, who gave him ample letters of credit on Barcelona, Genoa, Rome, and Naples.",
+     "She meanwhile passed her life with her parents in the strictest retirement, never letting herself be seen, but shunning every eye lest it should read her misfortune in her face.",
+     "What she had thus done voluntarily at first, she found herself, in a few months, constrained to do by necessity; for she discovered that she was pregnant, to the grievous renewal of her affliction."
+    ]
+   },
+   "5683-0": {
+    "speaker": "5683",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "5683_32879_000042_000000",
+     "5683_32879_000042_000001",
+     "5683_32879_000042_000002",
+     "5683_32879_000042_000003",
+     "5683_32879_000043_000000",
+     "5683_32879_000044_000000"
+    ],
+    "texts": [
+     "'It is an antipathy-an antipathy I cannot get over, dear Dorcas; you may think it a madness, but don't blame me.",
+     "Remember I am neither well nor happy, and forgive what you cannot like in me.",
+     "I have very few to love me now, and I thought you might love me, as I have begun to love you.",
+     "Oh! Dorcas, darling, don't forsake me; I am very lonely here and my spirits are gone and I never needed kindness so much before.'",
+     "And she threw her arms round her cousin's neck, and brave Rachel at last burst into tears.",
+     "Dorcas, in her strange way, was moved."
+    ]
+   },
+   "5683-1": {
+    "speaker": "5683",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "5683_32866_000035_000001",
+     "5683_32866_000036_000000",
+     "5683_32866_000036_000001",
+     "5683_32866_000039_000001",
+     "5683_32866_000039_000002",
+     "5683_32866_000039_000005"
+    ],
+    "texts": [
+     "I assure you, upon my honour, I've no secret.",
+     "Miss Rachel only glanced across her mufflers on his face.",
+     "There was a bright moonlight, broken by the shadows of overhanging boughs and withered leaves; and the mottled lights and shadows glided oddly across his pale features.",
+     "What I say is altogether on your own account.",
+     "Mark my words, you'll find him too strong for you; aye, and too deep.",
+     "Whatever you meditate, he probably anticipates it-you know best-and you will find him prepared."
+    ]
+   },
+   "5849-0": {
+    "speaker": "5849",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "5849_50873_000056_000000",
+     "5849_50873_000056_000001",
+     "5849_50873_000057_000000",
+     "5849_50873_000058_000000",
+     "5849_50873_000059_000000",
+     "5849_50873_000060_000001"
+    ],
+    "texts": [
+     "\"Come, Charles, let us hasten to the assembly.",
+     "Look well at the setting sun, you may not live to see it rise.\"",
+     "Charles Stevens smiled and answered:",
+     "\"You do not expect me to be a coward?\"",
+     "\"By no means; but I want you to be fully impressed with the seriousness of your mission.\"",
+     "The debate was at a white heat."
+    ]
+   },
+   "5849-1": {
+    "speaker": "5849",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "5849_50962_000015_000000",
+     "5849_50962_000018_000000",
+     "5849_50962_000019_000001",
+     "5849_50962_000020_000000",
+     "5849_50962_000020_000001",
+     "5849_50962_000021_000000"
+    ],
+    "texts": [
+     "\"What's that board for?\" asked Bert, as he saw a board following the cable.",
+     "\"Oh, I see,\" said Bert, \"the line will stretch then, and the breeches buoy will go out on a pulley.\"",
+     "\"See, there goes the buoy,\" and then the queer looking life preserver made of cork, and shaped like breeches, swung out over the waves.",
+     "It was clear day now, and much of the wicked storm had passed.",
+     "Its effect upon the sea was, however, more furious every hour, for while the storm had left the land, it was raging somewhere else, and the sensitive sea felt every throb of the excited elements.",
+     "With the daylight came girls and women to the beach."
+    ]
+   },
+   "6123-0": {
+    "speaker": "6123",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "6123_59150_000028_000001",
+     "6123_59150_000029_000003",
+     "6123_59150_000029_000004",
+     "6123_59150_000029_000005",
+     "6123_59150_000030_000000",
+     "6123_59150_000031_000000"
+    ],
+    "texts": [
+     "mr Murry will have it that the actions in the novels take place in a \"timeless\" world, largely because Dostoevsky has the habit of crowding an impossible rout of incidents into a single day.",
+     "It is surely a kind of faith, though a despairing kind.",
+     "And beyond the dark night of suffering, and dissipating the night, Dostoevsky still sees the light of Christian compassion.",
+     "His work is all earthquake and eclipse and dead stars apart from this.",
+     "He does not, mr Murry urges, believe, as has often been said, that men are purified by suffering.",
+     "His work, like his face, bears the mark of this terrible conflict."
+    ]
+   },
+   "6123-1": {
+    "speaker": "6123",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "6123_59186_000000_000005",
+     "6123_59186_000000_000006",
+     "6123_59186_000000_000009",
+     "6123_59186_000001_000000",
+     "6123_59186_000001_000001",
+     "6123_59186_000003_000001"
+    ],
+    "texts": [
+     "He is not by temperament a singer.",
+     "His music is a still small voice unevenly matched against his consciousness of midnight and storm.",
+     "The conceptions in his novels are infinitely more poetic than the conceptions in his verse.",
+     "Truth to tell, mr Hardy is neither sufficiently articulate nor sufficiently fastidious to be a great poet.",
+     "He does not express life easily in beautiful words or in images.",
+     "And prose intrudes in the choice of words as well as in images."
+    ]
+   },
+   "6267-0": {
+    "speaker": "6267",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "6267_53049_000008_000001",
+     "6267_53049_000009_000000",
+     "6267_53049_000009_000001",
+     "6267_53049_000009_000002",
+     "6267_53049_000010_000000",
+     "6267_53049_000010_000002"
+    ],
+    "texts": [
+     "She wanted Penelope to go to that party.",
+     "Penelope has studied so hard all winter and she hasn't gone anywhere, thought the older sister wistfully.",
+     "She is getting discouraged over those examinations and she needs just a good, jolly time to hearten her up.",
+     "If it could only be managed!",
+     "But Doris did not see how it could.",
+     "Indeed, she could not have done even that much if they had not owned their little cottage."
+    ]
+   },
+   "6267-1": {
+    "speaker": "6267",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "6267_65525_000065_000000",
+     "6267_65525_000065_000001",
+     "6267_65525_000065_000002",
+     "6267_65525_000065_000003",
+     "6267_65525_000065_000004",
+     "6267_65525_000066_000001"
+    ],
+    "texts": [
+     "\"Please don't distress yourself so, Sidney,\" he said, unconsciously using her Christian name.",
+     "\"I think I do understand.",
+     "I'm not such a dull fellow as you take me for.",
+     "After all, those letters were true-or, rather, there was truth in them.",
+     "You revealed yourself more faithfully in them than if you had written truly about your narrow outward life.\"",
+     "This young man was certainly good at understanding."
+    ]
+   },
+   "6467-0": {
+    "speaker": "6467",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "6467_94831_000006_000002",
+     "6467_94831_000008_000000",
+     "6467_94831_000010_000002",
+     "6467_94831_000012_000003",
+     "6467_94831_000013_000000",
+     "6467_94831_000014_000000"
+    ],
+    "texts": [
+     "I've gained fifteen pounds, and-\"",
+     "\"So you've come back, have you?\" observed mrs Green, as Tom stopped at the kitchen door.",
+     "Oh, dear, you never did anything, never!\" And mrs Green shook her head warningly.",
+     "It's just out of the oven.\"",
+     "\"I-I don't know!\" sobbed Tom.",
+     "\"I didn't mean it-really I didn't."
+    ]
+   },
+   "6599-0": {
+    "speaker": "6599",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "6599_38591_000002_000011",
+     "6599_38591_000002_000012",
+     "6599_38591_000002_000013",
+     "6599_38591_000002_000014",
+     "6599_38591_000002_000016",
+     "6599_38591_000002_000017"
+    ],
+    "texts": [
+     "They all repaired together to the house prepared for their reception, and, after dinner, the emperor, being tired, lay down to rest on a couch.",
+     "Queen Eleanor, before long, went and tapped at his door, and sent word to the king that the emperor was awake.",
+     "Francis, with the Cardinal de Lorraine and the Constable de Montmorency, soon arrived.",
+     "On entering the chamber, he found the emperor still lying down and chatting with his sister the queen, who was seated beside him on a chair.",
+     "\"Well, brother,\" said the king, \"how do you feel?",
+     "Have you rested well?\" \"Yes,\" said Charles; \"I had made such cheer that I was obliged to sleep it off.\""
+    ]
+   },
+   "6829-0": {
+    "speaker": "6829",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "6829_68769_000098_000000",
+     "6829_68769_000098_000001",
+     "6829_68769_000098_000002",
+     "6829_68769_000100_000000",
+     "6829_68769_000100_000001",
+     "6829_68769_000100_000002"
+    ],
+    "texts": [
+     "\"Of all the easy marks I ever encountered,\" muttered mr Marshall, \"this young Forbes is the easiest.",
+     "Why, he's a fool, that's what he is.",
+     "He might have had that forged check for the face of it, if he'd been sharp. You wouldn't catch 'Rast Hopkins doing such a fool stunt.",
+     "\"I'm so glad, Ken-so glad!",
+     "And to think we can save all that misery and despair by the payment of a hundred and fifty dollars!",
+     "And now we must find the girl.\""
+    ]
+   },
+   "6829-1": {
+    "speaker": "6829",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "6829_68771_000011_000002",
+     "6829_68771_000012_000000",
+     "6829_68771_000012_000001",
+     "6829_68771_000012_000002",
+     "6829_68771_000012_000003",
+     "6829_68771_000012_000004"
+    ],
+    "texts": [
+     "It was thought that this clever arrangement would easily win the fight for Hopkins.",
+     "But the Honorable Erastus had no intention of \"taking chances,\" or \"monkeying with fate,\" as he tersely expressed it.",
+     "Every scheme known to politicians must be worked, and none knew the intricate game better than Hopkins.",
+     "This was why he held several long conferences with his friend Marshall, the manager at the mill.",
+     "And this was why Kenneth and Beth discovered him conversing with the young woman in the buggy.",
+     "mr Hopkins had picked her up from the path leading from the rear gate of the Elmhurst grounds, and she had given him accurate information concerning the movements of the girl campaigners."
+    ]
+   },
+   "6841-0": {
+    "speaker": "6841",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "6841_88294_000027_000000",
+     "6841_88294_000027_000001",
+     "6841_88294_000027_000002",
+     "6841_88294_000028_000001",
+     "6841_88294_000028_000002",
+     "6841_88294_000030_000000"
+    ],
+    "texts": [
+     "He looked at me mighty suspicious, but didn't say anything more-he wouldn't even answer when I spoke to him.",
+     "After he'd eaten a fair meal he fell asleep.",
+     "When I came back that evening the bunk was empty and he was gone.",
+     "Then I caught sight of him quite a ways off.",
+     "He nodded at me very sour, and dodged around the corner of the store.",
+     "However, he didn't stay long in that frame of mind."
+    ]
+   },
+   "6841-1": {
+    "speaker": "6841",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "6841_88291_000008_000001",
+     "6841_88291_000008_000002",
+     "6841_88291_000008_000003",
+     "6841_88291_000008_000005",
+     "6841_88291_000008_000006",
+     "6841_88291_000008_000007"
+    ],
+    "texts": [
+     "In a moment Homer leaned forward and threw.",
+     "As the loop settled, he jerked sharply upward, exactly as one would strike to hook a big fish.",
+     "This tightened the loop and prevented it from slipping off.",
+     "Homer wrapped the rope twice or thrice about the horn, and sat over in one stirrup to avoid the tightened line and to preserve the balance.",
+     "Nobody paid any attention to the calf.",
+     "The critter had been caught by the two hind legs."
+    ]
+   },
+   "700-0": {
+    "speaker": "700",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "700_122868_000029_000000",
+     "700_122868_000029_000003",
+     "700_122868_000030_000000",
+     "700_122868_000032_000001",
+     "700_122868_000032_000002",
+     "700_122868_000032_000005"
+    ],
+    "texts": [
+     "\"What has happened, Anne?\" asked Gilbert, taking up his oars.",
+     "The girls went for help.",
+     "Gilbert obligingly rowed to the landing and Anne, disdaining assistance, sprang nimbly on shore.",
+     "Can't we be good friends?",
+     "I'm awfully sorry I made fun of your hair that time.",
+     "I think your hair is awfully pretty now-honest I do."
+    ]
+   },
+   "700-1": {
+    "speaker": "700",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "700_122866_000021_000004",
+     "700_122866_000021_000005",
+     "700_122866_000022_000000",
+     "700_122866_000023_000001",
+     "700_122866_000023_000006",
+     "700_122866_000023_000007"
+    ],
+    "texts": [
+     "You ought to cultivate your imagination, you know. Miss Stacy says so.",
+     "Only we must take the right way.",
+     "This was how the story club came into existence.",
+     "\"Each girl has to read her story out loud and then we talk it over.",
+     "Ruby Gillis is rather sentimental.",
+     "She puts too much lovemaking into her stories and you know too much is worse than too little."
+    ]
+   },
+   "7021-0": {
+    "speaker": "7021",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "7021_79730_000056_000003",
+     "7021_79730_000057_000000",
+     "7021_79730_000059_000001",
+     "7021_79730_000060_000000",
+     "7021_79730_000061_000000",
+     "7021_79730_000062_000000"
+    ],
+    "texts": [
+     "Then I shall love you, and your papa will love you, and after I get well we will take you to ride with us some day.\"",
+     "The mother, in managing the case in this way, relies partly on convincing the reason of the child, and partly on an appeal to her affection.",
+     "By the third method the mother secures the compliance of the child by a direct exercise of authority.",
+     "\"Mary, your father and I are going out to ride this afternoon, and I am sorry, for your sake, that we can not take you with us.\"",
+     "\"Why can't you take me?\" asks Mary.",
+     "\"I can not tell you why, now,\" replies the mother, \"but perhaps I will explain it to you after I come home."
+    ]
+   },
+   "7021-1": {
+    "speaker": "7021",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "7021_85628_000035_000004",
+     "7021_85628_000036_000000",
+     "7021_85628_000036_000001",
+     "7021_85628_000037_000000",
+     "7021_85628_000038_000001",
+     "7021_85628_000038_000002"
+    ],
+    "texts": [
+     "But he had his cap. He still held on to it with both hands as he rushed into his mother's cottage.",
+     "And his mother took him up in her lap, and he told her all his adventures, and how everybody wanted his cap.",
+     "And all his brothers and sisters stood round and listened with their mouths open.",
+     "But when his big brother heard that he had refused to give his cap for a King's golden crown, he said that Anders was a stupid.",
+     "That he had not thought of.",
+     "He cuddled up to his mother and asked:"
+    ]
+   },
+   "7127-0": {
+    "speaker": "7127",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "7127_75946_000024_000001",
+     "7127_75946_000026_000000",
+     "7127_75946_000027_000000",
+     "7127_75946_000029_000000",
+     "7127_75946_000030_000000",
+     "7127_75946_000031_000000"
+    ],
+    "texts": [
+     "\"And yet,\" he said, \"your majesty did not use this language some time ago, when the news about Belle Isle arrived, for instance.\"",
+     "\"Nothing, however, has changed since then; on the contrary, indeed.\"",
+     "\"In my thoughts, monsieur, everything has changed.\"",
+     "\"My affairs concern myself alone, monsieur; and I have already told you I transact them without interference.\"",
+     "\"Then, I perceive,\" said Colbert, trembling with anger and fear, \"that I have had the misfortune to fall into disgrace with your majesty.\"",
+     "\"Not at all; you are, on the contrary, most agreeable to me.\""
+    ]
+   },
+   "7176-0": {
+    "speaker": "7176",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "7176_88083_000005_000005",
+     "7176_88083_000006_000002",
+     "7176_88083_000006_000003",
+     "7176_88083_000006_000004",
+     "7176_88083_000006_000005",
+     "7176_88083_000007_000000"
+    ],
+    "texts": [
+     "In every line and hue he was unmistakably an aristocrat among ducks, and an arrogant one at that.",
+     "His beak, with its keen toothed edges, was a formidable weapon, by means of which he could doubtless have captured, disabled, and dragged to shore even a fish of a pound or so in weight.",
+     "But here he was at a terrible disadvantage as compared with the owls, hawks, and eagles.",
+     "He had no rending claws.",
+     "Had he taken such a prize, he could not have profited by it, having no means of tearing it to pieces.",
+     "But suddenly, straight and swift as a diving cormorant, he shot down into the torrent and disappeared beneath the surface."
+    ]
+   },
+   "7176-1": {
+    "speaker": "7176",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "7176_92135_000003_000004",
+     "7176_92135_000004_000000",
+     "7176_92135_000004_000002",
+     "7176_92135_000005_000002",
+     "7176_92135_000006_000000",
+     "7176_92135_000006_000002"
+    ],
+    "texts": [
+     "In short he becomes a \"prominent figure in London Society\"--and, if he is not careful, somebody will say so.",
+     "But even the unsuccessful dramatist has his moments.",
+     "It was an unsatisfying life; and when rash acquaintances asked him what he did, he used to say that he was for the Bar.",
+     "How shall this success be achieved?",
+     "Frankly I cannot always say.",
+     "How shall I do it?\"--well, I couldn't help you."
+    ]
+   },
+   "7697-0": {
+    "speaker": "7697",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "7697_245715_000008_000002",
+     "7697_245715_000009_000001",
+     "7697_245715_000009_000002",
+     "7697_245715_000009_000003",
+     "7697_245715_000009_000004",
+     "7697_245715_000010_000003"
+    ],
+    "texts": [
+     "Therefore from the first they would have been imperfect in bodily size and power.",
+     "Wherefore, in making any assertion, we must be guided by the nature of things, except in those things which are above nature, and are made known to us by Divine authority.",
+     "Now it is clear that it is as natural as it is befitting to the principles of human nature that children should not have sufficient strength for the use of their limbs immediately after birth.",
+     "Because in proportion to other animals man has naturally a larger brain.",
+     "Wherefore it is natural, on account of the considerable humidity of the brain in children, that the nerves which are instruments of movement, should not be apt for moving the limbs.",
+     "But the same acts are not befitting to man at every season of life."
+    ]
+   },
+   "7697-1": {
+    "speaker": "7697",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "7697_105815_000023_000001",
+     "7697_105815_000023_000002",
+     "7697_105815_000023_000004",
+     "7697_105815_000023_000005",
+     "7697_105815_000023_000006",
+     "7697_105815_000024_000002"
+    ],
+    "texts": [
+     "Words are too weak to tell the joy of Christian when he had got back his scroll.",
+     "He laid it up in the breast of his coat and gave thanks to God.",
+     "But, ere he got to the top, the sun went down on Christian, and he soon saw that two wild beast stood in his way.",
+     "Ah, thought he, these beasts range in the night for their prey; and if they should meet with me in the dark, how should I fly from them?",
+     "I see now the cause of all those fears that drove Mistrust and Timorous back.",
+     "Fear not the two wild beasts, for they are bound by chains, and are put here to try the faith of those that have it, and to find out those that have none."
+    ]
+   },
+   "7902-0": {
+    "speaker": "7902",
+    "subset": "test-other",
+    "sex": "M",
+    "utts": [
+     "7902_96591_000006_000001",
+     "7902_96591_000007_000000",
+     "7902_96591_000008_000000",
+     "7902_96591_000008_000001",
+     "7902_96591_000009_000000",
+     "7902_96591_000009_000001"
+    ],
+    "texts": [
+     "You saw me and spoke to me to day when the dog came at me.\"",
+     "There was a low wailing sound which troubled the midshipman, and he said quickly,--",
+     "\"Can you not believe me?",
+     "I did not come to frighten you; you frightened me.\"",
+     "\"Then, why are you here?",
+     "How dare you break into our house."
+    ]
+   },
+   "7902-1": {
+    "speaker": "7902",
+    "subset": "test-other",
+    "sex": "M",
+    "utts": [
+     "7902_96595_000065_000000",
+     "7902_96595_000067_000000",
+     "7902_96595_000067_000001",
+     "7902_96595_000067_000002",
+     "7902_96595_000071_000000",
+     "7902_96595_000072_000000"
+    ],
+    "texts": [
+     "\"It is hardly right to enlist me in the search for one of your deserters,\" said Sir Risdon coldly.",
+     "\"Surely!\" cried Sir Risdon excitedly.",
+     "\"No, no,--you must be mistaken. A boyish prank.",
+     "No one about here would injure a boy.\"",
+     "\"I suppose there is a good deal of smuggling on the coast,\" said Sir Risdon coldly, as he thought of his vault.",
+     "\"Yes sir, there is, and it will go hard with the people who are caught having any dealings with the smugglers.\""
+    ]
+   },
+   "8173-0": {
+    "speaker": "8173",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "8173_294714_000011_000000",
+     "8173_294714_000012_000000",
+     "8173_294714_000013_000000",
+     "8173_294714_000013_000001",
+     "8173_294714_000013_000002",
+     "8173_294714_000013_000003"
+    ],
+    "texts": [
+     "\"I ought to have spoken more guardedly of him,\" I said, bitterly.",
+     "She put her hand on my mouth, and stopped me before I could say any more.",
+     "\"How can you speak so cruelly to me?\" she asked.",
+     "\"You know-to my shame I confessed it to you the last time we met-you know that my heart, in secret, is all yours.",
+     "What 'wrong' are you talking of?",
+     "Is it the wrong I suffered when Van Brandt married me, with a wife living at the time (and living still)?"
+    ]
+   },
+   "8173-1": {
+    "speaker": "8173",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "8173_294714_000031_000001",
+     "8173_294714_000032_000000",
+     "8173_294714_000033_000000",
+     "8173_294714_000034_000000",
+     "8173_294714_000034_000001",
+     "8173_294714_000034_000002"
+    ],
+    "texts": [
+     "They are trustworthy and experienced men, and I am sure they can be of use to you.\"",
+     "Cautiously as I had expressed myself, her delicacy took the alarm.",
+     "\"Promise that you won't ask me to borrow money of you for mr Van Brandt,\" she rejoined, \"and I will accept your help gratefully.\"",
+     "I could honestly promise that.",
+     "My one chance of saving her lay in keeping from her knowledge the course that I had now determined to pursue.",
+     "I rose to go, while my resolution still sustained me."
+    ]
+   },
+   "8230-0": {
+    "speaker": "8230",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "8230_279154_000026_000009",
+     "8230_279154_000027_000000",
+     "8230_279154_000027_000001",
+     "8230_279154_000027_000002",
+     "8230_279154_000027_000003",
+     "8230_279154_000027_000004"
+    ],
+    "texts": [
+     "Thus no knowledge as to the past is to be derived from the feeling of familiarity alone.",
+     "A further stage is RECOGNITION.",
+     "This may be taken in two senses, the first when a thing not merely feels familiar, but we know it is such and such.",
+     "We recognize our friend Jones, we know cats and dogs when we see them, and so on.",
+     "Here we have a definite influence of past experience, but not necessarily any actual knowledge of the past.",
+     "When we see a cat, we know it is a cat because of previous cats we have seen, but we do not, as a rule, recollect at the moment any particular occasion when we have seen a cat."
+    ]
+   },
+   "8230-1": {
+    "speaker": "8230",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "8230_279154_000024_000007",
+     "8230_279154_000024_000008",
+     "8230_279154_000024_000009",
+     "8230_279154_000026_000000",
+     "8230_279154_000026_000001",
+     "8230_279154_000026_000002"
+    ],
+    "texts": [
+     "It is this that is of interest to theory of knowledge.",
+     "I shall speak of it as \"true\" memory, to distinguish it from mere habit acquired through past experience.",
+     "Before considering true memory, it will be well to consider two things which are on the way towards memory, namely the feeling of familiarity and recognition.",
+     "We often feel that something in our sensible environment is familiar, without having any definite recollection of previous occasions on which we have seen it.",
+     "We have this feeling normally in places where we have often been before-at home, or in well-known streets.",
+     "Most people and animals find it essential to their happiness to spend a good deal of their time in familiar surroundings, which are especially comforting when any danger threatens."
+    ]
+   },
+   "8254-0": {
+    "speaker": "8254",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "8254_115543_000021_000000",
+     "8254_115543_000021_000002",
+     "8254_115543_000023_000000",
+     "8254_115543_000023_000001",
+     "8254_115543_000023_000002",
+     "8254_115543_000024_000000"
+    ],
+    "texts": [
+     "\"Behold! a pure white cobra,\" cried the farmer.",
+     "It is a rare sight now a days to see one of these white cobras.\"",
+     "\"It may be a sign that the babe will be healed,\" said the mother, hopefully, when the children came back with their sugar cane and told about the wonderful cobra.",
+     "As they were about to move on again, they saw a great cloud of dust down the road.",
+     "\"It is an elephant and many men,\" said one of the servants.",
+     "First there came a big elephant, all decorated with silk and gold and silver."
+    ]
+   },
+   "8254-1": {
+    "speaker": "8254",
+    "subset": "dev-other",
+    "sex": "F",
+    "utts": [
+     "8254_84205_000071_000001",
+     "8254_84205_000072_000000",
+     "8254_84205_000073_000000",
+     "8254_84205_000077_000000",
+     "8254_84205_000078_000000",
+     "8254_84205_000079_000001"
+    ],
+    "texts": [
+     "I'm going to take care they don't hit me.\"",
+     "\"Yes, yes, but you know what I mean.\"",
+     "\"Right; I do, neighbour, and it's very handsome of you to offer me the chance to back out.",
+     "\"Would be if we let them get the better of us, sir.\"",
+     "\"You mean the shutting up the enemy here to starve?\" said Bourne.",
+     "\"Serve 'em right if they did, sir."
+    ]
+   },
+   "8288-0": {
+    "speaker": "8288",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "8288_274162_000031_000000",
+     "8288_274162_000033_000000",
+     "8288_274162_000034_000000",
+     "8288_274162_000034_000001",
+     "8288_274162_000034_000002",
+     "8288_274162_000034_000003"
+    ],
+    "texts": [
+     "D'Artagnan could read to the very bottom of the young man's heart.",
+     "\"Well! suppose it were only that?\"",
+     "\"No sensible man ever succeeded in making much of a brain when the head was turned.",
+     "I have completely lost my senses in the same way a hundred times in my life.",
+     "You would listen to me, but you would not hear me!",
+     "you would hear, but you would not understand me; you would understand, but you would not obey me.\""
+    ]
+   },
+   "8288-1": {
+    "speaker": "8288",
+    "subset": "dev-other",
+    "sex": "M",
+    "utts": [
+     "8288_274162_000012_000001",
+     "8288_274162_000013_000000",
+     "8288_274162_000014_000002",
+     "8288_274162_000014_000003",
+     "8288_274162_000017_000000",
+     "8288_274162_000017_000001"
+    ],
+    "texts": [
+     "Nay, do not pretend to be astonished.\"",
+     "\"I am not pretending to be astonished, my friend.\"",
+     "I have neither head nor arm; do not despise, but help me.",
+     "In two words, I am the most wretched of living beings.\"",
+     "\"She is deceiving you,\" said D'Artagnan, not a muscle of whose face had moved; \"those are big words.",
+     "Who makes use of them?\""
+    ]
+   },
+   "84-0": {
+    "speaker": "84",
+    "subset": "dev-clean",
+    "sex": "F",
+    "utts": [
+     "84_121550_000062_000000",
+     "84_121550_000063_000000",
+     "84_121550_000064_000000",
+     "84_121550_000065_000000",
+     "84_121550_000068_000000",
+     "84_121550_000071_000000"
+    ],
+    "texts": [
+     "Between her steps and mine were not a hundred, When equally the margins gave a turn, In such a way, that to the East I faced.",
+     "Nor even thus our way continued far Before the lady wholly turned herself Unto me, saying, \"Brother, look and listen!\"",
+     "And lo! a sudden lustre ran across On every side athwart the spacious forest, Such that it made me doubt if it were lightning.",
+     "But since the lightning ceases as it comes, And that continuing brightened more and more, Within my thought I said, \"What thing is this?\"",
+     "Underneath which had she devoutly stayed, I sooner should have tasted those delights Ineffable, and for a longer time.",
+     "O Virgins sacrosanct! if ever hunger, Vigils, or cold for you I have endured, The occasion spurs me their reward to claim!"
+    ]
+   },
+   "84-1": {
+    "speaker": "84",
+    "subset": "dev-clean",
+    "sex": "F",
+    "utts": [
+     "84_121550_000195_000000",
+     "84_121550_000196_000000",
+     "84_121550_000199_000000",
+     "84_121550_000203_000000",
+     "84_121550_000204_000000",
+     "84_121550_000207_000000"
+    ],
+    "texts": [
+     "The beautiful lady opened wide her arms, Embraced my head, and plunged me underneath, Where I was forced to swallow of the water.",
+     "Then forth she drew me, and all dripping brought Into the dance of the four beautiful, And each one with her arm did cover me.",
+     "Thus singing they began; and afterwards Unto the Griffin's breast they led me with them, Where Beatrice was standing, turned towards us.",
+     "Think, Reader, if within myself I marvelled, When I beheld the thing itself stand still, And in its image it transformed itself.",
+     "While with amazement filled and jubilant, My soul was tasting of the food, that while It satisfies us makes us hunger for it,",
+     "In grace do us the grace that thou unveil Thy face to him, so that he may discern The second beauty which thou dost conceal.\""
+    ]
+   },
+   "8455-0": {
+    "speaker": "8455",
+    "subset": "test-clean",
+    "sex": "M",
+    "utts": [
+     "8455_210777_000030_000001",
+     "8455_210777_000030_000002",
+     "8455_210777_000033_000000",
+     "8455_210777_000034_000000",
+     "8455_210777_000040_000000",
+     "8455_210777_000041_000001"
+    ],
+    "texts": [
+     "I simply bowed to him.",
+     "\"And now,\" he continued, \"will you answer me one question?\"",
+     "I thought for a little what answer it would best become me to give to this question, but I paused only for a moment or two.",
+     "\"And that in opposition to the wishes, as I understand, of a large proportion of your fellow citizens?\"",
+     "\"And you are, I am aware, sufficiently popular with the people here to enable you to do so?\"",
+     "But I blushed for its untruth."
+    ]
+   },
+   "8463-0": {
+    "speaker": "8463",
+    "subset": "test-clean",
+    "sex": "F",
+    "utts": [
+     "8463_294828_000013_000000",
+     "8463_294828_000013_000001",
+     "8463_294828_000014_000000",
+     "8463_294828_000014_000001",
+     "8463_294828_000014_000002",
+     "8463_294828_000015_000000"
+    ],
+    "texts": [
+     "THREE SECONDS before the arrival of j b Hobson's letter, I no more dreamed of chasing the unicorn than of trying for the Northwest Passage.",
+     "Three seconds after reading this letter from the honorable Secretary of the Navy, I understood at last that my true vocation, my sole purpose in life, was to hunt down this disturbing monster and rid the world of it.",
+     "Even so, I had just returned from an arduous journey, exhausted and badly needing a rest.",
+     "I wanted nothing more than to see my country again, my friends, my modest quarters by the Botanical Gardens, my dearly beloved collections!",
+     "But now nothing could hold me back. I forgot everything else, and without another thought of exhaustion, friends, or collections, I accepted the American government's offer.",
+     "\"Besides,\" I mused, \"all roads lead home to Europe, and our unicorn may be gracious enough to take me toward the coast of France!"
+    ]
+   }
+  }
+ },
+ "saa": {
+  "text": [
+   "Please call Stella.",
+   "Ask her to bring these things with her from the store.",
+   "Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob.",
+   "We also need a small plastic snake and a big toy frog for the kids.",
+   "She can scoop these things into three red bags, and we will go meet her Wednesday at the train station."
+  ],
+  "explore": [
+   "052e821170c51d85",
+   "22f6b60a5d8536a5",
+   "46ad28b74a88af39",
+   "5347020190e5af65",
+   "5cb2bf0c402c1c1f",
+   "632516d641a43b62",
+   "7640ea6862702ab3",
+   "7ca53ef47c0b605c",
+   "924d6cbfce0c8955",
+   "932c88a3e5134dec",
+   "9cbab6dbc9e3f2f6",
+   "9e4a434d38b44d33",
+   "a1f98023299320bf",
+   "a2605ae0302a9b8a",
+   "a2752c7ec7f246ca",
+   "a5f6acb65d0dd6b2",
+   "ad815e8aff43d64d",
+   "bda01d1737a8e967",
+   "c1d91b1a4055fd98",
+   "c3260dcfdf0d974d"
+  ],
+  "confirm": [
+   "01fa5ea7dd7699b5",
+   "02dc36e51e9cea1c",
+   "03912603ace80055",
+   "0c3899aab951c7bf",
+   "0d509679fb161e87",
+   "0e86dc56afc8e4ee",
+   "10ca174db105faf0",
+   "1c720c9955c75763",
+   "1d4ab9cbdb72aa1e",
+   "2369ec7b5b2a7eb4",
+   "2c335bd40182e8c8",
+   "2ee90c7a5f36cfd2",
+   "2f307e8ea9aa6337",
+   "3000651e51aa6253",
+   "30b01241fe2796e6",
+   "3112a80065324f01",
+   "412e523eb104c567",
+   "47a2a082efff7151",
+   "4dc5fe05737e36ee",
+   "4f4dc0c9243c0104",
+   "4f9453765077b244",
+   "527588b5bad7af9e",
+   "57f3d332be1d7cf7",
+   "5865d6ab901c559d",
+   "5a3e6ad6c9afb38d",
+   "5b10582fdc32a2d8",
+   "621b58365cd35d60",
+   "66ed32670247042e",
+   "688532cf17bbb31e",
+   "6a8390a36e15b8ca",
+   "6cce6dd31d503cfa",
+   "6cec4c7ab1d1285c",
+   "6de06a84b8062b40",
+   "6ecc87a8dbb7057f",
+   "70fe079cb99dfbc8",
+   "714dc12ce87f7f8f",
+   "7e5713ea577ac385",
+   "835c793298d2b17b",
+   "88785af13b45b0da",
+   "8a9fe6f646165ca1",
+   "913c8c9e3933c1c4",
+   "932b50df9285278b",
+   "967cac5c95309ffe",
+   "98425e16ee1830d5",
+   "9b96663bf6296ee2",
+   "9eacb11dbba34f41",
+   "a1bbb51e713968f2",
+   "a40db4084f3a9359",
+   "a441ac7d89ce5930",
+   "aa292a9e21d48d28",
+   "abf85793321c70ba",
+   "ac2b8a84680b29ab",
+   "b1d825a605bf9bcb",
+   "b35bc21e421f2969",
+   "b872d3e51a5517c1",
+   "b8a2c2541b26299d",
+   "bb1d15b03ac849c2",
+   "bf51734a015f0cb4",
+   "c0d5b78dd988b0f5",
+   "c415e69e43ff3192",
+   "c45b1942501dd263",
+   "c7d52c4ca303e304",
+   "c82a8ff6150484e2",
+   "c8ccb7500ea670c3",
+   "cf4e2b8b0a07733e",
+   "d08e0b64fee1065f",
+   "d7cb3035102d9144",
+   "d935dfc9d9ae3390",
+   "d9ba64455995401e",
+   "d9beff9af7b09b39",
+   "dc85aa8bd354828b",
+   "efff3e9ffec885cc",
+   "f0a3741804d5f0bd",
+   "f108bbbc0ef27df7",
+   "f414abead678d8d2",
+   "f806ab57b5195c9c",
+   "f82349b19f083418",
+   "f90ee7b836170c89",
+   "fb573a04a218e2c2",
+   "ffa65136ca85e16e"
+  ],
+  "confirm_l2": [
+   "000dbe13d4dc6057",
+   "006977030205fe00",
+   "0d60e385fa01fa8c",
+   "0e603c63260d2dc6",
+   "1390a77c77aeaaf8",
+   "1c64b00497f47ecf",
+   "22e3fd6351823355",
+   "28b843d5b2abb034",
+   "2d187351c41a2c6f",
+   "39e1a97ff02e2354",
+   "3ee86eefc4ed3836",
+   "4e1399bc81304138",
+   "4fa61277d7284fbf",
+   "52e40229003b0ef2",
+   "632a40287f545cb1",
+   "688dd6258b53802c",
+   "7436f275a35cf881",
+   "770be5c577e63793",
+   "7840140e706d0486",
+   "7a3753dfa63a990d",
+   "8399fade1b68cd23",
+   "851d044f42b414ed",
+   "905e84be1b8ff7ea",
+   "98ddb78333184ac3",
+   "9b9d619464cc5054",
+   "9c9c89cde79419fc",
+   "acb8abfb630432e5",
+   "c38c21e84d74b351",
+   "ca2bded4c0ff1dcf",
+   "ca983d96dee4f33e",
+   "d3039b43253ad491",
+   "d99aea4a3ac58195",
+   "dbadcf80c4735be4",
+   "df18f22d47617f50",
+   "e536646260c413c8",
+   "e942d07e23870d16",
+   "eca7bd2e875deae9",
+   "efc4e939b4ad0950",
+   "f1ba1dd8642f6f8c",
+   "f38962b6c22d74cb"
+  ],
+  "sex": {
+   "932c88a3e5134dec": "F",
+   "5347020190e5af65": "F",
+   "052e821170c51d85": "F",
+   "a2605ae0302a9b8a": "F",
+   "c1d91b1a4055fd98": "F",
+   "5cb2bf0c402c1c1f": "F",
+   "a1f98023299320bf": "F",
+   "632516d641a43b62": "F",
+   "22f6b60a5d8536a5": "F",
+   "9e4a434d38b44d33": "F",
+   "c82a8ff6150484e2": "F",
+   "3000651e51aa6253": "F",
+   "ffa65136ca85e16e": "F",
+   "2ee90c7a5f36cfd2": "F",
+   "dc85aa8bd354828b": "F",
+   "9b96663bf6296ee2": "F",
+   "aa292a9e21d48d28": "F",
+   "714dc12ce87f7f8f": "F",
+   "f108bbbc0ef27df7": "F",
+   "efff3e9ffec885cc": "F",
+   "d7cb3035102d9144": "F",
+   "967cac5c95309ffe": "F",
+   "02dc36e51e9cea1c": "F",
+   "6a8390a36e15b8ca": "F",
+   "70fe079cb99dfbc8": "F",
+   "3112a80065324f01": "F",
+   "913c8c9e3933c1c4": "F",
+   "a441ac7d89ce5930": "F",
+   "c45b1942501dd263": "F",
+   "2c335bd40182e8c8": "F",
+   "6de06a84b8062b40": "F",
+   "b1d825a605bf9bcb": "F",
+   "c8ccb7500ea670c3": "F",
+   "1d4ab9cbdb72aa1e": "F",
+   "abf85793321c70ba": "F",
+   "f82349b19f083418": "F",
+   "2369ec7b5b2a7eb4": "F",
+   "4f9453765077b244": "F",
+   "d9ba64455995401e": "F",
+   "6cce6dd31d503cfa": "F",
+   "f90ee7b836170c89": "F",
+   "412e523eb104c567": "F",
+   "835c793298d2b17b": "F",
+   "f806ab57b5195c9c": "F",
+   "5a3e6ad6c9afb38d": "F",
+   "f414abead678d8d2": "F",
+   "cf4e2b8b0a07733e": "F",
+   "10ca174db105faf0": "F",
+   "6cec4c7ab1d1285c": "F",
+   "7e5713ea577ac385": "F",
+   "7436f275a35cf881": "F",
+   "9b9d619464cc5054": "F",
+   "632a40287f545cb1": "F",
+   "c38c21e84d74b351": "F",
+   "52e40229003b0ef2": "F",
+   "1c64b00497f47ecf": "F",
+   "efc4e939b4ad0950": "F",
+   "4fa61277d7284fbf": "F",
+   "4e1399bc81304138": "F",
+   "3ee86eefc4ed3836": "F",
+   "e536646260c413c8": "F",
+   "f1ba1dd8642f6f8c": "F",
+   "8399fade1b68cd23": "F",
+   "eca7bd2e875deae9": "F",
+   "7a3753dfa63a990d": "F",
+   "df18f22d47617f50": "F",
+   "770be5c577e63793": "F",
+   "0e603c63260d2dc6": "F",
+   "2d187351c41a2c6f": "F",
+   "7840140e706d0486": "F",
+   "46ad28b74a88af39": "M",
+   "a5f6acb65d0dd6b2": "M",
+   "ad815e8aff43d64d": "M",
+   "c3260dcfdf0d974d": "M",
+   "7ca53ef47c0b605c": "M",
+   "a2752c7ec7f246ca": "M",
+   "924d6cbfce0c8955": "M",
+   "7640ea6862702ab3": "M",
+   "bda01d1737a8e967": "M",
+   "9cbab6dbc9e3f2f6": "M",
+   "527588b5bad7af9e": "M",
+   "66ed32670247042e": "M",
+   "c0d5b78dd988b0f5": "M",
+   "c7d52c4ca303e304": "M",
+   "b35bc21e421f2969": "M",
+   "57f3d332be1d7cf7": "M",
+   "01fa5ea7dd7699b5": "M",
+   "0c3899aab951c7bf": "M",
+   "98425e16ee1830d5": "M",
+   "0e86dc56afc8e4ee": "M",
+   "5865d6ab901c559d": "M",
+   "d935dfc9d9ae3390": "M",
+   "03912603ace80055": "M",
+   "0d509679fb161e87": "M",
+   "a1bbb51e713968f2": "M",
+   "4f4dc0c9243c0104": "M",
+   "9eacb11dbba34f41": "M",
+   "6ecc87a8dbb7057f": "M",
+   "fb573a04a218e2c2": "M",
+   "688532cf17bbb31e": "M",
+   "5b10582fdc32a2d8": "M",
+   "bf51734a015f0cb4": "M",
+   "47a2a082efff7151": "M",
+   "4dc5fe05737e36ee": "M",
+   "b8a2c2541b26299d": "M",
+   "c415e69e43ff3192": "M",
+   "ac2b8a84680b29ab": "M",
+   "1c720c9955c75763": "M",
+   "2f307e8ea9aa6337": "M",
+   "f0a3741804d5f0bd": "M",
+   "a40db4084f3a9359": "M",
+   "30b01241fe2796e6": "M",
+   "d9beff9af7b09b39": "M",
+   "d08e0b64fee1065f": "M",
+   "88785af13b45b0da": "M",
+   "621b58365cd35d60": "M",
+   "b872d3e51a5517c1": "M",
+   "bb1d15b03ac849c2": "M",
+   "932b50df9285278b": "M",
+   "8a9fe6f646165ca1": "M",
+   "e942d07e23870d16": "M",
+   "39e1a97ff02e2354": "M",
+   "000dbe13d4dc6057": "M",
+   "ca2bded4c0ff1dcf": "M",
+   "0d60e385fa01fa8c": "M",
+   "1390a77c77aeaaf8": "M",
+   "f38962b6c22d74cb": "M",
+   "28b843d5b2abb034": "M",
+   "905e84be1b8ff7ea": "M",
+   "9c9c89cde79419fc": "M",
+   "98ddb78333184ac3": "M",
+   "ca983d96dee4f33e": "M",
+   "d99aea4a3ac58195": "M",
+   "851d044f42b414ed": "M",
+   "dbadcf80c4735be4": "M",
+   "acb8abfb630432e5": "M",
+   "d3039b43253ad491": "M",
+   "22e3fd6351823355": "M",
+   "006977030205fe00": "M",
+   "688dd6258b53802c": "M"
+  }
+ }
+}

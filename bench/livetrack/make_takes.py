@@ -1,6 +1,8 @@
 """Takes of the live passage tracking research (docs/research/prereg-live-passage-tracking.md): real sentence recordings joined into
 readings with pauses, skips, false starts and going back; truth by construction.
 usage: python3 -I make_takes.py vctk WORK SPEAKERS.json SET     (WORK from fetch_vctk.py; env CMUDICT)
+       python3 -I make_takes.py round2 WORK                       (round 2: WORK from fetch2.py, units_libritts.json / units_saa.json;
+                                                                   env CMUDICT; docs/research/prereg-live-tracking-round2.md)
        python3 -I make_takes.py espeak WORK                       (espeak-ng readings of the four app passages, faithful, clean)
 Writes WORK/sent/<spk>_<text>_<i>.f32 (sentence files, 16 kHz f32), WORK/refs.tsv (strict word times, align_cli output),
 WORK/takes/<id>.f32, WORK/takes.tsv (live_eval input) and WORK/truth.json. Take id: <speaker>|<text>|<scenario>|<condition>."""
@@ -221,6 +223,100 @@ def vctk(work, speakers, sel):
     build(work, units, ["clean", "phone"], SCEN)
 
 
+def graph_of(cmu, sents):
+    per = [[cmu[w] for w in common.words_of(t)] for t in sents]
+    return [w for p in per for w in p], [sum(len(x) for x in per[:i]) for i in range(len(per))], per
+
+
+def pcm16k(wav, out):
+    if not os.path.exists(out):
+        pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", wav, "-ar", "16000", "-ac", "1", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+        open(out, "wb").write(pcm)
+    return out
+
+
+def whole_alignments(work, items):
+    """items: (key, f32 path, graph words) -> {key: {"strict": [(start_s, end_s) per word], "visits": [word...], "garb": frames,
+    "span": frames}} (strict word times; the robust alignment's word visits in order and its garbage frames between its first and last word)."""
+    batch = []
+    for k, p, w in items:
+        batch.append(f"{k}|strict\t{p}\t{gtext(w)}\tstrict")
+        batch.append(f"{k}|robust\t{p}\t{gtext(w)}\trobust")
+    open(f"{work}/whole_batch.tsv", "w").write("\n".join(batch) + "\n")
+    subprocess.run([CLI, MODEL, f"{work}/whole_batch.tsv", f"{work}/whole.tsv"], check=True)
+    st, vis, seg = {}, {}, {}
+    for l in open(f"{work}/whole.tsv"):
+        f = l.rstrip("\n").split("\t")
+        k, mode = f[0].rsplit("|", 1)
+        if f[1] == "V":
+            if mode == "strict":
+                st.setdefault(k, {})[int(f[2])] = (ft(int(f[5])), ft(int(f[6])))
+            else:
+                vis.setdefault(k, []).append((int(f[2]), int(f[5]), int(f[6])))
+        elif f[1] == "S" and mode == "robust":
+            seg.setdefault(k, []).append((int(f[2]), int(f[6]), int(f[7])))
+    out = {}
+    for k, _, w in items:
+        v = vis.get(k, [])
+        a, b = (v[0][1], v[-1][2]) if v else (0, 0)
+        garb = sum(max(0, min(e, b) - max(s, a)) for kind, s, e in seg.get(k, []) if kind == 1)
+        out[k] = dict(strict=[st.get(k, {}).get(i) for i in range(len(w))], visits=[x[0] for x in v], garb=garb, span=max(1, b - a))
+    return out
+
+
+def round2(work):
+    """Units of fetch2.py: LibriTTS (one file per sentence, as VCTK) and SAA (one reading of the paragraph, cut into sentence files)."""
+    cmu = common.load_cmudict(os.environ["CMUDICT"])
+    os.makedirs(f"{work}/sent", exist_ok=True)
+    pre, items, units = [], [], []
+    lt = json.load(open(f"{work}/units_libritts.json")) if os.path.exists(f"{work}/units_libritts.json") else {}
+    for u, v in sorted(lt.items()):
+        words, starts, per = graph_of(cmu, v["sents"])
+        paths = [pcm16k(f"{work}/wav/{k}.wav", f"{work}/sent/{u}_{i}.f32") for i, k in enumerate(v["keys"])]
+        items += [(f"{u}|libritts|{i}", p, per[i]) for i, p in enumerate(paths)]
+        pre.append(dict(spk=u, text="libritts", words=words, starts=starts, paths=paths))
+    refs = strict_refs(work, items) if items else {}
+    for q in pre:
+        ks = [f"{q['spk']}|{q['text']}|{i}" for i in range(len(q["paths"]))]
+        if not all(k in refs for k in ks):
+            print("reference incomplete, dropped:", q["spk"], q["text"])
+            continue
+        units.append(dict(spk=q["spk"], text=q["text"], words=q["words"], starts=q["starts"], sents=[(p, refs[k]) for p, k in zip(q["paths"], ks)]))
+    sa = json.load(open(f"{work}/units_saa.json")) if os.path.exists(f"{work}/units_saa.json") else {}
+    whole = []
+    for u, v in sorted(sa.items()):
+        words, starts, per = graph_of(cmu, v["sents"])
+        whole.append((u, pcm16k(f"{work}/wav/{v['keys'][0]}.wav", f"{work}/sent/{u}_whole.f32"), words, starts))
+    al = whole_alignments(work, [(u, p, w) for u, p, w, _ in whole]) if whole else {}
+    drop = dict(order=0, garbage=0)
+    for u, p, words, starts in whole:
+        a = al[u]
+        # a reading of the text without restarts: the robust alignment's word visits only go forward (no repeat, no going back) and
+        # cover at least 90 % of the words, with at most 5 % garbage frames between its first and last word
+        v = a["visits"]
+        if any(y <= x for x, y in zip(v, v[1:])) or len(set(v)) < 0.9 * len(words) or any(x is None for x in a["strict"]):
+            drop["order"] += 1
+            continue
+        if a["garb"] > 0.05 * a["span"]:
+            drop["garbage"] += 1
+            continue
+        x = f32(p)
+        wt = a["strict"]
+        ends = [starts[i + 1] for i in range(len(starts) - 1)]
+        cuts = [0] + [int(round(0.5 * (wt[e - 1][1] + wt[e][0]) * SR)) for e in ends] + [len(x)]
+        sents = []
+        for i in range(len(starts)):
+            sp = f"{work}/sent/{u}_{i}.f32"
+            x[cuts[i]:cuts[i + 1]].astype("<f4").tofile(sp)
+            w1 = starts[i + 1] if i + 1 < len(starts) else len(words)
+            off = cuts[i] / SR
+            sents.append((sp, [(wt[w][0] - off, wt[w][1] - off) for w in range(starts[i], w1)]))
+        units.append(dict(spk=u, text="stella_saa", words=words, starts=starts, sents=sents))
+    print("saa readings", len(whole), "dropped (not a clean reading of the text):", drop, flush=True)
+    json.dump(dict(saa_readings=len(whole), saa_dropped=drop, libritts_units=len(lt), units=len(units)), open(f"{work}/units_used.json", "w"))
+    build(work, units, ["clean", "phone"], SCEN)
+
+
 def espeak(work, scens=("faithful",)):
     os.makedirs(f"{work}/sent", exist_ok=True)
     pre, items = [], []
@@ -249,6 +345,8 @@ def espeak(work, scens=("faithful",)):
 if __name__ == "__main__":
     if sys.argv[1] == "vctk":
         vctk(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif sys.argv[1] == "round2":
+        round2(sys.argv[2])
     elif sys.argv[1] == "espeak-all":  # rehearsal of the scenario plumbing only
         espeak(sys.argv[2], SCEN)
     else:
