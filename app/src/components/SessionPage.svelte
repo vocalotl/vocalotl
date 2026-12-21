@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText, timeOfDay } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   // The details page of one saved session (`#/session/<id>`), and the result screen right after a recording (the same
   // page with the result header). Header, compare panel, player, pitch and resonance, map preview, nearest voices and the
@@ -150,24 +151,8 @@
     corpus: [],
   };
   const dayOf = (iso: string, year = false) =>
-    new Date(iso).toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      ...(year || new Date(iso).getFullYear() !== new Date().getFullYear()
-        ? { year: 'numeric' }
-        : {}),
-    });
-  const shortDay = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-    });
-  const timeOf = (iso: string) =>
-    new Date(iso).toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    dateText(iso, { weekday: true, year: year ? 'always' : 'if-not-this-year' });
+  const shortDay = (iso: string) => dateText(iso);
 
   const cues = $derived(session?.result.cues);
   const tiles = $derived(
@@ -440,7 +425,7 @@
           {#if fresh}
             <div class="sub row">
               <span
-                >{dayOf(session.createdAt)} · {timeOf(session.createdAt)} ·
+                >{dayOf(session.createdAt)} · {timeOfDay(session.createdAt)} ·
                 {source}</span
               >
             </div>
@@ -448,9 +433,9 @@
           {:else}
             <div class="sub">
               {#if transient}
-                {timeOf(session.createdAt)} · {source}
+                {timeOfDay(session.createdAt)} · {source}
               {:else}
-                Session {ordinal} of {total} · {timeOf(session.createdAt)} ·
+                Session {ordinal} of {total} · {timeOfDay(session.createdAt)} ·
                 {source}
               {/if}
             </div>

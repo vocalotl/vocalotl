@@ -35,9 +35,12 @@
   const P = { l: 44, r: 14, t: 12, b: 28 };
   const shown = $derived(frames.filter((f) => f.i >= from && (f.i - from) * HOP_S <= spanS));
   const line = $derived(complete(range) && range.aim !== 'explore');
-  // Pitch domain: the range and the readings, padded, never narrower than 150 to 230 Hz.
+  // Pitch domain: the range and the readings (2nd to 98th percentile, so a stray reading does not rescale the trace), padded, never
+  // narrower than 150 to 230 Hz. While listening it only widens, so the trace does not jump as readings scroll out of view.
+  let held: [number, number] | null = null;
   const dom = $derived.by(() => {
-    const v = shown.filter((f) => f.st === 'ok').map((f) => f.f);
+    const ok = shown.filter((f) => f.st === 'ok').map((f) => f.f).sort((a, b) => a - b);
+    const v = ok.length ? [ok[Math.floor((ok.length - 1) * 0.02)], ok[Math.ceil((ok.length - 1) * 0.98)]] : [];
     if (line) {
       if (range.lo) v.push(range.lo);
       if (range.hi) v.push(range.hi);
@@ -48,6 +51,11 @@
     hi = Math.ceil((hi * 1.08) / 10) * 10;
     if (line && range.aim === 'raise' && range.lo) hi = Math.max(hi, Math.ceil((range.lo * 1.25) / 10) * 10);
     if (line && range.aim === 'lower' && range.hi) lo = Math.min(lo, Math.floor((range.hi * 0.8) / 10) * 10);
+    if (current && held) {
+      lo = Math.min(lo, held[0]);
+      hi = Math.max(hi, held[1]);
+    }
+    held = current ? [lo, hi] : null;
     return [lo, hi] as [number, number];
   });
   const lg = Math.log;

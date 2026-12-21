@@ -55,6 +55,8 @@ jobs:
         run: python3 bench/test_cue_repeatability.py
       - name: Same-day repeat bands script on synthetic takes
         run: python3 -I bench/vq_sameday/test_analyze.py
+      - name: Live weight and breathiness phone check (speaker pick, sessions)
+        run: python3 -I bench/livevq/test_phone.py
   crates:
     runs-on: ubuntu-latest
     steps:

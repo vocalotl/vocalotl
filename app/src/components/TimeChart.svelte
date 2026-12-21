@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import type { Component } from 'svelte';
   import { Tween } from 'svelte/motion';
@@ -147,12 +148,7 @@
   const sel = $derived(pts.find((p) => p.id === selected) ?? null);
   const tipOn = $derived(sel !== null && origin === kind);
   const card = $derived(sel ? tipOf(sel.id) : null);
-  const dateStr = (t: number) =>
-    new Date(t).toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+  const dateStr = (t: number) => dateText(t, { year: 'always' });
   const rangeStr = (p: Pt) =>
     p.lo !== null && p.hi !== null
       ? ` (95% range ${f(p.lo)} to ${f(p.hi)})`
