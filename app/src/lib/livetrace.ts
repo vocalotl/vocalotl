@@ -22,10 +22,14 @@ export function tracePoints(frames: Frame[], from: number, spanS = 10): TracePoi
   const per = Math.round(BIN_S / HOP_S);
   const ok = new Map<number, number[]>();
   const flagged = new Map<number, number[]>();
+  // Slices are fixed to absolute frame numbers (frame i is in slice floor(i / per)), so a point does not change as the window scrolls:
+  // slices counted from the left edge moved with every update (40 ms) and every point of the line jumped (round 2 of
+  // docs/research/prereg-live-pitch-smoothing-2.md). A slice whose middle has scrolled past the left edge is dropped.
+  const b0 = Math.floor(from / per);
   for (const fr of frames) {
-    if (fr.i < from || fr.f <= 0 || fr.st === 'gap') continue;
-    const b = Math.floor((fr.i - from) / per);
-    if (b * BIN_S > spanS) continue;
+    if (fr.f <= 0 || fr.st === 'gap') continue;
+    const b = Math.floor(fr.i / per);
+    if (b < b0 || (b + 0.5) * per < from || ((b + 0.5) * per - from) * HOP_S > spanS) continue;
     const m = fr.st === 'ok' ? ok : flagged;
     const l = m.get(b);
     if (l) l.push(fr.f);
@@ -34,7 +38,8 @@ export function tracePoints(frames: Frame[], from: number, spanS = 10): TracePoi
   const bins = [...new Set([...ok.keys(), ...flagged.keys()])].sort((a, b) => a - b);
   return bins.map((b) => {
     const o = ok.get(b);
-    return o ? { t: (b + 0.5) * BIN_S, f: median(o), u: false } : { t: (b + 0.5) * BIN_S, f: median(flagged.get(b)!), u: true };
+    const t = ((b + 0.5) * per - from) * HOP_S;
+    return o ? { t, f: median(o), u: false } : { t, f: median(flagged.get(b)!), u: true };
   });
 }
 

@@ -498,7 +498,7 @@ def run(args):
             row_of.setdefault(str(r["speaker"]), []).append(j)
         Xr = {sp: np.array([pl.at(geo, sp, ref=True) for _, pl in cvref]) for sp in ("c",) + MODEL_ORDER + ("b2",)}
         for k in KS:
-            q = [i for s in ids for i in ids[s] if ("commonvoice", i) in emb_of and len(us[i]) >= 2 * k]
+            q = [i for s in ids for i in ids[s] if ("commonvoice", i) in emb_of and len(us[i]) >= k + 1]
             if len(q) < 10:
                 continue
             sims = {}
@@ -507,7 +507,7 @@ def run(args):
                 for i in q:
                     e = emb_of[("commonvoice", i)]
                     e = e / np.linalg.norm(e)
-                    y = set_pos(geo, sp, disjoint_sets(us[i], k)[1], k)
+                    y = set_pos(geo, sp, k_vs_1(us[i], k)[0], k)  # placed from A of T1
                     dd = ((Xr[sp] - y) ** 2).sum(1)
                     dd[row_of.get(i, [])] = np.inf
                     vals.append(float((E[np.argsort(dd)[:K]] @ e).mean()))
