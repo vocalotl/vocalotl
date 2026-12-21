@@ -100,4 +100,4 @@ Decision:
 - `app/src/lib/voicequality.ts` keeps the per-measure provisional mechanism, both on; the "How this is measured" text says "The sizes are provisional."
 - The same-day figures above stay as results, not as app bands.
 
-Later work: the correct band (same device, different days) is not measured yet. It needs same-device multi-day data, e.g. the pilot or Common Voice sessions filtered to one device fingerprint via the private tables.
+Later work: the correct band (same device, different days) is not measured yet. (Update 2026-12-21: measured on LibriSpeech chapters as days, `vq-multiday-results.md`; bands now 5.0 / 2.6 dB.) It needs same-device multi-day data, e.g. the pilot or Common Voice sessions filtered to one device fingerprint via the private tables.

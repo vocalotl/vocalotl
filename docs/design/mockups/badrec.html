@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/passages.css">
+<script src="assets/icons.js"></script><script src="assets/goals-icons.js"></script><script src="assets/practice-icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/passages.js"></script>
+<title>Take not counted (vocalotl mockup)</title>
+<style>
+/* Bad recordings round (2026-12-21). Review index: docs/design/bad-recordings-review-1.md. Rules: docs/design/bad-recordings.md.
+   One "Not counted" state for every fatal reason (?s=text|short|quiet|noise); the reason picks the icon, the headline, the fix line
+   and the meter. Built from qa2-mic.html (?s=nomatch). */
+.focusmain{align-items:center;text-align:center;padding-top:var(--sp-10,64px)}
+.big{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--warn-soft);color:var(--warn)}
+.h{font-size:var(--fs-xl);font-weight:var(--fw-semibold);margin:0}
+.fixline{margin:0;color:var(--text-muted)}
+.acts{display:flex;gap:var(--sp-3);flex-wrap:wrap;justify-content:center}
+.card.c{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);max-width:420px;width:100%}
+/* Meter: where this take landed (fill) against what is needed (tick). */
+.meter{width:100%;max-width:280px;display:flex;flex-direction:column;gap:6px}
+.meter .top{display:flex;justify-content:space-between;font-size:var(--fs-xs);color:var(--text-muted);font-variant-numeric:tabular-nums}
+.meter .top b{color:var(--text);font-weight:var(--fw-semibold)}
+.meter .bar{position:relative;height:10px;border-radius:var(--r-full);background:var(--surface-2)}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;border-radius:var(--r-full);background:var(--warn)}
+.meter .tick{position:absolute;top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--text)}
+.meter .need{position:relative;height:16px;font-size:var(--fs-xs);color:var(--text-muted)}
+.meter .need span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+</style></head>
+<body class="focus" data-page="home"><div class="app">
+<header class="fhead"><button class="iconbtn" aria-label="Close" data-i="x" data-s="22"></button>
+ <nav class="stepper" aria-label="Steps"><span class="st done"><span class="n">✓</span><span class="lbl">Sound check</span></span><span class="ln"></span><span class="st done"><span class="n">✓</span><span class="lbl">Read</span></span><span class="ln"></span><span class="st cur" aria-current="step"><span class="n">3</span><span class="lbl">Result</span></span></nav></header>
+<main class="focusmain"><section class="card c" id="c" aria-live="polite"></section></main></div>
+<script>
+const s=new URLSearchParams(location.search).get('s')||'text';
+// Reason -> icon, headline (2-3 words), fix (one line), meter [label, value 0-1, need 0-1, right-hand text, screen-reader text].
+const R={
+  text:{i:'file-text',h:'Didn’t match the text',f:'Read the words on screen.',m:['Words',0.38,0.8,'<b>38</b> / 100','38 of 100 words heard; 80 needed.']},
+  short:{i:'timer',h:'Too short',f:'Read to the end.',m:['Words',0.41,0.8,'<b>41</b> / 100','41 of 100 words heard; 80 needed.']},
+  quiet:{i:'volume-x',h:'Too quiet',f:'Hold the mic a hand’s width away.',m:['Loudness',0.22,0.5,'','Loudness below what is needed.']},
+  noise:{i:'audio-waveform',h:'Too noisy',f:'Find a quieter room.',m:['Voice over noise',0.3,0.5,'','Voice too close to the background noise.']},
+}[s]||null;
+const [ml,mv,mn,mr,msr]=R.m;
+document.getElementById('c').innerHTML=`<span class="big" aria-hidden="true">${icon(R.i,34)}</span>
+ <h1 class="h">${R.h}</h1>
+ <span class="badge warn" data-i="save-off" data-s="14">Not counted</span><span class="vh">Nothing from this take was saved.</span>
+ <div class="meter" role="img" aria-label="${msr}"><div class="top"><span>${ml}</span><span>${mr}</span></div>
+  <div class="bar"><span class="fill" style="width:${mv*100}%"></span><span class="tick" style="left:${mn*100}%"></span></div>
+  <div class="need"><span style="left:${mn*100}%">Needed</span></div></div>
+ <p class="fixline">${R.f}</p>
+ <div class="acts"><button class="btn btn-primary btn-lg" data-i="rotate-ccw" data-s="20">Retake</button></div>`;
+</script></body></html>
