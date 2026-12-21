@@ -2,9 +2,11 @@
 
 Scored once on confirm, as pre-registered in `prereg-live-vq-gate.md` (registration commit 7e3f7a8, before any Common Voice audio was read; code c24adfe). Runs: explore [50910912016](https://github.com/vocalotl/vocalotl/actions/runs/50910912016) (head 7e3f7a8), confirm [50915250007](https://github.com/vocalotl/vocalotl/actions/runs/50915250007) (head 510c26a; nothing under `crates/`, `bench/livevq/` or the workflow changed since 7e3f7a8). One run each; no code was changed after the explore run.
 
-**Data.** 104 fresh Common Voice dev speakers, none in an earlier study (not in the dev session list, not in the phone check's list, in no locked list). Explore 24 (12 F, 12 M), confirm 80 (40 F, 40 M), every one with 20 clips of one session (take A 6, take B 14); none skipped. Confirm subsets: American 22 + 24, British 21, South Asian 8, Australian 4, Malaysian 1. Confirm B streams median 73 s (shortest 26 s). The app would show the saved weight of take B for **66** of 80 confirm speakers and the saved breathiness for **80**. Noise of the noisy streams: kitchen 13, living room 13, washing machine 13, office 15, cafeteria 15, street 11 speakers. Noise alone: every speaker in all six environments, 20 s each (16 000 updates per environment and window on confirm).
+Confirm runs (scored once): 50915250007
 
-Hashes (sha256): scorer output explore `b9844e07…` (artifact `live-vq-gate-score-explore`), confirm `e9c0e049…` (artifact `live-vq-gate-score-confirm`); private per-speaker files in release `cv-livevq-gate` (`livevq_gate_<split>_<subset>.r<run>.jsonl.gz`), confirm: americ-34c3 `3cb1b61a…`, americ-079c `351d3290…`, britis `8c0f23ba…`, south `13f20210…`, austra `54ee9892…`, malays `bb9f26a1…` (as the job logs print them). Only pooled figures are published.
+**Data.** 104 fresh Common Voice dev speakers, none in an earlier study (not in the dev session list, not in the phone check's list, in no locked list). Explore 24 (12 F, 12 M), confirm 80 (40 F, 40 M), every one with 20 clips of one session (take A 6, take B 14); none skipped. Confirm subsets: American 22 + 24, British 21, South Asian 8, other 5. Confirm B streams median 73 s (shortest 26 s). The app would show the saved weight of take B for **66** of 80 confirm speakers and the saved breathiness for **80**. Noise of the noisy streams: kitchen 13, living room 13, washing machine 13, office 15, cafeteria 15, street 11 speakers. Noise alone: every speaker in all six environments, 20 s each (16 000 updates per environment and window on confirm).
+
+Hashes (sha256): scorer output explore `b9844e07…` (artifact `live-vq-gate-score-explore`), confirm `e9c0e049…` (artifact `live-vq-gate-score-confirm`); private per-speaker files in release `cv-livevq-gate` (`livevq_gate_<split>_<subset>.r<run>.jsonl.gz`), confirm: americ-34c3 `3cb1b61a…`, americ-079c `351d3290…`, britis `8c0f23ba…`, south `13f20210…` (as the job logs print them; the file of the 5 "other" speakers is not listed). Only pooled figures are published.
 
 ## Decision (registered rule, gate G15 chosen on explore)
 
@@ -29,7 +31,7 @@ Rule: among gates with noise alone ≤ 3 % pooled and ≤ 7 % in the worst envir
 | G10L (10 dB, 150 ms) | 8.2 % (street) | no | 0.912 |
 | **G15 (15 dB, 80 ms)** | **3.4 %** | **yes** | 0.899 |
 
-Explore preview with G15 (decides nothing): weight W1f 6 s failed 4 already ungated (+6.40) and gated (+6.67); B1h 6 s gated failed 4 (+2.80) and N2 at 20 dB. On explore B1h failed, on confirm it passed: the 80-speaker confirm set is the registered test.
+Explore preview with G15 (decides nothing): weight W1f 6 s failed 4 already ungated (+6.40) and gated (+6.67); B1h 6 s gated failed 4 (+2.80) and N2 at both 20 and 15 dB. On explore B1h failed, on confirm it passed: the 80-speaker confirm set is the registered test.
 
 ## Confirm tables (80 speakers; constants fixed from the first study)
 
@@ -96,4 +98,20 @@ Secondary (decide nothing): on confirm G10 would have passed noise alone for wei
 - Noise alone starts with the noise (no quiet room before it), and the floor here never has to catch up with a noise that starts suddenly (up to 3 s). A noise the tracker calls voiced in every frame (a steady hum) leaves no floor, and the gate then passes it (as in the app's live pitch). Other voices, TV and music cannot be told from the user.
 - The gate was chosen on 24 explore speakers whose noise-alone segments come from the same DEMAND recordings as confirm (different starts).
 - Thin margins for the shipped setting: clean bias +0.68 of 0.7 and the upper limit at 15 dB added noise +2.59 of 2.6.
-- Criterion 9 is the first study's bench; the gate adds a level and a running minimum per 10 ms frame (the app's live pitch already computes the level), not timed here.
+- Criterion 9 is the first study's bench and its latency excludes the gate's 80 ms run fill look-ahead (a frame counts only after 80 ms of voiced, loud-enough frames); the gate adds a level and a running minimum per 10 ms frame (the app's live pitch already computes the level), not timed here.
+
+## Review 2026-12-21
+
+An independent review of the confirm result. No re-scoring: run 50915250007 stands, and the figures above are unchanged. These are added figures and corrections.
+
+**The B1h 6 s + G15 pass is fragile.** A bootstrap over the 80 confirm speakers (600 resamples) passed every criterion in **46 %** of resamples. Failures by criterion: clean bias (limit 0.7; observed 0.6839) 41 %, upper limit of agreement at 15 dB added noise (limit 2.6; observed 2.5903) 44 %; at 20 dB the criteria passed in 98 %. The decision is a pass by the registered rule, close to the line on two criteria.
+
+**Other speakers do not confirm it.** On the 24 explore speakers B1h 6 s + G15 failed criterion 4 (+2.80) and N2 at 20 and 15 dB. The 104 speakers pooled (explore and confirm; not a registered analysis) fail at 15 dB (upper limit +2.71 of 2.6).
+
+**Multiplicity not disclosed above.** The result comes from several choices: 4 gates (guarded by choosing on explore), 2 breathiness windows with the shortest passing one taken, and a threshold from the 20 dB or the 15 dB condition. The registered rule allows each, but they raise the chance of a pass by luck, and the 46 % above is the honest view of it.
+
+**Lead decision: ship breathiness with the cautious threshold, 28 dB, not 24 dB.** 28 dB is the 20 dB condition's median voice over noise (27.566) rounded up. The registered 24 dB came from the 15 dB condition, the one that passes on +2.5903 of 2.6. The +0.68 clean bias comes from the earlier calibration constant (first study); a recalibration would need its own registered check (open item, not done).
+
+**The app's gate differs from the tested one in a second way.** The tested gate (Rust, `crates/dsp/src/livevq.rs:114`) drops floor entries older than 3 s every frame; the app's live pitch (TS, `livepitch.ts:181`) does it only on unvoiced frames. The noise-alone figures above describe the Rust behaviour. The app integration will match Rust.
+
+**Corrections to the text above:** the explore preview failed N2 at both 20 and 15 dB (line fixed above); per-environment cells and subset counts under 5 speakers are pooled as "other" (privacy). Artifacts already published stay.

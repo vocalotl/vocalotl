@@ -2,7 +2,7 @@
 # Common Voice dev speakers (bench/livevq/gate_pick.py; never the phone check's) and splits them into explore and confirm; the list goes
 # only to the private release cv-livevq-gate of the data repo, the log gets counts. Each dispatch runs one split; vocalotl-livevq runs
 # with --gate-study; score runs bench/livevq/gate_score.py (explore: the gate choice; confirm: the registered decision with the gate
-# chosen on explore, given as input `gate`; pooled figures only). noise: DEMAND channel 1 of six environments (CC BY-SA 3.0, Zenodo
+# chosen on explore, given as input `gate`, never picked from confirm data; confirm is refused after a first scoring: gate_guard.py; pooled figures only). noise: DEMAND channel 1 of six environments (CC BY-SA 3.0, Zenodo
 # 1227121) as raw f32. commonvoice: per dataset, the listed sessions (adapter, private), the takes and WORLD copies
 # (bench/livevq/phone_prep.py) and the live readings; the per-speaker JSONL goes only to the private release. With plan_only the run
 # stops after the counts.
@@ -24,6 +24,7 @@ on:
         default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
 permissions:
   contents: read
+  actions: read
 env:
   DATA_REPO: vocalotl/vocalotl-data
   REL: cv-livevq-gate
@@ -36,6 +37,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
+      - name: Confirm is scored once (bench/livevq/gate_guard.py)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPLIT: ${{ inputs.split }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=live-vq-gate-score-confirm&per_page=100" --jq '.artifacts' > artifacts.json
+          python3 -I bench/livevq/gate_guard.py "$SPLIT" "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ID" docs/research/live-vq-gate-results.md artifacts.json
       - name: Speaker list (private) and counts
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
