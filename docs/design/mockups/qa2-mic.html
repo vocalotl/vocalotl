@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/passages.css">
+<script src="assets/icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/reference-sample.js"></script><script src="assets/charts.js"></script><script src="assets/passages.js"></script>
+<title>Mic reading of another text (vocalotl mockup)</title>
+<style>
+.focusmain{align-items:center;text-align:center;padding-top:var(--sp-10,64px)}
+.pair{display:inline-flex;align-items:center;gap:var(--sp-3);color:var(--text-muted)}
+.big{display:grid;place-items:center;width:72px;height:72px;border-radius:50%}
+.big.warn{background:var(--warn-soft);color:var(--warn)}
+.big.neutral{background:var(--surface-2);color:var(--text-muted)}
+.acts{display:flex;gap:var(--sp-3);flex-wrap:wrap;justify-content:center}
+.h{font-size:var(--fs-xl);font-weight:var(--fw-semibold)}
+.card.c{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);max-width:420px;width:100%}
+</style></head>
+<body class="focus" data-page="home"><div class="app">
+<header class="fhead"><button class="iconbtn" aria-label="Close" data-i="x" data-s="22"></button>
+ <nav class="stepper" aria-label="Steps"><span class="st done"><span class="n">✓</span><span class="lbl">Sound check</span></span><span class="ln"></span><span class="st done"><span class="n">✓</span><span class="lbl">Read</span></span><span class="ln"></span><span class="st cur" aria-current="step"><span class="n">3</span><span class="lbl">Result</span></span></nav></header>
+<main class="focusmain"><h1 class="vh" id="h1"></h1><section class="card c" id="c"></section></main></div>
+<script>
+const s=new URLSearchParams(location.search).get('s')||'match';
+// Picked Storm, read Rainbow.
+if(s==='match'){
+ document.getElementById('h1').textContent='Different text found';
+ document.getElementById('c').innerHTML=`<span class="pair" aria-hidden="true">${pmark('storm',36)}${icon('equal-not',20)}${pmark('rainbow',36)}</span>
+ <p class="h">Sounds like Rainbow</p>
+ <div class="acts"><button class="btn btn-primary btn-lg" data-i="save" data-s="20">Save as Rainbow</button><button class="btn btn-secondary btn-lg" data-i="rotate-ccw" data-s="20">Retake</button></div>`;
+}else{
+ document.getElementById('h1').textContent="Didn't match the text";
+ document.getElementById('c').innerHTML=`<span class="big neutral" aria-hidden="true">${icon('circle-x',34)}</span>
+ <p class="h">Didn’t match the text</p>
+ <span class="badge" data-i="save-off" data-s="14">Not saved</span>
+ <div class="acts"><button class="btn btn-primary btn-lg" data-i="rotate-ccw" data-s="20">Retake</button></div>`;
+}
+</script></body></html>

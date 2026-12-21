@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/passages.css">
+<script src="assets/icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/reference-sample.js"></script><script src="assets/charts.js"></script><script src="assets/passages.js"></script>
+<title>Progress calendar cell size (vocalotl mockup)</title>
+<style>
+.li{min-height:48px}
+</style></head>
+<body data-page="progress"><div class="app"><main class="main"><div class="wrap" style="gap:var(--sp-4)">
+<div class="pagehead"><h1>Progress</h1></div>
+<section class="card" aria-labelledby="cal"><div class="card-head"><span class="ico" data-i="calendar" data-s="18"></span><h2 id="cal">When you recorded</h2></div><div class="calwrap"><div id="calg"></div></div>
+<div class="xs muted" id="note" style="margin-top:var(--sp-2)"></div></section>
+<section class="card" aria-labelledby="sl"><div class="card-head"><span class="ico" data-i="list" data-s="18"></span><h2 id="sl">Sessions</h2></div><div class="list" id="rows"></div></section>
+</div></main></div>
+<script>shell();
+const v=new URLSearchParams(location.search).get('v')||'14',big=v==='24',phone=innerWidth<640;
+calendar(document.getElementById('calg'),{weeks:big?(phone?8:12):12,c:big?24:14});
+document.getElementById('note').innerHTML=big?'<span class="badge">24 px cells · '+(phone?'8':'12')+' weeks</span>':'<span class="badge">14 px cells · 12 weeks · list below opens the same sessions</span>';
+document.getElementById('rows').innerHTML=[...SESSIONS].reverse().slice(0,3).map(s=>`<div class="li"><span class="sm" style="width:110px">${new Date(s.d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}</span><span class="pillval">${s.f0} Hz</span><span class="spacer"></span><span class="go muted">${icon('chevron-right',18)}</span></div>`).join('');
+</script></body></html>

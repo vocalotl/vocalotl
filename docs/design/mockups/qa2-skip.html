@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/passages.css">
+<script src="assets/icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/reference-sample.js"></script><script src="assets/charts.js"></script><script src="assets/passages.js"></script>
+<title>Skip to content link (vocalotl mockup)</title>
+<style>
+.skip{position:fixed;left:var(--sp-3);top:var(--sp-3);z-index:calc(var(--z-tooltip) + 10);display:inline-flex;align-items:center;gap:var(--sp-2);min-height:var(--touch);padding:0 var(--sp-4);border-radius:var(--r-md);background:var(--accent);color:var(--on-accent);font-weight:var(--fw-semibold);text-decoration:none;outline:2px solid var(--focus-ring);outline-offset:2px}
+.skip.off{position:absolute;left:-9999px}
+</style></head>
+<body data-page="progress"><a class="skip" href="#main" id="sk">Skip to content</a>
+<div class="app"><main class="main" id="main" tabindex="-1"><div class="wrap">
+<div class="pagehead"><h1>Progress</h1></div>
+<section class="card" aria-labelledby="c1"><div class="card-head"><span class="ico" data-i="audio-lines" data-s="16"></span><h2 id="c1">Pitch</h2><span class="xs muted">Hz</span></div>
+<svg viewBox="0 0 340 120" style="width:100%;height:auto" aria-hidden="true"><g stroke="var(--border)"><line x1="30" x2="334" y1="30" y2="30"/><line x1="30" x2="334" y1="90" y2="90"/></g><polyline fill="none" stroke="var(--accent-data)" stroke-width="2.5" points="40,90 120,70 200,52 290,36"/></svg></section>
+</div></main></div>
+<script>shell();
+if(new URLSearchParams(location.search).get('s')!=='focus')document.getElementById('sk').classList.add('off');
+</script></body></html>

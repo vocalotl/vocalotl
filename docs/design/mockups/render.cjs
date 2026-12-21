@@ -134,6 +134,16 @@ variants.push(
   ['passage-result', 's=same', 'passage-result-same', [1440, 390]],
   ['passage-progress', 'f=wind', 'passage-progress-wind', [1440, 390], , ['light', 'dark']],
 );
+// QA round 2 (2026-12-21). Review index: docs/design/qa2-review-1.md.
+pages.push('qa2-mic', 'qa2-progress-text', 'qa2-calendar');
+variants.push(
+  ['qa2-mic', 's=nomatch', 'qa2-mic-nomatch', [1440, 390]],
+  ['qa2-progress-text', 'v=scroll', 'qa2-progress-text-scroll', [390]],
+  ['qa2-progress-text', 'v=menu', 'qa2-progress-text-menu', [390]],
+  ['qa2-calendar', 'v=24', 'qa2-calendar-24', [1440, 390]],
+  ['qa2-skip', 's=focus', 'qa2-skip-focus', [1440, 390], 'viewport'],
+  ['qa2-skip', '', 'qa2-skip', [1440, 390], 'viewport'],
+);
 const onlyAt = process.argv.indexOf('--only'); // --only first-use,result-save : render just those output names (prefix match)
 const onlyList = onlyAt > 0 ? process.argv[onlyAt + 1].split(',') : null;
 const axeAt = process.argv.indexOf('--axe');

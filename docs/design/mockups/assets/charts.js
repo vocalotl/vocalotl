@@ -79,11 +79,11 @@ window.series=function(el,o){const W=el.clientWidth||o.w||900,H=o.h||230,P={l:W<
  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.aria||''}">${s}</svg>`;return {x,y,pts};};
 
 /* Contribution calendar: weeks as columns, Mon..Sun rows. */
-window.calendar=function(el,o){const days=new Set(window.SESSIONS.map(s=>s.d));const end=new Date('2026-12-13');const weeks=o.weeks||14,c=14,g=4;
+window.calendar=function(el,o){const days=new Set(window.SESSIONS.map(s=>s.d));const end=new Date('2026-12-13');const weeks=o.weeks||14,c=o.c||14,g=4;
  const start=new Date(end);start.setDate(end.getDate()-weeks*7+1);while(start.getDay()!==1)start.setDate(start.getDate()-1);
  let s='',lastM=-1;const P={};for(let w=0;w<weeks+1;w++)for(let d=0;d<7;d++){const dt=new Date(start);dt.setDate(start.getDate()+w*7+d);if(dt>end)continue;const iso=dt.toISOString().slice(0,10);const on=days.has(iso);
    if(d===0&&dt.getMonth()!==lastM&&dt.getDate()<=7){lastM=dt.getMonth();s+=`<text x="${26+w*(c+g)}" y="12" style="fill:var(--text-muted);font-size:12px">${dt.toLocaleString('en',{month:'short'})}</text>`;}
-   s+=`<rect x="${26+w*(c+g)}" y="${20+d*(c+g)}" width="${c}" height="${c}" rx="3" fill="${on?'var(--accent-data)':'var(--surface-2)'}" ${iso==='2026-12-12'?'stroke="var(--text)" stroke-width="2"':''}/>`;if(iso===o.hoverIso){P[iso]=[26+w*(c+g)+c/2,20+d*(c+g)];s+=`<rect x="${26+w*(c+g)-3}" y="${20+d*(c+g)-3}" width="${c+6}" height="${c+6}" rx="5" fill="none" stroke="var(--accent-data)" stroke-width="2"/>`;}}
+   s+=`<rect x="${26+w*(c+g)}" y="${20+d*(c+g)}" width="${c}" height="${c}" rx="${c>14?5:3}" fill="${on?'var(--accent-data)':'var(--surface-2)'}" ${iso==='2026-12-12'?'stroke="var(--text)" stroke-width="2"':''}/>`;if(iso===o.hoverIso){P[iso]=[26+w*(c+g)+c/2,20+d*(c+g)];s+=`<rect x="${26+w*(c+g)-3}" y="${20+d*(c+g)-3}" width="${c+6}" height="${c+6}" rx="5" fill="none" stroke="var(--accent-data)" stroke-width="2"/>`;}}
  s+=['M','','W','','F','',''].map((l,i)=>`<text x="0" y="${32+i*(c+g)}" style="fill:var(--text-muted);font-size:12px">${l}</text>`).join('');
  const vw=26+(weeks+1)*(c+g),vh=20+7*(c+g);el.innerHTML=`<svg width="${vw}" height="${vh}" style="max-width:100%;height:auto;display:block" viewBox="0 0 ${vw} ${vh}" role="img" aria-label="Calendar: 7 sessions in the last ${weeks} weeks">${s}</svg>`;return P;};
 
