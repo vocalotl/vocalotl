@@ -162,10 +162,6 @@
     gap: var(--sp-3);
     padding: var(--sp-5);
   }
-  .dec:hover {
-    transform: none;
-    box-shadow: var(--elev-1);
-  }
   .dec h2 {
     margin: 0;
     font-size: var(--fs-lg);

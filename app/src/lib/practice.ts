@@ -19,6 +19,21 @@ export const AIM_LABEL: Record<Aim, string> = {
 export const PITCH_MIN = 80;
 export const PITCH_MAX = 400;
 
+/**
+ * The range "Keep" starts from: about a semitone either side of `centre` (your last pitch, or the middle of the range you had),
+ * at least 12 Hz wide, kept inside the slider (PITCH_MIN to PITCH_MAX). No centre: a wide default around 180 Hz. Never a
+ * collapsed or off-slider range (the old rule gave 78 to 80 Hz for a centre of 80).
+ */
+export function keepRange(centre: number | null): [number, number] {
+  const c = centre && Number.isFinite(centre) && centre > 0 ? centre : 180;
+  const half = Math.max(c * 0.06, 6);
+  let lo = Math.round(c - half);
+  let hi = Math.round(c + half);
+  if (lo < PITCH_MIN) [lo, hi] = [PITCH_MIN, PITCH_MIN + (hi - lo)];
+  if (hi > PITCH_MAX) [lo, hi] = [PITCH_MAX - (hi - lo), PITCH_MAX];
+  return [lo, hi];
+}
+
 /** A range with every number it needs (Explore needs none). */
 export function complete(r: Range): boolean {
   if (r.aim === 'explore') return true;

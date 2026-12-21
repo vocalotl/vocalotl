@@ -148,9 +148,6 @@
     padding: var(--sp-2) var(--sp-3);
     border-radius: var(--r-md);
   }
-  .li:hover {
-    background: var(--surface-2);
-  }
   .li + .li {
     border-top: 1px solid var(--border);
   }
