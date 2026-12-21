@@ -22,6 +22,17 @@ Every id in any JSON under `bench/` (all locked lists under `bench/real/`, the M
 - **Stage A:** 40 train-clean-100 speakers held out from training, per sex ordered by sha256("20261221:livevowel:A:<speaker>"): 10 + 10 **explore**, 10 + 10 **confirm**.
 - **Stage B:** LibriSpeech train-clean-360, M3 dev folds 0–4, not touched or disputed, per sex ordered by sha256("20261221:livevowel:B:<speaker>"): 10 + 10 **explore**, 30 + 30 **confirm** (none of the 80 M4c speakers).
 
+### Amendment 1 (2026-12-21, before any stage-B run; only the training and stage-A explore run had started)
+
+The sentence "Every id in any JSON under `bench/` … is excluded" was false for one list. `pick.py` ran on a clone made before `bench/livevq/speakers.json` (live weight and breathiness pre-registration, commit 409e417, 20:37) reached main, so **45 of the 80 stage-B speakers are also in that list: 9 explore and 36 confirm.** No other list under `bench/` overlaps (checked against main at this amendment).
+
+Kept as registered, because:
+- Re-picking under the same rule leaves only 50 fresh speakers in the pool (12 F + 18 M for confirm instead of 30 + 30): `bench/vq_multiday/speakers.json` (06:47) now takes 538 of the 758 eligible speakers. Halving the confirm set costs more than the overlap.
+- The overlap cannot bias stage B. Both studies use these speakers as development data; neither fits a model on them. Here only the calibration constants and θ are set, on this study's own explore speakers; the labeller is trained on train-clean-100 only and the resonance models are frozen. The live weight and breathiness study measures other quantities. No result of that study is read before this study's confirm scoring.
+- The registered list is `bench/livevowel/speakers.json` as committed in 9df2066. `pick.py` reproduces it only against the `bench/` files of that commit; run today it would also exclude the live weight and breathiness speakers.
+
+Stage A is unaffected (its speakers are train-clean-100, in no list).
+
 ## Stage A: frame vowel labels (`crates/align/train/stage_a.py`)
 
 Per stage-A speaker: utterances (sha256 order) until 90 s, joined with 1 s pauses, under three conditions with kinds no training step saw (`evalsets.conditions('test')`): **clean**, **noise** (DEMAND at 10 dB SNR), **phone** (EQ, unseen room, DEMAND 10–25 dB, unseen codec). Reference: our MFA labels at each frame centre (pauses inside utterances count as other; the inserted 1 s pauses are scored only for false vowels). The labeller runs in 100 ms blocks exactly as live. Reference model, not decisional: the offline aligner CNN (0.33 s look-ahead, whole-recording normalisation) on the same streams.

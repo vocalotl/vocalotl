@@ -179,7 +179,7 @@
   .day.on {
     background: var(--accent-data);
   }
-  .cal:not(.roomy) .day:hover {
+  .cal:not(.roomy) button.day:hover {
     transform: scale(1.2);
   }
   button.day {

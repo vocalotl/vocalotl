@@ -1,6 +1,6 @@
 # Results: can weight and breathiness be shown live? (2026-12-21)
 
-Scored once on confirm, as pre-registered in `prereg-live-vq.md` (registration commit 409e417, before any LibriSpeech audio was read). Data: workflow run [50893701224](https://github.com/vocalotl/vocalotl/actions/runs/50893701224) (`live-vq.yml`, head b8b008f; between 409e417 and b8b008f only another study's `bench/livepitch/` files changed). 80 of 80 speakers, every take with 11-12 of 12 utterances usable, every take B shown by the app for both measures; B streams median 103 s (shortest 48 s), copy streams median 51 s. Take A ceilings: 4500 Hz 12, 5000 Hz 23, 5500 Hz 20, 6000 Hz 13, 6500 Hz 12 speakers.
+Scored once on confirm, as pre-registered in `prereg-live-vq.md` (registration commit 409e417, before any LibriSpeech audio was read). Data: workflow run [50893701224](https://github.com/vocalotl/vocalotl/actions/runs/50893701224) (`live-vq.yml`, head b8b008f; nothing under `crates/` or `bench/livevq/` changed between 409e417 and b8b008f). 80 of 80 speakers, every take with 11-12 of 12 utterances usable, every take B shown by the app for both measures; B streams median 103 s (shortest 48 s), copy streams median 51 s. Criteria 7 and 8 use 59 of the 60 confirm speakers: the WORLD `id` copy of speaker 1800 gave no live reading. Take A ceilings: 4500 Hz 12, 5000 Hz 23, 5500 Hz 20, 6000 Hz 13, 6500 Hz 12 speakers.
 
 Artifacts sha256: shards 0-7 `3c000d46…`, `1b878164…`, `9b5f838f…`, `3e84a37b…`, `a8417369…`, `8c0c514f…`, `7732bc4a…`, `d129948d…` (match the job logs); cost `f51576b8…` (`bench/livevq/cost.json`). Scorer output: `bench/livevq/explore.txt`, `bench/livevq/confirm.txt`. Nothing was changed after explore; explore only gave the calibration constants (W1 +0.38/+0.25/+0.37, W1f +0.70/+0.56/+0.53, W2 −2.35/−2.30/−2.36, B1 and B1h −1.42/−1.38/−1.36, B1n +0.69/+0.62/+0.63 dB at 1/3/6 s).
 
@@ -12,6 +12,8 @@ Artifacts sha256: shards 0-7 `3c000d46…`, `1b878164…`, `9b5f838f…`, `3e84a
 | **Breathiness** | **show live on the check-in scale**: B1, 3 s window | B1 3 s, B1 6 s, B1h 3 s, B1h 6 s |
 
 Neither needs vowel labels. Both margins are thin at 3 s (below); 6 s passes with room for both.
+
+**Registered pick: W1f 3 s, B1 3 s. Chosen for the build (post hoc, among settings that passed all nine): W1f 6 s, B1h 3 s.** Weight: the 3 s upper limit (+4.95 of 5.0) is marginal and W1 failed at 3 s, while 6 s passes for W1 and W1f with room. Breathiness: B1h gives B1's numbers to 0.02 dB at half the cost (9.9 against 19.2 ms; B1's latency passes by 1 ms on a runner, not a phone). Because the change was made after seeing the results, the phone check (`prereg-live-vq-phone.md`) registers these two as its only primaries.
 
 ## Confirm (60 speakers, dB)
 
@@ -51,7 +53,7 @@ B1n 1 s fails 4, 5, 6. Bias 95 % intervals (speaker bootstrap) of the chosen set
 
 Cost (criterion 9, headless Chromium, 4x CPU throttle, GitHub runner, fixture reading of 29 s, 291 updates, 3 runs; worst run's p95): W1 5.6, W1n 7.8, W1f 8.6, W2 3.1, B1 19.2, B1n 17.3, B1h 9.9 ms per update (means 1.0-8.7 ms; worst single update 25.6 ms, B1). The tick includes the three windows' readings; F0 tracking (shared with live pitch) is not in it. WebAssembly memory 14.8 MB for the whole bench module.
 
-Secondary: the designed H1 copies moved the saved H1\*-H2\* by 0.81 of the designed change and the live W1/W1f by 0.75 (the correction absorbs part of a change below 1.75 F0). SD over speakers of (mean live − saved take A, the other four utterances): weight 2.6-2.9 dB, breathiness 0.87 dB. That is take-to-take variation of the measure itself, not of the estimator.
+Secondary: the designed H1 copies moved the saved H1\*-H2\* by 0.81 of the designed change and the live W1/W1f by 0.75 (the correction absorbs part of a change below 1.75 F0). SD over speakers of (mean live − saved take A, the other four utterances): weight 2.6-2.9 dB, breathiness 0.87 dB. The weight figure comes almost entirely from one confirm speaker, 1800 (take A median F0 92 Hz against take B 201 Hz: probably an octave error or a change of reader); without them it is 1.2-1.3 dB. That is take-to-take variation of the measure itself, not of the estimator.
 
 ## Predictions against outcomes
 
@@ -72,7 +74,7 @@ Secondary: the designed H1 copies moved the saved H1\*-H2\* by 0.81 of the desig
 - **Breathiness can be shown live**, as a number on the check-in scale, from a 3 s window of free speech, without vowel labels. A 3 s reading stays within ±2.5 dB of the check-in value of the same speech 95 % of the time, and follows a real-speech change at 0.9 of what the check-in shows. Use **B1h** (frames every 4 ms) rather than the registered pick B1: it passes every criterion with the same numbers (to 0.02 dB) at half the cost (9.9 against 19.2 ms; B1's latency passes by 1 ms on a GitHub runner, not a phone). The tie-break registered "narrower limits" and B1's are 0.01 dB narrower.
 - **Weight can be shown live** on the check-in scale with the pitch-rule ceiling (W1f, no check-in needed), 3 s window. The 3 s margin is thin (+4.95 against 5.0), and W1 (the check-in's own ceiling) narrowly failed at 3 s, so treat 3 s as marginal; **6 s** passes for both W1 and W1f with room (±4.2-4.5). A practical choice: W1f with a 6 s window, or 3 s with the caveat.
 - Smoothing: the pooled sliding window (weight median, breathiness mean over the frames of the last 3-6 s, updated every 100 ms) is the filter. 1 s windows are too jumpy for both measures (repeat SD 2.1 and 1.5 dB) and leave gaps (weight coverage 0.76).
-- Live readings agree with the check-in of the same speech; they do not remove the check-in's own variation (weight differs by 2.6-2.9 dB SD between two takes of one session), so a live weight number will often differ from yesterday's check-in by more than the live error. The live display should say so in one place.
+- Live readings agree with the check-in of the same speech; they do not remove the check-in's own variation (weight differs by 1.2-1.3 dB SD between two takes of one session, 2.6-2.9 dB with speaker 1800's octave jump), so a live weight number can differ from yesterday's check-in by more than the take-to-take spread of one session. The live display should say so in one place.
 - Background noise lowers CPPS: this was not tested (audiobook recordings). The live front end keeps only voiced frames within 25 dB of the recent peak, so silent gaps do not count, but noise under speech does.
 
 ## Next steps (not done here)
@@ -86,5 +88,5 @@ Secondary: the designed H1 copies moved the saved H1\*-H2\* by 0.81 of the desig
 - LibriSpeech audiobook speech on home microphones; no phones, no background noise.
 - Same audio for live and reference; the F0 track is computed over the whole stream.
 - The within-speaker changes are WORLD manipulations of real speech, not people changing their voice.
-- Seven candidates and three windows per measure: the chosen passes at 3 s are near their bounds (weight LoA, breathiness latency), so a pass by luck is plausible there; the 6 s passes are clear.
+- Multiplicity: 12 settings for weight (4 candidates × 3 windows) and 9 for breathiness (3 × 3), highly correlated with one another. The registered 3 s passes are near their bounds (weight LoA, breathiness latency), so a pass by luck is plausible there; the 6 s passes are clear. The build picks (W1f 6 s, B1h 3 s) were chosen after scoring.
 - Cost on a GitHub runner with 4x throttle as the phone proxy, on the synthetic fixture.

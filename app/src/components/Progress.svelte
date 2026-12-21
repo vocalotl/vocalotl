@@ -555,10 +555,6 @@
     display: grid;
     color: var(--text-muted);
   }
-  .card:hover {
-    transform: none;
-    box-shadow: var(--elev-1);
-  }
   .empty {
     display: flex;
     flex-direction: column;
