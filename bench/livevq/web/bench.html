@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>live weight and breathiness cost bench</title>
+<script type="module">
+// Cost of the live weight and breathiness candidates (docs/research/prereg-live-vq.md, criterion 9): ms per 100 ms update.
+window.runVq = async ({ wasmUrl, audioUrl, cand, ceiling }) => {
+  const { instance } = await WebAssembly.instantiateStreaming(fetch(wasmUrl), {});
+  const e = instance.exports;
+  const x = new Float32Array(await (await fetch(audioUrl)).arrayBuffer());
+  const p = e.vq_alloc(x.length);
+  new Float32Array(e.memory.buffer, p, x.length).set(x);
+  const ts = performance.now();
+  if (!e.vq_start(x.length, cand, ceiling)) throw new Error('bad candidate ' + cand);
+  const startMs = performance.now() - ts;
+  const ticks = [];
+  for (;;) {
+    const t0 = performance.now();
+    const more = e.vq_tick();
+    const dt = performance.now() - t0;
+    if (!more) break;
+    ticks.push(dt);
+  }
+  return { audioSec: x.length / 16000, startMs, ticks, memMB: e.memory.buffer.byteLength / 1048576 };
+};
+window.ready = true;
+</script>

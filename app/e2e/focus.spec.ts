@@ -45,10 +45,10 @@ test('focus flow: nav hidden, stepper, focus moves, keyboard start and stop', as
     page.getByTestId('check-result'),
   ).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  // result: four check chips with verdicts; the 16 kHz fixture trips the microphone chip only
+  // result: check chips with verdicts; the 16 kHz fixture's band edge is 5 kHz or above, so nothing trips
   const chips = page.getByTestId('check-chips').locator('li');
   await expect(chips).toHaveCount(5); // voice, volume, loudness, noise, mic
-  await expect(page.getByTestId('chip-mic')).toHaveClass(/bad/);
+  await expect(page.getByTestId('chip-mic')).toHaveClass(/ok/);
   await expect(page.getByTestId('chip-clipping')).toHaveClass(/ok/);
 
   // reading: the stepper moves on, the start button has focus; Enter starts, Enter stops

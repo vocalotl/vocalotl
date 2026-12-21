@@ -1,0 +1,66 @@
+{
+ "rule": "Dev speakers only: LibriSpeech dev-other, M3 dev folds 0-4 of data/splits/m3_speakers.json (never the locked 'test' fold, never\n'excluded'), not disputed, and in no locked test list under bench/real/ (*test*.json). Speakers of the M3b fit list are allowed: it\nis a dev list, and this research neither fits nor scores the M3 model. Per sex, ordered by\nsha256(\"20261221:livepitch:<speaker>\"): the first 4 explore (candidates and parameter search), the next 8 confirm (scored once).",
+ "subset": "dev-other",
+ "explore": {
+  "F": [
+   "4831",
+   "8173",
+   "700",
+   "4323"
+  ],
+  "M": [
+   "8288",
+   "4515",
+   "1650",
+   "4572"
+  ]
+ },
+ "confirm": {
+  "F": [
+   "2506",
+   "3663",
+   "1686",
+   "5849",
+   "4153",
+   "6455",
+   "8254",
+   "6123"
+  ],
+  "M": [
+   "1701",
+   "7697",
+   "6841",
+   "6599",
+   "6467",
+   "4570",
+   "6267",
+   "1651"
+  ]
+ },
+ "sex": {
+  "4831": "F",
+  "8173": "F",
+  "700": "F",
+  "4323": "F",
+  "2506": "F",
+  "3663": "F",
+  "1686": "F",
+  "5849": "F",
+  "4153": "F",
+  "6455": "F",
+  "8254": "F",
+  "6123": "F",
+  "8288": "M",
+  "4515": "M",
+  "1650": "M",
+  "4572": "M",
+  "1701": "M",
+  "7697": "M",
+  "6841": "M",
+  "6599": "M",
+  "6467": "M",
+  "4570": "M",
+  "6267": "M",
+  "1651": "M"
+ }
+}

@@ -1,0 +1,87 @@
+# Live weight and breathiness research (docs/research/prereg-live-vq.md): fetch the fresh LibriSpeech dev speakers and make the WORLD
+# copies (bench/livevq/fetch.py), then the saved-take values and the live candidates (vocalotl-livevq). One JSONL of readings per shard;
+# no audio is uploaded. The `cost` job times the candidates in WebAssembly in headless Chromium at 4x CPU throttling on the synthetic
+# app fixture (criterion 9).
+name: live-vq
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        default: "[0,1,2,3,4,5,6,7]"
+      nshards:
+        default: "8"
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy soundfile pyworld pyarrow "setuptools<81"
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/pipeline && cargo build --release --bin vocalotl-livevq
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: fetch
+        run: python3 bench/livevq/fetch.py bench/livevq/speakers.json work ${{ matrix.shard }}/${{ inputs.nshards }}
+      - name: live
+        run: crates/pipeline/target/release/vocalotl-livevq --manifest work/manifest.tsv --cmudict cmudict.dict --out livevq.jsonl --threads 4
+      - run: gzip -k livevq.jsonl && ls -la livevq.jsonl.gz && sha256sum livevq.jsonl.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-vq-${{ matrix.shard }}
+          path: livevq.jsonl.gz
+          retention-days: 30
+          compression-level: 0
+  cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd bench/livevq/wasm && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Audio (the reading of the synthetic app fixture, 13 s to the end minus 2 s, as raw f32)
+        run: |
+          pip install numpy soundfile
+          python3 -c "import soundfile as sf; x,fs=sf.read('app/tests/fixtures/fixture.wav',dtype='float32'); assert fs==16000; x[int(13*fs):len(x)-2*fs].astype('<f4').tofile('fixture_read.f32')"
+          sha256sum fixture_read.f32 bench/livevq/wasm/target/wasm32-unknown-unknown/release/vocalotl_livevq_bench.wasm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Playwright
+        working-directory: app
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Bench (4x throttle, 3 runs per candidate)
+        run: node bench/livevq/web/bench.mjs bench/livevq/wasm/target/wasm32-unknown-unknown/release/vocalotl_livevq_bench.wasm fixture_read.f32 4 3 6500 | tee cost.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-vq-cost
+          path: cost.json
+          retention-days: 30

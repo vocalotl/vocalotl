@@ -33,6 +33,10 @@ path = "src/bin/livevowel.rs"
 name = "vocalotl-held"
 path = "src/bin/held.rs"
 
+[[bin]]
+name = "vocalotl-livevq"
+path = "src/bin/livevq.rs"
+
 [dependencies]
 vocalotl-align = { path = "../align" }
 vocalotl-dsp = { path = "../dsp" }
