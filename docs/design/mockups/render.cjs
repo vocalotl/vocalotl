@@ -144,6 +144,17 @@ variants.push(
   ['qa2-skip', 's=focus', 'qa2-skip-focus', [1440, 390], 'viewport'],
   ['qa2-skip', '', 'qa2-skip', [1440, 390], 'viewport'],
 );
+// Bad recordings round (2026-12-21). Review index: docs/design/bad-recordings-review-1.md.
+variants.push(
+  ['badrec', 's=text', 'badrec-text', [1440, 390], , ['light', 'dark']],
+  ['badrec', 's=short', 'badrec-short', [1440, 390], , ['light', 'dark']],
+  ['badrec', 's=quiet', 'badrec-quiet', [1440, 390], , ['light', 'dark']],
+  ['badrec', 's=noise', 'badrec-noise', [1440, 390], , ['light', 'dark']],
+  ['badrec', 's=isolation', 'badrec-isolation', [1440, 390], , ['light', 'dark']],
+  ['badrec', 's=speech', 'badrec-speech', [1440, 390], , ['light', 'dark']],
+  ['badrec-caveat', 's=progress', 'badrec-progress', [1440, 390], , ['light', 'dark']],
+  ['badrec-caveat', '', 'badrec-caveat', [1440, 390], , ['light', 'dark']],
+);
 const onlyAt = process.argv.indexOf('--only'); // --only first-use,result-save : render just those output names (prefix match)
 const onlyList = onlyAt > 0 ? process.argv[onlyAt + 1].split(',') : null;
 const axeAt = process.argv.indexOf('--axe');

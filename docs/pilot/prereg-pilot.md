@@ -14,7 +14,7 @@
 
 ## a. Same-device multi-day bands (weight, breathiness)
 
-**Hypothesis:** day-to-day change on one setup is larger than same-day (3.2 / 2.8 dB) and smaller than cross-session with device changes (10.9 / 2.74 dB).
+**Hypothesis:** day-to-day change on one phone or computer is about the LibriSpeech multi-day band (5.0 / 2.6 dB, `docs/research/vq-multiday-results.md`): larger than same-day (3.2 / 2.8 dB) and smaller than cross-session with device changes (10.9 / 2.74 dB).
 
 | Item | Rule |
 |---|---|

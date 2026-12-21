@@ -51,14 +51,14 @@ function sess(list: S[]) {
 const W = (l: S[]) => voiceQualityMeasure(sess(l), 'weight');
 
 describe('baseline', () => {
-  it('uses the registered cross-session bands (weight 10.9 dB, breathiness 2.74 dB), both provisional', () => {
-    expect(VQ_BAND_DB).toEqual({ weight: 10.9, breath: 2.74 });
-    expect(VQ_BAND_PROVISIONAL).toEqual({ weight: true, breath: true });
+  it('uses the registered multi-day bands (weight 5.0 dB, breathiness 2.6 dB), neither provisional', () => {
+    expect(VQ_BAND_DB).toEqual({ weight: 5.0, breath: 2.6 });
+    expect(VQ_BAND_PROVISIONAL).toEqual({ weight: false, breath: false });
     expect(BASELINE_N).toBe(3);
   });
 
   it('says which band is provisional, once', () => {
-    expect(provisionalNote()).toBe('The sizes are provisional. ');
+    expect(provisionalNote()).toBe('');
     expect(provisionalNote({ weight: true, breath: false })).toBe('The weight size is provisional. ');
     expect(provisionalNote({ weight: true, breath: true })).toBe('The sizes are provisional. ');
     expect(provisionalNote({ weight: false, breath: true })).toBe('The breathiness size is provisional. ');
@@ -149,7 +149,7 @@ describe('baseline', () => {
       ]),
       'breath',
     );
-    expect(m.bandDb).toBe(2.74);
+    expect(m.bandDb).toBe(2.6);
     expect(m.points[3]).toMatchObject({ change: 3, out: true });
   });
 });
@@ -174,14 +174,16 @@ describe('wording and scale', () => {
   });
   it('picks a round span that holds the band and the changes', () => {
     expect(spanFor(10.9, [3])).toBe(25);
+    expect(spanFor(5.0, [3])).toBe(10);
+    expect(spanFor(5.0, [12])).toBe(15);
     expect(spanFor(2.74, [1])).toBe(6);
     expect(spanFor(2.74, [9])).toBe(10);
   });
   it('states the limit of a plain reading', () => {
     expect(limitText('weight', 120)).toContain('\u00b14.1 dB error');
     expect(limitText('weight', null)).not.toContain('error');
-    expect(limitText('weight', null)).toBe('\u00b110.9 dB by chance');
-    expect(limitText('breath', 120)).toContain('2.7 dB');
+    expect(limitText('weight', null)).toBe('\u00b15.0 dB by chance');
+    expect(limitText('breath', 120)).toBe('\u00b12.6 dB by chance');
     expect(signedDb(-1.25)).toBe('\u22121.3');
     expect(signedDb(0)).toBe('+0.0');
   });

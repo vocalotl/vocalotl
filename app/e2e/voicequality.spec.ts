@@ -141,10 +141,10 @@ test('session card, within noise: the dot, "Within noise", the values and no dir
   await expect(card).toContainText('Weight and breathiness');
   await expect(card).toContainText('Experimental');
   await expect(row(page, 'weight')).toHaveAttribute('data-state', 'compared');
-  // weight baseline mean 5 (4.5, 5, 5.5), reading 8.4: +3.4, inside the 10.9 dB band
+  // weight baseline mean 5 (4.5, 5, 5.5), reading 8.4: +3.4, inside the 5.0 dB band
   await expect(page.getByTestId('vq-weight-verdict')).toHaveText('Within noise');
   await expect(row(page, 'weight')).toContainText('+3.4 dB');
-  // breathiness baseline 14, reading 14.5: +0.5 inside 2.7 dB
+  // breathiness baseline 14, reading 14.5: +0.5 inside 2.6 dB
   await expect(page.getByTestId('vq-breath-verdict')).toHaveText('Within noise');
   // direction wording only inside the disclosure
   await expect(card).not.toContainText(/lighter|airier|clearer/);
@@ -153,8 +153,8 @@ test('session card, within noise: the dot, "Within noise", the values and no dir
   await expect(how).toContainText('usually goes with a lighter, airier sound');
   await expect(how).toContainText('cannot tell a light voice from a breathy one');
   await expect(how).toContainText('never compared with other voices');
-  await expect(how).toContainText('about 10.9 dB');
-  await expect(how).toContainText('The sizes are provisional.');
+  await expect(how).toContainText('about 5.0 dB for weight and 2.6');
+  await expect(how).not.toContainText('provisional');
   // no gender or health claim in the card
   await expect(card).not.toContainText(/female|male|gender|health claim/i);
 });
@@ -184,8 +184,8 @@ test('session card, not enough recordings: the plain value and its limit, how ma
   await expect(row(page, 'weight')).toContainText('6.2 dB');
   // the limit is the shaded band on the bar (its numbers are in the bar's label), not a "±" line beside the value
   await expect(page.getByTestId('vq-weight-limit')).toHaveAttribute('aria-label', /±5\.0 dB error/);
-  await expect(page.getByTestId('vq-weight-limit')).toHaveAttribute('aria-label', /±10\.9 dB by chance/);
-  await expect(page.getByTestId('vq-breath-limit')).toHaveAttribute('aria-label', /±2\.7 dB by chance/);
+  await expect(page.getByTestId('vq-weight-limit')).toHaveAttribute('aria-label', /±5\.0 dB by chance/);
+  await expect(page.getByTestId('vq-breath-limit')).toHaveAttribute('aria-label', /±2\.6 dB by chance/);
   await expect(page.getByTestId('vq-card')).not.toContainText('±');
   await expect(row(page, 'weight')).toContainText('No baseline 2/3');
   await expect(page.getByTestId('vq-weight-verdict')).toHaveCount(0);
