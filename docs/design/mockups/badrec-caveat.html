@@ -13,10 +13,16 @@
 .rng .b{position:absolute;top:0;bottom:0;border-radius:var(--r-full);border:1.5px dashed var(--border-strong);background:none}
 .rng .d{position:absolute;top:-3px;width:16px;height:16px;border-radius:50%;background:var(--surface);transform:translateX(-50%);border:2px solid var(--text-muted)}
 .cav{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--text-muted);font-size:var(--fs-sm)}
-.cav b{color:var(--text)} .cav .wi{display:inline-grid;color:var(--warn)}
+.cav b{color:var(--text)} .cav .wi{display:inline-grid;color:var(--text-muted)} /* neutral, like the shipped 'Not compared · Different mic': the amber chip already carries the warning, so the limit is flagged once */
 .chip.warnchip{border-color:var(--warn)} .chip.warnchip .wi{display:inline-grid;color:var(--warn)}
+.trend{width:100%;height:auto;display:block}
+.trend .ax{stroke:var(--border-strong);stroke-width:1}
+.trend .ln{fill:none;stroke:var(--accent-data);stroke-width:2.5}
+.trend .pt{fill:var(--accent-data)} .trend .hol{fill:var(--surface);stroke:var(--text-muted);stroke-width:2.5}
+.trend text{fill:var(--text-muted);font-size:12px}
 </style></head>
-<body data-page="home"><div class="app"><main class="main"><div class="wrap">
+<body data-page="home">
+<!-- ?s=progress: the Progress trend with the caveat take (the 21 Dec point) hollow and left out of the line. --><div class="app"><main class="main"><div class="wrap">
 <div class="pagehead"><div class="col" style="gap:var(--sp-2)"><span class="sub">Mon 21 Dec · 09:12</span><h1>Your result</h1>
  <div class="heads"><span class="ptag" id="pt"></span><span class="badge" data-i="mic" data-s="12">MacBook mic</span><span class="badge ok" data-i="check" data-s="12">Saved</span>
   <button class="chip warnchip" aria-expanded="false"><span class="wi" data-i="triangle-alert" data-s="16"></span>7 of 8 fine<span data-i="chevron-down" data-s="16" class="muted"></span></button></div></div></div>
@@ -33,7 +39,20 @@
   <div class="rng" aria-hidden="true"><span class="b" style="left:40%;width:20%"></span><span class="d" style="left:50%"></span></div></section>
 </div>
 </div></main></div>
-<script>shell();
-document.getElementById('pt').innerHTML=pmark('rainbow',24)+'Rainbow';
-document.getElementById('wi').innerHTML=icon('triangle-alert',16);
+<script>
+if(new URLSearchParams(location.search).get('s')==='progress'){
+ document.body.dataset.page='progress';
+ const P=[[40,110],[110,96],[180,100],[250,84],[320,88]], H={x:390,y:62}; // solid points (the line) and the caveat take
+ const d='M'+P.map(p=>p.join(',')).join(' L');
+ document.querySelector('.wrap').innerHTML=`<div class="pagehead"><div class="col"><h1>Progress</h1></div></div>
+ <section class="card" aria-labelledby="pr"><div class="card-head"><span class="ico" data-i="waves" data-s="16"></span><h2 id="pr">Resonance</h2></div>
+ <svg class="trend" viewBox="0 0 440 150" role="img" aria-label="Resonance over 5 sessions, rising. The latest session, 21 Dec, is not in the trend: too loud."><line class="ax" x1="20" y1="130" x2="430" y2="130"/>
+ <path class="ln" d="${d}"/>${P.map(p=>`<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="6"/>`).join('')}
+ <circle class="hol" cx="${H.x}" cy="${H.y}" r="6"/><text x="${H.x}" y="${H.y-14}" text-anchor="middle">Too loud</text>
+ <text x="40" y="146" text-anchor="middle">10 Dec</text><text x="390" y="146" text-anchor="middle">21 Dec</text></svg></section>`;
+
+}
+shell();
+const pt=document.getElementById('pt');if(pt)pt.innerHTML=pmark('rainbow',24)+'Rainbow';
+const wi=document.getElementById('wi');if(wi)wi.innerHTML=icon('volume-2',16);
 </script></body></html>

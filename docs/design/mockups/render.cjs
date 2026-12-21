@@ -150,6 +150,9 @@ variants.push(
   ['badrec', 's=short', 'badrec-short', [1440, 390], , ['light', 'dark']],
   ['badrec', 's=quiet', 'badrec-quiet', [1440, 390], , ['light', 'dark']],
   ['badrec', 's=noise', 'badrec-noise', [1440, 390], , ['light', 'dark']],
+  ['badrec', 's=isolation', 'badrec-isolation', [1440, 390], , ['light', 'dark']],
+  ['badrec', 's=speech', 'badrec-speech', [1440, 390], , ['light', 'dark']],
+  ['badrec-caveat', 's=progress', 'badrec-progress', [1440, 390], , ['light', 'dark']],
   ['badrec-caveat', '', 'badrec-caveat', [1440, 390], , ['light', 'dark']],
 );
 const onlyAt = process.argv.indexOf('--only'); // --only first-use,result-save : render just those output names (prefix match)
