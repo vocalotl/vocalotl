@@ -1,0 +1,43 @@
+# Held /IY/ research (docs/research/prereg-held-iy.md): read the listed healthy speakers of the Saarbruecken Voice Database in place
+# (bench/held/fetch.py), make the WORLD copies, and run the reference and the live held-vowel candidate (vocalotl-held).
+# One JSONL of readings per shard; no audio is uploaded.
+name: held-iy
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        default: "[0,1,2,3]"
+      nshards:
+        default: "4"
+jobs:
+  held:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy soundfile pyworld "setuptools<81"
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/pipeline && cargo build --release --bin vocalotl-held
+      - name: fetch
+        run: python3 bench/held/fetch.py bench/held/speakers.json work ${{ matrix.shard }}/${{ inputs.nshards }}
+      - name: held
+        run: crates/pipeline/target/release/vocalotl-held --manifest work/manifest.tsv --out held.jsonl --threads 4
+      - run: gzip -k held.jsonl && ls -la held.jsonl.gz && sha256sum held.jsonl.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: held-iy-${{ matrix.shard }}
+          path: held.jsonl.gz
+          retention-days: 30
+          compression-level: 0
