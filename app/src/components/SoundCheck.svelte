@@ -19,7 +19,7 @@
   import Findings from './Findings.svelte';
   import { media } from '../lib/media.svelte';
   import type { CheckReport } from '../lib/dsp';
-  import type { Flag } from '../lib/quality';
+  import { shownStatus, type Flag } from '../lib/quality';
   import {
     CHECK_S,
     ZONE_LABEL,
@@ -71,8 +71,8 @@
   }
   function verdict(ids: string[]): Verdict {
     const fs = (report?.findings ?? []).filter((f) => ids.includes(f.id));
-    if (fs.some((f) => f.status === 'suspect')) return 'bad';
-    if (fs.length && fs.every((f) => f.status === 'inconclusive'))
+    if (fs.some((f) => shownStatus(f) === 'suspect')) return 'bad';
+    if (fs.length && fs.every((f) => shownStatus(f) === 'inconclusive'))
       return 'skipped';
     return fs.length ? 'ok' : 'skipped';
   }

@@ -1,6 +1,6 @@
 # Results: the band-limit check on 16 kHz recordings (2026-12-21)
 
-Pre-registration: `docs/research/prereg-band-limit.md` (commit e563063, before any registered take was built and before the change). Change: commit 9e54a99 (`crates/dsp/src/checks.rs` `band_findings`: a band limit must also cut the speech spectrum by 20 dB). Run **50864276983** (workflow `band-limit`, commit 35bedeb, input `before` = e563063; all 16 jobs succeeded), scored once by `bench/bandlimit/score.py`. Outputs (artifact `bandlimit-score`): `bandlimit.md` sha256 `45b3879521e0d281a6c1430552970224409a959db9a116e0171484d2359f3e3b`, `bandlimit.json` sha256 `1fa1f17e03649fd2efcbfafba866433fee877803de7d7b329b557d0018578f71`. Common Voice per-version lines are in the private release `cv-bandlimit` only; everything below is pooled. An earlier dispatch (run 50864165171) had a mistyped `before` commit and was cancelled within seconds, before any job started a step; nothing was measured in it.
+Pre-registration: `docs/research/prereg-band-limit.md` (commit e563063, before any registered take was built and before the change). Change: commit 9e54a99 (`crates/dsp/src/checks.rs` `band_findings`: a band limit must also cut the speech spectrum by 20 dB). Run **50864276983** (workflow `band-limit`, commit 35bedeb, input `before` = e563063; all 16 jobs succeeded), scored once by `bench/bandlimit/score.py`. Outputs (artifact `bandlimit-score`): `bandlimit.md` sha256 `45b3879521e0d281a6c1430552970224409a959db9a116e0171484d2359f3e3b`, `bandlimit.json` sha256 `1fa1f17e03649fd2efcbfafba866433fee877803de7d7b329b557d0018578f71`. Common Voice per-version lines are in the private release `cv-bandlimit` only; everything below is pooled. An earlier dispatch (run 50864165171) had a mistyped `before` commit and was cancelled: checkout had begun in two jobs (vctk1, vctk2), every job ended within about 15 s, and the run has 0 artifacts. Nothing was measured in it.
 
 **Data.** The rejection-rate takes, rebuilt: VCTK mic1 56 and mic2 55 (fetched at 48 kHz this time), LibriSpeech dev-clean 52 and dev-other 232, Common Voice 516 dev speakers (the same counts as the rejection study), each in seven versions. Errors: none.
 
@@ -51,7 +51,7 @@ Registered criteria: 22 of 23 hold; the failing one is "7 kHz low-pass, own rate
 
 ## Readings
 - **The cause is confirmed.** On clean 16 kHz takes the old pause-only rule flagged 52-75%, nearly all under 5 kHz; the speech condition clears them (0-0.9% left) without losing a single telephone-band, 8 kHz-link or 5 kHz version. At the 48 kHz rate the same VCTK audio was flagged on 0-1.8% before: the 6.9 dB allowance at 16 kHz, not the audio, made the difference.
-- **The failure is the pause condition, which the change kept.** On Common Voice (MP3) the 7 kHz versions that get no note are mostly not flagged at all (8.2% of them after, 5.8% before): their pause noise is already emptied by the codec below 7 kHz, so the pause spectrum shows no 16.4 dB fall at 7 kHz. Before the change part of these were flagged at a lower, pause-only edge (an exclusion, 6.7%); after it they are not (0.7%). The note rate rose from 87.6% to 91.1% but stayed under 95%.
+- **The failure is the pause condition, which the change kept.** On Common Voice (MP3) the 7 kHz versions that get no note (8.9% of the versions after) are mostly not flagged at all (8.2% of all versions after, 92% of the no-note ones; 5.8% of all versions before): their pause noise is already emptied by the codec below 7 kHz, so the pause spectrum shows no 16.4 dB fall at 7 kHz. Before the change part of these were flagged at a lower, pause-only edge (an exclusion, 6.7%); after it they are not (0.7%). The note rate rose from 87.6% to 91.1% but stayed under 95%.
 - **Common Voice at its own rate is flagged often (60.8% after, 72.3% before), mostly at an edge of 8 kHz or more** (53.0% after): MP3 encoders cut the top of the band. That edge cannot reach the 16 kHz analysis and gives no note or exclusion. Exclusions fell from 5.8% to 0.7%, notes from 9.1% to 7.1%.
 - The 16 kHz link (mSBC-like) at the own rate is flagged at its edge of about 8 kHz; the note (edges under 8 kHz) fires less after the change (VCTK 0-1.8%, Common Voice 30.2%), as the design intends for an edge at 8 kHz.
 - The check ran on 79-100% of the versions (it needs a 0.6 s pause; digital-silence pauses make it inconclusive).
@@ -60,10 +60,10 @@ Registered criteria: 22 of 23 hold; the failing one is "7 kHz low-pass, own rate
 | Prediction | Outcome |
 |---|---|
 | Before, clean16 flagged: VCTK 45-85%, LibriSpeech 50-80%, Common Voice 20-60% | 65.5/58.0%, 74.5/71.5%, 52.3% (hit) |
-| Before, almost all edges at 3-3.5 kHz | not recorded at that resolution; 89-97% of the flags were under 5 kHz |
+| Before, almost all edges at 3-3.5 kHz | 135 of the 238 flagged clean16 versions (57%) were at 3-3.5 kHz (77 at 3 kHz, 58 at 3.5 kHz; 45 at 4, 38 at 4.5, 20 at 5 kHz), from the public `bands-*` artifacts of this run, four corpora pooled (missed: not almost all); 89-97% of the flags were under 5 kHz |
 | After, clean16 flagged 0-3% in every class | 0-0.9% (hit) |
-| tel16 and lp4_16 excluded 98-100%; lp5_16 flagged 97-100%, about half as notes | 100%; 100%, notes 31-60% (hit) |
-| lp7_48 note 97-100% | VCTK mic1 100% (hit), mic2 96.0%, Common Voice 91.1% (missed) |
+| tel16 and lp4_16 excluded 98-100%; lp5_16 flagged 97-100%, about half as notes, before and after | 100%; 100%; notes after 31-60% (hit), before 0-1.3% (missed): partly missed |
+| lp7_48 note 97-100% | VCTK mic1 100% (hit), mic2 96.0% (missed, under 97%), Common Voice 91.1% (missed) |
 | clean48 flagged before: VCTK 0-5%, Common Voice 3-10%; after 0-3% | VCTK 1.8/0% → 0% (hit); Common Voice 72.3% → 60.8% (missed: MP3 edges at 8 kHz or more) |
 | The check runs on 70-100% of the versions | 79.3-100% (hit) |
 | Overall pass (75%) | fail |
@@ -74,3 +74,4 @@ Registered criteria: 22 of 23 hold; the failing one is "7 kHz low-pass, own rate
 
 ## Limits
 As registered: degradations are simulated; corpora, not the live browser path; Common Voice takes are joined MP3 clips. VCTK was fetched at 48 kHz and resampled to 16 kHz here (the rejection study resampled the FLAC directly to 16 kHz). The 20 dB speech threshold was chosen on a LibriSpeech train-clean-100 diagnosis set, not on these takes. No locked set was read.
+The spectra use evenly spread 20 ms frames: `band_spectrum` takes every `max(len / max, 1)`-th frame, so up to 2 x max - 1 spectra, not at most max (119 for the pause and 239 for the speech, not 60 and 120). The behaviour is unchanged; only the wording in the pre-registration and the code comments was imprecise (erratum in the pre-registration).

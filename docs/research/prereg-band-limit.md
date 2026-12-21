@@ -62,3 +62,6 @@ Reported without a criterion: clean48 (flagged before and after; the change can 
 - Degradations are simulated, not recorded on real phones or Bluetooth headsets; real links add codec noise and gain processing. A real band limit whose noise is added after the filter (an analog stage behind the band limit) keeps the pause condition from holding, before and after alike.
 - The speech spectrum mixes vowels and fricatives; a reader with very weak fricatives and a dull microphone could look band-limited; a strongly hissing room could hide a band limit. Neither is measured here.
 - Takes are the rejection study's corpus takes (no live browser path; Common Voice joined clips, MP3).
+
+## Erratum (2026-12-21, after scoring; the text above is unchanged)
+"From up to 120 frames evenly spread" (and "up to 60" for the pause spectrum in the code comment) is imprecise. `band_spectrum` takes every `max(len / max, 1)`-th frame (integer division), so it can take up to 2 x max - 1 spectra: 119 for the pause and 239 for the speech. The behaviour is as registered and scored; only the description was wrong.

@@ -3,6 +3,7 @@ import type { AnalysisResult } from './analysis';
 import type { Bands } from './bands';
 import { reliableChange, SDC_F0_REL, SDC_SCALE_REL, setupOf, type Change } from './change';
 import { semitones } from './progress';
+import { shownStatus } from './quality';
 import type { Session } from './storage';
 
 /** A real minus sign, so negative numbers read as numbers. */
@@ -27,7 +28,10 @@ export interface Tile {
 export function checkTiles(r: AnalysisResult, noiseChecked = true): Tile[] {
   const c = r.checks;
   const fs = c?.findings ?? [];
-  const st = (id: string) => fs.find((f) => f.id === id)?.status;
+  const st = (id: string) => {
+    const f = fs.find((g) => g.id === id);
+    return f && shownStatus(f);
+  };
   const tile = (
     id: string,
     label: string,

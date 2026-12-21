@@ -158,7 +158,7 @@ test('microphone flow: sound check, reading, results (fake device plays the fixt
   await expect(
     page.getByTestId('check-result'),
   ).toBeVisible({ timeout: 30_000 });
-  // The fixture is 16 kHz: above 8 kHz the capture is empty, which the band-limit check must report, and nothing else.
+  // The fixture is 16 kHz: above 8 kHz the capture is empty. The check reports its edge at 7.5 kHz (probed at 44.1 kHz capture, after the band-limit fix 9e54a99): under 8 kHz, so still reported, and nothing else.
   await expect(page.getByTestId('problems').locator('li')).toHaveCount(1);
   await expect(page.getByTestId('problems')).toContainText(
     'does not pick up high sounds',

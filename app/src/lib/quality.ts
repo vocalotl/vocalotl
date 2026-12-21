@@ -114,6 +114,18 @@ export const INCONCLUSIVE_COPY: Record<string, string> = {
   bandlimit: 'The check for missing high sounds could not run.',
 };
 
+/// Band edge (Hz) from which a band-limit finding is not a problem: the analysis runs at 16 kHz (an 8 kHz band), so an edge
+/// at or above this (Chrome's 12 kHz default) cannot touch it (docs/design/bad-recordings.md, "Band limit" row).
+export const BAND_PASS_HZ = 8000;
+
+/// The status the app shows for a finding. One place, so the sound check, the session tiles and the flags (and so the Home
+/// count) agree: a `suspect` band-limit finding with its edge at or above `BAND_PASS_HZ` is treated as passing.
+export function shownStatus(f: Finding): Finding['status'] {
+  return f.id === 'bandlimit' && f.status === 'suspect' && f.value !== null && Number.isFinite(f.value) && f.value >= BAND_PASS_HZ
+    ? 'pass'
+    : f.status;
+}
+
 export function findingsToFlags(
   findings: Finding[],
   extra: Flag[] = [],
@@ -121,9 +133,10 @@ export function findingsToFlags(
   const flags: Flag[] = [...extra];
   for (const f of findings) {
     const c = CHECK_COPY[f.id];
-    if (f.status === 'suspect' && c)
+    const status = shownStatus(f);
+    if (status === 'suspect' && c)
       flags.push({ id: f.id, level: 'problem', ...c });
-    else if (f.status === 'inconclusive' && INCONCLUSIVE_COPY[f.id]) {
+    else if (status === 'inconclusive' && INCONCLUSIVE_COPY[f.id]) {
       flags.push({
         id: `${f.id}-skipped`,
         level: 'note',
@@ -281,7 +294,7 @@ export const RECORDING_RULE = {
   quietDbfs: -60,
   /** Band edge (Hz) below which resonance and weight are not compared; below `bandNoteHz` it is a note. */
   bandMeasureHz: 5000,
-  bandNoteHz: 8000,
+  bandNoteHz: BAND_PASS_HZ,
   /** Meter scales of the "Not saved" screen: where the take landed against what is needed. */
   meter: { loudnessFloorDbfs: -90, loudnessSpanDb: 60, snrSpanDb: 30 },
 } as const;

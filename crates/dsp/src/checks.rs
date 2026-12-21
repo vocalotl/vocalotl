@@ -129,7 +129,9 @@ fn mean(a: &[f64]) -> f64 {
 pub const SPEECH_DROP_DB: f64 = 20.0;
 
 /// Mean power spectrum (dB, 500 Hz bands up to Nyquist) of 2048-point Hann frames starting at the given 20 ms frames
-/// (frame length `fl` samples), at most `max` of them, evenly spread. Returns the bands and the number of spectra.
+/// (frame length `fl` samples), evenly spread: every `step = max(len / max, 1)`-th frame, so up to `2 * max - 1` spectra (the
+/// integer division rounds the step down; 119 frames with `max` 60 give step 1 and 119 spectra). Frames whose window runs
+/// past the end are skipped. Returns the bands and the number of spectra.
 fn band_spectrum(x: &[f32], sr: u32, fl: usize, frames: &[usize], max: usize) -> (Vec<f64>, usize) {
     const N: usize = 2048;
     let nbands = (sr as usize / 2) / 500;
@@ -478,8 +480,9 @@ pub fn check_audio(x: &[f32], sr: u32) -> Report {
             );
         }
     }
-    // Band limits from the pause spectrum and the speech spectrum (2048-point Hann frames, 500 Hz bands; up to 60 pause
-    // frames, up to 120 speech frames: the frames at or above the pause threshold).
+    // Band limits from the pause spectrum and the speech spectrum (2048-point Hann frames, 500 Hz bands; evenly spread
+    // frames, at most 2*60 - 1 = 119 for the pause and 2*120 - 1 = 239 for the speech, see `band_spectrum`; the speech
+    // frames are those at or above the pause threshold).
     let frames: Vec<usize> = runs.iter().flat_map(|&(a, b)| a..b).collect();
     let (band_db, nspec) = band_spectrum(x, sr, fl, &frames, 60);
     r.band_db = band_db;
@@ -772,6 +775,63 @@ mod tests {
         let r = check_audio(&x, sr);
         assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{:?}", r.findings);
         assert!((5000.0..8000.0).contains(&edge(&r)), "{:?}", r.findings);
+    }
+
+    /// 2.2 s of noise, then `speech_s` seconds of voice at the very end. The spectrum windows (2048 samples) of the last
+    /// frames run past the end of the recording and are skipped, so a voice this short gives fewer than 3 speech spectra.
+    fn short_speech_session(sr: u32, nz: f64, speech_s: f64) -> Vec<f32> {
+        let mut g = Lcg(11);
+        let n = |s: f64| (s * sr as f64) as usize;
+        let (a, b) = (n(2.2), n(2.2 + speech_s));
+        (0..b)
+            .map(|i| {
+                let noise = nz * 1.7 * g.next();
+                if i < a || i >= b {
+                    return noise as f32;
+                }
+                let t = i as f64 / sr as f64;
+                let v: f64 = (1..=50)
+                    .filter(|k| 150.0 * (*k as f64) < sr as f64 * 0.47)
+                    .map(|k| (2.0 * std::f64::consts::PI * 150.0 * k as f64 * t).sin() / k as f64)
+                    .sum();
+                (0.1 * v + 0.017 * g.next() + noise) as f32
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_clean_44_1_khz_take_passes() {
+        let r = check_audio(&speech_session(44100, 0.001), 44100);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Pass), "{:?}", r.findings);
+    }
+
+    #[test]
+    fn a_44_1_khz_take_cut_at_3_8_khz_is_a_band_limit() {
+        let sr = 44100;
+        let x = lowpass(&speech_session(sr, 0.001), 3800.0, sr, 703);
+        let r = check_audio(&x, sr);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{:?}", r.findings);
+        assert!(edge(&r) < 5000.0, "{:?}", r.findings);
+    }
+
+    #[test]
+    fn an_8_khz_recording_is_inconclusive() {
+        // Nothing above 4 kHz can be seen (fewer than 15 bands): neither a pass nor a band limit.
+        let r = check_audio(&speech_session(8000, 0.001), 8000);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Inconclusive), "{:?}", r.findings);
+        assert_eq!(edge(&r), 4000.0);
+    }
+
+    #[test]
+    fn with_fewer_than_3_speech_spectra_the_pause_rule_decides() {
+        // 0.14 s of voice at the end: under 3 speech spectra, so the speech rule cannot run and the pause rule alone decides.
+        let sr = 16000;
+        let x = lowpass(&short_speech_session(sr, 0.001, 0.14), 3500.0, sr, 255);
+        let r = check_audio(&x, sr);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{:?}", r.findings);
+        assert!(edge(&r) < 5000.0, "{:?}", r.findings);
+        let detail = &r.findings.iter().find(|f| f.id == "bandlimit").unwrap().detail;
+        assert!(!detail.contains("speech at least"), "the speech rule was applied: {detail}");
     }
 
     #[test]
