@@ -5,7 +5,7 @@
   // page with the result header). Header, compare panel, player, pitch and resonance, map preview, nearest voices and the
   // recording checks; docs/design/mockups/session.html and result.html.
   import { DropdownMenu } from 'bits-ui';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { Reference } from '../lib/reference';
   import { groupBands } from '../lib/bands';
   import { describePitch, describeScale, noteName } from '../lib/describe';
@@ -239,14 +239,11 @@
   // Recording checks disclosure, opened by its summary or by the chip in the header.
   let checksOpen = $state(false);
   let checksEl: HTMLElement | undefined = $state();
-  function toggleChecks() {
+  async function toggleChecks() {
     checksOpen = !checksOpen;
-    if (checksOpen)
-      setTimeout(
-        () =>
-          checksEl?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }),
-        0,
-      );
+    if (!checksOpen) return;
+    await tick();
+    checksEl?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   }
   const TILE_ICON = {
     level: Volume2,

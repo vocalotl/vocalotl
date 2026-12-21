@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { untilFixtureEnds } from './support/fixture';
 
-// The sound check starts at once, takes about 5 s and can be skipped (owner, 2026-12-18). The fake microphone plays the
+// The sound check starts at once, takes about 5 s and can be skipped. The fake microphone plays the
 // fixture file.
 
 async function axe(page: Page, where: string) {
@@ -35,7 +35,7 @@ test('check, then the passage: no intro, about 5 s, the result is a short state'
   await expect(page.getByTestId('check-result')).toBeVisible({ timeout: 15_000 });
   const took = (Date.now() - t0) / 1000;
   expect(took).toBeGreaterThan(4.5);
-  expect(took).toBeLessThan(9); // it was 9 s plus the intro
+  expect(took).toBeLessThan(9);
   const words = (await page.getByTestId('check-result').innerText()).trim().split(/\s+/);
   expect(words.length).toBeLessThanOrEqual(3);
   await page.getByTestId('continue').click();
@@ -91,7 +91,7 @@ test('a microphone checked earlier in this visit goes straight to the passage', 
   await expect(page.getByTestId('phase')).toBeVisible();
 });
 
-// "Save this session" lives on the passage screen, so every path reaches it (owner, 2026-12-18).
+// "Save this session" lives on the passage screen, so every path reaches it.
 const count = (page: Page, store: 'sessions' | 'audio') =>
   page.evaluate(
     (name) =>

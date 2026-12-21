@@ -57,8 +57,13 @@ describe('SessionPage, from memory (a session the browser would not store)', () 
     );
     const chip = screen.getByTestId('checks-chip');
     expect(chip).toHaveAttribute('aria-expanded', 'false');
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
     await fireEvent.click(chip);
     expect(chip).toHaveAttribute('aria-expanded', 'true');
+    await vi.waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+    expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('checks'));
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     expect(
       screen.getByText(/Use the built-in microphone or a wired one/),
     ).toBeInTheDocument();

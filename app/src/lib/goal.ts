@@ -1,6 +1,6 @@
 // Goals (M4b). A goal is a list of parts (pitch, upper pitch, pitch movement, resonance); each part has one objective:
 // ignore, keep, raise, lower or a target range. Raise, Lower and Keep are measured from a start session and have no end
-// point (owner, 2026-12-15). New measures (perceived gender after M3, weight) become new parts, not a new layout.
+// point. New measures (perceived gender after M3, weight) become new parts, not a new layout.
 // The goal never uses the perception estimate. Verdicts come from `change.ts`; nothing here sets a threshold.
 // Stored on this device, exported with the sessions, and synced through the Drive destination (lib/drive/goalsync.ts).
 import { semitones } from './units';
@@ -75,7 +75,6 @@ export interface StartInfo {
   name: string;
   /** One short line. */
   line: string;
-  /** Optional hint (owner, 2026-12-15: kept). */
   hint?: string;
 }
 export const STARTS: StartInfo[] = [

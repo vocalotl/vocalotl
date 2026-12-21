@@ -1,4 +1,4 @@
-// A band-limit finding is a problem only below 5 kHz (owner, 2026-12-21); 5 kHz and above shows nothing
+// A band-limit finding is a problem only below 5 kHz; 5 kHz and above shows nothing
 // (docs/design/bad-recordings.md, "Band limit"). Flags, tiles and the sound check share `shownStatus`.
 import { describe, expect, it } from 'vitest';
 import type { Finding } from './dsp';

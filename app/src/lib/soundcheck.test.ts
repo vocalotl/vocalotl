@@ -118,7 +118,7 @@ describe('voice in the "aaah" window', () => {
     const r = withHeldVoice(dsp.check(x, sr), dsp.f0Track(x, sr));
     return r.findings.find((f) => f.id === 'voice-held')!;
   };
-  /// Loud steady noise for the whole take, no speech (the B7 case: it used to read "All good").
+  /// Loud steady noise for the whole take, no speech.
   const noiseOnly = (sr: number, amp: number) => {
     const g = new Rng(7);
     const x = new Float32Array(Math.round(CHECK_S * sr));
