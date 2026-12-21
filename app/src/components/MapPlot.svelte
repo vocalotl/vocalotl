@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sessionDay } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   // The pitch x resonance plot: zoom and pan (d3-zoom), density regions at low zoom and dots above 2x, Delaunay picking with
   // an overlap chooser, you (diamond plus 95% region), your past sessions as a faded trail, keyboard and zoom controls.
@@ -579,17 +580,7 @@
   });
   /** The trail point under the pointer or focus (its card shows). */
   let hoverPast = $state<number | null>(null);
-  const dayOf = (iso?: string) =>
-    iso
-      ? new Date(iso).toLocaleDateString(undefined, {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-          ...(new Date(iso).getFullYear() !== new Date().getFullYear()
-            ? { year: 'numeric' }
-            : {}),
-        })
-      : 'an earlier day';
+  const dayOf = (iso?: string) => (iso ? sessionDay(iso) : 'an earlier day');
 
   onMount(() => {
     const t = (e: PointerEvent) =>

@@ -16,7 +16,7 @@ import {
 } from './perception';
 import { SDC_F0_REL, SDC_SCALE_REL } from './change';
 import { parsePerception } from './perceptionSetting';
-import { fmtRes, resPct } from './resonance';
+import { fmtRes, fmtResRange, resPct } from './resonance';
 import {
   BAND_RANGE,
   EARS_BANDS,
@@ -193,6 +193,7 @@ describe('resonance as a percentage', () => {
     expect(resPct(0.99)).toBe(99);
     expect(fmtRes(0.994)).toBe('99 %');
     expect(fmtRes(1.276)).toBe('128 %');
+    expect(fmtResRange(0.954, 1.276)).toBe('95–128 %');
   });
 });
 

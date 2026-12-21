@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from '../lib/dates';
   import { resPct } from '../lib/resonance';
   // Step 2 of setting a goal, and the editor of an existing one: what each part should do, the goal on the map, the start
   // session, favourite voices. Mockup: docs/design/mockups/goal-edit.html (owner-approved 2026-12-18, fewer words).
@@ -70,7 +71,7 @@ goalDraft.back = false;
     const v = partValue(s.result.cues, p);
     return Number.isFinite(v) && v > 0 ? v : null;
   };
-  const day = (t: string) => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = (t: string) => dateText(t, { weekday: true });
 
   function aim(p: PartId, a: AimId) {
     g = setAim(g, p, a, val(sl.base, p) ?? undefined);

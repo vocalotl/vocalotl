@@ -7,7 +7,7 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import Equal from '@lucide/svelte/icons/equal';
   import Compass from '@lucide/svelte/icons/compass';
-  import { AIM_LABEL, noteOf, PITCH_MAX, PITCH_MIN, type Aim, type Range } from '../lib/practice';
+  import { AIM_LABEL, keepRange, noteOf, PITCH_MAX, PITCH_MIN, type Aim, type Range } from '../lib/practice';
   let {
     range = $bindable(),
     seed = null,
@@ -45,8 +45,7 @@
     if (a === 'raise') range = { aim: a, lo: range.lo ?? s, hi: null };
     else if (a === 'lower') range = { aim: a, lo: null, hi: range.hi ?? s };
     else if (a === 'keep') {
-      const lo = range.lo ?? (s ? Math.round(s * 0.97) : null);
-      const hi = range.hi ?? (s ? Math.round(s * 1.03) : null);
+      const [lo, hi] = keepRange(range.lo && range.hi ? (range.lo + range.hi) / 2 : s);
       range = { aim: a, lo, hi };
     } else range = { aim: a, lo: null, hi: null };
   }
@@ -148,15 +147,16 @@
 <style>
   .aimrow {
     display: grid;
-    grid-template-columns: 140px minmax(0, 1fr);
+    grid-template-columns: 9rem minmax(0, 1fr);
     gap: var(--sp-3) var(--sp-5);
-    align-items: center;
+    align-items: start;
     padding: var(--sp-3) 0;
   }
   .nm {
     display: flex;
     gap: var(--sp-3);
     align-items: center;
+    min-height: 46px; /* the height of the first control row, so the label lines up with it */
     font-weight: var(--fw-semibold);
   }
   .ic {
@@ -220,7 +220,7 @@
   }
   .numin {
     display: inline-flex;
-    align-items: baseline;
+    align-items: center;
     gap: 4px;
     min-height: 44px;
     padding: 0 var(--sp-3);
@@ -241,6 +241,7 @@
     font-variant-numeric: tabular-nums;
     color: var(--text);
     text-align: right;
+    line-height: 1.2;
     padding: 0;
     outline: none;
     -moz-appearance: textfield;

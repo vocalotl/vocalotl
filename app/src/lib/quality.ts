@@ -33,6 +33,25 @@ export const PASSAGE_LIMITS = {
   provisional: true,
 } as const;
 
+/// Band edge (Hz) from which a band-limit finding is not a problem and nothing is shown: an edge at or above this (Chrome's
+/// 12 kHz default, a 5-8 kHz recording) is the same as no limit (docs/design/bad-recordings.md, "Band limit").
+export const BAND_PASS_HZ = 5000;
+
+export const RECORDING_RULE = {
+  /** Voice over noise (aligner silence, `passage.snrDb`) below this: not saved. 11 dB is the registered limit: the largest whole dB at which at most 2%
+   *  of honest readings overall and 5% per device class are turned away (1.3%, largest 4.1%; docs/research/rejection-rate-results.md). Pitch and
+   *  weight hold in the 10-15 dB bin (docs/research/recording-problems-results.md). */
+  fatalSnrDb: 11,
+  /** Below this (and from `fatalSnrDb` up): breathiness and resonance are not compared. */
+  measureSnrDb: 20,
+  /** Loud frames below this (dBFS, p95 of 20 ms RMS; the `level` check, crates/dsp/src/checks.rs QUIET_DBFS): not saved. */
+  quietDbfs: -60,
+  /** Band edge (Hz) below which resonance and weight are not compared; from it up nothing is shown. */
+  bandMeasureHz: BAND_PASS_HZ,
+  /** Meter scales of the "Not saved" screen: where the take landed against what is needed. */
+  meter: { loudnessFloorDbfs: -90, loudnessSpanDb: 60, snrSpanDb: 30 },
+} as const;
+
 interface Copy {
   title: string;
   fix: string;
@@ -60,7 +79,7 @@ export const CHECK_COPY: Record<string, Copy> = {
   noise: {
     title: 'There is too much background noise.',
     fix: 'Find a quieter room and hold the microphone closer.',
-    effect: 'Below 20 dB, breathiness and resonance are not compared. Below 11 dB the take is not saved. Pitch still counts.',
+    effect: `Below ${RECORDING_RULE.measureSnrDb} dB, breathiness and resonance are not compared. Below ${RECORDING_RULE.fatalSnrDb} dB the take is not saved. Pitch still counts.`,
   },
   gate: {
     title:
@@ -90,7 +109,7 @@ export const CHECK_COPY: Record<string, Copy> = {
     title: 'This microphone does not pick up high sounds.',
     fix: 'Use the built-in microphone or a wired one. Do not use a Bluetooth headset.',
     effect:
-      'Below 5 kHz, resonance and weight are not compared. Pitch still counts.',
+      `Below ${RECORDING_RULE.bandMeasureHz / 1000} kHz, resonance and weight are not compared. Pitch still counts.`,
   },
   'voice-isolation': {
     title: 'Voice Isolation is on. It changes your voice.',
@@ -113,10 +132,6 @@ export const INCONCLUSIVE_COPY: Record<string, string> = {
     'There was no pause after you spoke, so the volume check was skipped.',
   bandlimit: 'The check for missing high sounds could not run.',
 };
-
-/// Band edge (Hz) from which a band-limit finding is not a problem and nothing is shown (owner, 2026-12-21): an edge at or
-/// above this (Chrome's 12 kHz default, a 5-8 kHz recording) is the same as no limit (docs/design/bad-recordings.md, "Band limit").
-export const BAND_PASS_HZ = 5000;
 
 /// The status the app shows for a finding. One place, so the sound check, the session tiles and the flags (and so the Home
 /// count) agree: a `suspect` band-limit finding with its edge at or above `BAND_PASS_HZ` is treated as passing.
@@ -282,21 +297,6 @@ export const FATAL_ORDER: FatalReason[] = ['quiet', 'noise', 'text', 'short', 's
 /** The errors the alignment pipeline throws (analysis.ts). */
 export type PipelineError = 'too-short' | 'no-alignment' | 'no-vowels';
 
-export const RECORDING_RULE = {
-  /** Voice over noise (aligner silence, `passage.snrDb`) below this: not saved. It was 15 dB; that turned away 6.0% of honest
-   *  readings (Common Voice 9.1%, VCTK mic2 10.9%). 11 dB is the registered change: the largest whole dB at which at most 2%
-   *  overall and 5% per device class are turned away (1.3%, largest 4.1%; docs/research/rejection-rate-results.md). Pitch and
-   *  weight hold in the 10-15 dB bin (docs/research/recording-problems-results.md). */
-  fatalSnrDb: 11,
-  /** Below this (and from `fatalSnrDb` up): breathiness and resonance are not compared. */
-  measureSnrDb: 20,
-  /** Loud frames below this (dBFS, p95 of 20 ms RMS; the `level` check): not saved. */
-  quietDbfs: -60,
-  /** Band edge (Hz) below which resonance and weight are not compared; from it up nothing is shown (owner, 2026-12-21). */
-  bandMeasureHz: BAND_PASS_HZ,
-  /** Meter scales of the "Not saved" screen: where the take landed against what is needed. */
-  meter: { loudnessFloorDbfs: -90, loudnessSpanDb: 60, snrSpanDb: 30 },
-} as const;
 
 /** The reason of a per-measure exclusion, in 1-3 words (the second half of "Not compared · reason"). */
 export const REASON_TEXT: Record<Reason, string> = {
@@ -354,7 +354,6 @@ export function assessRecording(i: RecordingInput): {
   const p = i.passage;
   const snr = p && p.snrDb !== null && Number.isFinite(p.snrDb) ? p.snrDb : null;
 
-  // fatal
   const level = find('level');
   const quiet = level?.status === 'suspect';
   const noisy = snr !== null && snr < R.fatalSnrDb;
@@ -405,7 +404,6 @@ export function assessRecording(i: RecordingInput): {
   const first = fatals[0];
   const fatal: Fatal | null = first ? { reason: first, meter: meterOf[first]() } : null;
 
-  // per measure
   const excluded: Quality['excluded'] = {};
   const bf = find('bandlimit');
   const edge =
@@ -425,7 +423,6 @@ export function assessRecording(i: RecordingInput): {
   if (lowBand) excluded.weight = 'band';
   else if (i.browserProcessing) excluded.weight = 'processing';
 
-  // notes: information only
   const notes: string[] = [];
   for (const id of ['clipping', 'gate', 'nr-hangover', 'agc-release', 'hum'])
     if (suspect(id)) notes.push(id);

@@ -34,6 +34,9 @@ pub struct Config {
     /// Put the per-frame gated F0 track in the `dsp` block (`f0.track`, `--f0-track`), for the app's median-F0 interval
     /// (`app/src/lib/bootstrap.ts`); off by default.
     pub f0_track: bool,
+    /// Put every weight frame (F0, H1-H2, H2-H4 and their corrected forms, H1*-A3*) in the `dsp.weight` block (`frames`,
+    /// `--weight-frames`), for research on the weight estimator; off by default.
+    pub weight_frames: bool,
 }
 
 /// A recording made from a trimmed corpus utterance for the F0-gating experiment (docs/research/f0-gating-hum.md): `pad_s` of room
@@ -359,6 +362,7 @@ fn measure(
         hum: Some(hum.clone()),
         scale_method: cfg.scale_method,
         f0_track: cfg.f0_track,
+        weight_frames: cfg.weight_frames,
         ..Request::default()
     };
     req.norms = vocalotl_dsp::norms::arpa_norms();

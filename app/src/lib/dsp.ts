@@ -128,6 +128,7 @@ interface Exports {
     len: number,
   ): number;
   vl_f0_track(pcm: number, n: number, rate: number): number;
+  vl_f0_track_vp(pcm: number, n: number, rate: number): number;
   vl_resample(pcm: number, n: number, from: number, to: number): number;
 }
 
@@ -138,6 +139,8 @@ export interface Dsp {
   resample(pcm: Float32Array, from: number, to: number): Float32Array;
   /** F0 in Hz per 10 ms frame, 0 = unvoiced. */
   f0Track(pcm: Float32Array, rate: number): Float32Array;
+  /** F0 (Hz, 0 = unvoiced) and pYIN's voicing probability per 10 ms frame. */
+  f0TrackVp(pcm: Float32Array, rate: number): { f0: Float32Array; vp: Float32Array };
 }
 
 export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
@@ -207,6 +210,12 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
         bytes.byteOffset,
         bytes.byteLength / 4,
       );
+    },
+    f0TrackVp: (pcm, rate) => {
+      const bytes = withPcm(pcm, (p) => readResult(w.vl_f0_track_vp(p, pcm.length, rate)));
+      const all = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+      const n = all.length / 2;
+      return { f0: all.subarray(0, n), vp: all.subarray(n) };
     },
     resample: (pcm, from, to) => {
       const bytes = withPcm(pcm, (p) =>

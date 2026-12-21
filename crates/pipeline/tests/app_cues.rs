@@ -38,6 +38,35 @@ fn num(v: Option<&Value>) -> Option<f64> {
     v.and_then(Value::as_f64)
 }
 
+fn passage_line(weight_frames: bool) -> String {
+    let model = Model::load(MODEL).unwrap();
+    let dict = text::load_cmudict(&std::fs::read(format!("{ROOT}/crates/pipeline/tests/fixtures/rainbow.dict")).unwrap());
+    let path = std::env::temp_dir().join(format!("vocalotl-app-cues-frames-{}-{weight_frames}.wav", std::process::id()));
+    std::fs::write(&path, wav::write16(&passage_audio(false), 16000)).unwrap();
+    let u = UttIn {
+        corpus: "test".into(),
+        speaker: "s".into(),
+        utt: "u".into(),
+        wav: path,
+        text: std::fs::read_to_string(format!("{ROOT}/crates/align/data/rainbow.txt")).unwrap(),
+        meta: vec![],
+    };
+    let cfg = Config { n_boot: 100, seed: 1, synth: None, scale_method: 2, f0_track: false, weight_frames };
+    process_utt(&model, &dict, &u, &cfg).line
+}
+
+#[test]
+fn weight_frames_are_listed_only_on_request() {
+    let off = parse(&passage_line(false)).unwrap();
+    assert!(off.get("dsp").unwrap().get("weight").unwrap().get("frames").is_none());
+    let on = parse(&passage_line(true)).unwrap();
+    let w = on.get("dsp").unwrap().get("weight").unwrap();
+    let frames = w.get("frames").and_then(Value::as_arr).unwrap();
+    assert_eq!(frames.len() as f64, num(w.get("n_frames")).unwrap());
+    let mut h: Vec<f64> = frames.iter().filter_map(|f| num(f.get("h1h2_star"))).collect();
+    assert!((vocalotl_dsp::scale::median(&mut h) - num(w.get("h1h2_star_db")).unwrap()).abs() < 1e-6);
+}
+
 fn cues_of(hum: bool) -> Vec<(&'static str, Option<f64>)> {
     let model = Model::load(MODEL).unwrap();
     let dict = text::load_cmudict(&std::fs::read(format!("{ROOT}/crates/pipeline/tests/fixtures/rainbow.dict")).unwrap());
@@ -51,7 +80,7 @@ fn cues_of(hum: bool) -> Vec<(&'static str, Option<f64>)> {
         text: std::fs::read_to_string(format!("{ROOT}/crates/align/data/rainbow.txt")).unwrap(),
         meta: vec![],
     };
-    let cfg = Config { n_boot: 100, seed: 1, synth: None, scale_method: 2, f0_track: false };
+    let cfg = Config { n_boot: 100, seed: 1, synth: None, scale_method: 2, f0_track: false, weight_frames: false };
     let line = process_utt(&model, &dict, &u, &cfg).line;
     let v = parse(&line).unwrap();
     assert_eq!(v.get("status").and_then(Value::as_str), Some("ok"), "{line}");
