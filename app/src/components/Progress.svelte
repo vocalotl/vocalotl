@@ -454,9 +454,10 @@
   /* The text control: a segmented control of the texts you have sessions with (mark, name, count). */
   .pfilter {
     display: inline-flex;
+    flex-wrap: wrap; /* four texts do not fit one row at 390 px: they wrap instead of running off the screen */
     gap: 2px;
     padding: 3px;
-    border-radius: var(--r-full);
+    border-radius: var(--r-lg);
     background: var(--surface-2);
     max-width: 100%;
   }
@@ -465,6 +466,7 @@
     align-items: center;
     gap: 6px;
     min-height: 34px;
+    white-space: nowrap;
     padding: 0 var(--sp-3) 0 6px;
     border: 0;
     border-radius: var(--r-full);

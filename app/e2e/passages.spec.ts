@@ -124,9 +124,9 @@ test.describe('the picker on the Read step', () => {
     await toRead(page);
     // the usual text is the one of the last session: North Wind
     await expect(tile(page, 'wind')).toHaveAttribute('aria-checked', 'true');
-    await expect(tile(page, 'rainbow')).toHaveAccessibleName('Rainbow, 7 of your sessions');
-    await expect(tile(page, 'wind')).toHaveAccessibleName('North Wind, 2 of your sessions');
-    await expect(tile(page, 'bakery')).toHaveAccessibleName('Bakery, 0 of your sessions');
+    await expect(tile(page, 'rainbow')).toHaveAccessibleName('Rainbow, 7 sessions');
+    await expect(tile(page, 'wind')).toHaveAccessibleName('North Wind, 2 sessions');
+    await expect(tile(page, 'bakery')).toHaveAccessibleName('Bakery, 0 sessions');
     await expect(page.getByTestId('compared-only')).toHaveCount(0);
     await tile(page, 'bakery').click();
     await expect(page.getByTestId('compared-only')).toHaveText(/Compared only with Bakery/);

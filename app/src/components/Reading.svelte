@@ -97,7 +97,7 @@
           class="ptile"
           role="radio"
           aria-checked={on}
-          aria-label="{p.name}, {n} of your {n === 1 ? 'session' : 'sessions'}"
+          aria-label="{p.name}, {n} {n === 1 ? 'session' : 'sessions'}"
           tabindex={on ? 0 : -1}
           data-testid="pick-{p.id}"
           onclick={() => (passage = p.id)}
