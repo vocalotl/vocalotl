@@ -59,7 +59,7 @@ def main():
     want = set(lst[sel]) if sel in ("explore", "confirm") else set(sel.split(","))
     work = sys.argv[3]
     os.makedirs(f"{work}/wav", exist_ok=True)
-    files = json.loads(get(f"https://huggingface.co/api/datasets/sanchit-gandhi/vctk/tree/main/data"))
+    files = json.loads(get("https://huggingface.co/api/datasets/sanchit-gandhi/vctk/tree/main/data"))
     texts = {}
     need = {(s, n) for s in want for n in UTTS}
     for fi in sorted(files, key=lambda x: x["path"]):

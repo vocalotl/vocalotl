@@ -47,7 +47,6 @@
 </script>
 
 <GoalShell steps={['Starting point', 'Details']} current={0} onclose={leave}>
-  {#snippet children()}
     <div class="col">
       <h1 id="gs-h" data-testid="goal-start">What do you want to work on?</h1>
       <p class="muted lead">Goals are about sound, not identity.</p>
@@ -95,7 +94,6 @@
         </button>
       {/each}
     </div>
-  {/snippet}
   {#snippet dock()}
     <Button variant="primary" size="lg" onclick={next} data-testid="goal-continue" data-autofocus
       >{sel === 'explore' ? 'Done' : 'Continue'}</Button
