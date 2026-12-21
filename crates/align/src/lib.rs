@@ -9,6 +9,7 @@ pub mod decode;
 pub mod features;
 pub mod ffi;
 pub mod live;
+pub mod livevowel;
 
 /// Parse a graph text: words separated by ';', variants by '|', phone class ids by ','.
 pub fn parse_graph(s: &str) -> Result<decode::Words, String> {
