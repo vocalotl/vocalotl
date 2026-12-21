@@ -1,0 +1,92 @@
+# Multi-day noise bands for weight and breathiness (docs/research/prereg-vq-multiday.md): one take per chapter of the listed fresh
+# LibriSpeech speakers (bench/vq_multiday/speakers.json; public, CC BY 4.0), measured with the app's pipeline, then scored once by
+# bench/vq_multiday/bands.py. Outputs: cue lines per shard and the aggregate tables. No audio leaves the runners; no locked set is read.
+name: vq-multiday
+on:
+  workflow_dispatch: {}
+jobs:
+  cues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {subset: train-clean-360, shard: 0, shards: 6}
+          - {subset: train-clean-360, shard: 1, shards: 6}
+          - {subset: train-clean-360, shard: 2, shards: 6}
+          - {subset: train-clean-360, shard: 3, shards: 6}
+          - {subset: train-clean-360, shard: 4, shards: 6}
+          - {subset: train-clean-360, shard: 5, shards: 6}
+          - {subset: train-other-500, shard: 0, shards: 8}
+          - {subset: train-other-500, shard: 1, shards: 8}
+          - {subset: train-other-500, shard: 2, shards: 8}
+          - {subset: train-other-500, shard: 3, shards: 8}
+          - {subset: train-other-500, shard: 4, shards: 8}
+          - {subset: train-other-500, shard: 5, shards: 8}
+          - {subset: train-other-500, shard: 6, shards: 8}
+          - {subset: train-other-500, shard: 7, shards: 8}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyarrow
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build vocalotl-cues
+        working-directory: crates/pipeline
+        env:
+          VOCALOTL_GIT_SHA: ${{ github.sha }}
+        run: |
+          if grep -qw avx2 /proc/cpuinfo && grep -qw fma /proc/cpuinfo && grep -qw bmi2 /proc/cpuinfo; then
+            export RUSTFLAGS="-C target-cpu=x86-64-v3"
+          fi
+          cargo build --release
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Manifest (one take per chapter)
+        run: |
+          mkdir -p out
+          python3 -I bench/vq_multiday/libri_days.py bench/vq_multiday/speakers.json --subset ${{ matrix.subset }} \
+            --shard ${{ matrix.shard }} --shards ${{ matrix.shards }} --work work | tail -1 | tee out/counts.json
+      - name: Extract cues
+        run: |
+          crates/pipeline/target/release/vocalotl-cues --manifest work/manifest.tsv --cmudict cmudict.dict \
+            --scale-method 2 --out out/cues.jsonl 2>&1 | tail -5 | tee out/summary.txt
+          sha256sum out/cues.jsonl | tee -a out/summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vq-multiday-${{ matrix.subset }}-${{ matrix.shard }}
+          path: out/
+  bands:
+    needs: cues
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vq-multiday-*
+          path: shards
+      - name: Score once
+        run: |
+          cat shards/*/counts.json
+          sha256sum shards/*/cues.jsonl
+          python3 -I bench/vq_multiday/bands.py bench/vq_multiday/speakers.json shards/*/cues.jsonl --json bands.json | tee bands.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vq-multiday-bands
+          path: |
+            bands.md
+            bands.json
