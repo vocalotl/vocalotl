@@ -9,6 +9,8 @@ export interface Seed {
   daysAgo: number;
   f0: number;
   scale: number;
+  /** Breathiness (CPPS, dB) the session stored; none = stored without voice measures. */
+  breath?: number;
 }
 export const session = (s: Seed) => ({
   id: s.id,
@@ -22,8 +24,23 @@ export const session = (s: Seed) => ({
     passage: { durationS: 60, wordsInScript: 100, wordsFound: 100, garbageFrac: 0, creakFrac: 0, vowelConfMean: 0.9, vowelIntervals: 60, vowelTokens: 50, snrDb: 30, clipFrac: 0 },
     checks: { findings: [] },
     flags: [],
+    ...(s.breath === undefined
+      ? {}
+      : {
+          voice: {
+            weight: {},
+            cpps: { vowels: { value: s.breath, unit: 'dB', usable: 3000, tier: 'measured', suppressed: null }, method: 'praat-6.4-compatible', fit: 'robust' },
+            conditions: { f0MedianHz: s.f0, problemFlags: [] },
+          },
+        }),
   },
 });
+/** Three recordings with a breathiness reading: the baseline of the Live breathiness row. */
+export const BREATHY: Seed[] = [
+  { id: 'b1', daysAgo: 6, f0: 190, scale: 1, breath: 14 },
+  { id: 'b2', daysAgo: 5, f0: 192, scale: 1, breath: 14.4 },
+  { id: 'b3', daysAgo: 4, f0: 188, scale: 1, breath: 13.6 },
+];
 export const SIX: Seed[] = [
   { id: 'a', daysAgo: 42, f0: 190, scale: 0.96 },
   { id: 'b', daysAgo: 35, f0: 195, scale: 0.99 },

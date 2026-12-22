@@ -140,6 +140,48 @@ pub unsafe extern "C" fn vl_f0_track_vp(pcm: *const f32, n: usize, sample_rate: 
     Box::into_raw(buf.into_boxed_slice()) as *mut u8
 }
 
+thread_local! {
+    static BREATH: std::cell::RefCell<Option<crate::livebreath::LiveBreath>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Start (or restart) the live breathiness of one microphone stream at `sample_rate`.
+#[no_mangle]
+pub extern "C" fn vl_breath_open(sample_rate: u32) {
+    BREATH.with(|b| *b.borrow_mut() = Some(crate::livebreath::LiveBreath::new(sample_rate)));
+}
+
+/// Stop it and free its memory.
+#[no_mangle]
+pub extern "C" fn vl_breath_close() {
+    BREATH.with(|b| *b.borrow_mut() = None);
+}
+
+/// Feed `n` microphone samples and `nf` finished pitch frames (F0 and voicing probability, 10 ms), then read: the result is the JSON
+/// `{"value":dB|null,"noise":dB|null,"speech_s":s}` as `vl_analyze` (free with `vl_free_result`); `null` before `vl_breath_open`.
+///
+/// # Safety
+/// `pcm` points to `n` f32 values, `f0` and `vp` to `nf` f32 values each (all 4-byte aligned, as returned by `vl_alloc`).
+#[no_mangle]
+pub unsafe extern "C" fn vl_breath_push(pcm: *const f32, n: usize, f0: *const f32, vp: *const f32, nf: usize) -> *mut u8 {
+    let out = BREATH.with(|b| {
+        let mut b = b.borrow_mut();
+        let Some(live) = b.as_mut() else {
+            return "null".to_string();
+        };
+        live.push_audio(std::slice::from_raw_parts(pcm, n));
+        live.push_frames(std::slice::from_raw_parts(f0, nf), std::slice::from_raw_parts(vp, nf));
+        let r = live.update();
+        let num = |v: Option<f64>| v.map_or("null".to_string(), |x| format!("{x}"));
+        format!(
+            "{{\"value\":{},\"noise\":{},\"speech_s\":{}}}",
+            num(r.value),
+            num(r.voice_over_noise_db),
+            r.speech_s
+        )
+    });
+    pack(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

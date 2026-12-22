@@ -1,0 +1,35 @@
+tracked 1714.wav
+tracked 1760.wav
+tracked 2096.wav
+tracked 2284.wav
+tracked 2491.wav
+tracked 3400.wav
+tracked 3852.wav
+tracked 3911.wav
+tracked 4428.wav
+tracked 4433.wav
+tracked 4741.wav
+tracked 4836.wav
+tracked 5412.wav
+tracked 5735.wav
+tracked 5886.wav
+tracked 6221.wav
+tracked 6533.wav
+tracked 6849.wav
+tracked 6913.wav
+tracked 7480.wav
+tracked 7644.wav
+tracked 7762.wav
+tracked 7795.wav
+tracked 8573.wav
+SHIPPED (no gate, no smoother) | jitter 4.7 c (ref 4.7, on screen 4.2) | lag 10/-2 ms, leap 60 | added 0 | false voiced 14.4 % (steady 15.8, onset 13.0) | missed 5.7/9.3/12.3/20.8 % | on-screen glitch 13.66/22.72 /min | offref 0.3 | rms 48 c | flagged 183.8/min | redraws 0.0/min
+CURRENT (earlier classifier; report only) | jitter 4.7 c (ref 4.7, on screen 4.2) | lag 10/-2 ms, leap 30 | added 0 | false voiced 13.5 % (steady 14.8, onset 12.1) | missed 7.1/10.4/13.4/22.1 % | on-screen glitch 190.22/208.80 /min | offref 0.3 | rms 46 c | flagged 257.6/min | redraws 184.8/min
+app default = shipped: true
+
+confirm: the frozen candidate, then the round-1 reference (report only)
+SHIPPED (no gate, no smoother); octave reference kept across gaps up to 400 ms, 8 frames make a leap | jitter 4.7 c (ref 4.7, on screen 4.2) | lag 10/-3 ms, leap 110 | added 0 | false voiced 13.9 % (steady 15.4, onset 12.5) | missed 6.6/10.3/13.3/21.9 % | on-screen glitch 11.17/19.48 /min | offref 0.3 | rms 47 c | flagged 221.3/min | redraws 0.0/min
+   fails: none
+10 dB/80 ms, floor 3 s, plain | jitter 3.3 c (ref 4.7, on screen 3.4) | lag 45/20 ms, leap 60 | added 30 | false voiced 4.7 % (steady 2.8, onset 6.5) | missed 9.6/13.3/19.5/36.8 % | on-screen glitch 2.53/2.82 /min | offref 0.6 | rms 110 c | flagged 48.9/min | redraws 0.0/min
+   fails: missed voiced at 20 dB <= shipped + 5 points
+
+decision: ship: SHIPPED (no gate, no smoother); octave reference kept across gaps up to 400 ms, 8 frames make a leap

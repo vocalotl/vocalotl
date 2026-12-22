@@ -63,20 +63,29 @@ describe('Classifier', () => {
   });
   // Review of round 1: the octave reference went with the smoother after a 50 ms gap, so an octave error on the first frame of a
   // phrase was drawn as counted and the true voice after it flagged as the octave error.
-  it('with octRefS: an octave error at the start of a phrase after a short pause is flagged, and the true voice is counted', () => {
+  // Review of round 1: the octave reference went with the smoother after a 50 ms gap, so an octave error on the first frame of a
+  // phrase was drawn as counted and the true voice after it flagged as the octave error. Shipped in round 2: OCT_REF_S.
+  it('an octave error at the start of a phrase after a short pause is flagged, and the true voice is counted', () => {
     const fs = [...steady(190, 5), ...steady(0, 6), 380, ...steady(190, 6)];
-    const before = run(fs).states.slice(11);
-    expect(before.slice(0, 4)).toEqual(['ok', 'oct', 'oct', 'oct']); // the shipped default (documents the weakness)
-    const after = run(fs, { octRefS: 0.4 }).states.slice(11);
-    expect(after).toEqual(['oct', ...Array(6).fill('ok')]);
-    // after a long pause (over 400 ms) the reference is gone: a new phrase an octave away is counted at once
-    expect(run([...steady(190, 5), ...steady(0, 50), ...steady(380, 5)], { octRefS: 0.4 }).states.slice(55)).toEqual(Array(5).fill('ok'));
+    expect(run(fs).states.slice(11)).toEqual(['oct', ...Array(6).fill('ok')]);
+    // the setting before round 2 (documents what it fixed)
+    expect(run(fs, { octRefS: undefined, holdOct: 3 }).states.slice(11, 15)).toEqual(['ok', 'oct', 'oct', 'oct']);
+    // after a pause longer than OCT_REF_S the reference is gone: a new phrase an octave away is counted at once
+    expect(run([...steady(190, 5), ...steady(0, 50), ...steady(380, 5)]).states.slice(55)).toEqual(Array(5).fill('ok'));
+  });
+  // Review of round 1: with 3 frames making a leap, a pYIN octave error of 40 ms or more was drawn as a real reading.
+  it('a 70 ms octave error inside a steady voice is flagged throughout and never counted', () => {
+    const r = run([...steady(190, 30), ...steady(95, 7), ...steady(190, 20)]);
+    expect(r.states.slice(30, 37)).toEqual(Array(7).fill('oct'));
+    expect(r.states.slice(37)).toEqual(Array(20).fill('ok'));
+    expect(r.c.frames.filter((f) => f.st === 'ok').every((f) => f.f > 180)).toBe(true);
   });
   it('holdOct sets how many octave-like frames in a row make a real leap', () => {
     const fs = [...steady(150, 20), ...steady(300, 12)];
     const k = (h?: number) => run(fs, h === undefined ? {} : { holdOct: h }).states.slice(20).indexOf('ok');
     expect(k()).toBe(HOLD_OCT);
-    expect(k(8)).toBe(8);
+    expect(HOLD_OCT).toBe(8);
+    expect(k(3)).toBe(3);
   });
   it('flags creak and the tracker floor', () => {
     const { states } = run([...steady(190, 10), FLOOR_HZ - 1, 190]);

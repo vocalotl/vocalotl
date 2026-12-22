@@ -1,4 +1,5 @@
-//! Live weight and breathiness candidates (research, `docs/research/prereg-live-vq.md`). Not used by the app or the pipeline.
+//! Live weight and breathiness candidates (research, `docs/research/prereg-live-vq.md`). The app runs the breathiness one (B1h, 6 s, gate
+//! G15) through `livebreath`.
 //!
 //! The saved take measures weight as the median over the frames of the aligned vowel tokens of H1*-H2* (`weight::token_weight`,
 //! formants at the ceiling the scale estimate chose) and breathiness as the mean Praat CPPS (`cpps::cpps_within`, robust trend fit)
@@ -96,10 +97,17 @@ fn silent_frames(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<bool> {
 
 /// Which frames of the F0 track pass the speech gate `g` (causal; the frame level as `live::frame_levels`).
 pub fn speech_frames(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> Vec<bool> {
+    speech_frames_floor(x, fs, f0, g).0
+}
+
+/// [`speech_frames`] and, per frame, the noise floor (dB) the gate held at that frame: the quietest unvoiced frame of the last
+/// `FLOOR_FRAMES`, None while there is none.
+pub fn speech_frames_floor(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> (Vec<bool>, Vec<Option<f64>>) {
     let n = f0.f0.len();
     let lv = frame_levels(x, fs, f0.hop, n);
     let silent = silent_frames(x, fs, f0.hop, n);
     let mut shown = vec![false; n];
+    let mut floors = vec![None; n];
     let mut dq: std::collections::VecDeque<(usize, f64)> = Default::default(); // unvoiced levels, increasing: the head is the floor
     let mut pending: Vec<usize> = vec![];
     let mut last: Option<usize> = None;
@@ -114,6 +122,7 @@ pub fn speech_frames(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> Vec<bo
         while dq.len() > 1 && dq.front().is_some_and(|&(j, _)| j + FLOOR_FRAMES <= i) {
             dq.pop_front();
         }
+        floors[i] = dq.front().map(|&(_, fl)| fl);
         let vp = f0.voiced_prob.get(i).copied().unwrap_or(1.0);
         let pass = f > 0.0 && vp >= g.theta && dq.front().is_none_or(|&(_, fl)| db - fl >= g.margin_db);
         if !pass {
@@ -134,7 +143,7 @@ pub fn speech_frames(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> Vec<bo
             pending.clear();
         }
     }
-    shown
+    (shown, floors)
 }
 
 /// The gates of the gate study (`docs/research/prereg-live-vq-gate.md`): name, margin over the noise floor (dB), shortest run (frames).
@@ -472,13 +481,13 @@ pub fn run_stream(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::f0::track_f0;
 
     /// Pulse train through two resonances, with `h1_db` extra gain on the first harmonic (a one-pole-ish low shelf done in the
     /// source: a sinusoid at F0 added to the pulses) and white noise at `noise` relative amplitude; vowels change every 0.25 s.
-    fn talker(f0c: f64, h1_gain: f64, noise: f64, fs: u32, secs: f64) -> Vec<f32> {
+    pub(crate) fn talker(f0c: f64, h1_gain: f64, noise: f64, fs: u32, secs: f64) -> Vec<f32> {
         let vowels = [(700.0, 1200.0), (300.0, 2300.0), (450.0, 1900.0), (600.0, 1000.0)];
         let n = (secs * fs as f64) as usize;
         let mut y = vec![0f32; n];

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Live (design: docs/design/mockups/live.html, live-target.html; docs/design/live.md). The microphone is read as it comes:
   // nothing is recorded or saved, the page makes no request, and the last 60 s of audio stay in memory for the replay
-  // until the screen is left. Pitch is the only measure on now; the others sit behind flags (lib/livemeasures.ts).
+  // until the screen is left. Pitch and breathiness are on; the others sit behind flags (lib/livemeasures.ts).
   import { onDestroy, onMount, untrack } from 'svelte';
   import Mic from '@lucide/svelte/icons/mic';
   import Square from '@lucide/svelte/icons/square';
@@ -39,6 +39,8 @@
   import { gapOf, GAP_TEXT, type LiveReading } from '../lib/livestate';
   import { availableMeasures, type MeasureId } from '../lib/livemeasures';
   import { ReplayBuffer } from '../lib/livereplay';
+  import { breathState, lanePos, usualBreath, verdict, type OwnState } from '../lib/liveown';
+  import type { BreathReading } from '../lib/dsp';
   import { liveTarget } from '../lib/livetargetStore.svelte';
   import {
     choiceName,
@@ -70,6 +72,9 @@
   let held = $state.raw<Frame[]>([]);
   let startHz = $state<number | null>(null);
   let own = $state<[number, number] | null>(null);
+  let usual = $state<number | null>(null);
+  let heldBreath = $state<BreathReading | null>(null);
+  let breathShown = $state<OwnState>('none');
   let sessionsLoaded = $state(false);
   let axisHeld = $state<[number, number] | null>(null);
   let sheet = $state(false);
@@ -97,6 +102,7 @@
           if (f && Number.isFinite(f)) startHz = f;
           const medians = all.map((a) => a.result?.cues.f0MedianHz).filter((v): v is number => !!v && Number.isFinite(v));
           if (medians.length) own = [Math.min(...medians), Math.max(...medians)];
+          usual = usualBreath(all);
         },
         () => {},
       )
@@ -154,6 +160,8 @@
     announcer.reset();
     settle.reset(null);
     shown = null;
+    breathSettle.reset('none');
+    breathShown = 'none';
     listening = true;
     done = false;
     starting = false;
@@ -166,6 +174,7 @@
     clearInterval(timer);
     if (session) {
       held = session.frames.slice();
+      heldBreath = session.breath;
       session.stop();
       const pcm = buffer?.take() ?? new Int16Array(0);
       if (pcm.length) {
@@ -190,6 +199,7 @@
     takePeaks = [];
     lastHz = null;
     held = [];
+    heldBreath = null;
     done = false;
   }
   function again() {
@@ -226,6 +236,18 @@
   });
   const settle = new Settle<PitchStatus | null>(null);
   const announcer = new Announcer();
+  const breathSettle = new Settle<OwnState>('none', 1000);
+  const breath = $derived.by(() => {
+    void tick;
+    return session ? session.breath : heldBreath;
+  });
+  const breathRaw = $derived(breathState(breath, usual));
+  $effect(() => {
+    void tick;
+    if (listening) breathShown = breathSettle.update(untrack(() => breathRaw), performance.now());
+  });
+  const breathNow = $derived(listening ? breathShown : breathRaw);
+  const breathValue = $derived(breath?.value ?? null);
   $effect(() => {
     void tick;
     if (!listening) return;
@@ -339,7 +361,13 @@
           </div>
           <div class="num1"><span class="big" class:dim={hzNow === null} data-testid="pitch-hz">{hzNow === null ? '—' : Math.round(hzNow)}</span><span class="unit">Hz</span></div>
           <LiveTrace {frames} {from} {target} {axis} {guide} {gap} current={listening} {label} />
-          {#each measures as m (m)}<LiveLane id={m} />{/each}
+          {#each measures as m (m)}
+            {#if m === 'breathiness'}
+              <LiveLane id={m} state={breathNow} pos={breathValue !== null && usual !== null ? lanePos(breathValue, usual) : null} verdict={breathValue !== null && usual !== null ? verdict(breathValue, usual) : null} />
+            {:else}
+              <LiveLane id={m} />
+            {/if}
+          {/each}
         </section>
         {#if done}
           <section class="card rep" aria-labelledby="rp" data-testid="replay">

@@ -103,3 +103,7 @@ Superseded mockups: `practice`, `practice-live`, `drill`. Left in place for hist
 - The window is anchored at the newest reading, so the dot is at "now" from the first second.
 - The microphone is closed when Live is left (also while it is still opening), when the page is hidden (listening resumes only on a tap) and when the input goes away (a message says so).
 - The replay is resampled once, with a low-pass, from the microphone's rate to 16 kHz.
+
+## Breathiness is on (2026-12-22)
+
+The breathiness row under pitch is live: B1h, 6 s window, speech gate G15 (`docs/research/live-vq-gate-results.md`), run by `crates/dsp/src/livebreath.rs` in the live worker on the pitch tracker's frames, so the tested gate (noise floor, run length, digital silence) is the one in the app. Calibration +1.36 dB. The row is read against your usual (the baseline of your first 3 recordings, band 2.6 dB): Lower / Usual / Higher, a neutral pill. States: reading; "Too noisy" below 28 dB voice over noise (the cautious threshold; the registered 24 dB sat on a margin of 2.5903 of 2.6); no speech (no pill, no marker); "Needs 3 recordings" without a baseline. Weight stays off (it fails agreement on fresh speakers, gated or not).

@@ -54,9 +54,24 @@ describe('trace', () => {
 
 describe('lanes for further measures', () => {
   it('weight and breathiness are read against your usual, with a neutral pill', () => {
-    render(LiveLane, { id: 'weight', value: 0.8 });
+    render(LiveLane, { id: 'breathiness', state: 'reading', pos: 0.8, verdict: 'higher' });
     expect(screen.getByText('vs you')).toBeInTheDocument();
     expect(screen.getByText('Higher')).toBeInTheDocument();
+  });
+  it('a noisy room says so and draws no marker', () => {
+    const { container } = render(LiveLane, { props: { id: 'breathiness', state: 'noisy', pos: 0.5, verdict: 'usual' } });
+    expect(screen.getByText('Too noisy')).toBeInTheDocument();
+    expect(container.querySelector('svg[role=img] path')).toBeNull();
+    expect(container.querySelector('[data-state=noisy]')).not.toBeNull();
+  });
+  it('with no speech there is no pill and no marker', () => {
+    const { container } = render(LiveLane, { props: { id: 'breathiness', state: 'none' } });
+    expect(screen.queryByTestId('lane-pill-breathiness')).toBeNull();
+    expect(container.querySelector('svg[role=img] path')).toBeNull();
+  });
+  it('before there is a baseline it asks for recordings instead of reading', () => {
+    render(LiveLane, { props: { id: 'breathiness', state: 'needbase' } });
+    expect(screen.getByText('Needs 3 recordings')).toBeInTheDocument();
   });
   it('resonance has no status pill', () => {
     render(LiveLane, { id: 'resonance', value: 100 });
