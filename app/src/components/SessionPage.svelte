@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { dateText, timeOfDay } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   // The details page of one saved session (`#/session/<id>`), and the result screen right after a recording (the same
   // page with the result header). Header, compare panel, player, pitch and resonance, map preview, nearest voices and the
   // recording checks; docs/design/mockups/session.html and result.html.
   import { DropdownMenu } from 'bits-ui';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { Reference } from '../lib/reference';
   import { groupBands } from '../lib/bands';
   import { describePitch, describeScale, noteName } from '../lib/describe';
@@ -150,24 +151,8 @@
     corpus: [],
   };
   const dayOf = (iso: string, year = false) =>
-    new Date(iso).toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      ...(year || new Date(iso).getFullYear() !== new Date().getFullYear()
-        ? { year: 'numeric' }
-        : {}),
-    });
-  const shortDay = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-    });
-  const timeOf = (iso: string) =>
-    new Date(iso).toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    dateText(iso, { weekday: true, year: year ? 'always' : 'if-not-this-year' });
+  const shortDay = (iso: string) => dateText(iso);
 
   const cues = $derived(session?.result.cues);
   const tiles = $derived(
@@ -254,14 +239,11 @@
   // Recording checks disclosure, opened by its summary or by the chip in the header.
   let checksOpen = $state(false);
   let checksEl: HTMLElement | undefined = $state();
-  function toggleChecks() {
+  async function toggleChecks() {
     checksOpen = !checksOpen;
-    if (checksOpen)
-      setTimeout(
-        () =>
-          checksEl?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }),
-        0,
-      );
+    if (!checksOpen) return;
+    await tick();
+    checksEl?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   }
   const TILE_ICON = {
     level: Volume2,
@@ -440,7 +422,7 @@
           {#if fresh}
             <div class="sub row">
               <span
-                >{dayOf(session.createdAt)} · {timeOf(session.createdAt)} ·
+                >{dayOf(session.createdAt)} · {timeOfDay(session.createdAt)} ·
                 {source}</span
               >
             </div>
@@ -448,9 +430,9 @@
           {:else}
             <div class="sub">
               {#if transient}
-                {timeOf(session.createdAt)} · {source}
+                {timeOfDay(session.createdAt)} · {source}
               {:else}
-                Session {ordinal} of {total} · {timeOf(session.createdAt)} ·
+                Session {ordinal} of {total} · {timeOfDay(session.createdAt)} ·
                 {source}
               {/if}
             </div>
@@ -493,14 +475,17 @@
             >
           {/if}
         {:else if !media.compact && !transient}
-          <Button
-            variant="secondary"
-            icon={ArrowLeft}
-            href="#/progress"
-            data-testid="back-progress"
-            >Back to Progress</Button
-          >
-          {@render more()}
+          <!-- Back and the menu wrap together: the menu never sits alone on a line (768 px). -->
+          <div class="endacts">
+            <Button
+              variant="secondary"
+              icon={ArrowLeft}
+              href="#/progress"
+              data-testid="back-progress"
+              >Back to Progress</Button
+            >
+            {@render more()}
+          </div>
         {/if}
       </div>
     </div>
@@ -953,6 +938,11 @@
     gap: var(--sp-2);
     flex-wrap: wrap;
   }
+  .endacts {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+  }
   .toprow {
     display: flex;
     align-items: center;
@@ -1059,6 +1049,10 @@
     align-items: baseline;
     gap: var(--sp-2);
     flex-wrap: wrap;
+  }
+  /* "Not compared · reason" is one line on wider screens (session-claim-nocomp-1440): it takes both value columns. */
+  .cmp .m.nc {
+    grid-column: span 2;
   }
   .cmp .m :global(.ic) {
     color: var(--text-muted);
@@ -1413,7 +1407,11 @@
     }
     .cmp .m .muted {
       flex-basis: 100%;
-      padding-left: 24px;
+      /* under the words, past the 28 px mark and its gap (session-claim-nocomp-390) */
+      padding-left: calc(28px + var(--sp-2));
+    }
+    .cmp .m.nc {
+      grid-column: auto;
     }
     .wide-only {
       display: none;

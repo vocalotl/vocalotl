@@ -4,7 +4,7 @@
   import { DropdownMenu } from 'bits-ui';
   import Mic from '@lucide/svelte/icons/mic';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import type { MicInfo } from '../lib/micpref';
+  import { shortMicLabel, type MicInfo } from '../lib/micpref';
   let {
     label,
     mics,
@@ -31,7 +31,7 @@
   >
     <Mic size={14} aria-hidden="true" />
     <span class="name"
-      ><span class="sr-only">Microphone: </span>{label || 'Microphone'}</span
+      ><span class="sr-only">Microphone: </span>{label ? shortMicLabel(label) : 'Microphone'}</span
     >
     <ChevronDown size={12} aria-hidden="true" />
   </DropdownMenu.Trigger>
@@ -47,8 +47,9 @@
               value={m.id}
               class="menu-item"
               data-testid="mic-option"
+              title={m.label}
             >
-              {m.label}
+              {shortMicLabel(m.label, 40)}
             </DropdownMenu.RadioItem>
           {/each}
         </DropdownMenu.RadioGroup>
@@ -63,8 +64,8 @@
     align-items: center;
     gap: 6px;
     max-width: 100%;
-    height: 28px;
-    padding: 0 var(--sp-3);
+    height: var(--touch);
+    padding: 0 var(--sp-4);
     border: 0;
     border-radius: var(--r-full);
     background: var(--surface-2);

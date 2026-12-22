@@ -3,12 +3,14 @@
 Usage: fetch_base.py --subset dev-clean --per-sex 3 --utts 10 --work DIR
 Writes DIR/manifest.tsv (vocalotl-cues manifest; meta sex=F|M, the dev label, used only to choose the direction of the H&C shift).
 The split file is read for corpus, speaker, fold and label; a speaker of fold test or excluded is never kept (asserted). Speakers are chosen
-by sha256 order of the id, utterances by sha256 order among those with at least 25 words (about 8 s or more)."""
+by sha256 order of the id, utterances by sha256 order among those with at least 25 words (about 8 s or more). Speakers on a locked
+list under bench/real/ are left out (bench/real/lists.py; since 2026-12-21: docs/research/locked-list-incident-2026-12-21.md)."""
 
 import argparse, hashlib, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../../crates/pipeline/adapters"))
+sys.path.insert(0, os.path.join(HERE, "../../real"))
 SPLITS = os.path.join(HERE, "../../../data/splits/m3_speakers.json")
 H = lambda *p: hashlib.sha256(("resynth:" + ":".join(map(str, p))).encode()).hexdigest()
 
@@ -20,12 +22,14 @@ def main():
     ap.add_argument("--utts", type=int, default=10)
     ap.add_argument("--work", required=True)
     a = ap.parse_args()
-    import common, librispeech
+    import common, librispeech, lists
 
+    locked = lists.locked_ids()
     dev = {
         s["speaker"]: s["label"]
         for s in json.load(open(SPLITS))["speakers"]
         if s["corpus"] == "librispeech" and str(s["fold"]) in "01234" and s["fold"] not in ("test", "excluded")
+        and s["speaker"] not in locked
     }
     # candidate speakers come from the subset's rows below; choose after reading the speaker ids of the subset
     rows = list(librispeech.iter_hf(argparse.Namespace(subset=a.subset, shard=0, shards=1, work=a.work)))

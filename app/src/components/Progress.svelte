@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import { listSessions, type Session } from '../lib/storage';
   import { sessionsRev, bumpSessions } from '../lib/sessionsStore.svelte';
@@ -12,9 +13,9 @@
   } from '../lib/progress';
   import { groupSpread } from '../lib/bands';
   import {
-    DEFAULT_PASSAGE,
     PASSAGES,
     passageCounts,
+    openingPassage,
     passageInfo,
     passageOf,
     type PassageId,
@@ -87,9 +88,7 @@
   const chosen = $derived<PassageId>(
     picked && counts[picked] > 0
       ? picked
-      : sessions?.length
-        ? passageOf(sessions[0])
-        : DEFAULT_PASSAGE,
+      : openingPassage(sessions ?? []),
   );
   const oldest = $derived(allOldest.filter((s) => passageOf(s) === chosen));
   const elsewhere = $derived(allOldest.filter((s) => passageOf(s) !== chosen));
@@ -138,27 +137,9 @@
   const hasTarget = $derived(!!targets.pitch || !!targets.scale);
   const byId = $derived(new Map(oldest.map((s) => [s.id, s])));
 
-  const thisYear = new Date().getFullYear();
-  const dayStr = (t: number, year = false) => {
-    const d = new Date(t);
-    return d.toLocaleDateString(undefined, {
-      weekday: year ? undefined : 'short',
-      day: 'numeric',
-      month: 'short',
-      ...(year || d.getFullYear() !== thisYear ? { year: 'numeric' } : {}),
-    });
-  };
-  const since = $derived(
-    allOldest.length
-      ? new Date(allOldest[0].createdAt).toLocaleDateString(undefined, {
-          day: 'numeric',
-          month: 'short',
-          ...(new Date(allOldest[0].createdAt).getFullYear() !== thisYear
-            ? { year: 'numeric' }
-            : {}),
-        })
-      : '',
-  );
+  const dayStr = (t: number, year = false) =>
+    dateText(t, year ? { year: 'always' } : { weekday: true, year: 'if-not-this-year' });
+  const since = $derived(allOldest.length ? dateText(allOldest[0].createdAt, { year: 'if-not-this-year' }) : '');
   const range2 = (lo: number, hi: number, d: number) =>
     `${lo.toFixed(d)}–${hi.toFixed(d)}`;
   function tipOf(id: string) {

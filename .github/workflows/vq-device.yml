@@ -1,0 +1,108 @@
+# Device and channel effects on weight and breathiness (docs/research/vq-device-diagnosis.md, docs/research/prereg-vq-device.md):
+# `sim`: LibriSpeech dev takes (public, CC BY 4.0) through simulated channels (bench/vq_device/sim.py). Speakers on any locked list
+# under bench/real/ are left out by bench/real/lists.py (since 2026-12-21; run 50902380491 still read 55 speakers of the spent M1
+# lists: docs/research/locked-list-incident-2026-12-21.md);
+# `daps`: DAPS script 1 (CC BY-NC 4.0) on studio and iPhone/iPad versions of the same reading (bench/vq_device/daps_takes.py).
+# Both measured with the app's pipeline with every weight frame. Outputs: cue lines (derived measures only; no audio leaves the runners).
+name: vq-device
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: "sim, daps or both"
+        type: choice
+        options: [both, sim, daps]
+        default: both
+jobs:
+  sim:
+    if: inputs.part != 'daps'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build vocalotl-cues
+        working-directory: crates/pipeline
+        env:
+          VOCALOTL_GIT_SHA: ${{ github.sha }}
+        run: cargo build --release
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Takes and simulated channels
+        timeout-minutes: 60
+        run: |
+          mkdir -p out
+          python3 -I bench/vq_sameday/libri_halves.py data/splits/m3_speakers.json work | tee out/takes.json
+          python3 -I bench/vq_device/sim.py work sim | tee out/counts.json
+      - name: Extract cues
+        run: |
+          crates/pipeline/target/release/vocalotl-cues --manifest sim/manifest.tsv --cmudict cmudict.dict \
+            --scale-method 2 --weight-frames --out out/sim.jsonl 2>&1 | tail -3 | tee out/summary.txt
+          gzip out/sim.jsonl
+          sha256sum out/sim.jsonl.gz | tee -a out/summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vq-device-sim
+          path: out/
+  daps:
+    if: inputs.part != 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build vocalotl-cues
+        working-directory: crates/pipeline
+        env:
+          VOCALOTL_GIT_SHA: ${{ github.sha }}
+        run: cargo build --release
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: DAPS script 1 (all versions) and Segmented DAPS
+        timeout-minutes: 120
+        run: |
+          mkdir -p daps
+          sudo mkdir -p /mnt/dl && sudo chown "$USER" /mnt/dl
+          command -v aria2c || (sudo apt-get update -qq || true; sudo apt-get install -y -qq aria2)
+          curl -sSL --fail --retry 5 https://zenodo.org/api/records/4783456/files/daps-segmented.tar.gz/content | tar -xz -C daps
+          aria2c -q -x 16 -s 16 -k 64M --max-tries=10 --retry-wait=10 -d /mnt/dl -o daps.tar.gz \
+            https://zenodo.org/api/records/4660670/files/daps.tar.gz/content
+          tar -xzf /mnt/dl/daps.tar.gz -C daps --wildcards --no-anchored '*_script1_*.wav'
+          rm /mnt/dl/daps.tar.gz
+          find daps -name '*_script1_*.wav' | wc -l
+      - name: Sentences
+        run: |
+          mkdir -p out
+          python3 -I bench/vq_device/daps_takes.py daps daps/daps-segmented work | tee out/counts.json
+      - name: Extract cues
+        run: |
+          crates/pipeline/target/release/vocalotl-cues --manifest work/manifest.tsv --cmudict cmudict.dict \
+            --scale-method 2 --weight-frames --out out/daps.jsonl 2>&1 | tail -3 | tee out/summary.txt
+          gzip out/daps.jsonl
+          sha256sum out/daps.jsonl.gz | tee -a out/summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vq-device-daps
+          path: out/

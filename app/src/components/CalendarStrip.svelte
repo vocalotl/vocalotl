@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from '../lib/dates';
   import { calendar } from '../lib/progress';
 
   // The last 12 weeks, one column per week (Monday on top), a filled dot for each day with a session and an empty
@@ -42,19 +43,8 @@
       y: el.offsetTop,
     };
   };
-  const short = (d: Date) =>
-    d.toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    });
-  const full = (d: Date) =>
-    d.toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+  const short = (d: Date) => dateText(d, { weekday: true });
+  const full = (d: Date) => dateText(d, { weekday: true, year: 'always' });
   // A month name above the first column and above each week that holds the 1st of a month.
   function monthLabel(wk: { date: Date }[], i: number) {
     const first = wk.find((x) => x.date.getDate() === 1);

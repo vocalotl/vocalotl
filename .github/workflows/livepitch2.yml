@@ -1,0 +1,64 @@
+# Live pitch smoothing and voicing gate, round 2 (docs/research/prereg-live-pitch-smoothing-2.md): fetch the speech and noise of one set
+# (bench/livepitch/fetch2.py), run the app's streaming tracker and classifier candidates on it (bench/livepitch/eval2.ts).
+# explore: the 8 registered candidates, the rule picks one. confirm: the frozen candidate (bench/livepitch/frozen2.json), scored once.
+# Uploads the result tables only; no audio leaves the runner.
+# Dispatch (REST): POST repos/vocalotl/vocalotl/actions/workflows/livepitch2.yml/dispatches {"ref":"main","inputs":{"set":"explore"}}
+name: livepitch2
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "explore | confirm"
+        default: explore
+permissions:
+  contents: read
+  actions: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Check the set; confirm is scored once, with the frozen code (amendment 1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "${{ inputs.set }}" in explore|confirm) ;; *) exit 1 ;; esac
+          if [ "${{ inputs.set }}" = confirm ]; then
+            test ! -e bench/livepitch/results/results2_confirm.json
+            n=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=livepitch2-confirm" --jq .total_count)
+            echo "earlier confirm artifacts: $n"; test "$n" = 0
+            test "$(git rev-parse HEAD:crates/dsp)" = "$(python3 -I -c "import json; print(json.load(open('bench/livepitch/frozen2.json'))['dspTree'])")"
+          fi
+          echo "commit $GITHUB_SHA, crates/dsp tree $(git rev-parse HEAD:crates/dsp)"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy soundfile pyarrow
+      - name: Rust and the dsp WASM
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: dsp.wasm into app/public/data (as prepare-data does)
+        run: |
+          mkdir -p app/public/data
+          cp crates/dsp/target/wasm32-unknown-unknown/release/vocalotl_dsp.wasm app/public/data/dsp.wasm
+          ls -la app/public/data/dsp.wasm
+      - name: Fetch
+        run: python3 -I bench/livepitch/fetch2.py bench/livepitch/speakers2.json "$RUNNER_TEMP/work" ${{ inputs.set }}
+      - name: Score
+        run: |
+          set -o pipefail
+          node --import ./bench/livepitch/ts-resolve.mjs --experimental-transform-types bench/livepitch/eval2.ts "$RUNNER_TEMP/work" ${{ inputs.set }} bench/livepitch/frozen2.json 2>&1 | tee "$RUNNER_TEMP/work/${{ inputs.set }}2.txt"
+          mkdir -p out && cp "$RUNNER_TEMP/work/results2_${{ inputs.set }}.json" "$RUNNER_TEMP/work/${{ inputs.set }}2.txt" out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: livepitch2-${{ inputs.set }}
+          path: out
+          retention-days: 30

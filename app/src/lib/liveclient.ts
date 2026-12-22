@@ -1,32 +1,31 @@
 // Main-thread side of live pitch: sends microphone blocks to the worker, keeps the frames of the last seconds and the
 // readings the screen shows. Nothing is stored; the worker holds about two seconds of audio and drops it as it goes.
 import type { Mic, Recorder } from './capture';
+import type { BreathReading } from './dsp';
 import { Classifier, HOP_S, type Frame } from './livepitch';
 
 let shared: Worker | null = null;
-/** The one live-pitch worker. Opening a practice screen creates it, which starts loading the dsp WASM at once. */
+let loaded: Promise<number> | null = null;
+/** The one live-pitch worker. Opening the Live screen creates it, which starts loading the dsp WASM at once. The worker stays (it holds only the dsp, about 0.4 MB) so the next visit needs no network offline. */
 export function warmUp(): Worker {
-  shared ??= new Worker(new URL('./livepitch.worker.ts', import.meta.url), {
-    type: 'module',
-  });
+  if (!shared) {
+    const w = new Worker(new URL('./livepitch.worker.ts', import.meta.url), { type: 'module' });
+    shared = w;
+    loaded = new Promise((ok) => {
+      const on = (e: MessageEvent) => {
+        if ((e.data as { type?: string }).type !== 'loaded') return;
+        w.removeEventListener('message', on);
+        ok((e.data as { bytes?: number }).bytes ?? 0);
+      };
+      w.addEventListener('message', on);
+    });
+  }
   return shared;
-}
-/** Called when a practice screen is left. The worker stays (it holds only the dsp, about 0.4 MB) so the next practice needs no network offline. */
-export function dropWorker() {
-  if (shared) shared.onmessage = null;
 }
 /** Start the worker and resolve with the bytes it fetched. */
 export function warmLive(): Promise<number> {
-  const w = warmUp();
-  return new Promise((ok) => {
-    const prev = w.onmessage;
-    w.onmessage = (e: MessageEvent) => {
-      if ((e.data as { type?: string }).type === 'loaded') {
-        w.onmessage = prev;
-        ok((e.data as { bytes?: number }).bytes ?? 0);
-      } else prev?.call(w, e);
-    };
-  });
+  warmUp();
+  return loaded!;
 }
 
 export class LiveSession {
@@ -34,32 +33,41 @@ export class LiveSession {
   frames: Frame[] = [];
   /** Frame number of frames[0]. */
   first = 0;
+  /** The latest live breathiness reading (null before the first). */
+  breath: BreathReading | null = null;
   /** Latency samples (ms) of the session, for the e2e measurement. */
   latencies: number[] = [];
   #worker: Worker;
   #rec: Recorder | null = null;
+  #listener: (e: MessageEvent) => void = () => {};
   #ready: Promise<void>;
   constructor(
     private readonly mic: Mic,
     private readonly onChange: () => void,
     private readonly keepS = 40,
-    keepAudio = false,
+    onBlock?: (block: Float32Array) => void,
   ) {
     this.#worker = warmUp();
     this.#ready = new Promise((ok) => {
-      this.#worker.onmessage = (e: MessageEvent) => {
+      this.#listener = (e: MessageEvent) => {
         const m = e.data as
           | { type: 'ready' }
           | { type: 'loaded' }
+          | { type: 'breath'; reading: BreathReading | null }
           | {
               type: 'frames';
               frames: Frame[];
-              revisedFrom: number | null;
+              revised: Frame[];
               sent: number;
             };
         if (m.type === 'ready') return ok();
         if (m.type === 'loaded') return;
-        this.#apply(m.frames, m.revisedFrom);
+        if (m.type === 'breath') {
+          this.breath = m.reading;
+          this.onChange();
+          return;
+        }
+        this.#apply(m.frames, m.revised);
         const end = performance.now();
         const ms = end - m.sent;
         this.latencies.push(ms);
@@ -68,15 +76,19 @@ export class LiveSession {
         performance.measure('vl-live-latency', { start: m.sent, end });
         this.onChange();
       };
+      this.#worker.addEventListener('message', this.#listener);
     });
     this.#worker.postMessage({ type: 'init', rate: mic.rate });
-    this.#keepAudio = keepAudio;
+    this.#onBlock = onBlock;
   }
-  #keepAudio: boolean;
+  #onBlock: ((block: Float32Array) => void) | undefined;
 
-  #apply(add: Frame[], revisedFrom: number | null) {
-    if (revisedFrom !== null)
-      for (const f of this.frames) if (f.i >= revisedFrom && f.st !== 'gap' && f.st !== 'ok' && !(f.f <= 0)) f.st = 'ok';
+  /** New frames, and earlier ones that changed (only the start of a voiced run, filled in from a gap once the run is long enough). */
+  #apply(add: Frame[], revised: Frame[]) {
+    for (const r of revised) {
+      const k = r.i - this.first;
+      if (k >= 0 && k < this.frames.length) this.frames[k] = r;
+    }
     this.frames.push(...add);
     const maxN = Math.round(this.keepS / HOP_S);
     if (this.frames.length > maxN) {
@@ -85,7 +97,7 @@ export class LiveSession {
     this.first = this.frames[0]?.i ?? 0;
   }
 
-  /** Start listening. Resolves when the worker is ready. With `keepAudio` the audio is also collected (a drill attempt) and returned by `stop()`. */
+  /** Start listening. Resolves when the worker is ready. */
   async start(onLevel?: (rms: number, clipped: number, n: number) => void) {
     await this.#ready;
     performance.clearMeasures('vl-live-latency');
@@ -93,19 +105,19 @@ export class LiveSession {
       onLevel,
       (block) => {
         const audio = block;
+        this.#onBlock?.(audio);
         this.#worker.postMessage({ type: 'block', audio, sent: performance.now() }, [audio.buffer]);
       },
-      this.#keepAudio,
+      false,
     );
   }
 
-  /** Stop listening and end the worker. Returns the audio only when `keepAudio` was set. */
-  stop(): Float32Array {
-    const a = this.#rec?.stop() ?? new Float32Array(0);
+  /** Stop listening and end the worker. */
+  stop() {
+    this.#rec?.stop();
     this.#rec = null;
-    this.#worker.onmessage = null;
+    this.#worker.removeEventListener('message', this.#listener);
     this.#worker.postMessage({ type: 'reset' });
-    return a;
   }
 }
 

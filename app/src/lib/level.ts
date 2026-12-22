@@ -82,9 +82,8 @@ export class LevelTracker {
   }
 }
 
-// Sound check: quiet, held vowel, quiet (seconds). It was 2.5 + 4 + 2.5 = 9 s. The quiet parts only have to give the
-// noise floor (the median of their 20 ms levels, crates/dsp/src/checks.rs), which agrees within 1 dB with the 9 s take
-// (soundcheck.test.ts), so they are 2 s together; the end one stays at the check's TREND_PAUSE_S of 1.2 s so the gain
+// Sound check: quiet, held vowel, quiet (seconds). The quiet parts only have to give the noise floor (the median of
+// their 20 ms levels, crates/dsp/src/checks.rs), which agrees within 1 dB with a 9 s take (soundcheck.test.ts), so they are 2 s together; the end one stays at the check's TREND_PAUSE_S of 1.2 s so the gain
 // check can run, and the vowel at 3 s so that at least MIN_VOICE_S (2 s) of voice remains after a late start.
 export const LEAD_S = 0.8;
 export const VOWEL_S = 3;

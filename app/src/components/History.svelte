@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sessionDay } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import { DropdownMenu } from 'bits-ui';
   import { deleteAudio, deleteSession, type Session } from '../lib/storage';
@@ -49,16 +50,7 @@
     confirmOpen = false;
     onchange();
   }
-  const thisYear = new Date().getFullYear();
-  const day = (s: Session) => {
-    const d = new Date(s.createdAt);
-    return d.toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      ...(d.getFullYear() !== thisYear ? { year: 'numeric' } : {}),
-    });
-  };
+  const day = (s: Session) => sessionDay(s.createdAt);
   const href = (s: Session) => `#/session/${encodeURIComponent(s.id)}`;
   const top = () => window.scrollTo({ top: 0 }); // the list was scrolled; the page starts at its top
 </script>
@@ -242,6 +234,7 @@
   .main-t {
     font-weight: var(--fw-semibold);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .sm {
     font-size: var(--fs-sm);
@@ -327,9 +320,6 @@
   @media (max-width: 639px) {
     .li {
       gap: var(--sp-2);
-    }
-    .open {
-      width: 84px;
     }
     :global(.iconbtn.more),
     .li :global(.badge) {

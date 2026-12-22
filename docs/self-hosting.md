@@ -12,7 +12,8 @@ What the official site does is in `.github/workflows/pages.yml`; this page is th
 ## Build
 
 ```sh
-git clone https://github.com/vocalotl/vocalotl && cd vocalotl || exit
+git clone https://github.com/vocalotl/vocalotl
+cd vocalotl || exit
 
 # 1. the measurement core as WASM
 rustup target add wasm32-unknown-unknown

@@ -57,6 +57,44 @@
   });
   const lx = $derived((v: number) => P.l + ((Math.log(Math.min(dx[1], Math.max(dx[0], v))) - Math.log(dx[0])) / (Math.log(dx[1]) - Math.log(dx[0]))) * (W - P.l - P.r));
   const ly = $derived((v: number) => h - P.b - ((Math.min(dy[1], Math.max(dy[0], v)) - dy[0]) / (dy[1] - dy[0])) * (h - P.t - P.b));
+  // Letters are 22 px discs; where voices are close they would overlap, so the discs are pushed apart (never off the plot)
+  // and a thin leader line joins each moved disc to its true position, marked by a small dot.
+  const PR = 11;
+  const placed = $derived.by(() => {
+    const q = picks.map((p) => ({ l: p.l, x0: lx(p.f0), y0: ly(p.sc), x: lx(p.f0), y: ly(p.sc) }));
+    const gap = 2 * PR + 3;
+    const minX = P.l + PR;
+    const maxX = W - P.r - PR;
+    const minY = P.t + PR;
+    const maxY = h - P.b - PR;
+    for (let pass = 0; pass < 80; pass++) {
+      let moved = false;
+      for (let i = 0; i < q.length; i++)
+        for (let j = i + 1; j < q.length; j++) {
+          let dx2 = q[j].x - q[i].x;
+          let dy2 = q[j].y - q[i].y;
+          let d = Math.hypot(dx2, dy2);
+          if (d >= gap) continue;
+          if (d < 0.01) {
+            dx2 = 0;
+            dy2 = 1;
+            d = 1;
+          }
+          const k = (gap - d) / 2 / d;
+          q[i].x -= dx2 * k;
+          q[i].y -= dy2 * k;
+          q[j].x += dx2 * k;
+          q[j].y += dy2 * k;
+          moved = true;
+        }
+      for (const a of q) {
+        a.x = Math.min(maxX, Math.max(minX, a.x));
+        a.y = Math.min(maxY, Math.max(minY, a.y));
+      }
+      if (!moved) break;
+    }
+    return q.map((a) => ({ ...a, off: Math.hypot(a.x - a.x0, a.y - a.y0) > 4 }));
+  });
   const dots = $derived.by(() => {
     if (!reference) return '';
     let d = '';
@@ -115,9 +153,13 @@
         <rect x={a} y={t} width={Math.max(4, b - a)} height={Math.max(4, bt - t)} rx={Math.min(b - a, bt - t) / 2} fill="var(--you-halo)" fill-opacity=".35" stroke="var(--you)" stroke-width="1.25" stroke-dasharray="4 3" />
       {/if}
     {/if}
-    {#each picks as p (p.l)}
-      <circle cx={lx(p.f0)} cy={ly(p.sc)} r="11" fill="var(--surface)" stroke="var(--text)" stroke-width="1.5" />
-      <text x={lx(p.f0)} y={ly(p.sc) + 4} text-anchor="middle" style="fill:var(--text);font-weight:700;font-size:11px">{p.l}</text>
+    {#each placed as p (p.l)}
+      {#if p.off}
+        <line x1={p.x0} y1={p.y0} x2={p.x} y2={p.y} stroke="var(--text)" stroke-width="1" data-testid="goal-map-leader" />
+        <circle cx={p.x0} cy={p.y0} r="2.5" fill="var(--text)" />
+      {/if}
+      <circle cx={p.x} cy={p.y} r={PR} fill="var(--surface)" stroke="var(--text)" stroke-width="1.5" data-testid="goal-map-pick" data-l={p.l} />
+      <text x={p.x} y={p.y + 4} text-anchor="middle" style="fill:var(--text);font-weight:700;font-size:11px">{p.l}</text>
     {/each}
     {#if you}
       {@const cx = lx(you.f0)}

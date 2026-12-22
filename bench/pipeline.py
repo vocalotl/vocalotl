@@ -47,7 +47,10 @@ def fit_norms(units, est, nv, iters=4, mu0=None, spk_of=None):
     return mu
 
 
-def tune_kappa(units, strue, spk_of, mu, nv, cref0=5500.0, grid=np.arange(4500, 6501, 125.0)):
+KAPPA_GRID = np.arange(4500, 6501, 125.0)
+
+
+def tune_kappa(units, strue, spk_of, mu, nv, cref0=5500.0, grid=KAPPA_GRID):
     """Per-vowel ceiling multiplier m_v (ceiling = m_v * s) minimising the RMSE of the single-vowel fixed-point estimate on dev
     units (truth s_true).  Returns cref = geometric mean of m_v and kappa_v = m_v / cref."""
     m = np.zeros(nv)

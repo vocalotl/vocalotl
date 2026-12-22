@@ -1,9 +1,13 @@
 // Live pitch (M4c). Two parts, both pure and testable without a browser:
-//  - `PitchStream` turns microphone blocks into 10 ms pitch frames with the dsp's F0 tracker (`vl_f0_track`, the same pYIN
-//    tracker the saved takes use) on a short sliding window, so a reading is ready about 45 ms (the tracker's look-ahead)
-//    plus one update step after the sound.
-//  - `Classifier` decides, frame by frame, which readings count: gaps (no voice), creak or floor lock, octave jumps and
-//    sudden jumps are flagged and never counted, unless the new pitch holds (a person really moved).
+//  - `PitchStream` turns microphone blocks into 10 ms frames with the dsp's F0 tracker (`vl_f0_track_vp`, the same pYIN tracker the
+//    saved takes use, plus its voicing probability) on a short sliding window, so a reading is ready about 45 ms (the tracker's
+//    look-ahead) plus one update step after the sound.
+//  - `Classifier` decides, frame by frame, what is shown. A frame is final once sent: nothing is held back and redrawn later (the
+//    earlier classifier flagged every jump over 4 semitones and redrew it 50 ms later, which is how speech "glitched and realigned").
+//    Octave-like frames (12 or 24 semitones off the last shown pitch, kept across pauses up to 400 ms) are flagged; 8 in a row are
+//    a real leap (round 2, docs/research/live-pitch-smoothing-results-2.md). Creak is flagged. Optional, and off in the shipped
+//    settings (round 1 and 2 results): a voicing gate (pYIN's voicing probability, the level above an adaptive noise floor, a
+//    shortest voiced run whose start is filled in) and a causal smoother in semitones.
 export const HOP_S = 0.01;
 /** Look-ahead of the tracker (s): 25 ms of window half-width plus the longest lag (tau_max, 17 ms), rounded up. */
 export const LOOKAHEAD_S = 0.045;
@@ -13,93 +17,271 @@ const OVERLAP = 25;
 const MIN_NEW = 4;
 /** Frames at or below this are creak or the tracker's floor (crates/dsp/src/f0.rs F0_CENSOR_HZ). */
 export const FLOOR_HZ = 63.57;
-/** A reading further than this from the recent level (semitones) is a sudden jump. */
-export const JUMP_ST = 4;
-/** An octave error: the reading is within this many semitones of 1 or 2 octaves from the recent level. */
+/** An octave error: the reading is within this many semitones of 1 or 2 octaves from the shown pitch. */
 export const OCT_TOL_ST = 1.5;
-/** Frames in a row (within SAME_ST of each other) that make a jump real: 50 ms; an octave leap needs 120 ms. */
-export const HOLD_JUMP = 5;
-export const HOLD_OCT = 12;
-const SAME_ST = 1.5;
-const LEVEL_N = 8;
-/** No counted reading for this many frames (400 ms): a new phrase, the next reading is taken as it comes. */
-const LEVEL_AGE = 40;
+/** Octave-like frames in a row (within OCT_TOL_ST of each other) that make an octave leap real: the smoother restarts there. */
+export const HOLD_OCT = 8;
+/** The last shown pitch stays the octave reference across a pause up to this long (s), so an octave error that starts a phrase is
+ *  flagged (round 2; before, the reference went after 50 ms, the error was drawn and the true voice after it flagged). */
+export const OCT_REF_S = 0.4;
+/** With `Settings.seed`: held readings further than this (semitones) from the median of their run are shown at the median. */
+export const SEED_ST = 2;
+/** A gap longer than this (frames) restarts the smoother. */
+export const RESET_GAP = 5;
+/** A gap of at most this many frames inside a shown run does not restart the shortest-run count. */
+export const HANGOVER = 3;
+/** The noise floor is the lowest level of the unvoiced frames among the last this many frames (3 s; see `Settings.floorS`). */
+export const FLOOR_N = 300;
 
 export type FrameState = 'ok' | 'unsure' | 'oct' | 'gap';
 export interface Frame {
   /** Absolute frame number; its time is i * HOP_S. */
   i: number;
+  /** Shown pitch (Hz) of a counted frame (smoothed); the raw reading of a flagged one; 0 for a gap. */
   f: number;
   st: FrameState;
 }
 
 export const st = (a: number, b: number) => 12 * Math.log2(a / b);
-const median = (v: number[]) => {
+const toSt = (hz: number) => 12 * Math.log2(hz / 100);
+const toHz = (s: number) => 100 * 2 ** (s / 12);
+export const median = (v: number[]) => {
   const s = [...v].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
+/** Second smoothing stage, in semitones, one call per 10 ms frame. */
+export interface Smoother {
+  step(x: number): number;
+}
+/** No second stage. */
+export class Pass implements Smoother {
+  step(x: number) {
+    return x;
+  }
+}
+/** One Euro filter (Casiez, Roussel and Vogel 2012): a low-pass whose cutoff rises with the speed of the pitch. */
+export class OneEuro implements Smoother {
+  #x: number | null = null;
+  #dx = 0;
+  constructor(
+    readonly minCutoff: number,
+    readonly beta: number,
+    readonly dCutoff = 1,
+  ) {}
+  static a(fc: number) {
+    const tau = 1 / (2 * Math.PI * fc);
+    return 1 / (1 + tau / HOP_S);
+  }
+  step(x: number): number {
+    if (this.#x === null) return (this.#x = x);
+    const dx = (x - this.#x) / HOP_S;
+    this.#dx += OneEuro.a(this.dCutoff) * (dx - this.#dx);
+    const fc = this.minCutoff + this.beta * Math.abs(this.#dx);
+    this.#x += OneEuro.a(fc) * (x - this.#x);
+    return this.#x;
+  }
+}
+
+export interface Settings {
+  /** Least pYIN voicing probability. */
+  theta: number;
+  /** Least level above the noise floor (dB), or null for no level test. */
+  marginDb: number | null;
+  /** Shortest voiced run shown (frames). */
+  minRun: number;
+  /** Running median length (frames; 1 = none). */
+  medianN: number;
+  /** The second stage, made new at each restart. */
+  smoother: () => Smoother;
+  /** Window of the noise floor (s): the quietest unvoiced frame of this long ago counts (default 3 s, FLOOR_N frames). */
+  floorS?: number;
+  /**
+   * Start each voiced run from a short median: when a run held back by `minRun` is shown and the smoother has restarted, the smoother,
+   * the running median and the octave check start at the median of the run's held readings, and held readings more than SEED_ST
+   * from that median are shown at it, so stray first readings do not drag the start of a syllable.
+   */
+  seed?: boolean;
+  /** Only unvoiced runs of at least this many frames move the noise floor (default 1: every unvoiced frame). */
+  floorRun?: number;
+  /** Octave-like frames in a row that make an octave leap real (default HOLD_OCT). */
+  holdOct?: number;
+  /**
+   * Keep the octave reference (the last shown pitch) across a gap of up to this long (s), for the octave check only, so an octave
+   * error at the start of a phrase is flagged instead of drawn (and the true voice after it flagged). Shipped: OCT_REF_S; undefined:
+   * the reference goes with the smoother after RESET_GAP frames.
+   */
+  octRefS?: number;
+}
+/**
+ * The registered candidate (bench/livepitch/frozen.json, chosen on explore data): 10 dB above the noise floor, runs of 80 ms, a median
+ * of 3, then One Euro (0.5 Hz, beta 0.5). It failed two of its registered ship checks on the confirm data (missed voice at 20 dB SNR
+ * 6.6 points over no gate, limit 5; read-speech jump rate 2.7 a minute against 1.4 for the earlier classifier), so it is not shipped
+ * (docs/research/live-pitch-smoothing-results.md). Round 2 (live-pitch-smoothing-results-2.md): no gate and smoother variant kept
+ * missed voice within the limit either. Kept for the research harness.
+ */
+export const CANDIDATE: Settings = {
+  theta: 0,
+  marginDb: 10,
+  minRun: 8,
+  medianN: 3,
+  smoother: () => new OneEuro(0.5, 0.5),
+  // pinned to round 1 (octave handling as it was: 3 frames make a leap, the reference goes with the smoother); without these it
+  // would inherit the shipped round-2 values through {...SETTINGS, ...s}
+  holdOct: 3,
+  octRefS: undefined,
+};
+/** Shipped: no gate beyond the tracker's own voicing, no smoothing; frames are never held back or redrawn; the octave reference is
+ *  kept across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read
+ *  speech 11.2 a minute against 13.7, octave leaps followed in 110 ms). */
+export const SETTINGS: Settings = {
+  theta: 0,
+  marginDb: null,
+  minRun: 1,
+  medianN: 1,
+  smoother: () => new Pass(),
+  holdOct: HOLD_OCT,
+  octRefS: OCT_REF_S,
+};
+
 export class Classifier {
   frames: Frame[] = [];
-  #level: number[] = [];
-  #lastOk = -1e9;
-  #pending: Frame[] = [];
+  #s: Settings;
+  // gate
+  #lv: { i: number; db: number }[] = []; // monotone deque of unvoiced frame levels: its head is the noise floor
+  #uv: { i: number; db: number }[] = []; // unvoiced frames of the current run not yet counted (shorter than floorRun)
+  #uvRun = 0;
+  #pending: { fr: Frame; f: number }[] = [];
+  #lastShown = -1e9;
+  // smoother
+  #gapRun = 1e9;
+  #med: number[] = [];
+  #sm: Smoother | null = null;
+  #y: number | null = null; // last shown value (st)
+  #oct: number[] = [];
+  #ref: { i: number; y: number } | null = null; // the last shown pitch (st), for the octave check across gaps (octRefS)
 
-  /** Classify the next frame (Hz, 0 = not voiced). Returns the index of the first earlier frame whose state changed to counted, or null. */
-  push(f: number): number | null {
-    const i = this.frames.length;
-    if (i - this.#lastOk > LEVEL_AGE) this.#level = [];
-    const add = (state: FrameState): Frame => {
-      const fr = { i, f, st: state };
-      this.frames.push(fr);
-      return fr;
-    };
-    if (!(f > 0)) {
-      add('gap');
-      this.#pending = [];
-      return null;
-    }
-    if (f <= FLOOR_HZ) {
-      add('unsure');
-      this.#pending = [];
-      return null;
-    }
-    const lvl = this.#level.length ? median(this.#level) : 0;
-    if (!lvl) return this.#ok(add('ok'));
-    const d = Math.abs(st(f, lvl));
-    const oct = Math.abs(d - 12) <= OCT_TOL_ST || Math.abs(d - 24) <= OCT_TOL_ST;
-    if (!oct && d <= JUMP_ST) {
-      this.#pending = [];
-      return this.#ok(add('ok'));
-    }
-    const last = this.#pending[this.#pending.length - 1];
-    if (!last || Math.abs(st(f, last.f)) > SAME_ST) this.#pending = [];
-    const fr = add(oct ? 'oct' : 'unsure');
-    this.#pending.push(fr);
-    if (this.#pending.length >= (oct ? HOLD_OCT : HOLD_JUMP)) {
-      const first = this.#pending[0].i;
-      this.#level = [];
-      for (const p of this.#pending) {
-        p.st = 'ok';
-        this.#ok(p);
-      }
-      this.#pending = [];
-      return first;
-    }
-    return null;
+  constructor(s: Partial<Settings> = {}) {
+    this.#s = { ...SETTINGS, ...s };
   }
 
-  #ok(fr: Frame): null {
-    this.#level.push(fr.f);
-    if (this.#level.length > LEVEL_N) this.#level.shift();
-    this.#lastOk = fr.i;
-    return null;
+  /** The noise floor (dBFS), or null before any level. */
+  get floorDb(): number | null {
+    return this.#lv.length ? this.#lv[0].db : null;
+  }
+
+  /**
+   * Classify the next frame: F0 (Hz, 0 = not voiced), pYIN's voicing probability and the frame level (dBFS); without the last two
+   * those tests are skipped. Returns the frame number of the first earlier frame that changed (a voiced run filled in once it is
+   * long enough to show), or null.
+   */
+  push(f: number, vp?: number, db?: number): number | null {
+    const i = this.frames.length;
+    const s = this.#s;
+    // the noise floor: the quietest frame the tracker calls unvoiced in the last 3 s (`floorS`). It moves only on unvoiced frames, so
+    // in a long held note it stays where it was (it does not rise to the last, loudest unvoiced frame before the note).
+    // With `floorRun`, only unvoiced runs of at least that many frames count (a pause or a noise, not a dropout inside the voice).
+    if (db !== undefined && !(f > 0)) {
+      this.#uv.push({ i, db });
+      if (++this.#uvRun >= (s.floorRun ?? 1)) {
+        for (const u of this.#uv) {
+          while (this.#lv.length && this.#lv[this.#lv.length - 1].db >= u.db) this.#lv.pop();
+          this.#lv.push(u);
+        }
+        this.#uv = [];
+        const floorN = s.floorS === undefined ? FLOOR_N : Math.round(s.floorS / HOP_S);
+        while (this.#lv.length > 1 && this.#lv[0].i <= i - floorN) this.#lv.shift();
+      }
+    } else if (f > 0) {
+      this.#uv = [];
+      this.#uvRun = 0;
+    }
+    const floor = this.floorDb;
+    const pass =
+      f > 0 &&
+      (vp === undefined || vp >= s.theta) &&
+      (s.marginDb === null || db === undefined || floor === null || db - floor >= s.marginDb);
+    const fr: Frame = { i, f: 0, st: 'gap' };
+    this.frames.push(fr);
+    if (!pass) {
+      this.#pending = [];
+      this.#gapRun++;
+      if (this.#gapRun > RESET_GAP) this.#restart();
+      return null;
+    }
+    if (s.minRun <= 1 || i - this.#lastShown <= HANGOVER + 1) {
+      this.#show(fr, f);
+      return null;
+    }
+    this.#pending.push({ fr, f });
+    if (this.#pending.length < s.minRun) return null;
+    const first = this.#pending[0].fr.i;
+    const m = s.seed && this.#sm === null ? this.#seed(this.#pending.map((p) => p.f)) : null;
+    for (const p of this.#pending) this.#show(p.fr, m !== null && p.f > FLOOR_HZ && Math.abs(toSt(p.f) - m) > SEED_ST ? toHz(m) : p.f);
+    this.#pending = [];
+    return first < i ? first : null;
+  }
+
+  #restart() {
+    this.#med = [];
+    this.#sm = null;
+    this.#y = null;
+    this.#oct = [];
+  }
+
+  /** Start the smoother, the running median and the octave check at the median of these readings (Hz; creak left out). */
+  #seed(hz: number[]): number | null {
+    const v = hz.filter((f) => f > FLOOR_HZ).map(toSt);
+    if (!v.length) return null;
+    const m = median(v);
+    this.#sm = this.#s.smoother();
+    this.#sm.step(m);
+    this.#med = Array<number>(this.#s.medianN - 1).fill(m);
+    this.#y = m;
+    return m;
+  }
+
+  #show(fr: Frame, f: number) {
+    this.#lastShown = fr.i;
+    this.#gapRun = 0;
+    if (f <= FLOOR_HZ) {
+      fr.st = 'unsure';
+      fr.f = f;
+      return;
+    }
+    const x = toSt(f);
+    const s = this.#s;
+    const ref = this.#y ?? (s.octRefS !== undefined && this.#ref && fr.i - this.#ref.i <= s.octRefS / HOP_S ? this.#ref.y : null);
+    if (ref !== null) {
+      const d = Math.abs(x - ref);
+      if (Math.abs(d - 12) <= OCT_TOL_ST || Math.abs(d - 24) <= OCT_TOL_ST) {
+        const last = this.#oct[this.#oct.length - 1];
+        if (last !== undefined && Math.abs(x - last) > OCT_TOL_ST) this.#oct = [];
+        this.#oct.push(x);
+        fr.st = 'oct';
+        fr.f = f;
+        if (this.#oct.length >= (s.holdOct ?? HOLD_OCT)) {
+          this.#restart();
+          this.#ref = null;
+        }
+        return;
+      }
+    }
+    this.#oct = [];
+    this.#med.push(x);
+    if (this.#med.length > this.#s.medianN) this.#med.shift();
+    this.#sm ??= this.#s.smoother();
+    const y = this.#sm.step(this.#med.length > 1 ? median(this.#med) : x);
+    this.#y = y;
+    this.#ref = { i: fr.i, y };
+    fr.st = 'ok';
+    fr.f = toHz(y);
   }
 }
 
 export interface Reading {
-  /** The smoothed counted pitch (Hz), or null. */
+  /** The median of the newest 3 counted frames (Hz), or null. */
   hz: number | null;
   /** The newest frame is flagged (unsure or octave): show "—" and the unsure note. */
   unsure: boolean;
@@ -130,17 +312,27 @@ export function reading(frames: Frame[]): Reading {
   return { hz, unsure, voiced, quietS };
 }
 
-export type Track = (pcm: Float32Array, rate: number) => Float32Array;
+/** The tracker: F0 (Hz, 0 = unvoiced) and pYIN's voicing probability per 10 ms frame of `pcm`, frame k centred at k * 10 ms. */
+export type Track = (pcm: Float32Array, rate: number) => { f0: Float32Array; vp: Float32Array };
 
 export interface Update {
   /** New frames, in order (already in `stream.cls.frames`). */
   frames: Frame[];
-  /** Earlier frames from this index on were flagged and are now counted (a held jump). */
-  revisedFrom: number | null;
+  /** Earlier frames that changed (the start of a voiced run, filled in), as they are now. */
+  revised: Frame[];
+}
+
+/** Level (dBFS) of `x` from sample a to b. */
+function levelDb(x: Float32Array, a: number, b: number): number {
+  a = Math.max(0, a);
+  b = Math.min(x.length, b);
+  let e = 0;
+  for (let k = a; k < b; k++) e += x[k] * x[k];
+  return 10 * Math.log10(e / Math.max(1, b - a) + 1e-12);
 }
 
 export class PitchStream {
-  readonly cls = new Classifier();
+  readonly cls: Classifier;
   #buf = new Float32Array(0);
   /** Absolute sample index of #buf[0]. */
   #base = 0;
@@ -149,7 +341,12 @@ export class PitchStream {
   constructor(
     private readonly track: Track,
     readonly rate: number,
-  ) {}
+    settings: Partial<Settings> = {},
+    /** Called with every frame's raw values (tracker F0, voicing probability, level), for research and tests. */
+    private readonly onRaw?: (f: number, vp: number, db: number) => void,
+  ) {
+    this.cls = new Classifier(settings);
+  }
 
   /** Add a block of samples; returns the new frames when enough audio has arrived (else null). */
   push(block: Float32Array): Update | null {
@@ -166,16 +363,23 @@ export class PitchStream {
     const k0 = Math.max(0, this.#next - OVERLAP);
     const s0 = Math.round(k0 * HOP_S * this.rate);
     const win = this.#buf.subarray(s0 - this.#base, this.#total - this.#base);
-    const f0 = this.track(win, this.rate);
-    const out: Frame[] = [];
-    let revisedFrom: number | null = null;
+    const { f0, vp } = this.track(win, this.rate);
+    const half = Math.round(0.0125 * this.rate);
     const before = this.cls.frames.length;
+    let from = before;
     for (let k = this.#next; k <= kMax; k++) {
       const j = k - k0;
-      const r = this.cls.push(j < f0.length ? f0[j] : 0);
-      if (r !== null && revisedFrom === null) revisedFrom = r;
+      const f = j < f0.length ? f0[j] : 0;
+      const p = j < vp.length ? vp[j] : 0;
+      const c = Math.round(j * HOP_S * this.rate);
+      const db = levelDb(win, c - half, c + half);
+      this.onRaw?.(f, p, db);
+      const r = this.cls.push(f, p, db);
+      if (r !== null) from = Math.min(from, r);
     }
-    out.push(...this.cls.frames.slice(before));
+    const all = this.cls.frames;
+    const revised = all.slice(from, before).map((x) => ({ ...x }));
+    const frames = all.slice(before).map((x) => ({ ...x }));
     this.#next = kMax + 1;
     // drop audio the next window will not need
     const keep = Math.max(0, this.#next - OVERLAP) * HOP_S * this.rate;
@@ -184,6 +388,6 @@ export class PitchStream {
       this.#buf = this.#buf.slice(drop);
       this.#base += drop;
     }
-    return { frames: out, revisedFrom };
+    return { frames, revised };
   }
 }

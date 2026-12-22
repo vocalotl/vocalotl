@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sessionDay } from '../lib/dates';
   import { resPct, fmtRes, fmtResRange } from '../lib/resonance';
   // The inspector of the map: a side panel from 1024 px (an overlay on the medium layout, only while something is
   // selected) and a bottom sheet on a phone. It shows one reference voice (clip, "me, then this voice", values, how it
@@ -151,17 +152,7 @@
   const fill = (v: number, full: number) =>
     `left:${v < 0 ? 50 - Math.min(48, (-v / full) * 48) : 50}%;width:${Math.min(48, (Math.abs(v) / full) * 48)}%`;
 
-  const dayOf = (iso?: string) =>
-    iso
-      ? new Date(iso).toLocaleDateString(undefined, {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-          ...(new Date(iso).getFullYear() !== new Date().getFullYear()
-            ? { year: 'numeric' }
-            : {}),
-        })
-      : '';
+  const dayOf = (iso?: string) => (iso ? sessionDay(iso) : '');
   // "Me, then this voice": your recording, then the clip right after it.
   function meThenVoice() {
     if (!user?.id || !clip) return;

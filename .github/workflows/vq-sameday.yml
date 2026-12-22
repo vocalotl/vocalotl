@@ -1,6 +1,7 @@
 # Same-day repeat takes from LibriSpeech (public, CC BY 4.0) for docs/research/prereg-vq-sameday.md: two consecutive stretches of
 # one chapter per dev-fold speaker (bench/vq_sameday/libri_halves.py), measured with the app's pipeline. Output: the cue lines as
-# an artifact (public data; no locked-set speaker is read). The analysis (bench/vq_sameday/analyze.py) is run on it once.
+# an artifact (public data). Since 2026-12-21 no locked-list speaker is read (bench/real/lists.py); run 50253685017 read 55 speakers
+# of the spent M1 lists (docs/research/locked-list-incident-2026-12-21.md). The analysis (bench/vq_sameday/analyze.py) is run on it once.
 name: vq-sameday
 on:
   workflow_dispatch: {}
@@ -35,7 +36,7 @@ jobs:
         timeout-minutes: 60
         run: |
           mkdir -p out
-          python3 -I bench/vq_sameday/libri_halves.py data/splits/m3_speakers.json bench/real/m3b_test_list_v3.json work | tee out/counts.json
+          python3 -I bench/vq_sameday/libri_halves.py data/splits/m3_speakers.json work | tee out/counts.json
       - name: Extract cues
         run: |
           crates/pipeline/target/release/vocalotl-cues --manifest work/manifest.tsv --cmudict cmudict.dict \

@@ -1,6 +1,7 @@
 <script lang="ts">
   // The goal on Home: one line per part, from your start session to the latest. Mockup: docs/design/mockups/home-goal.html
   // (owner-approved 2026-12-18, fewer words). Verdicts come from `goalRows` (change.ts); Explore shows numbers only.
+  import { dateText } from '../lib/dates';
   import Target from '@lucide/svelte/icons/target';
   import Compass from '@lucide/svelte/icons/compass';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -25,7 +26,7 @@
   const ICON = { 'audio-lines': AudioLines, 'trending-up': TrendingUp, activity: Activity, waves: Waves };
   const STATE = { 'circle-check': CircleCheck, 'arrow-up': ArrowUp, 'arrow-down': ArrowDown, equal: Equal, 'move-up-right': MoveUpRight, mic: Mic, 'equal-not': EqualNot };
   const date = $derived(
-    base ? new Date(base.createdAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '',
+    base ? dateText(base.createdAt, { weekday: true }) : '',
   );
   const first = $derived(!!base && !!now && base.id === now.id);
   const objText = (o: (typeof rows)[number]['obj']) => {
@@ -66,8 +67,8 @@
         </div>
         <div class="v">
           {#if r.now !== null}
-            <b>{#if r.base !== null && !first}{fmtPart(m, r.base)} → {/if}{fmtPart(m, r.now)}{u ? ' ' + u : ''}</b>
-            {#if r.ci}<span class="sm muted">95% range {fmtPart(m, r.ci[0])}–{fmtPart(m, r.ci[1])}</span>{/if}
+            <b>{#if r.base !== null && !first}{`${fmtPart(m, r.base)} → `}{/if}{fmtPart(m, r.now)}{u ? ' ' + u : ''}</b>
+            {#if r.ci}<span class="sm muted">95% range <span class="nw">{fmtPart(m, r.ci[0])}–{fmtPart(m, r.ci[1])}</span></span>{/if}
           {:else}
             <span class="sm muted">Not measured</span>
           {/if}
@@ -86,6 +87,10 @@
 </section>
 
 <style>
+  /* a range never breaks at its dash ("197– / 205") */
+  .nw {
+    white-space: nowrap;
+  }
   .card-head {
     display: flex;
     align-items: center;

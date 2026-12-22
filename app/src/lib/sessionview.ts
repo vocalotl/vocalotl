@@ -2,7 +2,7 @@
 import type { AnalysisResult } from './analysis';
 import type { Bands } from './bands';
 import { reliableChange, SDC_F0_REL, SDC_SCALE_REL, setupOf, type Change } from './change';
-import { semitones } from './progress';
+import { semitones } from './units';
 import { shownStatus } from './quality';
 import type { Session } from './storage';
 

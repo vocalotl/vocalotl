@@ -1,4 +1,5 @@
-//! Live weight and breathiness candidates (research, `docs/research/prereg-live-vq.md`). Not used by the app or the pipeline.
+//! Live weight and breathiness candidates (research, `docs/research/prereg-live-vq.md`). The app runs the breathiness one (B1h, 6 s, gate
+//! G15) through `livebreath`.
 //!
 //! The saved take measures weight as the median over the frames of the aligned vowel tokens of H1*-H2* (`weight::token_weight`,
 //! formants at the ceiling the scale estimate chose) and breathiness as the mean Praat CPPS (`cpps::cpps_within`, robust trend fit)
@@ -19,7 +20,7 @@
 use crate::cpps::{cpps_within, CppsSettings, TrendFit};
 use crate::f0::{F0Track, F0_CENSOR_HZ};
 use crate::formants::{Method, Tracker};
-use crate::live::{voiced_chunks_gate, LEVEL_DROP_DB, LOOKAHEAD_S};
+use crate::live::{frame_levels, voiced_chunks_mask, LEVEL_DROP_DB, LOOKAHEAD_S};
 use crate::scale::median;
 use crate::weight::token_weight;
 
@@ -55,6 +56,112 @@ pub struct Spec {
     pub measure: Measure,
     /// Level gate of the front end (dB below the recent loudest frame).
     pub gate_db: f64,
+    /// Speech gate of the live pitch tracker on top of the level gate (`docs/research/prereg-live-vq-gate.md`), or none.
+    pub speech: Option<SpeechGate>,
+}
+
+/// The speech gate of the live weight and breathiness research, modelled on the voicing gate of round 1 of the live pitch
+/// (`docs/research/prereg-live-vq-gate.md`). It is NOT the app's pitch gate: the pitch `Classifier` (`app/src/lib/livepitch.ts`) is
+/// shipped with no level test, and its optional gate (off) moves the noise floor only on unvoiced frames, so in a held note longer
+/// than the floor's window the floor stays where it was. Here a frame counts when the F0 tracker calls it voiced, pYIN's voicing
+/// probability is at least `theta`, its level is at least `margin_db` above the noise floor (the quietest frame the tracker calls
+/// unvoiced among the last `FLOOR_FRAMES` frames; entries expire on every frame, voiced or not, down to the most recent unvoiced
+/// frame, which never expires), and it belongs to a run of at least `min_run` such frames (gaps of up to `HANGOVER` frames after
+/// a shown frame do not restart the count). So after a held voiced stretch of more than `FLOOR_FRAMES` the floor is the level of the
+/// last unvoiced frame before it (a loud breath or onset), not the quietest one; see the test
+/// `held_vowel_after_a_loud_breath_is_gated_once_the_quiet_floor_expires` in `livebreath`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpeechGate {
+    pub margin_db: f64,
+    pub min_run: usize,
+    pub theta: f64,
+}
+
+/// Frames of the noise floor's memory (3 s at 10 ms), the same length as the app's live pitch (`FLOOR_N`); the expiry rule differs (see [`SpeechGate`]).
+pub const FLOOR_FRAMES: usize = 300;
+/// The same value as the app's live pitch (`HANGOVER`).
+pub const HANGOVER: usize = 3;
+/// Frames whose level window is more than this share exact zeros do not set the noise floor: digital silence, which only the joins
+/// of the research streams have (a frame half in a join would set the floor below the room's noise).
+pub const SILENCE_SHARE: f64 = 0.05;
+
+/// Per frame of a 10 ms track: does its level window (as `live::frame_levels`) hold more than `SILENCE_SHARE` exact zeros?
+fn silent_frames(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<bool> {
+    let half = (0.0125 * fs as f64) as usize;
+    let mut cz = vec![0usize; x.len() + 1];
+    for (i, &v) in x.iter().enumerate() {
+        cz[i + 1] = cz[i] + (v == 0.0) as usize;
+    }
+    (0..n)
+        .map(|i| {
+            let c = (i as f64 * hop * fs as f64) as usize;
+            let (a, b) = (c.saturating_sub(half).min(x.len()), (c + half).min(x.len()));
+            b <= a || (cz[b] - cz[a]) as f64 > SILENCE_SHARE * (b - a) as f64
+        })
+        .collect()
+}
+
+/// Which frames of the F0 track pass the speech gate `g` (causal; the frame level as `live::frame_levels`).
+pub fn speech_frames(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> Vec<bool> {
+    speech_frames_floor(x, fs, f0, g).0
+}
+
+/// [`speech_frames`] and, per frame, the noise floor (dB) the gate held at that frame: the quietest unvoiced frame of the last
+/// `FLOOR_FRAMES`, None while there is none.
+pub fn speech_frames_floor(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> (Vec<bool>, Vec<Option<f64>>) {
+    let n = f0.f0.len();
+    let lv = frame_levels(x, fs, f0.hop, n);
+    let silent = silent_frames(x, fs, f0.hop, n);
+    let mut shown = vec![false; n];
+    let mut floors = vec![None; n];
+    let mut dq: std::collections::VecDeque<(usize, f64)> = Default::default(); // unvoiced levels, increasing: the head is the floor
+    let mut pending: Vec<usize> = vec![];
+    let mut last: Option<usize> = None;
+    for i in 0..n {
+        let (f, db) = (f0.f0[i], lv[i]);
+        if f <= 0.0 && !silent[i] {
+            while dq.back().is_some_and(|&(_, d)| d >= db) {
+                dq.pop_back();
+            }
+            dq.push_back((i, db));
+        }
+        while dq.len() > 1 && dq.front().is_some_and(|&(j, _)| j + FLOOR_FRAMES <= i) {
+            dq.pop_front();
+        }
+        floors[i] = dq.front().map(|&(_, fl)| fl);
+        let vp = f0.voiced_prob.get(i).copied().unwrap_or(1.0);
+        let pass = f > 0.0 && vp >= g.theta && dq.front().is_none_or(|&(_, fl)| db - fl >= g.margin_db);
+        if !pass {
+            pending.clear();
+            continue;
+        }
+        if g.min_run <= 1 || last.is_some_and(|l| i - l <= HANGOVER + 1) {
+            shown[i] = true;
+            last = Some(i);
+            continue;
+        }
+        pending.push(i);
+        if pending.len() >= g.min_run {
+            for &j in &pending {
+                shown[j] = true;
+            }
+            last = Some(i);
+            pending.clear();
+        }
+    }
+    (shown, floors)
+}
+
+/// The gates of the gate study (`docs/research/prereg-live-vq-gate.md`): name, margin over the noise floor (dB), shortest run (frames).
+pub const GATES: [(&str, f64, usize); 4] = [("G6", 6.0, 6), ("G10", 10.0, 8), ("G10L", 10.0, 15), ("G15", 15.0, 8)];
+
+/// A gate of [`GATES`] by name.
+pub fn gate(name: &str) -> Option<SpeechGate> {
+    GATES.iter().find(|g| g.0 == name).map(|g| SpeechGate {
+        margin_db: g.1,
+        min_run: g.2,
+        theta: 0.0,
+    })
 }
 
 impl Spec {
@@ -94,6 +201,7 @@ pub fn candidates(ceiling: f64) -> Vec<(&'static str, Spec)> {
             Spec {
                 measure: Measure::WeightCorrected(fixed),
                 gate_db: LEVEL_DROP_DB,
+                speech: None,
             },
         ),
         (
@@ -101,6 +209,7 @@ pub fn candidates(ceiling: f64) -> Vec<(&'static str, Spec)> {
             Spec {
                 measure: Measure::WeightCorrected(fixed),
                 gate_db: NUCLEUS_DROP_DB,
+                speech: None,
             },
         ),
         (
@@ -108,6 +217,7 @@ pub fn candidates(ceiling: f64) -> Vec<(&'static str, Spec)> {
             Spec {
                 measure: Measure::WeightCorrected(Ceiling::F0Rule),
                 gate_db: LEVEL_DROP_DB,
+                speech: None,
             },
         ),
         (
@@ -115,6 +225,7 @@ pub fn candidates(ceiling: f64) -> Vec<(&'static str, Spec)> {
             Spec {
                 measure: Measure::WeightRaw,
                 gate_db: LEVEL_DROP_DB,
+                speech: None,
             },
         ),
         (
@@ -122,6 +233,7 @@ pub fn candidates(ceiling: f64) -> Vec<(&'static str, Spec)> {
             Spec {
                 measure: Measure::Cpps(0.002),
                 gate_db: LEVEL_DROP_DB,
+                speech: None,
             },
         ),
         (
@@ -129,6 +241,7 @@ pub fn candidates(ceiling: f64) -> Vec<(&'static str, Spec)> {
             Spec {
                 measure: Measure::Cpps(0.002),
                 gate_db: NUCLEUS_DROP_DB,
+                speech: None,
             },
         ),
         (
@@ -136,6 +249,7 @@ pub fn candidates(ceiling: f64) -> Vec<(&'static str, Spec)> {
             Spec {
                 measure: Measure::Cpps(0.004),
                 gate_db: LEVEL_DROP_DB,
+                speech: None,
             },
         ),
     ]
@@ -302,7 +416,13 @@ impl<'a> Stepper<'a> {
             x: pcm.iter().map(|&v| v as f64).collect(),
             fs,
             f0,
-            chunks: voiced_chunks_gate(pcm, fs, f0, spec.gate_db),
+            chunks: voiced_chunks_mask(
+                pcm,
+                fs,
+                f0,
+                spec.gate_db,
+                spec.speech.map(|g| speech_frames(pcm, fs, f0, &g)).as_deref(),
+            ),
             live: LiveVq::new(spec, wmax),
             windows: windows.to_vec(),
             update_s,
@@ -367,13 +487,13 @@ pub fn run_stream(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::f0::track_f0;
 
     /// Pulse train through two resonances, with `h1_db` extra gain on the first harmonic (a one-pole-ish low shelf done in the
     /// source: a sinusoid at F0 added to the pulses) and white noise at `noise` relative amplitude; vowels change every 0.25 s.
-    fn talker(f0c: f64, h1_gain: f64, noise: f64, fs: u32, secs: f64) -> Vec<f32> {
+    pub(crate) fn talker(f0c: f64, h1_gain: f64, noise: f64, fs: u32, secs: f64) -> Vec<f32> {
         let vowels = [(700.0, 1200.0), (300.0, 2300.0), (450.0, 1900.0), (600.0, 1000.0)];
         let n = (secs * fs as f64) as usize;
         let mut y = vec![0f32; n];
@@ -444,11 +564,158 @@ mod tests {
         }
     }
 
+    /// A stream of `levels` (dBFS, one per 10 ms frame, a constant-amplitude tone per frame) with an F0 track that calls the frames
+    /// in `voiced` voiced at 150 Hz.
+    fn frames_of(levels: &[f64], voiced: &[bool]) -> (Vec<f32>, F0Track) {
+        let fs = 16000u32;
+        let x: Vec<f32> = levels
+            .iter()
+            .enumerate()
+            .flat_map(|(k, &db)| {
+                let a = (2.0f64).sqrt() * 10f64.powf(db / 20.0);
+                (0..160).map(move |j| {
+                    (a * (2.0 * std::f64::consts::PI * 150.0 * (k * 160 + j) as f64 / fs as f64).sin()) as f32
+                })
+            })
+            .collect();
+        let f0 = F0Track {
+            hop: 0.01,
+            f0: voiced.iter().map(|&v| if v { 150.0 } else { 0.0 }).collect(),
+            voiced_prob: voiced.iter().map(|&v| if v { 0.9 } else { 0.1 }).collect(),
+        };
+        (x, f0)
+    }
+
+    #[test]
+    fn speech_gate_needs_the_level_over_the_noise_floor_and_a_long_enough_run() {
+        let g = SpeechGate {
+            margin_db: 10.0,
+            min_run: 8,
+            theta: 0.0,
+        };
+        // noise at -50 dBFS; voiced frames at -48 dB (noise the tracker calls voiced) and a vowel at -30 dB
+        let mut lv = vec![-50.0; 200];
+        let mut vo = vec![false; 200];
+        for k in 60..100 {
+            lv[k] = -48.0;
+            vo[k] = true;
+        }
+        for k in 120..160 {
+            lv[k] = -30.0;
+            vo[k] = true;
+        }
+        // a short loud voiced burst (50 ms): too short to show
+        for k in 180..185 {
+            lv[k] = -30.0;
+            vo[k] = true;
+        }
+        let (x, f0) = frames_of(&lv, &vo);
+        let sh = speech_frames(&x, 16000, &f0, &g);
+        assert!(
+            sh[60..100].iter().all(|&b| !b),
+            "voiced noise 2 dB over the floor passed"
+        );
+        assert!(sh[122..158].iter().all(|&b| b), "the vowel did not pass");
+        assert!(sh[180..185].iter().all(|&b| !b), "a 50 ms burst passed");
+        // the shortest run fills in its start: the vowel's first frames are shown too
+        assert!(sh[121], "the start of the run was not filled in");
+        // without a gate every voiced frame is shown
+        let open = SpeechGate {
+            margin_db: f64::NEG_INFINITY,
+            min_run: 1,
+            theta: 0.0,
+        };
+        let all = speech_frames(&x, 16000, &f0, &open);
+        assert_eq!(all, vo);
+    }
+
+    #[test]
+    fn speech_gate_ignores_digital_silence_for_the_floor() {
+        let g = gate("G10").unwrap();
+        // digital silence, then noise at -50 dB with voiced frames 4 dB above it
+        let mut lv = vec![-200.0; 50];
+        lv.extend(vec![-50.0; 150]);
+        let mut vo = vec![false; 200];
+        for k in 120..170 {
+            lv[k] = -46.0;
+            vo[k] = true;
+        }
+        let (mut x, f0) = frames_of(&lv, &vo);
+        for v in x[..50 * 160].iter_mut() {
+            *v = 0.0;
+        }
+        let sh = speech_frames(&x, 16000, &f0, &g);
+        let on: Vec<usize> = (0..sh.len()).filter(|&i| sh[i]).collect();
+        assert!(on.is_empty(), "the floor came from digital silence: {on:?}");
+    }
+
+    #[test]
+    fn gated_estimator_gives_no_reading_on_voiced_noise_and_the_same_on_clean_speech() {
+        let fs = 16000;
+        let talk = talker(130.0, 0.0, 0.0, fs, 4.0);
+        let x: Vec<f64> = talk.iter().map(|&v| v as f64).collect();
+        let f0 = track_f0(&x, fs);
+        for (_, spec) in candidates(5000.0)
+            .into_iter()
+            .filter(|(n, _)| *n == "W1f" || *n == "B1h")
+        {
+            let gated = Spec {
+                speech: gate("G10"),
+                ..spec
+            };
+            let a = run_stream(&talk, fs, &f0, spec, &[3.0], 0.1, &mut || 0.0);
+            let b = run_stream(&talk, fs, &f0, gated, &[3.0], 0.1, &mut || 0.0);
+            let n = |r: &VqRun| r.value[0].iter().filter(|v| v.is_finite()).count();
+            assert!(n(&b) as f64 >= 0.9 * n(&a) as f64, "{spec:?}: {} -> {}", n(&a), n(&b));
+        }
+        // a hum the tracker calls voiced, at a steady level: the 25 dB gate passes it, the speech gate does not
+        let hum: Vec<f32> = (0..fs as usize * 4)
+            .map(|i| {
+                (1..=12)
+                    .map(|h| {
+                        0.004 / h as f64 * (2.0 * std::f64::consts::PI * 120.0 * h as f64 * i as f64 / fs as f64).sin()
+                    })
+                    .sum::<f64>() as f32
+            })
+            .collect();
+        let hx: Vec<f64> = hum.iter().map(|&v| v as f64).collect();
+        let hf = F0Track {
+            voiced_prob: vec![0.5; hx.len() / 160 + 1],
+            f0: vec![120.0; hx.len() / 160 + 1],
+            hop: 0.01,
+        };
+        let mut hf2 = hf.clone();
+        // every 30th frame unvoiced (the floor needs unvoiced frames)
+        for k in (0..hf2.f0.len()).step_by(30) {
+            hf2.f0[k] = 0.0;
+        }
+        for (_, w) in candidates(5000.0)
+            .into_iter()
+            .filter(|(n, _)| *n == "W1f" || *n == "B1h")
+        {
+            let n = |sp: Spec| {
+                run_stream(&hum, fs, &hf2, sp, &[3.0], 0.1, &mut || 0.0).value[0]
+                    .iter()
+                    .filter(|v| v.is_finite())
+                    .count()
+            };
+            assert!(n(w) > 0, "the ungated estimator read nothing on the hum");
+            assert_eq!(
+                n(Spec {
+                    speech: gate("G10"),
+                    ..w
+                }),
+                0
+            );
+        }
+    }
+
     #[test]
     fn min_frames_grow_with_the_window() {
         let s = Spec {
             measure: Measure::Cpps(0.002),
             gate_db: 25.0,
+            speech: None,
         };
         assert_eq!(s.min_frames(1.0), (100, 2));
         assert_eq!(s.min_frames(3.0), (200, 3));
@@ -456,6 +723,7 @@ mod tests {
         let w = Spec {
             measure: Measure::WeightRaw,
             gate_db: 25.0,
+            speech: None,
         };
         assert_eq!(w.min_frames(1.0), (20, 2));
         assert_eq!(w.min_frames(6.0), (60, 3));

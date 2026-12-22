@@ -1,6 +1,8 @@
 // What Progress, Home and the Session compare row say about a change between two sessions (design: docs/design/mockups
 // progress.html?v=, owner round 2: icon + 2-4 words + the numbers). The verdict is only ever `reliableChange` (change.ts):
 // pitch and resonance share the setup rule, so both switch to "not compared" together. Pure.
+import { semitones } from './units';
+import { dateText } from './dates';
 import {
   direction,
   reliableChange,
@@ -18,7 +20,6 @@ const signed = (v: number, digits = 0) => {
   const r = Number(v.toFixed(digits));
   return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toFixed(digits)}`;
 };
-const semitones = (hz: number, ref: number) => 12 * Math.log2(hz / ref);
 
 export type ClaimKind = 'pitch' | 'scale';
 /** up/down: clear; none: no clear change; missing: no pitch in one of the sessions; excluded: a problem with one of the recordings
@@ -99,8 +100,7 @@ export function claimsFor(a: Session, b: Session): Claims {
   };
 }
 
-const dayOf = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const dayOf = (iso: string) => dateText(iso);
 
 /// For a "not compared" card: the day of the earliest earlier session on the latest session's setup (the one that can be
 /// compared with it), or null when there is none.

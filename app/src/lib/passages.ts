@@ -36,6 +36,21 @@ export const passageOf = (s: { passage?: PassageId }): PassageId =>
   s.passage ?? DEFAULT_PASSAGE;
 
 /// Sessions per passage (the dots of the picker, the counts of the Progress control).
+/// The text Progress opens on, given sessions newest first: the latest session's text, unless it has too few sessions to
+/// draw a trend (under two) and another text has more; then the text with the most sessions (the most recent of a tie).
+export function openingPassage(newestFirst: { passage?: PassageId }[]): PassageId {
+  if (!newestFirst.length) return DEFAULT_PASSAGE;
+  const latest = passageOf(newestFirst[0]);
+  const n = passageCounts(newestFirst);
+  if (n[latest] >= 2) return latest;
+  let best = latest;
+  for (const s of newestFirst) {
+    const id = passageOf(s);
+    if (n[id] > n[best]) best = id;
+  }
+  return best;
+}
+
 export function passageCounts(sessions: { passage?: PassageId }[]): Record<PassageId, number> {
   const n = { rainbow: 0, wind: 0, bakery: 0, storm: 0 } as Record<PassageId, number>;
   for (const s of sessions) n[passageOf(s)]++;

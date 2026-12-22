@@ -2,6 +2,7 @@
   // Settings (design v3 step 7, `docs/design/mockups/settings.html`): appearance, your data (what is stored, export,
   // import, delete), the measurement method, about and credits. Every destructive action asks first and says what
   // happened in a toast.
+  import { dateText } from '../lib/dates';
   import { onMount, untrack } from 'svelte';
   import SunMoon from '@lucide/svelte/icons/sun-moon';
   import Monitor from '@lucide/svelte/icons/monitor';
@@ -150,7 +151,6 @@
     );
   }
 
-  // import
   let fileInput: HTMLInputElement | undefined = $state();
   async function upload(e: Event) {
     const input = e.target as HTMLInputElement;
@@ -352,7 +352,7 @@
   const dayText = (id: string) => {
     const s = sessions.find((x) => x.id === id);
     return s
-      ? new Date(s.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+      ? dateText(s.createdAt, { year: 'always' })
       : id.slice(0, 8);
   };
   const saveBlob = (blob: Blob, name: string) => {
@@ -405,7 +405,7 @@
     driveUi.conflictIds
       .map((id) => sessions.find((x) => x.id === id))
       .filter((x): x is Session => !!x)
-      .map((x) => `Session ${new Date(x.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`),
+      .map((x) => `Session ${dateText(x.createdAt)}`),
   );
 
   // Sign out: a dialog only when items are waiting
@@ -735,7 +735,7 @@
       <div class="t">
         <b>Early version {version}</b
         ><span
-          >Pitch, resonance, practice, listener estimate.</span
+          >Pitch, resonance, live, listener estimate.</span
         >
       </div>
     </div>
@@ -1071,6 +1071,14 @@
     }
     .ctl {
       justify-content: flex-start;
+    }
+    /* A switch stays at the end of its row, centred on the label, as in the mockup (perception-settings-390). */
+    .srow:has(> :global(.swrow)) {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+    .srow:has(> :global(.swrow)) .t {
+      min-width: 0;
     }
     .credits {
       grid-template-columns: 1fr;

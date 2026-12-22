@@ -1,8 +1,9 @@
 // Goals (M4b). A goal is a list of parts (pitch, upper pitch, pitch movement, resonance); each part has one objective:
 // ignore, keep, raise, lower or a target range. Raise, Lower and Keep are measured from a start session and have no end
-// point (owner, 2026-12-15). New measures (perceived gender after M3, weight) become new parts, not a new layout.
+// point. New measures (perceived gender after M3, weight) become new parts, not a new layout.
 // The goal never uses the perception estimate. Verdicts come from `change.ts`; nothing here sets a threshold.
 // Stored on this device, exported with the sessions, and synced through the Drive destination (lib/drive/goalsync.ts).
+import { semitones } from './units';
 import {
   reliableChange,
   SDC_F0_REL,
@@ -12,7 +13,6 @@ import {
 } from './change';
 import type { Cues } from './analysis';
 import type { Reference } from './reference';
-import type { Range } from './practice';
 import { passageOf } from './passages';
 import { excludedReason, REASON_TEXT } from './quality';
 import type { Session } from './storage';
@@ -75,7 +75,6 @@ export interface StartInfo {
   name: string;
   /** One short line. */
   line: string;
-  /** Optional hint (owner, 2026-12-15: kept). */
   hint?: string;
 }
 export const STARTS: StartInfo[] = [
@@ -233,7 +232,6 @@ export interface GoalRow {
   detail: string;
 }
 
-const stDiff = (a: number, b: number) => 12 * Math.log2(b / a);
 export const signed = (v: number, d: number) => {
   const r = Number(v.toFixed(d));
   return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toFixed(d)}`;
@@ -243,7 +241,7 @@ export const signed = (v: number, d: number) => {
 export function diffText(part: PartId, base: number, now: number): string {
   if (part === 'sc') return `${Math.round(base * 100)} → ${Math.round(now * 100)} %`;
   if (part === 'var') return `${signed(now - base, 1)} st`;
-  return `${signed(stDiff(base, now), 1)} st`;
+  return `${signed(semitones(now, base), 1)} st`;
 }
 
 const SDC: Partial<Record<PartId, number>> = { f0: SDC_F0_REL, sc: SDC_SCALE_REL };
@@ -357,23 +355,6 @@ export function toggleFav(g: Goal, clip: string): Goal {
   const has = g.favs.includes(clip);
   if (!has && g.favs.length >= MAX_FAVS) return g;
   return { ...g, favs: has ? g.favs.filter((c) => c !== clip) : [...g.favs, clip], updatedAt: Date.now() };
-}
-
-// ---- Live practice
-
-const PITCH_KEEP_ST = 1;
-/// The pitch range live practice starts from: a target band on pitch, else Raise (stay above the start), Lower (below it) or
-/// Keep (one semitone either side of it). Null: Explore, an ignored pitch, or no start pitch yet.
-export function liveRange(g: Goal | null, base: Session | null): Range | null {
-  const o = g?.obj?.f0;
-  if (!o || o.o === 'ignore') return null;
-  if (o.o === 'target') return { aim: 'keep', lo: o.lo, hi: o.hi };
-  const b = base?.result.cues.f0MedianHz;
-  if (!b || !Number.isFinite(b)) return null;
-  if (o.o === 'raise') return { aim: 'raise', lo: Math.round(b), hi: null };
-  if (o.o === 'lower') return { aim: 'lower', lo: null, hi: Math.round(b) };
-  const k = 2 ** (PITCH_KEEP_ST / 12);
-  return { aim: 'keep', lo: Math.round(b / k), hi: Math.round(b * k) };
 }
 
 // ---- Validation, storage

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import type { Reference } from '../lib/reference';
   import { listSessions, type Session } from '../lib/storage';
@@ -35,7 +36,6 @@
   import Info from '@lucide/svelte/icons/info';
   import Ear from '@lucide/svelte/icons/ear';
   import BookOpen from '@lucide/svelte/icons/book-open';
-  import Dumbbell from '@lucide/svelte/icons/dumbbell';
 
   let {
     reference,
@@ -62,17 +62,8 @@
   const gsl = $derived(comparableStart(goal, sessions ?? []));
   const now = new Date();
 
-  const day = (t: Date | string) =>
-    new Date(t).toLocaleDateString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    });
-  const short = (t: string) =>
-    new Date(t).toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-    });
+  const day = (t: Date | string) => dateText(t, { weekday: true });
+  const short = (t: string) => dateText(t);
   const ago = (t: string) => {
     const a = new Date(t);
     const n = Math.round(
@@ -301,6 +292,7 @@
                   now={v}
                   {ci}
                   baseCi={gsl.base ? partCi(cues(gsl.base), pid) : null}
+                  labels
                 />
               </div>
             {:else if Number.isFinite(v)}
@@ -421,11 +413,11 @@
       <a class="btn ghost setgoal" href="#/goal" data-testid="set-goal">Set a goal</a>
     {/if}
 
-    <a class="soon coming" href="#/practice" data-testid="home-practice">
-      <Dumbbell size={20} aria-hidden="true" />
+    <a class="soon coming" href="#/live" data-testid="home-live">
+      <AudioLines size={20} aria-hidden="true" />
       <div>
-        <b>Practice</b>
-        <div class="small muted">Live meters, target range</div>
+        <b>Live</b>
+        <div class="small muted">Your pitch as you speak</div>
       </div>
     </a>
   </div>

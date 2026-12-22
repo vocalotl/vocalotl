@@ -100,4 +100,34 @@ describe('ClipPlayer', () => {
     a.emit('error');
     expect(p.state).toBe('error');
   });
+  it('settled: resolves when the clip ends, fails, or another clip starts', async () => {
+    const a = new FakeAudio();
+    const p = new ClipPlayer('/', make(a));
+    const done = (x: Promise<void>) => {
+      let d = false;
+      void x.then(() => (d = true));
+      return () => d;
+    };
+    await expect(p.settled('idle-clip')).resolves.toBeUndefined();
+    p.play('c1');
+    const ended = done(p.settled('c1'));
+    await tick();
+    expect(ended()).toBe(false);
+    a.emit('ended');
+    await tick();
+    expect(ended()).toBe(true);
+    p.play('c2');
+    const failed = done(p.settled('c2'));
+    a.emit('error');
+    await tick();
+    a.emit('error');
+    await tick();
+    expect(p.state).toBe('error');
+    expect(failed()).toBe(true);
+    p.play('c3');
+    const replaced = done(p.settled('c3'));
+    p.play('c4');
+    await tick();
+    expect(replaced()).toBe(true);
+  });
 });

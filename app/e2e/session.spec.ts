@@ -1,9 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { resolve } from 'node:path';
+import { fixture, untilFixtureEnds } from './support/fixture';
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
-const fixtureSeconds = 44;
 const DAY = 86_400_000;
 
 interface Seed {
@@ -269,9 +267,7 @@ test('the result right after a fake-microphone recording is its session page, an
   ).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('continue').click();
   await page.getByTestId('start-reading').click();
-  await page.waitForTimeout(
-    Math.max(0, t0 + (fixtureSeconds - 0.7) * 1000 - Date.now()),
-  );
+  await untilFixtureEnds(page, t0);
   await page.getByTestId('stop-reading').click();
   await expect(page.getByTestId('session-title')).toHaveText(
     'Your result today',

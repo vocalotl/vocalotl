@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dateText } from '../lib/dates';
   import { resPct } from '../lib/resonance';
   // Step 2 of setting a goal, and the editor of an existing one: what each part should do, the goal on the map, the start
   // session, favourite voices. Mockup: docs/design/mockups/goal-edit.html (owner-approved 2026-12-18, fewer words).
@@ -70,7 +71,7 @@ goalDraft.back = false;
     const v = partValue(s.result.cues, p);
     return Number.isFinite(v) && v > 0 ? v : null;
   };
-  const day = (t: string) => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = (t: string) => dateText(t, { weekday: true });
 
   function aim(p: PartId, a: AimId) {
     g = setAim(g, p, a, val(sl.base, p) ?? undefined);
@@ -115,7 +116,7 @@ goalDraft.back = false;
     sheet = false;
   }
   const baseLabel = $derived(
-    sl.base ? `${day(sl.base.createdAt)}${sessions.length && sl.base.id === sessions[sessions.length - 1].id ? ' · first session' : ''}` : 'No session yet',
+    sl.base ? `${day(sl.base.createdAt)}${sessions.length && sl.base.id === sessions[sessions.length - 1].id ? ' · first\u00a0session' : ''}` : 'No session yet',
   );
   const LATER = ['Vocal weight', 'Brightness of “s”', 'Vowel spread'];
 </script>
@@ -128,7 +129,6 @@ goalDraft.back = false;
   closeLabel={isNew ? 'Back' : undefined}
   wide
 >
-  {#snippet children()}
     {#if g.obj}
       <div class="col" style="gap: var(--sp-2)">
         {#if isNew}<h1 data-testid="goal-edit">Set the details</h1>{/if}
@@ -270,7 +270,6 @@ goalDraft.back = false;
         </div>
       </div>
     {/if}
-  {/snippet}
   {#snippet dock()}
     <Button variant="primary" size="lg" onclick={save} data-testid="goal-save" data-autofocus>Save goal</Button>
   {/snippet}

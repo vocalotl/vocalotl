@@ -137,6 +137,7 @@ fn main() {
             }
         },
         f0_track: a.iter().any(|x| x == "--f0-track"),
+        weight_frames: a.iter().any(|x| x == "--weight-frames"),
     });
     let threads = arg(&a, "--threads")
         .and_then(|v| v.parse().ok())

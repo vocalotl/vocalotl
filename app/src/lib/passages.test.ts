@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { analyzeRecording, createEngines, detectPassage, parseGraph, type Engines } from './analysis';
 import { parseWav } from './audio';
-import { PASSAGE_KEY, PASSAGES, loadLastPassage, passageCounts, passageOf, saveLastPassage, type PassageId } from './passages';
+import { PASSAGE_KEY, PASSAGES, loadLastPassage, openingPassage, passageCounts, passageOf, saveLastPassage, type PassageId } from './passages';
 import { PASSAGE_LIMITS } from './quality';
 
 const root = resolve(process.cwd(), '..');
@@ -141,4 +141,19 @@ describe.skipIf(!espeak)('synthetic readings (espeak-ng)', () => {
     const w = parseWav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)!;
     expect(detectPassage(eng, w.samples, w.rate, order('rainbow'))).toBeNull();
   }, 60_000);
+});
+
+describe('openingPassage', () => {
+  const s = (...ids: PassageId[]) => ids.map((passage) => ({ passage }));
+  it('opens on the latest text when it has two or more sessions', () => {
+    expect(openingPassage(s('wind', 'rainbow', 'wind', 'rainbow', 'rainbow'))).toBe('wind');
+  });
+  it('opens on the text with the most sessions when the latest has one', () => {
+    expect(openingPassage(s('storm', 'rainbow', 'wind', 'rainbow', 'wind', 'rainbow'))).toBe('rainbow');
+  });
+  it('breaks a tie toward the more recent text, and keeps the latest when nothing can be drawn', () => {
+    expect(openingPassage(s('storm', 'wind', 'bakery', 'bakery', 'wind'))).toBe('wind');
+    expect(openingPassage(s('storm', 'wind', 'bakery'))).toBe('storm');
+    expect(openingPassage([])).toBe('rainbow');
+  });
 });

@@ -1,13 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fixture } from './support/fixture';
 
 // Blinded listening audit (#/listen): rate, pause, resume, export. The page reads listening/listening.json and the clips of the site;
 // both are served here by the test (a short fixture clip), so the spec runs the same on the local preview and on the deployed site.
-const wav = readFileSync(
-  resolve(import.meta.dirname, '../tests/fixtures/fixture.wav'),
-);
+const wav = readFileSync(fixture);
 const ITEMS = [
   { id: 'aaa', audio: 'x1' },
   { id: 'bbb', audio: 'x2' },

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { claimsFor } from './claims';
 import { goalRows, newGoal } from './goal';
 import { firstCounting, series, trends } from './progress';
-import { assessRecording, REASON_TEXT, stoppedEarly, type PassageLike, type RecordingInput } from './quality';
+import { resolve } from 'node:path';
+import { readDspThresholds } from '../../scripts/dsp-thresholds.mjs';
+import { assessRecording, CHECK_COPY, REASON_TEXT, RECORDING_RULE, stoppedEarly, type PassageLike, type RecordingInput } from './quality';
 import { mkSession } from './testkit';
 import { summarize } from './summary';
 import { voiceQualityMeasure } from './voicequality';
@@ -246,5 +248,19 @@ describe('an excluded weight or breathiness is not compared and not in the basel
   it('weight is unaffected by a breathiness exclusion', () => {
     const m = voiceQualityMeasure([mk(0, 5, 'noise'), mk(1, 5), mk(2, 5), mk(3, 5)], 'weight');
     expect(m.points[0].state).not.toBe('excluded');
+  });
+});
+
+describe('the rule has one source for each number', () => {
+  it('"too quiet" is the dsp crate\'s QUIET_DBFS', () => {
+    expect(RECORDING_RULE.quietDbfs).toBe(readDspThresholds(resolve(process.cwd(), '../')).quietDbfs);
+  });
+  it('the noise and band copy names the rule\'s limits', () => {
+    expect(CHECK_COPY.noise.effect).toBe(
+      'Below 20 dB, breathiness and resonance are not compared. Below 11 dB the take is not saved. Pitch still counts.',
+    );
+    expect(CHECK_COPY.noise.effect).toContain(`${RECORDING_RULE.measureSnrDb} dB`);
+    expect(CHECK_COPY.noise.effect).toContain(`${RECORDING_RULE.fatalSnrDb} dB`);
+    expect(CHECK_COPY.bandlimit.effect).toBe('Below 5 kHz, resonance and weight are not compared. Pitch still counts.');
   });
 });

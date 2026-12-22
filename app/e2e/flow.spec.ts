@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fixture, untilFixtureEnds } from './support/fixture';
 
-const fixture = resolve(import.meta.dirname, '../tests/fixtures/fixture.wav');
-const fixtureSeconds = (readFileSync(fixture).length - 44) / 32000; // 16 kHz, 16 bit, mono
 
 async function expectResults(page: import('@playwright/test').Page) {
   // the recording is saved and its page is the result: "Your result today" with its storage status line
@@ -158,16 +156,14 @@ test('microphone flow: sound check, reading, results (fake device plays the fixt
   await expect(
     page.getByTestId('check-result'),
   ).toBeVisible({ timeout: 30_000 });
-  // The fixture is 16 kHz: above 8 kHz the capture is empty. The check reports its edge at 7.5 kHz, which is 5 kHz or above (owner, 2026-12-21): nothing is shown. The under-5 kHz path is in band.spec.ts.
+  // The fixture is 16 kHz: above 8 kHz the capture is empty. The check reports its edge at 7.5 kHz, which is 5 kHz or above: nothing is shown. The under-5 kHz path is in band.spec.ts.
   await expect(page.getByTestId('problems')).toHaveCount(0);
   await page.getByTestId('continue').click();
   await expect(page.getByTestId('passage')).toContainText(
     'When the sunlight strikes raindrops',
   );
   await page.getByTestId('start-reading').click();
-  await page.waitForTimeout(
-    Math.max(0, t0 + (fixtureSeconds - 0.7) * 1000 - Date.now()),
-  );
+  await untilFixtureEnds(page, t0);
   await page.getByTestId('stop-reading').click();
   await expectResults(page);
   await page.screenshot({ path: 'test-results/mic-results.png' });

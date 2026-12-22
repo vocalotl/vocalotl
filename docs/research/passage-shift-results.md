@@ -62,3 +62,7 @@ Each speaker's sentences joined into one take (0.3 s gaps), robust decoder, app 
 | each of the three | a wrong passage | 314 | 40-48% (min 10%) | 37-45% (max 53%) | 0 |
 
 No retraining was needed. A wrong passage never passes the existing gate, so a mismatch between the chosen and the read text is caught.
+
+## Note (2026-12-21): locked-list speakers
+
+The 105 VCTK dev speakers include 40 of the spent M1 lists: 30 in `bench/real/test_list.json`, 10 in `test_list_v2.json`. Both were scored once on 2026-12-12 and have no pending scoring. The results above stay as computed once. `bench/passages/extract_vctk_texts.py` now leaves out every locked list (`locked-list-incident-2026-12-21.md`); the Stella readings of `extra-passages.md` used the same 105 speakers.
