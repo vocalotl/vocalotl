@@ -17,7 +17,7 @@
 //!
 //! Nothing here is fitted; the research subtracts one calibration constant per candidate (in the scorer).
 
-use crate::cpps::{cpps_within, CppsSettings, TrendFit};
+use crate::cpps::{CppsPlan, CppsSettings, TrendFit};
 use crate::f0::{F0Track, F0_CENSOR_HZ};
 use crate::formants::{Method, Tracker};
 use crate::live::{frame_levels, voiced_chunks_mask, LEVEL_DROP_DB, LOOKAHEAD_S};
@@ -102,7 +102,7 @@ pub const HANGOVER: usize = 3;
 pub const SILENCE_SHARE: f64 = 0.05;
 
 /// Per frame of a 10 ms track: does its level window (as `live::frame_levels`) hold more than `SILENCE_SHARE` exact zeros?
-fn silent_frames(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<bool> {
+pub(crate) fn silent_frames(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<bool> {
     let half = (0.0125 * fs as f64) as usize;
     let mut cz = vec![0usize; x.len() + 1];
     for (i, &v) in x.iter().enumerate() {
@@ -117,6 +117,12 @@ fn silent_frames(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<bool> {
         .collect()
 }
 
+/// [`silent_frames`] of the one frame centred at sample `c` of `x`.
+pub(crate) fn silent_at(x: &[f32], c: usize, half: usize) -> bool {
+    let (a, b) = (c.saturating_sub(half).min(x.len()), (c + half).min(x.len()));
+    b <= a || x[a..b].iter().filter(|&&v| v == 0.0).count() as f64 > SILENCE_SHARE * (b - a) as f64
+}
+
 /// Which frames of the F0 track pass the speech gate `g` (causal; the frame level as `live::frame_levels`).
 pub fn speech_frames(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> Vec<bool> {
     speech_frames_floor(x, fs, f0, g).0
@@ -128,6 +134,13 @@ pub fn speech_frames_floor(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> 
     let n = f0.f0.len();
     let lv = frame_levels(x, fs, f0.hop, n);
     let silent = silent_frames(x, fs, f0.hop, n);
+    speech_frames_floor_at(&lv, &silent, f0, g)
+}
+
+/// [`speech_frames_floor`] from the frame levels (`live::frame_levels`) and the digital-silence flags (`silent_frames`) of the
+/// track's frames, computed elsewhere (`livebreath` keeps them from one update to the next).
+pub fn speech_frames_floor_at(lv: &[f64], silent: &[bool], f0: &F0Track, g: &SpeechGate) -> (Vec<bool>, Vec<Option<f64>>) {
+    let n = f0.f0.len();
     let mut shown = vec![false; n];
     let mut floors = vec![None; n];
     let mut dq: std::collections::VecDeque<(usize, f64)> = Default::default(); // unvoiced levels, increasing: the head is the floor
@@ -320,6 +333,21 @@ fn running_f0(f0: &F0Track, t: f64) -> f64 {
 /// CPPS frame values (`Measure::Cpps(step)`) of the chunk `iv` (s) of a stream of which `x` holds the samples from `x0` on (the
 /// samples the chunk and its padding need): the same values as [`chunk_values`] on the whole stream.
 pub fn cpps_chunk_values(x: &[f64], x0: usize, fs: u32, iv: (f64, f64), step: f64) -> Vec<f64> {
+    cpps_chunk_values_with(&cpps_plan(fs, step), x, x0, fs, iv)
+}
+
+/// The CPPS settings of `Measure::Cpps(step)` set up for signals at `fs` (for [`cpps_chunk_values_with`]).
+pub fn cpps_plan(fs: u32, step: f64) -> CppsPlan {
+    let st = CppsSettings {
+        fit: TrendFit::Robust,
+        time_step: step,
+        ..CppsSettings::default()
+    };
+    CppsPlan::new(fs, &st)
+}
+
+/// [`cpps_chunk_values`] with the set-up of [`cpps_plan`]`(fs, step)` done once (the same values).
+pub fn cpps_chunk_values_with(plan: &CppsPlan, x: &[f64], x0: usize, fs: u32, iv: (f64, f64)) -> Vec<f64> {
     let end = x0 + x.len();
     let pa = ((iv.0 - CPPS_PAD_S).max(0.0) * fs as f64) as usize;
     let pb = (((iv.1 + CPPS_PAD_S) * fs as f64) as usize).min(end);
@@ -327,12 +355,7 @@ pub fn cpps_chunk_values(x: &[f64], x0: usize, fs: u32, iv: (f64, f64), step: f6
         return vec![];
     }
     let off = pa as f64 / fs as f64;
-    let st = CppsSettings {
-        fit: TrendFit::Robust,
-        time_step: step,
-        ..CppsSettings::default()
-    };
-    match cpps_within(&x[pa - x0..pb - x0], fs, &st, Some(&[(iv.0 - off, iv.1 - off)])) {
+    match plan.within(&x[pa - x0..pb - x0], Some(&[(iv.0 - off, iv.1 - off)])) {
         Some(c) => c.cpp_db.into_iter().filter(|v| v.is_finite()).collect(),
         None => vec![],
     }

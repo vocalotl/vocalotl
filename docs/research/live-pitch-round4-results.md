@@ -45,3 +45,45 @@ by 0.1 point and nothing else on this set.
 the confirm run and the app use.
 
 Frozen for confirm: `bench/livepitch/frozen4.json` (P10; sha256 of the 11 files of the pre-registration; `crates/dsp` tree).
+
+## Confirm (scored once)
+
+Round 4 confirm run (scored once): 50974140710
+
+24 fresh LibriSpeech speakers (12 F, 12 M), DEMAND channel 12 confirm environments, run
+[50974140710](https://github.com/vocalotl/vocalotl/actions/runs/50974140710) (commit 6de3f6e; frozen code hashes and `crates/dsp`
+tree matched; run attempt 1). `results4_confirm.json` sha256 `ab3744d1…` (artifact `livepitch4-confirm`). App default = comparator:
+true.
+
+| Check | Shipped | **P10 (frozen)** | Limit | |
+|---|---|---|---|---|
+| 1 added latency | 0 ms | 1 ms | <= 80 | pass |
+| 2 step / glide lag | 10 / -2 ms | 10 / -1 ms | <= 150 | pass |
+| 3 jitter | 5.0 cents | 4.5 | below | pass |
+| 4 on-screen jumps, clean | 11.83 a minute | 1.16 | below | pass |
+| 5 on-screen jumps, 20 dB SNR | 17.91 | 1.69 | below | pass |
+| 6 off-reference, clean | 0.00 a minute | 0.10 | <= shipped + 1 | pass |
+| 7 noise alone drawn as voice | 9.3 % | 1.2 % | below | pass |
+| 10 octave leap lag | 100 ms | 100 ms | <= 150 | pass |
+| **A1** rms error, clean | 21.1 cents | **34.3** | <= 36.1 | pass (by 1.8 cents) |
+| **A2** median absolute error, clean | 0.0 | 3.4 | <= 10.0 | pass |
+| **A3** within 50 cents, clean | 99.97 % | 98.2 % | >= 94.97 % | pass |
+| Missed voice, clean (reported) | 4.1 % | 17.2 % | | **+13.1 points** |
+| Missed voice, 30 / 20 / 10 dB | 8.8 / 12.1 / 19.9 % | 19.4 / 24.2 / 38.1 % | | +10.6 / **+12.1** / +18.2 |
+
+**Decision: ship P10** (no running median, One Euro 0.5 Hz, beta 10, part C's gate with `floorFirst`): every check passes.
+
+Also reported (deciding nothing):
+- Best alignment within 30 ms: shipped 20.9 / 0.0 / 99.9 %, P10 34.2 / 3.4 / 98.1 % (one speaker of 24 aligned at 10 ms; the
+  error is not lag).
+- At 20 dB SNR: rms shipped 213.9, P10 97.2 cents; median 0.2 and 3.7; within 50 cents 97.6 and 97.9 %. At 30 / 10 dB: rms 147 / 251
+  shipped, 38 / 109 P10.
+- Flagged frames a minute, clean: 114.7 shipped, 29.2 P10. Onset false-octave flags 7.2 % and 0.0 %; onset octave errors drawn
+  19.0 % and 28.5 % (the gate's seeded start takes the new run's own median as the octave reference).
+- The other rows, same data: P5 fails A1 (36.9 cents > 36.1); P2 fails A1-A3 (42.8 / 10.5 / 92.3 %); C+ and part C as scored fail
+  A1-A3 (89.8 / 31.3 / 66.9 %; best alignment 58.9); P5 without `floorFirst` gives P5's figures to the first decimal.
+
+Against the predictions: shipped rms 21.1 (predicted 25-40), median 0.0 (4-12), within 50 99.97 % (90-97); P10 rms +13.2 over shipped
+(predicted +3 to +12: a little worse), clean jumps 1.16 a minute (predicted about 2.5-8: calmer), noise drawn 1.2 % (1-5 %), missed
+voice +13.1 points clean (predicted, for P5, +6 to +10) and +12.1 at 20 dB (+8 to +12): more voice is lost than predicted. Passes
+every check (predicted 55 %; the likeliest failure named was A1 by a few cents, which it passed by 1.8 cents).

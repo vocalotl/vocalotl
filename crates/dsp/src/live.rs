@@ -92,18 +92,29 @@ impl LiveModels {
 
 /// Frame level (dB re full scale, 25 ms RMS) at the F0 frame centres.
 pub(crate) fn frame_levels(x: &[f32], fs: u32, hop: f64, n: usize) -> Vec<f64> {
-    let half = (0.0125 * fs as f64) as usize;
-    (0..n)
-        .map(|i| {
-            let c = (i as f64 * hop * fs as f64) as usize;
-            let (a, b) = (c.saturating_sub(half), (c + half).min(x.len()));
-            if b <= a {
-                return -200.0;
-            }
-            let e: f64 = x[a..b].iter().map(|&v| (v as f64) * (v as f64)).sum::<f64>() / (b - a) as f64;
-            10.0 * (e + 1e-20).log10()
-        })
-        .collect()
+    let half = level_half(fs);
+    (0..n).map(|i| level_at(x, frame_centre(i, hop, fs), half)).collect()
+}
+
+/// Half the 25 ms level window of [`frame_levels`] (samples).
+pub(crate) fn level_half(fs: u32) -> usize {
+    (0.0125 * fs as f64) as usize
+}
+
+/// Sample index of the centre of frame `i` as [`frame_levels`] places it (the float product truncated, as it always was: for some `i`
+/// it is one sample before `i hop fs`).
+pub(crate) fn frame_centre(i: usize, hop: f64, fs: u32) -> usize {
+    (i as f64 * hop * fs as f64) as usize
+}
+
+/// The level of [`frame_levels`] of the frame centred at sample `c` of `x`.
+pub(crate) fn level_at(x: &[f32], c: usize, half: usize) -> f64 {
+    let (a, b) = (c.saturating_sub(half), (c + half).min(x.len()));
+    if b <= a {
+        return -200.0;
+    }
+    let e: f64 = x[a..b].iter().map(|&v| (v as f64) * (v as f64)).sum::<f64>() / (b - a) as f64;
+    10.0 * (e + 1e-20).log10()
 }
 
 /// Voiced chunks (start, end) in s of a stream, causally: frames voiced by the F0 track (above the creak floor) and within
@@ -127,9 +138,14 @@ pub fn voiced_chunks_mask(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64, mask: 
 
 /// The voiced runs of `voiced_chunks_mask` as frame index ranges `a..i`, before they are cut.
 pub fn voiced_runs_mask(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64, mask: Option<&[bool]>) -> Vec<(usize, usize)> {
+    let lv = frame_levels(x, fs, f0.hop, f0.f0.len());
+    voiced_runs_at(&lv, f0, drop_db, mask)
+}
+
+/// [`voiced_runs_mask`] from the frame levels (`frame_levels`) of the track's frames, computed elsewhere.
+pub fn voiced_runs_at(lv: &[f64], f0: &F0Track, drop_db: f64, mask: Option<&[bool]>) -> Vec<(usize, usize)> {
     let n = f0.f0.len();
     let hop = f0.hop;
-    let lv = frame_levels(x, fs, hop, n);
     let mem = (LEVEL_MEMORY_S / hop).round() as usize;
     let mut ok = vec![false; n];
     let mut dq: std::collections::VecDeque<usize> = Default::default(); // indices with decreasing level (running max)

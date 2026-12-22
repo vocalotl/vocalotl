@@ -1,0 +1,239 @@
+# Live resonance retraining study (docs/research/prereg-live-vowels-2.md): takes, WORLD copies, live readings and pooled scores.
+#   split=explore            phone, clean and free arms together; the score step sets the calibration constants and the windows
+#   split=confirm arm=phone|clean   once per arm, on the code, labeller, constants and window frozen in bench/livevowel/rt_frozen.json
+#                            (guard: bench/livevowel/rt_guard.py)
+# Speaker lists and per-speaker readings stay in the private release cv-livereso2; logs and artifacts hold counts and pooled figures.
+name: live-reso2
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: explore or confirm
+        default: explore
+      arm:
+        description: 'confirm only: phone or clean'
+        default: phone
+      model_run:
+        description: live-vowel2-train run whose livevowel2-model is the labeller
+        required: true
+      labeller_p95:
+        description: 'explore only: labeller p95 (ms per 100 ms at 4x throttle, worst of the reso-cost hosts); frozen with the constants'
+        default: ''
+      cv_datasets:
+        default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
+permissions:
+  contents: read
+  actions: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: cv-livereso2
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cv: ${{ steps.m.outputs.cv }}
+      other: ${{ steps.m.outputs.other }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: livevowel2-model
+          run-id: ${{ inputs.model_run }}
+          github-token: ${{ github.token }}
+          path: model
+      - name: Guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARM: ${{ inputs.arm }}
+          SPLIT: ${{ inputs.split }}
+          P95: ${{ inputs.labeller_p95 }}
+        run: |
+          set -euo pipefail
+          sha256sum model/livevowel.bin
+          if [ "$SPLIT" = explore ]; then python3 -I -c "import os; assert 0 < float(os.environ['P95']) < 100"; fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=live-reso2-score-confirm-$ARM&per_page=100" --jq '.artifacts' > artifacts.json
+          python3 -I bench/livevowel/rt_guard.py "$SPLIT" "$ARM" "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ID" docs/research/live-vowels-2-results.md \
+            artifacts.json model/livevowel.bin bench/livevowel/rt_frozen.json
+      - id: m
+        env:
+          CV_DATASETS: ${{ inputs.cv_datasets }}
+          SPLIT: ${{ inputs.split }}
+          ARM: ${{ inputs.arm }}
+        run: |
+          python3 -I - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os
+          ex, arm = os.environ["SPLIT"] == "explore", os.environ["ARM"]
+          cv = [s for s in os.environ["CV_DATASETS"].split(",") if s] if ex or arm == "phone" else []
+          other = [f"{a}:{k}" for a in ("clean", "free") if ex or a == arm for k in range(4)]
+          print("cv=" + json.dumps(cv))
+          print("other=" + json.dumps(other))
+          PY
+
+  phone:
+    needs: plan
+    if: ${{ needs.plan.outputs.cv != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: ${{ fromJson(needs.plan.outputs.cv) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy scipy soundfile pyworld pyarrow "setuptools<81"
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - uses: actions/download-artifact@v4
+        with:
+          name: livevowel2-model
+          run-id: ${{ inputs.model_run }}
+          github-token: ${{ github.token }}
+          path: model
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/pipeline && cargo build --release --bin vocalotl-livevowel
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Listed sessions of this dataset (private; counts only in the log)
+        timeout-minutes: 150
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          DATASET: ${{ matrix.dataset }}
+          SPLIT: ${{ inputs.split }}
+        run: |
+          set -euo pipefail
+          gh release download $REL -R $DATA_REPO -p livereso2_speakers_v2.txt -O all_list.txt --clobber
+          awk -F'\t' -v s="$SPLIT" -v d="$DATASET" '$6 == s && substr(d, length(d) - length($2)) == ("-" $2)' all_list.txt > speaker_list.txt
+          rm -f all_list.txt
+          echo "listed in this split and dataset: $(wc -l < speaker_list.txt)"
+          if [ ! -s speaker_list.txt ]; then rm -f speaker_list.txt; exit 0; fi
+          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "$DATASET" \
+            --sessions --speaker-list speaker_list.txt --session-clips 60 --session-slack 0 > adapter.log 2>&1 || { echo "adapter failed"; grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true; exit 1; }
+          rm -f adapter.log
+      - name: Takes, copies and live readings (private; counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          DATASET: ${{ matrix.dataset }}
+          SPLIT: ${{ inputs.split }}
+        run: |
+          set -euo pipefail
+          if [ ! -s cvw/manifest.tsv ]; then echo "no listed speaker in this dataset"; rm -rf cvw speaker_list.txt; exit 0; fi
+          python3 -I bench/livevowel/rt_prep.py phone speaker_list.txt cvw work 2> prep.err || { echo "rt_prep failed"; exit 1; }
+          rm -rf cvw prep.err
+          if [ ! -s work/manifest.tsv ]; then echo "no usable speaker"; rm -rf work speaker_list.txt; exit 0; fi
+          TAG=$(printf '%s' "$DATASET" | sed 's/common-voice-scripted-speech-26-0-//')
+          OUT="reso2_${SPLIT}_phone_${TAG}.r${RUN_ID}.jsonl"
+          crates/pipeline/target/release/vocalotl-livevowel --manifest work/manifest.tsv --cmudict cmudict.dict \
+            --labeller model/livevowel.bin --labeller-ref crates/align/models/livevowel.bin --windows 10,20,30 \
+            --n-a 6 --n-world 12 --out "$OUT" --threads 4 2> live.err || { echo "vocalotl-livevowel failed"; exit 1; }
+          tail -n 1 live.err; rm -f live.err
+          gzip "$OUT"
+          sha256sum "$OUT.gz"
+          gh release upload $REL "$OUT.gz" -R $DATA_REPO --clobber
+          rm -rf work "$OUT.gz" speaker_list.txt
+
+  other:
+    needs: plan
+    if: ${{ needs.plan.outputs.other != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.plan.outputs.other) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy scipy soundfile pyworld pyarrow "setuptools<81"
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - uses: actions/download-artifact@v4
+        with:
+          name: livevowel2-model
+          run-id: ${{ inputs.model_run }}
+          github-token: ${{ github.token }}
+          path: model
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/pipeline && cargo build --release --bin vocalotl-livevowel
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Takes, copies and live readings (counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          PART: ${{ matrix.part }}
+          SPLIT: ${{ inputs.split }}
+        run: |
+          set -euo pipefail
+          ARM=${PART%%:*}; SHARD=${PART##*:}
+          case "$ARM" in
+            clean) LIST=bench/livevowel/clean_speakers2.json; NW=5;;
+            free) LIST=bench/livevowel/free_speakers.json; NW=7;;
+          esac
+          python3 -I bench/livevowel/rt_prep.py "$ARM" "$LIST" "$SPLIT" work "$SHARD/4"
+          OUT="reso2_${SPLIT}_${ARM}_s${SHARD}.r${RUN_ID}.jsonl"
+          crates/pipeline/target/release/vocalotl-livevowel --manifest work/manifest.tsv --cmudict cmudict.dict \
+            --labeller model/livevowel.bin --labeller-ref crates/align/models/livevowel.bin --windows 10,20,30 \
+            --n-a 4 --n-world "$NW" --out "$OUT" --threads 4 2> live.err || { echo "vocalotl-livevowel failed"; exit 1; }
+          tail -n 1 live.err; rm -f live.err
+          gzip "$OUT"
+          sha256sum "$OUT.gz"
+          gh release upload $REL "$OUT.gz" -R $DATA_REPO --clobber
+          rm -rf work "$OUT.gz"
+
+  score:
+    needs: [plan, phone, other]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.phone.result != 'failure' && needs.other.result != 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Readings (private release) and score (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          ARM: ${{ inputs.arm }}
+          SPLIT: ${{ inputs.split }}
+          P95: ${{ inputs.labeller_p95 }}
+        run: |
+          set -euo pipefail
+          mkdir -p in out
+          gh release download $REL -R $DATA_REPO -p "reso2_${SPLIT}_*.r${RUN_ID}.jsonl.gz" -D in --clobber
+          ls in/*.jsonl.gz | wc -l
+          cat in/*.jsonl.gz | sha256sum | tee out/readings.sha256
+          if [ "$SPLIT" = explore ]; then
+            python3 -I bench/livevowel/rt_score.py explore out/explore.json "$P95" --phone in/reso2_explore_phone_*.gz --clean in/reso2_explore_clean_*.gz \
+              --free in/reso2_explore_free_*.gz > out/score.txt
+          else
+            python3 -I bench/livevowel/rt_score.py confirm bench/livevowel/rt_frozen.json "$ARM" in/reso2_confirm_${ARM}_*.gz > out/score.txt
+          fi
+          rm -rf in
+          cat out/score.txt
+          sha256sum out/score.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-reso2-score-${{ inputs.split }}-${{ inputs.split == 'explore' && 'all' || inputs.arm }}
+          path: out
+          retention-days: 90

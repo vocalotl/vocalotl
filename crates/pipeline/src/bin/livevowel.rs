@@ -14,6 +14,10 @@
 //!   `cost_ms` the native cost of each update, `eligible` as for the other runs on the app's F0.
 //!
 //! With `--gate` only `LV_0.5`, `OR` and `APP` at 10 s are run.
+//!
+//! With `--windows 10,20,30` (`docs/research/prereg-live-vowels-2.md`) only the app's path is run, at each window and without a
+//! calibration constant: `APP` (labels of `--labeller`), `OLD` (labels of `--labeller-ref`, when given) and `APPOR` (oracle labels from the
+//! forced alignment, released as the labeller releases its labels).
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
@@ -116,11 +120,41 @@ fn app_f0(x: &[f32]) -> Vec<(usize, f64)> {
     out
 }
 
-/// The app's live resonance on a stream: (ln of the shown scale or NaN, eligible, native ms) per 100 ms update.
-fn app_run(x: &[f32], m: &Model, tmap: &[usize], theta: f32, window_s: f64) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
-    let f0 = app_f0(x);
+/// Labels of a stream as a labeller releases them: per 100 ms block, the labels finished in it.
+fn released_labels(x: &[f32], m: &Model, tmap: &[usize], theta: f32) -> Vec<Vec<Option<usize>>> {
     let mut lv = LiveVowel::new(m);
-    let mut lr = LiveReso::new();
+    x.chunks(1600)
+        .map(|blk| {
+            let lp = lv.push(m, blk);
+            lp.chunks(m.ncls).map(|r| label(r, theta).map(|v| tmap[v])).collect()
+        })
+        .collect()
+}
+
+/// Known labels (frame j centred at 12.5 ms + 10 ms j) released per 100 ms block with the labeller's look-ahead.
+fn delayed_labels(n_samples: usize, labels: &[Option<usize>]) -> Vec<Vec<Option<usize>>> {
+    let (mut sent, mut out) = (0usize, vec![]);
+    for b in 0..n_samples.div_ceil(1600) {
+        let end = ((b + 1) * 1600).min(n_samples);
+        // frame j is complete once the audio reaches 10 ms (j + 8) + 25 ms, as in `LiveVowel`
+        let have = if end < 400 { 0 } else { ((end - 400) / 160 + 1).saturating_sub(8) };
+        let to = have.min(labels.len()).max(sent);
+        out.push(labels[sent..to].to_vec());
+        sent = to;
+    }
+    out
+}
+
+/// The app's live resonance on a stream: (ln of the shown scale or NaN, eligible, native ms) per 100 ms update. `f0` from `app_f0`,
+/// `labels` per block.
+fn app_run(
+    x: &[f32],
+    f0: &[(usize, f64)],
+    labels: &[Vec<Option<usize>>],
+    window_s: f64,
+    calibration_ln: f64,
+) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    let mut lr = LiveReso::with_window(window_s, calibration_ln);
     let (mut fi, mut val, mut el, mut cost) = (0usize, vec![], vec![], vec![]);
     let voiced: Vec<f64> = f0
         .iter()
@@ -130,8 +164,6 @@ fn app_run(x: &[f32], m: &Model, tmap: &[usize], theta: f32, window_s: f64) -> (
         .collect();
     for (b, blk) in x.chunks(1600).enumerate() {
         let end = b * 1600 + blk.len();
-        let lp = lv.push(m, blk);
-        let labs: Vec<Option<usize>> = lp.chunks(m.ncls).map(|r| label(r, theta).map(|v| tmap[v])).collect();
         let mut fr = vec![];
         while fi < f0.len() && f0[fi].0 <= end {
             fr.push(f0[fi].1 as f32);
@@ -140,7 +172,7 @@ fn app_run(x: &[f32], m: &Model, tmap: &[usize], theta: f32, window_s: f64) -> (
         let t0 = std::time::Instant::now();
         lr.push_audio(blk);
         lr.push_f0(&fr);
-        lr.push_labels(&labs);
+        lr.push_labels(&labels[b]);
         let r = lr.update();
         cost.push(t0.elapsed().as_secs_f64() * 1e3);
         val.push(r.scale.map_or(f64::NAN, f64::ln));
@@ -150,6 +182,17 @@ fn app_run(x: &[f32], m: &Model, tmap: &[usize], theta: f32, window_s: f64) -> (
         el.push(if nv >= window_s / 3.0 { 1.0 } else { 0.0 });
     }
     (val, el, cost)
+}
+
+fn app_json(kind: &str, w: f64, r: &(Vec<f64>, Vec<f64>, Vec<f64>)) -> String {
+    format!(
+        "{{\"kind\":{},\"window_s\":{},\"chunks\":0,\"value\":{},\"eligible\":{},\"cost_ms\":{}}}",
+        string(kind),
+        num(w),
+        arr(&r.0, 4),
+        arr(&r.1, 0),
+        arr(&r.2, 2)
+    )
 }
 
 fn main() {
@@ -168,6 +211,9 @@ fn main() {
     let gate = a.iter().any(|x| x == "--gate");
     let thetas: Vec<f32> = if gate { vec![0.5] } else { THETAS.to_vec() };
     let windows: Vec<f64> = if gate { vec![10.0] } else { WINDOWS.to_vec() };
+    let app_windows: Vec<f64> = arg(&a, "--windows")
+        .map(|v| v.split(',').map(|w| w.parse().expect("--windows")).collect())
+        .unwrap_or_default();
     let dict = Arc::new(text::load_cmudict(&std::fs::read(cm).expect("cmudict")));
     let dir = std::path::Path::new(&man)
         .parent()
@@ -206,8 +252,11 @@ fn main() {
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
     let model = Arc::new(Model::load(MODEL).expect("embedded aligner model"));
     let labeller = Arc::new(Model::load(&std::fs::read(&lab).expect("labeller")).expect("labeller format"));
-    assert_eq!(labeller.norm, 1, "the labeller must be a live (causal) model");
-    assert!(labeller.lookahead() <= 8, "look-ahead over 8 frames");
+    let old = Arc::new(arg(&a, "--labeller-ref").map(|p| Model::load(&std::fs::read(&p).expect("labeller")).expect("labeller format")));
+    for m in std::iter::once(&*labeller).chain(old.iter()) {
+        assert_eq!(m.norm, 1, "the labeller must be a live (causal) model");
+        assert!(m.lookahead() <= 8, "look-ahead over 8 frames");
+    }
     let lm = Arc::new(LiveModels::frozen());
     // labeller vowel index -> fuse template index
     let tmap: Arc<Vec<usize>> = Arc::new(
@@ -221,7 +270,7 @@ fn main() {
     let (tx, rx) = mpsc::channel::<(usize, String)>();
     let mut hs = vec![];
     for _ in 0..threads.max(1) {
-        let (thetas, windows) = (thetas.clone(), windows.clone());
+        let (thetas, windows, app_windows, old) = (thetas.clone(), windows.clone(), app_windows.clone(), old.clone());
         let (units, next, tx, model, dict, lm, labeller, tmap) = (
             units.clone(),
             next.clone(),
@@ -293,6 +342,34 @@ fn main() {
                             s.extend(std::iter::repeat(0f32).take(gap));
                         }
                     }
+                    let oracle = |nfr: usize| -> Vec<Option<usize>> {
+                        (0..nfr)
+                            .map(|j| {
+                                let t = 0.0125 + 0.01 * j as f64;
+                                ivs.iter().find(|(_, a0, b0)| t >= *a0 && t < *b0).map(|x| x.0)
+                            })
+                            .collect()
+                    };
+                    if !app_windows.is_empty() {
+                        let f0 = app_f0(&s);
+                        let mut rows = vec![("APP", released_labels(&s, &labeller, &tmap, 0.5))];
+                        if let Some(m) = &*old {
+                            rows.push(("OLD", released_labels(&s, m, &tmap, 0.5)));
+                        }
+                        rows.push(("APPOR", delayed_labels(s.len(), &oracle(s.len() / 160))));
+                        let mut runs = vec![];
+                        for (kind, labs) in &rows {
+                            for &w in &app_windows {
+                                runs.push(app_json(kind, w, &app_run(&s, &f0, labs, w, 0.0)));
+                            }
+                        }
+                        fields.push(format!(
+                            "\"stream_{name}\":{{\"dur_s\":{},\"runs\":[{}]}}",
+                            num(s.len() as f64 / FS as f64),
+                            runs.join(",")
+                        ));
+                        continue;
+                    }
                     let x: Vec<f64> = s.iter().map(|&v| v as f64).collect();
                     let f0 = vocalotl_dsp::f0::track_f0(&x, FS);
                     let (lp, lcost) = label_stream(&labeller, &s);
@@ -337,24 +414,14 @@ fn main() {
                             runs.push(emit(&format!("LV_{th:.1}"), w, &ch, &mut clock));
                         }
                     }
-                    let labels: Vec<Option<usize>> = (0..nfr)
-                        .map(|j| {
-                            let t = 0.0125 + 0.01 * j as f64;
-                            ivs.iter().find(|(_, a0, b0)| t >= *a0 && t < *b0).map(|x| x.0)
-                        })
-                        .collect();
+                    let labels = oracle(nfr);
                     let ch = labelled_chunks(&s, FS, &f0, &labels, 0.0125, 0.01);
                     for &w in &windows {
                         runs.push(emit("OR", w, &ch, &mut clock));
                     }
-                    let (av, ae, ac) = app_run(&s, &labeller, &tmap, 0.5, vocalotl_dsp::livereso::WINDOW_S);
-                    runs.push(format!(
-                        "{{\"kind\":\"APP\",\"window_s\":{},\"chunks\":0,\"value\":{},\"eligible\":{},\"cost_ms\":{}}}",
-                        num(vocalotl_dsp::livereso::WINDOW_S),
-                        arr(&av, 4),
-                        arr(&ae, 0),
-                        arr(&ac, 2)
-                    ));
+                    let (w, k) = (vocalotl_dsp::livereso::WINDOW_S, vocalotl_dsp::livereso::CALIBRATION_LN);
+                    let labs = released_labels(&s, &labeller, &tmap, 0.5);
+                    runs.push(app_json("APP", w, &app_run(&s, &app_f0(&s), &labs, w, k)));
                     fields.push(format!(
                         "\"stream_{name}\":{{\"dur_s\":{},\"labeller_ms\":{},\"runs\":[{}]}}",
                         num(s.len() as f64 / FS as f64),
@@ -404,6 +471,17 @@ mod tests {
         assert!(mid
             .iter()
             .all(|&k| (f[k].1 - 150.0).abs() < 3.0 && (whole.f0[k] - 150.0).abs() < 3.0));
+    }
+
+    #[test]
+    fn known_labels_are_released_no_earlier_than_the_labeller_does() {
+        let m = Model::load(include_bytes!("../../../align/models/livevowel.bin")).unwrap();
+        for n in [16000usize, 16700, 50000] {
+            let x: Vec<f32> = (0..n).map(|i| 0.1 * (i as f32 * 0.07).sin()).collect();
+            let a: Vec<usize> = released_labels(&x, &m, &[0; 10], 0.5).iter().map(|v| v.len()).collect();
+            let b: Vec<usize> = delayed_labels(n, &vec![Some(1); n / 160]).iter().map(|v| v.len()).collect();
+            assert_eq!(a, b);
+        }
     }
 
     #[test]

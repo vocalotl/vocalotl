@@ -5,7 +5,9 @@
 //! The app pushes 16 kHz samples, the pitch tracker's F0 frames (10 ms, frame i centred at i × 10 ms) as they are finished, and the
 //! labeller's labels (10 ms, frame j centred at 12.5 ms + j × 10 ms; a fuse template index, or none) as they are finished. Chunks are
 //! those of `live::labelled_chunks` over the last `KEEP_S` seconds; a chunk is measured once, when F0 frames and labels are known past
-//! its run (the run has closed). The reading is `live::Live` (`Kind::Labelled`) over the chunks of the last `WINDOW_S`.
+//! its run (the run has closed). The reading is `live::Live` (`Kind::Labelled`) over the chunks of the last `WINDOW_S`, or of the window
+//! given to `LiveReso::with_window` (research, `docs/research/prereg-live-vowels-2.md`). Measured chunks are kept by `Live`, so the audio
+//! kept (`KEEP_S`) does not depend on the window.
 
 use crate::f0::F0Track;
 use crate::live::{labelled_chunks, Kind, Live, LiveModels};
@@ -14,7 +16,7 @@ use crate::live::{labelled_chunks, Kind, Live, LiveModels};
 pub const HOP: f64 = 0.01;
 /// Centre of label frame 0 (s).
 pub const LAB_T0: f64 = 0.0125;
-/// Audio and frames kept (s): the window, the level gate's 3 s memory and a margin.
+/// Audio and frames kept (s): well over an open run and the level gate's 3 s memory.
 pub const KEEP_S: f64 = 15.0;
 /// Window of a reading (s).
 pub const WINDOW_S: f64 = 10.0;
@@ -33,6 +35,7 @@ pub struct Reading {
 pub struct LiveReso {
     lm: &'static LiveModels,
     live: Live<'static>,
+    calibration_ln: f64,
     audio32: Vec<f32>,
     audio64: Vec<f64>,
     /// Absolute sample index of `audio32[0]`.
@@ -58,11 +61,18 @@ impl Default for LiveReso {
 }
 
 impl LiveReso {
+    /// The app's setting: `WINDOW_S` and `CALIBRATION_LN`.
     pub fn new() -> LiveReso {
+        Self::with_window(WINDOW_S, CALIBRATION_LN)
+    }
+
+    /// Readings over the last `window_s` seconds, `calibration_ln` subtracted.
+    pub fn with_window(window_s: f64, calibration_ln: f64) -> LiveReso {
         let lm = models();
         LiveReso {
             lm,
-            live: Live::new(Kind::Labelled, WINDOW_S, lm),
+            live: Live::new(Kind::Labelled, window_s, lm),
+            calibration_ln,
             audio32: vec![],
             audio64: vec![],
             a0: 0,
@@ -166,7 +176,7 @@ impl LiveReso {
         }
         let r = self.live.reading(known);
         Reading {
-            scale: r.map(|v| (v - CALIBRATION_LN).exp()),
+            scale: r.map(|v| (v - self.calibration_ln).exp()),
             chunks: self.live.n_chunks(),
         }
     }
@@ -198,7 +208,10 @@ mod tests {
 
     /// Stream through LiveReso in 100 ms blocks: F0 frames 45 ms behind the audio, labels 92.5 ms behind.
     fn stream(x: &[f32], f0: &F0Track, lab: &[Option<usize>]) -> Vec<Reading> {
-        let mut lr = LiveReso::new();
+        stream_with(LiveReso::new(), x, f0, lab)
+    }
+
+    fn stream_with(mut lr: LiveReso, x: &[f32], f0: &F0Track, lab: &[Option<usize>]) -> Vec<Reading> {
         let (mut sf, mut sl, mut out) = (0, 0, vec![]);
         for (i, b) in x.chunks(1600).enumerate() {
             lr.push_audio(b);
@@ -245,6 +258,27 @@ mod tests {
         let want = r.value.iter().rev().find(|v| v.is_finite()).copied().unwrap();
         let got = live.iter().rev().find_map(|r| r.scale).unwrap().ln() + CALIBRATION_LN;
         assert!((got - want).abs() < 0.01, "live {got:.4} research {want:.4}");
+    }
+
+    #[test]
+    fn a_window_longer_than_the_audio_kept_matches_the_research_run() {
+        // 30 s of chunks from 15 s of audio: the voice changes size at 25 s, so a window cut to the audio kept would read otherwise
+        let mut x = talker(1.0, 130.0, FS, 25.0);
+        x.extend(talker(1.12, 130.0, FS, 20.0));
+        let f0 = track_f0(&x.iter().map(|&v| v as f64).collect::<Vec<_>>(), FS);
+        let lab = labels(4500);
+        let lm = models();
+        let ch = labelled_chunks(&x, FS, &f0, &lab, LAB_T0, HOP);
+        let mut research = |w: f64| {
+            let r = run_chunks(&x, FS, &f0, Kind::Labelled, &ch, 0.0925, w, 0.1, w / 3.0, lm, &mut || 0.0);
+            r.value.iter().rev().find(|v| v.is_finite()).copied().unwrap()
+        };
+        let live = stream_with(LiveReso::with_window(30.0, 0.0), &x, &f0, &lab);
+        let last = live.iter().rev().find(|r| r.scale.is_some()).unwrap();
+        let got = last.scale.unwrap().ln();
+        assert!((got - research(30.0)).abs() < 0.01, "live {got:.4} research {:.4}", research(30.0));
+        assert!((research(30.0) - research(15.0)).abs() > 0.01, "the two windows must differ here");
+        assert!(last.chunks > 150, "{} chunks", last.chunks);
     }
 
     #[test]

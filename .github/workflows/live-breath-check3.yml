@@ -1,0 +1,207 @@
+# Faster "Too noisy" and the app's breathiness path on real voices (docs/research/prereg-live-breath-noise-real.md). One split per dispatch.
+# plan: the scored-once guard (bench/livebreath/check3_guard.py) and, on confirm, the trees frozen after explore
+# (bench/livebreath/check3_frozen.json); picks fresh Common Voice dev speakers once (bench/livebreath/check3_pick.py; none of the earlier
+# live studies') into the private release cv-livebreath-check3. Per dataset: the listed sessions, take B (bench/livevq/phone_prep.py) and
+# vocalotl-livevq --breath-check3 with DEMAND noise; per-speaker summaries only in the private release. score: pooled figures only
+# (bench/livebreath/check3_score.py).
+name: live-breath-check3
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: explore or confirm
+        default: explore
+      plan_only:
+        type: boolean
+        default: false
+      cv_datasets:
+        description: Common Voice dataset slugs (comma-separated; a job per slug)
+        default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
+permissions:
+  contents: read
+  actions: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: cv-livebreath-check3
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cv: ${{ steps.m.outputs.cv }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Guard (confirm scored once, on the frozen code)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPLIT: ${{ inputs.split }}
+        run: |
+          set -euo pipefail
+          case "$SPLIT" in explore|confirm) ;; *) echo "bad split"; exit 1;; esac
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=live-breath-check3-score-confirm&per_page=100" --jq '.artifacts' > artifacts.json
+          python3 -I bench/livebreath/check3_guard.py "$SPLIT" "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ID" docs/research/live-breath-noise-real-results.md artifacts.json
+          if [ "$SPLIT" = confirm ]; then
+            python3 -I -c "import json, subprocess, sys; f = json.load(open('bench/livebreath/check3_frozen.json'))['trees']; bad = [p for p, t in f.items() if subprocess.check_output(['git', 'rev-parse', 'HEAD:' + p], text=True).strip() != t]; print('frozen trees differ:', bad) if bad else print('frozen trees match'); sys.exit(1 if bad else 0)"
+          fi
+      - name: Speaker list (private) and counts
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
+          mkdir -p w
+          gh release view $REL -R $DATA_REPO >/dev/null 2>&1 || gh release create $REL -R $DATA_REPO --title $REL --notes "Live breathiness noise rule and real-voice check: speaker list and per-speaker summaries (hashed ids; private)" >/dev/null
+          # the list is picked once (first dispatch) and kept: later dispatches read it, so the confirm speakers cannot move
+          if gh release download $REL -R $DATA_REPO -p livebreath_check3_speakers.txt -O w/old.txt --clobber 2>/dev/null; then
+            echo "speaker list exists: $(cut -f6 w/old.txt | sort | uniq -c | tr '\n' ' ')"
+            rm -rf w
+            exit 0
+          fi
+          gh release download cv-sessions -R $DATA_REPO -p sessions_table.tsv -p sessions_speakers_dev.txt -p sessions_speakers_locked.locked.txt -D w --clobber
+          gh release download cv-r3 -R $DATA_REPO -p drop_clients.json -D w --clobber
+          gh release download cv-livevq-phone -R $DATA_REPO -p livevq_phone_speakers.txt -D w --clobber
+          gh release download cv-livevq-gate -R $DATA_REPO -p livevq_gate_speakers.txt -D w --clobber
+          gh release download cv-livebreath-floor -R $DATA_REPO -p livebreath_floor_speakers.txt -D w --clobber
+          gh release download cv-livereso-gate -R $DATA_REPO -p livereso_gate_speakers.txt -D w --clobber
+          EARLIER="--earlier w/livevq_phone_speakers.txt --earlier w/livevq_gate_speakers.txt --earlier w/livebreath_floor_speakers.txt --earlier w/livereso_gate_speakers.txt"
+          for f in livereso2_speakers.txt livereso2_speakers_v2.txt; do
+            if gh release download cv-livereso2 -R $DATA_REPO -p $f -D w --clobber 2>/dev/null; then EARLIER="$EARLIER --earlier w/$f"; fi
+          done
+          python3 -I bench/livebreath/check3_pick.py --table w/sessions_table.tsv --dev-list w/sessions_speakers_dev.txt \
+            --locked-list w/sessions_speakers_locked.locked.txt --drop-clients w/drop_clients.json $EARLIER \
+            --out w/livebreath_check3_speakers.txt --counts counts.json
+          cat counts.json
+          gh release upload $REL w/livebreath_check3_speakers.txt -R $DATA_REPO --clobber
+          rm -rf w
+      - id: m
+        env:
+          CV_DATASETS: ${{ inputs.cv_datasets }}
+          PLAN_ONLY: ${{ inputs.plan_only }}
+        run: python3 -I -c "import json, os; p = os.environ['PLAN_ONLY'] == 'true'; print('cv=' + json.dumps([] if p else [s for s in os.environ['CV_DATASETS'].split(',') if s]))" >> "$GITHUB_OUTPUT"
+
+  noise:
+    needs: plan
+    if: ${{ !inputs.plan_only }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: DEMAND channel 1, six environments, as raw f32 at 16 kHz
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet numpy soundfile
+          mkdir -p noise
+          for n in DKITCHEN DLIVING DWASHING OOFFICE PCAFETER STRAFFIC; do
+            curl -sSL --fail --retry 8 --retry-all-errors -o z.zip https://zenodo.org/records/1227121/files/${n}_16k.zip
+            unzip -q -o -j z.zip '*ch01.wav' -d d && rm z.zip
+            python3 -I -c "import soundfile as sf, sys; x, fs = sf.read('d/ch01.wav', dtype='float32'); assert fs == 16000 and x.ndim == 1; x.astype('<f4').tofile(sys.argv[1])" noise/$n.f32
+            rm -rf d
+          done
+          ls -la noise; sha256sum noise/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demand-noise
+          path: noise
+          retention-days: 7
+
+  commonvoice:
+    needs: [plan, noise]
+    if: ${{ !inputs.plan_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: ${{ fromJson(needs.plan.outputs.cv) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy scipy soundfile pyworld pyarrow "setuptools<81"
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/pipeline && cargo build --release --bin vocalotl-livevq
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          name: demand-noise
+          path: noise
+      - name: Listed sessions of this dataset (private; counts only in the log)
+        timeout-minutes: 150
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          DATASET: ${{ matrix.dataset }}
+          SPLIT: ${{ inputs.split }}
+        run: |
+          set -euo pipefail
+          gh release download $REL -R $DATA_REPO -p livebreath_check3_speakers.txt -O all_list.txt --clobber
+          awk -F'\t' -v s="$SPLIT" '$6 == s' all_list.txt > speaker_list.txt
+          rm -f all_list.txt
+          echo "listed in this split: $(wc -l < speaker_list.txt)"
+          if [ ! -s speaker_list.txt ]; then rm -f speaker_list.txt; exit 0; fi
+          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "$DATASET" \
+            --sessions --speaker-list speaker_list.txt --session-clips 20 --session-slack 0 > adapter.log 2>&1 || { echo "adapter failed"; grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true; exit 1; }
+          grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true
+          rm -f adapter.log
+      - name: Take B stream, conditions and room change (private; counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          DATASET: ${{ matrix.dataset }}
+          SPLIT: ${{ inputs.split }}
+        run: |
+          set -euo pipefail
+          if [ ! -s cvw/manifest.tsv ]; then echo "no listed speaker in this dataset"; rm -rf cvw speaker_list.txt; exit 0; fi
+          python3 -I bench/livevq/phone_prep.py speaker_list.txt cvw work 2> prep.err || { echo "phone_prep failed"; exit 1; }
+          rm -rf cvw prep.err
+          if [ ! -s work/manifest.tsv ]; then echo "no usable speaker"; rm -rf work speaker_list.txt; exit 0; fi
+          TAG=$(printf '%s' "$DATASET" | sed 's/common-voice-scripted-speech-26-0-//')
+          OUT="livebreath_check3_${SPLIT}_${TAG}.r${RUN_ID}.jsonl"
+          crates/pipeline/target/release/vocalotl-livevq --manifest work/manifest.tsv --cmudict cmudict.dict --out "$OUT" \
+            --threads 4 --n-a 6 --noise noise --breath-check3 2> live.err || { echo "vocalotl-livevq failed"; exit 1; }
+          tail -n 1 live.err; rm -f live.err
+          echo "speakers: $(wc -l < "$OUT")"
+          gzip "$OUT"
+          sha256sum "$OUT.gz"
+          gh release upload $REL "$OUT.gz" -R $DATA_REPO --clobber
+          rm -rf work "$OUT.gz" speaker_list.txt
+
+  score:
+    needs: commonvoice
+    if: ${{ !inputs.plan_only }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Score (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          SPLIT: ${{ inputs.split }}
+        run: |
+          set -euo pipefail
+          mkdir -p cv
+          gh release download $REL -R $DATA_REPO -p "livebreath_check3_${SPLIT}_*.r${RUN_ID}.jsonl.gz" -D cv --clobber
+          ls cv | wc -l
+          sha256sum cv/* | cut -c1-64 | sort | sha256sum
+          if [ "$SPLIT" = confirm ]; then MODE="confirm:$(python3 -I -c "import json; print(json.load(open('bench/livebreath/check3_frozen.json'))['rule'])")"; else MODE=explore; fi
+          python3 -I bench/livebreath/check3_score.py "$MODE" cv/*.jsonl.gz | tee livebreath_check3_${SPLIT}.txt
+          rm -rf cv
+          sha256sum livebreath_check3_${SPLIT}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath-check3-score-${{ inputs.split }}
+          path: livebreath_check3_${{ inputs.split }}.txt

@@ -1,0 +1,62 @@
+# Cost of live breathiness in headless Chromium with CPU throttling (bench/livevq/web/bench_breath.mjs), before and after a change,
+# on one runner: the commit `base` with its own bench script (one worker: pitch and breathiness), then this commit (two workers,
+# timed apart). Synthetic audio only. Prints the JSON of each; the artifact holds both.
+name: live-breath-bench
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: commit to compare with (its own bench script)
+        default: 23bd63a5638488a2832e00075472ea4c62e5d1b0
+      throttle:
+        default: "4"
+      runs:
+        default: "3"
+      max_p95_ms:
+        description: fail if this commit's breathiness reading p95 is over this (ms; empty for no check)
+        default: "20"
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 0
+          path: head
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+      - name: Base checkout
+        env:
+          BASE: ${{ inputs.base }}
+        run: git -C head worktree add ../base "$BASE"
+      - name: Build both
+        run: |
+          set -euo pipefail
+          for d in base head; do
+            (cd $d/crates/dsp && cargo build --release --target wasm32-unknown-unknown)
+            (cd $d/app && npm ci --no-audit --no-fund && npm run prepare-data)
+          done
+          (cd head/app && npx playwright install --with-deps chromium)
+      - name: Bench, base then this commit
+        env:
+          T: ${{ inputs.throttle }}
+          R: ${{ inputs.runs }}
+          MAX: ${{ inputs.max_p95_ms }}
+        run: |
+          set -euo pipefail
+          nproc; uptime
+          node base/bench/livevq/web/bench_breath.mjs "$T" "$R" 60 | tee bench_base.json
+          node head/bench/livevq/web/bench_breath.mjs "$T" "$R" 60 $MAX | tee bench_head.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-breath-bench
+          path: bench_*.json

@@ -65,6 +65,8 @@ jobs:
         run: python3 -I bench/livevq/test_equiv.py
       - name: Live resonance phone and free-speech check (guard, pick, EdAcc takes, scorer)
         run: python3 bench/livevowel/test_pf.py
+      - name: Live resonance retraining study (speaker pick, Common Voice training examples on synthetic clips)
+        run: python3 -m pip install --quiet soundfile pyarrow && python3 bench/livevowel/test_rt.py && python3 crates/align/train/test_cv_data.py
       - name: Locked-list exclusion (bench/real/lists.py and the studies that use it)
         run: python3 -I bench/real/test_lists.py
       - name: Device study helpers (measures, ICC of a mean, channel table, DAPS files, simulated channels)

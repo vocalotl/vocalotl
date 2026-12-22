@@ -246,6 +246,154 @@ fn equiv_json(y: &[f32]) -> String {
     )
 }
 
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    match v.len() {
+        0 => f64::NAN,
+        n if n % 2 == 1 => v[n / 2],
+        n => (v[n / 2 - 1] + v[n / 2]) / 2.0,
+    }
+}
+
+/// The app's readings of `y` (16 kHz) as the worker gets them: resampled to 48 kHz, 128-sample blocks, measuring ahead; with the voice
+/// over noise of every rule of `livebreath::NOISE_RULES` at each update.
+fn app_readings(y: &[f32]) -> Vec<(f64, vocalotl_dsp::livebreath::Reading, Vec<Option<f64>>)> {
+    let x: Vec<f64> = y.iter().map(|&v| v as f64).collect();
+    let x48: Vec<f32> = vocalotl_dsp::resample::resample_to(&x, FS, 48000).into_iter().map(|v| v as f32).collect();
+    vocalotl_dsp::livebreath::worker_readings_noise(&x48, 48000, 128)
+}
+
+/// One condition of `docs/research/prereg-live-breath-noise-real.md` as JSON. Item 3 (the app's path against the study): the fields of
+/// `equiv_json`, with the app's path as it now runs (`app_readings`). Item 2 (the rules of "Too noisy"): `von_study` (`check_audio` of the
+/// whole stream) and per rule of `NOISE_RULES` (`rules`, in that order): `n_val` updates with a breathiness value, `n_fig` of them with a
+/// figure of the rule, `n_agree` of those on the same side of `TOO_NOISY_DB` as `von_study`, `n_show` with a figure at or over it (a
+/// reading shown), `med` the median figure over the updates with one, `n_flip` changes of side between successive updates with a
+/// value and a figure.
+fn check3_json(y: &[f32]) -> String {
+    use vocalotl_dsp::livebreath::{spec, CALIBRATION_DB, NOISE_RULES, WINDOW_S};
+    let x: Vec<f64> = y.iter().map(|&v| v as f64).collect();
+    let f0 = vocalotl_dsp::f0::track_f0(&x, FS);
+    let run = run_stream(y, FS, &f0, spec(), &[WINDOW_S], UPDATE_S, &mut || 0.0);
+    let live = app_readings(y);
+    let vs = von(y);
+    let (mut n_both, mut sum_d, mut sum_ad, mut n_app, mut n_study, mut n_none, mut nvnv) = (0, 0.0, 0.0, 0, 0, 0, 0);
+    let mut vons = vec![];
+    for (t, r, _) in &live {
+        let k = (t / UPDATE_S).round() as usize;
+        let Some(&want) = k.checked_sub(1).and_then(|k| run.value[0].get(k)) else { break };
+        match (r.value, want.is_finite()) {
+            (Some(v), true) => {
+                let d = v - (want + CALIBRATION_DB);
+                n_both += 1;
+                sum_d += d;
+                sum_ad += d.abs();
+            }
+            (Some(_), false) => n_app += 1,
+            (None, true) => n_study += 1,
+            (None, false) => n_none += 1,
+        }
+        match (r.voice_over_noise_db, r.value) {
+            (Some(v), _) => vons.push(v),
+            (None, Some(_)) => nvnv += 1,
+            _ => {}
+        }
+    }
+    let n_von = vons.len();
+    let rules: Vec<String> = (0..NOISE_RULES.len())
+        .map(|j| {
+            let (mut n_val, mut n_fig, mut n_agree, mut n_show, mut n_flip) = (0, 0, 0, 0, 0);
+            let mut last: Option<bool> = None;
+            let figs: Vec<f64> = live.iter().filter_map(|x| x.2[j]).collect();
+            for (_, r, f) in &live {
+                if r.value.is_none() {
+                    continue;
+                }
+                n_val += 1;
+                let Some(v) = f[j] else { continue };
+                n_fig += 1;
+                let noisy = v < TOO_NOISY_DB;
+                n_agree += (noisy == (vs < TOO_NOISY_DB)) as usize;
+                n_show += (!noisy) as usize;
+                n_flip += last.is_some_and(|l| l != noisy) as usize;
+                last = Some(noisy);
+            }
+            format!(
+                "{{\"rule\":{},\"n_val\":{n_val},\"n_fig\":{n_fig},\"n_agree\":{n_agree},\"n_show\":{n_show},\"med\":{},\"n_flip\":{n_flip}}}",
+                string(NOISE_RULES[j].0),
+                num(median(figs))
+            )
+        })
+        .collect();
+    format!(
+        "{{\"n_both\":{n_both},\"sum_d\":{},\"sum_ad\":{},\"n_app_only\":{n_app},\"n_study_only\":{n_study},\"n_none\":{n_none},\"von_study\":{},\"von_app\":{},\"n_von\":{n_von},\"n_value_no_von\":{nvnv},\"dur_s\":{},\"rules\":[{}]}}",
+        num(sum_d),
+        num(sum_ad),
+        num(vs),
+        num(median(vons)),
+        num(y.len() as f64 / FS as f64),
+        rules.join(",")
+    )
+}
+
+/// The room-change stream of `prereg-live-breath-noise-real.md`: the take B stream repeated to at least `SWITCH_LEN_S`, plus the speaker's
+/// noise at `SWITCH_SNR.0` dB (gain of `noisy` on the whole repeated stream) before `SWITCH_AT_S.0` s and from `SWITCH_AT_S.1` s, at
+/// `SWITCH_SNR.1` dB between.
+const SWITCH_LEN_S: f64 = 100.0;
+const SWITCH_AT_S: (f64, f64) = (40.0, 70.0);
+const SWITCH_SNR: (f64, f64) = (30.0, 15.0);
+
+fn switch_stream(s: &[f32], noises: &[(String, Vec<f32>)], id: &str) -> (Vec<f32>, f64, f64) {
+    let mut z = vec![];
+    while (z.len() as f64) < SWITCH_LEN_S * FS as f64 && !s.is_empty() {
+        z.extend_from_slice(s);
+    }
+    let (_, n) = noise_of(noises, id, z.len());
+    let (lo, g_lo) = noisy(&z, &n, SWITCH_SNR.0);
+    let (hi, g_hi) = noisy(&z, &n, SWITCH_SNR.1);
+    let (a, b) = ((SWITCH_AT_S.0 * FS as f64) as usize, (SWITCH_AT_S.1 * FS as f64) as usize);
+    let y = z
+        .iter()
+        .zip(&n)
+        .enumerate()
+        .map(|(i, (v, w))| v + ((if (a..b).contains(&i) { g_hi } else { g_lo }) * *w as f64) as f32)
+        .collect();
+    (y, von(&lo), von(&hi))
+}
+
+/// The room-change summary as JSON: `von_lo` and `von_hi`, `check_audio` of the whole repeated stream with the noise at each level
+/// throughout; per rule (`rules`, in `NOISE_RULES` order): `set_s`, seconds from the first change to the first update with a figure
+/// under `TOO_NOISY_DB` (null if none before the second change), `clear_s`, from the second change to the first update with a figure
+/// at or over it (null if none to the end), `before`, the side of the last figure before the first change (true: under), `during`, of
+/// the last before the second.
+fn switch_json(y: &[f32], von_lo: f64, von_hi: f64) -> String {
+    use vocalotl_dsp::livebreath::NOISE_RULES;
+    let live = app_readings(y);
+    let (a, b) = SWITCH_AT_S;
+    let rules: Vec<String> = (0..NOISE_RULES.len())
+        .map(|j| {
+            let fig = |lo: f64, hi: f64| live.iter().filter(move |x| x.0 > lo && x.0 <= hi).filter_map(move |x| x.2[j].map(|v| (x.0, v)));
+            let set = fig(a, b).find(|x| x.1 < TOO_NOISY_DB).map_or(f64::NAN, |x| x.0 - a);
+            let clear = fig(b, f64::INFINITY).find(|x| x.1 >= TOO_NOISY_DB).map_or(f64::NAN, |x| x.0 - b);
+            let side = |lo, hi| fig(lo, hi).last().map_or("null", |x| if x.1 < TOO_NOISY_DB { "true" } else { "false" });
+            format!(
+                "{{\"rule\":{},\"set_s\":{},\"clear_s\":{},\"before\":{},\"during\":{}}}",
+                string(NOISE_RULES[j].0),
+                num(set),
+                num(clear),
+                side(0.0, a),
+                side(a, b)
+            )
+        })
+        .collect();
+    format!(
+        "{{\"dur_s\":{},\"von_lo\":{},\"von_hi\":{},\"rules\":[{}]}}",
+        num(y.len() as f64 / FS as f64),
+        num(von_lo),
+        num(von_hi),
+        rules.join(",")
+    )
+}
+
 fn load_noises(dir: &str) -> Vec<(String, Vec<f32>)> {
     let mut v: Vec<(String, Vec<f32>)> = std::fs::read_dir(dir)
         .expect("noise dir")
@@ -547,7 +695,7 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (Some(man), Some(cm), Some(out)) = (arg(&a, "--manifest"), arg(&a, "--cmudict"), arg(&a, "--out")) else {
         eprintln!(
-            "usage: vocalotl-livevq --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4] [--noise DIR] [--gate-study | --floor-study | --breath-equiv]"
+            "usage: vocalotl-livevq --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4] [--noise DIR] [--gate-study | --floor-study | --breath-equiv | --breath-check3]"
         );
         std::process::exit(2)
     };
@@ -562,7 +710,8 @@ fn main() {
         Study::Plain
     };
     let breath_equiv = a.iter().any(|x| x == "--breath-equiv");
-    assert!(!breath_equiv || noises.is_some(), "--breath-equiv needs --noise");
+    let check3 = a.iter().any(|x| x == "--breath-check3");
+    assert!(!(breath_equiv || check3) || noises.is_some(), "--breath-equiv and --breath-check3 need --noise");
     let dict = Arc::new(text::load_cmudict(&std::fs::read(cm).expect("cmudict")));
     let dir = std::path::Path::new(&man)
         .parent()
@@ -645,6 +794,33 @@ fn main() {
                 for k in order {
                     let (unit, sex, uts) = &units[k];
                     let var = unit.split_once('~').map_or("", |x| x.1);
+                    if check3 {
+                        if !var.is_empty() {
+                            continue;
+                        }
+                        let b: Vec<UttOut> = uts.iter().skip(n_a).map(|u| process_utt(&model, &dict, u, &cfg)).collect();
+                        let pcm: Vec<&[f32]> = b.iter().filter_map(|o| o.audio_and_vowels().map(|x| x.0)).collect();
+                        let s = join(&pcm, UTT_GAP_S);
+                        let ns = noises.as_ref().as_ref().expect("noise");
+                        let (env, n) = noise_of(ns, id, s.len());
+                        let conds: Vec<String> = std::iter::once(("clean".to_string(), s.clone()))
+                            .chain(SNRS.iter().map(|&snr| (format!("{snr}"), noisy(&s, &n, snr).0)))
+                            .map(|(c, y)| format!("\"{c}\":{}", check3_json(&y)))
+                            .collect();
+                        let (z, lo, hi) = switch_stream(&s, ns, id);
+                        let line = format!(
+                            "{{\"unit\":{},\"sex\":{},\"env\":{},\"dur_s\":{},\"conds\":{{{}}},\"switch\":{}}}",
+                            string(unit),
+                            string(sex),
+                            string(env),
+                            num(s.len() as f64 / FS as f64),
+                            conds.join(","),
+                            switch_json(&z, lo, hi)
+                        );
+                        let _ = tx.send((i, k, line));
+                        eprintln!("{unit} done");
+                        continue;
+                    }
                     if breath_equiv {
                         if !var.is_empty() {
                             continue;
@@ -760,6 +936,61 @@ mod tests {
             let got = 10.0 * (speech_power(&speech) / pn).log10();
             assert!((got - snr).abs() < 0.01, "{snr} {got} {g}");
         }
+    }
+
+    /// A synthetic speaker: 1.2 s vowels at 150 Hz with 0.8 s pauses, in a room of white-ish noise.
+    fn synth_talk(secs: f64) -> (Vec<f32>, Vec<(String, Vec<f32>)>) {
+        let n = (secs * FS as f64) as usize;
+        let s: Vec<f32> = (0..n)
+            .map(|i| {
+                let t = i as f64 / FS as f64;
+                if t % 2.0 < 1.2 {
+                    (0.2 * ((0..8).map(|h| (2.0 * std::f64::consts::PI * 150.0 * (h + 1) as f64 * t).sin() / (h + 1) as f64).sum::<f64>())) as f32
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        let room: Vec<f32> = (0..FS as usize * 30).map(|i| ((fnv(&i.to_string()) % 2001) as f32 / 1000.0 - 1.0) * 0.1).collect();
+        (s, vec![("ROOM".to_string(), room)])
+    }
+
+    #[test]
+    fn room_change_stream_has_the_noise_levels_of_the_prereg() {
+        let (s, ns) = synth_talk(30.0);
+        let (y, lo, hi) = switch_stream(&s, &ns, "x");
+        assert!(y.len() as f64 >= SWITCH_LEN_S * FS as f64);
+        let (_, n) = noise_of(&ns, "x", y.len());
+        let z: Vec<f32> = s.iter().cycle().take(y.len()).copied().collect();
+        let pn = |a: f64, b: f64| {
+            let r = (a * FS as f64) as usize..(b * FS as f64) as usize;
+            10.0 * (speech_power(&z) / (y[r.clone()].iter().zip(&z[r]).map(|(a, b)| ((a - b) as f64).powi(2)).sum::<f64>() / ((b - a) * FS as f64))).log10()
+        };
+        let pw = 10.0 * (n.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / n.len() as f64).log10();
+        let pw_lo = 10.0 * (n[..(40 * FS) as usize].iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / (40 * FS) as f64).log10();
+        assert!((pn(0.0, 40.0) - (30.0 - (pw_lo - pw))).abs() < 0.01, "{}", pn(0.0, 40.0));
+        assert!((pn(45.0, 65.0) - pn(0.0, 40.0) + 15.0).abs() < 1.0, "{}", pn(45.0, 65.0));
+        assert!(lo > hi);
+    }
+
+    #[test]
+    fn check3_summarises_every_rule_and_the_room_change() {
+        let (s, ns) = synth_talk(40.0);
+        let (_, n) = noise_of(&ns, "x", s.len());
+        let j = parse(&check3_json(&noisy(&s, &n, 20.0).0)).unwrap();
+        let rules = j.get("rules").unwrap().as_arr().unwrap();
+        assert_eq!(rules.len(), vocalotl_dsp::livebreath::NOISE_RULES.len());
+        let n_von = j.get("n_von").unwrap().as_f64().unwrap();
+        let v60 = &rules[0];
+        assert!(v60.get("n_fig").unwrap().as_f64().unwrap() <= n_von && n_von > 0.0);
+        assert!(j.get("n_both").unwrap().as_f64().unwrap() > 0.0);
+        let (z, lo, hi) = switch_stream(&s, &ns, "x");
+        let w = parse(&switch_json(&z, lo, hi)).unwrap();
+        let rules = w.get("rules").unwrap().as_arr().unwrap();
+        let set = |k: usize| rules[k].get("set_s").and_then(|v| v.as_f64());
+        // the recent-floor rules see the louder room within seconds; the current one does not within the 30 s
+        assert!(set(0).is_none(), "{:?}", set(0));
+        assert!(set(2).is_some_and(|v| v <= 6.0), "{:?}", set(2));
     }
 
     #[test]

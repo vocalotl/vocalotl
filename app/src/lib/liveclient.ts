@@ -1,13 +1,22 @@
-// Main-thread side of live pitch: sends microphone blocks to the worker, keeps the frames of the last seconds and the
+// Main-thread side of live pitch: sends microphone blocks to the pitch worker (and a copy to the breathiness worker), keeps the frames of the last seconds and the
 // readings the screen shows. Nothing is stored; the worker holds about two seconds of audio and drops it as it goes.
 import type { Mic, Recorder } from './capture';
 import type { BreathReading } from './dsp';
 import { Classifier, HOP_S, type Frame } from './livepitch';
+import { MEASURES } from './livemeasures';
 
 let shared: Worker | null = null;
+let breathShared: Worker | null = null;
+/** The live breathiness worker (its own, so that a reading never delays the pitch display), created with the pitch worker when breathiness is available; it stays, as that one. */
+function breathWorker(): Worker | null {
+  if (!MEASURES.breathiness.available) return null;
+  breathShared ??= new Worker(new URL('./livebreath.worker.ts', import.meta.url), { type: 'module' });
+  return breathShared;
+}
 let loaded: Promise<number> | null = null;
 /** The one live-pitch worker. Opening the Live screen creates it, which starts loading the dsp WASM at once. The worker stays (it holds only the dsp, about 0.4 MB) so the next visit needs no network offline. */
 export function warmUp(): Worker {
+  breathWorker();
   if (!shared) {
     const w = new Worker(new URL('./livepitch.worker.ts', import.meta.url), { type: 'module' });
     shared = w;
@@ -38,8 +47,10 @@ export class LiveSession {
   /** Latency samples (ms) of the session, for the e2e measurement. */
   latencies: number[] = [];
   #worker: Worker;
+  #breathW: Worker | null;
   #rec: Recorder | null = null;
   #listener: (e: MessageEvent) => void = () => {};
+  #breathListener: (e: MessageEvent) => void = () => {};
   #ready: Promise<void>;
   constructor(
     private readonly mic: Mic,
@@ -48,12 +59,23 @@ export class LiveSession {
     onBlock?: (block: Float32Array) => void,
   ) {
     this.#worker = warmUp();
-    this.#ready = new Promise((ok) => {
+    this.#breathW = breathWorker();
+    const breathReady = new Promise<void>((ok) => {
+      this.#breathListener = (e: MessageEvent) => {
+        const m = e.data as { type: 'ready' } | { type: 'breath'; reading: BreathReading | null };
+        if (m.type === 'ready') return ok();
+        this.breath = m.reading;
+        this.onChange();
+      };
+      if (!this.#breathW) return ok();
+      this.#breathW.addEventListener('message', this.#breathListener);
+      this.#breathW.postMessage({ type: 'init', rate: mic.rate });
+    });
+    const pitchReady = new Promise<void>((ok) => {
       this.#listener = (e: MessageEvent) => {
         const m = e.data as
           | { type: 'ready' }
           | { type: 'loaded' }
-          | { type: 'breath'; reading: BreathReading | null }
           | {
               type: 'frames';
               frames: Frame[];
@@ -62,11 +84,6 @@ export class LiveSession {
             };
         if (m.type === 'ready') return ok();
         if (m.type === 'loaded') return;
-        if (m.type === 'breath') {
-          this.breath = m.reading;
-          this.onChange();
-          return;
-        }
         this.#apply(m.frames, m.revised);
         const end = performance.now();
         const ms = end - m.sent;
@@ -78,6 +95,7 @@ export class LiveSession {
       };
       this.#worker.addEventListener('message', this.#listener);
     });
+    this.#ready = Promise.all([pitchReady, breathReady]).then(() => {});
     this.#worker.postMessage({ type: 'init', rate: mic.rate });
     this.#onBlock = onBlock;
   }
@@ -106,6 +124,10 @@ export class LiveSession {
       (block) => {
         const audio = block;
         this.#onBlock?.(audio);
+        if (this.#breathW) {
+          const copy = audio.slice();
+          this.#breathW.postMessage({ type: 'block', audio: copy, sent: 0 }, [copy.buffer]);
+        }
         this.#worker.postMessage({ type: 'block', audio, sent: performance.now() }, [audio.buffer]);
       },
       false,
@@ -118,6 +140,8 @@ export class LiveSession {
     this.#rec = null;
     this.#worker.removeEventListener('message', this.#listener);
     this.#worker.postMessage({ type: 'reset' });
+    this.#breathW?.removeEventListener('message', this.#breathListener);
+    this.#breathW?.postMessage({ type: 'reset' });
   }
 }
 

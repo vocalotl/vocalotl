@@ -135,34 +135,106 @@ fn first_argmax(v: &[f64]) -> (f64, usize) {
 }
 
 pub fn track_f0(pcm: &[f64], fs: u32) -> F0Track {
-    let x = if fs == FS_TRACK {
+    let x = to_track_rate(pcm, fs);
+    let mut om = ObsMaker::new();
+    let obs: Vec<FrameObs> = (0..track_frames(x.len())).map(|fi| om.frame(&x, fi)).collect();
+    decode(&obs.iter().collect::<Vec<_>>())
+}
+
+/// Rate (Hz) the tracker works at.
+pub const TRACK_RATE: u32 = FS_TRACK;
+/// Hop of the tracker's frames in samples at [`TRACK_RATE`] (10 ms).
+pub const TRACK_HOP: usize = 80;
+/// Frame `fi` of [`track_f0`] reads the samples `fi TRACK_HOP - TRACK_REACH.0 ..` `fi TRACK_HOP + TRACK_REACH.1` (at
+/// [`TRACK_RATE`]; outside the signal as zeros) and nothing else: half the 50 ms integration window before its centre, the rest of
+/// the window and the longest lag after.
+pub const TRACK_REACH: (usize, usize) = (200, 200 + (FS_TRACK as f64 / F0_MIN).ceil() as usize + 1);
+
+/// The signal [`track_f0`] tracks: `pcm` resampled to [`TRACK_RATE`] (`resample::resample_to`).
+pub fn to_track_rate(pcm: &[f64], fs: u32) -> Vec<f64> {
+    if fs == FS_TRACK {
         pcm.to_vec()
     } else {
         resample_to(pcm, fs, FS_TRACK)
-    };
-    let sr = FS_TRACK as f64;
-    let hop = 80usize; // 10 ms
-    let tau_max = (sr / F0_MIN).ceil() as usize + 1;
-    let tau_min = (sr / F0_MAX).floor() as usize;
-    let w = 400usize; // integration window (50 ms)
-    let nfr = x.len() / hop + 1;
-    let n_bins = ((12.0 * (F0_MAX / F0_MIN).log2()) / BIN_ST).ceil() as usize + 1;
-    let beta = beta_pdf_weights();
-    let thresholds: Vec<f64> = (1..=N_THRESH).map(|i| i as f64 / N_THRESH as f64).collect();
-    // beta[ti] * (1 - e^-B), the Boltzmann rank weights e^(-B rank) and the normalisers 1 - e^(-B n): functions of the threshold index, the
-    // rank and the count only, so computed once (the same expressions as in the frame loop they replace)
-    let bc1: Vec<f64> = beta.iter().map(|b| b * (1.0 - (-BOLTZMANN).exp())).collect();
-    const MAX_TROUGHS: usize = 128;
-    let e_rank: Vec<f64> = (0..MAX_TROUGHS).map(|r| (-BOLTZMANN * r as f64).exp()).collect();
-    let norm_n: Vec<f64> = (0..MAX_TROUGHS).map(|n| (1.0 - (-BOLTZMANN * n as f64).exp()).max(1e-300)).collect();
-    // observation: candidate probability per bin, per frame (sparse)
-    let mut cand: Vec<Vec<(usize, f64, f64)>> = Vec::with_capacity(nfr);
-    let mut vprob = Vec::with_capacity(nfr);
-    let mut d = vec![0.0; tau_max + 1];
-    let mut e_lag = vec![0.0; tau_max + 1];
-    let mut cmnd = vec![1.0; tau_max + 1];
-    let mut seg = vec![0.0; w + tau_max];
-    for fi in 0..nfr {
+    }
+}
+
+/// Number of frames [`track_f0`] gives for `n` samples at [`TRACK_RATE`].
+pub fn track_frames(n: usize) -> usize {
+    n / TRACK_HOP + 1
+}
+
+/// What pYIN observes in one frame: candidates (pitch bin, probability, frequency in Hz) and the voicing probability.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrameObs {
+    cand: Vec<(usize, f64, f64)>,
+    vprob: f64,
+}
+
+/// Computes the observation of frames of [`track_f0`] (its constants and buffers, set up once).
+pub struct ObsMaker {
+    sr: f64,
+    tau_max: usize,
+    tau_min: usize,
+    w: usize,
+    n_bins: usize,
+    beta: Vec<f64>,
+    thresholds: Vec<f64>,
+    bc1: Vec<f64>,
+    e_rank: Vec<f64>,
+    norm_n: Vec<f64>,
+    d: Vec<f64>,
+    e_lag: Vec<f64>,
+    cmnd: Vec<f64>,
+    seg: Vec<f64>,
+}
+
+const MAX_TROUGHS: usize = 128;
+
+impl Default for ObsMaker {
+    fn default() -> Self {
+        ObsMaker::new()
+    }
+}
+
+impl ObsMaker {
+    pub fn new() -> ObsMaker {
+        let sr = FS_TRACK as f64;
+        let tau_max = (sr / F0_MIN).ceil() as usize + 1;
+        let tau_min = (sr / F0_MAX).floor() as usize;
+        let w = 400usize; // integration window (50 ms)
+        let n_bins = ((12.0 * (F0_MAX / F0_MIN).log2()) / BIN_ST).ceil() as usize + 1;
+        let beta = beta_pdf_weights();
+        let thresholds: Vec<f64> = (1..=N_THRESH).map(|i| i as f64 / N_THRESH as f64).collect();
+        // beta[ti] * (1 - e^-B), the Boltzmann rank weights e^(-B rank) and the normalisers 1 - e^(-B n): functions of the threshold
+        // index, the rank and the count only, so computed once (the same expressions as in the frame loop they replace)
+        let bc1: Vec<f64> = beta.iter().map(|b| b * (1.0 - (-BOLTZMANN).exp())).collect();
+        let e_rank: Vec<f64> = (0..MAX_TROUGHS).map(|r| (-BOLTZMANN * r as f64).exp()).collect();
+        let norm_n: Vec<f64> = (0..MAX_TROUGHS).map(|n| (1.0 - (-BOLTZMANN * n as f64).exp()).max(1e-300)).collect();
+        ObsMaker {
+            sr,
+            tau_max,
+            tau_min,
+            w,
+            n_bins,
+            beta,
+            thresholds,
+            bc1,
+            e_rank,
+            norm_n,
+            d: vec![0.0; tau_max + 1],
+            e_lag: vec![0.0; tau_max + 1],
+            cmnd: vec![1.0; tau_max + 1],
+            seg: vec![0.0; w + tau_max],
+        }
+    }
+
+    /// The observation of frame `fi` of [`track_f0`] on `x` (at [`TRACK_RATE`]).
+    pub fn frame(&mut self, x: &[f64], fi: usize) -> FrameObs {
+        let (sr, tau_max, tau_min, w, n_bins) = (self.sr, self.tau_max, self.tau_min, self.w, self.n_bins);
+        let (thresholds, beta, bc1, e_rank, norm_n) = (&self.thresholds, &self.beta, &self.bc1, &self.e_rank, &self.norm_n);
+        let (d, e_lag, cmnd, seg) = (&mut self.d, &mut self.e_lag, &mut self.cmnd, &mut self.seg);
+        let hop = TRACK_HOP;
         let start = (fi * hop) as isize - (w / 2) as isize;
         let seg_len = w + tau_max;
         if start >= 0 && (start as usize) + seg_len <= x.len() {
@@ -228,7 +300,7 @@ pub fn track_f0(pcm: &[f64], fs: u32) -> F0Track {
                     .unwrap();
                 let below_min: f64 = thresholds
                     .iter()
-                    .zip(&beta)
+                    .zip(beta)
                     .filter(|(&th, _)| th <= tr[gmin].1)
                     .map(|(_, b)| *b)
                     .sum();
@@ -243,9 +315,16 @@ pub fn track_f0(pcm: &[f64], fs: u32) -> F0Track {
             }
         }
         let tot: f64 = probs.iter().map(|p| p.1).sum::<f64>().min(1.0);
-        vprob.push(tot);
-        cand.push(probs);
+        FrameObs { cand: probs, vprob: tot }
     }
+}
+
+/// The F0 track of frames with the observations `obs` (the Viterbi decoding of [`track_f0`]).
+pub fn decode(frames: &[&FrameObs]) -> F0Track {
+    let sr = FS_TRACK as f64;
+    let hop = TRACK_HOP;
+    let nfr = frames.len();
+    let n_bins = ((12.0 * (F0_MAX / F0_MIN).log2()) / BIN_ST).ceil() as usize + 1;
     // Viterbi over n_bins voiced states plus ONE unvoiced state (the unvoiced pitch bin carries no information, so
     // librosa's per-bin unvoiced states are collapsed: every V<->U transition costs SWITCH and the unvoiced emission is (1-p)/n_bins, as in the per-bin chain).
     let maxd = ((MAX_RATE_OCT_S * 12.0 * (hop as f64 / sr)) / BIN_ST).round() as isize;
@@ -269,14 +348,14 @@ pub fn track_f0(pcm: &[f64], fs: u32) -> F0Track {
         bf.resize(n_bins, 0.0);
         bp.clear();
         bp.resize(n_bins, 0.0);
-        for &(b, p, f) in &cand[fi] {
+        for &(b, p, f) in &frames[fi].cand {
             out[b] += p;
             if p > bp[b] {
                 bp[b] = p;
                 bf[b] = f;
             }
         }
-        out[u] = (1.0 - vprob[fi]).max(0.0) / n_bins as f64;
+        out[u] = (1.0 - frames[fi].vprob).max(0.0) / n_bins as f64;
         for v in out.iter_mut() {
             *v = if *v == 0.0 { ln_empty } else { (*v + 1e-12).ln() };
         }
@@ -351,7 +430,7 @@ pub fn track_f0(pcm: &[f64], fs: u32) -> F0Track {
     F0Track {
         hop: hop as f64 / sr,
         f0,
-        voiced_prob: vprob,
+        voiced_prob: frames.iter().map(|o| o.vprob).collect(),
     }
 }
 
