@@ -132,11 +132,43 @@ interface Exports {
   vl_resample(pcm: number, n: number, from: number, to: number): number;
   vl_breath_open(rate: number): void;
   vl_breath_close(): void;
-  vl_breath_push(pcm: number, n: number, f0: number, vp: number, nf: number): number;
+  vl_breath_push(
+    pcm: number,
+    n: number,
+    f0: number,
+    vp: number,
+    nf: number,
+  ): number;
   vl_breath_audio(pcm: number, n: number): void;
   vl_reso_open(): void;
   vl_reso_close(): void;
-  vl_reso_push(pcm: number, n: number, f0: number, nf: number, labels: number, nl: number): number;
+  vl_reso_push(
+    pcm: number,
+    n: number,
+    f0: number,
+    nf: number,
+    labels: number,
+    nl: number,
+  ): number;
+  vl_vowel_open(): void;
+  vl_vowel_close(): void;
+  vl_vowel_push(
+    pcm: number,
+    n: number,
+    f0: number,
+    nf: number,
+    pieces: number,
+    np: number,
+  ): number;
+}
+
+/** The resonance of one vowel (ln of the scale): half formants, half harmonics; the harmonic half alone when the formants could not be read. */
+export interface VowelMeasure {
+  value: number;
+  formants: number | null;
+  harmonics: number;
+  /** Median pitch, Hz. */
+  f0: number;
 }
 
 /** One reading of live resonance: the scale on the check-in scale (null with too little vowel material in the 10 s window) and the vowel chunks behind it. */
@@ -160,7 +192,10 @@ export interface Dsp {
   /** F0 in Hz per 10 ms frame, 0 = unvoiced. */
   f0Track(pcm: Float32Array, rate: number): Float32Array;
   /** F0 (Hz, 0 = unvoiced) and pYIN's voicing probability per 10 ms frame. */
-  f0TrackVp(pcm: Float32Array, rate: number): { f0: Float32Array; vp: Float32Array };
+  f0TrackVp(
+    pcm: Float32Array,
+    rate: number,
+  ): { f0: Float32Array; vp: Float32Array };
   /** Live breathiness of one microphone stream (crates/dsp/src/livebreath.rs): open, push samples, close. */
   breathOpen(rate: number): void;
   /** Microphone samples since the last push, then a reading; the session resamples to 16 kHz and tracks F0 itself (as the study). */
@@ -170,8 +205,20 @@ export interface Dsp {
   breathClose(): void;
   /** Live resonance of one 16 kHz stream (crates/dsp/src/livereso.rs): open, push samples with the pitch frames and vowel labels finished since the last push, close. */
   resoOpen(): void;
-  resoPush(pcm16k: Float32Array, f0: Float32Array, labels: Int32Array): ResoReading | null;
+  resoPush(
+    pcm16k: Float32Array,
+    f0: Float32Array,
+    labels: Int32Array,
+  ): ResoReading | null;
   resoClose(): void;
+  /** Resonance of single vowels of one 16 kHz stream (crates/dsp/src/livevowel.rs): push samples and finished pitch frames, and measure pieces of vowels (4 numbers each, `liveVowelPieces`): one value or null per piece. */
+  vowelOpen(): void;
+  vowelPush(
+    pcm16k: Float32Array,
+    f0: Float32Array,
+    pieces: Int32Array,
+  ): (VowelMeasure | null)[] | null;
+  vowelClose(): void;
 }
 
 export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
@@ -252,14 +299,27 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
       );
     },
     f0TrackVp: (pcm, rate) => {
-      const bytes = withPcm(pcm, (p) => readResult(w.vl_f0_track_vp(p, pcm.length, rate)));
-      const all = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+      const bytes = withPcm(pcm, (p) =>
+        readResult(w.vl_f0_track_vp(p, pcm.length, rate)),
+      );
+      const all = new Float32Array(
+        bytes.buffer,
+        bytes.byteOffset,
+        bytes.byteLength / 4,
+      );
       const n = all.length / 2;
       return { f0: all.subarray(0, n), vp: all.subarray(n) };
     },
     breathOpen: (rate) => w.vl_breath_open(rate),
     breathClose: () => w.vl_breath_close(),
-    breathPush: (pcm) => JSON.parse(dec.decode(withPcm(pcm, (p) => readResult(w.vl_breath_push(p, pcm.length, 0, 0, 0))))),
+    breathPush: (pcm) =>
+      JSON.parse(
+        dec.decode(
+          withPcm(pcm, (p) =>
+            readResult(w.vl_breath_push(p, pcm.length, 0, 0, 0)),
+          ),
+        ),
+      ),
     breathAudio: (pcm) => withPcm(pcm, (p) => w.vl_breath_audio(p, pcm.length)),
     resoOpen: () => w.vl_reso_open(),
     resoClose: () => w.vl_reso_close(),
@@ -269,7 +329,32 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
           withPcm(pcm, (p) =>
             withPcm(f0, (a) =>
               withI32(labels, (b) =>
-                readResult(w.vl_reso_push(p, pcm.length, a, f0.length, b, labels.length)),
+                readResult(
+                  w.vl_reso_push(p, pcm.length, a, f0.length, b, labels.length),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    vowelOpen: () => w.vl_vowel_open(),
+    vowelClose: () => w.vl_vowel_close(),
+    vowelPush: (pcm, f0, pieces) =>
+      JSON.parse(
+        dec.decode(
+          withPcm(pcm, (p) =>
+            withPcm(f0, (a) =>
+              withI32(pieces, (b) =>
+                readResult(
+                  w.vl_vowel_push(
+                    p,
+                    pcm.length,
+                    a,
+                    f0.length,
+                    b,
+                    pieces.length / 4,
+                  ),
+                ),
               ),
             ),
           ),

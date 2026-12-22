@@ -43,6 +43,8 @@ declare module '@align/align.js' {
     /** Live vowel labeller (needs livevowel.bin): start, push 16 kHz blocks (frames x 11 group posteriors), stop. */
     liveVowelStart(): number;
     liveVowelPush(audio: Float32Array): Float32Array;
+    /** Whole vowels finished by the last push: (vowel 0-9, first frame, end frame, piece of a long vowel) each. */
+    liveVowelPieces(): Int32Array;
     liveVowelStop(): void;
   }
   export function loadAligner(

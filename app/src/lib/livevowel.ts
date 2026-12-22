@@ -2,7 +2,7 @@
 // model livevowel.bin, 92.5 ms look-ahead) labels each 10 ms frame, and the dsp's live resonance (crates/dsp/src/livereso.rs) reads
 // the vowel chunks of the last 10 s on the check-in scale. Worker-side only; no screen uses it yet.
 
-import type { Dsp, ResoReading } from './dsp';
+import type { Dsp, ResoReading, VowelMeasure } from './dsp';
 
 /** The ten vowels of the resonance models, in the order of the labeller's group posteriors and the dsp's label indices. */
 export const VOWELS = [
@@ -28,6 +28,7 @@ export const RATE = 16000;
 export interface VowelLabeller {
   liveVowelStart(): number;
   liveVowelPush(audio16k: Float32Array): Float32Array;
+  liveVowelPieces(): Int32Array;
   liveVowelStop(): void;
 }
 
@@ -64,5 +65,56 @@ export class LiveResonance {
   close(): void {
     this.labeller.liveVowelStop();
     this.dsp.resoClose();
+  }
+}
+
+/** The resonance of one vowel as it was said, or of 0.15 s of a held one. */
+export interface LiveVowel extends VowelMeasure {
+  vowel: (typeof VOWELS)[number];
+  /** Seconds from the start of the stream. */
+  start: number;
+  end: number;
+  /** 0 for the first or only piece of a vowel, then counting up while it is held. */
+  piece: number;
+}
+
+/** Left edge of label frame j, s. */
+const frameStart = (j: number) => 0.0075 + 0.01 * j;
+
+/** One value per vowel, no averaging (docs/research/prereg-live-vowels-3.md): push 16 kHz blocks with the pitch frames (F0 Hz per 10 ms,
+ *  0 = unvoiced) finished since the last push; returns the vowels finished by it. A vowel longer than 0.3 s comes in pieces of 0.15 s from its
+ *  start while it lasts. Vowels too quiet, unvoiced or short to measure are left out. */
+export class LiveVowels {
+  constructor(
+    private readonly labeller: VowelLabeller,
+    private readonly dsp: Dsp,
+  ) {
+    labeller.liveVowelStart();
+    dsp.vowelOpen();
+  }
+
+  push(audio16k: Float32Array, f0: Float32Array): LiveVowel[] {
+    this.labeller.liveVowelPush(audio16k);
+    const pieces = this.labeller.liveVowelPieces();
+    const values = this.dsp.vowelPush(audio16k, f0, pieces) ?? [];
+    return values.flatMap((v, i) => {
+      const [vowel, a, b, piece] = pieces.subarray(4 * i, 4 * i + 4);
+      return v
+        ? [
+            {
+              ...v,
+              vowel: VOWELS[vowel],
+              start: frameStart(a),
+              end: frameStart(b),
+              piece,
+            },
+          ]
+        : [];
+    });
+  }
+
+  close(): void {
+    this.labeller.liveVowelStop();
+    this.dsp.vowelClose();
   }
 }
