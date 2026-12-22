@@ -1,0 +1,58 @@
+{
+ "note": "Frozen after explore, before confirm (prereg-live-vowels-2.md). trees: git objects at the commit explore ran on.",
+ "explore_run": 51032626975,
+ "explore_commit": "b0e24822ba7259773217fed29e935657fadae74f",
+ "explore_readings_sha256": "e35fb58071b3678a42dafde0b639a340e24bc9991bb17a94fc551b45c0c1b884",
+ "model_run": 50981564693,
+ "model_sha256": "73e161a14a54159f9750ce53a36a3627393c4247f19ec431add508e642a8bbf3",
+ "calibration_ln": {
+  "APP@10": -0.005407190418209813,
+  "APP@20": -0.0033846832836923885,
+  "APP@30": -0.003172111909799352,
+  "OLD@10": -0.006398819520536328,
+  "OLD@20": -0.004602721916887834,
+  "OLD@30": -0.005478528259933703,
+  "APPOR@10": -0.0028982977186867986,
+  "APPOR@20": -0.003573210525830796,
+  "APPOR@30": -0.003371612634172367
+ },
+ "windows_s": {
+  "read": 20.0,
+  "free": null
+ },
+ "labeller_wasm_p95_ms": 4.24,
+ "passes": {
+  "phone": [
+   20.0,
+   30.0
+  ],
+  "clean": [
+   10.0,
+   20.0,
+   30.0
+  ],
+  "free": []
+ },
+ "trees": {
+  "crates/dsp": "4028314637da3b2e317ee897e9bafe328770dad0",
+  "crates/pipeline": "e0969af773ac354e703c8d09bd4ae21a2662a3e6",
+  "crates/align/src": "a7d34edb1444d96f9cf8c3113080471b0c230ed4",
+  "crates/align/data": "0755c9a8dd38e7653c9ecd21c34556cbce05f6b4",
+  "crates/align/Cargo.toml": "341eb5ed94775e6cacd3a1ffec1dd987d84e7b38",
+  "crates/align/models/livevowel.bin": "e5041f7ce936fe3c0b170947c2138aade20550b5",
+  "bench/live/score.py": "b59bd303f7e52a0aebdf78d7cc7aafffd5ca72b6",
+  "bench/livevowel/score.py": "fc4a8a05cf6df22df74e72e3262a9f384619b763",
+  "bench/livevowel/pf_score.py": "b8f9b136a5e91c86565ba537843642b542fcfdc6",
+  "bench/livevowel/pf_prep.py": "6d31f892afaa7d5f48052e2ccab0009f114f2c5c",
+  "bench/livevowel/rt_prep.py": "e21f8b505859c5d90224bb9a1a0d5b4b4d60b260",
+  "bench/livevowel/rt_score.py": "964e8fa7454bc6e233961765b6c289dae4b87585",
+  "bench/livevowel/rt_guard.py": "9dc952597861612da8d50de6222c19ccab275894",
+  "bench/livevowel/rt_pick.py": "cf0b190011e92554d11790d755a7dee8a1dbf2ff",
+  "bench/livevowel/clean_speakers2.json": "b131a59d6c54677c79474ede92625b779c6a3f6c",
+  "bench/livevq/phone_prep.py": "e35ec2fedfbdd5c0e443d9413fe34a66909b47b5",
+  "bench/real/m3b_fetch.py": "deaf1f43d32e758570fd06c924324e95b155f7f2",
+  "bench/real/lists.py": "7d2ae288e9094e4e72325b18144a383a76bbae37",
+  ".github/workflows/live-reso2.yml": "17df3c034dd4e0f071cd33174102ac5a3abb7a2c",
+  "docs/research/prereg-live-vowels-2.md": "f4bddd2240b4a628e090a33d177292f6532f7291"
+ }
+}
