@@ -19,7 +19,9 @@
 .g-obj [role="radio"][aria-checked="true"]{background:var(--surface);color:var(--text);box-shadow:var(--elev-1);font-weight:var(--fw-semibold)}
 .g-obj [role="radio"]:focus-visible{outline:2px solid var(--focus-ring);outline-offset:1px}
 @media (pointer:coarse){.g-obj [role="radio"]{min-height:44px}.g-obj{padding:0}}
-@media (max-width:639px){.g-obj [role="radio"]{padding:0 min(10px,calc(10vw - 28px))}}
+@media (max-width:639px){.g-obj [role="radio"]{padding:0 10px}}
+/* five options only just fit a narrow phone, and text widths differ between machines: share the row instead of padding */
+@media (max-width:389px){.g-obj{display:flex;align-self:stretch}.g-obj [role="radio"]{flex:1 0 auto;justify-content:center;padding:0 2px}}
 
 .g-band{position:relative}
 .g-band svg{display:block;width:100%;height:auto;overflow:visible}
