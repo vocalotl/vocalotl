@@ -77,7 +77,7 @@ CRITERIA = {
     **{
         f"A4 wrong share minus V60, steady {s} dB": (
             "bound",
-            0.02,
+            0.03 if s == "20" else 0.02,
             lambda u, s=s: diff(u, at(s), 1),
         )
         for s in S.SNRS

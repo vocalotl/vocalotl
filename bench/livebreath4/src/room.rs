@@ -4,9 +4,10 @@
 //! Voice over noise is `checks::check_audio`'s figure over the last minute: the 95th percentile frame level minus the median level of
 //! the pauses of at least 0.6 s. When a room gets louder its pauses sit above the minute's pause threshold until the louder room fills
 //! most of the minute, so that figure alone ([`Recent::None`], the app's rule `V60`) sees it about 50 s late. A recent floor may
-//! therefore raise the minute's floor, never lower it, and only when it has enough evidence:
+//! therefore raise the minute's floor, and only when it has enough evidence:
 //! - [`Recent::Pauses`]: each of the last `k` pauses, found against the quietest frames of the last `tail_s` seconds, was louder than the
-//!   minute's floor by at least `jump_db`; the floor is then the quietest of them. The next quiet pause takes the raise away;
+//!   minute's floor by at least `jump_db`; the floor is then the quietest of them. The next quiet pause takes the raise away. With
+//!   `lower_db` they may also lower it, by the same evidence the other way;
 //! - [`Recent::Quiet`]: the quietest frames (5th percentile) of the last `tail_s` seconds are, without needing a pause.
 //!
 //! The state then has hysteresis: too noisy below `SET_DB - set_under_db`, and no longer from `hyst_db` above that on.
