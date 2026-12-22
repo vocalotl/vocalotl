@@ -14,6 +14,7 @@
   import type { Reference } from '../lib/reference';
   import { media } from '../lib/media.svelte';
   import IconButton from '../design/IconButton.svelte';
+  import Card from '../design/Card.svelte';
   import GroupMark from '../design/GroupMark.svelte';
   import Segmented from '../design/Segmented.svelte';
   import MapPlot from './MapPlot.svelte';
@@ -21,9 +22,8 @@
   import MapInspector from './MapInspector.svelte';
   import MapOverview from './MapOverview.svelte';
   import MapList from './MapList.svelte';
-  import { inBetween } from '../lib/heard';
+  import { crossesMiddle, type Heard } from '../lib/heard';
   import { perception } from '../lib/perceptionStore.svelte';
-  import type { Band } from '../lib/perception';
   import { goalState, setGoal } from '../lib/goalStore.svelte';
   import { targetBand, toggleFav } from '../lib/goal';
   import Star from '@lucide/svelte/icons/star';
@@ -46,7 +46,7 @@
     hasAudio = false,
     focusVoice = null,
     start = null,
-    youBand = null,
+    you = undefined,
   }: {
     reference: Reference;
     user?: MapUser;
@@ -64,8 +64,8 @@
     focusVoice?: string | null;
     /** Where you started (the goal's start session). */
     start?: { f0: number; scale: number } | null;
-    /** How your shown session may be heard (the caller passes it only while your estimate is on). */
-    youBand?: Band | null;
+    /** How your shown session may be heard, null when less certain (the caller passes it only while shown everywhere). */
+    you?: Heard | null;
   } = $props();
   // The table arrives as deep reactive state from the app; the map reads it thousands of times per frame, so it works on a
   // plain copy.
@@ -94,9 +94,12 @@
   // Gender labels are on unless switched off; the label-free view draws every voice as one grey dot.
   let labels = $state(true);
   let showTarget = $state(true);
-  // Heard-as: gone from the map with the estimate once that is hidden for good.
+  // Heard-as: gone from the map with the estimate once that is hidden; your own only while it is shown everywhere.
   const heard = $derived(
     perception.setting === 'off' ? undefined : reference.heard,
+  );
+  const yours = $derived(
+    heard && user && perception.setting === 'on' ? you : undefined,
   );
   let between = $state(false);
   const goal = $derived(goalState.goal);
@@ -113,7 +116,7 @@
   const counts = $derived(chipCounts(reference, filters));
   const inBetweenShown = $derived(
     heard
-      ? mask.flatMap((on, i) => (on && inBetween(heard, i) ? [i] : []))
+      ? mask.flatMap((on, i) => (on && crossesMiddle(heard, i) ? [i] : []))
       : [],
   );
   const toggleStar = (clip: string) => {
@@ -149,7 +152,7 @@
     if (selected.kind === 'you' && user)
       return `You: ${user.f0.toFixed(0)} Hz, resonance ${fmtRes(user.scale)}. Pitch${fmtCi(user.f0Ci, 0)}; resonance${fmtResCi(user.ci)}`;
     const i = selected.index;
-    const ringed = rings && inBetween(heard, i) ? '. Heard in between' : '';
+    const ringed = rings && crossesMiddle(heard, i) ? '. Heard in between' : '';
     return `${reference.f0[i].toFixed(0)} Hz, resonance ${fmtRes(reference.scale[i])}. ${describeVoice(i)}${ringed}`;
   });
   const n = (v: number) => v.toLocaleString('en');
@@ -232,8 +235,9 @@
     <p class="sr-only" role="status">{status}</p>
 
     {#if view === 'plot'}
-      <section
-        class="card mapcard"
+      <Card
+        as="section"
+        class="mapcard"
         aria-label="Voice map, zoomed {zoomK.toFixed(1)} times"
       >
         <div class="maptools">
@@ -303,7 +307,7 @@
           bind:viewport
           bind:zoomed
         />
-      </section>
+      </Card>
       <ul class="legend" aria-label="Legend">
         {#if labels}
           <li><GroupMark group="female" />Female (label)</li>
@@ -402,6 +406,7 @@
         canFav={!!goal}
         {labels}
         {heard}
+        you={yours}
         onfav={toggleStar}
         onshow={(i) => {
           view = 'plot';
@@ -420,7 +425,7 @@
     onpick={pick}
     {labels}
     {heard}
-    youBand={heard && perception.setting === 'on' ? youBand : null}
+    you={yours}
     highlight={!!rings}
     goal={hasTarget ? { f0: tf, sc: ts } : null}
     isFav={(clip) => favClips.has(clip)}
@@ -465,7 +470,7 @@
   .muted {
     color: var(--text-muted);
   }
-  .mapcard {
+  .map > :global(.mapcard) {
     position: relative;
     padding: var(--sp-3);
   }
@@ -554,7 +559,7 @@
     .pagehead h1 {
       font-size: var(--fs-xl);
     }
-    .mapcard {
+    .map > :global(.mapcard) {
       padding: var(--sp-2);
     }
     .maptools {
@@ -564,7 +569,7 @@
     }
     .map {
       gap: var(--sp-3);
-      padding-bottom: 232px; /* clears the phone sheet, heard-as row included */
+      padding-bottom: 300px; /* clears the phone sheet, both bars and their key included */
     }
   }
 </style>

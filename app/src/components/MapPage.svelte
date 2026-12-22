@@ -7,7 +7,8 @@
   import VoiceMap from './VoiceMap.svelte';
   import type { Cues } from '../lib/analysis';
   import { loadM3Model } from '../lib/m3';
-  import { perceptionView, type Band } from '../lib/perception';
+  import { perceptionView } from '../lib/perception';
+  import type { Heard } from '../lib/heard';
   import { perception } from '../lib/perceptionStore.svelte';
   import { goalState } from '../lib/goalStore.svelte';
   import { startAndLatest } from '../lib/goal';
@@ -23,20 +24,22 @@
   // read. Before that its domain would be computed from nothing (NaN); a plain loading state stands in.
   let sessionsRead = $state(false);
   const focusVoice = mapVoiceOf(location.hash);
-  // ◆ on the voices: how the session you are shown as may be heard, only while your estimate is on
+  // Your own result next to the voices', only while the estimate is shown everywhere
   let cues = $state.raw<Cues | undefined>();
-  let youBand = $state<Band | null>(null);
+  let you = $state.raw<Heard | null | undefined>();
   $effect(() => {
     const c = cues;
-    youBand = null;
+    you = undefined;
     if (perception.setting !== 'on' || !c) return;
     let stale = false;
     loadM3Model().then(
       (m) => {
         const v = perceptionView(m, c);
-        if (!stale && v.kind === 'estimate') youBand = v.band;
+        if (stale) return;
+        if (v.kind === 'estimate') you = v.heard;
+        else if (v.kind === 'less') you = null;
       },
-      () => {}, // no model file: no ◆
+      () => {}, // no model file: your result is left out
     );
     return () => (stale = true);
   });
@@ -87,15 +90,7 @@
 </script>
 
 {#if reference && sessionsRead}
-  <VoiceMap
-    {reference}
-    {user}
-    {past}
-    {hasAudio}
-    {focusVoice}
-    {start}
-    {youBand}
-  />
+  <VoiceMap {reference} {user} {past} {hasAudio} {focusVoice} {start} {you} />
 {:else}
   <div class="loading" data-testid="map-loading">
     <h1>Map</h1>

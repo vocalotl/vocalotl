@@ -1,23 +1,30 @@
-// "Heard as" (docs/design/map-heard.md): the perception band of a voice and the span one take of it can land in. The map
+// "Heard as" (docs/design/heard-range-2.md): where a voice lies between a typical masculine and a typical feminine one, and
+// the range one take of it can land in. Position 0: both sides of the model fit equally; -1 and 1: typical voices. The map
 // voices' results are precomputed out of fold (data/heard/map_heard.v1.json, merged into reference.json by
-// scripts/prepare-data.mjs); your own recording's span is computed here the same way (bench/mapheard/map_heard.py).
+// scripts/prepare-data.mjs); your own recording's are computed here the same way (bench/mapheard/map_heard.py).
 import { sigma_e } from '../../../bench/map_dimensions_frozen.json';
-import { bandScorer, type M3Cue, type M3Model } from './m3';
-import { BAND_SHORT, type Band } from './perception';
+import {
+  llrScorer,
+  scoreVector,
+  typicalLlr,
+  type M3Cue,
+  type M3Model,
+} from './m3';
 
-export interface Span {
-  lo: Band;
-  hi: Band;
+export interface Range {
+  lo: number;
+  hi: number;
 }
-export interface Heard extends Span {
-  band: Band;
+export interface Heard extends Range {
+  /** This take (for a map voice, all its speech). */
+  at: number;
 }
-/** Per voice, aligned with the reference table. `lo` / `hi` are -1 where no span could be drawn (less certain). */
+/** Per voice, aligned with the reference table; `p`, `lo`, `hi` are null when less certain. */
 export interface HeardTable {
-  band: number[];
   less: number[];
-  lo: number[];
-  hi: number[];
+  p: (number | null)[];
+  lo: (number | null)[];
+  hi: (number | null)[];
 }
 
 /** A voice of the table: its result, null when less certain, undefined when the table has none. */
@@ -25,27 +32,50 @@ export function heardOf(
   t: HeardTable | undefined,
   i: number,
 ): Heard | null | undefined {
-  if (!t || !(i >= 0 && i < t.band.length)) return undefined;
-  if (t.less[i] || t.band[i] < 0 || t.lo[i] < 0) return null;
-  return { band: t.band[i] as Band, lo: t.lo[i] as Band, hi: t.hi[i] as Band };
+  if (!t || !(i >= 0 && i < t.less.length)) return undefined;
+  const [at, lo, hi] = [t.p[i], t.lo[i], t.hi[i]];
+  if (t.less[i] || at === null || lo === null || hi === null) return null;
+  return { at, lo, hi };
 }
 
-/** One of the three middle bands (and not less certain). */
-export function inBetween(t: HeardTable | undefined, i: number): boolean {
+/** The range has both sides of the middle in it. */
+export function crossesMiddle(t: HeardTable | undefined, i: number): boolean {
   const h = heardOf(t, i);
-  return !!h && h.band >= 1 && h.band <= 3;
+  return !!h && h.lo < 0 && h.hi > 0;
 }
 
-const low = (b: Band) => BAND_SHORT[b].toLowerCase();
+// ---------- the drawn scale ----------
+/** The scale is drawn from -SCALE_END to SCALE_END. */
+export const SCALE_END = 1.5;
+/** A position as a percentage of the drawn scale, held to its ends. */
+export const onScale = (x: number) =>
+  ((Math.max(-SCALE_END, Math.min(SCALE_END, x)) + SCALE_END) /
+    (2 * SCALE_END)) *
+  100;
+/** Per cent of the drawn scale a range covers. */
+export const share = (r: Range) => Math.round(onScale(r.hi) - onScale(r.lo));
 
-export function spanText(h: Heard): string {
-  if (h.lo === h.hi)
-    return h.lo === h.band ? 'one take: same' : `one take: ${low(h.lo)}`;
-  return `one take: ${low(h.lo)} to ${low(h.hi)}`;
+// ---------- words ----------
+export function place(x: number): string {
+  if (x < -1) return 'the masculine end';
+  if (x < -0.2) return 'the masculine side';
+  if (x <= 0.2) return 'the middle';
+  return x <= 1 ? 'the feminine side' : 'the feminine end';
 }
-/** The whole result in words, for the places that draw it as mini steps. */
-export const heardText = (h: Heard | null) =>
-  h ? `${BAND_SHORT[h.band]}, ${spanText(h)}` : 'Less certain';
+export function rangeText(r: Range): string {
+  const a = place(r.lo);
+  const b = place(r.hi);
+  return `${a === b ? a : `${a} to ${b}`}, ${share(r)} % of the scale`;
+}
+/** The headline, from the range alone: where the bar lies against the middle mark. */
+export function rangeTitle(r: Range): string {
+  if (share(r) >= 50) return 'Wide range';
+  if (r.lo >= 0.2) return 'May sound feminine';
+  if (r.hi <= -0.2) return 'May sound masculine';
+  const feminine = r.lo >= 0 ? 1 : r.hi <= 0 ? 0 : r.hi / (r.hi - r.lo);
+  if (feminine >= 2 / 3) return 'Middle to feminine';
+  return feminine <= 1 / 3 ? 'Masculine to middle' : 'Around the middle';
+}
 
 // ---------- your own recording ----------
 const DRAWS = 2000;
@@ -82,44 +112,61 @@ function cholesky(a: number[][]): number[][] {
   return l;
 }
 
-/** The 5th to 95th percentile band of this recording's cues plus one session's cross-session error (Σ_e, frozen in
+/** A log-likelihood ratio on the scale: over the ratio a typical voice of that side gets with the same cues. */
+const onSide = (llr: number, typical: { F: number; M: number }) =>
+  llr / (llr >= 0 ? typical.F : typical.M);
+
+/** The value at share `q` of the sorted values, linear between neighbours (numpy's default). */
+function quantile(sorted: Float64Array, q: number): number {
+  const at = q * (sorted.length - 1);
+  const i = Math.floor(at);
+  const next = sorted[Math.min(i + 1, sorted.length - 1)];
+  return sorted[i] + (at - i) * (next - sorted[i]);
+}
+
+/** The 5th to 95th percentile position of this recording's cues plus one session's cross-session error (Σ_e, frozen in
  *  bench/map_dimensions_frozen.json, in the model's standardised units), less-certain draws left out; null if none is left. */
 export function takeSpan(
   m: M3Model,
   values: Record<M3Cue, number>,
   vLnS: number,
   sigma: number[][] = sigma_e,
-): Span | null {
+): Range | null {
   const cues = m.cues as M3Cue[];
   const { center, scale } = m.standardisation;
   const k = cues.length;
   const L = cholesky(sigma);
   const at = cues.map((c, i) => (values[c] - center[i]) / scale[i]); // a missing cue (NaN) stays missing
-  const band = bandScorer(m, values, vLnS);
+  const llrOf = llrScorer(m, values, vLnS);
+  const typical = typicalLlr(m, values, vLnS);
   const z = normals(SEED, DRAWS * k);
   const x = new Float64Array(k);
-  const count = [0, 0, 0, 0, 0];
-  let kept = 0;
+  const kept = new Float64Array(DRAWS);
+  let count = 0;
   for (let n = 0; n < DRAWS; n++) {
     for (let i = 0; i < k; i++) {
       let v = at[i];
       for (let j = 0; j <= i; j++) v += L[i][j] * z[n * k + j];
       x[i] = v;
     }
-    const b = band(x);
-    if (b < 0) continue;
-    count[b]++;
-    kept++;
+    const llr = llrOf(x);
+    if (!Number.isNaN(llr)) kept[count++] = onSide(llr, typical);
   }
-  if (!kept) return null;
-  /** The band of the draw at `rank` when the kept draws are in order. */
-  const ranked = (rank: number) => {
-    let b = 0;
-    for (let seen = count[0]; seen <= rank; seen += count[b]) b++;
-    return b as Band;
-  };
-  return {
-    lo: ranked(Math.floor(0.05 * (kept - 1))),
-    hi: ranked(Math.ceil(0.95 * (kept - 1))),
-  };
+  if (!count) return null;
+  const sorted = kept.subarray(0, count).sort();
+  return { lo: quantile(sorted, 0.05), hi: quantile(sorted, 0.95) };
+}
+
+/** Your own recording: this take's position and the range. */
+export function takeHeard(
+  m: M3Model,
+  values: Record<M3Cue, number>,
+  vLnS: number,
+): Heard {
+  const at = onSide(
+    scoreVector(m, values, vLnS).llr,
+    typicalLlr(m, values, vLnS),
+  );
+  // every draw less certain: nothing to spread, so only the take is marked
+  return { at, ...(takeSpan(m, values, vLnS) ?? { lo: at, hi: at }) };
 }

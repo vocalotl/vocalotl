@@ -198,17 +198,17 @@ for (const vp of sizes)
       await page.emulateMedia({ colorScheme: scheme });
       const bad = outside(page);
       await seed(page, 'on');
-      for (const [id, band] of [
-        ['b1', 1],
-        ['b2', 2],
-        ['b3', 3],
-        ['b4', 4],
-        ['b5', 5],
+      for (const [id, headline] of [
+        ['b1', /masculine|Wide/i],
+        ['b2', /masculine|Middle|middle|Wide/],
+        ['b3', /Middle|middle|Wide|sound/],
+        ['b4', /feminine|Middle|middle|Wide/],
+        ['b5', /feminine|Wide/i],
       ] as const) {
         await page.goto(`./#/session/${id}`);
         const a = page.getByTestId('perception-answer');
-        await expect(a).toHaveAttribute('data-band', String(band));
-        await expect(a).toContainText(/masculine|feminine|either/);
+        await expect(a).toContainText(headline);
+        await expect(page.getByTestId('heard-bar')).toHaveCount(1);
         await expect(page.getByTestId('perception-cue')).toHaveCount(3);
         await expect(
           page.getByRole('list', { name: 'Cues that moved it most' }),
@@ -225,10 +225,7 @@ for (const vp of sizes)
       await expect(page.getByTestId('perception-missing')).toContainText(
         'Vowel spread',
       );
-      await expect(page.getByTestId('perception-answer')).toHaveAttribute(
-        'data-band',
-        '5',
-      );
+      await expect(page.getByTestId('heard-bar')).toHaveCount(1);
       await checkPage(page, `missing ${vp.name} ${scheme}`);
       await page.goto('./#/session/short');
       await expect(page.getByTestId('perception-answer')).toHaveText(
@@ -263,10 +260,7 @@ for (const vp of sizes)
       await expect(page.getByTestId('perception-invite')).toBeVisible();
       // Show
       await page.getByTestId('perception-show').click();
-      await expect(page.getByTestId('perception-answer')).toHaveAttribute(
-        'data-band',
-        '4',
-      );
+      await expect(page.getByTestId('heard-bar')).toHaveCount(1);
       expect(
         await page.evaluate(() => localStorage.getItem('vocalotl-perception')),
       ).toBe('on');
@@ -278,7 +272,9 @@ for (const vp of sizes)
       // hide dialog: keep
       await page.getByTestId('perception-menu-hide').click();
       const dlg = page.getByTestId('perception-hide-dialog');
-      await expect(dlg).toBeVisible();
+      await expect(dlg).toContainText(
+        'It goes from every result and from the map. Turn it back on in Settings.',
+      );
       await checkPage(page, `hide dialog ${vp.name} ${scheme}`);
       await dlg.getByRole('button', { name: 'Keep showing' }).click();
       await expect(page.getByTestId('perception-answer')).toBeVisible();
@@ -331,8 +327,9 @@ for (const vp of sizes)
       await checkPage(page, `evidence ${vp.name} ${scheme}`);
       // settings
       await page.goto('./#/settings');
-      const sw = page.getByTestId('perception-switch');
-      await expect(sw).toHaveAttribute('aria-checked', 'true');
+      const sw = page.getByTestId('perception-settings');
+      const chosen = sw.locator('[aria-pressed="true"]');
+      await expect(chosen).toHaveText('Everywhere');
       await checkPage(page, `settings on ${vp.name} ${scheme}`);
       // hide for good from the cues page; hidden everywhere, also on earlier results
       await page.goto('./#/perception?session=b4');
@@ -346,18 +343,15 @@ for (const vp of sizes)
       await expect(page.getByTestId('perception-invite')).toHaveCount(0);
       await expect(page.getByTestId('resonance')).toBeVisible();
       await page.goto('./#/settings');
-      await expect(sw).toHaveAttribute('aria-checked', 'false');
+      await expect(chosen).toHaveText('Hidden');
       await checkPage(page, `settings off ${vp.name} ${scheme}`);
-      await sw.click();
+      await sw.getByRole('button', { name: 'Everywhere' }).click();
       await page.goto('./#/session/b1');
-      await expect(page.getByTestId('perception-answer')).toHaveAttribute(
-        'data-band',
-        '1',
-      );
+      await expect(page.getByTestId('heard-bar')).toHaveCount(1);
       expect(bad, 'nothing leaves the app').toEqual([]);
     });
 
-test('Never show: off for good, no invitation again', async ({ page }) => {
+test('Never: no estimate on results, no invitation again', async ({ page }) => {
   await seed(page, null);
   await page.goto('./#/session/b4');
   await page.getByTestId('perception-never').click();

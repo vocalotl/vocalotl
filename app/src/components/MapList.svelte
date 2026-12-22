@@ -8,11 +8,14 @@
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import VolumeX from '@lucide/svelte/icons/volume-x';
   import ClipButton from './ClipButton.svelte';
-  import HeardMini from './HeardMini.svelte';
+  import HeardRange from './HeardRange.svelte';
+  import HeardKey from './HeardKey.svelte';
   import Ear from '@lucide/svelte/icons/ear';
-  import { heardOf, heardText, type HeardTable } from '../lib/heard';
-  import { BAND_SHORT } from '../lib/perception';
+  import CircleHelp from '@lucide/svelte/icons/circle-help';
+  import { heardOf, place, rangeText, rangeTitle, type Heard, type HeardTable } from '../lib/heard';
   import IconButton from '../design/IconButton.svelte';
+  import Card from '../design/Card.svelte';
+  import GroupMark from '../design/GroupMark.svelte';
   import { closestList } from '../lib/maplist';
   import type { MapUser } from '../lib/mapgeom';
   import type { Reference } from '../lib/reference';
@@ -26,6 +29,7 @@
     canFav,
     labels,
     heard = undefined,
+    you = undefined,
     onfav,
     onshow,
   }: {
@@ -38,6 +42,8 @@
     labels: boolean;
     /** How the voices may be heard; absent when the estimate is hidden. */
     heard?: HeardTable;
+    /** Your own result (only while the estimate is shown everywhere), null when less certain. */
+    you?: Heard | null;
     onfav: (clip: string) => void;
     onshow: (i: number) => void;
   } = $props();
@@ -62,7 +68,7 @@
   let tbl = $state<HTMLTableElement>();
   const table = $derived(!media.compact && cardW >= need);
   $effect(() => {
-    void [labels, !!user, canFav, !!heard];
+    void [labels, !!user, canFav, !!heard, you];
     need = 0;
   });
   $effect(() => {
@@ -74,20 +80,49 @@
   };
 </script>
 
-<!-- the table's column header says "Heard as"; a row of the narrow list has to say it itself -->
-{#snippet heardCell(i: number, prefix: string)}
-  {@const h = heardOf(heard, i) ?? null}
-  <span class="sr-only">{prefix}{heardText(h)}</span>
-  <span class="hcell" aria-hidden="true">
-    <HeardMini heard={h} />
-    <span>{h ? BAND_SHORT[h.band] : 'Less certain'}</span>
-  </span>
+{#snippet less()}
+  <span class="less"><CircleHelp size={16} aria-hidden="true" />Less certain</span>
 {/snippet}
 
-<section class="card tablecard" aria-labelledby="lt" data-testid="map-list" bind:clientWidth={cardW}>
+<!-- No words beside the bars: a screen reader hears them instead. -->
+{#snippet heardCell(i: number)}
+  {@const h = heardOf(heard, i) ?? null}
+  {#if h}
+    <span class="sr-only">Heard as: {rangeTitle(h)}. One take: {rangeText(h)}</span>
+    <div class="bar"><HeardRange small ends="none" lanes={[{ range: h, voice: true }]} /></div>
+  {:else}
+    <span class="sr-only">Heard as:</span> {@render less()}
+  {/if}
+{/snippet}
+
+<!-- your own, on the same scale; the two ends are named under it -->
+{#snippet youCell()}
+  {#if you}
+    <span class="sr-only">Heard as: {rangeTitle(you)}. This take: {place(you.at)}. Possible range: {rangeText(you)}.</span>
+    <div class="bar"><HeardRange small ends="two" lanes={[{ range: you }]} /></div>
+  {:else if you === null}
+    <span class="sr-only">Heard as:</span> {@render less()}
+  {/if}
+{/snippet}
+
+<!-- without your bar the ends are named under the key -->
+{#snippet key()}
+  {#if heard}
+    <div class="keys">
+      <HeardKey items={[{ mark: 'voice', text: 'One take' }]} />
+      {#if !you}
+        <span class="xs muted" aria-hidden="true">Masculine ↔ Feminine</span>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+<div class="ml" bind:clientWidth={cardW}>
+<Card as="section" class="tablecard" aria-labelledby="lt" data-testid="map-list">
   <div class="head">
     <h2 id="lt">{user ? 'Closest to you' : 'Typical voices'}</h2>
     <span class="xs muted">{mask.filter(Boolean).length.toLocaleString('en')} voices</span>
+    {@render key()}
   </div>
   {#if rows.length === 0}
     <p class="sm muted pad">No voices match these filters.</p>
@@ -101,8 +136,8 @@
           <th scope="col" class="r">Pitch</th>
           <th scope="col" class="r">Resonance</th>
           {#if user}
-            <th scope="col">Pitch vs you</th>
-            <th scope="col">Resonance vs you</th>
+            <th scope="col" class="vs">Pitch vs you</th>
+            <th scope="col" class="vs">Resonance vs you</th>
           {/if}
           {#if heard}<th scope="col">Heard as</th>{/if}
           <th scope="col">Clip</th>
@@ -112,6 +147,20 @@
         </tr>
       </thead>
       <tbody>
+        {#if user}
+          <tr data-testid="list-you">
+            {#if canFav}<td></td>{/if}
+            <td><span class="youm"><GroupMark group="you" /></span></td>
+            <td class="r"><b>{user.f0.toFixed(0)}</b> Hz</td>
+            <td class="r"><b>{resPct(user.scale)}</b> %</td>
+            <td colspan="2"><b>You</b></td>
+            {#if heard}<td class="hd">{@render youCell()}</td>{/if}
+            <td></td>
+            {#if labels}<td></td>{/if}
+            <td></td>
+            <td></td>
+          </tr>
+        {/if}
         {#each rows as r (r.i)}
           <tr data-testid="list-row">
             {#if canFav}
@@ -128,7 +177,7 @@
               <td><b>{sg(r.st[0], 1)}</b> <span class="muted">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></td>
               <td><b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></td>
             {/if}
-            {#if heard}<td class="hd">{@render heardCell(r.i, '')}</td>{/if}
+            {#if heard}<td class="hd">{@render heardCell(r.i)}</td>{/if}
             <td>
               <span class="aud">
                 {#if r.clip}<Volume2 size={16} aria-hidden="true" />{r.dur ? `${r.dur.toFixed(1)} s` : 'Clip'}{:else}<VolumeX size={16} aria-hidden="true" />No clip{/if}
@@ -143,6 +192,18 @@
     </table>
   {:else}
     <div class="vrows">
+      {#if user}
+        <div class="li" data-testid="list-you">
+          <span class="youm"><GroupMark group="you" /></span>
+          <div class="body">
+            <div class="main-t num">You <span class="xs muted nw">{user.f0.toFixed(0)} Hz · {resPct(user.scale)} %</span></div>
+            {#if heard && you !== undefined}
+              <div class="hline"><span class="hic"><Ear size={14} aria-hidden="true" /></span><div class="g">{@render youCell()}</div></div>
+            {/if}
+          </div>
+          <div class="acts"><span class="gap"></span></div>
+        </div>
+      {/if}
       {#each rows as r (r.i)}
         <div class="li" data-testid="list-row">
           {#if r.clip}
@@ -157,7 +218,7 @@
               <div class="xs num">Resonance <b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted nw">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></div>
             {/if}
             {#if heard}
-              <div class="xs hline"><span class="hic"><Ear size={14} aria-hidden="true" /></span>{@render heardCell(r.i, 'Heard as: ')}</div>
+              <div class="hline"><span class="hic"><Ear size={14} aria-hidden="true" /></span><div class="g">{@render heardCell(r.i)}</div></div>
             {/if}
             <div class="xs muted">{r.clip ? (r.dur ? `${r.dur.toFixed(1)} s clip` : 'Clip') : 'No clip'} · {r.corpus}</div>
           </div>
@@ -173,17 +234,19 @@
       {/each}
     </div>
   {/if}
-</section>
+</Card>
+</div>
 
 <style>
-  .tablecard {
+  .ml > :global(.tablecard) {
     padding: 0;
     overflow: hidden;
   }
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--sp-3);
+    gap: var(--sp-1) var(--sp-3);
     padding: var(--sp-4) var(--sp-5) var(--sp-2);
   }
   .head h2 {
@@ -205,7 +268,7 @@
     font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    padding: var(--sp-2) 6px; /* narrow sides: every column has to fit a 1920 px screen in wide fonts too */
+    padding: var(--sp-2) 4px; /* narrow sides: every column has to fit a 1920 px screen in wide fonts too */
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
@@ -215,8 +278,11 @@
   .vt :is(th, td):last-child {
     padding-right: var(--sp-4);
   }
+  .vt th.vs {
+    white-space: normal;
+  }
   .vt td {
-    padding: var(--sp-2) 6px;
+    padding: var(--sp-2) 4px;
     border-bottom: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
     vertical-align: middle;
@@ -270,28 +336,58 @@
     color: var(--text-muted);
     opacity: 0.6;
   }
-  .hcell {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
-    white-space: nowrap;
-  }
-  .hd .hcell {
-    white-space: normal; /* "Leans masculine" takes two lines when the table is tight */
+  .keys {
+    display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    align-items: flex-end;
+    margin-left: auto;
     font-size: var(--fs-xs);
   }
-  /* a long band name wraps instead of running out of a narrow row */
-  .hline .hcell {
-    min-width: 0;
-    white-space: normal;
+  /* the key in the header at its size */
+  .keys > :global(.hkey) {
+    font-size: var(--fs-xs);
+  }
+  .hd .bar {
+    width: 140px;
   }
   .hline {
     display: flex;
     align-items: center;
     gap: var(--sp-2);
+  }
+  /* the two words under your bar do not centre the ear on them */
+  .li:first-child .hline {
+    align-items: flex-start;
+  }
+  .li:first-child .hic {
+    height: 20px;
+    align-content: center;
+  }
+  .g {
+    flex: 1;
+    min-width: 0;
+    max-width: 260px;
+  }
+  .less {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 20px;
+    font-size: var(--fs-xs);
+  }
+  .less :global(svg) {
+    color: var(--warn);
+  }
+  .youm {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  .gap {
+    display: block;
+    width: 44px;
   }
   .hic {
     display: grid;

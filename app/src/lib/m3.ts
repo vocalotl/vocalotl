@@ -126,6 +126,26 @@ function cholesky(a: number[][]): number[][] {
   return l;
 }
 
+const observedIndices = (m: M3Model, values: Record<M3Cue, number>) =>
+  (m.cues as M3Cue[]).flatMap((c, i) =>
+    Number.isFinite(values[c]) ? [i] : [],
+  );
+
+/** One class's covariance of the observed cues on a new device (ln s with its measurement variance). */
+const covariance = (m: M3Model, k: number, obs: number[], nv: number) =>
+  obs.map((i, a) =>
+    obs.map((j, b) => {
+      let v = m.classes.sigma[k][i][j];
+      if (a === b) {
+        v += m.new_device_extra_var[i];
+        if (i === m.ln_s_index) v += nv;
+      }
+      return v;
+    }),
+  );
+const logDet = (l: number[][]) =>
+  l.reduce((s, r, i) => s + 2 * Math.log(r[i]), 0);
+
 /** Log density and Mahalanobis distance of the observed sub-vector under one class (model.class_stats). */
 function classStats(
   m: M3Model,
@@ -137,17 +157,7 @@ function classStats(
   const o = obs.length;
   if (o === 0) return { ll: 0, maha: 0 };
   const mu = m.classes.mu[k];
-  const sg = m.classes.sigma[k];
-  const K = obs.map((i, a) =>
-    obs.map((j, b) => {
-      let v = sg[i][j];
-      if (a === b) {
-        v += m.new_device_extra_var[i];
-        if (i === m.ln_s_index) v += vLnSStd;
-      }
-      return v;
-    }),
-  );
+  const K = covariance(m, k, obs, vLnSStd);
   const r = obs.map((i) => x[i] - mu[i]);
   const L = cholesky(K);
   // forward substitution: L z = r; maha = |z|^2; logdet = 2 sum ln L_ii
@@ -158,9 +168,7 @@ function classStats(
     z.push(s / L[i][i]);
   }
   const maha = z.reduce((a, b) => a + b * b, 0);
-  let logdet = 0;
-  for (let i = 0; i < o; i++) logdet += 2 * Math.log(L[i][i]);
-  return { ll: -0.5 * (o * Math.log(2 * Math.PI) + logdet + maha), maha };
+  return { ll: -0.5 * (o * Math.log(2 * Math.PI) + logDet(L) + maha), maha };
 }
 
 // ---------- chi-square tail (regularised upper incomplete gamma) ----------
@@ -276,33 +284,22 @@ function chi2Isf(p: number, dof: number): number {
 
 /** `scoreVector` for thousands of vectors that miss the same cues and share one ln s variance: each class covariance is
  *  factorised once. Takes all cues standardised, in the model's order (the missing ones are not read). The returned function
- *  gives the band, or -1 when less certain. */
-export function bandScorer(
+ *  gives the log-likelihood ratio (F over M), or NaN when less certain. */
+export function llrScorer(
   m: M3Model,
   values: Record<M3Cue, number>,
   vLnS: number,
 ): (x: ArrayLike<number>) => number {
-  const obs = (m.cues as M3Cue[]).flatMap((c, i) =>
-    Number.isFinite(values[c]) ? [i] : [],
-  );
+  const obs = observedIndices(m, values);
   const o = obs.length;
   const nv = vLnS / m.standardisation.scale[m.ln_s_index] ** 2;
   const [F, M] = [m.typicality.thresholds.F, m.typicality.thresholds.M].map(
     (threshold, k) => {
-      const K = obs.map((i, a) =>
-        obs.map((j, b) =>
-          a === b
-            ? m.classes.sigma[k][i][j] +
-              m.new_device_extra_var[i] +
-              (i === m.ln_s_index ? nv : 0)
-            : m.classes.sigma[k][i][j],
-        ),
-      );
-      const L = cholesky(K);
+      const L = cholesky(covariance(m, k, obs, nv));
       return {
         L: Float64Array.from(L.flat()),
         mu: Float64Array.from(obs, (i) => m.classes.mu[k][i]),
-        logdet: L.reduce((s, r, i) => s + 2 * Math.log(r[i]), 0),
+        logdet: logDet(L),
         far: chi2Isf(threshold, Math.max(o, 1)),
       };
     },
@@ -318,17 +315,44 @@ export function bandScorer(
     }
     return sum;
   };
-  // p(F) >= cut in log-likelihood ratio terms
-  const edges = m.bands.cut_points.map((p) => Math.log(p / (1 - p)));
   return (x) => {
     const f = maha(F, x);
     const g = maha(M, x);
-    if (f > F.far && g > M.far) return -1;
-    const llr = 0.5 * (M.logdet + g - F.logdet - f);
-    let b = 0;
-    while (b < edges.length && llr >= edges[b]) b++;
-    return b;
+    if (f > F.far && g > M.far) return NaN;
+    return 0.5 * (M.logdet + g - F.logdet - f);
   };
+}
+
+/** The expected |log-likelihood ratio| of a typical voice of each class, with the cues `values` has and this ln s variance:
+ *  the Kullback-Leibler divergence of its Gaussian from the other's (bench/mapheard/map_heard.py typical_llr). */
+export function typicalLlr(
+  m: M3Model,
+  values: Record<M3Cue, number>,
+  vLnS: number,
+): { F: number; M: number } {
+  const obs = observedIndices(m, values);
+  const nv = vLnS / m.standardisation.scale[m.ln_s_index] ** 2;
+  const L = [0, 1].map((k) => cholesky(covariance(m, k, obs, nv)));
+  const kl = (k: number, other: number) => {
+    // |Lo^-1 b|^2 = b' Ko^-1 b
+    const solved = (b: number[]) => {
+      const z: number[] = [];
+      for (let i = 0; i < b.length; i++) {
+        let s = b[i];
+        for (let j = 0; j < i; j++) s -= L[other][i][j] * z[j];
+        z.push(s / L[other][i][i]);
+      }
+      return z.reduce((a, v) => a + v * v, 0);
+    };
+    // tr(Ko^-1 Kk), column by column of Lk
+    let trace = 0;
+    for (let j = 0; j < obs.length; j++) trace += solved(L[k].map((r) => r[j]));
+    const d = obs.map((i) => m.classes.mu[k][i] - m.classes.mu[other][i]);
+    return (
+      0.5 * (trace + solved(d) - obs.length + logDet(L[other]) - logDet(L[k]))
+    );
+  };
+  return { F: kl(0, 1), M: kl(1, 0) };
 }
 
 export function bandOf(p: number, cuts: readonly number[]): 0 | 1 | 2 | 3 | 4 {

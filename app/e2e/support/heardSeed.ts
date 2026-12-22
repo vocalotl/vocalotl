@@ -66,11 +66,12 @@ export const SESSION = {
   },
 };
 
-export async function start(page: Page, setting: 'on' | 'off') {
+/** null: a first visit, no choice made. */
+export async function start(page: Page, setting: 'on' | 'map' | 'off' | null) {
   await page.goto('./');
   await page.evaluate(
     async ({ s, setting }) => {
-      localStorage.setItem('vocalotl-perception', setting);
+      if (setting) localStorage.setItem('vocalotl-perception', setting);
       const open = indexedDB.open('vocalotl', 2);
       open.onupgradeneeded = () => {
         const d = open.result;
@@ -98,19 +99,20 @@ export async function start(page: Page, setting: 'on' | 'off') {
   );
 }
 
-/** A voice of the real table: one with a three-band span, or a less certain one. */
-export async function voice(page: Page, kind: 'range' | 'less') {
+/** A voice of the real table: clearly on the feminine side, running past an end, or less certain. */
+export async function voice(page: Page, kind: 'clear' | 'past' | 'less') {
   return page.evaluate(async (kind) => {
     const r = await (await fetch('./data/reference.json')).json();
+    const { less, lo, hi } = r.heard;
     const i = (r.clip as string[]).findIndex((clip, i) =>
       !clip
         ? false
         : kind === 'less'
-          ? r.heard.less[i] === 1
-          : !r.heard.less[i] &&
-              r.heard.band[i] === 4 &&
-              r.heard.lo[i] === 2 &&
-              r.heard.hi[i] === 4,
+          ? less[i] === 1
+          : !less[i] &&
+              (kind === 'past'
+                ? hi[i] > 1.6 && lo[i] < 1.4
+                : lo[i] >= 0.3 && hi[i] <= 1.4),
     );
     return r.clip[i] as string;
   }, kind);

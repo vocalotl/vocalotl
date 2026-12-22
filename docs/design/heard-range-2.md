@@ -1,6 +1,6 @@
 # Heard as: one range on one scale (round 2, 2026-12-22)
 
-Mockups only; not approved, nothing built. Owner on round 1: "No. The problem is that the bar approach is not able to clearly represent the range. Redesign it to actually show a range if that's what we want."
+Concept A approved by the owner and built (2026-12-22); this replaces the five steps of `map-heard.md`. Owner on round 1: "No. The problem is that the bar approach is not able to clearly represent the range. Redesign it to actually show a range if that's what we want."
 
 Mockup: `mockups/heard-range-2.html` (states in its header comment). Renders: `png/range2-*.png` (`node docs/design/mockups/render.cjs --only range2`). Your ranges are what the app's own `m3.ts` gives for four made-up sets of cues (2,000 draws, 5th to 95th percentile). The ranges of map voices follow a mock rule.
 
@@ -69,6 +69,17 @@ Map figures use the shipped model on the map's own voices (in sample), as explor
 - **Map:** `map_heard.v1.json` holds only band numbers. `map_heard.py` must also write position, low and high per voice (about 20 s to run, out of fold), and `prepare-data.mjs` must pass them on.
 - **"Heard in between"** on the plot uses the middle bands (56 voices). It should become "the bar crosses the middle" (184 voices), so the plot and the bars agree.
 - **Evidence page:** remove the limit "Make a middle result a sound of its own", which contradicts the scale.
+
+## As built
+
+`HeardRange.svelte` is the one mark (card, list, panel, phone sheet, Cues and evidence); `lib/heard.ts` holds the scale, the headline and the take's range; `bench/mapheard/map_heard.py` exports the map voices' position and range, out of fold.
+
+- Choices the mockup left open:
+  - "You" is in the map list only when you have a recording; its heard-as part only with "Everywhere". Without it the two ends are named under the list's key.
+  - Cues and evidence shows your bar and its three lines only when you have an estimate of your own.
+  - A less certain voice has no scale. If every simulated take of yours is less certain, the bar is a stub at the take.
+  - The list's cells and your row start "Heard as: …" for a screen reader, as in the wording above.
+- Out of fold, the bar crosses the middle for 177 of 1,965 ranged voices (the mock's in-sample figure was 184), 39 % have an arrow head and 1.7 % lie wholly past an end. Range width as a share of the drawn scale (5th, median, 95th percentile, widest): F 13, 28, 34, 54 %; M 5, 24, 30, 42 %.
 
 ## What it still cannot show
 

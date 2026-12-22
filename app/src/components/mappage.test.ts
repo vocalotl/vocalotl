@@ -6,7 +6,8 @@ import MapPage from './MapPage.svelte';
 import { setPerception } from '../lib/perceptionStore.svelte';
 import { perceptionView } from '../lib/perception';
 
-// MapPage's own check, apart from the map's (mapheard.test.ts): with no choice made, your estimate is not even computed.
+// MapPage's own check, apart from the map's (mapheard.test.ts): unless the estimate is shown everywhere, yours is not even
+// computed.
 vi.mock('../lib/perception', async (original) => {
   const real = await original<typeof import('../lib/perception')>();
   return { ...real, perceptionView: vi.fn(real.perceptionView) };
@@ -49,8 +50,8 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-describe('◆ (your estimate) on the Map page', () => {
-  it('is computed only once you have chosen to see your estimate', async () => {
+describe('your estimate on the Map page', () => {
+  it('is computed only when shown everywhere, not before a choice or with "Map only"', async () => {
     const fetched = vi.fn(async () => ({ ok: true, json: async () => model }));
     vi.stubGlobal('fetch', fetched);
     setPerception('ask');
@@ -59,6 +60,10 @@ describe('◆ (your estimate) on the Map page', () => {
       expect(screen.getByRole('application')).toBeInTheDocument(),
     );
     await new Promise((r) => setTimeout(r, 50));
+    for (const setting of ['map', 'off', 'ask'] as const) {
+      setPerception(setting);
+      await new Promise((r) => setTimeout(r, 20));
+    }
     expect(fetched).not.toHaveBeenCalled();
     expect(perceptionView).not.toHaveBeenCalled();
     setPerception('on'); // the same page, once chosen

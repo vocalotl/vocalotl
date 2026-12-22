@@ -16,6 +16,7 @@ import {
 } from './perception';
 import { SDC_F0_REL, SDC_SCALE_REL } from './change';
 import { parsePerception } from './perceptionSetting';
+import { rangeTitle } from './heard';
 import { fmtRes, fmtResRange, resPct } from './resonance';
 import {
   BAND_RANGE,
@@ -69,7 +70,7 @@ const full = (pred: (c: Case) => boolean) =>
   )!;
 
 describe('bands', () => {
-  it('five headlines of two to four words, wording B', () => {
+  it('five band names of two to four words (the evidence tables)', () => {
     expect(BAND_TITLE).toHaveLength(5);
     for (const t of BAND_TITLE) {
       expect(t.split(' ').length).toBeGreaterThanOrEqual(2);
@@ -96,8 +97,10 @@ describe('bands', () => {
               : c.p_true < 0.9
                 ? 3
                 : 4;
-      expect(v.band).toBe(want);
-      expect(v.title).toBe(BAND_TITLE[want]);
+      // the headline is the range's own (heard.test.ts), and never says a clear take's other side
+      expect(v.title).toBe(rangeTitle(v.heard));
+      if (want === 0) expect(v.title).not.toMatch(/feminine/i);
+      if (want === 4) expect(v.title).not.toMatch(/masculine/i);
     }
   });
   it('shows no number of any probability', () => {
@@ -248,6 +251,7 @@ describe('setting', () => {
     expect(parsePerception('junk')).toBe('ask');
     expect(parsePerception('on')).toBe('on');
     expect(parsePerception('off')).toBe('off');
+    expect(parsePerception('map')).toBe('map');
   });
 });
 

@@ -144,18 +144,6 @@ const box = async (page: Page, sel: string) =>
 const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`Settings, 390 px, ${scheme}: the perception switch stays at the end of its label's row`, async ({ page }) => {
-    await seed(page, 390, 844, scheme, 1);
-    await go(page, '#/settings');
-    const t = await box(
-      page,
-      '[data-testid=perception-settings] .srow:has([data-testid=perception-switch]) .t',
-    );
-    const sw = await box(page, '[data-testid=perception-switch]');
-    expect(sw.x).toBeGreaterThanOrEqual(t.x + t.width - 1);
-    expect(Math.abs(mid(sw) - mid(t))).toBeLessThanOrEqual(2);
-  });
-
   for (const w of [390, 412])
     test(`Progress, ${w} px, ${scheme}: every session date is on one line`, async ({ page }) => {
       await seed(page, w, 900, scheme);

@@ -1,9 +1,17 @@
-import { render, screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import PerceptionCard from './PerceptionCard.svelte';
-import { setPerception } from '../lib/perceptionStore.svelte';
+import { perception, setPerception } from '../lib/perceptionStore.svelte';
 import { toDisplay } from '../lib/perception';
 import type { Session } from '../lib/storage';
 
@@ -46,29 +54,54 @@ const session = {
   },
 } as unknown as Session;
 
-afterAll(() => {
-  setPerception('ask');
-  vi.unstubAllGlobals();
-});
+beforeEach(() =>
+  vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => model })),
+);
+afterEach(() => setPerception('ask'));
+afterAll(() => vi.unstubAllGlobals());
 
 describe('your own result card', () => {
-  it('shows the same kind of one-take range as the map voices, without repeating the headline', async () => {
-    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => model }));
+  it('draws one bar with this take, headlined from the range, and says it to a screen reader', async () => {
     setPerception('on');
     render(PerceptionCard, { session, onnew: () => {} });
-    const img = await waitFor(() => screen.getByTestId('heard-steps'));
+    const img = await waitFor(() => screen.getByRole('img', { name: /take/ }));
     expect(screen.getByTestId('perception-answer')).toHaveTextContent(
-      'Could be either',
+      'Around the middle',
     );
-    expect(img).toHaveAttribute('role', 'img');
-    expect(img.getAttribute('aria-label')).toMatch(
-      /^Band 3 of 5\. One take: (leans )?masculine to (leans )?feminine\.$/,
+    expect(img).toHaveAccessibleName(
+      /^This take: the (middle|\w+ side)\. Possible range: the masculine side to the feminine side, \d+ % of the scale\.$/,
     );
-    expect(img.querySelectorAll('.rg').length).toBeGreaterThan(0);
-    expect(img.querySelector('.cur')).toHaveTextContent('Either way');
-    expect(
-      within(screen.getByTestId('heard-key')).getByText('One-take range'),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId('heard-you')).toBeNull();
+    expect(screen.getAllByTestId('heard-bar')).toHaveLength(1);
+    expect(screen.getByTestId('heard-take')).toBeInTheDocument();
+    expect(screen.getByTestId('heard-ends')).toHaveTextContent(
+      /Masculine\s+Middle\s+Feminine/,
+    );
+    expect(screen.getByTestId('heard-key')).toHaveTextContent(
+      /This take\s+Possible range/,
+    );
+    expect(screen.getByTestId('perception-card')).toHaveTextContent(
+      'Not your gender.',
+    );
+    expect(screen.getByTestId('perception-card')).toHaveTextContent(
+      'Experimental',
+    );
   });
+  it('turns "Never" on the invitation into "Map only": no card, the map keeps the voices', async () => {
+    setPerception('ask');
+    render(PerceptionCard, { session, onnew: () => {} });
+    await fireEvent.click(screen.getByRole('button', { name: 'Never' }));
+    expect(perception.setting).toBe('map');
+    expect(screen.queryByTestId('perception-invite')).toBeNull();
+    expect(screen.queryByTestId('perception-card')).toBeNull();
+  });
+  for (const setting of ['map', 'off'] as const)
+    it(`puts nothing on a result while the setting is "${setting}"`, () => {
+      setPerception(setting);
+      const { container } = render(PerceptionCard, {
+        session,
+        onnew: () => {},
+      });
+      expect(container.textContent?.trim()).toBe('');
+      expect(container.querySelector('[aria-label]')).toBeNull();
+    });
 });

@@ -81,7 +81,7 @@ const heardFile = JSON.parse(
   fs.readFileSync(path.join(root, 'data/heard/map_heard.v1.json'), 'utf8'),
 );
 const heardRow = new Map(heardFile.key.map((k, i) => [k, i]));
-const heard = { band: [], less: [], lo: [], hi: [] };
+const heard = { less: [], p: [], lo: [], hi: [] };
 const corpusName = { librispeech: 'LibriSpeech', vctk: 'VCTK' };
 let nTest = 0;
 for (const file of ['librispeech', 'vctk']) {

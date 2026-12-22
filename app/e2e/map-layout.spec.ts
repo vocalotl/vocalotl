@@ -46,7 +46,7 @@ for (const width of WIDTHS)
       await page.setViewportSize({ width, height: HEIGHT[width] });
       const tag = `${width}-${scheme}`;
       await start(page, 'on');
-      const ranged = await voice(page, 'range');
+      const ranged = await voice(page, 'clear');
       const less = await voice(page, 'less');
       const map = page.locator('.map');
       const inspector = page.getByTestId('inspector');
@@ -154,7 +154,7 @@ for (const width of WIDTHS)
 
       await page.goto(`./#/session/${SESSION.id}`);
       const card = page.getByTestId('perception-card');
-      await expect(card.getByTestId('heard-steps')).toBeVisible();
+      await expect(card.getByTestId('heard-range')).toBeVisible();
       await card.scrollIntoViewIfNeeded();
       const dir = process.env.LAYOUT_SHOTS;
       if (dir) await card.screenshot({ path: `${dir}/card-${tag}.png` });

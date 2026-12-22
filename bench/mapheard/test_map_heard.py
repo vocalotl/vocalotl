@@ -1,5 +1,6 @@
 """Synthetic check of bench/mapheard/map_heard.py: the scorer matches the app's parity fixture, each voice is scored by a refit that
-did not see its fold, locked-fold and Common Voice rows are never scored, and missing cues and the one-take range follow the rules.
+did not see its fold, locked-fold and Common Voice rows are never scored, and missing cues, the position and the one-take range
+follow the rules.
 Also checks that the committed per-voice file lists the map's voices in order and that the app's range fixture still holds. Run: python3 bench/mapheard/test_map_heard.py"""
 
 import json
@@ -13,6 +14,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import gen_heard_fixture as G  # noqa: E402
 import map_heard as H  # noqa: E402
 
 CFG = json.loads((REPO / "bench" / "m3" / "config.json").read_text())
@@ -36,7 +38,7 @@ def test_scorer_matches_app_fixture():
             for c in cases
         ]
     )
-    p, band, less = H.score(fit, thr, values, np.array([c["v_ln_s"] for c in cases]))
+    p, band, less, _ = H.score(fit, thr, values, np.array([c["v_ln_s"] for c in cases]))
     compared = 0
     for i, c in enumerate(cases):
         if band[i] < 0:
@@ -145,9 +147,14 @@ def test_out_of_fold_and_dev_only():
     assert len(voices) == 100 + 50  # 10 of every 14 are dev
     for v in voices:
         assert v["oof"]["band"] in range(5) and v["in"]["band"] in range(5)
-        assert -1 <= v["oof"]["lo"] <= v["oof"]["hi"] <= 4
+        r = v["oof"]
+        assert (r["lo"] is None) == (r["at"] is None) == r["less"]
+        assert r["less"] or r["lo"] <= r["hi"]
     out = H.voice_file(voices)
-    assert out["n"] == len(out["key"]) == len(out["band"]) == len(out["lo"]) == 150
+    assert out["n"] == len(out["key"]) == len(out["p"]) == len(out["lo"]) == 150
+    assert "band" not in out
+    for v, p, lo in zip(voices, out["p"], out["lo"]):
+        assert p == H.rounded(v["oof"]["at"]) and lo == H.rounded(v["oof"]["lo"])
     assert not any(k.startswith("commonvoice") for k in out["key"])
     assert "without bench/real list speakers" in H.report(voices)
 
@@ -169,21 +176,43 @@ def test_missing_cues():
     assert H.score(fit, thr, values[None], np.array([v]))[1][0] == -1  # under 3 cues
 
 
+def test_position_is_the_share_of_a_typical_voice():
+    """-1 and 1 are a typical voice of each class: the mean log-likelihood ratio of draws from that class, with the same cues."""
+    fit, thr = H.shipped_model(MODEL_JSON)
+    rng = np.random.default_rng(3)
+    for drop in ([], [0, 1, 2, 3]):
+        v = 2e-4
+        mask = np.full(7, 1.0)
+        mask[drop] = math.nan
+        typical = H.typical_llr(fit, fit.center * mask, v)
+        for k, sign, t in ((H.F, 1, typical[0]), (H.M, -1, typical[1])):
+            cov = fit.sigma[k] + np.diag(fit.tau2 * fit.effect_mask)
+            cov[3, 3] += v / fit.scale[3] ** 2
+            x = rng.multivariate_normal(fit.mu[k], cov, 200_000)
+            values = (fit.center + x * fit.scale) * mask
+            llr = H.score(fit, thr, values, np.full(len(x), v))[3]
+            assert abs(llr.mean() / t - sign) < 0.02, (drop, k, llr.mean(), t)
+    assert H.position(np.array([2.0, -3.0, 0.0]), (4.0, 6.0)).tolist() == [0.5, -0.5, 0]
+
+
 def test_one_take_range():
     fit, thr = H.shipped_model(MODEL_JSON)
     values, v = fit.center.copy(), 0.0
-    band = H.score(fit, thr, values[None], np.array([v]))[1][0]
-    assert H.one_take_range(fit, thr, values, v, np.zeros((20, 7))) == (band, band)
+    llr = H.score(fit, thr, values[None], np.array([v]))[3][0]
+    at = H.position(llr, H.typical_llr(fit, values, v))
+    lo, hi = H.one_take_range(fit, thr, values, v, np.zeros((20, 7)))
+    assert abs(lo - at) < 1e-9 and abs(hi - at) < 1e-9
     lo, hi = H.one_take_range(
         fit, thr, values, v, H.take_noise(np.eye(7), fit.scale, 1)[0]
     )
-    assert lo < hi
+    assert lo < at < hi
     noise = H.take_noise(np.eye(7), fit.scale, 1, draws=20000)[0]
     assert np.allclose(noise.std(0), fit.scale, rtol=0.03)  # Sigma_e is in z units
+    assert H.one_take_range(fit, thr, values + 1e3, v, noise[:50]) is None
 
 
 def test_app_range_fixture_matches():
-    """The expected ranges the app's tests use are still the reference's (with a tenth of the draws: its cases are clear of a step)."""
+    """The values the app's tests expect are still the reference's, on the app's draws."""
     fit, thr = H.shipped_model(MODEL_JSON)
     fx = json.loads(
         (REPO / "app" / "src" / "lib" / "heard_range.fixture.json").read_text()
@@ -191,15 +220,17 @@ def test_app_range_fixture_matches():
     sigma = json.loads((REPO / "bench" / "map_dimensions_frozen.json").read_text())[
         "sigma_e"
     ]
-    noise = H.take_noise(sigma, fit.scale, 1, draws=fx["draws"] // 10)[0]
+    z = G.app_normals(G.APP_SEED, G.DRAWS * len(fit.cues)).reshape(G.DRAWS, -1)
+    noise = z @ np.linalg.cholesky(sigma).T * fit.scale
     for i, c in enumerate(fx["cases"]):
         values = np.array(
             [math.nan if c["values"][q] is None else c["values"][q] for q in fit.cues]
         )
-        assert H.one_take_range(fit, thr, values, c["v_ln_s"], noise) == (
-            c["lo"],
-            c["hi"],
-        ), i
+        llr = H.score(fit, thr, values[None], np.array([c["v_ln_s"]]))[3][0]
+        at = H.position(llr, H.typical_llr(fit, values, c["v_ln_s"]))
+        assert abs(at - c["at"]) < 1e-6, i
+        lo, hi = H.one_take_range(fit, thr, values, c["v_ln_s"], noise)
+        assert max(abs(lo - c["lo"]), abs(hi - c["hi"])) < 1e-6, i
 
 
 def test_committed_file_lists_the_map_voices():
@@ -211,9 +242,7 @@ def test_committed_file_lists_the_map_voices():
     assert out["key"] == keys, (
         "data/heard/map_heard.v1.json is stale: run python3 bench/mapheard/map_heard.py"
     )
-    assert all(
-        len(out[k]) == out["n"] == len(keys) for k in ("band", "less", "lo", "hi")
-    )
+    assert all(len(out[k]) == out["n"] == len(keys) for k in ("less", "p", "lo", "hi"))
 
 
 if __name__ == "__main__":
