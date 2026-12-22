@@ -42,7 +42,7 @@ jobs:
           case "$STAGE" in counts|pack) ;; *) echo "bad stage"; exit 1;; esac
           test -n "$GH_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
           mkdir -p w
-          if gh release download $REL -R $DATA_REPO -p livereso2_speakers.txt -O w/old.txt --clobber 2>/dev/null; then
+          if gh release download $REL -R $DATA_REPO -p livereso2_speakers_v2.txt -O w/old.txt --clobber 2>/dev/null; then
             echo "speaker list exists: $(cut -f6 w/old.txt | sort | uniq -c | tr '\n' ' ')"
             rm -rf w
             exit 0
@@ -56,11 +56,11 @@ jobs:
           python3 -I bench/livevowel/rt_pick.py --table w/sessions_table.tsv --dev-list w/sessions_speakers_dev.txt \
             --locked-list w/sessions_speakers_locked.locked.txt --drop-clients w/drop_clients.json --earlier w/livevq_phone_speakers.txt \
             --earlier w/livevq_gate_speakers.txt --earlier w/livebreath_floor_speakers.txt --earlier w/livereso_gate_speakers.txt \
-            --out w/livereso2_speakers.txt --counts counts.json
+            --out w/livereso2_speakers_v2.txt --counts counts.json
           cat counts.json
           if [ "$STAGE" = pack ]; then
             gh release view $REL -R $DATA_REPO >/dev/null 2>&1 || gh release create $REL -R $DATA_REPO --title $REL --notes "Live resonance retraining study: speaker list, training packs, per-speaker readings (hashed ids; private)" >/dev/null
-            gh release upload $REL w/livereso2_speakers.txt -R $DATA_REPO
+            gh release upload $REL w/livereso2_speakers_v2.txt -R $DATA_REPO
           fi
           rm -rf w
       - id: m
@@ -100,7 +100,7 @@ jobs:
           DATASET: ${{ matrix.dataset }}
         run: |
           set -euo pipefail
-          gh release download $REL -R $DATA_REPO -p livereso2_speakers.txt -O all_list.txt --clobber
+          gh release download $REL -R $DATA_REPO -p livereso2_speakers_v2.txt -O all_list.txt --clobber
           awk -F'\t' -v d="$DATASET" '($6 == "train" || $6 == "check") && substr(d, length(d) - length($2)) == ("-" $2)' all_list.txt > speaker_list.txt
           rm -f all_list.txt
           echo "listed in this dataset: $(wc -l < speaker_list.txt)"

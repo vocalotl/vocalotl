@@ -113,7 +113,7 @@ jobs:
           SPLIT: ${{ inputs.split }}
         run: |
           set -euo pipefail
-          gh release download $REL -R $DATA_REPO -p livereso2_speakers.txt -O all_list.txt --clobber
+          gh release download $REL -R $DATA_REPO -p livereso2_speakers_v2.txt -O all_list.txt --clobber
           awk -F'\t' -v s="$SPLIT" -v d="$DATASET" '$6 == s && substr(d, length(d) - length($2)) == ("-" $2)' all_list.txt > speaker_list.txt
           rm -f all_list.txt
           echo "listed in this split and dataset: $(wc -l < speaker_list.txt)"
