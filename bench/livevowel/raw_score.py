@@ -242,6 +242,8 @@ def parts(units):
         "wrong_labels": sum(v - base for v in rest_w) / T,
         "rest": 1 - (sum(com) + sum(own) + sum(v - base for v in rest_w)) / T,
         "wrong_share": len(rest_w) / n,
+        "not_a_vowel_share": sum(x[TRUE] < 0 for u in units for x, _ in residuals(u))
+        / n,
         "sd_right_pct": pc(math.sqrt(base)),
         "sd_wrong_pct": pc(math.sqrt(st.fmean(rest_w))) if rest_w else None,
         "sd_two_pieces_of_a_vowel_pct": pc(math.sqrt(st.fmean(piece)))
@@ -265,8 +267,10 @@ def fixes(units):
             "keep": lambda x: x[LAB] not in worst
         },
         "without ER UH UW": {"keep": lambda x: V[x[LAB]] not in ("ER", "UH", "UW")},
-        "halves within 15 %": {
-            "keep": lambda x: x[M0] is not None and abs(x[M0] - x[HS]) < math.log(1.15)
+        "halves within 15 %": {"keep": AGREE},
+        "halves within 15 %, vowel offsets": {"keep": AGREE, "off": True},
+        "halves within 15 %, without AO UW": {
+            "keep": lambda x: AGREE(x) and V[x[LAB]] not in ("AO", "UW")
         },
         "formants only": {"value": lambda x: x[M0] if x[M0] is not None else x[VAL]},
         "harmonics only": {"value": lambda x: x[HS]},
@@ -312,6 +316,74 @@ def fixes(units):
     return out
 
 
+def AGREE(x):
+    return x[M0] is not None and abs(x[M0] - x[HS]) < math.log(1.15)
+
+
+def shift(us, same, keep, col):
+    """Mean over speakers of the move of the median, for one half of the value or for the dots `keep` lets through."""
+    m = []
+    for s, u in us.items():
+        a, b = (
+            [
+                x[col]
+                for x in w["closed"]
+                if x[col] is not None and (keep is None or keep(x))
+            ]
+            for w in (same.get(s, {"closed": []}), u)
+        )
+        if len(a) > 7 and len(b) > 7:
+            m.append(st.median(b) - st.median(a))
+    return pc(st.fmean(m)) if m else None
+
+
+def above(us, same, keep):
+    n = k = 0
+    for s, u in us.items():
+        a = [x[VAL] for x in same.get(s, {"closed": []})["closed"] if keep(x)]
+        if len(a) > 7:
+            b = [x[VAL] for x in u["closed"] if keep(x)]
+            n += len(b)
+            k += sum(v > st.median(a) for v in b)
+    return k / n if n else None
+
+
+def pairs(units):
+    """What a text that leans on one vowel does: one speaker's level on vowel b minus vowel a (`sd` without the noise of the two means)."""
+    out = {}
+    groups = {
+        "ee": (7,),
+        "ih eh": (4, 6),
+        "ah": (0, 2),
+        "a": (1,),
+        "aw": (3,),
+        "oo": (9,),
+    }
+    for a, b in (
+        ("ah", "ee"),
+        ("ah", "oo"),
+        ("ee", "oo"),
+        ("aw", "oo"),
+        ("a", "ee"),
+        ("ih eh", "ee"),
+    ):
+        d, noise = [], []
+        for u in units:
+            r = residuals(u)
+            x, y = ([v for w, v in r if w[LAB] in groups[g]] for g in (a, b))
+            if len(x) > 3 and len(y) > 3:
+                d.append(st.fmean(y) - st.fmean(x))
+                noise.append(st.variance(x) / len(x) + st.variance(y) / len(y))
+        if len(d) > 5:
+            out[f"{a} to {b}"] = {
+                "n": len(d),
+                "mean_pct": pc(st.fmean(d)),
+                "sd_pct": pc(math.sqrt(max(0.0, st.variance(d) - st.fmean(noise)))),
+                "over_7": st.fmean(abs(v) > math.log(1.07) for v in d),
+            }
+    return out
+
+
 def moves(all_units):
     """Copies against the same recordings: how far the dots' median moves, per speaker; and the time a 10 % step takes to show."""
     by = {}
@@ -339,6 +411,11 @@ def moves(all_units):
                 "sd_shift_pct": pc(st.stdev(d)),
                 "sd_pct": pc(rms(e)),
                 "dots_kept": r["per_s"] / r0["per_s"],
+                # how often one dot lies above the person's own level before the change (a steady voice: half)
+                "dots_above_start": above(us, same, lambda x: True),
+                "shift_agree_pct": shift(us, same, AGREE, VAL),
+                "shift_formants_pct": shift(us, same, None, M0),
+                "shift_harmonics_pct": shift(us, same, None, HS),
             }
     same_e = [a for u in same.values() for _, a in residuals(u)]
     if same_e:
@@ -443,9 +520,23 @@ def arm(all_units):
         "together": runs_check(rs),
         "parts": parts(units),
         "vowels": by_vowel(units),
+        "pairs": pairs(units),
         "pitch": pitch_slope(units),
         "fixes": fixes(units),
         "moves": moves(all_units),
+    }
+
+
+def hold(u):
+    """The last utterance of a unit (the hold), with times counted from its start."""
+    t = u["utts"][-1]
+    cut = lambda k: [
+        [x[T0] - t, x[T1] - t, x[SEEN] - t, *x[LAB:]] for x in u[k] if x[T0] >= t - 0.02
+    ]
+    return u | {
+        "dur_s": u["dur_s"] - t - 0.3,
+        "open": cut("open"),
+        "oracle_open": cut("oracle_open"),
     }
 
 
@@ -453,6 +544,7 @@ def held(units):
     """Held vowels: what is drawn during one hold, and what a change of vowel, of pitch and of resonance does."""
     want = {"a": ("AA", "AO", "AH"), "i": ("IY", "IH"), "u": ("UW", "UH")}
     out, med = {}, {}
+    units = [hold(u) for u in units]
     for u in units:
         # the known vowel, so that every hold is compared, whatever the labeller made of it
         d = [x for x in u["oracle_open"] if x[VAL] is not None]
@@ -473,7 +565,7 @@ def held(units):
             for a, b in zip(d, d[1:])
             if a[LAB] == b[LAB]
         ]
-        first, last = [d[0][SEEN] - 0.3 for d in ds if d], []
+        first, last = [d[0][SEEN] for d in ds if d], []
         for d in ds:
             if len(d) >= 6:
                 k = len(d) // 3
@@ -482,8 +574,8 @@ def held(units):
                 )
         lab = [x[LAB] for d in ds for x in d]
         by_s = [
-            sum(x[T1] - x[T0] for d in ds for x in d if k <= x[T0] - 0.3 < k + 1)
-            / max(1e-9, sum(min(1.0, max(0.0, u["dur_s"] - 0.6 - k)) for u in us))
+            sum(x[T1] - x[T0] for d in ds for x in d if k <= x[T0] < k + 1)
+            / max(1e-9, sum(min(1.0, max(0.0, u["dur_s"] - k)) for u in us))
             for k in range(8)
         ]
         kept = [[x for x in u["oracle_open"] if x[VAL] is not None] for u in us]
@@ -491,7 +583,7 @@ def held(units):
             "holds": len(us),
             "no_dot": sum(not d for d in ds),
             "drawn_share": sum(x[T1] - x[T0] for d in ds for x in d)
-            / sum(u["dur_s"] - 0.6 for u in us),
+            / sum(u["dur_s"] for u in us),
             "drawn_by_second": by_s,
             "first_dot_p50": q(first, 0.5),
             "first_dot_p90": q(first, 0.9),
@@ -503,7 +595,7 @@ def held(units):
                 for v in range(10)
                 if lab.count(v) > 0.02 * len(lab)
             },
-            "flips_per_10_s": 10 * len(jump) / sum(u["dur_s"] - 0.6 for u in us),
+            "flips_per_10_s": 10 * len(jump) / sum(u["dur_s"] for u in us),
             "holds_with_a_flip": mean(len({x[LAB] for x in d}) > 1 for d in ds if d),
             "jump_at_flip_p50_pct": pc(q(jump, 0.5)),
             "jump_at_flip_p90_pct": pc(q(jump, 0.9)),
