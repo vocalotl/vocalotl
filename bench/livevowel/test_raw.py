@@ -72,6 +72,15 @@ class Raw(unittest.TestCase):
     def test_step_unit_is_half_and_half(self):
         self.assertEqual(P.step_rows(list("abcd"), list("ABCD")), list("abCD"))
 
+    def test_holds_with_and_without_dots(self):
+        us = [unit(i, var="i_n", n=12) for i in range(5)] + [
+            unit(i, var="a_n", n=12) for i in range(5)
+        ]
+        quiet = unit(9, var="a_n_hum", n=0) | {"dur_s": 2.0}
+        h = S.held([*us, quiet])["holds"]
+        self.assertEqual(h["a_n_hum"]["no_dot"], 1)
+        self.assertGreater(h["i_n"]["flips_per_10_s"], 0)
+
     def test_guard_catches_confirm_and_locked_speakers(self):
         self.assertEqual(G.bad(["1", "2", "3"], ["2"], ["3"]), {"2", "3"})
         self.assertEqual(G.bad(["1"], ["2"], ["3"]), set())

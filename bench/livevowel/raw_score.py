@@ -29,6 +29,11 @@ def q(x, p):
     return x[a] + (x[min(a + 1, len(x) - 1)] - x[a]) * (i - a)
 
 
+def mean(x):
+    x = list(x)
+    return st.fmean(x) if x else None
+
+
 def rms(x):
     return math.sqrt(st.fmean(v * v for v in x)) if x else float("nan")
 
@@ -499,9 +504,7 @@ def held(units):
                 if lab.count(v) > 0.02 * len(lab)
             },
             "flips_per_10_s": 10 * len(jump) / sum(u["dur_s"] - 0.6 for u in us),
-            "holds_with_a_flip": st.fmean(
-                len({x[LAB] for x in d}) > 1 for d in ds if d
-            ),
+            "holds_with_a_flip": mean(len({x[LAB] for x in d}) > 1 for d in ds if d),
             "jump_at_flip_p50_pct": pc(q(jump, 0.5)),
             "jump_at_flip_p90_pct": pc(q(jump, 0.9)),
             "step_same_label_p50_pct": pc(q(stay, 0.5)),
