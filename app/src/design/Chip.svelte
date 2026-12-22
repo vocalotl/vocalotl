@@ -3,6 +3,7 @@
   // group colour and carry its glyph (circle = female, triangle = male). `count` is part of the accessible name.
   import Check from '@lucide/svelte/icons/check';
   import type { Component, Snippet } from 'svelte';
+  import GroupMark from './GroupMark.svelte';
   let {
     pressed = $bindable(false),
     group,
@@ -29,7 +30,7 @@
   {...rest}
 >
   {#if group}
-    <span class="mk {group}" aria-hidden="true"></span>
+    <GroupMark {group} />
   {:else if pressed}
     <Check size={14} aria-hidden="true" />
   {:else if Icon}
@@ -61,7 +62,7 @@
       background-color var(--dur-fast) var(--ease-standard),
       border-color var(--dur-fast) var(--ease-standard);
   }
-  .chip:hover {
+  .chip:hover:where(:not(:disabled)) {
     background: var(--surface-2);
   }
   .chip[aria-pressed="true"] {
@@ -82,23 +83,6 @@
   .count {
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
-  }
-  .mk {
-    display: inline-block;
-    flex: none;
-  }
-  .mk.female {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--female);
-  }
-  .mk.male {
-    width: 0;
-    height: 0;
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-bottom: 10px solid var(--male);
   }
   @media (pointer: coarse) {
     .chip {

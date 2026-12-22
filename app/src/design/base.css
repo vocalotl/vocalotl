@@ -158,6 +158,13 @@ time {
 .dialog-close {
   margin-top: var(--sp-4);
 }
+.menu-item.danger {
+  color: var(--danger);
+}
+.menu-item[data-disabled] {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
 @keyframes fade {
   from {
     opacity: 0;

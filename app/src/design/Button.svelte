@@ -5,6 +5,7 @@
     variant = 'secondary',
     size = 'md',
     icon: Icon,
+    class: cls = '',
     children,
     ...rest
   }: {
@@ -15,12 +16,17 @@
     size?: 'md' | 'lg';
     /** A Lucide icon component, shown before the label. */
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
+    /** The page's own placement, next to the primitive's classes. */
+    class?: string;
     children: Snippet;
     [k: string]: unknown;
   } = $props();
 </script>
 
-<Button.Root class="btn {variant} {size}" {...rest}>
+<Button.Root
+  {...rest}
+  class={['btn', variant, size, cls].filter(Boolean).join(' ')}
+>
   {#if Icon}
     <Icon size={size === 'lg' ? 20 : 18} aria-hidden="true" />
   {/if}
