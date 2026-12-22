@@ -113,3 +113,48 @@ pause does not make the next syllable an octave error`, which fails on the score
 need a new registered round on fresh speakers.
 The e2e test `speech-like syllables` (`app/e2e/live.spec.ts:483`) stays flaky under load: before this round, 150 runs at 12 workers
 with 4 busy cores: **5 failed** (each a dotted run, `path[data-run=unsure]` count 1).
+
+## Part C: a calmer pitch line, missed voice accepted (owner decision 2026-12-22)
+
+Part C confirm runs (scored once): 50951517469
+
+Candidate: round 2's stage-A gate, chosen on round 2's explore data by the registered rule. It uses the shipped octave reference because part
+A did not ship. Settings: level 10 dB over the noise floor for 80 ms; floor over 1 s from unvoiced runs of at least 50 ms; seeded;
+median of 3 and One Euro (0.5 Hz, 0.5); holdOct 8; reference kept 400 ms. Speakers: 24 fresh LibriSpeech speakers (12 F, 12 M), none
+in any earlier list. Noise: DEMAND channel 4 environments. Run [50951517469](https://github.com/vocalotl/vocalotl/actions/runs/50951517469)
+(commit 0152d40; frozen code hashes and `crates/dsp` tree matched; run attempt 1). `results3_confirmC.json` sha256 `dff3de16…`
+(artifact `livepitch3-confirmC`).
+
+| | Shipped | Candidate | Check |
+|---|---|---|---|
+| 1 added latency | 0 ms | 30 ms | <= 80: pass |
+| 2 step / glide lag | 20 ms | 50 ms | <= 150: pass |
+| 3 jitter | 5.0 cents | 2.7 | below: pass |
+| 4 on-screen jumps, clean | 12.05 a minute | 1.96 | below: pass |
+| 5 on-screen jumps, 20 dB SNR | 22.29 | 2.71 | below: pass |
+| 6 off-reference, clean | 0.09 a minute | 0.89 | <= shipped + 1: pass |
+| 7 noise alone drawn as voice | 15.3 % | 3.5 % | below: pass |
+| 10 octave leap lag | 95 ms | 95 ms | <= 150: pass |
+| Missed voice, clean (reported) | 5.3 % | 12.6 % | **+7.2 points** |
+| Missed voice, 30 dB | 7.1 % | 14.5 % | +7.4 points |
+| Missed voice, 20 dB (reported) | 9.9 % | 19.6 % | **+9.7 points** |
+| Missed voice, 10 dB | 17.2 % | 35.0 % | +17.7 points |
+
+**Decision: ship.** Every registered check passes. The cost is missed voice, which the owner accepted:
+- about 7 points more of the voice is not drawn in a quiet room;
+- about 10 points more at 20 dB SNR (one frame in five is not drawn, against one in ten);
+- 18 points more at 10 dB.
+
+Also reported:
+- Onset octave errors (50 ms at half or double pitch at the start of a phrase) are drawn in 35.6 % of frames, against 24.3 %. The
+  gate's median of 3 lets two-frame runs through.
+- Onset false-octave flags fell from 7.6 % to 0.0 %.
+- Nothing is drawn during the 400 ms of seeding at the start of the stream.
+
+Against the predictions:
+- Noise false voiced 3.5 % (predicted 1-6 %).
+- Clean jumps 1.96 a minute (predicted 1-4).
+- Jitter 2.7 cents (predicted 3.2-3.7; lower than predicted).
+- Missed voice +7.2 points clean and +9.7 at 20 dB. The prediction was +15 to +25 and +12 to +20, so less voice is lost than predicted.
+- Leap lag 95 ms (predicted 100-140).
+- Ships (predicted 70 %).
