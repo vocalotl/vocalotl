@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { installFakeVoice } from './support/fakeVoice';
-import { goalOf, seed, setGoal } from './support/seed';
+import { BREATHY, goalOf, seed, setGoal } from './support/seed';
 
 const hz = async (page: Page) => Number((await page.getByTestId('pitch-hz').innerText()).replace(/[^\d]/g, '') || 0);
 const RAISE = goalOf('higher', { f0: { o: 'raise' } });
@@ -493,4 +493,83 @@ test('a long microphone name is shortened on the button, in full in its title', 
   await expect(b).toHaveAttribute('title', /Default - External Microphone with a Very Long Vendor Name/);
   const w = await b.evaluate((e) => ({ r: e.getBoundingClientRect().right, vw: innerWidth }));
   expect(w.r).toBeLessThanOrEqual(w.vw);
+});
+
+// Review of the live breathiness worker (2026-12-22). Each test failed before its fix.
+type Broken = { __broken: string[]; __initDelay: number };
+/** Workers whose script name holds one of `__broken` get a script that is not there; `__initDelay` holds back every `init`. */
+const faults = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as Broken & { Worker: typeof Worker };
+    w.__broken = [];
+    w.__initDelay = 0;
+    const W = w.Worker;
+    w.Worker = class extends W {
+      constructor(u: string | URL, o?: WorkerOptions) {
+        super(w.__broken.some((b) => String(u).includes(b)) ? new URL('./not-there.js', u) : u, o);
+      }
+      postMessage(...a: unknown[]) {
+        const post = () => (super.postMessage as (...a: unknown[]) => void)(...a);
+        if ((a[0] as { type?: string })?.type === 'init' && w.__initDelay) setTimeout(post, w.__initDelay);
+        else post();
+      }
+    } as typeof Worker;
+  });
+const broken = (page: Page, names: string[]) => page.addInitScript((n) => void ((window as unknown as Broken).__broken = n), names);
+const fix = (page: Page) => page.evaluate(() => void ((window as unknown as Broken).__broken = []));
+
+test('a breathiness worker that fails does not keep Live from starting, and is tried again at the next Start', async ({ page }) => {
+  const voice = await installFakeVoice(page, { noise: ['white', 0.0005] });
+  await faults(page);
+  await broken(page, ['livebreath']);
+  await seed(page, BREATHY);
+  await page.goto('./#/live');
+  await start(page);
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await voice.room();
+  await voice.set(190);
+  await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(185);
+  await expect(page.getByTestId('lane-breathiness')).toHaveAttribute('data-state', 'none');
+  await expect(page.getByTestId('error')).toHaveCount(0);
+  await page.getByTestId('live-stop').click();
+  await fix(page);
+  await page.getByTestId('live-again').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(1000);
+  await voice.set(0);
+  await page.waitForTimeout(800);
+  await voice.set(190);
+  await expect(page.getByTestId('lane-breathiness')).toHaveAttribute('data-state', 'reading', { timeout: 20000 });
+});
+
+test('a pitch worker that fails ends Start: the microphone closed and an error; the next Start works', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await faults(page);
+  await broken(page, ['livepitch']);
+  await page.goto('./#/live');
+  await start(page);
+  await expect(page.getByTestId('error')).toContainText('could not start');
+  await expect(page.getByTestId('live-state')).toHaveText('Ready');
+  await expect.poll(async () => (await voice.tracks()).live).toBe(0);
+  await expect(page.getByTestId('live-start')).toBeEnabled();
+  await fix(page);
+  await start(page);
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await expect(page.getByTestId('error')).toHaveCount(0);
+});
+
+test('the microphone goes away while Start is still waiting: Live does not say Listening afterwards', async ({ page }) => {
+  const voice = await installFakeVoice(page);
+  await faults(page);
+  await page.addInitScript(() => void ((window as unknown as Broken).__initDelay = 1500));
+  await page.goto('./#/live');
+  await start(page);
+  await expect(page.getByTestId('live-state')).toHaveText('Starting');
+  await expect.poll(async () => (await voice.tracks()).total).toBe(1);
+  await page.waitForTimeout(300);
+  await voice.unplug();
+  await expect(page.getByTestId('error')).toContainText('Microphone lost');
+  await page.waitForTimeout(2500);
+  await expect(page.getByTestId('live-state')).toHaveText('Ready');
+  await expect(page.getByTestId('live-stop')).toHaveCount(0);
 });
