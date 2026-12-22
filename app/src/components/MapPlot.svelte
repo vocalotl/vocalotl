@@ -34,6 +34,7 @@
   } from '../lib/mapgeom';
   import { ease, parseMs } from '../lib/mapmotion';
   import type { Reference } from '../lib/reference';
+  import { countInView } from '../lib/mapplot';
   import { player } from '../lib/player.svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
@@ -166,13 +167,7 @@
     const r = W - box.r;
     const t = box.t;
     const b = H - box.b;
-    let n = 0;
-    for (const i of ids) {
-      const x = k * bx[i] + view.x;
-      const y = k * by[i] + view.y;
-      if (x >= l && x <= r && y >= t && y <= b) n++;
-    }
-    inView = n;
+    inView = countInView(ids, bx, by, view, box);
     const pw = r - l;
     const ph = b - t;
     viewport = {
