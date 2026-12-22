@@ -162,8 +162,9 @@ test.describe('the picker on the Read step', () => {
     );
     await expect(page.getByTestId('compared-only')).toHaveCount(0);
     await tile(page, 'bakery').click();
-    await expect(page.getByTestId('compared-only')).toHaveText(
-      /Compared only with Bakery/,
+    // a string, not a regex: only strings are matched with whitespace normalised
+    await expect(page.getByTestId('compared-only')).toContainText(
+      'Compared only with Bakery',
     );
     await tile(page, 'wind').click();
     await expect(page.getByTestId('compared-only')).toHaveCount(0);
