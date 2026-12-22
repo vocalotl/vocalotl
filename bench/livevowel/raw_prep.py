@@ -162,8 +162,11 @@ def held(work, shard):
     for s in listed[k::n]:
         sess = d["session"][s]
         say = f"wav/{s}_phrase.wav"
-        x = np.clip(read(f"{sess}/sentences/{sess}-phrase.nsp"), -1, 1)
-        sf.write(os.path.join(work, say), x, FS, subtype="PCM_16")
+        phrase = f"{sess}/sentences/{sess}-phrase.nsp"
+        talks = phrase in z.namelist()  # a few sessions have none
+        if talks:
+            x = np.clip(read(phrase), -1, 1)
+            sf.write(os.path.join(work, say), x, FS, subtype="PCM_16")
         for p in ("a_n", "i_n", "u_n"):
             x = read(f"{sess}/vowels/{sess}-{p}.nsp")
             outs = {
@@ -173,7 +176,8 @@ def held(work, shard):
                 "_glide": stretched(x, 5, 1.5),
                 "_hum": closed(x),
             }
-            outs["_talk"] = outs["_long"]
+            if talks:
+                outs["_talk"] = outs["_long"]
             for v, y in outs.items():
                 rel = f"wav/{s}~{p}{v}.wav"
                 sf.write(
