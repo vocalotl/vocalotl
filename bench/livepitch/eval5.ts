@@ -449,7 +449,7 @@ export function bootstrap(base: PerSpeaker, cand: PerSpeaker, sex: Record<string
 }
 
 // ---------- stage 1 ----------
-function readWav(p: string | URL): Float32Array {
+export function readWav(p: string | URL): Float32Array {
   const b = readFileSync(p);
   let o = 12;
   while (o < b.length) {
@@ -465,11 +465,11 @@ function readWav(p: string | URL): Float32Array {
   }
   throw new Error(String(p));
 }
-const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / Math.max(1, x.length));
-const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
+export const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / Math.max(1, x.length));
+export const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 const repo = new URL('../../', import.meta.url);
-type Tracker = { tracked(x: Float32Array, rate?: number): Raw; offline(x: Float32Array): number[] };
-async function tracker(): Promise<Tracker> {
+export type Tracker = { tracked(x: Float32Array, rate?: number): Raw; offline(x: Float32Array): number[] };
+export async function tracker(): Promise<Tracker> {
   const dsp = await loadDsp(readFileSync(new URL('app/public/data/dsp.wasm', repo)));
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
   return {
@@ -863,6 +863,9 @@ async function selftest(full: boolean) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const argv = process.argv.slice(2);
+  // The app's code no longer holds the rejected option (results document, section of 2026-12-22): without it every candidate would draw as the baseline.
+  if (argv[0] !== '--hashes' && !/seedCheck/.test(readFileSync(new URL('app/src/lib/livepitch.ts', repo), 'utf8')))
+    throw new Error('Settings.seedCheck was removed from livepitch.ts after round 5: rerun this study from commit 8e38ce7 (docs/research/live-pitch-round5-results.md)');
   if (argv[0] === '--selftest') await selftest(argv[1] === 'full');
   else if (argv[0] === '--hashes') console.log(JSON.stringify(codeHashes(), null, 1));
   else await main(argv[0], argv[1], argv[2], argv[3]);

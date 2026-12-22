@@ -1,0 +1,34 @@
+ok   control: a voice that sounds on: first drawn at 1.07 s
+       voiced speech 107 frames: drawn 6.5 %, withheld by the wait for a floor 93.5 %, by a floor formed from speech 0.0 %, under 10 dB over a true floor 0.0 %, run under 80 ms 0.0 %, not tracked 0.0 %; no voice 0, room tone the reference calls voiced 0
+ok   a phrase that ends inside the 1 s wait, then a pause: first drawn at 1.66 s
+       voiced speech 59 frames: drawn 11.9 %, withheld by the wait for a floor 88.1 %, by a floor formed from speech 0.0 %, under 10 dB over a true floor 0.0 %, run under 80 ms 0.0 %, not tracked 0.0 %; no voice 106, room tone the reference calls voiced 1
+ok   a phrase that ends 30 ms after the wait, then a pause: first drawn at 1.46 s
+       voiced speech 112 frames: drawn 6.3 %, withheld by the wait for a floor 89.3 %, by a floor formed from speech 0.0 %, under 10 dB over a true floor 0.0 %, run under 80 ms 4.5 %, not tracked 0.0 %; no voice 33, room tone the reference calls voiced 1
+ok   a fricative gives the first floor (6 dB under the voice), the voice goes on: first drawn at 3.96 s (never)
+       voiced speech 389 frames: drawn 0.0 %, withheld by the wait for a floor 8.5 %, by a floor formed from speech 91.5 %, under 10 dB over a true floor 0.0 %, run under 80 ms 0.0 %, not tracked 0.0 %; no voice 7, room tone the reference calls voiced 0
+ok   the same fricative after a 100 ms pause: first drawn at 0.47 s
+       voiced speech 29 frames: drawn 24.1 %, withheld by the wait for a floor 75.9 %, by a floor formed from speech 0.0 %, under 10 dB over a true floor 0.0 %, run under 80 ms 0.0 %, not tracked 0.0 %; no voice 18, room tone the reference calls voiced 0
+ok   60 Hz room tone after a phrase: the reference calls it voiced, the gate leaves it out: first drawn at 3.26 s
+       voiced speech 39 frames: drawn 17.9 %, withheld by the wait for a floor 82.1 %, by a floor formed from speech 0.0 %, under 10 dB over a true floor 0.0 %, run under 80 ms 0.0 %, not tracked 0.0 %; no voice 13, room tone the reference calls voiced 274
+ok   syllables of 40 ms after the wait: first drawn at 2.46 s
+       voiced speech 91 frames: drawn 7.7 %, withheld by the wait for a floor 46.2 %, by a floor formed from speech 0.0 %, under 10 dB over a true floor 0.0 %, run under 80 ms 46.2 %, not tracked 0.0 %; no voice 148, room tone the reference calls voiced 7
+ok   a quiet syllable (22 dB down) in noise 20 dB under the voice: first drawn at 2.07 s
+       voiced speech 112 frames: drawn 6.3 %, withheld by the wait for a floor 37.5 %, by a floor formed from speech 0.0 %, under 10 dB over a true floor 11.6 %, run under 80 ms 0.0 %, not tracked 44.6 %; no voice 92, room tone the reference calls voiced 3
+
+clean: 80 cuts, first drawn median 720 ms, p90 1510, longest 3600; later than 1120 ms: 22 (8 over 1.5 s, 4 over 2 s)
+  late cuts: median 1320 ms; voiced speech withheld before the first drawing, median 620 ms, most 1040 ms; with a voiced run of 80 ms or more after the wait: 1, without (a pause): 21
+  before the first drawing, late cuts: voiced speech 1359 frames: drawn 11.2 %, withheld by the wait for a floor 73.7 %, by a floor formed from speech 7.8 %, under 10 dB over a true floor 0.4 %, run under 80 ms 5.9 %, not tracked 1.0 %; no voice 1897, room tone the reference calls voiced 257
+  whole cuts, all: voiced speech 17493 frames: drawn 75.8 %, withheld by the wait for a floor 17.0 %, by a floor formed from speech 3.4 %, under 10 dB over a true floor 0.8 %, run under 80 ms 2.0 %, not tracked 1.0 %; no voice 13391, room tone the reference calls voiced 796
+  if the wait were 0.5 s (description only): late 17, median 600 ms, voiced speech drawn 77.9 %
+  if the wait were 0.3 s (description only): late 10, median 430 ms, voiced speech drawn 81.1 %
+  if the wait were 0.2 s (description only): late 5, median 270 ms, voiced speech drawn 84.1 %
+  if the wait were 0.1 s (description only): late 0, median 170 ms, voiced speech drawn 88.7 %
+
+snr20: 80 cuts, first drawn median 850 ms, p90 1660, longest 3600; later than 1120 ms: 26 (12 over 1.5 s, 5 over 2 s)
+  late cuts: median 1380 ms; voiced speech withheld before the first drawing, median 590 ms, most 1040 ms; with a voiced run of 80 ms or more after the wait: 4, without (a pause): 22
+  before the first drawing, late cuts: voiced speech 1644 frames: drawn 10.9 %, withheld by the wait for a floor 64.4 %, by a floor formed from speech 4.1 %, under 10 dB over a true floor 4.4 %, run under 80 ms 6.0 %, not tracked 10.2 %; no voice 2346, room tone the reference calls voiced 264
+  whole cuts, all: voiced speech 17493 frames: drawn 67.5 %, withheld by the wait for a floor 16.1 %, by a floor formed from speech 1.9 %, under 10 dB over a true floor 5.9 %, run under 80 ms 2.7 %, not tracked 5.8 %; no voice 13391, room tone the reference calls voiced 796
+  if the wait were 0.5 s (description only): late 21, median 650 ms, voiced speech drawn 69.6 %
+  if the wait were 0.3 s (description only): late 13, median 450 ms, voiced speech drawn 72.4 %
+  if the wait were 0.2 s (description only): late 9, median 270 ms, voiced speech drawn 75.1 %
+  if the wait were 0.1 s (description only): late 2, median 170 ms, voiced speech drawn 79.6 %
