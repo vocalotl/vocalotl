@@ -315,6 +315,27 @@ fn running_f0(f0: &F0Track, t: f64) -> f64 {
     median(&mut v)
 }
 
+/// CPPS frame values (`Measure::Cpps(step)`) of the chunk `iv` (s) of a stream of which `x` holds the samples from `x0` on (the
+/// samples the chunk and its padding need): the same values as [`chunk_values`] on the whole stream.
+pub fn cpps_chunk_values(x: &[f64], x0: usize, fs: u32, iv: (f64, f64), step: f64) -> Vec<f64> {
+    let end = x0 + x.len();
+    let pa = ((iv.0 - CPPS_PAD_S).max(0.0) * fs as f64) as usize;
+    let pb = (((iv.1 + CPPS_PAD_S) * fs as f64) as usize).min(end);
+    if pa < x0 || pb <= pa {
+        return vec![];
+    }
+    let off = pa as f64 / fs as f64;
+    let st = CppsSettings {
+        fit: TrendFit::Robust,
+        time_step: step,
+        ..CppsSettings::default()
+    };
+    match cpps_within(&x[pa - x0..pb - x0], fs, &st, Some(&[(iv.0 - off, iv.1 - off)])) {
+        Some(c) => c.cpp_db.into_iter().filter(|v| v.is_finite()).collect(),
+        None => vec![],
+    }
+}
+
 /// Frame values of one chunk `iv` (s) of the stream `x`.
 pub fn chunk_values(x: &[f64], fs: u32, f0: &F0Track, iv: (f64, f64), spec: &Spec, tracker: &mut Tracker) -> Vec<f64> {
     let n = x.len();
@@ -323,20 +344,7 @@ pub fn chunk_values(x: &[f64], fs: u32, f0: &F0Track, iv: (f64, f64), spec: &Spe
         return vec![];
     }
     match spec.measure {
-        Measure::Cpps(step) => {
-            let pa = ((iv.0 - CPPS_PAD_S).max(0.0) * fs as f64) as usize;
-            let pb = (((iv.1 + CPPS_PAD_S) * fs as f64) as usize).min(n);
-            let off = pa as f64 / fs as f64;
-            let st = CppsSettings {
-                fit: TrendFit::Robust,
-                time_step: step,
-                ..CppsSettings::default()
-            };
-            match cpps_within(&x[pa..pb], fs, &st, Some(&[(iv.0 - off, iv.1 - off)])) {
-                Some(c) => c.cpp_db.into_iter().filter(|v| v.is_finite()).collect(),
-                None => vec![],
-            }
-        }
+        Measure::Cpps(step) => cpps_chunk_values(x, 0, fs, iv, step),
         Measure::WeightRaw => {
             let seg = &x[a..b];
             token_weight(seg, fs, iv.0, f0, None)

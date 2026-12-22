@@ -77,8 +77,93 @@ pub fn resample_poly(x: &[f64], up: usize, down: usize) -> Vec<f64> {
     y
 }
 
+/// [`resample_to`] on a stream: samples go in by `push` in blocks of any size, and the output is the same as `resample_to` of
+/// everything pushed so far, except that each output sample waits for the input its filter reaches (under 1 ms of look-ahead).
+pub struct StreamResampler {
+    up: usize,
+    down: usize,
+    half: usize,
+    h: Vec<f64>,
+    /// Input kept, from absolute index `x0`.
+    buf: Vec<f64>,
+    x0: usize,
+    /// Next output index.
+    m: usize,
+}
+
+impl StreamResampler {
+    pub fn new(fs_in: u32, fs_out: u32) -> StreamResampler {
+        let g = gcd(fs_in as u64, fs_out as u64) as usize;
+        let (up, down) = (fs_out as usize / g, fs_in as usize / g);
+        let half = 10 * up.max(down);
+        let mut h = if up == down { vec![1.0] } else { firwin_kaiser(2 * half + 1, 1.0 / up.max(down) as f64, 5.0) };
+        for v in &mut h {
+            *v *= up as f64;
+        }
+        let half = if up == down { 0 } else { half };
+        StreamResampler { up, down, half, h, buf: vec![], x0: 0, m: 0 }
+    }
+
+    /// Add input; returns the output samples that are now complete.
+    pub fn push(&mut self, x: &[f32]) -> Vec<f32> {
+        if self.up == self.down {
+            return x.to_vec();
+        }
+        self.buf.extend(x.iter().map(|&v| v as f64));
+        let n = self.x0 + self.buf.len();
+        let mut out = vec![];
+        loop {
+            let center = self.m * self.down + self.half;
+            if center / self.up >= n {
+                break;
+            }
+            let k0 = center % self.up;
+            let mut acc = 0.0;
+            let mut k = k0;
+            while k < self.h.len() && k <= center {
+                let idx = (center - k) / self.up;
+                if idx >= self.x0 {
+                    acc += self.h[k] * self.buf[idx - self.x0];
+                }
+                k += self.up;
+            }
+            out.push(acc as f32);
+            self.m += 1;
+        }
+        // the next output reaches back to index (center - (len - 1)) / up
+        let low = (self.m * self.down + self.half).saturating_sub(self.h.len() - 1) / self.up;
+        if low > self.x0 + 4096 {
+            self.buf.drain(..low - self.x0);
+            self.x0 = low;
+        }
+        out
+    }
+}
+
 /// Resample from `fs_in` to `fs_out` (both integer Hz).
 pub fn resample_to(x: &[f64], fs_in: u32, fs_out: u32) -> Vec<f64> {
     let g = gcd(fs_in as u64, fs_out as u64) as usize;
     resample_poly(x, fs_out as usize / g, fs_in as usize / g)
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+
+    #[test]
+    fn stream_resampler_gives_resample_to_in_any_blocks() {
+        for (fi, fo) in [(48000u32, 16000u32), (44100, 16000), (16000, 16000), (32000, 16000)] {
+            let x: Vec<f32> = (0..fi as usize * 2).map(|i| ((i as f64 * 0.013).sin() * 0.5 + (i as f64 * 0.31).sin() * 0.2) as f32).collect();
+            let want = resample_to(&x.iter().map(|&v| v as f64).collect::<Vec<_>>(), fi, fo);
+            let mut r = StreamResampler::new(fi, fo);
+            let mut got = vec![];
+            for b in x.chunks(128) {
+                got.extend(r.push(b));
+            }
+            // all but the last millisecond (the filter's look-ahead) is out
+            assert!(got.len() <= want.len() && want.len() - got.len() <= fo as usize / 1000, "{fi}: {} of {}", got.len(), want.len());
+            let worst = got.iter().zip(&want).fold(0f64, |m, (a, b)| m.max((*a as f64 - b).abs()));
+            assert!(worst < 1e-6, "{fi}: {worst}");
+        }
+    }
 }
