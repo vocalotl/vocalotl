@@ -187,13 +187,28 @@ describe('Classifier with the candidate gate and smoother (not shipped)', () => 
     expect(held.frames.slice(0, 114).filter((f) => f.st !== 'gap')).toEqual([]);
     expect(held.floorDb).toBe(-40);
     expect(held.frames.slice(114).filter((f) => f.st === 'ok').length).toBe(50);
-    // the cost: a voice already sounding when the microphone opens is shown only after its first pause
-    const v = new Classifier({ ...s, floorFirst: true });
-    for (let k = 0; k < 100; k++) v.push(190, 0.9, -20);
+  });
+  // Amendment of 2026-12-22 (docs/research/prereg-live-pitch-round4.md): without a limit, a voice that never pauses was never drawn.
+  it('floorWaitS: with no floor after 1 s voiced frames pass, for as long as the voice holds; once a floor forms the gate works as before', () => {
+    const s = { ...CANDIDATE, floorS: 1, floorRun: 5, seed: true, floorFirst: true };
+    const hold = (c: Classifier) => {
+      for (let k = 0; k < 3000; k++) c.push(190, 0.9, -20);
+    };
+    const noLimit = new Classifier(s);
+    hold(noLimit);
+    expect(noLimit.frames.filter((f) => f.st !== 'gap')).toEqual([]); // the fault: 30 s of voice, nothing drawn
+    const v = new Classifier({ ...s, floorWaitS: 1 });
+    hold(v);
+    expect(v.floorDb).toBeNull(); // no fallback value
+    expect(v.frames.slice(0, 100).filter((f) => f.st !== 'gap')).toEqual([]);
+    expect(v.frames.slice(100).every((f) => f.st === 'ok')).toBe(true);
+    // a pause gives a floor: from then on quiet voiced frames are rejected, the voice is drawn
     for (let k = 0; k < 10; k++) v.push(0, 0, -60);
+    for (let k = 0; k < 20; k++) v.push(190, 0.9, -55);
     for (let k = 0; k < 20; k++) v.push(190, 0.9, -20);
-    expect(v.frames.slice(0, 110).filter((f) => f.st !== 'gap')).toEqual([]);
-    expect(v.frames.slice(110).filter((f) => f.st === 'ok').length).toBe(20);
+    expect(v.floorDb).toBe(-60);
+    expect(v.frames.slice(3000, 3030).filter((f) => f.st !== 'gap')).toEqual([]);
+    expect(v.frames.slice(3030).every((f) => f.st === 'ok')).toBe(true);
   });
   it('seeded: a run that starts with a stray reading is shown from the median of its start, not dragged from the stray value', () => {
     const fs = [...steady(0, 20), 300, 290, ...steady(200, 30)]; // the first two readings 7 st high, then the voice
@@ -334,10 +349,12 @@ describe('PitchStream on synthetic voices (real dsp WASM)', () => {
     }
   });
   // Round 4 (docs/research/live-pitch-round4-results.md): the shipped settings are the confirmed candidate P10.
-  it('shipped settings are round 4\'s frozen candidate (bench/livepitch/frozen4.json)', () => {
+  // The one addition is the cap on the wait for the floor (the pre-registration's amendment of 2026-12-22), which is not in the frozen file.
+  it('shipped settings are round 4\'s frozen candidate (bench/livepitch/frozen4.json) plus the 1 s cap on the wait for the floor', () => {
     const spec = JSON.parse(readFileSync(resolve(process.cwd(), '../bench/livepitch/frozen4.json'), 'utf8')).candidate.spec;
     const { oneEuro, ...rest } = spec;
-    const { smoother, ...ours } = SETTINGS;
+    const { smoother, floorWaitS, ...ours } = SETTINGS;
+    expect(floorWaitS).toBe(1);
     expect({ ...ours, octRefN: ours.octRefN ?? 1 }).toEqual(rest);
     const sm = smoother() as unknown as { minCutoff: number; beta: number };
     expect({ minCutoff: sm.minCutoff, beta: sm.beta }).toEqual(oneEuro);
@@ -364,12 +381,30 @@ describe('PitchStream on synthetic voices (real dsp WASM)', () => {
     expect(ok.length).toBeGreaterThan(175);
     for (const f of ok) expect(Math.abs(cents(f.f, 190))).toBeLessThan(20);
   });
-  it('shipped: a voice already sounding when the microphone opens is drawn after its first pause', () => {
+  it.each([120, 200, 220])('shipped: a %i Hz voice already sounding when the microphone opens is drawn from 1 s on, over a 30 s hold', (f0) => {
     const rate = 48000;
-    const s = feed(voice([...steady(190, 150), ...steady(0, 15), ...steady(190, 100)], rate), rate);
-    expect(s.cls.frames.slice(0, 150).filter((f) => f.st !== 'gap')).toEqual([]);
-    expect(s.cls.frames.slice(175, 260).filter((f) => f.st === 'ok').length).toBeGreaterThan(80);
-  });
+    const fr = feed(voice(steady(f0, 3000), rate, 0.001, 20), rate).cls.frames;
+    expect(fr.slice(0, 100).filter((f) => f.st !== 'gap')).toEqual([]);
+    const rest = fr.slice(110);
+    expect(rest.length).toBeGreaterThan(2850);
+    expect(rest.filter((f) => f.st === 'ok' && Math.abs(cents(f.f, f0)) < 100).length / rest.length).toBeGreaterThan(0.95);
+  }, 60_000);
+  it.each([100, 120, 180])('shipped: syllables over a steady %i Hz hum (-60, -50 and -40 dBFS) are drawn', (hum) => {
+    const rate = 48000;
+    const f0 = [...steady(0, 50), ...Array.from({ length: 24 }, (_, k) => [...steady([190, 254, 150, 220][k % 4], 25), ...steady(0, 12)]).flat()];
+    const v = voice(f0, rate);
+    const h = v.map((_, i) => [1, 2, 3].reduce((a, k) => a + Math.sin((2 * Math.PI * hum * k * i) / rate) / k, 0));
+    const r = Math.sqrt(h.reduce((a, x) => a + x * x, 0) / h.length);
+    for (const db of [-60, -50, -40]) {
+      const bg = noise('white', v.length / rate, rate, 10 ** ((db - 20) / 20));
+      const fr = feed(v.map((x, i) => x + (h[i] * 10 ** (db / 20)) / r + bg[i]), rate).cls.frames;
+      for (let k = 2; k < 24; k++) {
+        const a = 50 + 37 * k; // the first syllable after the cap starts at 1.24 s
+        const good = fr.slice(a, a + 25).filter((f) => f.st === 'ok' && Math.abs(cents(f.f, f0[a])) < 100);
+        expect(good.length, `${db} dBFS, syllable ${k}`).toBeGreaterThanOrEqual(13);
+      }
+    }
+  }, 60_000);
   it('candidate gate: shows a voice over steady background noise, and nothing of the noise before it', () => {
     const rate = 48000;
     const bg = noise('pink', 4, rate, 0.01);

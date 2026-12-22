@@ -184,6 +184,31 @@ variants.push(
   ['map-heard', 's=less', 'map-heard-less', [1280, 390]],
   ['map-heard', 'you=0', 'map-heard-noyou', [1280, 390]],
 );
+// Heard-as wide range round (2026-12-22). Design: docs/design/heard-range.md. Output names start with heard-range.
+const bothThemes = ['light', 'dark'];
+for (const [q, name] of [
+  ['v=card', 'card-a'],
+  ['v=card&o=b', 'card-b'],
+  ['v=card&s=narrow', 'key-a'],
+  ['v=card&s=narrow&o=b', 'key-b'],
+  ['v=card&s=dialog', 'dialog'],
+  ['v=card&s=later1', 'later-1'],
+  ['v=card&s=later3', 'later-3'],
+  ['v=card&s=later3wide', 'later-3-wide'],
+  ['v=why', 'why'],
+  ['v=map', 'map-a'],
+  ['v=map&o=b', 'map-b'],
+  ['v=map&s=none', 'map-optin'],
+  ['v=list', 'list-a'],
+  ['v=list&o=b', 'list-b'],
+  ['v=map&k=b', 'rowkey-b-sheet'],
+  ['v=list&k=b', 'rowkey-b-list'],
+  ['v=settings', 'settings-a'],
+  ['v=settings&s=all', 'settings-a-everywhere'],
+  ['v=settings&s=hidden', 'settings-a-hidden'],
+  ['v=settings&o=b', 'settings-b'],
+])
+  variants.push(['heard-range', q, 'heard-range-' + name, name === 'rowkey-b-sheet' ? [390, 320] : [1280, 390, 320], name === 'dialog' ? 'viewport' : undefined, bothThemes]);
 const onlyAt = process.argv.indexOf('--only'); // --only first-use,result-save : render just those output names (prefix match)
 const onlyList = onlyAt > 0 ? process.argv[onlyAt + 1].split(',') : null;
 const axeAt = process.argv.indexOf('--axe');

@@ -27,13 +27,15 @@ export interface Voice {
   unplug(): Promise<void>;
   live(): Promise<{ frames: { i: number; f: number; st: string }[]; changed: number }>;
   /** Wait until the live-pitch worker has sent 10 frames: 100 ms of the room before a voice, as when a person taps Start and then
-   *  speaks. The shipped gate shows nothing before it has heard a pause of 50 ms (its noise floor; round 4, `floorFirst`). */
+   *  speaks. The shipped gate shows nothing before it has heard a pause of 50 ms (its noise floor; round 4,
+   *  `floorFirst`), or 1 s without one. */
   room(): Promise<void>;
 }
 
-/** `noise`: background noise present from the moment the microphone opens (a room), until changed with `noise()`. `hz`: a voice already sounding when it opens. */
-export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'pink' | 'brown', number]; hz?: number } = {}): Promise<Voice> {
-  await page.addInitScript(({ noise: initial, hz: startHz }) => {
+/** `noise`: background noise present from the moment the microphone opens (a room), until changed with `noise()`. `hz`: a voice already sounding when it opens.
+ *  `hum`: a steady mains hum (Hz, RMS) from the moment it opens to the end. */
+export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'pink' | 'brown', number]; hz?: number; hum?: [number, number] } = {}): Promise<Voice> {
+  await page.addInitScript(({ noise: initial, hz: startHz, hum }) => {
     // Watch the live-pitch worker's messages: a frame already shown (not a gap) that is later sent again changed, or (the format
     // before 2026-12-21) a `revisedFrom` that turned shown flagged frames into counted ones.
     const live = { byI: new Map<number, { i: number; f: number; st: string }>(), changed: 0 };
@@ -123,6 +125,15 @@ export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'p
         noises[kind] = g;
       }
       if (initial) noises[initial[0]].gain.value = initial[1];
+      if (hum) {
+        const h = ctx.createOscillator();
+        h.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 1 / 2, 1 / 3]), { disableNormalization: true }));
+        h.frequency.value = hum[0];
+        const g = ctx.createGain();
+        g.gain.value = hum[1] / Math.sqrt((1 + 1 / 4 + 1 / 9) / 2);
+        h.connect(g).connect(dest);
+        h.start();
+      }
       if (startHz) {
         osc.frequency.value = startHz;
         gain.gain.value = 0.2;
@@ -165,7 +176,7 @@ export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'p
       w.__tracks.push(...dest.stream.getAudioTracks());
       return dest.stream;
     };
-  }, { noise: opts.noise ?? null, hz: opts.hz ?? null });
+  }, { noise: opts.noise ?? null, hz: opts.hz ?? null, hum: opts.hum ?? null });
   const set = (hz: number) =>
     page.evaluate((h) => (window as unknown as { __voice: { set(h: number): void } }).__voice.set(h), hz);
   return {

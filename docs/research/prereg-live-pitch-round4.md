@@ -116,3 +116,42 @@ passed (40 a kind, 12 workers).
 As round 3: read speech scored against offline pYIN, digital noise mixing, synthetic voices for latency, jitter and leaps. Accuracy is
 measured only where the line draws, so a candidate that misses more voice is scored on fewer frames (missed voice is reported next to
 it). The e2e counts use a fake microphone in headless Chromium.
+
+## Amendment, 2026-12-22 (after the confirm run and the ship): the wait for the noise floor is capped at 1 s
+Everything above is as registered and is not edited. This section was written and committed before the change was coded or run.
+
+**Why.** An independent review found that `floorFirst` has no time limit: until the first unvoiced run of 50 ms every frame is
+rejected. A vowel, hum or sung phrase already sounding when the microphone opens is never drawn while it lasts (0 of 2996 frames over
+30 s) and the screen says "No voice". Steady mains hum does the same to speech over it: the tracker calls the hum voiced, no unvoiced
+run comes, and no syllable was drawn in 30 s. The cost stated above ("shown only after its first pause") did not say that the pause
+may never come.
+
+**What changes, exactly.** One setting, `Settings.floorWaitS` = 1 s (`SETTINGS`). While there is no noise floor, frames 0-99 are
+rejected as now; from frame 100 (1.00 s after the first frame) a frame the tracker calls voiced passes the level test until a floor
+forms. There is no fallback value for the floor. Once a floor exists the gate is as registered. Nothing else changes: the 80 ms runs,
+the seeded start, the smoother and the octave handling are P10's. Lead's decision: a steady hum drawn as a line, until the first pause
+gives a floor, is accepted as the smaller fault.
+
+**Not scored on real voices.** P10 with the cap has not been scored on real voices, and the confirm run is not repeated. The inference that
+it does no harm comes from P5 with and without `floorFirst` in the round 4 artifacts: explore, noise drawn as voice 6.6 % and 6.7 %, jumps
+at 20 dB SNR 2.43 and 2.53 a minute, the rest equal; confirm, equal to the first decimal. The cap lies between the two (before 1 s it
+is `floorFirst`, after it the version without). It is an inference from another beta, on items where a floor forms early (speech
+items start with 0.6 s of silence), so it says little about voices that sound from the first frame; those are covered by the
+synthetic criteria only.
+
+**Pass criteria (synthetic, fixed now).** Items at 48 kHz in 128-sample blocks through the app's `PitchStream` with the shipped settings, one run
+each; `synth.ts` `voice()` (-20 dBFS, cycle jitter, shimmer, breath noise 20 dB down), sounding from the first sample. "Counted" is
+state `ok` (the solid line).
+- **K1 held and sung voice:** vowels held at 120, 200 and 220 Hz, and a legato phrase (200, 225, 250, 225, 200, 180 Hz, 0.8 s a
+  note, repeated, 80 ms glides, vibrato 5.5 Hz of +/-50 cents, no pause), each of 5, 10 and 30 s (12 items). Every item: the first
+  drawn frame is 100-115; at least 95 % of the frames from 1.10 s to the end are counted; at least 95 % of the counted frames are
+  within 100 cents of the intended pitch.
+- **K2 speech over hum:** hum of 100, 120 and 180 Hz (harmonics 1-5 at 1/k) at -60, -50 and -40 dBFS RMS with white noise 20 dB under it,
+  from the first sample to the end (30 s); over it, from 0.5 s, syllables of 250 ms with 120 ms between them at 190, 254, 150, 220,
+  170, 240, 160, 230 Hz in turn (9 items). A syllable is drawn when at least half of its frames are counted and within 100 cents of
+  its pitch. Every item: at least 90 % of the syllables that start after 1.1 s are drawn.
+- **K3 noise alone:** white, pink and brown noise at RMS 0.01 in the room-noise e2e (frames 0-900): under 0.8 % drawn in every
+  one of 40 runs per kind, on a fresh preview server with the served build checked. The Node test (27 noise items) still draws nothing.
+- **K4 speech that starts after a pause:** frame for frame the same as without the cap (every field of every frame, and every revised
+  frame): the app's synthetic recordings `fixture.wav` and `mic.wav` whole, and the K2 syllables without hum after 0.5 s of room noise at -60 dBFS.
+If one fails, the change is not tuned: work stops and the failure is reported. Results go to `live-pitch-round4-results.md`.

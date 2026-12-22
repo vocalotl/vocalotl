@@ -3,6 +3,7 @@
   // nothing is recorded or saved, the page makes no request, and the last 60 s of audio stay in memory for the replay
   // until the screen is left. Pitch and breathiness are on; the others sit behind flags (lib/livemeasures.ts).
   import { onDestroy, onMount, untrack } from 'svelte';
+  import { explainError } from '../lib/errors';
   import Mic from '@lucide/svelte/icons/mic';
   import Square from '@lucide/svelte/icons/square';
   import Repeat from '@lucide/svelte/icons/repeat';
@@ -148,10 +149,18 @@
       stop();
       pm.error = 'Microphone lost. Reconnect it, then press Start.';
     });
-    await s.start();
+    try {
+      await s.start();
+    } catch (e) {
+      if (session !== s) return;
+      stop();
+      pm.error = explainError(e);
+      return;
+    }
+    // stopped while waiting (the microphone went away, or the screen was left): `stop` has ended it, or another has started
+    if (session !== s) return;
     if (destroyed) {
-      s.stop();
-      pm.close();
+      stop();
       return;
     }
     axisHeld = axisFor(target, startHz, own);
