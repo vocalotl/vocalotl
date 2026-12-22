@@ -19,7 +19,7 @@ async function ready(page: Page, opts: Parameters<typeof installFakeVoice>[1] = 
 test('the row is there from the start, asks for recordings when there is no baseline, and is the only extra row', async ({ page }) => {
   await ready(page, {}, []);
   await expect(lane(page)).toHaveAttribute('data-state', 'needbase');
-  await expect(page.getByTestId('lane-pill-breathiness')).toHaveText('Needs 3 recordings');
+  await expect(page.getByTestId('lane-pill-breathiness')).toHaveText('Needs 3 takes');
   await expect(page.getByTestId('lane-weight')).toHaveCount(0);
   await expect(page.getByTestId('lane-resonance')).toHaveCount(0);
 });
@@ -101,3 +101,34 @@ test('the row keeps its height while its state changes, with or without a baseli
     await page.goto('about:blank');
   }
 });
+
+for (const [w, spacing] of [[320, '0'], [390, '0.08em']] as const) {
+  test(`no horizontal overflow at ${w} px with letter spacing ${spacing}, in the states of the row`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 800 });
+    await page.addInitScript((sp) => {
+      const st = document.createElement('style');
+      st.textContent = `*{letter-spacing:${sp} !important}`;
+      document.addEventListener('DOMContentLoaded', () => document.head.append(st));
+    }, spacing);
+    const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    for (const [seeds, noise, expected] of [
+      [[], 0.0005, 'needbase'],
+      [BREATHY, 0.012, 'noisy'],
+    ] as const) {
+      const voice = await ready(page, { noise: ['white', noise] }, [...seeds]);
+      expect(await over(), `${expected} before Start`).toBeLessThanOrEqual(0);
+      await page.getByTestId('live-start').click();
+      const done = voice.syllables(syll, 400, 250);
+      await expect(lane(page)).toHaveAttribute('data-state', expected, { timeout: 20000 });
+      expect(await over(), expected).toBeLessThanOrEqual(0);
+      const inside = await page.evaluate(() => {
+        const c = document.querySelector('[data-testid=pitch-now]')!.getBoundingClientRect();
+        const p = document.querySelector('[data-testid=lane-breathiness] .pillx:not(.ph)')?.getBoundingClientRect();
+        return !p || (p.right <= c.right && p.left >= c.left);
+      });
+      expect(inside, `${expected} pill inside the card`).toBe(true);
+      await done;
+      await page.goto('about:blank');
+    }
+  });
+}

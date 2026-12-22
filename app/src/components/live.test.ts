@@ -71,7 +71,7 @@ describe('lanes for further measures', () => {
   });
   it('before there is a baseline it asks for recordings instead of reading', () => {
     render(LiveLane, { props: { id: 'breathiness', state: 'needbase' } });
-    expect(screen.getByText('Needs 3 recordings')).toBeInTheDocument();
+    expect(screen.getByText('Needs 3 takes')).toBeInTheDocument();
   });
   it('resonance has no status pill', () => {
     render(LiveLane, { id: 'resonance', value: 100 });

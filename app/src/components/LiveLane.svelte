@@ -52,7 +52,7 @@
     {#if m.own}<span class="own"><UserRound size={14} aria-hidden="true" />vs you</span>{/if}
     <span class="slot">
       {#if pill}<span class="pillx neu" data-testid="lane-pill-{id}"><pill.Ic size={16} aria-hidden="true" />{pill.t}</span>
-      {:else if m.own && state === 'needbase'}<span class="pillx neu" data-testid="lane-pill-{id}">Needs {BASELINE_N} recordings</span>
+      {:else if m.own && state === 'needbase'}<span class="pillx neu" data-testid="lane-pill-{id}">Needs {BASELINE_N} takes</span>
       {:else}<span class="pillx ph" aria-hidden="true"></span>{/if}
     </span>
   </div>
@@ -97,6 +97,7 @@
   .slot {
     margin-left: auto;
     display: flex;
+    min-width: 0;
   }
   .pillx {
     display: inline-flex;
@@ -104,7 +105,7 @@
     justify-content: center;
     gap: 6px;
     height: 32px;
-    min-width: 116px;
+    min-width: 0;
     white-space: nowrap;
     padding: 0 var(--sp-3);
     border-radius: var(--r-full);
