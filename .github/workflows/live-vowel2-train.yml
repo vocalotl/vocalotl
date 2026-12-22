@@ -1,0 +1,229 @@
+# Live vowel labeller, retrained with phone-quality audio (docs/research/prereg-live-vowels-2.md).
+#   stage=counts  sizes of the Common Voice speaker pool, printed as counts; nothing is stored
+#   stage=pack    picks the speakers once into the private release cv-livereso2 (bench/livevowel/rt_pick.py), then per dataset the train and
+#                 check speakers' clips, aligned with the Montreal Forced Aligner, as private packs in the same release
+#   stage=train   LibriSpeech train-clean-100 (as train-livevowel.yml) and the packs -> livevowel2-model; label checks, pooled figures only
+# Common Voice audio, ids and per-speaker values never reach the log, an artifact or a cache.
+#   gh api repos/OWNER/REPO/actions/workflows/live-vowel2-train.yml/dispatches -f ref=main -f 'inputs[stage]=counts'
+name: live-vowel2-train
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: counts, pack or train
+        default: counts
+      minutes:
+        description: training time in minutes
+        default: '240'
+      cv_datasets:
+        default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
+permissions:
+  contents: read
+  actions: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: cv-livereso2
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cv: ${{ steps.m.outputs.cv }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Speaker list (private) and counts
+        if: ${{ inputs.stage != 'train' }}
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          STAGE: ${{ inputs.stage }}
+        run: |
+          set -euo pipefail
+          case "$STAGE" in counts|pack) ;; *) echo "bad stage"; exit 1;; esac
+          test -n "$GH_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
+          mkdir -p w
+          if gh release download $REL -R $DATA_REPO -p livereso2_speakers.txt -O w/old.txt --clobber 2>/dev/null; then
+            echo "speaker list exists: $(cut -f6 w/old.txt | sort | uniq -c | tr '\n' ' ')"
+            rm -rf w
+            exit 0
+          fi
+          gh release download cv-sessions -R $DATA_REPO -p sessions_table.tsv -p sessions_speakers_dev.txt -p sessions_speakers_locked.locked.txt -D w --clobber
+          gh release download cv-r3 -R $DATA_REPO -p drop_clients.json -D w --clobber
+          gh release download cv-livevq-phone -R $DATA_REPO -p livevq_phone_speakers.txt -D w --clobber
+          gh release download cv-livevq-gate -R $DATA_REPO -p livevq_gate_speakers.txt -D w --clobber
+          gh release download cv-livebreath-floor -R $DATA_REPO -p livebreath_floor_speakers.txt -D w --clobber
+          gh release download cv-livereso-gate -R $DATA_REPO -p livereso_gate_speakers.txt -D w --clobber
+          python3 -I bench/livevowel/rt_pick.py --table w/sessions_table.tsv --dev-list w/sessions_speakers_dev.txt \
+            --locked-list w/sessions_speakers_locked.locked.txt --drop-clients w/drop_clients.json --earlier w/livevq_phone_speakers.txt \
+            --earlier w/livevq_gate_speakers.txt --earlier w/livebreath_floor_speakers.txt --earlier w/livereso_gate_speakers.txt \
+            --out w/livereso2_speakers.txt --counts counts.json
+          cat counts.json
+          if [ "$STAGE" = pack ]; then
+            gh release view $REL -R $DATA_REPO >/dev/null 2>&1 || gh release create $REL -R $DATA_REPO --title $REL --notes "Live resonance retraining study: speaker list, training packs, per-speaker readings (hashed ids; private)" >/dev/null
+            gh release upload $REL w/livereso2_speakers.txt -R $DATA_REPO
+          fi
+          rm -rf w
+      - id: m
+        env:
+          CV_DATASETS: ${{ inputs.cv_datasets }}
+          STAGE: ${{ inputs.stage }}
+        run: python3 -I -c "import json, os; print('cv=' + json.dumps([s for s in os.environ['CV_DATASETS'].split(',') if s] if os.environ['STAGE'] == 'pack' else []))" >> "$GITHUB_OUTPUT"
+
+  pack:
+    needs: plan
+    if: ${{ inputs.stage == 'pack' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: ${{ fromJson(needs.plan.outputs.cv) }}
+    env:
+      MODEL_URL: https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-english_us_arpa-v3.0.0/english_us_arpa.zip
+      DICT_URL: https://github.com/MontrealCorpusTools/mfa-models/releases/download/dictionary-english_us_arpa-v3.0.0/english_us_arpa.dict
+      MODEL_SHA: d35ce271ded357d833d2f4b8d1041dc3748b9538567ba13f2c697f4e4126711b
+      DICT_SHA: e8c6c7b036ae2b7c78d2768b8dc6b1f9359175b842956d00b48c53c9c332e6b0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy scipy soundfile pandas pyarrow
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Clips of the train and check speakers (private; counts only in the log)
+        timeout-minutes: 200
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          DATASET: ${{ matrix.dataset }}
+        run: |
+          set -euo pipefail
+          gh release download $REL -R $DATA_REPO -p livereso2_speakers.txt -O all_list.txt --clobber
+          awk -F'\t' -v d="$DATASET" '($6 == "train" || $6 == "check") && substr(d, length(d) - length($2)) == ("-" $2)' all_list.txt > speaker_list.txt
+          rm -f all_list.txt
+          echo "listed in this dataset: $(wc -l < speaker_list.txt)"
+          if [ ! -s speaker_list.txt ]; then rm -f speaker_list.txt; exit 0; fi
+          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "$DATASET" \
+            --sessions --speaker-list speaker_list.txt --session-clips 16 --session-slack 0 > adapter.log 2>&1 || { echo "adapter failed"; grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true; exit 1; }
+          rm -f adapter.log
+          python3 crates/align/train/cv_pack.py corpus --list speaker_list.txt --work cvw --out pack 2> prep.err || { echo "cv_pack corpus failed: $(tail -1 prep.err | cut -d: -f1)"; exit 1; }
+          rm -rf cvw prep.err
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: mfa
+          create-args: python=3.12 montreal-forced-aligner=3.4.5 kalpy=0.10.6 pandas pyarrow pysoundfile
+          cache-environment: true
+      - name: Align, pack, store in the private release (counts only in the log)
+        shell: bash -el {0}
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          DATASET: ${{ matrix.dataset }}
+          MFA_ROOT_DIR: ${{ runner.temp }}/mfa_root
+        run: |
+          set -euo pipefail
+          if [ ! -d pack/corpus ]; then echo "no listed speaker in this dataset"; exit 0; fi
+          curl -sSL --fail --retry 5 -o "$RUNNER_TEMP/english_us_arpa.zip" "$MODEL_URL"
+          curl -sSL --fail --retry 5 -o "$RUNNER_TEMP/english_us_arpa.dict" "$DICT_URL"
+          echo "$MODEL_SHA  $RUNNER_TEMP/english_us_arpa.zip" | sha256sum -c -
+          echo "$DICT_SHA  $RUNNER_TEMP/english_us_arpa.dict" | sha256sum -c -
+          mfa align pack/corpus "$RUNNER_TEMP/english_us_arpa.dict" "$RUNNER_TEMP/english_us_arpa.zip" "$RUNNER_TEMP/tg" \
+            -j 4 --clean --use_mp --output_format long_textgrid --beam 10 --retry_beam 40 > mfa.log 2>&1 || { echo "mfa failed"; exit 1; }
+          echo "aligned: $(find "$RUNNER_TEMP/tg" -name '*.TextGrid' | wc -l)"
+          python3 crates/align/train/mfa_labels.py convert --corpus pack/corpus --textgrids "$RUNNER_TEMP/tg" --out all.parquet
+          python3 crates/align/train/cv_pack.py pack --list speaker_list.txt --labels all.parquet --out pack
+          TAG=$(printf '%s' "$DATASET" | sed 's/common-voice-scripted-speech-26-0-//')
+          tar cf "train_pack_$TAG.tar" -C pack labels.parquet corpus
+          sha256sum "train_pack_$TAG.tar"; stat -c %s "train_pack_$TAG.tar"
+          gh release upload $REL "train_pack_$TAG.tar" -R $DATA_REPO --clobber
+          rm -rf pack all.parquet all.missing.txt "train_pack_$TAG.tar" speaker_list.txt mfa.log "$RUNNER_TEMP/tg"
+
+  train:
+    needs: plan
+    if: ${{ inputs.stage == 'train' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Free disk space
+        run: |
+          echo "DATA=$RUNNER_TEMP/align-data" >> "$GITHUB_ENV"; echo "WORK=$RUNNER_TEMP/align-work" >> "$GITHUB_ENV"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
+          df -h / | tail -1
+      - name: Tools
+        run: |
+          sudo apt-get update -q || true; sudo apt-get install -y -q ffmpeg unzip
+          python3 -m pip install --quiet numpy scipy soundfile pandas pyarrow
+          python3 -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          cd crates/align && cargo build --release
+      - name: Fetch corpora (train-clean-100 with our MFA labels, RIRs, DEMAND)
+        run: sh crates/align/train/fetch_data.sh "$DATA" libri rirs demand; df -h / | tail -1
+      - name: Common Voice packs (private release)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$DATA/tars" "$DATA/cv" "$WORK/res" "$WORK/model"
+          gh release download $REL -R $DATA_REPO -p 'train_pack_*.tar' -D "$DATA/tars" --clobber
+          (cd "$DATA/tars" && sha256sum *.tar | cut -c1-64 | sort | sha256sum | cut -c1-64) | tee "$WORK/res/packs.sha256"
+          for t in "$DATA"/tars/*.tar; do d="$DATA/cv/$(basename "$t" .tar)"; mkdir -p "$d"; tar xf "$t" -C "$d"; rm "$t"; done
+          ls "$DATA/cv" | wc -l; df -h / | tail -1
+      - name: Restore pools
+        id: pools
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/align-work/pools
+          key: align-pools-v2-${{ hashFiles('crates/align/train/prep_pools.py', 'crates/align/train/augment.py', 'crates/align/train/codec.py', 'crates/align/train/data.py', 'crates/align/train/fetch_data.sh') }}-4000
+      - name: Build pools (noise, RIR, codec; LibriSpeech only)
+        if: steps.pools.outputs.cache-hit != 'true'
+        working-directory: crates/align/train
+        run: |
+          mkdir -p "$WORK/pools"
+          python3 prep_pools.py noise --demand "$DATA/demand" --rirs "$DATA/rirs" --out "$WORK/pools"
+          python3 prep_pools.py rir --rirs "$DATA/rirs" --out "$WORK/pools"
+          python3 prep_pools.py codec --libri "$DATA/train/LibriSpeech/train-clean-100" --parquet "$DATA/ref/train100.parquet" --out "$WORK/pools" --n 4000 --procs 2
+      - name: Train
+        working-directory: crates/align/train
+        run: |
+          set -o pipefail
+          python3 train_live.py --libri "$DATA/train/LibriSpeech/train-clean-100" --parquet "$DATA/ref/train100.parquet" --pools "$WORK/pools" \
+            --speakers ../../../bench/livevowel/speakers.json --cv "$DATA/cv" --p-cv 0.5 --out "$WORK/model" --minutes "${{ inputs.minutes }}" \
+            --width 160 --seed 0 2>&1 | tee "$WORK/res/train.log"
+          sha256sum "$WORK/model/livevowel.bin" | tee "$WORK/res/model.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: livevowel2-model
+          path: |
+            ${{ runner.temp }}/align-work/model/livevowel.bin
+            ${{ runner.temp }}/align-work/model/train_info.json
+          retention-days: 90
+      - name: Label checks (stage-A explore speakers; held-out Common Voice speakers), new and shipped model
+        working-directory: crates/align/train
+        run: |
+          set -euo pipefail
+          CLI=../target/release/livevowel_cli
+          SA="$WORK/stage_a"
+          python3 stage_a.py render --libri "$DATA/train/LibriSpeech/train-clean-100" --parquet "$DATA/ref/train100.parquet" --pools "$WORK/pools" \
+            --speakers ../../../bench/livevowel/speakers.json --set explore --out "$SA"
+          CK="$WORK/cv_check"
+          python3 cv_check.py render --packs "$DATA/cv" --out "$CK"
+          for d in "$SA" "$CK"; do
+            awk -F'\t' '{print $1".new\t"$2}' "$d/list.tsv" > "$d/list_new.tsv"
+            awk -F'\t' '{print $1".old\t"$2}' "$d/list.tsv" > "$d/list_old.tsv"
+            $CLI "$WORK/model/livevowel.bin" "$d/list_new.tsv" "$d" > /dev/null
+            $CLI ../models/livevowel.bin "$d/list_old.tsv" "$d" > /dev/null
+          done
+          python3 stage_a.py score --dir "$SA" --lp new --lp old --theta 0.5 --out "$WORK/res/stage_a_explore.json" | tee "$WORK/res/stage_a_explore.txt"
+          python3 cv_check.py score --dir "$CK" --lp new --lp old --out "$WORK/res/cv_check.json" | tee "$WORK/res/cv_check.txt"
+          rm -rf "$CK" "$DATA/cv"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: livevowel2-res
+          path: ${{ runner.temp }}/align-work/res
+          retention-days: 90

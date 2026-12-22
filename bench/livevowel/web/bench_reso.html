@@ -2,7 +2,7 @@
 <script type="module">
 // Cost of one live resonance update (crates/dsp/src/livereso.rs via vl_reso_push, as app/src/lib/dsp.ts calls it): ms per 100 ms push.
 // Worst-case stream: every frame voiced (F0 130 Hz) and labelled a vowel, the vowel changing every 150 ms (the longest chunk), so the
-// 10 s window holds the most chunks and every update closes chunks. Audio: a 130 Hz pulse train through two formants per vowel.
+// window (windowS, else the app's 10 s) holds the most chunks and every update closes chunks. Audio: a 130 Hz pulse train through two formants per vowel.
 const FS = 16000;
 const FORMANTS = [[730, 1090], [660, 1720], [520, 1190], [570, 840], [530, 1840], [490, 1350], [390, 1990], [270, 2290], [440, 1020], [300, 870]];
 function worst(sec) {
@@ -20,13 +20,13 @@ function worst(sec) {
   let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); for (let i = 0; i < n; i++) x[i] *= 0.3 / m;
   return x;
 }
-window.runReso = async ({ wasmUrl, sec }) => {
+window.runReso = async ({ wasmUrl, sec, windowS }) => {
   const { instance } = await WebAssembly.instantiateStreaming(fetch(wasmUrl), {});
   const w = instance.exports;
   const x = worst(sec);
   const put = (a, T) => { const p = w.vl_alloc(a.length * 4); new T(w.memory.buffer, p, a.length).set(a); return p; };
   const read = (r) => { const len = new DataView(w.memory.buffer).getUint32(r, true); const s = new TextDecoder().decode(new Uint8Array(w.memory.buffer.slice(r + 4, r + 4 + len))); w.vl_free_result(r); return s; };
-  w.vl_reso_open();
+  if (windowS) w.vl_reso_open_window(windowS); else w.vl_reso_open();
   const ticks = []; let readings = 0, chunks = 0, fsent = 0, lsent = 0;
   for (let i = 0; i + 1600 <= x.length; i += 1600) {
     const t = (i + 1600) / FS;

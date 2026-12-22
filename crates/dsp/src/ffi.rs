@@ -196,6 +196,12 @@ pub extern "C" fn vl_reso_open() {
     RESO.with(|r| *r.borrow_mut() = Some(crate::livereso::LiveReso::new()));
 }
 
+/// As `vl_reso_open` with another window (s) and no calibration (research: cost of 10, 20 and 30 s windows).
+#[no_mangle]
+pub extern "C" fn vl_reso_open_window(window_s: f64) {
+    RESO.with(|r| *r.borrow_mut() = Some(crate::livereso::LiveReso::with_window(window_s, 0.0)));
+}
+
 /// Stop it and free its memory.
 #[no_mangle]
 pub extern "C" fn vl_reso_close() {

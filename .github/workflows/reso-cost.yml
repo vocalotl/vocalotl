@@ -1,0 +1,58 @@
+# Browser cost of live resonance (docs/research/prereg-live-vowels-2.md, "Latency"): headless Chromium at 4x CPU throttle on runners that do
+# nothing else (three hosts). Per host: the resonance update at 10, 20 and 30 s windows on the worst-case stream, the vowel labeller, and
+# the live worker's pitch and breathiness updates that would share the core. Synthetic audio only.
+#   gh api repos/OWNER/REPO/actions/workflows/reso-cost.yml/dispatches -f ref=main
+name: reso-cost
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Rust (dsp wasm, as the app builds it)
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Playwright and app data
+        working-directory: app
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node scripts/prepare-data.mjs
+      - name: Fixture audio (synthetic reading) as raw f32
+        run: |
+          python3 -m pip install --quiet numpy soundfile
+          python3 -c "import soundfile as sf; x, fs = sf.read('app/tests/fixtures/fixture.wav', dtype='float32'); assert fs == 16000; x[: 60 * fs].astype('<f4').tofile('fixture60.f32')"
+      - name: Cost
+        env:
+          NODE_PATH: ${{ github.workspace }}/app/node_modules
+        run: |
+          set -euo pipefail
+          mkdir -p cost
+          sleep 30
+          { grep -m1 'model name' /proc/cpuinfo; nproc; cat /proc/loadavg; } | tee cost/host.txt
+          for w in 10 20 30; do node bench/livevowel/web/bench_reso.mjs app/public/data/dsp.wasm 4 3 90 $w | tee cost/reso_w$w.json; done
+          echo '{"wasm":"crates/align/models/vocalotl_align.wasm","model":"crates/align/models/livevowel.bin","audio":"fixture60.f32","throttle":4,"runs":3}' > lv.json
+          node crates/align/web/bench_livevowel.mjs lv.json | tee cost/labeller.json
+          node bench/livevq/web/bench_breath.mjs 4 3 60 | tee cost/worker.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reso-cost-${{ matrix.host }}
+          path: cost
+          retention-days: 90
