@@ -3,17 +3,21 @@ and causal feature normalisation (feats.causal_normalise), on augmented LibriSpe
 (model format CNN3, src/cnn.rs).
 
 usage: train_live.py --libri DIR --parquet FILE --pools DIR --speakers bench/livevowel/speakers.json --out DIR [--minutes M] [--width W]
-       [--ahead 1,2,4] [--causal 8,16,32] [--k0 3]
+       [--ahead 1,2,4] [--causal 8,16,32] [--k0 3] [--cv PACKS --p-cv P]
 Layers: an input convolution of width k0 (centred), residual layers with dilations `ahead` (centred: each adds its dilation to the look-ahead)
 and `causal` (taps t-2d, t-d, t only). The 40 stage-A speakers of `--speakers` (train-clean-100, held out) are never read.
 Examples are 8 s crops normalised causally from the crop start (so the network sees cold and warm normaliser states); 25 % are two pre-rendered
 codec segments back to back. With probability 0.3 a 0.3-1.5 s span is replaced by silence before augmentation, so added noise appears alone
-(labelled silence/other)."""
+(labelled silence/other).
+With --cv (docs/research/prereg-live-vowels-2.md) a share P of the examples are Common Voice clips of one speaker joined with short silences
+(cv_data.py, split `train` of the private packs): half of them through the same augmentation, half with a gain change only, so the network
+also hears real devices as they are."""
 import argparse, json, os, sys, time
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
 from scipy import signal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common, feats, data, pools as P
+import augment as aug
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--libri', required=True); ap.add_argument('--parquet', required=True); ap.add_argument('--pools', required=True)
@@ -23,6 +27,7 @@ ap.add_argument('--width', type=int, default=160); ap.add_argument('--ahead', de
 ap.add_argument('--k0', type=int, default=3); ap.add_argument('--batch', type=int, default=12)
 ap.add_argument('--lr', type=float, default=2e-3); ap.add_argument('--seed', type=int, default=0); ap.add_argument('--threads', type=int, default=0)
 ap.add_argument('--subset', type=float, default=1.0)
+ap.add_argument('--cv', default=''); ap.add_argument('--p-cv', type=float, default=0.5)
 a = ap.parse_args()
 common.assert_not_locked(a.libri, a.parquet, a.pools, a.out)
 torch.set_num_threads(a.threads or os.cpu_count()); torch.manual_seed(a.seed)
@@ -45,11 +50,20 @@ augm = P.make_augmenter(a.pools, 'train')
 pool = P.load_codec_pool(a.pools)
 pool_ok = np.array([j for j in range(len(pool)) if corpus.items[int(pool.utt[j])][2] not in held]) if pool is not None else np.array([], int)
 print('codec pool segments usable', len(pool_ok), flush=True)
+cv = None
+if a.cv:
+    import cv_data
+    cv = cv_data.Packs(a.cv, 'train')
+    print('Common Voice speakers', len(cv.names), 'clips', sum(len(v) for v in cv.spk.values()),
+          'h %.1f' % (sum(c[2] for v in cv.spk.values() for c in v)/common.SR/3600), 'share of examples', a.p_cv, flush=True)
 w_tr = corpus.dur[train_idx]/corpus.dur[train_idx].sum()
 
 
 def example(rng):
     """(audio 8 s, frame labels NF2)."""
+    if cv is not None and rng.random() < a.p_cv:
+        x, y = cv.example(rng, SEG2, NF2)
+        return (augm(x, rng) if rng.random() < 0.5 else aug.gain_clip(x, rng, p_clip=0.0)), y
     if len(pool_ok) and rng.random() < 0.25:
         xs, ys = [], []
         for _ in range(2):
@@ -167,5 +181,6 @@ hdr += [len(common.CLASSES), 1]          # classes, normalisation 1 = causal (fe
 raw = np.array(hdr, np.int32).tobytes()+np.array([feats.RANGE, scale], np.float32).tobytes()+np.log(prior).astype(np.float32).tobytes()+bytes(blob)
 open(f'{a.out}/livevowel.bin', 'wb').write(raw)
 json.dump(dict(width=a.width, k0=a.k0, ahead=AHEAD, causal=CAUSAL, lookahead_frames=look, scale=scale, steps=step, seconds=time.time()-t0,
-               batch=a.batch, bytes=len(raw), seed=a.seed, held_out=sorted(held)), open(f'{a.out}/train_info.json', 'w'))
+               batch=a.batch, bytes=len(raw), seed=a.seed, held_out=sorted(held),
+               cv_speakers=len(cv.names) if cv else 0, p_cv=a.p_cv if cv else 0), open(f'{a.out}/train_info.json', 'w'))
 print('livevowel.bin', len(raw), 'bytes')
