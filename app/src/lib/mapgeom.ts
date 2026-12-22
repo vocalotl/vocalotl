@@ -327,6 +327,13 @@ export function groupPoints(
   return out;
 }
 
+/// A mark on the screen: a voice, or you.
+export interface MarkAt {
+  x: number;
+  y: number;
+  shape: 'circle' | 'triangle' | 'you';
+  color: string;
+}
 export interface Hit {
   kind: 'you' | 'ref';
   index: number;
