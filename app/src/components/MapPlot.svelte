@@ -684,8 +684,6 @@
       <!-- what the directions mean, not who is where -->
       <text x={box.l} y={H - 6} class="axis dir">← lower</text>
       <text x={W - box.r} y={H - 6} class="axis dir" text-anchor="end">higher →</text>
-      <text x={box.l + 6} y={box.t + 14} class="axis dir halo">↑ brighter</text>
-      <text x={box.l + 6} y={H - box.b - 8} class="axis dir halo">↓ darker</text>
     {/if}
     <g clip-path="url(#clip-{uid})">
       <g
@@ -771,6 +769,11 @@
           {/each}
         </g>
       {/if}
+      {#if !preview}
+        <!-- over the dots and your range, under you, your sessions and the selected voice -->
+        <text x={box.l + 6} y={box.t + 14} class="axis dir halo">↑ brighter</text>
+        <text x={box.l + 6} y={H - box.b - 8} class="axis dir halo">↓ darker</text>
+      {/if}
       {#if trail.length}
         <g
           transform="translate({view.x} {view.y}) scale({k})"
@@ -827,7 +830,7 @@
         {@const [sx, sy] = toScreen(view, base.x(start.f0), base.y(start.scale))}
         <g aria-hidden="true" data-testid="map-start">
           <path d="M{sx} {sy - 7}l7 7l-7 7l-7 -7z" class="startmark" />
-          <text x={sx - 12} y={sy + 4} text-anchor="end" class="startlab">Start</text>
+          <text x={sx - 18} y={sy + 4} text-anchor="end" class="startlab">Start</text>
         </g>
       {/if}
       {#if user && you}

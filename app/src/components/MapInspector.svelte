@@ -256,9 +256,10 @@
   {#if i >= 0 && sheet}
     <div class="row top">
       {@render headMark(14)}
-      <b class="name">{group} voice</b>
-      <span class="xs muted">{source.replace('clip ', '')}</span>
-      <span class="spacer"></span>
+      <div class="title">
+        <b class="name">{group} voice</b>
+        <span class="xs muted">{source.replace('clip ', '')}</span>
+      </div>
       {@render star()}
       <IconButton icon={X} label="Close" onclick={onclose} />
     </div>
@@ -515,15 +516,25 @@
     align-items: center;
     gap: var(--sp-3);
   }
+  /* one row: the star and close stay at the top right, a source that does not fit goes under the name */
   .row.top {
+    flex-wrap: nowrap;
     align-items: center;
+  }
+  .sheet .row.top {
+    gap: var(--sp-2);
+  }
+  .title {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--sp-3);
+    min-width: 0;
   }
   .grow {
     flex: 1;
     min-width: 0;
-  }
-  .spacer {
-    flex: 1;
   }
   .row.play {
     align-items: flex-start;
