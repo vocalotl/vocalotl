@@ -1,0 +1,21 @@
+{
+ "rule": "P2:0.3:4:j6:l6:s1:h2",
+ "calibration_db": 0.71,
+ "picked_on": "explore run 51190273634; power run 51196641042",
+ "note": "git ids after explore; the confirm run refuses if any differs (guard4.py)",
+ "trees": {
+  "crates/dsp": "cb4bf3c4e464969fa8e8142e0e27b3cee82c31bd",
+  "crates/pipeline": "e0969af773ac354e703c8d09bd4ae21a2662a3e6",
+  "crates/align": "5cfef7013273b47e62b1528abd6f2a46d6b5e344",
+  "bench/livebreath4/src": "304bd486318b81586ec5ffc34c528739c122272e",
+  ".github/workflows/live-breath4.yml": "3d22d711a1092e23ca26ed113faa5b1c9a2ebe03",
+  "bench/livebreath4/Cargo.toml": "5c2bf580be3c905b0f91cc8feddac2f4d98d6e47",
+  "bench/livebreath4/Cargo.lock": "bd5a495dfc98821a79aaa0bedd8f06bab48b46c4",
+  "bench/livebreath4/prep28.py": "d362b27d91a2620c086ae107bc6f3159e4de8c5f",
+  "bench/livebreath4/score4.py": "9374994254e259c12fb0b45e40df4c4ed52be3c0",
+  "bench/livebreath4/criteria4.py": "9db2c008d7366f59f294f602fd4ec31e3cf69e24",
+  "bench/livebreath4/guard4.py": "1bce0dd837890a60777d0c016a43740d049a6ca8",
+  "bench/livebreath4/draw28.py": "a1c68e524fe4af8d2f6f7890e81eb2a5b2b71d09",
+  "bench/livebreath4/embed28.py": "914c7bacbbede0a56a87734c49f93f3f406d97e7"
+ }
+}
