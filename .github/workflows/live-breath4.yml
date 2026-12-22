@@ -1,0 +1,147 @@
+# Live breathiness round 4 (bench/livebreath4/): a faster "Too noisy" rule and the clean offset, on Common Voice 28.0 speakers drawn by
+# live-breath4-draw.yml. trace: the app's path on every condition of the explore speakers, and the parts of the clean offset there and on
+# the LibriSpeech explore speakers the calibration came from; per-speaker traces go to the private release cv-livebreath4 only.
+# score: every rule on the stored traces of a run; pooled figures only. The confirm split is not read by this workflow.
+name: live-breath4
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        options: [trace, score]
+        required: true
+      trace_run:
+        description: "score: the run whose traces are read"
+        default: ""
+      rules:
+        description: "score: comma-separated rules (bench/livebreath4/src/main.rs)"
+        default: V60
+permissions:
+  contents: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: cv-livebreath4
+jobs:
+  noise:
+    if: inputs.stage == 'trace'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: DEMAND channel 1 (five rooms, three places full of voices), raw f32 at 16 kHz
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet numpy soundfile
+          mkdir -p noise
+          for n in DKITCHEN DLIVING DWASHING OOFFICE STRAFFIC OMEETING PCAFETER PRESTO; do
+            curl -sSL --fail --retry 8 --retry-all-errors -o z.zip "https://zenodo.org/records/1227121/files/${n}_16k.zip"
+            unzip -q -o -j z.zip '*ch01.wav' -d d && rm z.zip
+            python3 -I -c "import soundfile as sf, sys; x, fs = sf.read('d/ch01.wav', dtype='float32'); assert fs == 16000 and x.ndim == 1; x.astype('<f4').tofile(sys.argv[1])" "noise/$n.f32"
+            rm -rf d
+          done
+          sha256sum noise/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demand-noise-8
+          path: noise
+          retention-days: 7
+  trace:
+    needs: noise
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Tools
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          cd bench/livebreath4 && cargo build --release
+      - uses: actions/download-artifact@v4
+        with:
+          name: demand-noise-8
+          path: noise
+      - name: Explore speakers of this shard (private; counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          gh release download "$REL" -R "$DATA_REPO" -p explore.tar -p locked.tsv -D "$W"
+          python3 -I bench/livebreath4/prep28.py "$W/explore.tar" "$W/locked.tsv" explore "$W/clips" "$SHARD/8" 2> "$W/err" || { echo "prep failed"; exit 1; }
+          rm "$W/explore.tar"
+          OUT="$W/trace_explore_${SHARD}.r${GITHUB_RUN_ID}.jsonl"
+          bench/livebreath4/target/release/vocalotl-breath4 trace --manifest "$W/clips/manifest.tsv" --cmudict cmudict.dict --noise noise --out "$OUT" 2> "$W/err" || { echo "trace failed"; exit 1; }
+          gzip "$OUT"
+          test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
+          gh release upload "$REL" "$OUT.gz" -R "$DATA_REPO"
+          rm -rf "$W"
+  librispeech:
+    if: inputs.stage == 'trace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tools
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          pip install --quiet numpy scipy soundfile pyworld pyarrow "setuptools<81"
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          cd bench/livebreath4 && cargo build --release
+      - name: The 20 explore speakers of the first live study (LibriSpeech), take B
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 -I -c "import json; d = json.load(open('bench/livevq/speakers.json')); e = d['explore']; json.dump({'sex': {s: x for x in 'FM' for s in e[x]}}, open('explore.json', 'w'))"
+          python3 -I bench/livevq/fetch.py explore.json lsw 0/1 | tail -n 1
+          OUT="offset_librispeech.r${GITHUB_RUN_ID}.jsonl"
+          bench/livebreath4/target/release/vocalotl-breath4 offset --manifest lsw/manifest.tsv --cmudict cmudict.dict --n-a 4 --out "$OUT"
+          gzip "$OUT"
+          test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
+          gh release upload "$REL" "$OUT.gz" -R "$DATA_REPO"
+  score:
+    if: inputs.stage == 'score'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - run: cd bench/livebreath4 && cargo build --release
+      - name: Every rule on every trace (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          TRACE_RUN: ${{ inputs.trace_run }}
+          RULES: ${{ inputs.rules }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          gh release download "$REL" -R "$DATA_REPO" -p "trace_explore_*.r${TRACE_RUN}.jsonl.gz" -p "offset_librispeech.r${TRACE_RUN}.jsonl.gz" -D "$W"
+          gunzip "$W"/*.gz
+          bench/livebreath4/target/release/vocalotl-breath4 sim --rules "$RULES" --out "$W/common_voice_28" "$W"/trace_explore_*.jsonl
+          mv "$W"/offset_librispeech*.jsonl "$W/librispeech"
+          python3 -I bench/livebreath4/score4.py offset "$W/common_voice_28" "$W/librispeech" | tee explore4.txt
+          python3 -I bench/livebreath4/score4.py rules "$W/common_voice_28" | tee -a explore4.txt
+          rm -rf "$W"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath4-explore
+          path: explore4.txt
