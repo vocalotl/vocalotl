@@ -1,7 +1,7 @@
 //! Raw C ABI for WebAssembly (single-threaded; state lives in statics). Called from web/align.js.
 //! Typical call order: load_model, set_graph, posteriors, align, result_len / result_copy.
 #![allow(static_mut_refs)]
-use crate::{cnn::Model, decode, live, livevowel};
+use crate::{cnn::Model, decode, live, livevowel, vowelseg};
 
 static mut MODEL: Option<Model> = None;
 static mut GRAPH: Option<decode::Compiled> = None;
@@ -11,6 +11,8 @@ static mut LAST_WORK: usize = 0;
 static mut LIVE: Option<live::Tracker> = None;
 static mut LV: Option<livevowel::LiveVowel> = None;
 static mut LV_BUF: Vec<f32> = Vec::new();
+static mut LV_SEARCH: Option<vowelseg::VowelStream> = None;
+static mut LV_PIECES: Vec<vowelseg::Piece> = Vec::new();
 
 #[no_mangle]
 pub extern "C" fn alloc(n: usize) -> *mut u8 {
@@ -227,10 +229,12 @@ pub unsafe extern "C" fn result_copy(kind: i32, out: *mut f32) {
 #[no_mangle]
 pub unsafe extern "C" fn lv_start() -> i32 {
     let Some(m) = MODEL.as_ref() else { return -1 };
-    if m.norm != 1 {
+    if m.norm < 1 {
         return -1;
     }
     LV = Some(livevowel::LiveVowel::new(m));
+    LV_SEARCH = (m.ncls == vowelseg::NC).then(|| vowelseg::VowelStream::new(Default::default()));
+    LV_PIECES.clear();
     LV_BUF.clear();
     m.lookahead() as i32
 }
@@ -241,6 +245,10 @@ pub unsafe extern "C" fn lv_start() -> i32 {
 pub unsafe extern "C" fn lv_push(audio: *const f32, n: usize) -> i32 {
     let (Some(m), Some(l)) = (MODEL.as_ref(), LV.as_mut()) else { return -1 };
     let lp = l.push(m, std::slice::from_raw_parts(audio, n));
+    LV_PIECES.clear();
+    if let Some(q) = LV_SEARCH.as_mut() {
+        q.push(&lp, &m.log_prior, &mut LV_PIECES);
+    }
     LV_BUF.clear();
     for r in lp.chunks(m.ncls) {
         LV_BUF.extend_from_slice(&livevowel::groups(r));
@@ -254,8 +262,30 @@ pub unsafe extern "C" fn lv_copy(out: *mut f32) {
     std::slice::from_raw_parts_mut(out, LV_BUF.len()).copy_from_slice(&LV_BUF);
 }
 
+/// Number of whole vowels the last `lv_push` finished (`vowelseg::VowelStream`); each is read with `lv_pieces_copy`.
+#[no_mangle]
+pub unsafe extern "C" fn lv_pieces() -> i32 {
+    LV_PIECES.len() as i32
+}
+
+/// Copies them to `out`: 4 i32 each: vowel (0-9, the order of `lv_push`), first frame, end frame (frame j centred at 12.5 ms + 10 ms j), and
+/// which piece of a long vowel it is (0 = the first or only one).
+///
+/// # Safety
+/// `out` must have room for 4 x `lv_pieces()` i32.
+#[no_mangle]
+pub unsafe extern "C" fn lv_pieces_copy(out: *mut i32) {
+    for (i, p) in LV_PIECES.iter().enumerate() {
+        for (k, v) in [p.vowel, p.start, p.end, p.part].into_iter().enumerate() {
+            *out.add(4 * i + k) = v as i32;
+        }
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn lv_stop() {
+    LV_SEARCH = None;
+    LV_PIECES.clear();
     LV = None;
     LV_BUF.clear();
 }

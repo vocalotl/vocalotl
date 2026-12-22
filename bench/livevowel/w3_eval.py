@@ -651,7 +651,7 @@ def breakdown(ss, tr, name, theta=0.5):
 
 
 def held(ss, name, model):
-    """Held vowels, under today's rule and the shipped search: pieces of 0.15 s from the start of what is labelled; per hold (its first and last
+    """Held vowels, under today's rule (cut into pieces of 0.15 s from the start) and the shipped search (its own pieces); per hold (its first and last
     0.1 s left out) the share of it with a value, the share labelled right, holds without any value, whether one label covers 90 % of what is
     labelled, and the spread of the values."""
     out = {}
@@ -663,7 +663,7 @@ def held(ss, name, model):
         for seg, w in dec:
             iv, ww = [], []
             for (a, b), x in zip(seg_time(seg), w):
-                n = max(int((b - a) / 0.15 + 1e-6), 1)
+                n = max(int((b - a) / 0.15 + 1e-6), 1) if tag == "today" else 1
                 iv += [(a + 0.15 * k, min(a + 0.15 * (k + 1), b)) for k in range(n)]
                 ww += [x] * n
             ivs.append(np.array(iv).reshape(-1, 2))

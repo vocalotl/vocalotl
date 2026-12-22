@@ -6,7 +6,8 @@
 //! (start, end, vowel index).
 //!        vocalotl-wholevowel LIST.tsv --follow CMUDICT --prior MODEL.bin [--lag 30] [--threads N]
 //!        vocalotl-wholevowel LIST.tsv --segments MODEL.bin [--lag 20] [--kappa 1] [--lm 1] [--alpha 0.5] [--threads N]
-//! With --segments: per line `posteriors.lp<TAB>out.f32`: the shipped search (`vowelseg::PhoneSearch`), rows of (first frame, end frame, class).
+//! With --segments: per line `posteriors.lp<TAB>out.f32`: the shipped search and its vowels
+//! as they are measured (`vowelseg::VowelStream`), rows of (first frame, end frame, class).
 //! With --follow: per line `posteriors.lp<TAB>sentence|sentence|...<TAB>out.f32`: the known text followed live over a labeller's posteriors (the
 //! passage tracker's graph with skips, repeats, jumps between sentences and garbage), each frame decided `--lag` frames later; rows of
 //! (first frame, end frame, phone class; -2 = speech that is not the text). Words missing from the dictionary are left to garbage.
@@ -19,7 +20,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use vocalotl_align::decode::{self, Online};
 use vocalotl_align::live::{live_params, LagRing};
-use vocalotl_align::vowelseg::{PhoneSearch, SegParams};
+use vocalotl_align::livevowel::VOWEL_IDS;
+use vocalotl_align::vowelseg::{SegParams, VowelStream};
 use vocalotl_dsp::f0::{track_f0, F0Track, F0_CENSOR_HZ};
 use vocalotl_dsp::formants::Tracker;
 use vocalotl_dsp::hstw::HarmonicScratch;
@@ -210,10 +212,10 @@ fn segments(rows: &[Vec<&str>], prior: &str, p: SegParams, threads: usize) {
         for _ in 0..threads.max(1) {
             s.spawn(|| loop {
                 let Some(r) = rows.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
-                let (mut q, mut out) = (PhoneSearch::new(p), vec![]);
-                read_f32(r[0]).chunks_exact(m.ncls).for_each(|x| q.push(x, &m.log_prior, &mut out));
+                let (mut q, mut out) = (VowelStream::new(p), vec![]);
+                q.push(&read_f32(r[0]), &m.log_prior, &mut out);
                 q.finish(&mut out);
-                write_f32(r[1], &out.iter().flat_map(|g| [g.start as f32, g.end as f32, g.cls as f32]).collect::<Vec<f32>>());
+                write_f32(r[1], &out.iter().flat_map(|g| [g.start as f32, g.end as f32, VOWEL_IDS[g.vowel] as f32]).collect::<Vec<f32>>());
             });
         }
     });
@@ -313,5 +315,39 @@ mod tests {
         // the formant halves differ by the vowels' norms: /IY/ (norm F1 lower, F2 higher) moves the value by their mean difference or less
         assert!((r[5 + 7] - r[5]).abs() > 0.01, "another vowel, another value");
         assert!(r[COLS + 5].is_nan(), "20 ms is too short to measure");
+    }
+
+    #[test]
+    fn the_apps_meter_gives_the_studys_values() {
+        let mut x: Vec<f32> = vec![];
+        for (i, amp) in [(0, 0.2f32), (1, 0.1), (2, 0.002), (3, 0.3)].repeat(6) {
+            let f = 110.0 + 20.0 * i as f64;
+            x.extend((0..3200).map(|k| amp * (((k as f64 / 16000.0 * f).fract() * 2.0 - 1.0) as f32)));
+            x.extend([0f32; 800]);
+        }
+        let f0 = app_f0(&x);
+        let lm = LiveModels::frozen();
+        let mut m = vocalotl_dsp::livevowel::VowelMeter::new();
+        let (mut sf, mut seen) = (0, 0);
+        for (b, c) in x.chunks(1600).enumerate() {
+            let e = ((b + 1) * 10).min(f0.len());
+            m.push(c, &f0[sf..e]);
+            sf = e;
+            let j = (b * 10).saturating_sub(45); // label frames known by now
+            for (v, a, z) in [(1usize, j, j + 9), (7, j + 1, j + 4)] {
+                let iv = [0.01 * (a as f32 + 1.0) - 0.005, 0.01 * z as f32 + 0.005];
+                let r = measure(&x, f0.clone(), &iv, 0.03, &lm);
+                let (f, h) = (r[5 + v], r[15 + v]);
+                let want = if f.is_finite() { 0.5 * f + 0.5 * h } else { h };
+                match m.value(v, a, z) {
+                    Some(g) => {
+                        assert!((g.value as f32 - want).abs() < 1e-5, "{} {want}", g.value);
+                        seen += 1;
+                    }
+                    None => assert!(want.is_nan(), "{want}"),
+                }
+            }
+        }
+        assert!(seen > 30, "{seen}");
     }
 }
