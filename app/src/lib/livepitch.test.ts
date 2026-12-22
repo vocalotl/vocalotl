@@ -73,6 +73,21 @@ describe('Classifier', () => {
     // after a pause longer than OCT_REF_S the reference is gone: a new phrase an octave away is counted at once
     expect(run([...steady(190, 5), ...steady(0, 50), ...steady(380, 5)]).states.slice(55)).toEqual(Array(5).fill('ok'));
   });
+  // Part A of docs/research/live-octave-ref-breath-floor-results.md (research option, not shipped): with octRefN the octave reference
+  // is the median of the last N shown pitches, so a transient last reading before a pause does not flag the next syllable.
+  it('octRefN: a transient last reading before a pause does not make the next syllable an octave error', () => {
+    for (const tail of [[282], [282, 284]]) {
+      const fs = [...steady(254, 25), ...tail, ...steady(0, 12), ...steady(150, 25)];
+      expect(run(fs, { octRefN: 5 }).states.slice(-25)).toEqual(Array(25).fill('ok'));
+      // shipped (the last frame): flagged, as the e2e "speech-like syllables" test sees in some trials
+      expect(run(fs).states.slice(-25).some((x) => x === 'oct')).toBe(true);
+    }
+    // an octave error at the start of the next phrase is still flagged
+    expect(run([...steady(254, 25), 282, ...steady(0, 12), 127, 127, ...steady(254, 10)], { octRefN: 5 }).states.slice(38, 40)).toEqual(['oct', 'oct']);
+    // after a pause longer than OCT_REF_S the old pitches are not part of the new phrase's reference (fails on the version scored in
+    // part A: the new phrase an octave away was flagged from its second frame until HOLD_OCT frames made a leap)
+    expect(run([...steady(190, 30), ...steady(0, 50), ...steady(380, 12)], { octRefN: 5 }).states.slice(80)).toEqual(Array(12).fill('ok'));
+  });
   // Review of round 1: with 3 frames making a leap, a pYIN octave error of 40 ms or more was drawn as a real reading.
   it('a 70 ms octave error inside a steady voice is flagged throughout and never counted', () => {
     const r = run([...steady(190, 30), ...steady(95, 7), ...steady(190, 20)]);
