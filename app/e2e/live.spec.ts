@@ -2,7 +2,7 @@
 // hover, reduced motion, target and guide, replay, privacy. The layout checks follow docs/design/mockups/live.test.cjs.
 // Screenshots go to LIVE_SHOTS when it is set.
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { goalOf, seed, setGoal } from './support/seed';
 import { installFakeVoice, wavTone } from './support/fakeVoice';
 
@@ -65,6 +65,11 @@ const live = async (page: Page, h = 190) => {
   await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(h - 5);
   return voice;
 };
+/// How long a drawn run is (s): its width on the trace, whose plot is 10 s wide between margins of 34 and 10 px (LiveTrace.svelte).
+const seconds = (path: Locator) =>
+  path
+    .evaluate((e: SVGPathElement) => (10 * e.getBBox().width) / (e.ownerSVGElement!.viewBox.baseVal.width - 44))
+    .catch(() => 0);
 const HIGHER = goalOf('higher', { f0: { o: 'raise' }, p90: { o: 'ignore' }, var: { o: 'ignore' }, sc: { o: 'ignore' } });
 const MIX = goalOf('mix', { f0: { o: 'target', lo: 185, hi: 215 }, p90: { o: 'ignore' }, var: { o: 'ignore' }, sc: { o: 'ignore' } });
 
@@ -109,9 +114,10 @@ test.describe('phone 390', () => {
     await expect(page.getByTestId('live-pill')).toHaveCount(1);
     await expect(page.getByTestId('live-pill')).toHaveText('In range');
     await expect(page.getByText(/^Voice( heard)?$/)).toHaveCount(0);
-    // drawn: a solid run with a length (a steady voice's smoothed line can be exactly flat, a box 0 px high, which Playwright calls hidden)
+    // drawn: a solid run at least 1 s long on the 10 s time axis (a steady voice's smoothed line can be exactly flat, a box 0 px high,
+    // which Playwright calls hidden)
     const ok = page.getByTestId('live-trace').locator('path[data-run=ok]').first();
-    await expect.poll(() => ok.evaluate((e: SVGPathElement) => e.getTotalLength()).catch(() => 0)).toBeGreaterThan(2);
+    await expect.poll(() => seconds(ok)).toBeGreaterThan(1);
     await expect(ok).toHaveCSS('visibility', 'visible');
     await voice.set(260);
     await expect(page.getByTestId('live-pill')).toHaveText('Above', { timeout: 6000 });
@@ -521,21 +527,45 @@ for (const kind of ['white', 'pink', 'brown'] as const)
     await page.getByTestId('live-stop').click();
   });
 
-// Round 4 (`floorFirst`): the gate shows nothing before it has heard a pause, so a voice already sounding when the microphone opens is
-// drawn from its first pause on, not before (as the breathiness row, live-breath.spec.ts "fails closed").
-test('a voice already sounding when the microphone opens is drawn after its first pause', async ({ page }) => {
+// Round 4's gate waits for a pause to learn the room's level, at most 1 s (`floorFirst`, `floorWaitS`; the amendment of 2026-12-22 in
+// docs/research/prereg-live-pitch-round4.md). Before the cap a voice that never paused was never drawn and the trace said "No voice".
+test('a voice already sounding when the microphone opens is drawn from 1 s on, through a 12 s hold; "No voice" does not stay', async ({ page }) => {
   const voice = await installFakeVoice(page, { hz: 190 });
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
-  await page.waitForTimeout(1500);
-  expect((await voice.live()).frames.filter((x) => x.st !== 'gap')).toEqual([]);
-  await voice.set(0);
-  await page.waitForTimeout(300);
-  await voice.set(190);
   await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(185);
+  await expect(page.getByTestId('live-gap')).toHaveCount(0);
+  const gaps: number[] = [];
+  for (let k = 0; k < 40; k++) {
+    gaps.push(await page.getByTestId('live-gap').count());
+    await page.waitForTimeout(250);
+  }
+  expect(gaps.filter((n) => n > 0)).toEqual([]);
+  await expect(page.getByTestId('live-trace')).not.toContainText('No voice');
+  await expect.poll(async () => (await voice.live()).frames.length).toBeGreaterThan(1200);
+  const fr = (await voice.live()).frames;
+  expect(fr.slice(0, 100).filter((x) => x.st !== 'gap')).toEqual([]);
+  const rest = fr.slice(115);
+  expect(rest.filter((x) => x.st === 'ok' && Math.abs(x.f - 190) < 3).length / rest.length).toBeGreaterThan(0.95);
+  expect(await seconds(page.getByTestId('live-trace').locator('path[data-run=ok]').last())).toBeGreaterThan(8);
   await page.getByTestId('live-stop').click();
 });
+
+// The tracker calls a steady hum voiced, so no pause comes; before the cap no syllable over it was ever drawn.
+for (const hum of [100, 120, 180])
+  test(`syllables over a steady ${hum} Hz hum at -50 dBFS are drawn`, async ({ page }) => {
+    const voice = await installFakeVoice(page, { hum: [hum, 10 ** (-50 / 20)] });
+    await page.goto('./#/live');
+    await page.getByTestId('live-start').click();
+    await expect(page.getByTestId('live-state')).toHaveText('Listening');
+    await expect.poll(async () => (await voice.live()).frames.length).toBeGreaterThan(120);
+    const pitches = [190, 254, 150, 220, 170, 240, 160, 230];
+    await voice.syllables(pitches, 250, 120);
+    const ok = okFrames((await voice.live()).frames);
+    for (const p of pitches) expect(ok.filter((x) => Math.abs(1200 * Math.log2(x.f / p)) < 100).length, `${p} Hz`).toBeGreaterThanOrEqual(13);
+    await page.getByTestId('live-stop').click();
+  });
 
 test('the pitch axis does not rescale while listening when readings scroll out of view', async ({ page }) => {
   const voice = await installFakeVoice(page);
