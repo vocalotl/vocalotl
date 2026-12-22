@@ -1,5 +1,5 @@
 // Live resonance from live vowel labels on the synthetic fixture (tests/fixtures/make_fixture.py): real WASM, real labeller model.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAligner } from '@align/align.js';
@@ -11,6 +11,12 @@ import { GROUPS, LiveResonance, labelsOf, RATE } from './livevowel';
 
 const data = (f: string) => resolve(process.cwd(), 'public/data', f);
 const fixture = resolve(process.cwd(), 'tests/fixtures/fixture.wav');
+/** Raw F0 (float32 little-endian, Hz, 0 = unvoiced) of every frame PitchStream releases on the fixture. The Rust port `app_f0`
+ *  (crates/pipeline/src/bin/livevowel.rs) is tested against the same file. Rewrite after an intended tracker change:
+ *  WRITE_APP_F0=1 npx vitest run src/lib/livevowel.test.ts */
+const golden = resolve(process.cwd(), 'tests/fixtures/fixture_app_f0.f32');
+/** The recorder worklet's block (public/recorder-worklet.js): one Web Audio render quantum. */
+const QUANTUM = 128;
 let eng: Engines;
 let dsp: Dsp;
 let rec: { samples: Float32Array; rate: number };
@@ -28,25 +34,43 @@ beforeAll(async () => {
   rec = parseWav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)!;
 });
 
-/** The fixture through a live session as the live worker runs it (livepitch.worker.ts): 100 ms blocks go to the app's PitchStream
- *  (sliding-window pYIN), and each block goes to LiveResonance with the raw F0 frames PitchStream finished since the last block. */
-async function session(): Promise<ResoReading[]> {
-  const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
+/** The fixture's raw F0 frames from the app's PitchStream (sliding-window pYIN), fed one worklet block at a time as the live worker
+ *  (livepitch.worker.ts) receives them; `after(end, frames)` gets the frames finished by each block, `end` the samples heard so far. */
+function stream(after: (end: number, frames: number[]) => void = () => {}): Float32Array {
+  const all: number[] = [];
   let pending: number[] = [];
   const pitch = new PitchStream((p, r) => dsp.f0TrackVp(p, r), RATE, {}, (f) => pending.push(f));
-  const live = new LiveResonance(lab, dsp);
-  const out: ResoReading[] = [];
-  let frames = 0;
-  for (let i = 0; i < rec.samples.length; i += 1600) {
-    const block = rec.samples.slice(i, Math.min(i + 1600, rec.samples.length));
+  for (let i = 0; i < rec.samples.length; i += QUANTUM) {
+    const block = rec.samples.subarray(i, i + QUANTUM);
     pitch.push(block);
-    frames += pending.length;
-    out.push(live.push(block, Float32Array.from(pending))!);
+    all.push(...pending);
+    after(i + block.length, pending);
     pending = [];
   }
+  return Float32Array.from(all);
+}
+
+/** The fixture through a live resonance session: PitchStream on worklet blocks, and LiveResonance every 100 ms with the F0 frames
+ *  finished by then (as the research's `APP` row, `app_run`). */
+async function session(): Promise<ResoReading[]> {
+  const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
+  const live = new LiveResonance(lab, dsp);
+  const out: ResoReading[] = [];
+  let f0: number[] = [];
+  let start = 0;
+  const flush = (end: number) => {
+    out.push(live.push(rec.samples.slice(start, end), Float32Array.from(f0))!);
+    f0 = [];
+    start = end;
+  };
+  stream((end, frames) => {
+    // a block that ends past the 100 ms boundary releases its frames after it
+    if (end > start + 1600) flush(start + 1600);
+    f0.push(...frames);
+    if (end === start + 1600) flush(end);
+  });
+  if (start < rec.samples.length) flush(rec.samples.length);
   live.close();
-  // every 10 ms frame up to the tracker's look-ahead was released, in order
-  expect(frames).toBe(Math.floor((rec.samples.length / RATE - 0.045) / 0.01) + 1);
   return out;
 }
 
@@ -84,6 +108,19 @@ describe('live vowel labels', () => {
     expect(values.length).toBeGreaterThan(50);
     const lnMean = values.reduce((a, v) => a + Math.log(v), 0) / values.length;
     expect(Math.abs(lnMean - Math.log(saved))).toBeLessThan(Math.log(1.076));
+  });
+
+  it('releases the same F0 frames on worklet blocks as the Rust port (app_f0)', () => {
+    const f0 = stream();
+    // every 10 ms frame up to the tracker's look-ahead, except the up to 3 that wait for a fourth (PitchStream tracks >= 4 new frames)
+    const due = Math.floor((rec.samples.length / RATE - 0.045) / 0.01) + 1;
+    expect(f0.length).toBeGreaterThan(due - 4);
+    expect(f0.length).toBeLessThanOrEqual(due);
+    if (process.env.WRITE_APP_F0) writeFileSync(golden, Buffer.from(f0.buffer));
+    const b = readFileSync(golden);
+    const want = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    expect(f0.length).toBe(want.length);
+    expect(Array.from(f0)).toEqual(Array.from(want));
   });
 
   it('gives no reading before any vowel and stops after close', async () => {

@@ -405,4 +405,26 @@ mod tests {
             .iter()
             .all(|&k| (f[k].1 - 150.0).abs() < 3.0 && (whole.f0[k] - 150.0).abs() < 3.0));
     }
+
+    #[test]
+    fn app_f0_matches_the_typescript_pitch_stream_on_the_fixture() {
+        // app/tests/fixtures/fixture_app_f0.f32 is written and checked by app/src/lib/livevowel.test.ts (PitchStream, 128-sample blocks)
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../app/tests/fixtures/");
+        let w = vocalotl_pipeline::wav::parse(&std::fs::read(format!("{dir}fixture.wav")).unwrap()).unwrap();
+        assert_eq!(w.rate, FS);
+        let want: Vec<f32> = std::fs::read(format!("{dir}fixture_app_f0.f32"))
+            .unwrap()
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+            .collect();
+        let got: Vec<f32> = app_f0(&w.samples).iter().map(|&(_, f)| f as f32).collect();
+        assert_eq!(got.len(), want.len());
+        let differ: Vec<usize> = (0..got.len()).filter(|&k| got[k] != want[k]).collect();
+        assert!(
+            differ.is_empty(),
+            "{} frames differ, first {:?}",
+            differ.len(),
+            differ.first()
+        );
+    }
 }
