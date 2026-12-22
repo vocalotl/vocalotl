@@ -97,8 +97,95 @@ export function checkTiles(r: AnalysisResult, noiseChecked = true): Tile[] {
   ];
 }
 
+export interface CheckSummary {
+  tiles: Tile[];
+  /** Checks that passed. */
+  fine: number;
+  /** What the person should look at: check notes, or the recording problems when there are more of them. */
+  notes: number;
+  /** Something is not fine: a problem, a note or a check that could not run. */
+  attention: boolean;
+}
+
+/// The recording checks of a session, counted for the header chip and the panel's badge.
+export function checkSummary(s: Session): CheckSummary {
+  const tiles = checkTiles(s.result, s.source === 'file' || !!s.sessionCheck);
+  const problems = s.result.flags.filter((f) => f.level === 'problem').length;
+  return {
+    tiles,
+    fine: tiles.filter((t) => t.status === 'ok').length,
+    notes: Math.max(tiles.filter((t) => t.status === 'warn').length, problems),
+    attention: problems > 0 || tiles.some((t) => t.status !== 'ok'),
+  };
+}
+
+export interface SessionPlace {
+  session: Session;
+  /** The session recorded just before this one, and just after. */
+  older: Session | null;
+  newer: Session | null;
+  latest: Session;
+  /** 1 for the first session ever recorded. */
+  ordinal: number;
+  total: number;
+}
+
+/// Where session `id` stands in the saved list, or null when it is not there.
+export function placeOf(newestFirst: Session[], id: string): SessionPlace | null {
+  const i = newestFirst.findIndex((s) => s.id === id);
+  if (i < 0) return null;
+  return {
+    session: newestFirst[i],
+    older: newestFirst[i + 1] ?? null,
+    newer: newestFirst[i - 1] ?? null,
+    latest: newestFirst[0],
+    ordinal: newestFirst.length - i,
+    total: newestFirst.length,
+  };
+}
+
+export interface ComparePair {
+  from: Session;
+  to: Session;
+  /** The one of the two that is not on the page. */
+  other: Session;
+  label: string;
+}
+
+/// What the page compares: an earlier session with the latest, the latest with the one before it.
+export function comparePair(p: SessionPlace): ComparePair | null {
+  if (p.session !== p.latest)
+    return {
+      from: p.session,
+      to: p.latest,
+      other: p.latest,
+      label: 'Change to latest',
+    };
+  return p.older
+    ? {
+        from: p.older,
+        to: p.session,
+        other: p.older,
+        label: 'Change since previous',
+      }
+    : null;
+}
+
 export type Verdict =
   'female' | 'male' | 'both' | 'above' | 'below' | 'between';
+
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  female: 'Female range',
+  male: 'Male range',
+  both: 'Both ranges',
+  above: 'Above both',
+  below: 'Below both',
+  between: 'Between',
+};
+
+/// The groups whose range the value is in, for the marks beside the label.
+export const verdictGroups = (v: Verdict): ('female' | 'male')[] =>
+  v === 'both' ? ['female', 'male'] : v === 'female' || v === 'male' ? [v] : [];
 
 /// A descriptive position rule (not a judgement): the central 80% (10th to 90th percentile) of each reference group is
 /// its "typical range". Inside both ranges (they overlap): 'both'; inside one: that group; outside both: above or
