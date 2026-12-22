@@ -168,6 +168,32 @@ describe('Classifier with the candidate gate and smoother (not shipped)', () => 
     expect(v.floorDb).toBe(-50);
     expect(v.frames.slice(100).filter((f) => f.st === 'ok').length).toBeGreaterThan(380);
   });
+  // Round 3 addendum (docs/research/live-octave-ref-breath-floor-results.md): before the first unvoiced run there is no noise floor,
+  // so a room's noise that the tracker calls voiced from the first frame was drawn (12-14 frames in 3 of 120 e2e runs).
+  it('floorFirst: nothing is shown before the noise floor exists; after the first unvoiced run the gate works as before', () => {
+    const s = { ...CANDIDATE, floorS: 1, floorRun: 5, seed: true };
+    // a room's noise called voiced for its first 14 frames, then mostly unvoiced with a few voiced frames, then a voice
+    const push = (c: Classifier) => {
+      for (let k = 0; k < 14; k++) c.push(170 + k, 0.6, -40);
+      for (let k = 0; k < 100; k++) c.push(k % 10 === 0 ? 170 : 0, 0.3, -40);
+      for (let k = 0; k < 50; k++) c.push(190, 0.9, -20);
+    };
+    const without = new Classifier(s);
+    push(without);
+    expect(without.frames.slice(0, 14).filter((f) => f.st !== 'gap').length).toBe(14); // the burst (the fault)
+    const held = new Classifier({ ...s, floorFirst: true });
+    push(held);
+    expect(held.frames.slice(0, 114).filter((f) => f.st !== 'gap')).toEqual([]);
+    expect(held.floorDb).toBe(-40);
+    expect(held.frames.slice(114).filter((f) => f.st === 'ok').length).toBe(50);
+    // the cost: a voice already sounding when the microphone opens is shown only after its first pause
+    const v = new Classifier({ ...s, floorFirst: true });
+    for (let k = 0; k < 100; k++) v.push(190, 0.9, -20);
+    for (let k = 0; k < 10; k++) v.push(0, 0, -60);
+    for (let k = 0; k < 20; k++) v.push(190, 0.9, -20);
+    expect(v.frames.slice(0, 110).filter((f) => f.st !== 'gap')).toEqual([]);
+    expect(v.frames.slice(110).filter((f) => f.st === 'ok').length).toBe(20);
+  });
   it('seeded: a run that starts with a stray reading is shown from the median of its start, not dragged from the stray value', () => {
     const fs = [...steady(0, 20), 300, 290, ...steady(200, 30)]; // the first two readings 7 st high, then the voice
     const plain = new Classifier({ ...CANDIDATE, seed: false });

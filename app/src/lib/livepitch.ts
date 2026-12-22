@@ -105,6 +105,13 @@ export interface Settings {
   seed?: boolean;
   /** Only unvoiced runs of at least this many frames move the noise floor (default 1: every unvoiced frame). */
   floorRun?: number;
+  /**
+   * With a level test (`marginDb`): show nothing until the noise floor exists (the first unvoiced run of `floorRun` frames). Without
+   * it, every frame the tracker calls voiced before that passes the level test, which draws a burst of a room's noise at the start
+   * (round 3 addendum, docs/research/live-octave-ref-breath-floor-results.md: 12-14 frames in 3 of 120 e2e runs). The cost: a voice
+   * already sounding when the microphone opens is shown only after its first pause (docs/research/prereg-live-pitch-round4.md).
+   */
+  floorFirst?: boolean;
   /** Octave-like frames in a row that make an octave leap real (default HOLD_OCT). */
   holdOct?: number;
   /**
@@ -210,7 +217,7 @@ export class Classifier {
     const pass =
       f > 0 &&
       (vp === undefined || vp >= s.theta) &&
-      (s.marginDb === null || db === undefined || floor === null || db - floor >= s.marginDb);
+      (s.marginDb === null || db === undefined || (floor === null ? !s.floorFirst : db - floor >= s.marginDb));
     const fr: Frame = { i, f: 0, st: 'gap' };
     this.frames.push(fr);
     if (!pass) {
