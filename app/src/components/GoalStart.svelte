@@ -49,7 +49,7 @@
 <GoalShell steps={['Starting point', 'Details']} current={0} onclose={leave}>
     <div class="col">
       <h1 id="gs-h" data-testid="goal-start">What do you want to work on?</h1>
-      <p class="muted lead">Goals are about sound, not identity.</p>
+      <p class="muted">Goals are about sound, not identity.</p>
     </div>
     <!-- svelte-ignore a11y_interactive_supports_focus -->
     <div class="g-starts" role="radiogroup" aria-labelledby="gs-h" onkeydown={keynav}>
@@ -100,3 +100,11 @@
     >
   {/snippet}
 </GoalShell>
+
+<style>
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+</style>

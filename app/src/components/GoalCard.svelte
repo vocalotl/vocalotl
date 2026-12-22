@@ -110,12 +110,27 @@
     align-items: center;
     min-height: 44px;
   }
-  .stc {
-    text-align: right;
+  /* home-goal.html: in the card the state sits under the numbers */
+  .goalcard .g-row {
+    grid-template-columns: 24px 120px minmax(0, 1fr);
+  }
+  .goalcard .g-row > :global(div:nth-child(2)) {
+    grid-row: span 2;
+  }
+  .goalcard .g-row .v,
+  .goalcard .g-row .stc {
+    grid-column: 3;
   }
   @media (max-width: 639px) {
-    .stc {
-      text-align: left;
+    .goalcard .g-row {
+      grid-template-columns: 24px minmax(0, 1fr);
+    }
+    .goalcard .g-row .v,
+    .goalcard .g-row .stc {
+      grid-column: 2;
+    }
+    .goalcard .g-row > :global(div:nth-child(2)) {
+      grid-row: auto;
     }
   }
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The microphone in use, top right of focus mode; a menu to choose another input (earbuds, a phone, an external mic).
   // Disabled while a take is running. Labels come from the browser after the microphone permission.
-  import { DropdownMenu } from 'bits-ui';
+  import ActionMenu from './ActionMenu.svelte';
   import Mic from '@lucide/svelte/icons/mic';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { shortMicLabel, type MicInfo } from '../lib/micpref';
@@ -22,41 +22,39 @@
   } = $props();
 </script>
 
-<DropdownMenu.Root onOpenChange={(o) => o && onopen?.()}>
-  <DropdownMenu.Trigger
-    class="micpick"
-    {disabled}
-    title={disabled ? 'Finish the take to change microphone' : label}
-    data-testid="mic-picker"
-  >
-    <Mic size={14} aria-hidden="true" />
-    <span class="name"
-      ><span class="sr-only">Microphone: </span>{label ? shortMicLabel(label) : 'Microphone'}</span
+<ActionMenu
+  choice={{
+    heading: 'Microphone',
+    value: current ?? '',
+    options: mics.map((m) => ({
+      value: m.id,
+      label: shortMicLabel(m.label, 40),
+      title: m.label,
+      testid: 'mic-option',
+    })),
+    onpick,
+  }}
+  sideOffset={8}
+  {disabled}
+  {onopen}
+>
+  {#snippet trigger({ props })}
+    <button
+      {...props}
+      type="button"
+      class="micpick"
+      {disabled}
+      title={disabled ? 'Finish the take to change microphone' : label}
+      data-testid="mic-picker"
     >
-    <ChevronDown size={12} aria-hidden="true" />
-  </DropdownMenu.Trigger>
-  <DropdownMenu.Portal>
-    <DropdownMenu.Content class="menu" align="end" sideOffset={8}>
-      <DropdownMenu.Group>
-        <DropdownMenu.GroupHeading class="menu-head"
-          >Microphone</DropdownMenu.GroupHeading
-        >
-        <DropdownMenu.RadioGroup value={current ?? ''} onValueChange={onpick}>
-          {#each mics as m (m.id)}
-            <DropdownMenu.RadioItem
-              value={m.id}
-              class="menu-item"
-              data-testid="mic-option"
-              title={m.label}
-            >
-              {shortMicLabel(m.label, 40)}
-            </DropdownMenu.RadioItem>
-          {/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Group>
-    </DropdownMenu.Content>
-  </DropdownMenu.Portal>
-</DropdownMenu.Root>
+      <Mic size={14} aria-hidden="true" />
+      <span class="name"
+        ><span class="sr-only">Microphone: </span>{label ? shortMicLabel(label) : 'Microphone'}</span
+      >
+      <ChevronDown size={12} aria-hidden="true" />
+    </button>
+  {/snippet}
+</ActionMenu>
 
 <style>
   :global(.micpick) {

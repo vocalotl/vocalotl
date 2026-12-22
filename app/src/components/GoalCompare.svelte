@@ -390,6 +390,13 @@
       grid-row: 2;
     }
   }
+  .cmp > :global(.mapcard) {
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+  }
   .cmp > :global(.empty) {
     display: flex;
     gap: var(--sp-4);

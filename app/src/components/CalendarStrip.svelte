@@ -82,7 +82,7 @@
         {#if open && c.n > 0}
           <button
             type="button"
-            class="day on go"
+            class="day on"
             class:latest={sameDay(c.date, latest)}
             data-n={c.n}
             aria-label="Open {c.n > 1 ? 'latest ' : ''}session, {short(c.date)}{c.n > 1 ? ` (${c.n} sessions that day)` : ''}"

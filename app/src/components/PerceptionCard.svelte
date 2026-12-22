@@ -265,6 +265,7 @@
   }
   :global(.pmenu) {
     min-width: 220px;
+    font-size: var(--fs-md);
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-md);

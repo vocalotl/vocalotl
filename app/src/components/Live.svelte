@@ -330,7 +330,7 @@
     {#if pm.error}
       <p class="notice" role="alert" data-testid="error">{pm.error}</p>
     {/if}
-    <div class="lvgrid lv">
+    <div class="lvgrid">
       <div class="lvctl" data-pop>
         <button type="button" class="tchip" data-testid="target-chip" aria-label={chipReady ? `Target: ${choiceName(choice, goal)}. Change` : 'Target. Change'} onclick={openSheet}>
           {#if !chipReady}<span class="skel" aria-hidden="true"></span>{:else if swatch}<LiveSwatch kind={swatch} />{:else if choice.kind === 'custom'}<Pencil size={16} aria-hidden="true" />{:else}<Compass size={16} aria-hidden="true" />{/if}

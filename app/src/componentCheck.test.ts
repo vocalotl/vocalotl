@@ -2,9 +2,12 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  checkClasses,
   checkFolder,
   checkSource,
   compare,
+  compareClasses,
+  unstyledClasses,
 } from '../scripts/check-components.mjs';
 
 const rules = (src: string) => checkSource(src).map((f) => f.rule);
@@ -80,5 +83,81 @@ describe('the component check', () => {
       ),
     );
     expect(compare(checkFolder(import.meta.dirname), allow)).toEqual([]);
+  });
+});
+
+describe('the unstyled class check', () => {
+  const names = (components: Record<string, string>, sheets: string[] = []) =>
+    unstyledClasses(components, sheets).map((f) => `${f.file} ${f.name}`);
+
+  it('fails on a class that another component styles for itself', () => {
+    // the goal card's spacer: History had a scoped .spacer, which does not reach here
+    expect(
+      names({
+        'Card.svelte': '<span class="spacer"></span>',
+        'List.svelte':
+          '<span class="spacer"></span><style>.spacer { flex: 1 }</style>',
+      }),
+    ).toEqual(['Card.svelte spacer']);
+  });
+  it('fails on a portal menu nobody styles, although its items have a modifier', () => {
+    expect(
+      names(
+        {
+          'Menu.svelte':
+            '<Menu.Content class="menu"><Menu.Item class="menu-item">x</Menu.Item></Menu.Content>',
+        },
+        ['.menu-item.danger { color: red }'],
+      ),
+    ).toEqual(['Menu.svelte menu']);
+  });
+  it('a scoped style does not reach the element of another component', () => {
+    const src = '<Card class="own">x</Card><style>.own { color: red }</style>';
+    expect(names({ 'A.svelte': src })).toEqual(['A.svelte own']);
+    expect(
+      names({
+        'A.svelte': '<div><Card class="own">x</Card></div><style>div > :global(.own) { color: red }</style>',
+      }),
+    ).toEqual([]);
+  });
+  it('reads expressions, directives and every kind of global style', () => {
+    expect(
+      names(
+        {
+          'A.svelte':
+            '<p class="a b-{k} {k === \'z\' ? \'c\' : \'\'}" class:d={k}>x</p><p class={[\'e\', k && \'f\', { g: k }]}>x</p>',
+        },
+        ['@media (width < 1px) { .a, .c { color: red } }'],
+      ),
+    ).toEqual(['d', 'e', 'f', 'g'].map((n) => `A.svelte ${n}`));
+    expect(
+      names({
+        'A.svelte': '<p class="a b c">x</p>',
+        'B.svelte':
+          '<style>:global(:where(.a)) { color: red } :global { .b { color: red } } p:not(.c) { color: red }</style>',
+      }),
+    ).toEqual(['A.svelte c']);
+  });
+  it('an exception needs a reason, and goes when it is no longer needed', () => {
+    const found = unstyledClasses({ 'A.svelte': '<p class="hook">x</p>' }, []);
+    expect(compareClasses(found, {})).toEqual([
+      'A.svelte: line 1: class "hook" has no style that reaches it',
+    ]);
+    expect(compareClasses(found, { 'A.svelte': { hook: 'e2e' } })).toEqual([]);
+    expect(compareClasses(found, { 'A.svelte': { hook: '' } })).toHaveLength(1);
+    expect(compareClasses([], { 'A.svelte': { hook: 'e2e' } })).toEqual([
+      expect.stringContaining('take it off'),
+    ]);
+  });
+  it('passes on the app as it is', () => {
+    const allow = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, '../scripts/check-components.classes.json'),
+        'utf8',
+      ),
+    );
+    expect(
+      compareClasses(checkClasses(import.meta.dirname), allow),
+    ).toEqual([]);
   });
 });
