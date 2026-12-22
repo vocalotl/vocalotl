@@ -34,7 +34,14 @@ Own, small. Tokens in `tokens.css` (CSS custom properties), base styles in `base
 - **Range strip** (`components/RangeStrip.svelte`): the middle 80% and middle half of Female and Male reference speakers on two rows, your
   diamond and 95% whisker on a third; text summary in `aria-label`. Dataviz anatomy: bars 10 px with rounded ends, hairline grid, 2 px
   surface ring on the marker. SVG text is 11 px (not a type token: it is drawn in a fixed-width viewBox that scales with the card).
-- **Primitives (Bits UI headless, our styles):** `Button`, `ConfirmDialog`, `Sheet`, `Switch`, `Tooltip`. No pre-styled kit.
+- **Primitives:** screens are built from these; behaviour from Bits UI (headless) where a control needs it, no pre-styled kit.
+  Actions: `Button`, `IconButton` (icon with tooltip), `RoundButton` (44 px circle, button or link), `ActionMenu` (the `...` menu),
+  `ConfirmDialog`. State: `Chip` (filter), `DisclosureChip` (opens a panel), `Segmented`, `Switch`, `Collapsible`. Surfaces: `Card`
+  (`as="section"`, `href`, `lift`), `CardHead`, `Sheet`, `Toast`. Marks: `Badge`, `IconBadge`, `GroupMark` (Female, Male, you), `ValuePill`.
+- **Component check** (`scripts/check-components.mjs`, first step of `npm run check`): outside this folder no raw `<button>`, no
+  element with a primitive's class (`card`, `btn`, `iconbtn`), no style that matches in other components, no imported stylesheet.
+  To place a primitive, pass `class` and style it from an element of your own: `.own > :global(.x)`. Exceptions are exact counts with a
+  reason in `check-components.allow.json`. Each primitive has its tests in `primitives.test.ts`.
 - **Copy rule: short.** A result shows its value with the range on one line and at most one short sentence. Explanations (what the scale means, how
   ranges are computed, percentiles, the label caveat) go behind one "How are these measured?" disclosure. One fix per problem; its effect sits in a
   collapsed "Effect on the numbers". Provisional things are called provisional (`src/lib/describe.ts`, `src/lib/quality.ts`).

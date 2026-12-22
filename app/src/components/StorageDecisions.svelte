@@ -183,7 +183,7 @@
     flex-direction: column;
     gap: var(--sp-1);
   }
-  :global(.dec .choices) {
+  .dec :global(.choices) {
     display: grid;
     grid-template-columns: 1fr;
     gap: var(--sp-3);
@@ -212,7 +212,7 @@
   .dec.off .cbox :global(.choice) {
     color: var(--text-muted);
   }
-  :global(.dec .choice) {
+  .dec :global(.choice) {
     display: flex;
     gap: var(--sp-3);
     align-items: flex-start;
@@ -226,7 +226,7 @@
     text-align: left;
     cursor: pointer;
   }
-  :global(.dec .choice[data-disabled]) {
+  .dec :global(.choice[data-disabled]) {
     cursor: not-allowed;
   }
   .rd {
