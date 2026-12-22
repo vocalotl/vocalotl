@@ -1,30 +1,8 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { decodeFile } from './lib/audio';
-  import { openMic, REQUESTED, type Mic, type Recorder } from './lib/capture';
-  import { analyze, analyzeFile, checkAudio, resample16k } from './lib/client';
   import { preloadWhenIdle } from './lib/preload';
-  import { METHOD_VERSION } from './lib/method';
-  import { RATE } from './lib/analysis';
-  import { toInt16 } from './lib/pcm';
-  import type { CheckReport } from './lib/dsp';
-  import { explainError } from './lib/errors';
-  import NotSaved from './components/NotSaved.svelte';
-  import type { Fatal } from './lib/quality';
-  import {
-    BLOCKING,
-    findingsToFlags,
-    settingsFlag,
-    type Flag,
-  } from './lib/quality';
   import { loadReference, type Reference } from './lib/reference';
-  import {
-    listSessions,
-    memoryAudio,
-    newId,
-    type Session,
-  } from './lib/storage';
-  import { STORE_RATE } from './lib/pcm';
+  import { listSessions, type Session } from './lib/storage';
   import {
     commitDelete,
     endDelete,
@@ -32,197 +10,96 @@
     requestDelete,
     undoDelete,
   } from './lib/deferredDelete.svelte';
-  import type { TakeStatus } from './lib/sessionsStore.svelte';
-  import {
-    DEFAULT_PASSAGE,
-    PASSAGES,
-    loadLastPassage,
-    passageCounts,
-    passageOf,
-    saveLastPassage,
-    type PassageId,
-  } from './lib/passages';
-  import { activeDestination, placeName, saveTake } from './lib/destination';
-  import { placeDisabled, savePlan } from './lib/storageSettings';
-  import { reloadSettings, storageSettings, updateSettings } from './lib/settingsStore.svelte';
-  import FirstUse from './components/FirstUse.svelte';
-    import { bumpSessions, justSaved, sessionsRev } from './lib/sessionsStore.svelte';
+  import { PASSAGES } from './lib/passages';
+  import { activeDestination, placeName } from './lib/destination';
+  import { placeDisabled, STORAGE_SETTINGS_KEY } from './lib/storageSettings';
+  import { reloadSettings, storageSettings } from './lib/settingsStore.svelte';
+  import { bumpSessions, justSaved, sessionsRev } from './lib/sessionsStore.svelte';
   import { applyTheme, loadTheme, THEME_KEY, type Theme } from './design/theme';
   import { listenToOtherTabs } from './lib/crosstab';
-  import { STORAGE_SETTINGS_KEY } from './lib/storageSettings';
   import { PERCEPTION_KEY } from './lib/perceptionSetting';
   import { GOAL_KEY } from './lib/goal';
   import { reloadPerception } from './lib/perceptionStore.svelte';
   import { reloadGoal } from './lib/goalStore.svelte';
-  import IconBadge from './design/IconBadge.svelte';
-  import AudioLines from '@lucide/svelte/icons/audio-lines';
-  import SoundCheck from './components/SoundCheck.svelte';
-  import Reading from './components/Reading.svelte';
+  import { clock as fmtClock, expectedReadingS } from './lib/level';
   import {
-    CHECK_S,
-    VOWEL_S,
-    clock as fmtClock,
-    expectedReadingS,
-    LevelTracker,
-    meterPos,
-    zoneOf,
-  } from './lib/level';
-  import { loadThresholds, type Thresholds } from './lib/thresholds';
-  import { listMics, rememberMic, savedMic, type MicInfo } from './lib/micpref';
-  import Home from './components/Home.svelte';
-  import AppNav from './design/AppNav.svelte';
-  import DriveChip from './components/DriveChip.svelte';
+    isFocusStep,
+    sessionHash,
+    stepperOf,
+    TakeFlow,
+    type Step,
+  } from './lib/takeflow.svelte';
+  import { loadThresholds } from './lib/thresholds';
   import { FEATURES } from './lib/features';
   import { startLiveSync } from './lib/drive/destination';
+  import { media, startMedia } from './lib/media.svelte';
+  import { router, startRouter } from './lib/router.svelte';
+  import AppNav from './design/AppNav.svelte';
+  import ConfirmDialog from './design/ConfirmDialog.svelte';
   import FocusHeader from './design/FocusHeader.svelte';
   import Toast from './design/Toast.svelte';
-  import ConfirmDialog from './design/ConfirmDialog.svelte';
-  import { media, startMedia } from './lib/media.svelte';
-  import Live from './components/Live.svelte';
-  import GoalStart from './components/GoalStart.svelte';
-  import GoalEdit from './components/GoalEdit.svelte';
+  import Analysing from './components/Analysing.svelte';
+  import DriveChip from './components/DriveChip.svelte';
+  import FirstUse from './components/FirstUse.svelte';
   import GoalCompare from './components/GoalCompare.svelte';
-  import SettingsPage from './components/Settings.svelte';
-  import PerceptionWhy from './components/PerceptionWhy.svelte';
-  import PerceptionEvidence from './components/PerceptionEvidence.svelte';
-  import SettingsIcon from '@lucide/svelte/icons/settings';
-  import Findings from './components/Findings.svelte';
+  import GoalEdit from './components/GoalEdit.svelte';
+  import GoalStart from './components/GoalStart.svelte';
+  import Home from './components/Home.svelte';
+  import Live from './components/Live.svelte';
   import MapPage from './components/MapPage.svelte';
+  import NotSaved from './components/NotSaved.svelte';
+  import PerceptionEvidence from './components/PerceptionEvidence.svelte';
+  import PerceptionWhy from './components/PerceptionWhy.svelte';
   import Progress from './components/Progress.svelte';
+  import Reading from './components/Reading.svelte';
   import SessionPage from './components/SessionPage.svelte';
-  import { router, startRouter } from './lib/router.svelte';
+  import SettingsPage from './components/Settings.svelte';
+  import SoundCheck from './components/SoundCheck.svelte';
+  import TopBar from './components/TopBar.svelte';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
 
   const VERSION = '0.1.0';
-  type Step =
-    | 'start'
-    | 'first-use'
-    | 'checking'
-    | 'check-result'
-    | 'passage'
-    | 'recording'
-    | 'analyzing'
-    | 'not-saved'
-    | 'results';
-  let step = $state<Step>('start');
-  let error = $state('');
-  // Why the last take was not saved (the "Not saved" screen): a take that failed a hard check is dropped, never stored.
-  let notSaved = $state<Fatal | null>(null);
+  const base = import.meta.env.BASE_URL;
+  const flow = new TakeFlow(VERSION);
+
   let theme = $state<Theme>(loadTheme());
   let reference = $state<Reference | null>(null);
-  // The text to read: the one used last (the tiles on the reading screen change it). Every text is fetched at start, so
-  // the offline preload holds them all.
-  const firstPassage = loadLastPassage() ?? DEFAULT_PASSAGE;
-  let passage = $state<PassageId>(firstPassage);
+  // Every text is fetched at start, so the offline preload holds them all.
   let texts = $state<Record<string, string>>({});
-  const passageText = $derived(texts[passage] ?? '');
-  let counts = $state(passageCounts([]));
-  // The text of your last session (or the remembered one): picking another says once that it is compared only with itself.
-  let usual = $state<PassageId>(firstPassage);
-  const sayOnce = $derived(
-    passage !== usual &&
-      PASSAGES.some((p) => p.id !== passage && counts[p.id] > 0),
-  );
+  const passageText = $derived(texts[flow.passage] ?? '');
   $effect(() => {
     void sessionsRev.n;
-    void listSessions().then(
-      (l) => {
-        counts = passageCounts(l);
-        // nothing remembered in this browser (or storage is blocked): start from your latest session's text
-        if (!loadLastPassage() && l.length && untrack(() => step) === 'start') {
-          passage = usual = passageOf(l[0]);
-        }
-      },
-      () => {},
-    );
+    void listSessions().then(flow.setSessions, () => {});
   });
-  let mic: Mic | null = null;
-  let recorder: Recorder | null = null;
-  let level = $state(0);
-  let micLabel = $state('');
-  let micId = $state<string | undefined>();
-  let mics = $state<MicInfo[]>([]);
-  let thr = $state<Thresholds | null>(null);
-  let tracker: LevelTracker | null = null;
-  let loudRms = $state(0);
-  let clipShare = $state(0);
-  const pos = $derived(thr ? meterPos(level, thr) : 0);
-  const zone = $derived(thr ? zoneOf(loudRms, clipShare, thr) : null);
-  let elapsed = $state(0);
-  let sessionCheck = $state<CheckReport | null>(null);
-  let checkFlags = $state<Flag[]>([]);
-  // A session the browser would not store (private mode): its result page is shown from memory.
-  let unsaved = $state<Session | null>(null);
-  let unsavedNote = $state('');
-  let unsavedStatus = $state<TakeStatus>('none');
-  // This session only: off, and nothing of the take is written. On at every new recording.
-  let saveThis = $state(true);
   const locked = $derived(placeDisabled(storageSettings));
   const place = $derived(placeName(activeDestination(storageSettings)));
-  // What is stored of the take on this result page (the status line); a pending Delete shows "nothing".
-  const statusOf = (id: string): TakeStatus =>
-    pendingDelete.session?.id === id
-      ? 'none'
-      : justSaved.id === id
-        ? justSaved.status
-        : unsaved?.id === id
-          ? unsavedStatus
-          : 'none';
   let message = $state('');
   let messageError = $state(false);
   let mainEl: HTMLElement | undefined = $state();
-  let timer: ReturnType<typeof setInterval> | undefined;
-  const base = import.meta.env.BASE_URL;
 
-  // Focus mode (sound check, reading): navigation is hidden, a stepper and a close button take its place.
-  const FOCUS_STEPS: Step[] = [
-    'first-use',
-    'checking',
-    'check-result',
-    'passage',
-    'recording',
-    'not-saved',
-  ];
-  // Live is full-screen too; it draws its own header (components/LiveShell.svelte).
-  const pfocus = $derived(
+  // Goals and Live are full-screen too; they draw their own header (components/LiveShell.svelte).
+  const ownHeader = $derived(
     router.route === 'live' ||
       router.route === 'goal' ||
       router.route === 'goaledit',
   );
-  const focus = $derived(router.route === 'home' && FOCUS_STEPS.includes(step));
-  const stepIndex = $derived(
-    step === 'not-saved' ? 2 : step === 'passage' || step === 'recording' ? 1 : 0,
-  );
-  // "Before you record" is a step of the first recording only; it names itself in the stepper, as in its mockup.
-  const STEPS = $derived(
-    step === 'first-use'
-      ? ['Before you start', 'Sound check', 'Read']
-      : ['Sound check', 'Read', 'Result'],
-  );
-
-  async function firstUseDone() {
-    updateSettings({ introduced: true });
-    const f = pendingFile;
-    pendingFile = null;
-    if (f) await processFile(f);
-    else await startMic();
-  }
+  const focus = $derived(router.route === 'home' && isFocusStep(flow.step));
+  const stepper = $derived(stepperOf(flow.step));
   let leaveOpen = $state(false);
-  const recording = $derived(step === 'recording');
-  const clock = $derived(fmtClock(elapsed));
-  const expectedS = $derived(expectedReadingS(passageText));
+  const recording = $derived(flow.step === 'recording');
+  const clock = $derived(fmtClock(flow.elapsed));
 
   // Delete on the result page waits for its Undo toast; leaving the result, or closing the page, carries it out.
   $effect(() => {
     const r = router.route;
     const id = router.id;
-    const st = step;
+    const st = flow.step;
     const p = pendingDelete.session;
     if (!p) return;
     const here =
       (r === 'session' && id === p.id) ||
-      (r === 'home' && st === 'results' && unsaved?.id === p.id);
+      (r === 'home' && st === 'results' && flow.unsaved?.id === p.id);
     if (!here) untrack(() => void endDelete());
   });
   // Another tab changed the sessions or a setting: follow it (nothing here writes back, so the tabs cannot loop).
@@ -258,16 +135,15 @@
   // button while reading (so Enter or Space starts and stops the take).
   let lastStep: Step = 'start';
   $effect(() => {
-    const st = step;
+    const st = flow.step;
     if (st === lastStep) return;
     lastStep = st;
-    if (!FOCUS_STEPS.includes(st)) return;
+    if (!isFocusStep(st)) return;
     void tick().then(() => {
       const t = mainEl?.querySelector<HTMLElement>('[data-autofocus]');
       (t ?? mainEl)?.focus();
     });
   });
-  // Sound check and recording share the timer slot; the passage text is needed for the expected length.
   // Drive: sync when the app opens, when the page is visible again and when the connection returns (only with a token).
   onMount(() => (FEATURES.cloudStorage ? startLiveSync() : undefined));
   onMount(() => {
@@ -278,12 +154,12 @@
     loads.push(loadReference(`${base}data/reference.json`).then(
       (r) => (reference = r),
       () =>
-        (error =
+        (flow.error =
           'The comparison voices could not be loaded. Reload the page to try again.'),
     ));
     loads.push(loadThresholds(`${base}data/thresholds.json`).then(
-      (t) => (thr = t),
-      () => (thr = null),
+      (t) => (flow.thresholds = t),
+      () => (flow.thresholds = null),
     ));
     for (const p of PASSAGES)
       loads.push(
@@ -293,7 +169,7 @@
       );
     preloadWhenIdle(loads);
     return () => {
-      clearInterval(timer);
+      flow.dispose();
       stopRouter();
       stopMedia();
     };
@@ -303,42 +179,10 @@
     applyTheme(t);
   }
 
-  function reset() {
-    pendingFile = null;
-    memoryAudio.clear();
-    mic?.close();
-    mic = null;
-    clearInterval(timer);
-    error = '';
-    notSaved = null;
-    unsaved = null;
-    justSaved.id = null;
-    step = 'start';
-    location.hash = '#/';
-  }
-
-  // Retake after a take that was not saved: the microphone is still open and checked, so back to the text; a file goes back to Home.
-  function retake() {
-    notSaved = null;
-    elapsed = 0;
-    level = 0;
-    if (mic) step = 'passage';
-    else reset();
-  }
-
-  // The Record button of the navigation: resume a flow in progress, otherwise start one from Home.
-  function record() {
-    if (recording) {
-      void stopPassage();
-      return;
-    }
-    location.hash = '#/';
-    if (!FOCUS_STEPS.includes(step)) void startMic();
-  }
   // The close button of focus mode: leaving mid-take asks first.
   function leave() {
-    if (step === 'checking' || step === 'recording') leaveOpen = true;
-    else reset();
+    if (flow.step === 'checking' || flow.step === 'recording') leaveOpen = true;
+    else flow.reset();
   }
   // Escape does what the close button does. An open dialog or menu takes its own Escape first.
   function onEscape(e: KeyboardEvent) {
@@ -349,319 +193,11 @@
   }
   function leaveNow() {
     leaveOpen = false;
-    reset();
-  }
-
-  async function openChosen(id: string | undefined) {
-    mic = await openMic(id, () => rememberMic(undefined), thr?.fullScale);
-    micLabel = mic.label;
-    micId = mic.settings.deviceId;
-    await refreshMics();
-  }
-  async function refreshMics() {
-    try {
-      mics = await listMics();
-    } catch {
-      mics = [];
-    }
-  }
-  async function startMic() {
-    error = '';
-    saveThis = true;
-    // The first recording starts with "Before you record"; the microphone is asked for after it.
-    if (!storageSettings.introduced) {
-      step = 'first-use';
-      return;
-    }
-    try {
-      await openChosen(savedMic());
-      beginCheck();
-    } catch (e) {
-      error = explainError(e);
-    }
-  }
-  // Another microphone: the sound check is per microphone, so it starts again.
-  async function pickMic(id: string) {
-    if (id === micId || step === 'checking' || step === 'recording') return;
-    error = '';
-    try {
-      mic?.close();
-      mic = null;
-      rememberMic(id);
-      await openChosen(id);
-      beginCheck();
-    } catch (e) {
-      error = explainError(e);
-      reset();
-    }
-  }
-  // A new take: a fresh level history. The words use the loud frames of the last second and the clipped share so far.
-  function startTake(m: Mic): Recorder {
-    const tr = new LevelTracker(m.rate);
-    tracker = tr;
-    level = 0;
-    loudRms = 0;
-    clipShare = 0;
-    return m.start((r, c, n) => {
-      level = r;
-      tr.push(r, c, n);
-    });
-  }
-  function refreshLevel() {
-    if (!tracker) return;
-    loudRms = tracker.loud();
-    clipShare = tracker.clipShare();
-  }
-
-  // Microphones whose check passed earlier in this page visit (kept in memory only): their check is not asked again.
-  const checkedMics = new Map<string, { report: CheckReport; flags: Flag[] }>();
-  const micKey = () => micId ?? micLabel;
-  // The check starts at once; a microphone checked earlier in this visit goes straight to the passage.
-  function beginCheck() {
-    const known = checkedMics.get(micKey());
-    if (known) {
-      sessionCheck = known.report;
-      checkFlags = known.flags;
-      step = 'passage';
-    } else void runCheck();
-  }
-  // Skip: no check is kept, as for a recording that never had one, and nothing is remembered for the next recording.
-  function skipCheck() {
-    clearInterval(timer);
-    recorder?.stop();
-    recorder = null;
-    sessionCheck = null;
-    checkFlags = [];
-    step = 'passage';
-  }
-
-  async function runCheck() {
-    if (!mic) return;
-    sessionCheck = null;
-    checkFlags = [];
-    step = 'checking';
-    elapsed = 0;
-    recorder = startTake(mic);
-    const t0 = performance.now();
-    timer = setInterval(() => {
-      elapsed = (performance.now() - t0) / 1000;
-      refreshLevel();
-      if (elapsed >= CHECK_S) void finishCheck();
-    }, 100);
-  }
-  async function finishCheck() {
-    clearInterval(timer);
-    if (!recorder || !mic) return;
-    const audio = recorder.stop();
-    recorder = null;
-    try {
-      sessionCheck = await checkAudio(audio, mic.rate);
-      checkFlags = findingsToFlags(
-        sessionCheck.findings,
-        settingsFlag({ ...REQUESTED }, mic.settings as Record<string, unknown>),
-      );
-      if (!blocked) checkedMics.set(micKey(), { report: sessionCheck, flags: checkFlags });
-      step = 'check-result';
-    } catch (e) {
-      const msg = explainError(e);
-      reset();
-      error = msg;
-    }
-  }
-  const blocked = $derived(
-    checkFlags.some((f) => f.level === 'problem' && BLOCKING.has(f.id)),
-  );
-
-  function startPassage() {
-    if (!mic) return;
-    recorder = startTake(mic);
-    const t0 = performance.now();
-    elapsed = 0;
-    timer = setInterval(() => {
-      elapsed = (performance.now() - t0) / 1000;
-      refreshLevel();
-    }, 200);
-    step = 'recording';
-  }
-  // "Start again" while reading: drop the take so far and wait for the next press of Record.
-  function restartPassage() {
-    clearInterval(timer);
-    recorder?.stop();
-    recorder = null;
-    elapsed = 0;
-    level = 0;
-    step = 'passage';
-  }
-  async function stopPassage() {
-    clearInterval(timer);
-    if (!recorder || !mic) return;
-    const audio = recorder.stop();
-    recorder = null;
-    await finish(audio, mic.rate, 'microphone');
-  }
-
-  async function finish(
-    audio: Float32Array,
-    rate: number,
-    source: 'microphone' | 'file',
-    fileName?: string,
-  ) {
-    step = 'analyzing';
-    error = '';
-    try {
-      let used = passage;
-      let take;
-      // the browser kept its processing on although the microphone was asked for none: weight is then not compared
-      const processing =
-        source === 'microphone' &&
-        settingsFlag({ ...REQUESTED }, (mic?.settings ?? {}) as Record<string, unknown>).length > 0;
-      if (source === 'file') {
-        // a file is of any text: found by the gate on each graph, the last one used first
-        ({ passage: used, take } = await analyzeFile(audio, rate, usual));
-        passage = used;
-      } else take = await analyze(audio, rate, used, processing);
-      if (take.fatal) {
-        // a take that fails a hard check is not saved, not shown, not kept in memory: only the reason and Retake
-        memoryAudio.clear();
-        notSaved = take.fatal;
-        step = 'not-saved';
-        return;
-      }
-      const result = take.result;
-      const s: Session = {
-        id: newId(),
-        createdAt: new Date().toISOString(),
-        source,
-        passage: used,
-        fileName,
-        device: {
-          userAgent: navigator.userAgent,
-          label: source === 'microphone' ? mic?.label : undefined,
-          settings:
-            source === 'microphone'
-              ? (mic?.settings as Record<string, unknown>)
-              : undefined,
-          sampleRate: rate,
-        },
-        sessionCheck: sessionCheck ?? undefined,
-        result,
-        appVersion: VERSION,
-        methodVersion: METHOD_VERSION,
-      };
-      saveLastPassage(used);
-      usual = used;
-      memoryAudio.clear();
-      let pcm: Int16Array | null = null;
-      try {
-        // The recording is kept at 16 kHz mono (lib/pcm.ts) so the analysis can be re-run on it. It is always
-        // made: a take that is not stored still plays from memory until the page closes.
-        try {
-          pcm = toInt16(rate === RATE ? audio : await resample16k(audio, rate));
-        } catch {
-          pcm = null;
-        }
-        // What is stored follows the storage settings (lib/storageSettings.ts, savePlan) and this session's switch:
-        // the recording only with Keep recordings, the result only with Keep progress.
-        const eff = {
-          ...$state.snapshot(storageSettings),
-          keepRecordings: storageSettings.keepRecordings && saveThis,
-          keepProgress: storageSettings.keepProgress && saveThis,
-        };
-        const saved = await saveTake(eff, $state.snapshot(s) as Session, pcm);
-        const status: TakeStatus = saved.progressSaved
-          ? saved.recordingSaved
-            ? 'both'
-            : 'results'
-          : saved.recordingOnly
-            ? 'recording'
-            : 'none';
-        if (pcm && !saved.recordingSaved && !saved.recordingOnly)
-          memoryAudio.set(s.id, { id: s.id, rate: STORE_RATE, pcm });
-        if (saved.progressSaved) {
-          bumpSessions();
-          justSaved.id = s.id;
-          justSaved.status = status;
-          justSaved.note = saved.recordingFailed
-            ? 'Your result is saved, but the recording is not. There was not enough space. Delete old recordings in Settings to free space.'
-            : '';
-          unsaved = null;
-        } else {
-          // shown from memory; a recording kept alone is stored and the status line says so
-          unsaved = pcm
-            ? {
-                ...s,
-                audio: {
-                  rate: STORE_RATE,
-                  samples: pcm.length,
-                  bytes: pcm.byteLength,
-                },
-              }
-            : s;
-          unsavedStatus = status;
-          unsavedNote = '';
-        }
-      } catch (e) {
-        // Shown and logged on this device only; the name says which failure it was (e.g. UnknownError).
-        console.error('Save failed', e);
-        if (pcm) memoryAudio.set(s.id, { id: s.id, rate: STORE_RATE, pcm });
-        unsaved = pcm
-          ? {
-              ...s,
-              audio: {
-                rate: STORE_RATE,
-                samples: pcm.length,
-                bytes: pcm.byteLength,
-              },
-            }
-          : s;
-        unsavedStatus = 'none';
-        unsavedNote = `Not saved (${(e as Error)?.name || 'Error'}). Gone when you close this page.`;
-      }
-      mic?.close();
-      mic = null;
-      if (unsaved) step = 'results';
-      else {
-        step = 'start';
-        location.hash = `#/session/${encodeURIComponent(s.id)}`;
-      }
-    } catch (e) {
-      error = explainError(e);
-      // back to the passage with a clean timer ("0:00", Press Start), not the length of the take that failed
-      elapsed = 0;
-      level = 0;
-      step = source === 'microphone' ? 'passage' : 'start';
-    }
-  }
-
-  // A file chosen before "Before you record" was shown waits for it, like the first microphone recording.
-  let pendingFile: File | null = null;
-  async function onFile(e: Event) {
-    const input = e.target as HTMLInputElement;
-    const f = input.files?.[0];
-    input.value = ''; // the same file can be chosen again
-    if (!f) return;
-    if (!storageSettings.introduced) {
-      pendingFile = f;
-      step = 'first-use';
-      return;
-    }
-    await processFile(f);
-  }
-  async function processFile(f: File) {
-    step = 'analyzing';
-    saveThis = true; // a file has no sound check, so no switch: the settings decide
-    try {
-      const pcm = await decodeFile(f);
-      sessionCheck = null;
-      await finish(pcm.samples, pcm.rate, 'file', f.name);
-    } catch (err) {
-      error = explainError(err);
-      step = 'start';
-    }
+    flow.reset();
   }
   // Every saved session has its own page; the lists (Home, Progress) link to it.
   function openSession(s: Session) {
-    location.hash = `#/session/${encodeURIComponent(s.id)}`;
+    location.hash = sessionHash(s.id);
     window.scrollTo({ top: 0 }); // the list was scrolled; the page starts at its top
   }
 </script>
@@ -670,7 +206,7 @@
 
 <div
   class="app"
-  class:focus={focus || pfocus}
+  class:focus={focus || ownHeader}
   class:compact={media.compact}
   class:inspector={router.route === 'map' && !focus && !media.compact}
 >
@@ -683,49 +219,31 @@
   {:else}
   {#if focus}
     <FocusHeader
-      steps={STEPS}
-      current={stepIndex}
+      steps={stepper.steps}
+      current={stepper.current}
       onclose={leave}
-      closeLabel={step === 'first-use' ? 'Back' : undefined}
-      mic={micLabel}
-      {mics}
-      {micId}
-      micLocked={step === 'checking' || step === 'recording'}
-      onmic={(id) => void pickMic(id)}
-      onmics={refreshMics}
+      closeLabel={flow.step === 'first-use' ? 'Back' : undefined}
+      mic={flow.micLabel}
+      mics={flow.mics}
+      micId={flow.micId}
+      micLocked={flow.step === 'checking' || recording}
+      onmic={(id) => void flow.pickMic(id)}
+      onmics={flow.refreshMics}
     />
   {:else if media.compact}
-    <header class="topbar">
-      <button
-        type="button"
-        class="brand"
-        onclick={reset}
-        aria-label="Vocalotl, go to Home"
-      >
-        vocalotl
-      </button>
-      {#if recording}
-        <span class="rec-badge" role="status"
-          ><span class="rec-dot"></span>REC {clock}</span
-        >
-      {/if}
-      <a
-        class="gear"
-        href="#/settings"
-        aria-label="Settings"
-        aria-current={router.route === 'settings' ? 'page' : undefined}
-        data-testid="nav-settings"
-      >
-        <SettingsIcon size={22} aria-hidden="true" />
-      </a>
-    </header>
+    <TopBar
+      {recording}
+      time={clock}
+      settings={router.route === 'settings'}
+      onhome={flow.reset}
+    />
   {:else}
     <AppNav
       where="side"
       live={recording}
       time={clock}
-      onrecord={record}
-      onhome={reset}
+      onrecord={flow.record}
+      onhome={flow.reset}
     />
   {/if}
 
@@ -739,15 +257,15 @@
       router.route === 'progress' ||
       router.route === 'session' ||
       router.route === 'settings' ||
-      (router.route === 'home' && (step === 'start' || step === 'results'))
+      (router.route === 'home' && (flow.step === 'start' || flow.step === 'results'))
     }
     id="main"
     tabindex="-1"
     bind:this={mainEl}
   >
     {#if FEATURES.cloudStorage && !focus}<DriveChip />{/if}
-    {#if error}
-      <p class="notice" role="alert" data-testid="error">{error}</p>
+    {#if flow.error}
+      <p class="notice" role="alert" data-testid="error">{flow.error}</p>
     {/if}
 
     {#if router.route === 'progress'}
@@ -789,71 +307,65 @@
             ? pendingDelete.session
             : undefined
         }
-        status={statusOf(router.id)}
+        status={flow.statusOf(router.id)}
         {place}
         ondelete={(x) => void requestDelete(x)}
-        onnew={record}
+        onnew={flow.record}
       />
-    {:else if step === 'start'}
+    {:else if flow.step === 'start'}
       <Home
         {reference}
-        onrecord={startMic}
-        onfile={onFile}
+        onrecord={flow.startMic}
+        onfile={flow.chooseFile}
         onopen={openSession}
       />
-    {:else if step === 'first-use'}
-      <FirstUse oncontinue={() => void firstUseDone()} />
-    {:else if step === 'checking' || step === 'check-result'}
+    {:else if flow.step === 'first-use'}
+      <FirstUse oncontinue={() => void flow.firstUseDone()} />
+    {:else if flow.step === 'checking' || flow.step === 'check-result'}
       <SoundCheck
-        stage={step === 'checking' ? 'checking' : 'result'}
-        {elapsed}
-        {pos}
-        {zone}
-        flags={checkFlags}
-        {blocked}
-        report={sessionCheck}
-        onskip={skipCheck}
-        onagain={runCheck}
-        oncontinue={() => (step = 'passage')}
+        stage={flow.step === 'checking' ? 'checking' : 'result'}
+        elapsed={flow.elapsed}
+        pos={flow.pos}
+        zone={flow.zone}
+        flags={flow.checkFlags}
+        blocked={flow.blocked}
+        report={flow.check}
+        onskip={flow.skipCheck}
+        onagain={flow.runCheck}
+        oncontinue={flow.toPassage}
       />
-    {:else if step === 'passage' || step === 'recording'}
+    {:else if flow.step === 'passage' || flow.step === 'recording'}
       <Reading
         text={passageText}
-        bind:passage
-        {counts}
-        {sayOnce}
-        recording={step === 'recording'}
-        {elapsed}
-        expected={expectedS}
-        {pos}
-        {zone}
-        bind:saveSession={saveThis}
+        bind:passage={flow.passage}
+        counts={flow.counts}
+        sayOnce={flow.sayOnce}
+        {recording}
+        elapsed={flow.elapsed}
+        expected={expectedReadingS(passageText)}
+        pos={flow.pos}
+        zone={flow.zone}
+        bind:saveSession={flow.saveThis}
         {locked}
-        onstart={startPassage}
-        onstop={stopPassage}
-        onagain={restartPassage}
+        onstart={flow.startReading}
+        onstop={flow.stopReading}
+        onagain={flow.restartReading}
       />
-    {:else if step === 'analyzing'}
-      <div class="analysing">
-        <IconBadge icon={AudioLines} name="audio-lines" pulse size={96} />
-        <h1>Analysing</h1>
-        <p role="status" data-testid="analyzing">
-          Measuring your recording. This takes a few seconds.
-        </p>
-      </div>
-    {:else if step === 'not-saved' && notSaved}
-      <NotSaved fatal={notSaved} onretake={retake} />
-    {:else if step === 'results' && unsaved}
+    {:else if flow.step === 'analyzing'}
+      <Analysing />
+    {:else if flow.step === 'not-saved' && flow.notSaved}
+      <NotSaved fatal={flow.notSaved} onretake={flow.retake} />
+    {:else if flow.step === 'results' && flow.unsaved}
       <SessionPage
-        id={unsaved.id}
+        id={flow.unsaved.id}
         {reference}
         fresh
-        note={unsavedNote}
-        transient={unsaved}
-        status={statusOf(unsaved.id)}
+        note={flow.unsavedNote}
+        transient={flow.unsaved}
+        status={flow.statusOf(flow.unsaved.id)}
         {place}
         ondelete={(x) => void requestDelete(x)}
-        onnew={record}
+        onnew={flow.record}
       />
     {/if}
   </main>
@@ -863,8 +375,8 @@
       where="tabs"
       live={recording}
       time={clock}
-      onrecord={record}
-      onhome={reset}
+      onrecord={flow.record}
+      onhome={flow.reset}
     />
   {/if}
   {/if}
@@ -944,67 +456,6 @@
       padding-right: var(--inspector-w);
     }
   }
-  .topbar {
-    position: sticky;
-    top: 0;
-    z-index: var(--z-nav);
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    height: var(--topbar-h);
-    padding: 0 var(--sp-2) 0 var(--sp-4);
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-  }
-  .brand {
-    margin-right: auto;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--text);
-    font-family: var(--font-display);
-    font-weight: var(--fw-bold);
-    font-size: var(--fs-lg);
-    letter-spacing: var(--tracking-display);
-    min-height: var(--touch);
-    cursor: pointer;
-  }
-  .gear {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: var(--touch);
-    min-height: var(--touch);
-    border-radius: var(--r-full);
-    color: var(--text-muted);
-  }
-  .gear:hover {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-  .gear[aria-current="page"] {
-    background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
-  }
-  .rec-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 24px;
-    padding: 0 var(--sp-2);
-    border-radius: var(--r-full);
-    background: var(--danger-soft);
-    color: var(--danger);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-  }
-  .rec-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--record);
-  }
   .toasts {
     position: fixed;
     left: 50%;
@@ -1042,12 +493,5 @@
   }
   .compact .page.focusmain {
     padding: var(--sp-5) var(--sp-4) 150px;
-  }
-  .analysing {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: var(--sp-6) 0;
   }
 </style>

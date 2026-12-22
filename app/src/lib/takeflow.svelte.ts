@@ -1,0 +1,487 @@
+// The flow of one take: before you start, sound check, reading, analysis, and the result or the reason it was not saved.
+// It owns the microphone, the running recorder and the timer; App.svelte draws the screen of the current `step`.
+import { decodeFile } from './audio';
+import { openMic, REQUESTED, type Mic, type Recorder } from './capture';
+import { analyze, analyzeFile, checkAudio, resample16k } from './client';
+import { pendingDelete } from './deferredDelete.svelte';
+import { saveTake } from './destination';
+import type { CheckReport } from './dsp';
+import { explainError } from './errors';
+import {
+  CHECK_S,
+  LevelTracker,
+  meterPos,
+  zoneOf,
+} from './level';
+import { listMics, rememberMic, savedMic, type MicInfo } from './micpref';
+import {
+  DEFAULT_PASSAGE,
+  loadLastPassage,
+  passageCounts,
+  passageOf,
+  PASSAGES,
+  saveLastPassage,
+  type PassageId,
+} from './passages';
+import { STORE_RATE, toInt16 } from './pcm';
+import {
+  BLOCKING,
+  findingsToFlags,
+  settingsFlag,
+  type Fatal,
+  type Flag,
+} from './quality';
+import { bumpSessions, justSaved, type TakeStatus } from './sessionsStore.svelte';
+import { storageSettings, updateSettings } from './settingsStore.svelte';
+import { memoryAudio, type Session } from './storage';
+import { sessionOf, storedStatus, withAudio } from './takeresult';
+import type { Thresholds } from './thresholds';
+
+export type Step =
+  | 'start'
+  | 'first-use'
+  | 'checking'
+  | 'check-result'
+  | 'passage'
+  | 'recording'
+  | 'analyzing'
+  | 'not-saved'
+  | 'results';
+
+/// The steps shown in focus mode: no navigation, a stepper and a close button.
+const FOCUS: Step[] = [
+  'first-use',
+  'checking',
+  'check-result',
+  'passage',
+  'recording',
+  'not-saved',
+];
+export const isFocusStep = (s: Step) => FOCUS.includes(s);
+
+/// The stepper of focus mode. "Before you start" is a step of the first recording only.
+export const stepperOf = (s: Step): { steps: string[]; current: number } => ({
+  steps:
+    s === 'first-use'
+      ? ['Before you start', 'Sound check', 'Read']
+      : ['Sound check', 'Read', 'Result'],
+  current: s === 'not-saved' ? 2 : s === 'passage' || s === 'recording' ? 1 : 0,
+});
+
+export const sessionHash = (id: string) =>
+  `#/session/${encodeURIComponent(id)}`;
+
+export class TakeFlow {
+  step = $state<Step>('start');
+  error = $state('');
+  /** Why the last take was not saved: a take that failed a hard check is dropped, never stored. */
+  notSaved = $state<Fatal | null>(null);
+  /** A session the browser did not store: its result page is shown from memory. */
+  unsaved = $state<Session | null>(null);
+  unsavedNote = $state('');
+  #unsavedStatus = $state<TakeStatus>('none');
+  /** This take only: off, and nothing of it is written. On at every new recording. */
+  saveThis = $state(true);
+
+  /** The text to read: the one used last, unless another is picked on the reading screen. */
+  passage = $state<PassageId>(loadLastPassage() ?? DEFAULT_PASSAGE);
+  #usual = $state<PassageId>(loadLastPassage() ?? DEFAULT_PASSAGE);
+  counts = $state(passageCounts([]));
+  /** Another text than usual is picked: it is said once that a text is compared only with itself. */
+  readonly sayOnce = $derived(
+    this.passage !== this.#usual &&
+      PASSAGES.some((p) => p.id !== this.passage && this.counts[p.id] > 0),
+  );
+
+  micLabel = $state('');
+  micId = $state<string | undefined>();
+  mics = $state<MicInfo[]>([]);
+  /** Seconds into the sound check or the reading. */
+  elapsed = $state(0);
+  check = $state<CheckReport | null>(null);
+  checkFlags = $state<Flag[]>([]);
+  readonly blocked = $derived(
+    this.checkFlags.some((f) => f.level === 'problem' && BLOCKING.has(f.id)),
+  );
+
+  #level = $state(0);
+  #loudRms = $state(0);
+  #clipShare = $state(0);
+  thresholds = $state<Thresholds | null>(null);
+  /** Input level as a position on the meter, and its zone. */
+  readonly pos = $derived(
+    this.thresholds ? meterPos(this.#level, this.thresholds) : 0,
+  );
+  readonly zone = $derived(
+    this.thresholds
+      ? zoneOf(this.#loudRms, this.#clipShare, this.thresholds)
+      : null,
+  );
+
+  #mic: Mic | null = null;
+  #recorder: Recorder | null = null;
+  #tracker: LevelTracker | null = null;
+  #timer: ReturnType<typeof setInterval> | undefined;
+  /** A file chosen before "Before you start" was shown waits for it, like the first microphone recording. */
+  #pendingFile: File | null = null;
+  /** Microphones whose check passed earlier in this page visit: their check is not asked again. */
+  readonly #checked = new Map<
+    string,
+    { report: CheckReport; flags: Flag[] }
+  >();
+  readonly #version: string;
+
+  constructor(appVersion: string) {
+    this.#version = appVersion;
+  }
+
+  /** The saved sessions changed. With nothing remembered in this browser, start from the latest session's text. */
+  setSessions = (newestFirst: Session[]) => {
+    this.counts = passageCounts(newestFirst);
+    if (!loadLastPassage() && newestFirst.length && this.step === 'start')
+      this.passage = this.#usual = passageOf(newestFirst[0]);
+  };
+
+  /** What is stored of the take on this result page; a pending Delete shows "nothing". */
+  statusOf = (id: string): TakeStatus => {
+    if (pendingDelete.session?.id === id) return 'none';
+    if (justSaved.id === id) return justSaved.status;
+    return this.unsaved?.id === id ? this.#unsavedStatus : 'none';
+  };
+
+  /** Drop everything of the take and go to Home. */
+  reset = () => {
+    this.#pendingFile = null;
+    memoryAudio.clear();
+    this.#closeMic();
+    clearInterval(this.#timer);
+    this.error = '';
+    this.notSaved = null;
+    this.unsaved = null;
+    justSaved.id = null;
+    this.step = 'start';
+    location.hash = '#/';
+  };
+
+  /** The app closes: no timer is left running. */
+  dispose = () => clearInterval(this.#timer);
+
+  /** After a take that was not saved: the microphone is still open and checked, so back to the text; a file goes to Home. */
+  retake = () => {
+    this.notSaved = null;
+    this.elapsed = 0;
+    this.#level = 0;
+    if (this.#mic) this.step = 'passage';
+    else this.reset();
+  };
+
+  /** The Record button of the navigation: stop a recording, resume a flow in progress, otherwise start one. */
+  record = () => {
+    if (this.step === 'recording') {
+      void this.stopReading();
+      return;
+    }
+    location.hash = '#/';
+    if (!isFocusStep(this.step)) void this.startMic();
+  };
+
+  startMic = async () => {
+    this.error = '';
+    this.saveThis = true;
+    if (!storageSettings.introduced) {
+      this.step = 'first-use';
+      return;
+    }
+    try {
+      await this.#openMic(savedMic());
+      this.#beginCheck();
+    } catch (e) {
+      this.error = explainError(e);
+    }
+  };
+
+  firstUseDone = async () => {
+    updateSettings({ introduced: true });
+    const f = this.#pendingFile;
+    this.#pendingFile = null;
+    if (f) await this.#processFile(f);
+    else await this.startMic();
+  };
+
+  refreshMics = async () => {
+    try {
+      this.mics = await listMics();
+    } catch {
+      this.mics = [];
+    }
+  };
+
+  /** Another microphone: the sound check is per microphone, so it starts again. */
+  pickMic = async (id: string) => {
+    if (id === this.micId || this.step === 'checking' || this.step === 'recording')
+      return;
+    this.error = '';
+    try {
+      this.#closeMic();
+      rememberMic(id);
+      await this.#openMic(id);
+      this.#beginCheck();
+    } catch (e) {
+      this.error = explainError(e);
+      this.reset();
+    }
+  };
+
+  async #openMic(id: string | undefined) {
+    const mic = await openMic(
+      id,
+      () => rememberMic(undefined),
+      this.thresholds?.fullScale,
+    );
+    this.#mic = mic;
+    this.micLabel = mic.label;
+    this.micId = mic.settings.deviceId;
+    await this.refreshMics();
+  }
+  #closeMic() {
+    this.#mic?.close();
+    this.#mic = null;
+  }
+  get #micKey() {
+    return this.micId ?? this.micLabel;
+  }
+  /** Settings the browser kept on although the microphone was asked for none. */
+  #settingsFlags() {
+    return settingsFlag(
+      { ...REQUESTED },
+      (this.#mic?.settings ?? {}) as Record<string, unknown>,
+    );
+  }
+
+  /** Record with a fresh level history; `everyMs` updates the clock and the level words. */
+  #startTake(mic: Mic, everyMs: number, ontick?: () => void) {
+    const tracker = new LevelTracker(mic.rate);
+    this.#tracker = tracker;
+    this.#level = 0;
+    this.#loudRms = 0;
+    this.#clipShare = 0;
+    this.#recorder = mic.start((rms, clipped, n) => {
+      this.#level = rms;
+      tracker.push(rms, clipped, n);
+    });
+    const t0 = performance.now();
+    this.elapsed = 0;
+    this.#timer = setInterval(() => {
+      this.elapsed = (performance.now() - t0) / 1000;
+      if (this.#tracker) {
+        this.#loudRms = this.#tracker.loud();
+        this.#clipShare = this.#tracker.clipShare();
+      }
+      ontick?.();
+    }, everyMs);
+  }
+  /** Stop the recorder and the clock; the audio, or null when nothing was recording. */
+  #stopTake(): Float32Array | null {
+    clearInterval(this.#timer);
+    const audio = this.#recorder?.stop() ?? null;
+    this.#recorder = null;
+    return audio;
+  }
+
+  #beginCheck() {
+    const known = this.#checked.get(this.#micKey);
+    if (known) {
+      this.check = known.report;
+      this.checkFlags = known.flags;
+      this.step = 'passage';
+    } else this.runCheck();
+  }
+  runCheck = () => {
+    if (!this.#mic) return;
+    this.check = null;
+    this.checkFlags = [];
+    this.step = 'checking';
+    this.#startTake(this.#mic, 100, () => {
+      if (this.elapsed >= CHECK_S) void this.#finishCheck();
+    });
+  };
+  /** No check is kept, as for a recording that never had one, and nothing is remembered for the next recording. */
+  skipCheck = () => {
+    this.#stopTake();
+    this.check = null;
+    this.checkFlags = [];
+    this.step = 'passage';
+  };
+  async #finishCheck() {
+    const audio = this.#stopTake();
+    if (!audio || !this.#mic) return;
+    try {
+      this.check = await checkAudio(audio, this.#mic.rate);
+      this.checkFlags = findingsToFlags(
+        this.check.findings,
+        this.#settingsFlags(),
+      );
+      if (!this.blocked)
+        this.#checked.set(this.#micKey, {
+          report: this.check,
+          flags: this.checkFlags,
+        });
+      this.step = 'check-result';
+    } catch (e) {
+      const msg = explainError(e);
+      this.reset();
+      this.error = msg;
+    }
+  }
+  toPassage = () => {
+    this.step = 'passage';
+  };
+
+  startReading = () => {
+    if (!this.#mic) return;
+    this.#startTake(this.#mic, 200);
+    this.step = 'recording';
+  };
+  /** Drop the take so far and wait for the next press of Record. */
+  restartReading = () => {
+    this.#stopTake();
+    this.elapsed = 0;
+    this.#level = 0;
+    this.step = 'passage';
+  };
+  stopReading = async () => {
+    const audio = this.#stopTake();
+    if (!audio || !this.#mic) return;
+    await this.#finish(audio, this.#mic.rate);
+  };
+
+  /** A file was chosen in a file input. */
+  chooseFile = async (e: Event) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = ''; // the same file can be chosen again
+    if (!f) return;
+    if (!storageSettings.introduced) {
+      this.#pendingFile = f;
+      this.step = 'first-use';
+      return;
+    }
+    await this.#processFile(f);
+  };
+  async #processFile(f: File) {
+    this.step = 'analyzing';
+    this.saveThis = true; // a file has no sound check, so no switch: the settings decide
+    try {
+      const pcm = await decodeFile(f);
+      this.check = null;
+      await this.#finish(pcm.samples, pcm.rate, f);
+    } catch (err) {
+      this.error = explainError(err);
+      this.step = 'start';
+    }
+  }
+
+  async #finish(audio: Float32Array, rate: number, file?: File) {
+    this.step = 'analyzing';
+    this.error = '';
+    try {
+      const { passage, take } = file
+        ? // a file is of any text: found by the gate on each graph, the one used last first
+          await analyzeFile(audio, rate, this.#usual)
+        : {
+            passage: this.passage,
+            // processing left on by the browser: weight is then not compared
+            take: await analyze(
+              audio,
+              rate,
+              this.passage,
+              this.#settingsFlags().length > 0,
+            ),
+          };
+      this.passage = passage;
+      memoryAudio.clear();
+      if (take.fatal) {
+        this.notSaved = take.fatal;
+        this.step = 'not-saved';
+        return;
+      }
+      const s = sessionOf({
+        result: take.result,
+        passage,
+        rate,
+        mic: file ? undefined : (this.#mic ?? undefined),
+        fileName: file?.name,
+        check: this.check ?? undefined,
+        appVersion: this.#version,
+      });
+      saveLastPassage(passage);
+      this.#usual = passage;
+      // Always made, at 16 kHz mono, so the analysis can be run on it again: a take that is not stored still plays from
+      // memory until the page closes.
+      const pcm = await pcmOf(audio, rate);
+      await this.#store(s, pcm);
+      this.#closeMic();
+      if (this.unsaved) this.step = 'results';
+      else {
+        this.step = 'start';
+        location.hash = sessionHash(s.id);
+      }
+    } catch (e) {
+      this.error = explainError(e);
+      // back to the passage with a clean timer, not the length of the take that failed
+      this.elapsed = 0;
+      this.#level = 0;
+      this.step = file ? 'start' : 'passage';
+    }
+  }
+
+  /** Store the take as the storage settings and this take's switch say; what is not stored is shown from memory. */
+  async #store(s: Session, pcm: Int16Array | null) {
+    const inMemory = () => {
+      if (pcm) memoryAudio.set(s.id, { id: s.id, rate: STORE_RATE, pcm });
+    };
+    try {
+      const saved = await saveTake(
+        {
+          ...$state.snapshot(storageSettings),
+          keepRecordings: storageSettings.keepRecordings && this.saveThis,
+          keepProgress: storageSettings.keepProgress && this.saveThis,
+        },
+        $state.snapshot(s) as Session,
+        pcm,
+      );
+      if (!saved.recordingSaved && !saved.recordingOnly) inMemory();
+      if (saved.progressSaved) {
+        bumpSessions();
+        justSaved.id = s.id;
+        justSaved.status = storedStatus(saved);
+        justSaved.note = saved.recordingFailed
+          ? 'Your result is saved, but the recording is not. There was not enough space. Delete old recordings in Settings to free space.'
+          : '';
+        this.unsaved = null;
+        return;
+      }
+      this.unsaved = withAudio(s, pcm);
+      this.#unsavedStatus = storedStatus(saved);
+      this.unsavedNote = '';
+    } catch (e) {
+      // on this device only; the name says which failure it was (e.g. UnknownError)
+      console.error('Save failed', e);
+      inMemory();
+      this.unsaved = withAudio(s, pcm);
+      this.#unsavedStatus = 'none';
+      this.unsavedNote = `Not saved (${(e as Error)?.name || 'Error'}). Gone when you close this page.`;
+    }
+  }
+}
+
+async function pcmOf(
+  audio: Float32Array,
+  rate: number,
+): Promise<Int16Array | null> {
+  try {
+    return toInt16(rate === STORE_RATE ? audio : await resample16k(audio, rate));
+  } catch {
+    return null;
+  }
+}
