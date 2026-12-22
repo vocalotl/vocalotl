@@ -128,6 +128,8 @@ pub struct LiveBreath {
     obs: VecDeque<Option<crate::f0::FrameObs>>,
     obs_k0: usize,
     om: crate::f0::ObsMaker,
+    /// Seconds of speech frames in the window at the last update.
+    speech_s: f64,
 }
 
 #[cfg(test)]
@@ -179,6 +181,7 @@ impl LiveBreath {
             obs: Default::default(),
             obs_k0: 0,
             om: crate::f0::ObsMaker::new(),
+            speech_s: 0.0,
         }
     }
 
@@ -455,9 +458,34 @@ impl LiveBreath {
         let voice_over_noise_db = (speech_s > 0.0)
             .then(|| voice_over_floor(&self.lv20.iter().copied().filter(|&d| d > DIGITAL_SILENCE_DB).collect::<Vec<_>>()))
             .flatten();
+        self.speech_s = speech_s;
         Reading { value, voice_over_noise_db, speech_s }
     }
+
+    /// Research (`docs/research/prereg-live-breath-noise-real.md`): the voice over noise of the last update by each rule of
+    /// [`NOISE_RULES`], none without speech in the window, as `Reading::voice_over_noise_db` (which is `V60`).
+    pub fn noise_figures(&self) -> Vec<Option<f64>> {
+        let lv: Vec<f64> = self.lv20.iter().copied().filter(|&d| d > DIGITAL_SILENCE_DB).collect();
+        NOISE_RULES
+            .iter()
+            .map(|&(_, w)| {
+                if self.speech_s <= 0.0 {
+                    return None;
+                }
+                match w {
+                    None => voice_over_floor(&lv),
+                    Some(w) => crate::checks::voice_over_recent_floor(&lv, (w / FRAME_S).round() as usize),
+                }
+            })
+            .collect()
+    }
 }
+
+/// The rules of voice over noise compared in `docs/research/prereg-live-breath-noise-real.md`: name, and the seconds of recent audio
+/// whose pauses give the floor (`checks::voice_over_recent_floor`, which looks back 2, 4, ... times as far when they hold no pause;
+/// the voice level is of the last `VON_S` either way), or none for
+/// `checks::voice_over_floor` of the last `VON_S` (`V60`, the app's until then).
+pub const NOISE_RULES: [(&str, Option<f64>); 4] = [("V60", None), ("R3", Some(3.0)), ("R4", Some(4.0)), ("R6", Some(6.0))];
 
 /// Start (s) of the voiced run whose first frame is `ra`: half a hop before it, not before 0 (as `live::cut_run`).
 fn run_start(ra: usize) -> f64 {
@@ -497,6 +525,25 @@ fn pieces_of(ra: usize, ri: usize, done_to: f64, from: Option<f64>, closed: bool
 /// (`docs/research/prereg-live-breath-equivalence.md`, `prereg-live-breath-noise-real.md`) and tests.
 pub fn worker_readings(x: &[f32], fs: u32, block: usize) -> Vec<(f64, Reading)> {
     worker_readings_with(x, fs, block, true)
+}
+
+/// Research: [`worker_readings`] with the voice over noise of every rule of [`NOISE_RULES`] at each update.
+pub fn worker_readings_noise(x: &[f32], fs: u32, block: usize) -> Vec<(f64, Reading, Vec<Option<f64>>)> {
+    const BREATH_EVERY_S: f64 = 0.2;
+    let mut lb = LiveBreath::new(fs);
+    let (mut total, mut last) = (0usize, 0.0f64);
+    let mut out = vec![];
+    for b in x.chunks(block) {
+        lb.push_audio_ahead(b);
+        total += b.len();
+        let now = total as f64 / fs as f64;
+        if now - last >= BREATH_EVERY_S - 1e-9 {
+            last = now;
+            let r = lb.update();
+            out.push((now, r, lb.noise_figures()));
+        }
+    }
+    out
 }
 
 /// [`worker_readings`], with or without measuring ahead (without: the audio goes in at each reading, as before 2026-12-22).
@@ -973,6 +1020,68 @@ pub(crate) mod tests {
         // measured: sets 50.0 s and 50.1 s after the noise starts, clears 8.8 s and 8.7 s after it stops
         for t in [full, short] {
             assert!((t.0 - 50.0).abs() < 3.0 && (t.1 - 9.0).abs() < 3.0, "{t:?}");
+        }
+    }
+
+    /// Synthetic rehearsal of `prereg-live-breath-noise-real.md`: set and clear times of "Too noisy" by each rule of `NOISE_RULES`
+    /// after the room changes (the scene of `too_noisy_sets_and_clears_after_the_room_changes`), and, in a steady room, each rule's
+    /// median figure against `check_audio` of the whole stream and the share of updates on the same side of 28 dB.
+    #[test]
+    fn noise_rules_on_synthetic_rooms() {
+        let room = |x: &mut Vec<(f64, Option<f64>, Option<f64>)>, n: usize, db: f64| {
+            for _ in 0..n {
+                x.push((0.7, None, Some(db)));
+                x.push((1.4, Some(-20.0), Some(db)));
+            }
+        };
+        let mut parts = vec![];
+        room(&mut parts, 30, -65.0);
+        room(&mut parts, 30, -38.0);
+        room(&mut parts, 40, -65.0);
+        let (loud, quiet) = (30.0 * 2.1, 30.0 * 2.1 + 63.0);
+        let live = worker_readings_noise(&scene(&parts), FS, 128);
+        // V60 is the app's figure
+        assert!(live.iter().all(|(_, r, f)| f[0] == r.voice_over_noise_db));
+        let mut times = vec![];
+        for (j, rule) in NOISE_RULES.iter().enumerate() {
+            let noisy = |f: &Vec<Option<f64>>| f[j].map(|v| v < 28.0);
+            let set = live.iter().find(|(t, _, f)| *t > loud && noisy(f) == Some(true)).map(|x| x.0 - loud);
+            let clear = live.iter().find(|(t, _, f)| *t > quiet && noisy(f) == Some(false)).map(|x| x.0 - quiet);
+            println!("{}: sets {set:.1?} s, clears {clear:.1?} s after the change", rule.0);
+            times.push((set, clear));
+        }
+        // the current rule takes most of the minute to see the louder room; every recent-floor rule sees it within its window
+        assert!(times[0].0.unwrap() > 40.0);
+        for (j, &(set, clear)) in times.iter().enumerate().skip(1) {
+            let w = NOISE_RULES[j].1.unwrap();
+            assert!(set.unwrap() <= w + 1.0 && clear.unwrap() <= 2.0, "{}: {set:?} {clear:?}", NOISE_RULES[j].0);
+        }
+        for (db, speech) in [(-48.0, -20.0), (-45.0, -20.0), (-42.0, -20.0), (-40.0, -20.0)] {
+            let mut parts = vec![];
+            for k in 0..35 {
+                parts.push((0.4 + 0.1 * (k % 5) as f64, None, Some(db)));
+                parts.push((1.0 + 0.2 * (k % 4) as f64, Some(speech), Some(db)));
+            }
+            let x = scene(&parts);
+            let want = crate::checks::check_audio(&x, FS).snr_db.unwrap();
+            let live = worker_readings_noise(&x, FS, 128);
+            let line: Vec<String> = NOISE_RULES
+                .iter()
+                .enumerate()
+                .map(|(j, r)| {
+                    let mut v: Vec<f64> = live.iter().filter(|x| x.0 > 10.0).filter_map(|x| x.2[j]).collect();
+                    let agree = v.iter().filter(|&&f| (f < 28.0) == (want < 28.0)).count() as f64 / v.len().max(1) as f64;
+                    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                    format!("{} {:+.2} dB {:.0} %", r.0, v[v.len() / 2] - want, 100.0 * agree)
+                })
+                .collect();
+            println!("room {db} dB, check_audio {want:.1} dB: {}", line.join(", "));
+            // in a steady room every rule reads what check_audio reads of the whole stream
+            for (j, r) in NOISE_RULES.iter().enumerate() {
+                let mut v: Vec<f64> = live.iter().filter(|x| x.0 > 10.0).filter_map(|x| x.2[j]).collect();
+                v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                assert!((v[v.len() / 2] - want).abs() < 0.2, "{} {db}", r.0);
+            }
         }
     }
 
