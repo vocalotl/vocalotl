@@ -1,0 +1,75 @@
+# Training packs of the whole-vowel study (docs/research/prereg-live-vowels-3.md): LibriSpeech train-other-500 and AMI (both CC BY 4.0) with
+# Montreal Forced Aligner labels, kept in the private release cv-lv3 next to the Common Voice packs. Counts only in the log.
+name: live-vowel3-data
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: source:shard/shards, comma separated
+        default: other:0/8,other:1/8,other:2/8,other:3/8,other:4/8,other:5/8,other:6/8,other:7/8,ami:0/4,ami:1/4,ami:2/4,ami:3/4
+permissions:
+  contents: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: cv-lv3
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.m.outputs.parts }}
+    steps:
+      - id: m
+        env:
+          PARTS: ${{ inputs.parts }}
+        run: python3 -I -c "import json, os; print('parts=' + json.dumps(os.environ['PARTS'].split(',')))" >> "$GITHUB_OUTPUT"
+  pack:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: ${{ fromJson(needs.plan.outputs.parts) }}
+    env:
+      PART: ${{ matrix.part }}
+      MODEL_URL: https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-english_us_arpa-v3.0.0/english_us_arpa.zip
+      DICT_URL: https://github.com/MontrealCorpusTools/mfa-models/releases/download/dictionary-english_us_arpa-v3.0.0/english_us_arpa.dict
+      MODEL_SHA: d35ce271ded357d833d2f4b8d1041dc3748b9538567ba13f2c697f4e4126711b
+      DICT_SHA: e8c6c7b036ae2b7c78d2768b8dc6b1f9359175b842956d00b48c53c9c332e6b0
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy scipy soundfile pandas pyarrow
+      - name: Corpus
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          python3 bench/livevowel/w3_pack.py corpus "${PART%%:*}" "${PART##*:}" "$RUNNER_TEMP/pack"
+          df -h / | tail -1
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: mfa
+          create-args: python=3.12 montreal-forced-aligner=3.4.5 kalpy=0.10.6 pandas pyarrow pysoundfile
+          cache-environment: true
+      - name: Align, pack, store
+        shell: bash -el {0}
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          MFA_ROOT_DIR: ${{ runner.temp }}/mfa_root
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/pack"
+          curl -sSL --fail --retry 5 -o "$RUNNER_TEMP/m.zip" "$MODEL_URL"; curl -sSL --fail --retry 5 -o "$RUNNER_TEMP/m.dict" "$DICT_URL"
+          echo "$MODEL_SHA  $RUNNER_TEMP/m.zip" | sha256sum -c -; echo "$DICT_SHA  $RUNNER_TEMP/m.dict" | sha256sum -c -
+          mfa align "$P/corpus" "$RUNNER_TEMP/m.dict" "$RUNNER_TEMP/m.zip" "$RUNNER_TEMP/tg" \
+            -j 4 --clean --use_mp --output_format long_textgrid --beam 10 --retry_beam 40 > mfa.log 2>&1 || { tail -5 mfa.log; exit 1; }
+          python3 crates/align/train/mfa_labels.py convert --corpus "$P/corpus" --textgrids "$RUNNER_TEMP/tg" --out all.parquet
+          python3 bench/livevowel/w3_pack.py finish all.parquet "$P"
+          T="w3pack_$(printf '%s' "${PART%/*}" | tr ':' '_').tar"
+          tar cf "$T" -C "$P" labels.parquet corpus
+          stat -c '%n %s' "$T"; sha256sum "$T"
+          gh release view $REL -R $DATA_REPO >/dev/null 2>&1 || gh release create $REL -R $DATA_REPO --title $REL --notes "Whole-vowel study: speaker list, test streams, training packs (hashed ids; private)" >/dev/null
+          gh release upload $REL "$T" -R $DATA_REPO --clobber

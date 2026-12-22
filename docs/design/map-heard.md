@@ -1,5 +1,7 @@
 # Heard-as on map voices (round 1, 2026-12-22)
 
+The five steps, their short words and the data below were replaced by one range on one scale (`heard-range-2.md`, 2026-12-22).
+
 Owner: "If we are putting those measurements on the user's result with a single recording we should be able to do the same for the examples. Same with the gender result."
 
 Scope: the perception model's heard-as result on each comparison voice. Weight and breathiness are out of scope: yours are shown only as change from your own baseline, so there is no absolute value to mirror.

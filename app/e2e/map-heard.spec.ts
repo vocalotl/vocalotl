@@ -1,9 +1,11 @@
-// Heard-as on the map (docs/design/map-heard.md): inspector or sheet, list, "Heard in between", your own card, and all of
-// it gone once the estimate is hidden. 320, 390 and 1280 px, light and dark: no overflow, keyboard reachable, axe.
+// Heard-as as one range on one scale (docs/design/heard-range-2.md): inspector or sheet, list with your own row, "Heard in
+// between", your own card and the Cues and evidence page; Settings' three choices; and nothing left once hidden. 320, 360,
+// 390 and 1280 px, light and dark: no overflow, collision or wrapped word, keyboard reachable, axe.
 // HEARD_SHOTS=<dir> also writes screenshots.
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openMap, SESSION, start, voice } from './support/heardSeed';
+import { overlaps } from './support/overlap';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -12,24 +14,6 @@ async function sound(page: Page, what: string) {
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(over, `${what}: horizontal overflow`).toBeLessThanOrEqual(0);
-  // nothing of the heard-as result is clipped by its box or runs off the screen
-  const out = await page.evaluate(
-    () =>
-      [
-        ...document.querySelectorAll(
-          '[data-testid="heard"] *, [data-testid="heard-mini"]',
-        ),
-      ]
-        .filter(
-          (e) => !e.closest('.sr-only') && e.getBoundingClientRect().width > 0,
-        )
-        .filter(
-          (e) =>
-            e.getBoundingClientRect().right > window.innerWidth + 0.5 ||
-            e.getBoundingClientRect().left < -0.5,
-        ).length,
-  );
-  expect(out, `${what}: off screen`).toBe(0);
   const axe = await new AxeBuilder({ page }).analyze();
   expect(
     axe.violations.map((x) => `${x.id}: ${x.nodes[0]?.target}`),
@@ -37,12 +21,61 @@ async function sound(page: Page, what: string) {
   ).toEqual([]);
 }
 
+/** The range marks under `root` are whole and drawn where their numbers say; the words under them do not wrap or touch. */
+async function scales(root: Locator, what: string) {
+  const faults = await root.evaluate((root) => {
+    const out: string[] = [];
+    const marks = [...root.querySelectorAll('[data-testid="heard-range"]')];
+    if (!marks.length) out.push('no scale');
+    const outer = root.getBoundingClientRect();
+    for (const m of marks) {
+      const lanes = [...m.children].map((l) => l.getBoundingClientRect());
+      for (const l of lanes) {
+        // one scale: every lane starts and ends where the others do
+        if (
+          Math.abs(l.x - lanes[0].x) + Math.abs(l.width - lanes[0].width) >
+          0.5
+        )
+          out.push('lanes on different scales');
+        if (l.width < 80) out.push(`scale only ${l.width} px wide`);
+        // an arrow head reaches 12 px past the lane
+        if (l.x - 12 < outer.x - 0.5 || l.right + 12 > outer.right + 0.5)
+          out.push('arrow or cap outside its box');
+      }
+      for (const lane of m.children) {
+        const l = lane.getBoundingClientRect();
+        const bar = lane.querySelector<HTMLElement>(
+          '[data-testid="heard-bar"]',
+        )!;
+        const b = bar.getBoundingClientRect();
+        const left = (parseFloat(bar.style.left) / 100) * l.width;
+        const width = (parseFloat(bar.style.width) / 100) * l.width;
+        if (Math.abs(b.x - l.x - left) > 1 || Math.abs(b.width - width) > 1)
+          out.push('bar not where its range is');
+        if (b.width < 2 || b.height < 6) out.push('bar too small to see');
+      }
+    }
+    for (const ends of root.querySelectorAll('[data-testid="heard-ends"]')) {
+      const words = [...ends.children].map((w) => w.getBoundingClientRect());
+      const line = parseFloat(getComputedStyle(ends).fontSize) * 2;
+      words.forEach((w, i) => {
+        if (w.height > line) out.push('a word under the scale wraps');
+        if (i && w.x < words[i - 1].right + 4)
+          out.push('words under the scale touch');
+      });
+    }
+    return out;
+  });
+  expect(faults, what).toEqual([]);
+  expect(await overlaps(root), `${what}: collisions`).toEqual([]);
+}
+
 async function shot(page: Page, name: string) {
   const dir = process.env.HEARD_SHOTS;
   if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
-for (const width of [320, 390, 1280])
+for (const width of [320, 360, 390, 1280])
   for (const scheme of ['light', 'dark'] as const)
     test(`heard-as at ${width} px, ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
@@ -50,31 +83,42 @@ for (const width of [320, 390, 1280])
       const phone = width < 640;
       const tag = `${width}-${scheme}`;
       await start(page, 'on');
-      const ranged = await voice(page, 'range');
-      const less = await voice(page, 'less');
 
-      await openMap(page, `?voice=${ranged}`);
-      const heard = page.getByTestId('heard');
-      await expect(heard).toBeVisible();
-      if (phone) {
-        await expect(heard.locator('.sr-only')).toHaveText(
-          /^Heard as: Feminine, one take: either way to feminine\. You: .+\.$/,
+      for (const kind of ['clear', 'past'] as const) {
+        await openMap(page, `?voice=${await voice(page, kind)}`);
+        const heard = page.getByTestId('heard');
+        await expect(heard.getByRole('img')).toHaveAccessibleName(
+          /^One take: .+, \d+ % of the scale\. You: .+, \d+ % of the scale\.$/,
         );
-        await expect(heard).toContainText('· you:');
-      } else {
-        await expect(heard.getByTestId('heard-steps')).toHaveAccessibleName(
-          /^One take: either way to feminine\. You: .+\.$/,
+        await expect(heard.getByTestId('heard-bar')).toHaveCount(2);
+        await expect(heard.getByTestId('heard-take')).toBeVisible();
+        await expect(heard.getByTestId('heard-key')).toHaveText(
+          /One take\s*You/,
         );
-        await expect(page.getByTestId('heard-you')).toBeVisible();
-        await heard.scrollIntoViewIfNeeded();
+        if (!phone) await heard.scrollIntoViewIfNeeded();
+        await shot(page, `inspector-${kind}-${tag}`);
+        await scales(heard, `${kind} voice`);
+        await sound(page, `${kind} voice`);
+        if (phone) {
+          // the whole sheet, key included, is on the screen, above the tab bar
+          const sheet = (await page.getByTestId('inspector').boundingBox())!;
+          const last = (await heard.getByTestId('heard-key').boundingBox())!;
+          expect(sheet.y).toBeGreaterThan(0);
+          expect(last.y + last.height).toBeLessThanOrEqual(
+            sheet.y + sheet.height,
+          );
+          // and the whole map can be scrolled up above it
+          await page.evaluate(() => window.scrollTo(0, 1e5));
+          const map = (await page.getByRole('application').boundingBox())!;
+          expect(map.y + map.height).toBeLessThanOrEqual(sheet.y);
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
       }
-      await shot(page, `inspector-${tag}`);
-      await sound(page, 'voice');
 
-      await openMap(page, `?voice=${less}`);
-      await expect(page.getByTestId('heard')).toContainText('Less certain');
-      if (!phone) await page.getByTestId('heard').scrollIntoViewIfNeeded();
-      await shot(page, `less-${tag}`);
+      await openMap(page, `?voice=${await voice(page, 'less')}`);
+      const less = page.getByTestId('heard');
+      await expect(less).toContainText('Less certain');
+      await expect(less.getByTestId('heard-range')).toHaveCount(0);
       await sound(page, 'less certain');
 
       await openMap(page);
@@ -90,57 +134,65 @@ for (const width of [320, 390, 1280])
       await expect(
         page.getByTestId('map-between').locator('circle').first(),
       ).toBeAttached();
-      await shot(page, `between-${tag}`);
       await sound(page, 'heard in between');
 
       await page.getByRole('button', { name: 'List', exact: true }).click();
       const list = page.getByTestId('map-list');
-      await expect(list.getByTestId('heard-mini').first()).toBeVisible();
-      // the table's column header says "Heard as"; only the narrow list's rows repeat it
+      const mine = list.getByTestId('list-you');
+      await expect(mine).toContainText('This take:');
+      await expect(mine.getByTestId('heard-ends')).toBeVisible();
+      // you are the first row
+      const first = (await list.getByTestId('list-row').first().boundingBox())!;
+      expect((await mine.boundingBox())!.y).toBeLessThan(first.y);
+      await scales(list, 'list');
+      // in the table every scale is in one column
       if (await list.locator('table').count()) {
-        await expect(
-          list.getByRole('columnheader', { name: 'Heard as' }),
-        ).toBeVisible();
-        await expect(list.locator('tbody')).not.toContainText('Heard as');
-      } else await expect(list).toContainText('Heard as: ');
-      await list.scrollIntoViewIfNeeded();
-      // every band name stays inside its row list
-      const edge = (await list.boundingBox())!;
-      for (const el of await list
-        .getByTestId('heard-mini')
-        .locator('xpath=following-sibling::span')
-        .all()) {
-        const b = (await el.boundingBox())!;
-        expect(b.x + b.width).toBeLessThanOrEqual(edge.x + edge.width - 8);
+        const xs = await list.getByTestId('heard-range').evaluateAll((all) =>
+          all.map((e) => {
+            const r = e.getBoundingClientRect();
+            return `${Math.round(r.x)} ${Math.round(r.width)}`;
+          }),
+        );
+        expect(new Set(xs).size).toBe(1);
+        const table = (await list.locator('table').boundingBox())!;
+        const card = (await list.boundingBox())!;
+        expect(table.width).toBeLessThanOrEqual(card.width);
       }
+      await list.scrollIntoViewIfNeeded();
       await shot(page, `list-${tag}`);
       await sound(page, 'list');
 
       await page.goto(`./#/session/${SESSION.id}`);
       const card = page.getByTestId('perception-card');
-      await expect(card.getByTestId('heard-steps')).toHaveAccessibleName(
-        /^Band 4 of 5\. One take: .+\.$/,
+      await expect(
+        card.getByRole('img', { name: /take/ }),
+      ).toHaveAccessibleName(
+        /^This take: .+\. Possible range: .+, \d+ % of the scale\.$/,
+      );
+      await expect(card.getByTestId('heard-key')).toHaveText(
+        /This take\s*Possible range/,
       );
       await card.scrollIntoViewIfNeeded();
+      await scales(card, 'result card');
       await sound(page, 'result card');
       const dir = process.env.HEARD_SHOTS;
       if (dir) await card.screenshot({ path: `${dir}/card-${tag}.png` });
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        ),
-      ).toBeLessThanOrEqual(0);
-      // the step names stay inside the card
-      const box = (await card.boundingBox())!;
-      for (const el of await card
-        .locator(
-          '[data-testid="heard-steps"] .sl:visible, [data-testid="heard-key"] span',
-        )
-        .all()) {
-        const b = (await el.boundingBox())!;
-        expect(b.x).toBeGreaterThanOrEqual(box.x);
-        expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
-      }
+
+      await card.getByTestId('perception-why').click();
+      const why = page.getByTestId('perception-scale');
+      await expect(why).toContainText('This take.');
+      await expect(why).toContainText(
+        'Takes vary: your usual result may be anywhere on the bar. Fewer cues, longer bar.',
+      );
+      await expect(why).toContainText(
+        'Near the ends: typical voices the model learned from. Not a share of listeners.',
+      );
+      await expect(page.locator('body')).not.toContainText(
+        'Make a middle result',
+      );
+      await scales(why, 'cues and evidence');
+      await shot(page, `why-${tag}`);
+      await sound(page, 'cues and evidence');
     });
 
 test('the "Heard as" column fits a 1920 px screen with every other column, in a wide font too', async ({ page }) => {
@@ -184,28 +236,109 @@ test('the "Heard as" column fits a 1920 px screen with every other column, in a 
   await sound(page, 'table');
 });
 
+/** No word, name or test hook of a heard-as result anywhere in the page. */
+async function none(page: Page, what: string) {
+  await expect(page.locator('[data-testid^="heard"]'), what).toHaveCount(0);
+  await expect(page.getByTestId('perception-card'), what).toHaveCount(0);
+  // the seeded session's id is "heard1": it is in every link to it
+  const html = await page.locator('body').innerHTML();
+  expect(html.replaceAll(SESSION.id, ''), what).not.toMatch(
+    /heard|one take|feminine|masculine/i,
+  );
+}
+
 for (const width of [390, 1280])
-  test(`a hidden estimate is hidden on the map too, at ${width} px`, async ({ page }) => {
+  test(`a hidden estimate is hidden on the map and results, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
+    await start(page, 'on');
+    const clear = await voice(page, 'clear');
     await start(page, 'off');
-    const ranged = await voice(page, 'range');
-    await openMap(page, `?voice=${ranged}`);
-    const none = async () => {
-      await expect(page.getByTestId('heard')).toHaveCount(0);
-      await expect(page.getByTestId('heard-mini')).toHaveCount(0);
-      // text, accessible names and testids alike
-      expect(await page.locator('#app, body').first().innerHTML()).not.toMatch(
-        /heard|one take/i,
-      );
-    };
+    await openMap(page, `?voice=${clear}`);
     await expect(page.getByTestId('inspector')).toBeVisible();
-    await none();
+    await none(page, 'voice');
     await page.getByRole('button', { name: 'Gender labels' }).click();
     await expect(
       page.getByRole('button', { name: /Heard in between/ }),
     ).toHaveCount(0);
-    await none();
+    await none(page, 'plot');
     await page.getByRole('button', { name: 'List', exact: true }).click();
-    await expect(page.getByTestId('map-list')).toBeVisible();
-    await none();
+    await expect(page.getByTestId('list-you')).toBeVisible();
+    await none(page, 'list');
+    await page.goto(`./#/session/${SESSION.id}`);
+    await expect(page.getByTestId('resonance')).toBeVisible();
+    await none(page, 'result');
   });
+
+for (const width of [320, 390, 1280])
+  test(`Settings: Everywhere, Map only, Hidden, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await start(page, null);
+    await page.goto('./#/settings');
+    const set = page.getByTestId('perception-settings');
+    const seg = set.getByRole('group', {
+      name: 'Show how a recording may sound',
+    });
+    await set.scrollIntoViewIfNeeded();
+    const pressed = seg.locator('[aria-pressed="true"]');
+    await expect(pressed).toHaveText('Map only');
+    await expect(set.getByTestId('perception-note')).toHaveText(
+      'Voices on the map, not your results',
+    );
+    for (const b of await seg.getByRole('button').all()) {
+      const box = (await b.boundingBox())!;
+      // one line each
+      expect(box.height).toBeLessThanOrEqual(46);
+      if (width < 640) expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await shot(page, `settings-${width}`);
+    expect(await overlaps(set)).toEqual([]);
+    await sound(page, 'settings');
+
+    // by keyboard
+    await seg.getByRole('button', { name: 'Everywhere' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(pressed).toHaveText('Everywhere');
+    await page.goto(`./#/session/${SESSION.id}`);
+    await expect(page.getByTestId('perception-card')).toBeVisible();
+
+    await page.goto('./#/settings');
+    await seg.getByRole('button', { name: 'Map only' }).click();
+    await page.goto(`./#/session/${SESSION.id}`);
+    await expect(page.getByTestId('resonance')).toBeVisible();
+    await expect(page.getByTestId('perception-card')).toHaveCount(0);
+    await expect(page.getByTestId('perception-invite')).toHaveCount(0);
+    await openMap(page);
+    await page.getByRole('button', { name: 'List', exact: true }).click();
+    const mine = page.getByTestId('list-you');
+    await expect(mine).toBeVisible();
+    await expect(mine.getByTestId('heard-range')).toHaveCount(0);
+    await expect(mine).not.toContainText(/heard|take/i);
+    await expect(
+      page.getByTestId('map-list').getByTestId('heard-range').first(),
+    ).toBeVisible();
+
+    await page.goto('./#/settings');
+    await seg.getByRole('button', { name: 'Hidden' }).click();
+    await expect(set.getByTestId('perception-note')).toHaveText('Not shown');
+    await openMap(page);
+    await none(page, 'map after Hidden');
+  });
+
+test('"Never" on the first result hides only your own: the map keeps its voices', async ({ page }) => {
+  await start(page, null);
+  await page.goto(`./#/session/${SESSION.id}`);
+  await page.getByTestId('perception-never').click();
+  await expect(page.getByTestId('perception-invite')).toHaveCount(0);
+  await openMap(page);
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(
+    page.getByTestId('list-row').first().getByTestId('heard-range'),
+  ).toBeVisible();
+  await expect(
+    page.getByTestId('list-you').getByTestId('heard-range'),
+  ).toHaveCount(0);
+  await page.goto('./#/settings');
+  await expect(
+    page.getByTestId('perception-settings').locator('[aria-pressed="true"]'),
+  ).toHaveText('Map only');
+});

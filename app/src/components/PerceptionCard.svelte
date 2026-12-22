@@ -2,7 +2,6 @@
   // M3c: "how this recording may sound" on a result (docs/design/mockups/perception-result.html, round 2, with the owner's
   // "fewer words, more visual cues" rule of 2026-12-18). Optional and hideable for good. The estimate never feeds goals,
   // progress, Home or the measures; nothing here is sent anywhere (the model file is a static file of this app).
-  import { DropdownMenu } from 'bits-ui';
   import Ear from '@lucide/svelte/icons/ear';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Eye from '@lucide/svelte/icons/eye';
@@ -20,10 +19,14 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
+  import Card from '../design/Card.svelte';
+  import ActionMenu, { type MenuAction } from '../design/ActionMenu.svelte';
+  import RoundButton from '../design/RoundButton.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import PullBar from './PullBar.svelte';
-  import HeardSteps from './HeardSteps.svelte';
-  import { spanText } from '../lib/heard';
+  import HeardRange from './HeardRange.svelte';
+  import HeardKey from './HeardKey.svelte';
+  import { place, rangeText } from '../lib/heard';
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
@@ -55,12 +58,24 @@
   const tiles = $derived(checkTiles(session.result));
   const tile = (id: string) => tiles.find((t) => t.id === id);
 
-  const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
   let confirmOpen = $state(false);
   const whyHref = $derived(
     `#/perception?session=${encodeURIComponent(session.id)}`,
   );
+  const actions: MenuAction[] = [
+    {
+      label: 'How it was made',
+      icon: CircleHelp,
+      onselect: () => (location.hash = whyHref),
+      testid: 'perception-menu-why',
+    },
+    {
+      label: 'Hide for good…',
+      icon: EyeOff,
+      onselect: () => (confirmOpen = true),
+      testid: 'perception-menu-hide',
+    },
+  ];
 </script>
 
 {#snippet head()}
@@ -69,33 +84,19 @@
     <h2 id="ph">Heard as</h2>
     <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
     <span class="spacer"></span>
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        class="iconbtn"
-        aria-label="Perception estimate options"
-        data-testid="perception-menu"
-      >
-        <Ellipsis size={20} aria-hidden="true" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content class="menu pmenu" align="end" sideOffset={6}>
-          <DropdownMenu.Item
-            class="menu-item"
-            onSelect={() => (location.hash = whyHref)}
-            data-testid="perception-menu-why"
-          >
-            <CircleHelp size={16} aria-hidden="true" />How it was made
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            class="menu-item"
-            onSelect={() => (confirmOpen = true)}
-            data-testid="perception-menu-hide"
-          >
-            <EyeOff size={16} aria-hidden="true" />Hide for good…
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <span class="more">
+      <ActionMenu items={actions} sideOffset={6}>
+        {#snippet trigger({ props })}
+          <RoundButton
+            {...props}
+            icon={Ellipsis}
+            label="Perception estimate options"
+            plain
+            data-testid="perception-menu"
+          />
+        {/snippet}
+      </ActionMenu>
+    </span>
   </div>
 {/snippet}
 
@@ -122,11 +123,7 @@
 {/snippet}
 
 {#if perception.setting === 'ask' && !perception.snoozed}
-  <section
-    class="card perc"
-    aria-labelledby="ph"
-    data-testid="perception-invite"
-  >
+  <Card as="section" aria-labelledby="ph" data-testid="perception-invite">
     <div class="invite">
       <span class="bigico"><Ear size={32} aria-hidden="true" /></span>
       <div class="inv">
@@ -148,130 +145,134 @@
           <Button
             variant="ghost"
             icon={EyeOff}
-            onclick={() => setPerception('off')}
+            onclick={() => setPerception('map')}
             data-testid="perception-never"
             >Never</Button
           >
         </div>
       </div>
     </div>
-  </section>
+  </Card>
 {:else if perception.setting === 'on'}
-  <section class="card perc" aria-labelledby="ph" data-testid="perception-card">
-    {@render head()}
-    {#if failed}
-      <p class="muted">The estimate could not be loaded.</p>
-    {:else if !v}
-      <p class="muted" role="status">…</p>
-    {:else if v.kind === 'estimate'}
-      <div
-        class="answer"
-        role="status"
-        data-testid="perception-answer"
-        data-band={v.band + 1}
-      >
-        {v.title}
-      </div>
-      <HeardSteps
-        band={v.band}
-        lo={v.span?.lo}
-        hi={v.span?.hi}
-        label="Band {v.band + 1} of 5.{v.span ? ` ${sentence(spanText({ band: v.band, ...v.span }))}.` : ''}"
-        paleKey="One-take range"
-      />
-      <ul class="cuelist" aria-label="Cues that moved it most">
-        {#each v.top as c (c.meta.id)}
-          {@render cuerow(c)}
-        {/each}
-      </ul>
-      {#if v.missing.length}
-        <p class="miss" data-testid="perception-missing">
-          <Minus size={16} aria-hidden="true" />{
-            v.missing.map((c) => c.meta.name).join(', ')
-
-          }: not measured
-        </p>
-      {/if}
-      <div class="foot">
-        <a class="btn secondary" href={whyHref} data-testid="perception-why"
-          ><ListChecks size={18} aria-hidden="true" />Cues and evidence</a
-        >
-        <span class="xs muted">Not your gender.</span>
-      </div>
-    {:else if v.kind === 'less'}
-      <div class="lessrow">
-        <span class="bigico warn"
-          ><CircleHelp size={26} aria-hidden="true"
-        /></span>
+  <Card as="section" aria-labelledby="ph" data-testid="perception-card">
+    <div class="perc">
+      {@render head()}
+      {#if failed}
+        <p class="muted">The estimate could not be loaded.</p>
+      {:else if !v}
+        <p class="muted" role="status">…</p>
+      {:else if v.kind === 'estimate'}
         <div class="answer" role="status" data-testid="perception-answer">
-          Less certain
+          {v.title}
         </div>
-      </div>
-      {#if v.unusual.length}
-        <ul class="cuelist" aria-label="Unusual cues">
-          {#each v.unusual as u (u.name)}
-            <li class="cuerow two">
-              <span class="nm"
-                ><b>{u.name}</b><span class="val num">{u.text}</span></span
-              ><span class="tag">{u.tag}</span>
+        <div>
+          <HeardRange
+            lanes={[{ range: v.heard, at: v.heard.at }]}
+            label="This take: {place(v.heard.at)}. Possible range: {rangeText(
+            v.heard,
+          )}."
+          />
+        </div>
+        <HeardKey
+          items={[
+            { mark: 'take', text: 'This take' },
+            { mark: 'range', text: 'Possible range' },
+          ]}
+        />
+        <ul class="cuelist" aria-label="Cues that moved it most">
+          {#each v.top as c (c.meta.id)}
+            {@render cuerow(c)}
+          {/each}
+        </ul>
+        {#if v.missing.length}
+          <p class="miss" data-testid="perception-missing">
+            <Minus size={16} aria-hidden="true" />{
+              v.missing.map((c) => c.meta.name).join(', ')
+
+            }: not measured
+          </p>
+        {/if}
+        <div class="foot">
+          <Button href={whyHref} icon={ListChecks} data-testid="perception-why"
+            >Cues and evidence</Button
+          >
+          <span class="xs muted">Not your gender.</span>
+        </div>
+      {:else if v.kind === 'less'}
+        <div class="lessrow">
+          <span class="bigico warn"
+            ><CircleHelp size={26} aria-hidden="true"
+          /></span>
+          <div class="answer" role="status" data-testid="perception-answer">
+            Less certain
+          </div>
+        </div>
+        {#if v.unusual.length}
+          <ul class="cuelist" aria-label="Unusual cues">
+            {#each v.unusual as u (u.name)}
+              <li class="cuerow two">
+                <span class="nm"
+                  ><b>{u.name}</b><span class="val num">{u.text}</span></span
+                ><span class="tag">{u.tag}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="foot">
+          <Button href={whyHref} icon={ListChecks} data-testid="perception-why"
+            >Cues and evidence</Button
+          >
+          <span class="xs muted"
+            >Unusual for the reference voices. No estimate.</span
+          >
+        </div>
+      {:else}
+        {@const short = v.kind === 'short'}
+        <div class="lessrow">
+          <span class="bigico warn">
+            {#if short}
+              <Hourglass size={26} aria-hidden="true" />
+            {:else}
+              <AudioWaveform size={26} aria-hidden="true" />
+            {/if}
+          </span>
+          <div class="answer" role="status" data-testid="perception-answer">
+            {short ? 'Too little speech' : 'Too noisy'}
+          </div>
+        </div>
+        <ul class="chk" aria-label="What was checked">
+          {#each [{ ok: v.voicedS >= 2, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: tile('noise')?.status !== 'warn', label: 'Noise', value: tile('noise')?.status === 'warn' ? (tile('noise')?.value ?? '') : 'Fine' }, { ok: tile('band')?.status !== 'warn', label: 'High sounds', value: tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }] as r (r.label)}
+            <li class:bad={!r.ok}>
+              {#if r.ok}
+                <CircleCheck size={18} aria-hidden="true" />
+              {:else}
+                <TriangleAlert size={18} aria-hidden="true" />
+              {/if}
+              <span>{r.label}</span><span class="s">{r.value}</span>
             </li>
           {/each}
         </ul>
-      {/if}
-      <div class="foot">
-        <a class="btn secondary" href={whyHref} data-testid="perception-why"
-          ><ListChecks size={18} aria-hidden="true" />Cues and evidence</a
-        >
-        <span class="xs muted"
-          >Unusual for the reference voices. No estimate.</span
-        >
-      </div>
-    {:else}
-      {@const short = v.kind === 'short'}
-      <div class="lessrow">
-        <span class="bigico warn">
-          {#if short}
-            <Hourglass size={26} aria-hidden="true" />
-          {:else}
-            <AudioWaveform size={26} aria-hidden="true" />
-          {/if}
-        </span>
-        <div class="answer" role="status" data-testid="perception-answer">
-          {short ? 'Too little speech' : 'Too noisy'}
+        <div class="foot">
+          <Button
+            variant="secondary"
+            icon={Mic}
+            onclick={onnew}
+            data-testid="perception-new"
+            >New recording</Button
+          >
+          <span class="xs muted"
+            >{short ? 'Read the whole passage.' : 'Try a quieter room.'}</span
+          >
         </div>
-      </div>
-      <ul class="chk" aria-label="What was checked">
-        {#each [{ ok: v.voicedS >= 2, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: tile('noise')?.status !== 'warn', label: 'Noise', value: tile('noise')?.status === 'warn' ? (tile('noise')?.value ?? '') : 'Fine' }, { ok: tile('band')?.status !== 'warn', label: 'High sounds', value: tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }] as r (r.label)}
-          <li class:bad={!r.ok}>
-            {#if r.ok}
-              <CircleCheck size={18} aria-hidden="true" />
-            {:else}
-              <TriangleAlert size={18} aria-hidden="true" />
-            {/if}
-            <span>{r.label}</span><span class="s">{r.value}</span>
-          </li>
-        {/each}
-      </ul>
-      <div class="foot">
-        <Button
-          variant="secondary"
-          icon={Mic}
-          onclick={onnew}
-          data-testid="perception-new"
-          >New recording</Button
-        >
-        <span class="xs muted"
-          >{short ? 'Read the whole passage.' : 'Try a quieter room.'}</span
-        >
-      </div>
-    {/if}
-  </section>
+      {/if}
+    </div>
+  </Card>
 {/if}
 
 <ConfirmDialog
   bind:open={confirmOpen}
   title="Hide the estimate?"
-  body="It goes from every result. Turn it back on in Settings."
+  body="It goes from every result and from the map. Turn it back on in Settings."
   confirm="Hide for good"
   cancel="Keep showing"
   danger={false}
@@ -310,44 +311,9 @@
   .head h2 {
     white-space: nowrap;
   }
-  /* this card's menu button only: unscoped, the margin pulled the map's zoom buttons over each other */
-  .head :global(.iconbtn) {
+  .more {
     display: grid;
-    place-items: center;
-    width: var(--touch);
-    height: var(--touch);
     margin: -6px -8px -6px 0;
-    border: 0;
-    border-radius: var(--r-md);
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-  }
-  .head :global(.iconbtn:hover) {
-    background: var(--surface-2);
-  }
-  :global(.pmenu) {
-    min-width: 220px;
-    font-size: var(--fs-md);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    box-shadow: var(--elev-3);
-    padding: var(--sp-1);
-    z-index: calc(var(--z-sheet) + 2);
-  }
-  :global(.pmenu .menu-item) {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    min-height: var(--touch);
-    padding: 0 var(--sp-3);
-    border-radius: var(--r-sm);
-    cursor: pointer;
-    font-weight: var(--fw-medium);
-  }
-  :global(.pmenu .menu-item[data-highlighted]) {
-    background: var(--surface-2);
   }
   .answer {
     font-family: var(--font-display);

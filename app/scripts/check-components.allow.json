@@ -62,10 +62,6 @@
     "raw-button": 2,
     "why": "rows of the voice list, left-aligned and without a border"
   },
-  "components/MapList.svelte": {
-    "raw-primitive": 1,
-    "why": "the card is the component's root with its own layout"
-  },
   "components/NearVoices.svelte": {
     "raw-primitive": 2,
     "why": "the card is the component's root with its own layout; the icon link has no tooltip"
@@ -73,15 +69,6 @@
   "components/NotSaved.svelte": {
     "raw-primitive": 1,
     "why": "the card is the component's root with its own layout"
-  },
-  "components/PerceptionCard.svelte": {
-    "raw-primitive": 5,
-    "leaking-style": 3,
-    "why": "in work elsewhere; its menu is drawn in a portal"
-  },
-  "components/PerceptionWhy.svelte": {
-    "raw-primitive": 5,
-    "why": "in work elsewhere"
   },
   "components/Progress.svelte": {
     "raw-button": 1,
@@ -91,11 +78,6 @@
   "components/Reading.svelte": {
     "raw-button": 3,
     "why": "the round record and stop buttons and the text picker"
-  },
-  "components/Settings.svelte": {
-    "raw-primitive": 9,
-    "leaking-style": 1,
-    "why": "in work elsewhere"
   },
   "components/StatusLine.svelte": {
     "raw-primitive": 1,
@@ -112,10 +94,6 @@
   "components/TopBar.svelte": {
     "raw-button": 1,
     "why": "the name of the app as a button"
-  },
-  "components/VoiceMap.svelte": {
-    "raw-primitive": 1,
-    "why": "the card has its own padding and holds the plot"
   },
   "components/VoiceQuality.svelte": {
     "raw-primitive": 1,

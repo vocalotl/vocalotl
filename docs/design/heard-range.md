@@ -1,5 +1,7 @@
 # Heard as: wide range, wording, Settings (round 1, 2026-12-22)
 
+**Rejected by the owner (2026-12-22): the five steps cannot show a range. See [round 2](heard-range-2.md).**
+
 Mockups only; not approved, nothing built. Follows the independent review of the shipped heard-as range (`map-heard.md`).
 
 Mockup: `mockups/heard-range.html` (states in its header comment). Renders: `png/heard-range-*.png` at 320, 390 and 1280 px, light and dark (`node docs/design/mockups/render.cjs --only heard-range`; where a page is taller than the screen only the `-full` capture is kept). All values, bands and ranges in the mockups are synthetic.

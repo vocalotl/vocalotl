@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/goals.css"><link rel="stylesheet" href="assets/practice.css"><link rel="stylesheet" href="assets/live.css">
+<script src="assets/icons.js"></script><script src="assets/goals-icons.js"></script><script src="assets/practice-icons.js"></script><script src="assets/claims-icons.js"></script><script src="assets/passages-icons.js"></script><script src="assets/shell.js"></script><script src="assets/goals.js"></script><script src="assets/charts.js"></script><script src="assets/practice.js"></script><script src="assets/live.js"></script><script src="assets/live-reso.js"></script>
+<title>Live with resonance (vocalotl mockup)</title>
+<style>
+.lane .slot .key{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-sm);color:var(--text-muted);white-space:nowrap}
+.lane .slot .pillx{min-width:0}
+.dots svg{display:block;width:100%;height:auto;overflow:visible}
+.dots text{font-family:var(--font-sans);font-size:12px;fill:var(--text-muted)}
+.dots text.say{font-size:14px;fill:var(--text)}
+</style></head>
+<body class="focus lv" data-page="practice"><div class="app">
+<header class="fhead"><button class="iconbtn" aria-label="Close Live" data-i="x" data-s="22"></button><h1 style="font-size:var(--fs-lg)">Live</h1><span class="spacer"></span><button class="chip" style="min-height:44px" aria-label="Microphone: Built-in microphone. Change"><span data-i="mic" data-s="16"></span>Built-in</button></header>
+<main class="focusmain" id="w"></main>
+<section class="dock" id="dk" aria-label="Controls"></section></div>
+<script>
+// Synthetic voice; scatter and delay as measured in docs/research/live-resonance-raw.md (assets/live-reso.js).
+// ?s=ready | live | change | few | silent | held | heldnow (what today's labeller does) | noise | nostart     ?r=now (today's rate)     ?c=dots (picked) | strip     ?aim=goal | fem | masc | andro | none
+// ?theme=dark     ?now=SECONDS the moment shown     window.show(now) redraws at another moment (motion capture)
+const s=PQ.get('s')||'live',c=PQ.get('c')||'dots',noStart=s==='nostart',aim=PQ.get('aim')||(noStart?'fem':'goal'),goal=goalOf('higher'),on=s!=='ready';
+const tname=aim==='goal'?goal.name:aim==='none'?'No target':LV.FULL[aim],ses=RESO.session(s,PQ.get('r')||'plan'),short=innerHeight<700;
+document.getElementById('w').innerHTML=`
+<div class="lvgrid"><div class="lvctl">
+ <a class="chip tchip" href="live-target.html" aria-label="Target: ${tname}. Change">${aim==='none'?icon('compass',16):`<span class="sw ${aim}" aria-hidden="true"></span>`}<span class="t">${tname}</span>${icon('chevron-down',16)}</a>
+ <button class="ibtn" aria-label="Hear it: a tone or an example voice" aria-expanded="false">${icon('headphones',20)}<span class="lbl">Hear it</span></button>
+ <button class="ibtn" aria-label="Guide on the trace: off" aria-pressed="false">${icon('trending-up',20)}<span class="lbl">Guide</span></button></div>
+<div class="lvmeter"><section class="card" aria-label="Live meter">
+ <div class="phead"><span class="ico">${icon('audio-lines',20)}</span><b>Pitch</b><span id="ps" class="slot"></span><span class="vh" role="status" id="lr"></span></div>
+ <div class="num1"><span class="big" id="hz"></span><span class="unit">Hz</span></div>
+ <div class="trace" id="tc"></div>
+ <div class="lane" id="reso"><div class="hd"><span class="ico">${icon('waves',20)}</span><b>Resonance</b><span class="slot" id="rs"></span></div><div class="dots" id="rd"></div></div>
+ <div class="lane" id="br"><div class="hd"><span class="ico">${icon('wind',20)}</span><b>Breathiness</b><span class="own" role="img" aria-label="vs you">${icon('user-round',14)}</span><span class="slot" id="bs"></span></div><div class="strip" id="bd"></div></div>
+</section></div></div>`;
+document.getElementById('dk').innerHTML=`<div class="in"><div class="dockl"><div><b>${on?'Listening':'Ready'}</b><div class="xs muted">Nothing is saved.</div></div></div>${on?`<button class="btn btn-stop btn-lg">${icon('square',18)}Stop</button>`:`<button class="btn btn-primary btn-lg">${icon('mic',20)}Start</button>`}</div>`;
+const $=i=>document.getElementById(i);
+window.show=function(now){
+ const v=RESO.view(ses,now,s),last=v.pitch[v.pitch.length-1],gap=v.gap,hz=on&&last&&!gap?Math.round(last.f):null,st=hz?statusOf(LV.pitch,hz,aim,goal):null;
+ $('ps').innerHTML=statusPill(st||'');$('hz').textContent=hz||'—';$('hz').classList.toggle('dim',!hz);
+ trace3($('tc'),{aim,goal,data:v.pitch,gap,h:short?190:innerWidth<1024||innerHeight<840?240:280,aria:'Pitch, last 10 seconds, smoothed. '+(gap?'No voice now.':hz?`Now ${hz} hertz.`:'No reading now.')});
+ // the app finds a place for this message clear of the band names (LiveTrace.svelte); the shared mock drawing does not
+ if(!on){const m=[...$('tc').querySelectorAll('text')].find(e=>/^Speak/.test(e.textContent));if(m)m.setAttribute('y',short?150:190);}
+ const state=RESO.stateOf(v,s);
+ $('rs').innerHTML=state==='noise'?`<span class="pillx neu">${icon('volume-2',16)}Too noisy</span>`:state==='held'?`<span class="pillx neu">${icon('ear',16)}Needs words</span>`:`<span class="key">${icon('arrow-up',14)}Brighter</span>`;
+ (c==='strip'?RESO.strip:RESO.dots)($('rd'),v,{aim,goal:aim==='goal'?goal:null,start:noStart?null:RESO.START,state,ready:!on,h:short?84:104});
+ $('bs').innerHTML=statusPill(on&&!gap&&s!=='noise'?'usual':s==='noise'?'':'');
+ strip($('bd'),LV.breath,{own:[.35,.65],v:on&&s!=='noise'?.55:null,aria:'Breathiness, '+(on&&s!=='noise'?'near your usual':'no reading')});
+ // a screen reader hears a state once, never the dots
+ const say=state==='noise'?'Resonance: too noisy':state==='held'?'Resonance needs words':st?statusText(st):'';if($('lr').textContent!==say)$('lr').textContent=say;};
+show(+(PQ.get('now')||RESO.NOW[s]||24));
+</script></body></html>

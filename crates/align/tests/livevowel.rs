@@ -1,5 +1,5 @@
-use vocalotl_align::cnn::{Model, MAGIC3};
-use vocalotl_align::features::{features_causal, n_frames, FrontEnd, NMEL};
+use vocalotl_align::cnn::{Model, MAGIC3, MAGIC4};
+use vocalotl_align::features::{features_causal, features_causal2, n_frames, FrontEnd, NMEL};
 use vocalotl_align::livevowel::*;
 
 fn read_f32(name: &str) -> Vec<f32> {
@@ -26,6 +26,82 @@ fn causal_features_match_python_mirror() {
     assert_eq!(got.len(), want.len());
     let worst = got.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
     assert!(worst < 2e-3, "max abs difference {}", worst);
+}
+
+/// `feat_causal2_scale3.f32`: `train/feats3.py` `features2(y, np.linspace(1, -1, 40), 3.0)` for the same y.
+#[test]
+fn causal_features_with_a_prior_match_python_mirror() {
+    let shape: Vec<f32> = (0..NMEL).map(|b| 1.0 - 2.0 * b as f32 / 39.0).collect();
+    let want = read_f32("feat_causal2_scale3.f32");
+    let got = features_causal2(&FrontEnd::new(), &audio_causal(), &shape, 18.42, 3.0);
+    assert_eq!(got.len(), want.len());
+    let worst = got.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+    assert!(worst < 2e-3, "max abs difference {}", worst);
+}
+
+/// A sound held for 5 s keeps its shape under `CausalNorm2` and fades under `CausalNorm`.
+#[test]
+fn a_held_sound_keeps_its_features() {
+    let x: Vec<f32> = (0..80000).map(|i| 0.1 * ((i % 123) as f32 / 61.5 - 1.0)).collect();
+    let fe = FrontEnd::new();
+    let mean_abs = |f: &[f32], a: usize| f[a * NMEL..(a + 50) * NMEL].iter().map(|v| v.abs()).sum::<f32>() / (50 * NMEL) as f32;
+    let two = features_causal2(&fe, &x, &[0.0; NMEL], 18.42, 3.0);
+    assert!(mean_abs(&two, 440) > 0.8 * mean_abs(&two, 5));
+    let one = features_causal(&fe, &x, 18.42, 3.0);
+    assert!(mean_abs(&one, 440) < 0.1 * mean_abs(&two, 440));
+}
+
+/// A small CNN4 model: input conv, a separable layer (k = 5, d = 2, look-ahead 4), output; normalisation 2.
+fn tiny_model4() -> Vec<u8> {
+    let w = 8usize;
+    let mut b: Vec<u8> = vec![];
+    for v in [MAGIC4, 3, w as i32, NMEL as i32, 3, 1, 0, 1, w as i32, w as i32, 5, 2, 3, 4, 40, w as i32, 1, 1, 2, 0, 40, 2] {
+        b.extend(v.to_le_bytes());
+    }
+    let f = |b: &mut Vec<u8>, v: f32, n: usize| (0..n).for_each(|_| b.extend(v.to_le_bytes()));
+    f(&mut b, 18.42, 1);
+    f(&mut b, 3.0, 1);
+    f(&mut b, -3.7, 40);
+    f(&mut b, 0.1, 40);
+    let mut s = 7u32;
+    let mut q = |b: &mut Vec<u8>, n: usize| {
+        (0..n).for_each(|_| {
+            s = s.wrapping_mul(1664525).wrapping_add(1013904223);
+            b.push((s >> 24) as u8)
+        })
+    };
+    f(&mut b, 0.01, w); // input: scales, biases, weights
+    f(&mut b, 0.05, w);
+    q(&mut b, 3 * NMEL * w);
+    f(&mut b, 0.01, w); // depthwise scales and weights, then the pointwise part
+    q(&mut b, 5 * w);
+    f(&mut b, 0.01, w);
+    f(&mut b, 0.05, w);
+    q(&mut b, w * w);
+    f(&mut b, 0.01, 40);
+    f(&mut b, 0.05, 40);
+    q(&mut b, w * 40);
+    b
+}
+
+#[test]
+fn separable_model_streams_and_looks_ahead() {
+    let m = Model::load(&tiny_model4()).unwrap();
+    assert_eq!((m.norm, m.lookahead(), m.shape.len()), (2, 5, NMEL));
+    let x = audio_causal();
+    let (t, batch) = m.posteriors(&x);
+    let mut lv = LiveVowel::new(&m);
+    let mut out = vec![];
+    x.chunks(777).for_each(|c| out.extend(lv.push(&m, c)));
+    assert_eq!(lv.frames_out(), n_frames(x.len()) - 5);
+    out.extend(lv.finish(&m));
+    assert_eq!(out.len(), t * 40);
+    assert!(out.iter().zip(&batch).all(|(a, b)| a == b));
+    let l = &m.layers[1];
+    assert_eq!((l.dw.len(), l.w.len()), (5 * 8, 8 * 8));
+    let mut short = tiny_model4();
+    short.pop();
+    assert!(Model::load(&short).is_err());
 }
 
 /// A small random CNN3 model: input conv k=3 (look-ahead 1), residual d=1,2 centred, d=4,8 causal, output 40 classes.

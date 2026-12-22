@@ -18,6 +18,7 @@
   import Users from '@lucide/svelte/icons/users';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Button from '../design/Button.svelte';
+  import Card from '../design/Card.svelte';
   import Segmented from '../design/Segmented.svelte';
   import Switch from '../design/Switch.svelte';
   import Ear from '@lucide/svelte/icons/ear';
@@ -442,12 +443,25 @@
     viewOpen = false;
     onMessage('Signed out. Drive copies stay.');
   }
+
+  // "Show how a recording may sound": before a choice the map behaves as "Map only"
+  const PERCEPTION_OPTIONS = [
+    { id: 'on', label: 'Everywhere' },
+    { id: 'map', label: 'Map only' },
+    { id: 'off', label: 'Hidden' },
+  ];
+  const PERCEPTION_NOTE = {
+    on: 'Your results and voices on the map',
+    map: 'Voices on the map, not your results',
+    off: 'Not shown',
+  };
+  const perceptionShown = $derived(perception.setting === 'ask' ? 'map' : perception.setting);
 </script>
 
 <div class="set" data-testid="settings">
   <header class="pagehead"><h1>Settings</h1></header>
 
-  <section class="card group" aria-labelledby="g-appearance">
+  <Card as="section" class="group" aria-labelledby="g-appearance">
     <h2 id="g-appearance">Appearance</h2>
     <div class="srow">
       <span class="ic"><SunMoon size={20} aria-hidden="true" /></span>
@@ -460,7 +474,7 @@
         bind:value={() => theme, (v) => onTheme(v as Theme)}
       />
     </div>
-  </section>
+  </Card>
 
   <h2 class="sr-only">Your data</h2>
   <StorageDecisions
@@ -477,7 +491,7 @@
 
 
   {#if cloud && driveUi.linked}
-    <section class="card group" aria-labelledby="g-drive" data-testid="drive-group">
+    <Card as="section" class="group" aria-labelledby="g-drive" data-testid="drive-group">
       <h2 id="g-drive">{cloud.displayName}</h2>
       <div class="srow">
         <span class="ic"><Cloud size={20} aria-hidden="true" /></span>
@@ -606,9 +620,9 @@
           {/if}
         </ul>
       {/if}
-    </section>
+    </Card>
   {:else if cloud && driveSignedOut}
-    <section class="card group" aria-labelledby="g-drive" data-testid="drive-signedout">
+    <Card as="section" class="group" aria-labelledby="g-drive" data-testid="drive-signedout">
       <h2 id="g-drive">{cloud.displayName}</h2>
       <div class="srow">
         <span class="ic"><Unplug size={20} aria-hidden="true" /></span>
@@ -618,10 +632,10 @@
         </div>
         <Button variant="primary" icon={Cloud} disabled={framed || driveBusy} onclick={() => void doSync()} aria-label="Sign in with Google" data-testid="signedout-signin">Sign in</Button>
       </div>
-    </section>
+    </Card>
   {/if}
 
-  <section class="card group" id="del" aria-labelledby="g-delete">
+  <Card as="section" class="group" id="del" aria-labelledby="g-delete">
     <h2 id="g-delete">Delete</h2>
     <div class="srow">
       <span class="ic"><HardDrive size={20} aria-hidden="true" /></span>
@@ -670,9 +684,9 @@
         >Delete everything</Button
       >
     </div>
-  </section>
+  </Card>
 
-  <section class="card group" aria-labelledby="g-export">
+  <Card as="section" class="group" aria-labelledby="g-export">
     <h2 id="g-export">Export and import</h2>
     <div class="srow">
       <span class="ic"><Download size={20} aria-hidden="true" /></span>
@@ -694,31 +708,30 @@
         >Import</Button
       >
     </div>
-  </section>
+  </Card>
 
-  <section class="card group" aria-labelledby="g-perception" data-testid="perception-settings">
+  <Card as="section" class="group" aria-labelledby="g-perception" data-testid="perception-settings">
     <h2 id="g-perception">Perception estimate</h2>
-    <div class="srow">
+    <div class="srow perc">
       <span class="ic"><Ear size={20} aria-hidden="true" /></span>
       <div class="t">
-        <b id="perc-sw">Show how a recording may sound</b
-        ><span id="perc-sd">{perception.setting === 'on' ? 'On' : perception.setting === 'off' ? 'Hidden' : 'Not chosen yet'}</span>
+        <b>Show how a recording may sound</b>
+        <span role="status" data-testid="perception-note">{PERCEPTION_NOTE[perceptionShown]}</span>
       </div>
-      <Switch
-        labelledby="perc-sw"
-        aria-describedby="perc-sd"
-        data-testid="perception-switch"
-        bind:checked={() => perception.setting === 'on', (v) => setPerception(v ? 'on' : 'off')}
+      <Segmented
+        label="Show how a recording may sound"
+        options={PERCEPTION_OPTIONS}
+        bind:value={() => perceptionShown, (v) => setPerception(v as 'on' | 'map' | 'off')}
       />
     </div>
     <div class="srow">
       <span class="ic"><FlaskConical size={20} aria-hidden="true" /></span>
       <div class="t"><b>Cues and evidence</b></div>
-      <a class="btn secondary" href="#/perception" data-testid="perception-settings-link">Read</a>
+      <Button href="#/perception" data-testid="perception-settings-link">Read</Button>
     </div>
-  </section>
+  </Card>
 
-  <section class="card group" aria-labelledby="g-method">
+  <Card as="section" class="group" aria-labelledby="g-method">
     <h2 id="g-method">Measurement</h2>
     <div class="srow">
       <span class="ic"><Gauge size={20} aria-hidden="true" /></span>
@@ -726,9 +739,9 @@
         <b>Measurement method {METHOD_VERSION}</b>
       </div>
     </div>
-  </section>
+  </Card>
 
-  <section class="card group" aria-labelledby="g-about">
+  <Card as="section" class="group" aria-labelledby="g-about">
     <h2 id="g-about">About</h2>
     <div class="srow">
       <span class="ic"><Info size={20} aria-hidden="true" /></span>
@@ -790,7 +803,7 @@
         >
       </span>
     </div>
-  </section>
+  </Card>
 </div>
 
 <input
@@ -836,9 +849,11 @@
     <AlertDialog.Overlay class="overlay" />
     <AlertDialog.Content class="dialog" data-testid="confirm-sign-out">
       <AlertDialog.Title class="dialog-title">Sign out?</AlertDialog.Title>
-      <AlertDialog.Description class="waiting">
-        <CloudUpload size={20} aria-hidden="true" />
-        <span data-testid="waiting-list">{waitingText} waiting</span>
+      <AlertDialog.Description>
+        <span class="waiting">
+          <CloudUpload size={20} aria-hidden="true" />
+          <span data-testid="waiting-list">{waitingText} waiting</span>
+        </span>
       </AlertDialog.Description>
       <p class="muted so-note">Stays on this device.</p>
       <div class="so-actions">
@@ -864,6 +879,13 @@
 />
 
 <style>
+  /* the chosen one has an edge besides its fill */
+  .perc :global(.seg button[aria-pressed='true']) {
+    box-shadow:
+      inset 0 0 0 2px var(--border-strong),
+      var(--elev-1);
+    font-weight: var(--fw-semibold);
+  }
   .set {
     max-width: 760px;
     width: 100%;
@@ -876,11 +898,11 @@
     margin: 0;
     font-size: var(--fs-2xl);
   }
-  .group {
+  .set > :global(.group) {
     padding: 0;
     overflow: hidden;
   }
-  .group h2 {
+  .set :global(.group > h2) {
     margin: 0;
     padding: var(--sp-4) var(--sp-5) var(--sp-2);
     font-size: var(--fs-sm);
@@ -937,7 +959,7 @@
     justify-content: center;
     min-height: 0;
   }
-  :global(.waiting) {
+  .waiting {
     display: flex;
     align-items: center;
     gap: var(--sp-3);
@@ -1053,6 +1075,16 @@
     gap: var(--sp-4);
   }
   @media (max-width: 639px) {
+    /* the three choices take the whole row */
+    .srow.perc > :global(.seg) {
+      width: 100%;
+      margin-left: 0;
+    }
+    .perc :global(.seg button) {
+      flex: 1;
+      justify-content: center;
+      min-height: var(--touch);
+    }
     .srow {
       flex-wrap: wrap;
       align-items: flex-start;

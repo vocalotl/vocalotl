@@ -4,7 +4,9 @@
 
 Five refits of the frozen M3 core model (bench/m3, same config and code), each without one dev fold; each LibriSpeech / VCTK map
 voice is scored by the refit that did not see its fold, as app/src/lib/m3.ts scores a user: unknown device (offset 0 plus tau2),
-missing cues marginalised, less certain when atypical for both classes. The one-take range adds one session's cross-session error
+missing cues marginalised, less certain when atypical for both classes. Each result is a position on the scale of
+docs/design/heard-range-2.md: the log-likelihood ratio over the ratio a typical voice of that side gets with the same cues
+measured (0: both sides fit equally; -1 and 1: typical voices). The one-take range adds one session's cross-session error
 (Sigma_e, frozen in bench/map_dimensions_frozen.json) to the pooled cues. Dev folds only (bench/m3/data.load_rows, locked=False).
 Prints pooled tables; writes the out-of-fold per-voice file (LibriSpeech and VCTK only, both CC BY 4.0). Common Voice speakers
 enter the refits as they do the shipped fit and are never scored or written.
@@ -75,7 +77,7 @@ def user_cues(row, cfg):
 
 
 def score(fit, thr, values, v_ln_s):
-    """Arrays over rows of `values` (n, 7): p(F), band (-1 = unusable), less certain."""
+    """Arrays over rows of `values` (n, 7): p(F), band (-1 = unusable), less certain, log-likelihood ratio (F over M)."""
     df = pd.DataFrame(values, columns=fit.cues)
     df["v_ln_s"] = v_ln_s
     df["corpus"] = "app"  # in no fit: offset 0 and tau2, as the app
@@ -84,20 +86,38 @@ def score(fit, thr, values, v_ln_s):
     dof = np.maximum(nobs, 1)
     less = (chi2.sf(maha[:, F], dof) < thr[F]) & (chi2.sf(maha[:, M], dof) < thr[M])
     band = np.searchsorted(BANDS, p, side="right")
-    return p, np.where(nobs >= MIN_CORE_CUES, band, -1), less
+    return p, np.where(nobs >= MIN_CORE_CUES, band, -1), less, ll[:, F] - ll[:, M]
+
+
+def typical_llr(fit, values, v_ln_s):
+    """(F, M): the expected |log-likelihood ratio| of a typical voice of each class, with the cues `values` has (7,) and this
+    ln s variance: the Kullback-Leibler divergence of its Gaussian from the other's."""
+    obs = np.flatnonzero(np.isfinite(values))
+    extra = fit.tau2 * fit.effect_mask
+    extra[fit.cues.index("ln_s")] += v_ln_s / fit.scale[fit.cues.index("ln_s")] ** 2
+    cov = [fit.sigma[k][np.ix_(obs, obs)] + np.diag(extra[obs]) for k in (F, M)]
+    out = []
+    for k, o in ((F, M), (M, F)):
+        d = fit.mu[k][obs] - fit.mu[o][obs]
+        kl = np.trace(np.linalg.solve(cov[o], cov[k])) + d @ np.linalg.solve(cov[o], d)
+        logdet = np.linalg.slogdet(cov[o])[1] - np.linalg.slogdet(cov[k])[1]
+        out.append(0.5 * float(kl - len(obs) + logdet))
+    return out[0], out[1]
+
+
+def position(llr, typical):
+    return llr / np.where(llr >= 0, typical[0], typical[1])
 
 
 def one_take_range(fit, thr, values, v_ln_s, noise):
-    """5th and 95th percentile band over the draws (values + noise), less-certain and unusable draws left out; (-1, -1) if none."""
+    """5th and 95th percentile position over the draws (values + noise), less-certain and unusable draws left out; None if none."""
     n = len(noise)
-    _, band, less = score(fit, thr, values + noise, np.full(n, v_ln_s))
-    kept = band[(band >= 0) & ~less]
+    _, band, less, llr = score(fit, thr, values + noise, np.full(n, v_ln_s))
+    kept = llr[(band >= 0) & ~less]
     if not len(kept):
-        return -1, -1
-    return (
-        int(np.percentile(kept, 5, method="lower")),
-        int(np.percentile(kept, 95, method="higher")),
-    )
+        return None
+    lo, hi = np.percentile(position(kept, typical_llr(fit, values, v_ln_s)), [5, 95])
+    return float(lo), float(hi)
 
 
 def take_noise(sigma_e, scale, n_voices, draws=DRAWS, seed=SEED):
@@ -192,11 +212,19 @@ def run(paths, cfg, model_json, sigma_e_json, draws=DRAWS, log=print):
         idx = np.array([i for i, o in enumerate(out) if k is None or o["fold"] == k])
         if not len(idx):
             continue
-        p, band, less = score(fit, thr, X[idx], V[idx])
+        p, band, less, llr = score(fit, thr, X[idx], V[idx])
         for j, i in enumerate(idx):
-            lo, hi = one_take_range(fit, thr, X[i], V[i], noise[i])
+            span = None
+            if band[j] >= 0 and not less[j]:
+                span = one_take_range(fit, thr, X[i], V[i], noise[i])
+            at = position(llr[j], typical_llr(fit, X[i], V[i]))
             out[i][name] = dict(
-                p=float(p[j]), band=int(band[j]), less=bool(less[j]), lo=lo, hi=hi
+                p=float(p[j]),
+                band=int(band[j]),
+                less=bool(less[j]),
+                at=None if span is None else float(at),
+                lo=None if span is None else span[0],
+                hi=None if span is None else span[1],
             )
     return out, refits
 
@@ -213,8 +241,14 @@ def pct(a, n):
     return "%.1f%% (%d/%d)" % (100 * a / n, a, n) if n else "-"
 
 
-def reaches_middle(r):
-    return r["lo"] >= 0 and r["lo"] <= 3 and r["hi"] >= 1
+def crosses_middle(r):
+    return r["lo"] is not None and r["lo"] < 0 < r["hi"]
+
+
+def same_range(a, b, tol=0.05):
+    if a["lo"] is None or b["lo"] is None:
+        return a["lo"] is b["lo"]
+    return abs(a["lo"] - b["lo"]) <= tol and abs(a["hi"] - b["hi"]) <= tol
 
 
 def report(voices):
@@ -261,7 +295,7 @@ def report(voices):
             pct(own, n),
             pct(side, n),
             pct(other, n),
-            pct(sum(reaches_middle(v[m]) for v in vs), n),
+            pct(sum(crosses_middle(v[m]) for v in vs), n),
         ]
 
     groups = [("all", voices), ("F", by["F"]), ("M", by["M"])]
@@ -288,7 +322,7 @@ def report(voices):
                 "label's end band",
                 "label's side",
                 "other side",
-                "range reaches a middle band",
+                "range crosses the middle",
             ],
             lines,
         ),
@@ -306,14 +340,7 @@ def report(voices):
                 name,
                 pct(sum(v["in"]["band"] == v["oof"]["band"] for v in vs), n),
                 pct(sum(v["in"]["less"] == v["oof"]["less"] for v in vs), n),
-                pct(
-                    sum(
-                        (v["in"]["lo"], v["in"]["hi"])
-                        == (v["oof"]["lo"], v["oof"]["hi"])
-                        for v in vs
-                    ),
-                    n,
-                ),
+                pct(sum(same_range(v["in"], v["oof"]) for v in vs), n),
                 "%.4f / %.3f" % (dp.mean(), dp.max()),
             ]
         )
@@ -324,7 +351,7 @@ def report(voices):
                 "voices",
                 "same band",
                 "same less-certain",
-                "same range",
+                "range ends within 0.05",
                 "P(F) change mean / max",
             ],
             lines,
@@ -334,19 +361,33 @@ def report(voices):
 
     lines = []
     for lab in labs:
+        ranged = [v["oof"] for v in by[lab] if v["oof"]["lo"] is not None]
+        # share of the drawn scale, -1.5 to 1.5
         width = [
-            v["oof"]["hi"] - v["oof"]["lo"] + 1 for v in by[lab] if v["oof"]["lo"] >= 0
+            (np.clip(r["hi"], -1.5, 1.5) - np.clip(r["lo"], -1.5, 1.5)) / 3
+            for r in ranged
         ]
         lines.append(
             [lab]
-            + [width.count(w) for w in range(1, 6)]
-            + [sum(v["oof"]["lo"] < 0 for v in by[lab])]
+            + ["%.0f%%" % (100 * q) for q in np.percentile(width, [5, 50, 95, 100])]
+            + [
+                sum(r["hi"] > 1.5 or r["lo"] < -1.5 for r in ranged),
+                sum(r["lo"] > 1.5 or r["hi"] < -1.5 for r in ranged),
+                len(by[lab]) - len(ranged),
+            ]
         )
     out += [
-        "Out-of-fold one-take range width in bands",
-        md(["label", "1", "2", "3", "4", "5", "none"], lines),
+        "Out-of-fold one-take range, share of the drawn scale",
+        md(
+            ["label", "5th", "median", "95th", "max", "past an end", "wholly", "none"],
+            lines,
+        ),
     ]
     return "\n".join(out)
+
+
+def rounded(x):
+    return None if x is None else round(x, 3) + 0.0  # no "-0.0"
 
 
 def voice_file(voices):
@@ -354,14 +395,13 @@ def voice_file(voices):
         "schema": "vocalotl-map-heard/1",
         "source": "bench/mapheard/map_heard.py; data/cues/*.speakers.v3.jsonl (LibriSpeech, VCTK, CC BY 4.0), dev folds",
         "note": "Model estimate of how a voice is heard, from a model not fitted on that voice. Not the speaker's gender.",
-        "bands": BAND_NAMES,
         "order": "the rows of reference.json",
         "n": len(voices),
         "key": [v["key"] for v in voices],
-        "band": [v["oof"]["band"] for v in voices],
         "less": [int(v["oof"]["less"]) for v in voices],
-        "lo": [v["oof"]["lo"] for v in voices],
-        "hi": [v["oof"]["hi"] for v in voices],
+        "p": [rounded(v["oof"]["at"]) for v in voices],
+        "lo": [rounded(v["oof"]["lo"]) for v in voices],
+        "hi": [rounded(v["oof"]["hi"]) for v in voices],
     }
 
 

@@ -304,3 +304,78 @@ pub fn features_causal(fe: &FrontEnd, x: &[f32], range: f32, scale: f32) -> Vec<
     }
     out
 }
+
+/// Causal normalisation of the whole-vowel labeller (mirror of `train/feats3.py`): as `CausalNorm`, but the running level and the spectral
+/// shape are kept apart. The shape starts from the model's prior with the weight of `NORM2_PRIOR` frames and learns only from frames that
+/// change, so a vowel held for seconds or a steady noise does not become its own mean.
+pub struct CausalNorm2 {
+    p: f64,
+    e: f64,
+    a: f64,
+    k: u64,
+    w: f64,
+    s: [f64; NMEL],
+    f: [f64; NMEL],
+    first: bool,
+}
+
+pub const NORM2_PRIOR: f64 = 200.0;
+pub const NORM2_FAST: f64 = 30.0;
+pub const NORM2_NOV: (f64, f64) = (0.4, 0.6);
+
+impl CausalNorm2 {
+    /// `shape`: the prior (NMEL values).
+    pub fn new(shape: &[f32]) -> CausalNorm2 {
+        let mut s = [0.0; NMEL];
+        s.iter_mut().zip(shape).for_each(|(a, &b)| *a = b as f64);
+        CausalNorm2 { p: f64::NEG_INFINITY, e: f64::NEG_INFINITY, a: 0.0, k: 0, w: NORM2_PRIOR, s, f: [0.0; NMEL], first: true }
+    }
+
+    /// One raw frame (NMEL values) -> normalised frame appended to `out`.
+    pub fn push(&mut self, raw: &[f32], range: f32, scale: f32, out: &mut Vec<f32>) {
+        let mx = raw.iter().cloned().fold(f32::MIN, f32::max) as f64;
+        let lv = raw.iter().map(|&v| v as f64).sum::<f64>() / NMEL as f64;
+        self.p = mx.max(self.p - NORM_DECAY);
+        self.e = lv.max(self.e - NORM_DECAY);
+        let floor = self.p - range as f64;
+        let mut d = [0f64; NMEL];
+        d.iter_mut().zip(raw).for_each(|(a, &v)| *a = (v as f64).max(floor));
+        let c = d.iter().sum::<f64>() / NMEL as f64;
+        let mut r = 0.0;
+        for b in 0..NMEL {
+            d[b] -= c;
+            if self.first {
+                self.f[b] = d[b];
+            }
+            r += (d[b] - self.f[b]) * (d[b] - self.f[b]);
+            self.f[b] += (d[b] - self.f[b]) / NORM2_FAST;
+        }
+        self.first = false;
+        let r = (r / NMEL as f64).sqrt();
+        if lv >= self.e - NORM_GATE {
+            self.k += 1;
+            self.a += (1.0 / self.k as f64).max(1.0 / NORM_N0) * (c - self.a);
+            let w = ((r - NORM2_NOV.0) / NORM2_NOV.1).clamp(0.0, 1.0);
+            if w > 0.0 {
+                self.w = (self.w + w).min(NORM_N0);
+                for b in 0..NMEL {
+                    self.s[b] += w / self.w * (d[b] - self.s[b]);
+                }
+            }
+        }
+        for b in 0..NMEL {
+            out.push(((d[b] + c - self.a - self.s[b]) / scale as f64) as f32);
+        }
+    }
+}
+
+/// Features of a whole recording under `CausalNorm2` (T x NMEL).
+pub fn features_causal2(fe: &FrontEnd, x: &[f32], shape: &[f32], range: f32, scale: f32) -> Vec<f32> {
+    let raw = fe.raw_logmel(x);
+    let mut n = CausalNorm2::new(shape);
+    let mut out = Vec::with_capacity(raw.len());
+    for f in raw.chunks(NMEL) {
+        n.push(f, range, scale, &mut out);
+    }
+    out
+}

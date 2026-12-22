@@ -16,17 +16,17 @@
   import { player } from '../lib/player.svelte';
   import { localPlayer } from '../lib/localplayer.svelte';
   import ClipButton from './ClipButton.svelte';
-  import HeardSteps from './HeardSteps.svelte';
-  import HeardMini from './HeardMini.svelte';
+  import HeardRange, { type Lane } from './HeardRange.svelte';
+  import HeardKey from './HeardKey.svelte';
   import Badge from '../design/Badge.svelte';
   import {
+    crossesMiddle,
     heardOf,
-    heardText,
-    inBetween,
-    spanText,
+    rangeText,
+    rangeTitle,
+    type Heard,
     type HeardTable,
   } from '../lib/heard';
-  import { BAND_SHORT, BAND_TITLE, type Band } from '../lib/perception';
   import Ear from '@lucide/svelte/icons/ear';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
@@ -50,7 +50,7 @@
     onpick,
     labels = true,
     heard = undefined,
-    youBand = null,
+    you = undefined,
     highlight = false,
     goal = null,
     isFav = () => false,
@@ -70,8 +70,8 @@
     labels?: boolean;
     /** How the voices may be heard; absent when the estimate is hidden. */
     heard?: HeardTable;
-    /** Your latest result's band (only with your estimate on). */
-    youBand?: Band | null;
+    /** Your latest result (only while the estimate is shown everywhere), null when less certain. */
+    you?: Heard | null;
     /** "Heard in between" is on: those voices are drawn as rings. */
     highlight?: boolean;
     /** The goal's target bands. */
@@ -83,9 +83,17 @@
 
   const i = $derived(selected?.kind === 'ref' ? selected.index : -1);
   const voice = $derived(heardOf(heard, i));
-  const ringed = $derived(highlight && inBetween(heard, i));
-  const youShort = $derived(
-    youBand === null ? '' : BAND_SHORT[youBand].toLowerCase(),
+  const ringed = $derived(highlight && crossesMiddle(heard, i));
+  /** The voice above, you below, on one scale; one sentence for both. */
+  const lanes = $derived.by((): Lane[] => {
+    if (!voice) return [];
+    const mine = you ? [{ range: you, at: you.at }] : [];
+    return [{ range: voice, voice: true }, ...mine];
+  });
+  const lanesText = $derived(
+    voice
+      ? `One take: ${rangeText(voice)}.${you ? ` You: ${rangeText(you)}.` : ''}`
+      : '',
   );
   const female = $derived(i >= 0 && reference.label[i] === 'F');
   const title = $derived(
@@ -224,31 +232,34 @@
     {@render marker(female, size)}
   {/if}
 {/snippet}
+{#snippet lanesAndKey()}
+  <div>
+    <HeardRange {lanes} label={lanesText} />
+  </div>
+  <HeardKey
+    items={[
+      { mark: 'voice', text: 'One take' },
+      ...(you ? [{ mark: 'you' as const, text: 'You' }] : []),
+    ]}
+  />
+{/snippet}
+
 {#snippet heardSection()}
-  {#if voice !== undefined}
-    <section class="col heard" aria-label="Heard as" data-testid="heard">
+  {#if heard}
+    <section class="col" aria-label="Heard as" data-testid="heard">
       <div class="hh">
         <span class="hic"><Ear size={18} aria-hidden="true" /></span>
         <h3>Heard as</h3>
         <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
       </div>
       {#if voice}
-        <div class="hans">{BAND_TITLE[voice.band]}</div>
-        <HeardSteps
-          band={voice.band}
-          lo={voice.lo}
-          hi={voice.hi}
-          you={youBand}
-          marker={youBand !== null}
-          label="{spanText(voice).replace('one', 'One')}.{youBand === null ? '' : ` You: ${youShort}.`}"
-          solidKey="All its speech"
-        />
+        <div class="hans">{rangeTitle(voice)}</div>
+        {@render lanesAndKey()}
       {:else}
         <div class="less">
-          <span class="warn"><CircleHelp size={22} aria-hidden="true" /></span>
-          <div class="hans">Less certain</div>
+          <span class="warn"><CircleHelp size={20} aria-hidden="true" /></span>
+          <span class="hans">Less certain</span>
         </div>
-        <HeardSteps label="No estimate for this voice" />
         <p class="xs muted">Unusual for the reference voices.</p>
       {/if}
     </section>
@@ -314,18 +325,21 @@
       {/if}
     </div>
     {#if voice !== undefined}
-      <div class="row hline" data-testid="heard">
-        <span class="hic"><Ear size={16} aria-hidden="true" /></span>
-        <span class="sr-only"
-          >Heard as: {heardText(voice)}.{
-          youBand === null || !voice ? '' : ` You: ${youShort}.`}</span
-        >
-        <span class="hcell" aria-hidden="true">
-          <HeardMini heard={voice} />
-          <b class="sm">{voice ? BAND_SHORT[voice.band] : 'Less certain'}</b>
-        </span>
-        {#if voice && youBand !== null}
-          <span class="xs muted" aria-hidden="true">· you: {youShort}</span>
+      <div class="sheetheard" data-testid="heard">
+        <div class="row hline">
+          <span class="hic"><Ear size={16} aria-hidden="true" /></span>
+          <span class="sr-only">Heard as:</span>
+          {#if voice}
+            <b class="sm">{rangeTitle(voice)}</b>
+          {:else}
+            <span class="warn"
+              ><CircleHelp size={16} aria-hidden="true"
+            /></span>
+            <b class="sm">Less certain</b>
+          {/if}
+        </div>
+        {#if voice}
+          {@render lanesAndKey()}
         {/if}
       </div>
     {/if}
@@ -643,9 +657,6 @@
     flex-direction: column;
     gap: var(--sp-3);
   }
-  .col.heard {
-    gap: var(--sp-3);
-  }
   .col h3 {
     margin: 0;
   }
@@ -740,9 +751,14 @@
     display: grid;
     color: var(--warn);
   }
+  .sheetheard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
   .hans {
     font-family: var(--font-display);
-    font-size: var(--fs-lg);
+    font-size: var(--fs-md);
     font-weight: var(--fw-semibold);
     line-height: 1.2;
   }
@@ -750,12 +766,6 @@
     flex-wrap: wrap;
     row-gap: var(--sp-1);
     gap: var(--sp-2);
-  }
-  .hcell {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
-    white-space: nowrap;
   }
   .favbtn :global(.iconbtn) {
     color: var(--text-muted);

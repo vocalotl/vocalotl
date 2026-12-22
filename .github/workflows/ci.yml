@@ -67,6 +67,10 @@ jobs:
         run: python3 bench/livevowel/test_pf.py
       - name: Live resonance retraining study (speaker pick, Common Voice training examples on synthetic clips)
         run: python3 -m pip install --quiet soundfile pyarrow && python3 bench/livevowel/test_rt.py && python3 crates/align/train/test_cv_data.py
+      - name: Whole-vowel study (guard, decoders)
+        run: python3 -m pip install --quiet numpy && python3 bench/livevowel/test_w3.py
+      - name: Unsmoothed live resonance (synthetic values, exploratory)
+        run: python3 bench/livevowel/test_raw.py
       - name: Locked-list exclusion (bench/real/lists.py and the studies that use it)
         run: python3 -I bench/real/test_lists.py
       - name: Common Voice private copy and aggregate survey (synthetic archives)

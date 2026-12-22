@@ -1,10 +1,11 @@
-// The perception estimate setting (M3c): 'ask' until the person chooses (the first result shows an invitation), then 'on' or 'off'.
+// The perception estimate setting (M3c): 'on' (everywhere), 'map' (voices on the map, not your results) or 'off' (hidden).
+// 'ask' until the person chooses: the map behaves as 'map' and the first result shows an invitation.
 // Kept in this browser only (listed in reset.ts). Nothing about it is sent anywhere.
 export const PERCEPTION_KEY = 'vocalotl-perception';
-export type PerceptionSetting = 'ask' | 'on' | 'off';
+export type PerceptionSetting = 'ask' | 'on' | 'map' | 'off';
 
 export const parsePerception = (text: string | null): PerceptionSetting =>
-  text === 'on' || text === 'off' ? text : 'ask';
+  text === 'on' || text === 'map' || text === 'off' ? text : 'ask';
 
 export function loadPerception(): PerceptionSetting {
   try {

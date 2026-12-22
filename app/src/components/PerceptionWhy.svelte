@@ -14,9 +14,13 @@
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
+  import Card from '../design/Card.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import PullBar from './PullBar.svelte';
   import RangeBar from './RangeBar.svelte';
+  import HeardRange from './HeardRange.svelte';
+  import HeardKey from './HeardKey.svelte';
+  import { place, rangeText } from '../lib/heard';
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
@@ -84,26 +88,42 @@
   </div>
   <p class="sub">{version}</p>
 
-  <section class="card" aria-labelledby="c0">
+  <Card as="section" aria-labelledby="c0">
     <h2 id="c0" class="sr-only">About this estimate</h2>
     <p class="line" data-testid="perception-limit">
       A model’s estimate of how a recording may sound to listeners. People may hear it differently. It can’t determine your gender.
     </p>
+    {#if view?.kind === 'estimate'}
+      <div class="scale" data-testid="perception-scale">
+        <HeardRange
+          lanes={[{ range: view.heard, at: view.heard.at }]}
+          label="This take: {place(view.heard.at)}. Possible range: {rangeText(view.heard)}."
+        />
+        <HeardKey
+          column
+          items={[
+            { mark: 'take', text: 'This take.' },
+            { mark: 'range', text: 'Takes vary: your usual result may be anywhere on the bar. Fewer cues, longer bar.' },
+            { mark: 'ends', text: 'Near the ends: typical voices the model learned from. Not a share of listeners.' },
+          ]}
+        />
+      </div>
+    {/if}
     <p class="line test"><FlaskConical size={16} aria-hidden="true" />Uses labelled reference voices. Agreement with listeners is still being tested.</p>
-  </section>
+  </Card>
 
   {#if view && view.kind === 'less'}
-    <section class="card" aria-labelledby="cl">
+    <Card as="section" aria-labelledby="cl">
       <h2 id="cl">No estimate: unusual recording</h2>
       <ul class="unusual">
         {#each view.unusual as u (u.name)}
           <li><b>{u.name}</b><span class="num">{u.text}</span><span class="muted">{u.tag}</span></li>
         {/each}
       </ul>
-    </section>
+    </Card>
   {/if}
 
-  <section class="card" aria-labelledby="c1">
+  <Card as="section" aria-labelledby="c1">
     <h2 id="c1">Seven cues</h2>
     <p class="key">
       <span><Info size={14} aria-hidden="true" />Noise band: a change between two recordings smaller than this is within noise.</span>
@@ -152,9 +172,9 @@
       {/each}
     </ul>
     <p class="xs muted foot">Likely range: middle 90 % of the model’s reference voices. Dark mark: this recording.</p>
-  </section>
+  </Card>
 
-  <section class="card" aria-labelledby="c2">
+  <Card as="section" aria-labelledby="c2">
     <h2 id="c2">Limits</h2>
     <div class="limits">
       <ul class="yes" aria-label="Works best with">
@@ -165,15 +185,15 @@
       <ul class="no" aria-label="Cannot">
         <li><X size={16} aria-hidden="true" />Tell anyone’s gender</li>
         <li><X size={16} aria-hidden="true" />Say how one listener hears you</li>
-        <li><X size={16} aria-hidden="true" />Make a middle result a sound of its own</li>
         <li><X size={16} aria-hidden="true" />Compare different microphones</li>
         <li><X size={16} aria-hidden="true" />Cover children, singing, whispering, other languages</li>
       </ul>
     </div>
     <p class="xs muted foot">Never changes goals or progress.</p>
-  </section>
+  </Card>
 
-  <section class="card row" aria-label="Evidence and settings">
+  <Card as="section" aria-label="Evidence and settings">
+    <div class="row">
     <Button variant="secondary" icon={TableIcon} onclick={() => (location.hash = '#/perception/evidence')} data-testid="perception-evidence-link"
       >Evidence tables</Button
     >
@@ -181,13 +201,14 @@
     {#if perception.setting === 'on'}
       <Button variant="secondary" icon={EyeOff} onclick={() => (confirmOpen = true)} data-testid="perception-hide">Hide for good…</Button>
     {/if}
-  </section>
+    </div>
+  </Card>
 </div>
 
 <ConfirmDialog
   bind:open={confirmOpen}
   title="Hide the estimate?"
-  body="It goes from every result. Turn it back on in Settings."
+  body="It goes from every result and from the map. Turn it back on in Settings."
   confirm="Hide for good"
   cancel="Keep showing"
   danger={false}
@@ -228,10 +249,15 @@
     color: var(--text-muted);
     font-size: var(--fs-sm);
   }
-  .card h2 {
+  .page h2 {
     margin: 0 0 var(--sp-3);
     font-size: var(--fs-md);
     font-family: var(--font-display);
+  }
+  .scale {
+    display: grid;
+    gap: var(--sp-4);
+    margin: var(--sp-4) 0 var(--sp-2);
   }
   .line {
     margin: 0;

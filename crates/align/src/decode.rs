@@ -142,6 +142,15 @@ impl Compiled {
         }
     }
 
+    /// What a state sounds as: the first state of its phone (one id per phone of the text) and the phone's class; garbage: class -2; silence: 0.
+    pub fn state_unit(&self, s: usize) -> (usize, i32) {
+        match self.kind[s] {
+            K_PH => (s - self.sub[s] as usize, self.cls[s] as i32),
+            K_SIL => (s, 0),
+            _ => (s, -2),
+        }
+    }
+
     fn init(&self) -> Vec<f32> {
         let mut v = vec![NEG; self.s + 1];
         v[self.s] = 0.0;

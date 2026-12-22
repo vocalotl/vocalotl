@@ -1,4 +1,4 @@
-// M3c: what the perception estimate shows (pure). Bands and wording, the seven cues quantified (value, likely range, pull,
+// M3c: what the perception estimate shows (pure). Range and wording, the seven cues quantified (value, likely range, pull,
 // effect in one recording, noise band), the "less certain" detail. The model itself is `m3.ts`; nothing here feeds goals,
 // progress verdicts, Home or `change.ts`. Nothing here is sent anywhere.
 import { stToHz } from './units';
@@ -11,7 +11,7 @@ import {
   type M3Model,
   type M3Result,
 } from './m3';
-import { takeSpan, type Span } from './heard';
+import { rangeTitle, takeHeard, type Heard } from './heard';
 
 // ---------- noise bands (the smallest change between two recordings that is more than noise) ----------
 /// One place for every noise band. Sources:
@@ -29,14 +29,7 @@ export const NOISE_BAND = {
 } as const satisfies Record<M3Cue, { text: string; experimental: boolean }>;
 
 // ---------- bands ----------
-export const BAND_SHORT = [
-  'Masculine',
-  'Leans masculine',
-  'Either way',
-  'Leans feminine',
-  'Feminine',
-] as const;
-/// Headlines (2 to 4 words). Wording B (owner, round 1); every title says "may" or "could".
+/// Names of the five probability bands, in the evidence tables.
 export const BAND_TITLE = [
   'May sound masculine',
   'May lean masculine',
@@ -44,7 +37,6 @@ export const BAND_TITLE = [
   'May lean feminine',
   'May sound feminine',
 ] as const;
-export type Band = 0 | 1 | 2 | 3 | 4;
 
 // ---------- cues ----------
 export type IconKey =
@@ -244,8 +236,7 @@ export interface CueView {
 export type PerceptionView =
   | {
       kind: 'estimate';
-      band: Band;
-      span: Span | null;
+      heard: Heard;
       title: string;
       cues: CueView[];
       top: CueView[];
@@ -339,11 +330,11 @@ export function perceptionView(m: M3Model, cues: Cues): PerceptionView {
   const sorted = cv
     .filter((c) => !c.missing)
     .sort((a, b) => b.effect.mag - a.effect.mag);
+  const heard = takeHeard(m, values, vLnS);
   return {
     kind: 'estimate',
-    band: r.band,
-    span: takeSpan(m, values, vLnS),
-    title: BAND_TITLE[r.band],
+    heard,
+    title: rangeTitle(heard),
     cues: cv,
     top: sorted.slice(0, 3),
     missing: cv.filter((c) => c.missing),

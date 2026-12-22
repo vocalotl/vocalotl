@@ -209,6 +209,24 @@ for (const [q, name] of [
   ['v=settings&o=b', 'settings-b'],
 ])
   variants.push(['heard-range', q, 'heard-range-' + name, name === 'rowkey-b-sheet' ? [390, 320] : [1280, 390, 320], name === 'dialog' ? 'viewport' : undefined, bothThemes]);
+// Heard-as range round 2 (2026-12-22). Design: docs/design/heard-range-2.md. Output names start with range2. Comparison sheets: light, 390 px only.
+for (const [q, name, ws, themes] of [
+  ['v=concepts&c=a', 'concept-a', [390], ['light']],
+  ['v=concepts&c=b', 'concept-b', [390], ['light']],
+  ['v=concepts&c=c', 'concept-c', [390], ['light']],
+  ['v=glance', 'glance', [390], ['light']],
+  ['v=axes', 'axes', [390], ['light']],
+  ['v=card&s=clear', 'card-clear'],
+  ['v=card&s=middle', 'card-middle', [390]],
+  ['v=card&s=lop', 'card-side', [390]],
+  ['v=card&s=wide', 'card-wide'],
+  ['v=card&s=less', 'card-less', [390]],
+  ['v=map', 'map'],
+  ['v=map&s=less', 'map-less', [1280, 390]],
+  ['v=list', 'list'],
+  ['v=why', 'why', [390]],
+])
+  variants.push(['heard-range-2', q, 'range2-' + name, ws || [1280, 390, 320], undefined, themes || bothThemes]);
 const onlyAt = process.argv.indexOf('--only'); // --only first-use,result-save : render just those output names (prefix match)
 const onlyList = onlyAt > 0 ? process.argv[onlyAt + 1].split(',') : null;
 const axeAt = process.argv.indexOf('--axe');

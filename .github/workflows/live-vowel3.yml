@@ -1,0 +1,275 @@
+# Whole-vowel study (docs/research/prereg-live-vowels-3.md).
+#   stage=streams set=explore|confirm   test streams per arm (bench/livevowel/w3_data.py) into the private release cv-lv3; reused by every bench run
+#   stage=confirm set=confirm arms=ONE  models=new=RUN_ID/ARTIFACT   the registered table, once per arm (guard: bench/livevowel/w3_guard.py)
+#   stage=bench                         explore only: posteriors, decoders and per-vowel figures (bench/livevowel/w3_eval.py); pooled figures only
+# Common Voice audio, ids and per-speaker values never reach the log, an artifact or a cache.
+name: live-vowel3
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: streams, bench or confirm
+        required: true
+      set:
+        description: explore or confirm
+        default: explore
+      args:
+        description: 'bench: extra arguments of w3_eval.py explore'
+        default: ''
+      models:
+        description: 'bench: extra models as NAME=RUN_ID/ARTIFACT, space separated'
+        default: ''
+      arms:
+        default: clean,phone,free,held
+      cv_datasets:
+        default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
+permissions:
+  contents: read
+  actions: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: cv-lv3
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      arms: ${{ steps.m.outputs.arms }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - name: Private release and, for confirm, the Common Voice list (counts only)
+        if: ${{ inputs.stage == 'streams' }}
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          SET: ${{ inputs.set }}
+        run: |
+          set -euo pipefail
+          gh release view $REL -R $DATA_REPO >/dev/null 2>&1 || gh release create $REL -R $DATA_REPO --title $REL --notes "Whole-vowel study: speaker list, test streams, training packs (hashed ids; private)" >/dev/null
+          if [ "$SET" != confirm ] || gh release download $REL -R $DATA_REPO -p lv3_speakers.txt -O /dev/null --clobber 2>/dev/null; then exit 0; fi
+          mkdir w
+          gh release download cv-sessions -R $DATA_REPO -p sessions_table.tsv -p sessions_speakers_dev.txt -p sessions_speakers_locked.locked.txt -D w
+          gh release download cv-r3 -R $DATA_REPO -p drop_clients.json -D w
+          E=()
+          for r in cv-livevq-phone/livevq_phone_speakers.txt cv-livevq-gate/livevq_gate_speakers.txt cv-livebreath-floor/livebreath_floor_speakers.txt \
+                   cv-livereso-gate/livereso_gate_speakers.txt cv-livereso2/livereso2_speakers.txt cv-livereso2/livereso2_speakers_v2.txt \
+                   $(gh release view cv-livebreath-check3 -R $DATA_REPO --json assets --jq '.assets[].name | select(endswith("speakers.txt")) | "cv-livebreath-check3/" + .'); do
+            gh release download "${r%%/*}" -R $DATA_REPO -p "${r##*/}" -D w --clobber; E+=(--earlier "w/${r##*/}")
+          done
+          python3 -I bench/livevowel/w3_pick.py cv --table w/sessions_table.tsv --dev-list w/sessions_speakers_dev.txt \
+            --locked-list w/sessions_speakers_locked.locked.txt --drop-clients w/drop_clients.json "${E[@]}" --out w/lv3_speakers.txt --counts counts.json
+          cat counts.json
+          gh release upload $REL w/lv3_speakers.txt -R $DATA_REPO
+          rm -rf w
+      - id: m
+        env:
+          ARMS: ${{ inputs.arms }}
+          SET: ${{ inputs.set }}
+          CV: ${{ inputs.cv_datasets }}
+        run: |
+          python3 -I - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os
+          out = []
+          for a in os.environ["ARMS"].split(","):
+              out += [dict(arm=a, ds=d) for d in os.environ["CV"].split(",")] if a == "phone" and os.environ["SET"] == "confirm" else [dict(arm=a, ds="")]
+          print("arms=" + json.dumps(out))
+          PY
+
+  streams:
+    needs: plan
+    if: ${{ inputs.stage == 'streams' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.plan.outputs.arms) }}
+    env:
+      ARM: ${{ matrix.part.arm }}
+      DS: ${{ matrix.part.ds }}
+      SET: ${{ inputs.set }}
+      MODEL_URL: https://github.com/MontrealCorpusTools/mfa-models/releases/download/acoustic-english_us_arpa-v3.0.0/english_us_arpa.zip
+      DICT_URL: https://github.com/MontrealCorpusTools/mfa-models/releases/download/dictionary-english_us_arpa-v3.0.0/english_us_arpa.dict
+      MODEL_SHA: d35ce271ded357d833d2f4b8d1041dc3748b9538567ba13f2c697f4e4126711b
+      DICT_SHA: e8c6c7b036ae2b7c78d2768b8dc6b1f9359175b842956d00b48c53c9c332e6b0
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy scipy soundfile pandas pyarrow pyworld 'setuptools<81'
+      - name: Tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          (cd bench/livevowel/whole && cargo build --release 2>&1 | tail -1)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          echo "W=$RUNNER_TEMP/w3" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/w3"
+      - name: Corpus (counts only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          D=bench/livevowel/w3_data.py
+          case "$ARM/$SET" in
+            held/*) python3 $D held "$SET" "$W/st";;
+            phone/explore)
+              mkdir -p "$W/packs" "$W/tars"
+              gh release download cv-livereso2 -R $DATA_REPO -p 'train_pack_*.tar' -D "$W/tars"
+              for t in "$W"/tars/*.tar; do d="$W/packs/$(basename "$t" .tar)"; mkdir -p "$d"; tar xf "$t" -C "$d"; rm "$t"; done
+              python3 $D check "$W/packs" "$W/corpus" 2> prep.err || { echo "failed: $(tail -1 prep.err | cut -d: -f1)"; exit 1; }
+              rm -rf "$W/packs"; mv "$W/corpus.parquet" "$W/labels.parquet";;
+            phone/confirm)
+              gh release download $REL -R $DATA_REPO -p lv3_speakers.txt -O all.txt
+              awk -F'\t' -v d="$DS" 'substr(d, length(d) - length($2)) == ("-" $2)' all.txt > list.txt; rm all.txt
+              echo "listed in this dataset: $(wc -l < list.txt)"
+              if [ -s list.txt ]; then
+                python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work "$W/cv" --datasets "$DS" --sessions --speaker-list list.txt \
+                  --session-clips 30 --session-slack 0 > adapter.log 2>&1 || { echo "adapter failed"; exit 1; }
+                python3 $D corpus phone confirm "$W/corpus" --cv-work "$W/cv" --cv-list list.txt 2> prep.err || { echo "failed: $(tail -1 prep.err | cut -d: -f1)"; exit 1; }
+                rm -rf "$W/cv" adapter.log
+              fi
+              rm -f list.txt;;
+            *) python3 $D corpus "$ARM" "$SET" "$W/corpus";;
+          esac
+          rm -f prep.err
+          if [ -d "$W/corpus" ] && [ ! -f "$W/labels.parquet" ]; then echo "ALIGN=1" >> "$GITHUB_ENV"; fi
+      - uses: mamba-org/setup-micromamba@v2
+        if: ${{ env.ALIGN == '1' }}
+        with:
+          environment-name: mfa
+          create-args: python=3.12 montreal-forced-aligner=3.4.5 kalpy=0.10.6 pandas pyarrow pysoundfile
+          cache-environment: true
+      - name: Montreal Forced Aligner (counts only)
+        if: ${{ env.ALIGN == '1' }}
+        shell: bash -el {0}
+        env:
+          MFA_ROOT_DIR: ${{ runner.temp }}/mfa_root
+        run: |
+          set -euo pipefail
+          curl -sSL --fail --retry 5 -o "$W/m.zip" "$MODEL_URL"; curl -sSL --fail --retry 5 -o "$W/m.dict" "$DICT_URL"
+          echo "$MODEL_SHA  $W/m.zip" | sha256sum -c -; echo "$DICT_SHA  $W/m.dict" | sha256sum -c -
+          mfa align "$W/corpus" "$W/m.dict" "$W/m.zip" "$W/tg" -j 4 --clean --use_mp --output_format long_textgrid --beam 10 --retry_beam 40 > mfa.log 2>&1 || { echo "mfa failed"; exit 1; }
+          rm -f mfa.log
+          python3 crates/align/train/mfa_labels.py convert --corpus "$W/corpus" --textgrids "$W/tg" --out "$W/labels.parquet"
+      - name: Test noise and rooms (clean arm)
+        if: ${{ matrix.part.arm == 'clean' }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -q unzip > /dev/null
+          sh crates/align/train/fetch_data.sh "$W/data" rirs demand
+          mkdir -p "$W/pools"; cd crates/align/train
+          python3 prep_pools.py noise --demand "$W/data/demand" --rirs "$W/data/rirs" --out "$W/pools"
+          python3 prep_pools.py rir --rirs "$W/data/rirs" --out "$W/pools"
+      - name: Streams, the recorded path on them, private release (counts only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -d "$W/corpus" ]; then
+            python3 bench/livevowel/w3_data.py streams "$ARM" "$W/corpus" "$W/labels.parquet" "$W/st" --pools "$W/pools" 2> prep.err || { echo "failed: $(tail -1 prep.err | cut -d: -f1)"; exit 1; }
+            python3 bench/livevowel/w3_eval.py recorded "$W/st" --cmudict cmudict.dict 2> prep.err || { echo "recorded failed: $(tail -1 prep.err | cut -d: -f1)"; exit 1; }
+          fi
+          if [ ! -d "$W/st" ]; then echo "no speaker here"; exit 0; fi
+          T="streams_${SET}_${ARM}${DS:+_${DS#common-voice-scripted-speech-26-0-}}.tar"
+          tar cf "$T" -C "$W/st" .
+          stat -c '%s bytes' "$T"; sha256sum "$T"
+          gh release upload $REL "$T" -R $DATA_REPO --clobber
+          rm -rf "$W" "$T" prep.err
+
+  confirm:
+    needs: plan
+    if: ${{ inputs.stage == 'confirm' && inputs.set == 'confirm' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      ARM: ${{ inputs.arms }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - name: Guard (one scoring per arm, frozen code and model)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODELS: ${{ inputs.models }}
+        run: |
+          set -euo pipefail
+          r=${MODELS#*=}
+          gh run download "${r%%/*}" -R "$GITHUB_REPOSITORY" -n "${r##*/}" -D m
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=w3-confirm-$ARM&per_page=100" --jq '.artifacts' > artifacts.json
+          python3 -I bench/livevowel/w3_guard.py confirm "$ARM" "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ID" docs/research/live-vowels-3-results.md artifacts.json m/vowel3.bin
+      - run: python3 -m pip install --quiet numpy pandas pyarrow
+      - name: Build
+        run: |
+          (cd bench/livevowel/whole && cargo build --release 2>&1 | tail -1)
+          (cd crates/align && cargo build --release 2>&1 | tail -1)
+      - name: Score (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/st" "$RUNNER_TEMP/t" out
+          gh release download $REL -R $DATA_REPO -p "streams_confirm_${ARM}*.tar" -D "$RUNNER_TEMP/t"
+          for t in "$RUNNER_TEMP"/t/*.tar; do tar xf "$t" -C "$RUNNER_TEMP/st"; done; rm -rf "$RUNNER_TEMP/t"
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          python3 bench/livevowel/w3_eval.py confirm "$RUNNER_TEMP/st" "out/$ARM.json" --cmudict cmudict.dict \
+            --model old=crates/align/models/livevowel.bin --model new=m/vowel3.bin 2> err.txt | tee "out/$ARM.txt" || { echo "failed: $(grep -E '^[A-Za-z]*Error' err.txt | cut -d: -f1)"; exit 1; }
+          rm -rf "$RUNNER_TEMP/st"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w3-confirm-${{ inputs.arms }}
+          path: out
+          retention-days: 90
+
+  bench:
+    needs: plan
+    if: ${{ inputs.stage == 'bench' && inputs.set == 'explore' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.plan.outputs.arms) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - run: python3 -m pip install --quiet numpy pandas pyarrow
+      - name: Build
+        run: |
+          (cd bench/livevowel/whole && cargo build --release 2>&1 | tail -1)
+          (cd crates/align && cargo build --release 2>&1 | tail -1)
+      - name: Extra models
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODELS: ${{ inputs.models }}
+        run: |
+          set -euo pipefail
+          M=""
+          for m in $MODELS; do
+            n=${m%%=*}; r=${m#*=}
+            gh run download "${r%%/*}" -R "$GITHUB_REPOSITORY" -n "${r##*/}" -D "m/$n"
+            M="$M --model $n=$(find "m/$n" -name '*.bin' | head -1)"
+          done
+          echo "EXTRA=$M" >> "$GITHUB_ENV"
+      - name: Bench (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          ARM: ${{ matrix.part.arm }}
+          ARGS: ${{ inputs.args }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/st" out
+          gh release download $REL -R $DATA_REPO -p "streams_explore_${ARM}.tar" -O s.tar
+          tar xf s.tar -C "$RUNNER_TEMP/st"; rm s.tar
+          curl -sSL --fail --retry 5 -o train100.parquet https://github.com/vocalotl/vocalotl/releases/download/mfa-labels-v1/train100.parquet
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          python3 bench/livevowel/w3_eval.py explore "$RUNNER_TEMP/st" "out/$ARM.json" --labels train100.parquet --cmudict cmudict.dict \
+            --model old=crates/align/models/livevowel.bin --model aligner=crates/align/models/align.bin $EXTRA $ARGS 2> err.txt | tee "out/$ARM.txt" || { echo "failed: $(grep -E '^[A-Za-z]*Error' err.txt | cut -d: -f1)"; exit 1; }
+          rm -rf "$RUNNER_TEMP/st"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w3-bench-${{ matrix.part.arm }}
+          path: out
+          retention-days: 90
