@@ -21,6 +21,9 @@ open data (see docs/assets-inventory.md), using phone labels we made with Montre
 table are measurements derived from these corpora. The female and male labels are those of the corpora metadata.
 The perception model (data/m3_model.json) holds aggregate statistics (class means and covariances,
 no per-speaker values) measured on LibriSpeech, VCTK and Common Voice English (CC0-1.0).
+The heard-as estimates of the reference voices in the table come from that model, refitted on the
+same corpora without the speaker scored. The one-take range of those estimates and of your own uses
+the session-to-session error of the cues, an aggregate measured on Common Voice English (CC0-1.0).
 The licensors do not endorse Vocalotl.
 
 ==============================================================================

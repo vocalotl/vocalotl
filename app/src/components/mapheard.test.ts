@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import VoiceMap from './VoiceMap.svelte';
 import MapInspector from './MapInspector.svelte';
 import { setPerception } from '../lib/perceptionStore.svelte';
@@ -77,8 +77,56 @@ describe('heard-as on the map', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'List' }));
     const t = screen.getByRole('table');
     expect(within(t).getByRole('columnheader', { name: 'Heard as' })).toBeInTheDocument();
-    expect(t).toHaveTextContent('Heard as: Leans feminine, one take: either way to feminine');
-    expect(t).toHaveTextContent('Heard as: Less certain');
+    expect(t).toHaveTextContent('Leans feminine, one take: either way to feminine');
+    expect(t).toHaveTextContent('Less certain');
+    // the column header names the column: the cells do not say it again
+    for (const cell of within(t).getAllByRole('cell')) expect(cell).not.toHaveTextContent('Heard as');
+  });
+  it('says "Heard as" in each row of the narrow list, which has no column header', async () => {
+    // a table wider than the card falls back to rows; jsdom has no layout, so give the table a width
+    const width = vi.spyOn(HTMLTableElement.prototype, 'scrollWidth', 'get').mockReturnValue(2000);
+    render(VoiceMap, { reference: ref, user });
+    await fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.queryByRole('table')).toBeNull();
+    const list = screen.getByTestId('map-list');
+    expect(list).toHaveTextContent('Heard as: Leans feminine, one take: either way to feminine');
+    expect(list).toHaveTextContent('Heard as: Less certain');
+    width.mockRestore();
+  });
+  it('announces a ringed voice as heard in between, only while the chip is on', async () => {
+    render(VoiceMap, { reference: ref, user });
+    const plot = screen.getByRole('application');
+    const said = () => screen.getByRole('status').textContent ?? '';
+    // the first press takes the middle voice by pitch; then two presses left and two right reach the others
+    const everyVoice = async () => {
+      const all: string[] = [];
+      for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowRight', 'ArrowRight']) {
+        await fireEvent.keyDown(plot, { key, shiftKey: true });
+        all.push(said());
+      }
+      return all;
+    };
+    await fireEvent.click(screen.getByRole('button', { name: 'Gender labels' }));
+    expect((await everyVoice()).join(' ')).not.toMatch(/in between/i);
+    await fireEvent.click(chip()!);
+    const heard = await everyVoice();
+    // voice 0 (200 Hz) alone is in between; 1 is less certain, 2 is masculine
+    for (const s of heard.filter((s) => s.startsWith('200 Hz'))) expect(s).toMatch(/\. Heard in between$/);
+    expect(heard.some((s) => s.startsWith('200 Hz'))).toBe(true);
+    expect(heard.some((s) => s.startsWith('204 Hz') || s.startsWith('110 Hz'))).toBe(true);
+    for (const s of heard.filter((s) => !s.startsWith('200 Hz'))) expect(s).not.toMatch(/in between/i);
+    await fireEvent.click(chip()!);
+    expect((await everyVoice()).join(' ')).not.toMatch(/in between/i);
+  });
+  it('has no ◆ for you while you have not chosen whether to see your estimate', async () => {
+    setPerception('ask');
+    render(VoiceMap, { reference: ref, user, youBand: 2 });
+    await fireEvent.keyDown(screen.getByRole('application'), { key: 'ArrowRight', shiftKey: true });
+    expect(screen.getByTestId('heard')).toBeInTheDocument(); // the voices' results are still shown
+    expect(screen.queryByTestId('heard-you')).toBeNull();
+    expect(screen.getByTestId('heard')).not.toHaveTextContent(/you/i);
+    setPerception('on'); // the same map, once chosen
+    await waitFor(() => expect(screen.getByTestId('heard-you')).toBeInTheDocument());
   });
   it('offers "Heard in between" on the label-free plot, ringing those voices', async () => {
     render(VoiceMap, { reference: ref, user });

@@ -1,6 +1,6 @@
 """Synthetic check of bench/mapheard/map_heard.py: the scorer matches the app's parity fixture, each voice is scored by a refit that
 did not see its fold, locked-fold and Common Voice rows are never scored, and missing cues and the one-take range follow the rules.
-Also checks that the committed per-voice file lists the map's voices in order. Run: python3 bench/mapheard/test_map_heard.py"""
+Also checks that the committed per-voice file lists the map's voices in order and that the app's range fixture still holds. Run: python3 bench/mapheard/test_map_heard.py"""
 
 import json
 import math
@@ -124,6 +124,17 @@ def test_one_take_range():
     assert lo < hi
     noise = H.take_noise(np.eye(7), fit.scale, 1, draws=20000)[0]
     assert np.allclose(noise.std(0), fit.scale, rtol=0.03)  # Sigma_e is in z units
+
+
+def test_app_range_fixture_matches():
+    """The expected ranges the app's tests use are still the reference's (with a tenth of the draws: its cases are clear of a step)."""
+    fit, thr = H.shipped_model(MODEL_JSON)
+    fx = json.loads((REPO / "app" / "src" / "lib" / "heard_range.fixture.json").read_text())
+    sigma = json.loads((REPO / "bench" / "map_dimensions_frozen.json").read_text())["sigma_e"]
+    noise = H.take_noise(sigma, fit.scale, 1, draws=fx["draws"] // 10)[0]
+    for i, c in enumerate(fx["cases"]):
+        values = np.array([math.nan if c["values"][q] is None else c["values"][q] for q in fit.cues])
+        assert H.one_take_range(fit, thr, values, c["v_ln_s"], noise) == (c["lo"], c["hi"]), i
 
 
 def test_committed_file_lists_the_map_voices():
