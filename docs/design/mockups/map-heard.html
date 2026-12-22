@@ -1,0 +1,125 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/goals.css">
+<script src="assets/icons.js"></script><script src="assets/goals-icons.js"></script><script src="assets/practice-icons.js"></script><script src="assets/shell.js"></script><script src="assets/reference-sample.js"></script><script src="assets/charts.js"></script><script src="assets/goals.js"></script>
+<title>Map: heard-as on reference voices (vocalotl mockup)</title>
+<!-- Design: docs/design/map-heard.md. Query: v=list | v=plot, s=less (selected voice is less certain), you=0 (no result of yours to compare).
+     Bands of the comparison voices here are ILLUSTRATIVE (a mock rule on pitch and resonance), not the model's values. -->
+<style>
+.mapcard{position:relative;padding:var(--sp-3)}
+.maptools{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-1) var(--sp-2) var(--sp-3);border-bottom:1px solid var(--border);margin-bottom:var(--sp-2);flex-wrap:wrap}
+.ctrls{display:flex;gap:var(--sp-1);margin-left:auto}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}
+.kv>div{background:var(--surface-2);border-radius:var(--r-md);padding:var(--sp-3)}
+.kv .num{font-size:var(--fs-2xl);font-weight:600}
+.tablecard{padding:0;overflow:hidden}
+.vrows .li{align-items:flex-start;padding:var(--sp-3) var(--sp-2)}
+h3.h{margin:0;font-size:var(--fs-sm);font-weight:var(--fw-semibold)}
+/* heard-as: the result card's five steps, plus a pale span for where one take of this voice lands */
+.heard{display:flex;flex-direction:column;gap:var(--sp-3)}
+.hh{display:flex;align-items:center;gap:var(--sp-2)}
+.hh .ic{display:grid;color:var(--text-muted)}
+.hans{font-family:var(--font-display);font-size:var(--fs-lg);font-weight:var(--fw-semibold);line-height:1.2}
+.hsteps{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--sp-1);margin:0;padding:0;list-style:none}
+.hsteps>span{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:var(--fs-xs);line-height:1.25;color:var(--text-muted);font-weight:var(--fw-medium)}
+.hsteps .you{height:18px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:2px}
+.hsteps .blk{display:block;width:100%;height:14px;border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--border-strong)}
+.hsteps>span:first-child .blk{border-radius:var(--r-full) var(--r-sm) var(--r-sm) var(--r-full)}
+.hsteps>span:last-child .blk{border-radius:var(--r-sm) var(--r-full) var(--r-full) var(--r-sm)}
+.hsteps>.rg .blk{background:color-mix(in srgb,var(--accent) 38%,var(--surface));border:2px solid var(--accent)}
+.hsteps>.cur{color:var(--text);font-weight:var(--fw-bold)}
+.hsteps>.cur .blk{background:var(--accent);border-color:var(--accent);height:22px;margin:-4px 0}
+.hsteps .sl{min-height:2.5em}
+.hsteps.none .blk{background:transparent;border-style:dashed}
+.hsteps.none .you,.hsteps.none .sl{display:none}
+.ends{display:flex;justify-content:space-between;font-size:var(--fs-xs);color:var(--text-muted);font-weight:var(--fw-semibold)}
+.hkey{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);font-size:var(--fs-xs);color:var(--text-muted)}
+.hkey span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:18px;height:10px;border-radius:3px;border:1px solid var(--accent)}
+.sw.pale{border-width:2px}.sw.solid{background:var(--accent)} .sw.pale{background:color-mix(in srgb,var(--accent) 38%,var(--surface))}
+.lessrow{display:flex;align-items:center;gap:var(--sp-3)}
+.lessrow .ic{display:grid;color:var(--warn)}
+/* mini steps: list rows and the phone sheet */
+.mini{display:inline-grid;grid-template-columns:repeat(5,12px);gap:2px;vertical-align:middle;flex:none}
+.mini i{display:block;height:8px;border-radius:2px;background:var(--surface-2);border:1px solid var(--border-strong)}
+.mini i.rg{background:color-mix(in srgb,var(--accent) 38%,var(--surface));border:2px solid var(--accent)}
+.mini i.on{background:var(--accent);border-color:var(--accent);height:12px;margin-top:-2px}
+.mini.none i{background:transparent;border-style:dashed}
+.hcell{display:inline-flex;align-items:center;gap:var(--sp-2);white-space:nowrap}
+.vt .hcell{flex-direction:column;align-items:flex-start;gap:4px;font-size:var(--fs-xs)}
+.hline{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-xs)}
+.hline .ic{display:grid;color:var(--text-muted)}
+.vt th,.vt td{white-space:nowrap;padding-left:10px!important;padding-right:10px!important}
+.playrow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3) var(--sp-4)}.playrow .btn{flex:1 1 100%}
+.src{display:flex;gap:var(--sp-2);align-items:flex-start;font-size:var(--fs-xs);color:var(--text-muted)}
+@media (max-width:639px){#cnt{display:none}.main{padding-bottom:300px}.pagehead .sub{display:none}.wrap{gap:var(--sp-3)!important}.mapcard{padding:var(--sp-2)}.maptools{padding:0 0 var(--sp-2)}.legend{font-size:var(--fs-xs)}.pagehead h1{font-size:var(--fs-xl)}.hsteps .sl{display:none}.hsteps>.cur .sl{display:block}}
+</style></head>
+<body data-page="map"><div class="app has-inspector" id="app"><main class="main"><div class="wrap" id="w" style="gap:var(--sp-4)"></div></main>
+<aside class="inspector" aria-label="Selected voice" id="insp"></aside></div>
+<section class="sheet phone-only" id="sheet" aria-label="Selected voice"></section>
+<script>shell();
+const V=GQ.get('v')||'map',LIST=V==='list',PLOT=V==='plot',LESS=GQ.get('s')==='less',YOU=GQ.get('you')!=='0',phone=innerWidth<640;
+const LAB=!PLOT;
+const SHORT=['Masculine','Leans masculine','Either way','Leans feminine','Feminine'];
+const TITLE=['May sound masculine','May lean masculine','Could be either','May lean feminine','May sound feminine'];
+// Illustrative band and one-take span per voice (mock rule, not the model): a logistic on pitch and resonance.
+function heard(p){const z=(Math.log(p[0]/162)/0.16)+(p[1]-1.0)/0.05,pf=1/(1+Math.exp(-1.6*z));
+ const b=pf<.1?0:pf<.35?1:pf<.65?2:pf<.9?3:4,w=pf>.03&&pf<.97?(pf>.2&&pf<.8?2:1):0;return {b,lo:Math.max(0,b-w),hi:Math.min(4,b+w)};}
+const you={f0:193,sc:0.99,f0ci:[183,204],scci:[0.95,1.28]},youBand=3;
+const sel=nearest(178,1.05,1,p=>p[3]==='L')[0],sp=sel.p;
+const H=LESS?null:{b:3,lo:2,hi:4};
+const labelOf=p=>p[2]==='F'?'female':'male';
+const mini=h=>h?`<span class="mini" aria-hidden="true">${[0,1,2,3,4].map(k=>`<i class="${k===h.b?'on':k>=h.lo&&k<=h.hi?'rg':''}"></i>`).join('')}</span>`:`<span class="mini none" aria-hidden="true">${'<i></i>'.repeat(5)}</span>`;
+const spanText=h=>h.lo===h.hi?'one take: same':`one take: ${SHORT[h.lo].toLowerCase()} to ${SHORT[h.hi].toLowerCase()}`;
+// The inspector section: same five steps, headline and Experimental badge as the result card.
+function heardBlock(h){
+ const head=`<div class="hh"><span class="ic">${icon('ear',18)}</span><h3 class="h">Heard as</h3><span class="badge accent">${icon('flask-conical',12)}Experimental</span></div>`;
+ if(!h)return `<section class="heard" aria-label="Heard as" data-testid="heard">${head}<div class="lessrow"><span class="ic">${icon('circle-help',22)}</span><div class="hans" role="status">Less certain</div></div>
+  <div class="hsteps none" role="img" aria-label="No estimate for this voice">${SHORT.map(s=>`<span><span class="you"></span><span class="blk"></span><span class="sl">${s}</span></span>`).join('')}</div>
+  <div class="xs muted">Unusual for the reference voices.</div></section>`;
+ const aria=`${TITLE[h.b]}. ${spanText(h)}.${YOU?` You: ${SHORT[youBand].toLowerCase()}.`:''}`;
+ return `<section class="heard" aria-label="Heard as" data-testid="heard">${head}<div class="hans">${TITLE[h.b]}</div>
+ <div class="hsteps" role="img" aria-label="${aria}">${SHORT.map((s,k)=>`<span class="${k>=h.lo&&k<=h.hi&&k!==h.b?'rg':''}${k===h.b?'cur':''}"><span class="you">${YOU&&k===youBand?'<svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0 -7.5L7.5 0L0 7.5L-7.5 0Z" fill="var(--you)" stroke="var(--you-ring)" stroke-width="2"/></svg>':''}</span><span class="blk"></span><span class="sl">${s}</span></span>`).join('')}</div>
+ <div class="hkey" aria-hidden="true"><span><i class="sw solid"></i>All its speech</span>${h.lo!==h.hi?'<span><i class="sw pale"></i>One take</span>':''}${YOU?'<span><svg width="12" height="12" viewBox="-6 -6 12 12"><path d="M0 -5L5 0L0 5L-5 0Z" fill="var(--you)"/></svg>You</span>':''}</div></section>`;}
+
+const chips=`<div class="chips scrollrow" role="group" aria-label="Show">
+ <button class="chip" aria-pressed="${LAB}">${LAB?icon('check',14):icon('tag',14)}Gender labels</button><span class="sep"></span>
+ ${PLOT?`<button class="chip" aria-pressed="true">${icon('check',14)}Heard in between <span class="count">59</span></button><span class="sep"></span>`:''}
+ <button class="chip" aria-pressed="true">${icon('check',14)}LibriSpeech <span class="count">1,871</span></button>
+ <button class="chip" aria-pressed="true">${icon('check',14)}VCTK <span class="count">105</span></button></div>`;
+const seg=`<div class="seg" role="group" aria-label="View"><button aria-pressed="${!LIST}">${icon('map',16)}Map</button><button aria-pressed="${LIST}">${icon('list',16)}List</button></div>`;
+document.getElementById('w').innerHTML=`<div class="pagehead"><h1>Map</h1><span class="sub">1,976 comparison voices</span><span class="spacer"></span>${seg}</div>${chips}
+${LIST?`<section class="card tablecard" aria-labelledby="lt"><div class="row" style="padding:var(--sp-4) var(--sp-5) var(--sp-2)"><h2 id="lt" style="font-size:var(--fs-md)">Closest to you</h2><span class="xs muted">1,976 voices</span></div><div id="tbl"></div></section>`
+:`<section class="card mapcard" aria-label="Voice map"><div class="maptools"><span class="xs muted" id="cnt"></span>
+ <div class="ctrls"><button class="iconbtn boxed" aria-label="Zoom in">${icon('plus',20)}</button><button class="iconbtn boxed" aria-label="Zoom out">${icon('minus',20)}</button><button class="iconbtn boxed" aria-label="Find me">${icon('locate-fixed',18)}</button></div></div>
+ <div class="chart" id="map"></div></section>
+<div class="legend">${PLOT?`<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/></svg>Heard in between</span><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--text-muted)" fill-opacity=".35"/></svg>Other voices</span>`:'<span><span class="mk f"></span>Female (self-reported)</span><span><span class="mk m"></span>Male (self-reported)</span>'}<span><span class="mk you"></span>&nbsp;You</span></div>`}`;
+
+if(!LIST){const el=document.getElementById('map');
+ const m=freeMap(el,{ar:phone?1.05:.6,xd:[140,250],yd:phone?[0.9,1.16]:[0.88,1.17],r:phone?3:4,op:.3,labels:LAB,xticks:[150,175,200,225,250],you,sel:sp,
+  aria:'Map of 1,976 comparison voices by pitch and resonance'+(PLOT?'. Voices heard in between are highlighted.':', shaped by self-reported gender')+'. You: 193 Hz, 99 %. Selected voice: '+sp[0].toFixed(0)+' Hz, '+Math.round(sp[1]*100)+' %.'});
+ if(PLOT){// draw the in-between voices (bands 2 to 4 of 5) over the grey dots, with a surface ring
+  const svg=el.querySelector('svg');let s='';for(const p of REF){if(p[0]<140||p[0]>250||p[1]<(phone?.9:.88)||p[1]>(phone?1.16:1.17))continue;const h=heard(p);if(h.b<1||h.b>3||REF.indexOf(p)%7)continue;
+   s+=`<circle cx="${m.x(p[0]).toFixed(1)}" cy="${m.y(p[1]).toFixed(1)}" r="${phone?4:5}" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>`;}
+  svg.insertAdjacentHTML('beforeend',s);const yl=svg.querySelectorAll('path[fill="var(--you)"]');}
+ document.getElementById('cnt').textContent=m.count+' voices in view';}
+else{const rows=nearest(193,0.99,phone?6:10).map(o=>({...o,h:o.i%97===5?null:heard(o.p)}));
+ const sg=(v,d)=>{const r=+v.toFixed(d);return r===0?(0).toFixed(d):(r<0?'−':'+')+Math.abs(r).toFixed(d);};
+ const dst=v=>stDiff(193,v),dpc=v=>(v-0.99)*100;
+ const hc=h=>`<span class="hcell">${mini(h)}<span>${h?SHORT[h.b]:'Less certain'}</span></span>`;
+ const hsr=h=>h?`${SHORT[h.b]}, ${spanText(h)}`:'Less certain';
+ if(!phone)document.getElementById('tbl').innerHTML=`<table class="vt"><caption class="vh">Comparison voices closest to you, with the difference from you and how each may be heard</caption><thead><tr><th scope="col"><span class="vh">Favourite</span></th><th scope="col">Play</th><th scope="col" class="r">Pitch</th><th scope="col" class="r">Resonance</th><th scope="col">Pitch vs you</th><th scope="col">Resonance vs you</th><th scope="col">Heard as</th>${LAB?'<th scope="col">Self-reported</th>':''}<th scope="col">Dataset</th><th scope="col"><span class="vh">Show on map</span></th></tr></thead><tbody>${rows.map(o=>`<tr><td><button class="iconbtn fav" aria-pressed="false" aria-label="Add to favourites">${icon('star',18)}</button></td><td>${ring(0,{label:'Play voice, '+o.p[0].toFixed(0)+' Hz'})}</td><td class="r"><b>${o.p[0].toFixed(0)}</b> Hz</td><td class="r"><b>${Math.round(o.p[1]*100)}</b> %</td><td><b>${sg(dst(o.p[0]),1)}</b> <span class="muted">st</span></td><td><b>${sg(dpc(o.p[1]),0)}</b> <span class="muted">pts</span></td><td><span class="vh">${hsr(o.h)}</span><span aria-hidden="true">${hc(o.h)}</span></td>${LAB?`<td>${labelOf(o.p)}</td>`:''}<td class="muted">${o.p[3]==='L'?'LibriSpeech':'VCTK'}</td><td><button class="iconbtn" aria-label="Show ${o.p[0].toFixed(0)} Hz on the map">${icon('locate-fixed',18)}</button></td></tr>`).join('')}</tbody></table>`;
+ else document.getElementById('tbl').innerHTML=`<div class="list vrows" style="padding:0 var(--sp-2) var(--sp-2)">${rows.map(o=>`<div class="li">${ring(0,{label:'Play voice, '+o.p[0].toFixed(0)+' Hz'})}<div style="flex:1;min-width:0"><div class="main-t">${o.p[0].toFixed(0)} Hz · ${Math.round(o.p[1]*100)} %${LAB?` <span class="xs muted">${labelOf(o.p)}</span>`:''}</div><div class="xs" style="font-variant-numeric:tabular-nums">Pitch <b>${sg(dst(o.p[0]),1)}</b> st · Resonance <b>${sg(dpc(o.p[1]),0)}</b> pts</div><div class="hline"><span class="ic">${icon('ear',14)}</span><span class="vh">Heard as: ${hsr(o.h)}</span><span aria-hidden="true" class="hcell">${mini(o.h)}<span>${o.h?SHORT[o.h.b]:'Less certain'}</span></span></div><div class="xs muted">${clipLen(o.i)} s clip · ${o.p[3]==='L'?'LibriSpeech':'VCTK'}</div></div><button class="iconbtn fav" aria-pressed="false" aria-label="Add to favourites">${icon('star',18)}</button></div>`).join('')}</div>`;}
+
+// inspector (desktop) and the bottom sheet (phone), as built in MapInspector.svelte, plus the heard-as section
+const mk=PLOT?`<span style="display:grid;color:var(--text-muted)">${icon('circle-dot',16)}</span>`:`<svg width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true">${sp[2]==='F'?'<circle r="5.5" fill="var(--female)"/>':'<path d="M0 -6L5.5 4L-5.5 4Z" fill="var(--male)"/>'}</svg>`;
+const dSt=stDiff(193,sp[0]),dPc=(sp[1]-0.99)*100;
+document.getElementById('insp').innerHTML=`<div class="row">${PLOT?icon('circle-dot',18):mk}<div style="flex:1"><h2 style="font-size:var(--fs-lg);margin:0">${PLOT?'Comparison':(sp[2]==='F'?'Female':'Male')} voice</h2><div class="xs muted">LibriSpeech · clip ${clipLen(sel.i)} s${LAB?' · self-reported':''}</div></div><button class="iconbtn fav" aria-pressed="false" aria-label="Add to favourites">${icon('star',20)}</button><button class="iconbtn" aria-label="Close">${icon('x',20)}</button></div>
+<div class="playrow">${ring(0,{lg:true,label:'Play voice clip'})}<button class="btn btn-secondary">${icon('arrow-left-right',16)}Play mine, then this voice</button></div>
+<div class="kv"><div><div class="xs muted">Pitch</div><span class="num">${sp[0].toFixed(0)}</span> <span class="muted sm">Hz</span></div><div><div class="xs muted">Resonance</div><span class="num">${Math.round(sp[1]*100)}</span> <span class="muted sm">%</span></div></div>
+<section class="col" aria-label="Compared with you"><h3 class="h">Compared with you</h3><div class="sm"><span class="muted">Pitch</span> <b>${dSt.toFixed(1).replace('-','−')} st</b> · <span class="muted">Resonance</span> <b>${(dPc<0?'−':'+')+Math.abs(dPc).toFixed(0)} pts</b></div></section>
+${heardBlock(H)}`;
+document.getElementById('sheet').innerHTML=`<div class="grab"></div><div class="row">${mk}<b>${PLOT?'Comparison':(sp[2]==='F'?'Female':'Male')} voice</b><span class="xs muted">LibriSpeech · ${clipLen(sel.i)} s</span><span class="spacer"></span><button class="iconbtn" aria-label="Close">${icon('x',20)}</button></div>
+<div class="row">${ring(0,{label:'Play voice clip'})}<div style="flex:1"><b class="num" style="font-size:var(--fs-xl)">${sp[0].toFixed(0)}</b> <span class="sm muted">Hz</span> <b class="num" style="font-size:var(--fs-xl);margin-left:var(--sp-2)">${Math.round(sp[1]*100)}</b> <span class="sm muted">%</span><div class="xs muted" style="font-variant-numeric:tabular-nums">${dSt.toFixed(1).replace('-','−')} st · ${(dPc<0?'−':'+')+Math.abs(dPc).toFixed(0)} pts vs you</div></div></div>
+<div class="hline" style="margin-top:var(--sp-2)"><span class="ic">${icon('ear',16)}</span><span class="vh">Heard as: ${H?`${SHORT[H.b]}, ${spanText(H)}`:'Less certain'}</span><span aria-hidden="true" class="hcell">${mini(H)}<b class="sm">${H?SHORT[H.b]:'Less certain'}</b></span>${YOU&&H?`<span class="xs muted" aria-hidden="true">· you: ${SHORT[youBand].toLowerCase()}</span><span class="vh">You: ${SHORT[youBand].toLowerCase()}</span>`:''}</div>`;
+if(LIST){document.getElementById('app').classList.remove('has-inspector');document.getElementById('insp').remove();document.getElementById('sheet').remove();}
+</script></body></html>
