@@ -25,7 +25,7 @@ pub struct SegParams {
 
 impl Default for SegParams {
     fn default() -> Self {
-        SegParams { kappa: 1.0, lm: 1.0, alpha: 0.5, stay: 0.8, lag: 20 }
+        SegParams { kappa: 0.7, lm: 1.0, alpha: 0.2, stay: 0.8, lag: 10 }
     }
 }
 
@@ -172,6 +172,6 @@ mod tests {
         let mut out = vec![];
         rows.iter().for_each(|r| s.push(r, &[0.0; NC], &mut out));
         assert_eq!(out.len(), 1);
-        assert_eq!(s.open(), Some(Seg { cls: 1, start: 10, end: 490, done: false }));
+        assert_eq!(s.open(), Some(Seg { cls: 1, start: 10, end: 500, done: false }));
     }
 }

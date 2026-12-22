@@ -536,71 +536,111 @@ def breakdown(ss, tr, name, theta=0.5):
     )
 
 
-def held(ss, name, logA, ex):
-    """Held vowels: per hold (without its first and last 0.1 s) the share of frames with the vowel sung, the number of labels a dot stream every
-    0.3 s would show, whether one label covers at least 90 % of it, and the spread of those dots' values."""
+def held(ss, name, model):
+    """Held vowels, under today's rule and the shipped search: pieces of 0.15 s from the start of what is labelled; per hold (its first and last
+    0.1 s left out) the share of it with a value, the share labelled right, holds without any value, whether one label covers 90 % of what is
+    labelled, and the spread of the values."""
     out = {}
-    for tag, kind, p in (
-        ("today", "frames", dict(theta=0.5)),
-        ("vit", "vit", dict(kappa=1.0, lm=1.0, alpha=0.5)),
-    ):
-        dec = list(ex.map(job, [(s, name, kind, p, (logA, np.zeros(NC))) for s in ss]))
-        rows = []
-        ivs = []
-        ws = []
-        for i, (s, (seg, w)) in enumerate(zip(ss, dec)):
-            lab = np.full(len(s.lp(name)), -1)
-            for (a, b), k in zip(seg, w.argmax(1)):
-                lab[a:b] = k
+    decs = {"today": [dec_frames(s.lp(name), 0.5) for s in ss]}
+    if model != "have":
+        decs["search"] = rust_segments(ss, name, model)
+    for tag, dec in decs.items():
+        ivs, ws = [], []
+        for seg, w in dec:
             iv, ww = [], []
-            for x, y, c in zip(s.start, s.end, s.cls):
-                q = lab[int(x * 100) + 10 : int(y * 100) - 10]
-                if len(q) < 30:
-                    continue
-                n = np.bincount(q[q >= 0], minlength=10)
-                rows.append(
-                    (
-                        G[c],
-                        (q == G[c]).mean(),
-                        n.max() / len(q),
-                        n.argmax() if n.max() else -1,
-                        (q >= 0).mean(),
-                        i,
-                        len(iv),
-                        len(q) // 30,
-                    )
-                )
-                for k in range(len(q) // 30):
-                    z = q[30 * k : 30 * k + 30]
-                    m = np.bincount(z[z >= 0], minlength=10)
-                    iv.append((x + 0.1 + 0.3 * k, x + 0.4 + 0.3 * k))
-                    ww.append(
-                        np.eye(10)[m.argmax()] if m.max() >= 15 else np.full(10, np.nan)
-                    )
+            for (a, b), x in zip(seg_time(seg), w):
+                n = max(int((b - a) / 0.15 + 1e-6), 1)
+                iv += [(a + 0.15 * k, min(a + 0.15 * (k + 1), b)) for k in range(n)]
+                ww += [x] * n
             ivs.append(np.array(iv).reshape(-1, 2))
             ws.append(np.array(ww).reshape(-1, 10))
         ms = measure(ss, ivs)
-        vals = [
-            (values(m) * w).sum(1) if len(m) else np.zeros(0) for m, w in zip(ms, ws)
-        ]
+        rows = []
+        for s, iv, w, m in zip(ss, ivs, ws, ms):
+            v = (values(m) * w).sum(1) if len(m) else np.zeros(0)
+            for x, y, c in zip(s.start + 0.1, s.end - 0.1, s.cls):
+                if y - x < 0.3:
+                    continue
+                ov = np.clip(np.minimum(iv[:, 1], y) - np.maximum(iv[:, 0], x), 0, None)
+                lab = w.argmax(1) if len(w) else np.zeros(0, int)
+                fin = np.isfinite(v) & (ov > 0.02)
+                n = np.bincount(lab, ov, minlength=10)
+                rows.append(
+                    (
+                        G[c],
+                        ov[lab == G[c]].sum() / (y - x),
+                        ov[fin].sum() / (y - x),
+                        not fin.any(),
+                        n.max() >= 0.9 * max(n.sum(), 1e-9) and n.sum() > 0,
+                        np.std(v[fin]) if fin.sum() >= 3 else np.nan,
+                    )
+                )
         for v in (0, 7, 9):
-            r = [x for x in rows if x[0] == v]
-            dots = [vals[x[5]][x[6] : x[6] + x[7]] for x in r]
-            sd = [np.nanstd(d) for d in dots if np.isfinite(d).sum() >= 3]
-            o = out[f"{tag} {VOW[v]}"] = dict(
+            r = np.array([x[1:] for x in rows if x[0] == v], float)
+            if not len(r):
+                continue
+            o = out[f"{ss[0].arm} {tag} {VOW[v]}"] = dict(
                 holds=len(r),
-                right_frames=float(np.mean([x[1] for x in r])),
-                one_label=float(np.mean([x[2] >= 0.9 for x in r])),
-                any_vowel=float(np.mean([x[4] for x in r])),
-                dots_with_value=float(np.mean(np.isfinite(np.concatenate(dots)))),
-                value_sd=float(np.median(sd)) if sd else None,
-                main_labels={
-                    VOW[k]: int(sum(x[3] == k for x in r))
-                    for k in range(10)
-                    if any(x[3] == k for x in r)
-                },
+                right_share=round(float(r[:, 0].mean()), 3),
+                shown_share=round(float(r[:, 1].mean()), 3),
+                no_value=int(r[:, 2].sum()),
+                one_label=round(float(r[:, 3].mean()), 3),
+                value_sd=round(float(np.nanmedian(r[:, 4])), 3)
+                if np.isfinite(r[:, 4]).any()
+                else None,
             )
-            print("held", name, tag, VOW[v], json.dumps(o))
+            print(ss[0].arm, name, tag, VOW[v], json.dumps(o))
+    return out
+
+
+def by_length(ss, tr, ivs, ws, meas):
+    """Values by the length measured (voiced, loud frames), with and without the filter on the two halves (over 15 % apart: dropped): their
+    scatter around the speaker's own level (the median of the speaker's values from 80 ms or more), the mean stray beyond what longer dots of the
+    same vowels show, and the share within TOL of the true vowel's value."""
+    rows = []
+    for i, s in enumerate(ss):
+        if not len(ivs[i]):
+            continue
+        k = ws[i].argmax(1)
+        j = np.arange(len(k))
+        m = meas[i]
+        v, f, h = values(m)[j, k], m[j, 5 + k], m[j, 15 + k]
+        n = m[:, 2]
+        long = np.isfinite(v) & (n >= 8)
+        if long.sum() < 10:
+            continue
+        pos = {q: t for t, q in zip(tr.val[i], tr.k[i])}
+        t = np.array([pos.get(q, np.nan) for q in assign(s, ivs[i])[0]])
+        agree = ~(np.abs(f - h) > np.log(1.15))
+        rows += [
+            (n[x], k[x], v[x] - np.median(v[long]), agree[x], abs(v[x] - t[x]) <= TOL)
+            for x in np.flatnonzero(np.isfinite(v))
+        ]
+    r = np.array(rows, float)
+    out = {}
+    for tag, q in (("all", r), ("halves", r[r[:, 3] > 0])):
+        lg = q[q[:, 0] >= 8]
+        off = np.array(
+            [
+                lg[lg[:, 1] == v, 2].mean() if (lg[:, 1] == v).sum() > 20 else 0
+                for v in range(10)
+            ]
+        )
+        for a, b in ((3, 5), (5, 8), (8, 12), (12, 999), (3, 999)):
+            z = q[(q[:, 0] >= a) & (q[:, 0] < b)]
+            base = r[(r[:, 0] >= a) & (r[:, 0] < b)]
+            if len(z) > 20:
+                out[f"{tag} {a}-{b}"] = dict(
+                    n=len(z),
+                    kept=round(len(z) / len(base), 3),
+                    sd=round(float(z[:, 2].std()), 3),
+                    mad_sd=round(
+                        1.4826 * float(np.median(np.abs(z[:, 2] - np.median(z[:, 2])))),
+                        3,
+                    ),
+                    stray=round(float((z[:, 2] - off[z[:, 1].astype(int)]).mean()), 3),
+                    right=round(float(z[:, 4].mean()), 3),
+                )
     return out
 
 
@@ -653,14 +693,15 @@ def main():
     )
     groups = {}
     for s in ss:
-        if s.arm != "held":
+        if not s.arm.startswith("held"):
             groups.setdefault(s.name, []).append(s)
     res = {}
     ex = ProcessPoolExecutor(4)
     for n, _ in models:
-        hs = [s for s in ss if s.arm == "held"]
-        if hs:
-            res[f"held {n}"] = held(hs, n, logA, ex)
+        for arm in ("held", "heldalone", "heldtalk"):
+            hs = [s for s in ss if s.arm == arm]
+            if hs:
+                res[f"{arm} {n}"] = held(hs, n, files[n])
     print(f"{'':44s}", " ".join(f"{h[-6:]:>6s}" for h in HEAD))
     for g, gs in groups.items():
         tr = Truth(gs)
@@ -683,6 +724,8 @@ def main():
             "measurable %.3f" % R["measurable"],
         )
         put("truth", tiv, [onehot(l) for l in tr.lab], meas=tr.m)
+        R["truth by length"] = by_length(gs, tr, tiv, [onehot(l) for l in tr.lab], tr.m)
+        print(g, "truth by length", json.dumps(R["truth by length"]))
         put(
             "truth_soft_none",
             tiv,
@@ -730,7 +773,7 @@ def main():
                     tl.append(w)
                 put(f"{tag} + true label", ivs, tl, meas=meas)
             if files[n] != "have":
-                for p in [dict(lag=x) for x in (5, 10, 15, 20, 30, 50)] + [
+                for p in [dict(lag=x) for x in (5, 10, 30)] + [
                     dict(lag=30, kappa=k, lm=l, alpha=al)
                     for k in (0.5, 0.7, 1.0)
                     for l in (0.5, 1.0)
@@ -738,11 +781,13 @@ def main():
                     if a.sweep
                 ]:
                     d = rust_segments(gs, n, files[n], **p)
-                    put(
-                        f"{n} search " + ",".join(f"{v:g}" for v in p.values()),
-                        [seg_time(x[0]) for x in d],
-                        [x[1] for x in d],
-                    )
+                    tag = f"{n} search " + ",".join(f"{v:g}" for v in p.values())
+                    iv, w = [seg_time(x[0]) for x in d], [x[1] for x in d]
+                    ms = measure(gs, iv)
+                    put(tag, iv, w, meas=ms)
+                    if p == dict(lag=10):
+                        R[f"{tag} by length"] = by_length(gs, tr, iv, w, ms)
+                        print(g, tag, "by length", json.dumps(R[f"{tag} by length"]))
             if a.has_text and any(any(s.text) for s in gs):
                 free = list(
                     ex.map(
