@@ -37,7 +37,7 @@
   import type { Reference } from '../lib/reference';
   import { pickVoice, tone } from '../lib/liveexamples';
   import { Announcer, Settle } from '../lib/liveannounce';
-  import { gapOf, GAP_TEXT, type LiveReading } from '../lib/livestate';
+  import { gapOf, GAP_TEXT, heard, type LiveReading } from '../lib/livestate';
   import { availableMeasures, type MeasureId } from '../lib/livemeasures';
   import { ReplayBuffer } from '../lib/livereplay';
   import { breathState, lanePos, usualBreath, verdict, type OwnState } from '../lib/liveown';
@@ -238,7 +238,7 @@
   const axis = $derived(axisHeld ?? axisFor(target, startHz, own));
   const sheetAxis = $derived(axisFor({ kind: 'none' }, startHz, own));
   const chipReady = $derived(sessionsLoaded || liveTarget.choice !== null);
-  const gap = $derived(gapOf(r, listening, heardS));
+  const gap = $derived(gapOf(r, listening, heard(frames.length, heardS)));
   const hzNow = $derived(listening ? r.hz : done ? lastHz : null);
   const status = $derived(gap ? null : pitchStatus(target, hzNow));
   $effect(() => {
