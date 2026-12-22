@@ -282,6 +282,54 @@ pub fn level_segments(x: &[f32], sr: u32) -> (Vec<(f64, f64)>, Vec<(f64, f64)>) 
     (speech, pauses)
 }
 
+/// Levels (dB) of the consecutive `FRAME_S` frames of `x`, as `check_audio` frames them (a partial last frame is left out).
+pub fn frame_db(x: &[f32], sr: u32) -> Vec<f64> {
+    let fl = ((FRAME_S * sr as f64).round() as usize).max(1);
+    (0..x.len() / fl)
+        .map(|f| db(x[f * fl..(f + 1) * fl].iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / fl as f64))
+        .collect()
+}
+
+/// `check_audio`'s pauses of frame levels `rms` whose loud level (95th percentile) is `peak`: per frame, is it below
+/// `p05 + PAUSE_FRACTION (peak - p05)`, and the runs of such frames at least `MIN_PAUSE_S` long (frame index ranges).
+fn pause_runs(rms: &[f64], peak: f64) -> (Vec<bool>, Vec<(usize, usize)>) {
+    let nf = rms.len();
+    let p05 = pct(rms, 0.05);
+    let thr = p05 + PAUSE_FRACTION * (peak - p05);
+    let is_pause: Vec<bool> = rms.iter().map(|v| *v < thr).collect();
+    let min_run = (MIN_PAUSE_S / FRAME_S).round() as usize;
+    let mut runs: Vec<(usize, usize)> = vec![];
+    let mut st: Option<usize> = None;
+    for f in 0..=nf {
+        if f < nf && is_pause[f] {
+            st.get_or_insert(f);
+        } else if let Some(a) = st.take() {
+            if f - a >= min_run {
+                runs.push((a, f));
+            }
+        }
+    }
+    (is_pause, runs)
+}
+
+/// The noise floor of `check_audio`: the median level of the frames of the pause runs.
+fn pause_floor(rms: &[f64], runs: &[(usize, usize)]) -> f64 {
+    let pf: Vec<f64> = runs.iter().flat_map(|&(a, b)| rms[a..b].iter().cloned()).collect();
+    pct(&pf, 0.5)
+}
+
+/// Voice over the pause floor (dB) of frame levels `rms` (as `frame_db` gives them), the "noise" figure of `check_audio`
+/// (its `snr_db`): the 95th percentile frame level minus the median level of the frames in pauses of at least
+/// `MIN_PAUSE_S`. None with fewer than 10 frames or no such pause. `check_audio(x, sr).snr_db == voice_over_floor(&frame_db(x, sr))`.
+pub fn voice_over_floor(rms: &[f64]) -> Option<f64> {
+    if rms.len() < 10 {
+        return None;
+    }
+    let peak = pct(rms, 0.95);
+    let (_, runs) = pause_runs(rms, peak);
+    (!runs.is_empty()).then(|| peak - pause_floor(rms, &runs))
+}
+
 /// Run every check on a mono recording (samples in +-1) at its native rate.
 pub fn check_audio(x: &[f32], sr: u32) -> Report {
     let mut r = Report {
@@ -302,9 +350,7 @@ pub fn check_audio(x: &[f32], sr: u32) -> Report {
     }
     r.peak_abs = x.iter().fold(0.0_f64, |m, v| m.max(v.abs() as f64));
     r.clip_frac = crate::cues::clip_fraction(x);
-    let rms: Vec<f64> = (0..nf)
-        .map(|f| db(x[f * fl..(f + 1) * fl].iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / fl as f64))
-        .collect();
+    let rms = frame_db(x, sr);
     let peak = pct(&rms, 0.95);
     r.peak_db = peak;
     fn add(f: &mut Vec<Finding>, id: &'static str, status: Status, value: f64, detail: String) {
@@ -337,21 +383,7 @@ pub fn check_audio(x: &[f32], sr: u32) -> Report {
         r.clip_frac,
         format!("{:.4}% of samples at full scale", r.clip_frac * 100.0),
     );
-    let p05 = pct(&rms, 0.05);
-    let thr = p05 + PAUSE_FRACTION * (peak - p05);
-    let is_pause: Vec<bool> = rms.iter().map(|v| *v < thr).collect();
-    let min_run = (MIN_PAUSE_S / FRAME_S).round() as usize;
-    let mut runs: Vec<(usize, usize)> = vec![];
-    let mut st: Option<usize> = None;
-    for f in 0..=nf {
-        if f < nf && is_pause[f] {
-            st.get_or_insert(f);
-        } else if let Some(a) = st.take() {
-            if f - a >= min_run {
-                runs.push((a, f));
-            }
-        }
-    }
+    let (is_pause, runs) = pause_runs(&rms, peak);
     r.pause_runs = runs
         .iter()
         .map(|&(a, b)| (a as f64 * FRAME_S, b as f64 * FRAME_S))
@@ -381,7 +413,7 @@ pub fn check_audio(x: &[f32], sr: u32) -> Report {
         return r;
     }
     let pf: Vec<f64> = runs.iter().flat_map(|&(a, b)| rms[a..b].iter().cloned()).collect();
-    let floor = pct(&pf, 0.5);
+    let floor = pause_floor(&rms, &runs);
     r.noise_floor_db = Some(floor);
     let snr = peak - floor;
     r.snr_db = Some(snr);

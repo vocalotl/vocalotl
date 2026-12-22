@@ -119,6 +119,14 @@ pub fn voiced_chunks_gate(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64) -> Vec
 
 /// [`voiced_chunks_gate`] keeping only the frames where `mask` (one per F0 frame) is true, when given.
 pub fn voiced_chunks_mask(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64, mask: Option<&[bool]>) -> Vec<(f64, f64)> {
+    voiced_runs_mask(x, fs, f0, drop_db, mask)
+        .into_iter()
+        .flat_map(|(a, i)| cut_run(a, i, f0.hop))
+        .collect()
+}
+
+/// The voiced runs of `voiced_chunks_mask` as frame index ranges `a..i`, before they are cut.
+pub fn voiced_runs_mask(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64, mask: Option<&[bool]>) -> Vec<(usize, usize)> {
     let n = f0.f0.len();
     let hop = f0.hop;
     let lv = frame_levels(x, fs, hop, n);
@@ -148,19 +156,23 @@ pub fn voiced_chunks_mask(x: &[f32], fs: u32, f0: &F0Track, drop_db: f64, mask: 
         while i < n && ok[i] {
             i += 1;
         }
-        let (t0, t1) = (a as f64 * hop - hop / 2.0, (i - 1) as f64 * hop + hop / 2.0);
-        let t0 = t0.max(0.0);
-        let len = t1 - t0;
-        let k = (len / CHUNK_MAX_S).ceil().max(1.0) as usize;
-        let piece = len / k as f64;
-        if piece < CHUNK_MIN_S {
-            continue;
-        }
-        for j in 0..k {
-            out.push((t0 + j as f64 * piece, t0 + (j + 1) as f64 * piece));
-        }
+        out.push((a, i));
     }
     out
+}
+
+/// The chunks (s) of the voiced run of frames `a..i` (frame `k` at `k hop`): the run from half a hop before its first frame to half a
+/// hop after its last, cut into the fewest equal pieces of at most `CHUNK_MAX_S`; none when a piece would be under `CHUNK_MIN_S`.
+pub fn cut_run(a: usize, i: usize, hop: f64) -> Vec<(f64, f64)> {
+    let (t0, t1) = (a as f64 * hop - hop / 2.0, (i - 1) as f64 * hop + hop / 2.0);
+    let t0 = t0.max(0.0);
+    let len = t1 - t0;
+    let k = (len / CHUNK_MAX_S).ceil().max(1.0) as usize;
+    let piece = len / k as f64;
+    if piece < CHUNK_MIN_S {
+        return vec![];
+    }
+    (0..k).map(|j| (t0 + j as f64 * piece, t0 + (j + 1) as f64 * piece)).collect()
 }
 
 /// One chunk as a token record (`tokens::Token` layout): DAP formants at the five ceilings when `formants`, harmonic frames always.

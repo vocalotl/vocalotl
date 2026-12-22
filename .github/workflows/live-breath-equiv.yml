@@ -1,0 +1,154 @@
+# Live breathiness implementation-equivalence check (docs/research/prereg-live-breath-equivalence.md): the app's path
+# (crates/dsp/src/livebreath.rs worker_readings: windowed live tracker, 48 kHz input, 128-sample blocks, open-run pieces) against the
+# study's estimator (livevq::run_stream, B1h 6 s + G15) on the 24 EXPLORE speakers of the gate study (never confirm), clean and with
+# DEMAND noise at 30, 20 and 15 dB. The speaker list comes from the private release cv-livevq-gate; per-speaker summaries go only to
+# the private release cv-live-breath-equiv; the score job prints pooled figures (bench/livevq/equiv_score.py). Data steps as
+# live-vq-gate.yml.
+name: live-breath-equiv
+on:
+  workflow_dispatch:
+    inputs:
+      cv_datasets:
+        description: Common Voice dataset slugs (comma-separated; a job per slug)
+        default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
+permissions:
+  contents: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  LIST_REL: cv-livevq-gate
+  REL: cv-live-breath-equiv
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cv: ${{ steps.m.outputs.cv }}
+    steps:
+      - name: Private release for the summaries
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
+          gh release view $REL -R $DATA_REPO >/dev/null 2>&1 || gh release create $REL -R $DATA_REPO --title $REL --notes "Live breathiness implementation-equivalence check: per-speaker summaries (hashed ids; private)" >/dev/null
+      - id: m
+        env:
+          CV_DATASETS: ${{ inputs.cv_datasets }}
+        run: python3 -I -c "import json, os; print('cv=' + json.dumps([s for s in os.environ['CV_DATASETS'].split(',') if s]))" >> "$GITHUB_OUTPUT"
+
+  noise:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: DEMAND channel 1, six environments, as raw f32 at 16 kHz
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet numpy soundfile
+          mkdir -p noise
+          for n in DKITCHEN DLIVING DWASHING OOFFICE PCAFETER STRAFFIC; do
+            curl -sSL --fail --retry 8 --retry-all-errors -o z.zip https://zenodo.org/records/1227121/files/${n}_16k.zip
+            unzip -q -o -j z.zip '*ch01.wav' -d d && rm z.zip
+            python3 -I -c "import soundfile as sf, sys; x, fs = sf.read('d/ch01.wav', dtype='float32'); assert fs == 16000 and x.ndim == 1; x.astype('<f4').tofile(sys.argv[1])" noise/$n.f32
+            rm -rf d
+          done
+          ls -la noise; sha256sum noise/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demand-noise
+          path: noise
+          retention-days: 7
+
+  commonvoice:
+    needs: [plan, noise]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: ${{ fromJson(needs.plan.outputs.cv) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy scipy soundfile pyworld pyarrow "setuptools<81"
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cd crates/pipeline && cargo build --release --bin vocalotl-livevq
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          name: demand-noise
+          path: noise
+      - name: Listed explore sessions of this dataset (private; counts only in the log)
+        timeout-minutes: 150
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          DATASET: ${{ matrix.dataset }}
+        run: |
+          set -euo pipefail
+          gh release download $LIST_REL -R $DATA_REPO -p livevq_gate_speakers.txt -O all_list.txt --clobber
+          awk -F'\t' '$6 == "explore"' all_list.txt > speaker_list.txt
+          rm -f all_list.txt
+          echo "listed in explore: $(wc -l < speaker_list.txt)"
+          if [ ! -s speaker_list.txt ]; then rm -f speaker_list.txt; exit 0; fi
+          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "$DATASET" \
+            --sessions --speaker-list speaker_list.txt --session-clips 20 --session-slack 0 > adapter.log 2>&1 || { echo "adapter failed"; grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true; exit 1; }
+          grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true
+          rm -f adapter.log
+      - name: Take B stream, study and app paths (private; counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          DATASET: ${{ matrix.dataset }}
+        run: |
+          set -euo pipefail
+          if [ ! -s cvw/manifest.tsv ]; then echo "no listed speaker in this dataset"; rm -rf cvw speaker_list.txt; exit 0; fi
+          python3 -I bench/livevq/phone_prep.py speaker_list.txt cvw work 2> prep.err || { echo "phone_prep failed"; exit 1; }
+          rm -rf cvw prep.err
+          if [ ! -s work/manifest.tsv ]; then echo "no usable speaker"; rm -rf work speaker_list.txt; exit 0; fi
+          TAG=$(printf '%s' "$DATASET" | sed 's/common-voice-scripted-speech-26-0-//')
+          OUT="live_breath_equiv_${TAG}.r${RUN_ID}.jsonl"
+          crates/pipeline/target/release/vocalotl-livevq --manifest work/manifest.tsv --cmudict cmudict.dict --out "$OUT" \
+            --threads 4 --n-a 6 --noise noise --breath-equiv 2> live.err || { echo "vocalotl-livevq failed"; exit 1; }
+          tail -n 1 live.err; rm -f live.err
+          echo "speakers: $(wc -l < "$OUT")"
+          gzip "$OUT"
+          sha256sum "$OUT.gz"
+          gh release upload $REL "$OUT.gz" -R $DATA_REPO --clobber
+          rm -rf work "$OUT.gz" speaker_list.txt
+
+  score:
+    needs: commonvoice
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Score (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p cv
+          gh release download $REL -R $DATA_REPO -p "live_breath_equiv_*.r${RUN_ID}.jsonl.gz" -D cv --clobber
+          ls cv | wc -l
+          sha256sum cv/* | cut -c1-64 | sort | sha256sum
+          python3 -I bench/livevq/equiv_score.py cv/*.jsonl.gz | tee live_breath_equiv.txt
+          rm -rf cv
+          sha256sum live_breath_equiv.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath-equiv-score
+          path: live_breath_equiv.txt
