@@ -64,7 +64,8 @@ npm ci
 npm run dev            # prepare-data copies WASM, model, passage and the reference table into public/data (gitignored)
 npm run check          # svelte-check
 npm test               # vitest: unit, component, pipeline on the fixture (needs public/data from prepare-data)
-npm run build && npm run e2e   # Playwright against `vite preview`; E2E_BASE_URL=<url> runs it against a deployed page
+npm run e2e            # Playwright: builds this checkout and serves it on a free port (never a running server);
+                       # E2E_BASE_URL=<url> tests a site that serves the local dist (E2E_CHECK_BUILD=0: any deployed site)
 ```
 
 Fixture: `tests/fixtures/fixture.wav` (1.4 MB, synthetic: Piper TTS, LJ Speech voice, public domain, made by

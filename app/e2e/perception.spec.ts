@@ -137,7 +137,7 @@ async function checkPage(page: Page, where: string) {
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '')).join(' | ')}`), `${where} axe`).toEqual([]);
 }
 
-const ORIGIN = new URL(process.env.E2E_BASE_URL ?? 'http://localhost:4173/').origin;
+const ORIGIN = new URL(process.env.E2E_PROD_URL!).origin;
 /// Requests that leave the app's own origin, or send data (anything but GET/HEAD).
 const outside = (page: Page) => {
   const bad: string[] = [];

@@ -3,6 +3,7 @@
 Run `npm --prefix app run check` and `npm run lint` (Sudsy, config in `sudsy.yaml`; `npm ci` once at the root) from the root. Start with `docs/plan.md` and consult `docs/research/` for evaluation protocols. Preserve consent and storage limits. Keep restricted datasets, recordings and credentials outside the checkout. For rehearsal use synthetic inputs only. Recover an existing job by source, inputs and artifacts before dispatch.
 
 Work in a fresh clone. Never force-push main.
+- `npm --prefix app run e2e` builds this checkout and serves it on a free port; it never reuses a running server and stops if the served files differ from `app/dist` (`app/README.md`).
 - No audio or large data in git; document how to fetch it. Exception: small synthetic test fixtures made from public-domain or CC0 voices, with their generator committed (for example `app/tests/fixtures/fixture.wav`, about 1.4 MB).
 
 ## Honest evaluation
