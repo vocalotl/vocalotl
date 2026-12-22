@@ -330,6 +330,29 @@ pub fn voice_over_floor(rms: &[f64]) -> Option<f64> {
     (!runs.is_empty()).then(|| peak - pause_floor(rms, &runs))
 }
 
+/// Voice over the floor of recent pauses (dB), a faster "Too noisy" for live breathiness (`docs/research/prereg-live-breath-noise-real.md`):
+/// the voice level is [`voice_over_floor`]'s (95th percentile of all of `rms`); the floor is the median level of the pauses (runs of at
+/// least `MIN_PAUSE_S` below `p05 + PAUSE_FRACTION (peak - p05)`, `check_audio`'s rule) among the last `recent` frames, with `p05` of
+/// those frames. Without such a pause there, the same over the last 2, 4, ... times `recent` frames, and at last [`voice_over_floor`] of
+/// all of `rms`. A pause is judged against the quietest frames of the last seconds, not of the whole minute, so a room that got
+/// louder is not taken for speech until it fills most of the minute.
+pub fn voice_over_recent_floor(rms: &[f64], recent: usize) -> Option<f64> {
+    if rms.len() < 10 {
+        return None;
+    }
+    let peak = pct(rms, 0.95);
+    let mut span = recent.max(10);
+    while span < rms.len() {
+        let tail = &rms[rms.len() - span..];
+        let (_, runs) = pause_runs(tail, peak);
+        if !runs.is_empty() {
+            return Some(peak - pause_floor(tail, &runs));
+        }
+        span *= 2;
+    }
+    voice_over_floor(rms)
+}
+
 /// Run every check on a mono recording (samples in +-1) at its native rate.
 pub fn check_audio(x: &[f32], sr: u32) -> Report {
     let mut r = Report {
@@ -978,6 +1001,29 @@ mod tests {
             let vi = out.iter().any(|f| f.id == "voice-isolation");
             assert_eq!((bl, vi), (want_bl, want_vi), "{name}: {out:?}");
         }
+    }
+
+    #[test]
+    fn recent_floor_sees_a_louder_room_that_the_minute_floor_misses() {
+        // 20 ms levels: speech at -20 dB in 1.4 s turns, 0.7 s pauses; the room at -65 dB for 50 s, then -38 dB for 10 s
+        let mut lv = vec![];
+        for k in 0..29 {
+            let room = if k < 24 { -65.0 } else { -38.0 };
+            lv.extend(std::iter::repeat(-20.0).take(70));
+            lv.extend(std::iter::repeat(room).take(35));
+        }
+        let all = voice_over_floor(&lv).unwrap();
+        assert!(all > 40.0, "the minute's floor is still the quiet room: {all}");
+        let recent = voice_over_recent_floor(&lv, 300).unwrap();
+        assert!((recent - 18.0).abs() < 0.5, "{recent}");
+        // no pause among the recent frames: the last pauses before them (the louder room), not the minute's figure
+        let mut talk = lv.clone();
+        talk.extend(std::iter::repeat(-20.0).take(300));
+        assert!((voice_over_recent_floor(&talk, 300).unwrap() - 18.0).abs() < 0.5);
+        // no pause at all: the minute's figure (none)
+        let flat = vec![-20.0; 3000];
+        assert_eq!(voice_over_recent_floor(&flat, 300), voice_over_floor(&flat));
+        assert_eq!(voice_over_recent_floor(&lv[..5], 300), None);
     }
 
     #[test]
