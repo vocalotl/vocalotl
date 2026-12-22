@@ -60,10 +60,16 @@ pub struct Spec {
     pub speech: Option<SpeechGate>,
 }
 
-/// The voicing gate of the app's live pitch (`app/src/lib/livepitch.ts` `Classifier`): a frame counts when the F0 tracker calls it
-/// voiced, pYIN's voicing probability is at least `theta`, its level is at least `margin_db` above the noise floor (the quietest
-/// frame the tracker calls unvoiced among the last `FLOOR_FRAMES` frames), and it belongs to a run of at least `min_run` such frames
-/// (gaps of up to `HANGOVER` frames after a shown frame do not restart the count).
+/// The speech gate of the live weight and breathiness research, modelled on the voicing gate of round 1 of the live pitch
+/// (`docs/research/prereg-live-vq-gate.md`). It is NOT the app's pitch gate: the pitch `Classifier` (`app/src/lib/livepitch.ts`) is
+/// shipped with no level test, and its optional gate (off) moves the noise floor only on unvoiced frames, so in a held note longer
+/// than the floor's window the floor stays where it was. Here a frame counts when the F0 tracker calls it voiced, pYIN's voicing
+/// probability is at least `theta`, its level is at least `margin_db` above the noise floor (the quietest frame the tracker calls
+/// unvoiced among the last `FLOOR_FRAMES` frames; entries expire on every frame, voiced or not, down to the most recent unvoiced
+/// frame, which never expires), and it belongs to a run of at least `min_run` such frames (gaps of up to `HANGOVER` frames after
+/// a shown frame do not restart the count). So after a held voiced stretch of more than `FLOOR_FRAMES` the floor is the level of the
+/// last unvoiced frame before it (a loud breath or onset), not the quietest one; see the test
+/// `held_vowel_after_a_loud_breath_is_gated_once_the_quiet_floor_expires` in `livebreath`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpeechGate {
     pub margin_db: f64,
@@ -71,9 +77,9 @@ pub struct SpeechGate {
     pub theta: f64,
 }
 
-/// Frames of the noise floor's memory (3 s at 10 ms), as the app's live pitch (`FLOOR_N`).
+/// Frames of the noise floor's memory (3 s at 10 ms), the same length as the app's live pitch (`FLOOR_N`); the expiry rule differs (see [`SpeechGate`]).
 pub const FLOOR_FRAMES: usize = 300;
-/// As the app's live pitch (`HANGOVER`).
+/// The same value as the app's live pitch (`HANGOVER`).
 pub const HANGOVER: usize = 3;
 /// Frames whose level window is more than this share exact zeros do not set the noise floor: digital silence, which only the joins
 /// of the research streams have (a frame half in a join would set the floor below the room's noise).

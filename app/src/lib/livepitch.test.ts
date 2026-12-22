@@ -106,6 +106,16 @@ describe('Classifier with the candidate gate and smoother (not shipped)', () => 
     expect(r.rev[27]).toBe(20);
     expect(r.states.slice(20)).toEqual(Array(12).fill('ok'));
   });
+  // Review of round 2: the candidate and the harness baseline inherited holdOct 8 and octRefS 0.4 from SETTINGS, so a rerun at HEAD
+  // would not reproduce the round-1 candidate (they are pinned to round 1's octave handling).
+  it('is pinned to round 1 octave handling: 3 frames make a leap, whatever SETTINGS holds', () => {
+    expect(CANDIDATE.holdOct).toBe(3);
+    expect(CANDIDATE.octRefS).toBeUndefined();
+    const fs = [...steady(0, 20), ...steady(190, 30), ...steady(95, 7), ...steady(190, 20)];
+    const c = new Classifier(CANDIDATE);
+    fs.forEach((f) => c.push(f, f > 0 ? 0.9 : 0, f > 0 ? -20 : -60));
+    expect(c.frames.slice(50, 57).filter((f) => f.st === 'oct').length).toBe(3);
+  });
   it('gates frames less than 10 dB above the noise floor (the quietest unvoiced frame of the last 3 s), even if pYIN calls them voiced', () => {
     const c = new Classifier(CANDIDATE);
     for (let k = 0; k < 300; k++) c.push(k % 7 === 0 ? 150 + (k % 5) * 20 : 0, 0.3, -50 + (k % 3)); // noise, with "voiced" frames

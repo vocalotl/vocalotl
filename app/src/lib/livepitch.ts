@@ -127,6 +127,10 @@ export const CANDIDATE: Settings = {
   minRun: 8,
   medianN: 3,
   smoother: () => new OneEuro(0.5, 0.5),
+  // pinned to round 1 (octave handling as it was: 3 frames make a leap, the reference goes with the smoother); without these it
+  // would inherit the shipped round-2 values through {...SETTINGS, ...s}
+  holdOct: 3,
+  octRefS: undefined,
 };
 /** Shipped: no gate beyond the tracker's own voicing, no smoothing; frames are never held back or redrawn; the octave reference is
  *  kept across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read

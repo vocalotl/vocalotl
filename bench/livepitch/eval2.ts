@@ -72,7 +72,9 @@ export const settingsOf = (sp: Spec): Partial<Settings> => {
 };
 export const SHIPPED: Cand = {
   label: 'SHIPPED (no gate, no smoother)',
-  spec: { theta: 0, marginDb: null, minRun: 1, medianN: 1, oneEuro: null },
+  // The round-2 baseline, pinned: the app's SETTINGS now has holdOct 8 and octRefS 0.4 (the round-2 result), and a candidate inherits
+  // them through {...SETTINGS, ...s}; without these two fields a rerun would score the new shipping state as the baseline.
+  spec: { theta: 0, marginDb: null, minRun: 1, medianN: 1, oneEuro: null, holdOct: 3, octRefS: undefined },
   changes: 0,
   gated: false,
 };
@@ -551,6 +553,12 @@ function selftest() {
     console.log('ok', n, v);
   };
   const shown = (fs: number[]) => run({ f: fs, vp: fs.map(() => 0.9), db: fs.map(() => -20) }, settingsOf(SHIPPED.spec));
+  // the baseline is the round-2 one (holdOct 3, no kept reference), not the app's current SETTINGS: a 70 ms octave error is drawn
+  // after 3 flagged frames in the baseline, flagged throughout in the frozen candidate (fails if SHIPPED inherits holdOct 8)
+  const octErr = [...Array<number>(30).fill(190), ...Array<number>(7).fill(95), ...Array<number>(20).fill(190)];
+  const oct = (c: Cand) => run({ f: octErr, vp: octErr.map(() => 0.9), db: octErr.map(() => -20) }, settingsOf(c.spec)).frames.slice(30, 37).filter((f) => f.st === 'oct').length;
+  t('baseline: 70 ms octave error flagged for 3 frames, then drawn', oct(SHIPPED), 3);
+  t('frozen candidate: 70 ms octave error flagged throughout', oct(octaveVariants(SHIPPED)[3]), 7);
   const steadyRef = (n: number) => Array<number>(n).fill(200);
   const up = (n: number, at: number) => Array.from({ length: n }, (_, i) => (i >= at ? 200 * 2 ** (3 / 12) : 200));
   t('flat line', glitchesOnScreen(shown(steadyRef(100)), steadyRef(100)), 0);

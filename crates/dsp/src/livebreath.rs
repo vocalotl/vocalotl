@@ -273,6 +273,40 @@ mod tests {
         assert_eq!((r.value, r.voice_over_noise_db, r.speech_s), (None, None, 0.0));
     }
 
+    /// Documents current behaviour (not a rule change): the research gate (G15) expires floor entries on every frame, voiced or not,
+    /// down to the latest unvoiced frame, so in a held vowel longer than the floor's 3 s memory the floor becomes the level of the last
+    /// unvoiced frame before it. Here: 1 s of quiet room (-60 dB), a 0.3 s loud unvoiced breath (-30 dB), then a 6 s vowel at -20 dB,
+    /// 10 dB above the breath (inside G15's 15 dB). The vowel is read while the quiet frames are within 3 s of it and gated after.
+    /// The app's pitch `Classifier` keeps the quiet floor through the whole note (it moves only on unvoiced frames).
+    #[test]
+    fn held_vowel_after_a_loud_breath_is_gated_once_the_quiet_floor_expires() {
+        let fs = 16000u32;
+        let (quiet, breath, vowel) = (100usize, 30usize, 600usize);
+        let mut lv = vec![-60.0; quiet];
+        lv.extend(vec![-30.0; breath]);
+        lv.extend(vec![-20.0; vowel]);
+        let mut vo = vec![false; quiet + breath];
+        vo.extend(vec![true; vowel]);
+        let (x, f0) = frames_like(&lv, &vo);
+        let g = gate("G15").unwrap();
+        let (mask, floors) = speech_frames_floor(&x, fs, &f0, &g);
+        let v0 = quiet + breath;
+        let read = (v0..v0 + vowel).filter(|&i| mask[i]).count();
+        let first_gated = (v0..v0 + vowel).find(|&i| !mask[i] && mask[i - 1]).expect("the vowel is gated at some point");
+        println!("held vowel: {read} of {vowel} frames read ({:.1} %), {} gated; first gated frame {} ({:.2} s into the vowel)",
+            100.0 * read as f64 / vowel as f64, vowel - read, first_gated, (first_gated - v0) as f64 / 100.0);
+        // the quiet floor (-60 dB) lasts until its last frame (index quiet - 1) is 300 frames old; then the breath's level is the floor
+        assert!((floors[v0 + 10].unwrap() - -60.0).abs() < 1.0);
+        // at the end the floor is the last unvoiced frame (the breath's last frame, a little above -30 dB because its level window
+        // reaches into the vowel): less than 15 dB under the vowel
+        let end = floors[v0 + vowel - 1].unwrap();
+        assert!(end > -35.0 && -20.0 - end < 15.0, "floor {end:.1} dB");
+        // measured: 269 of the 600 vowel frames (44.8 %) are read (the vowel's frames up to frame 398, while the quiet floor holds;
+        // the first gated frame is 399, 2.69 s into the vowel); the other 331 (55.2 %) are gated
+        assert_eq!((read, vowel - read, first_gated), (269, 331, 399));
+        assert!(mask[first_gated..v0 + vowel].iter().all(|&m| !m), "once gated, the vowel stays gated to its end");
+    }
+
     fn frames_like(levels: &[f64], voiced: &[bool]) -> (Vec<f32>, F0Track) {
         let x: Vec<f32> = levels
             .iter()
