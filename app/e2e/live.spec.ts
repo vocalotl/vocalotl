@@ -60,6 +60,7 @@ const live = async (page: Page, h = 190) => {
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await voice.room();
   await voice.set(h);
   await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(h - 5);
   return voice;
@@ -108,7 +109,10 @@ test.describe('phone 390', () => {
     await expect(page.getByTestId('live-pill')).toHaveCount(1);
     await expect(page.getByTestId('live-pill')).toHaveText('In range');
     await expect(page.getByText(/^Voice( heard)?$/)).toHaveCount(0);
-    await expect(page.getByTestId('live-trace').locator('path[data-run=ok]').first()).toBeVisible();
+    // drawn: a solid run with a length (a steady voice's smoothed line can be exactly flat, a box 0 px high, which Playwright calls hidden)
+    const ok = page.getByTestId('live-trace').locator('path[data-run=ok]').first();
+    await expect.poll(() => ok.evaluate((e: SVGPathElement) => e.getTotalLength()).catch(() => 0)).toBeGreaterThan(2);
+    await expect(ok).toHaveCSS('visibility', 'visible');
     await voice.set(260);
     await expect(page.getByTestId('live-pill')).toHaveText('Above', { timeout: 6000 });
     await shot(page, 'live-390');
@@ -273,6 +277,7 @@ test.describe('phone 390', () => {
     await page.goto('./#/live');
     await page.getByTestId('live-start').click();
     await expect(page.getByTestId('live-state')).toHaveText('Listening');
+    await voice.room();
     await voice.set(230);
     await expect(page.getByTestId('live-pill')).toHaveText('Above start', { timeout: 8000 });
     await expect(page.getByTestId('live-trace')).toContainText('Start 190');
@@ -455,6 +460,7 @@ test('Live: no request beyond the site, nothing stored, works offline once loade
   const n0 = seen.length;
   await context.setOffline(true);
   await page.getByTestId('live-start').click();
+  await voice.room();
   await voice.set(190);
   await expect.poll(() => hz(page), { timeout: 5000 }).toBeGreaterThan(186);
   for (let f = 190; f <= 230; f += 4) await voice.play([[f, 100]]);
@@ -494,12 +500,50 @@ test('speech-like syllables: each is drawn at once, no dotted run, nothing alrea
   await page.getByTestId('live-stop').click();
 });
 
+// Round 4 (docs/research/prereg-live-pitch-round4.md): the gate keeps a room's noise off the pitch line from the first frame. The bound
+// is round 3's: the registered ratio of noise drawn as voice, gated to ungated (3.5 % to 15.3 %), times the 3.6 % the ungated line
+// draws of this pink noise: 0.8 %. Frames 0-900 are counted (two loops of the 4 s noise), the first second included: before round 4
+// the line drew a burst of 12-14 frames there in some runs, before the noise floor existed (fixed by `floorFirst`).
+for (const kind of ['white', 'pink', 'brown'] as const)
+  test(`${kind} noise alone is drawn in under 0.8 % of frames from the start; a voice over it is drawn`, async ({ page }) => {
+    const voice = await installFakeVoice(page, { noise: [kind, 0.01] });
+    await page.goto('./#/live');
+    await page.getByTestId('live-start').click();
+    await expect(page.getByTestId('live-state')).toHaveText('Listening');
+    await expect.poll(async () => (await voice.live()).frames.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(900);
+    const fr = (await voice.live()).frames.slice(0, 900);
+    expect(fr[0].i).toBe(0);
+    const drawn = fr.filter((x) => x.st !== 'gap');
+    expect(drawn.length / fr.length, JSON.stringify(drawn.slice(0, 20))).toBeLessThan(0.008);
+    await voice.set(190);
+    await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(185);
+    await expect(page.getByTestId('live-trace').locator('path[data-run=ok]')).not.toHaveCount(0);
+    await page.getByTestId('live-stop').click();
+  });
+
+// Round 4 (`floorFirst`): the gate shows nothing before it has heard a pause, so a voice already sounding when the microphone opens is
+// drawn from its first pause on, not before (as the breathiness row, live-breath.spec.ts "fails closed").
+test('a voice already sounding when the microphone opens is drawn after its first pause', async ({ page }) => {
+  const voice = await installFakeVoice(page, { hz: 190 });
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(1500);
+  expect((await voice.live()).frames.filter((x) => x.st !== 'gap')).toEqual([]);
+  await voice.set(0);
+  await page.waitForTimeout(300);
+  await voice.set(190);
+  await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(185);
+  await page.getByTestId('live-stop').click();
+});
+
 test('the pitch axis does not rescale while listening when readings scroll out of view', async ({ page }) => {
   const voice = await installFakeVoice(page);
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
   const ticks = () => page.getByTestId('live-trace').locator('svg > text').allTextContents().then((t) => t.filter((x) => /^\d+$/.test(x)).join(','));
+  await voice.room();
   await voice.set(330);
   await page.waitForTimeout(1000);
   await voice.set(190);
@@ -518,6 +562,7 @@ test('a 50 ms octave error inside a steady voice is flagged throughout and never
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await voice.room();
   await voice.set(190);
   await page.waitForTimeout(800);
   await voice.blip(95, 50, 190);

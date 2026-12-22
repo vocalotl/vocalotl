@@ -5,9 +5,10 @@
 //  - `Classifier` decides, frame by frame, what is shown. A frame is final once sent: nothing is held back and redrawn later (the
 //    earlier classifier flagged every jump over 4 semitones and redrew it 50 ms later, which is how speech "glitched and realigned").
 //    Octave-like frames (12 or 24 semitones off the last shown pitch, kept across pauses up to 400 ms) are flagged; 8 in a row are
-//    a real leap (round 2, docs/research/live-pitch-smoothing-results-2.md). Creak is flagged. Optional, and off in the shipped
-//    settings (round 1 and 2 results): a voicing gate (pYIN's voicing probability, the level above an adaptive noise floor, a
-//    shortest voiced run whose start is filled in) and a causal smoother in semitones.
+//    a real leap (round 2, docs/research/live-pitch-smoothing-results-2.md). Creak is flagged. Shipped since round 4
+//    (docs/research/live-pitch-round4-results.md; the owner accepted more missed voice for a calmer line): a voicing gate (the level
+//    above an adaptive noise floor, a shortest voiced run whose start is filled in once it is long enough) and a causal smoother in
+//    semitones, so a room's noise draws little and the line is calm while staying close to the offline track.
 export const HOP_S = 0.01;
 /** Look-ahead of the tracker (s): 25 ms of window half-width plus the longest lag (tau_max, 17 ms), rounded up. */
 export const LOOKAHEAD_S = 0.045;
@@ -142,21 +143,56 @@ export const CANDIDATE: Settings = {
   minRun: 8,
   medianN: 3,
   smoother: () => new OneEuro(0.5, 0.5),
-  // pinned to round 1 (octave handling as it was: 3 frames make a leap, the reference goes with the smoother); without these it
-  // would inherit the shipped round-2 values through {...SETTINGS, ...s}
+  // pinned to round 1 (octave handling as it was: 3 frames make a leap, the reference goes with the smoother; a 3 s floor moved by
+  // every unvoiced frame; no seeding; a missing floor passes); without these it would inherit the shipped values through
+  // {...SETTINGS, ...s}
   holdOct: 3,
   octRefS: undefined,
   octRefN: 1,
+  floorS: undefined,
+  floorRun: undefined,
+  seed: false,
+  floorFirst: false,
 };
-/** Shipped: no gate beyond the tracker's own voicing, no smoothing; frames are never held back or redrawn; the octave reference is
- *  kept across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read
- *  speech 11.2 a minute against 13.7, octave leaps followed in 110 ms). */
-export const SETTINGS: Settings = {
+/** Round 2's shipped settings (until round 4): no gate beyond the tracker's own voicing, no smoothing; the octave reference is kept
+ *  across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read speech
+ *  11.2 a minute against 13.7, octave leaps followed in 110 ms). Kept for the research harness and tests. */
+export const ROUND2: Settings = {
   theta: 0,
   marginDb: null,
   minRun: 1,
   medianN: 1,
   smoother: () => new Pass(),
+  holdOct: HOLD_OCT,
+  octRefS: OCT_REF_S,
+};
+/** Shipped gate (round 3's part C): a voiced frame is shown when it is at least this many dB above the noise floor, */
+export const GATE_DB = 10;
+/** in a run of at least this many such frames (80 ms; the run's start is filled in when it is shown), */
+export const GATE_RUN = 8;
+/** with the floor over this long (s), */
+export const GATE_FLOOR_S = 1;
+/** moved only by unvoiced runs of at least this many frames (50 ms: a pause or a noise, not a dropout inside the voice). */
+export const GATE_FLOOR_RUN = 5;
+/** One Euro filter of the shipped line: minimum cutoff (Hz) and beta (round 4: no running median). */
+export const ONE_EURO = { minCutoff: 0.5, beta: 10 } as const;
+/**
+ * Shipped (round 4, docs/research/live-pitch-round4-results.md, P10; confirm run 50974140710 on fresh speakers): the gate (GATE_DB
+ * over a GATE_FLOOR_S floor moved by unvoiced runs of GATE_FLOOR_RUN frames, runs of GATE_RUN frames, each run started from the
+ * median of its held readings; nothing shown before the floor exists), no running median, One Euro (ONE_EURO), round 2's octave
+ * handling. The cost, accepted by the owner: more voice not drawn (a short run, a quiet syllable, the start of a voice already
+ * sounding when the microphone opens, which is shown after its first pause).
+ */
+export const SETTINGS: Settings = {
+  theta: 0,
+  marginDb: GATE_DB,
+  minRun: GATE_RUN,
+  medianN: 1,
+  smoother: () => new OneEuro(ONE_EURO.minCutoff, ONE_EURO.beta),
+  floorS: GATE_FLOOR_S,
+  floorRun: GATE_FLOOR_RUN,
+  seed: true,
+  floorFirst: true,
   holdOct: HOLD_OCT,
   octRefS: OCT_REF_S,
 };

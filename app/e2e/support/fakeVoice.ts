@@ -26,6 +26,9 @@ export interface Voice {
   /** The input goes away on its own (unplugged): every track fires `ended`. */
   unplug(): Promise<void>;
   live(): Promise<{ frames: { i: number; f: number; st: string }[]; changed: number }>;
+  /** Wait until the live-pitch worker has sent 10 frames: 100 ms of the room before a voice, as when a person taps Start and then
+   *  speaks. The shipped gate shows nothing before it has heard a pause of 50 ms (its noise floor; round 4, `floorFirst`). */
+  room(): Promise<void>;
 }
 
 /** `noise`: background noise present from the moment the microphone opens (a room), until changed with `noise()`. `hz`: a voice already sounding when it opens. */
@@ -195,6 +198,9 @@ export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'p
         const l = (window as unknown as { __live: { byI: Map<number, { i: number; f: number; st: string }>; changed: number } }).__live;
         return { frames: [...l.byI.values()].sort((a, b) => a.i - b.i), changed: l.changed };
       }),
+    async room() {
+      await page.waitForFunction(() => (window as unknown as { __live: { byI: Map<number, unknown> } }).__live.byI.size >= 10, null, { timeout: 10_000 });
+    },
     async play(steps) {
       for (const [hz, ms] of steps) {
         await set(hz);

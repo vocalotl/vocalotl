@@ -87,3 +87,38 @@ Against the predictions: shipped rms 21.1 (predicted 25-40), median 0.0 (4-12), 
 (predicted +3 to +12: a little worse), clean jumps 1.16 a minute (predicted about 2.5-8: calmer), noise drawn 1.2 % (1-5 %), missed
 voice +13.1 points clean (predicted, for P5, +6 to +10) and +12.1 at 20 dB (+8 to +12): more voice is lost than predicted. Passes
 every check (predicted 55 %; the likeliest failure named was A1 by a few cents, which it passed by 1.8 cents).
+
+## Shipped
+`app/src/lib/livepitch.ts` `SETTINGS` = P10 (`GATE_DB` 10, `GATE_RUN` 8, `GATE_FLOOR_S` 1, `GATE_FLOOR_RUN` 5, seeded, `floorFirst`, no
+median, `ONE_EURO` 0.5 Hz / beta 10, `HOLD_OCT` 8, `OCT_REF_S` 0.4); round 2's settings kept as `ROUND2` for the harness and the tests
+of the tracker and the octave logic. `CANDIDATE` (round 1) is pinned to its own floor rules so it does not inherit the new ones.
+Tests that fail on the old settings and pass: `shipped settings are round 4's frozen candidate (bench/livepitch/frozen4.json)`,
+`shipped: synthetic white, pink and brown noise (3 seeds, RMS 0.003, 0.01 and 0.05, 10 s each) draws nothing in Node`, `shipped: a
+voice already sounding when the microphone opens is drawn after its first pause`; and `floorFirst: nothing is shown before the noise
+floor exists ...`, which fails without the option.
+
+### E2e counts (fake microphone, headless Chromium; each on a build made for it, a `vite preview` started for it on an unused port, the served `index.html` and main script checked against the build by sha256, the server stopped after)
+- **Room noise** (`live.spec.ts`, white, pink and brown at RMS 0.01, frames 0-900 drawn in under 0.8 %, the first second
+  included; then a voice over it is read), 40 a kind at 12 workers:
+  - P5 build before registration: 120 of 120; P10 build: 120 of 120;
+  - final build: first count **112 of 120**: the noise part passed in all 120; 8 runs (5 brown, 3 white) timed out waiting
+    8 s for the voice's reading afterwards, while another session's e2e run held the 4-core box at a load average of 33-40;
+    second count on a fresh server: **120 of 120** (load 6 to 29 during it). The 8 timeouts are put down to the load, not proven.
+- **`speech-like syllables`** (`live.spec.ts`), 150 at 12 workers:
+  - shipped (round 2) build: **4 of 150 failed**, each with one dotted run. Diagnosis on 2 more × 150 runs of a copy that logs
+    frames (5 and 9 runs with a dotted run): the 254 Hz syllable's last counted frame reads 280-286 Hz (the tracker at the abrupt
+    offset), the next syllable (150 Hz) is 10.8-11.1 st from it, within the 1.5 st octave tolerance, and is flagged until 8
+    frames make a leap. This is the transient-reference fault round 3's part A aimed at.
+  - P10 build: **0 of 150**; final build: **0 of 150**. On the gated line the new run is held 80 ms and its start is seeded from
+    the median of its own readings, which becomes the octave reference, so the transient before the pause is not the reference.
+    The fault is gone from the shipped line; its counterpart is the onset octave errors drawn (28.5 % of their frames against
+    19.0 % on confirm). The test is unchanged.
+- **Other live tests on the gated line.** With the gate, a voice is drawn only after the room has been heard for 50 ms. Tests
+  that set the voice at the moment Listening shows now wait for 10 frames of the room first (`voice.room()`, 12 places in
+  `live.spec.ts`, `live-fixes.spec.ts`, `offline.spec.ts`); a new test, `a voice already sounding when the microphone opens is drawn
+  after its first pause`, states the cost. `live: reads a steady voice ...` failed 24 of 60 at 12 workers. The cause: the smoothed
+  line of the steady test tone is exactly flat, a path 0 px high, which Playwright counts as hidden. The test now asks for a solid
+  run longer than 2 px that is not CSS-hidden: 60 of 60.
+- Final build, `live`, `live-breath`, `live-fixes`, `offline`, `goals`, `nav`, `qa2`, `uiaudit` and `privacy` specs at 4 workers:
+  150 passed, 2 failed. The 2 (`privacy.spec.ts` reference clips, and no CSP violation while playing a reference clip) fail the same
+  way on a fresh build of main: the clips are not on this box.

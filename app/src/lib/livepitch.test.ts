@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadDsp, type Dsp } from './dsp';
-import { CANDIDATE, Classifier, FLOOR_HZ, HOP_S, HOLD_OCT, PitchStream, reading, st, type Frame } from './livepitch';
+import { CANDIDATE, Classifier, FLOOR_HZ, HOP_S, HOLD_OCT, PitchStream, ROUND2, SETTINGS, reading, st, type Frame } from './livepitch';
 
 const run = (fs: number[], settings = {}) => {
   const c = new Classifier(settings);
@@ -66,27 +66,28 @@ describe('Classifier', () => {
   // Review of round 1: the octave reference went with the smoother after a 50 ms gap, so an octave error on the first frame of a
   // phrase was drawn as counted and the true voice after it flagged as the octave error. Shipped in round 2: OCT_REF_S.
   it('an octave error at the start of a phrase after a short pause is flagged, and the true voice is counted', () => {
+    // round 2's octave handling on its own (no gate: frames are shown at once)
     const fs = [...steady(190, 5), ...steady(0, 6), 380, ...steady(190, 6)];
-    expect(run(fs).states.slice(11)).toEqual(['oct', ...Array(6).fill('ok')]);
+    expect(run(fs, ROUND2).states.slice(11)).toEqual(['oct', ...Array(6).fill('ok')]);
     // the setting before round 2 (documents what it fixed)
-    expect(run(fs, { octRefS: undefined, holdOct: 3 }).states.slice(11, 15)).toEqual(['ok', 'oct', 'oct', 'oct']);
+    expect(run(fs, { ...ROUND2, octRefS: undefined, holdOct: 3 }).states.slice(11, 15)).toEqual(['ok', 'oct', 'oct', 'oct']);
     // after a pause longer than OCT_REF_S the reference is gone: a new phrase an octave away is counted at once
-    expect(run([...steady(190, 5), ...steady(0, 50), ...steady(380, 5)]).states.slice(55)).toEqual(Array(5).fill('ok'));
+    expect(run([...steady(190, 5), ...steady(0, 50), ...steady(380, 5)], ROUND2).states.slice(55)).toEqual(Array(5).fill('ok'));
   });
   // Part A of docs/research/live-octave-ref-breath-floor-results.md (research option, not shipped): with octRefN the octave reference
   // is the median of the last N shown pitches, so a transient last reading before a pause does not flag the next syllable.
   it('octRefN: a transient last reading before a pause does not make the next syllable an octave error', () => {
     for (const tail of [[282], [282, 284]]) {
       const fs = [...steady(254, 25), ...tail, ...steady(0, 12), ...steady(150, 25)];
-      expect(run(fs, { octRefN: 5 }).states.slice(-25)).toEqual(Array(25).fill('ok'));
-      // shipped (the last frame): flagged, as the e2e "speech-like syllables" test sees in some trials
-      expect(run(fs).states.slice(-25).some((x) => x === 'oct')).toBe(true);
+      expect(run(fs, { ...ROUND2, octRefN: 5 }).states.slice(-25)).toEqual(Array(25).fill('ok'));
+      // round 2 (the last frame): flagged, as the e2e "speech-like syllables" test saw in some trials
+      expect(run(fs, ROUND2).states.slice(-25).some((x) => x === 'oct')).toBe(true);
     }
     // an octave error at the start of the next phrase is still flagged
-    expect(run([...steady(254, 25), 282, ...steady(0, 12), 127, 127, ...steady(254, 10)], { octRefN: 5 }).states.slice(38, 40)).toEqual(['oct', 'oct']);
+    expect(run([...steady(254, 25), 282, ...steady(0, 12), 127, 127, ...steady(254, 10)], { ...ROUND2, octRefN: 5 }).states.slice(38, 40)).toEqual(['oct', 'oct']);
     // after a pause longer than OCT_REF_S the old pitches are not part of the new phrase's reference (fails on the version scored in
     // part A: the new phrase an octave away was flagged from its second frame until HOLD_OCT frames made a leap)
-    expect(run([...steady(190, 30), ...steady(0, 50), ...steady(380, 12)], { octRefN: 5 }).states.slice(80)).toEqual(Array(12).fill('ok'));
+    expect(run([...steady(190, 30), ...steady(0, 50), ...steady(380, 12)], { ...ROUND2, octRefN: 5 }).states.slice(80)).toEqual(Array(12).fill('ok'));
   });
   // Review of round 1: with 3 frames making a leap, a pYIN octave error of 40 ms or more was drawn as a real reading.
   it('a 70 ms octave error inside a steady voice is flagged throughout and never counted', () => {
@@ -263,10 +264,10 @@ function voice(f0: number[], rate: number, noise = 0, wobbleCents = 0): Float32A
   return x;
 }
 // Background noise: white, pink (Kellet's filter) or brown, `seconds` long, at RMS `level`.
-function noise(kind: 'white' | 'pink' | 'brown', seconds: number, rate: number, level: number): Float32Array {
+function noise(kind: 'white' | 'pink' | 'brown', seconds: number, rate: number, level: number, first = 11): Float32Array {
   const n = Math.round(seconds * rate);
   const x = new Float32Array(n);
-  let seed = 11;
+  let seed = first;
   let b0 = 0,
     b1 = 0,
     b2 = 0,
@@ -298,7 +299,7 @@ const feed = (x: Float32Array, rate: number, block = 128, settings = {}) => {
 
 describe('PitchStream on synthetic voices (real dsp WASM)', () => {
   it.each([16000, 44100, 48000])('tracks a steady 190 Hz voice at %i Hz', (rate) => {
-    const s = feed(voice(steady(190, 150), rate), rate);
+    const s = feed(voice(steady(190, 150), rate), rate, 128, ROUND2); // the tracker and round 2's classifier (no gate)
     const ok = s.cls.frames.filter((f) => f.st === 'ok');
     expect(ok.length).toBeGreaterThan(100);
     for (const f of ok.slice(5)) expect(Math.abs(f.f - 190)).toBeLessThan(3);
@@ -307,7 +308,7 @@ describe('PitchStream on synthetic voices (real dsp WASM)', () => {
   });
   it('follows a slide and keeps counting it (no false jumps)', () => {
     const f0 = Array.from({ length: 200 }, (_, i) => 150 * 2 ** (i / 200)); // one octave in 2 s
-    const s = feed(voice(f0, 48000), 48000);
+    const s = feed(voice(f0, 48000), 48000, 128, ROUND2);
     const bad = s.cls.frames.slice(10, 180).filter((f) => f.st !== 'ok');
     expect(bad.length).toBeLessThanOrEqual(2);
   });
@@ -322,15 +323,52 @@ describe('PitchStream on synthetic voices (real dsp WASM)', () => {
   it('marks silence and noise as gaps, not pitch', () => {
     const silent = feed(new Float32Array(48000), 48000);
     expect(silent.cls.frames.every((f) => f.st === 'gap')).toBe(true);
-    // background noise of three colours, 10 s each: the shipped settings show what the tracker calls voiced (a little); the
+    // background noise of three colours, 10 s each: round 2's settings show what the tracker calls voiced (a little); the
     // candidate gate shows nothing
     for (const kind of ['white', 'pink', 'brown'] as const) {
       const x = noise(kind, 10, 48000, 0.05);
-      const s = feed(x, 48000);
+      const s = feed(x, 48000, 128, ROUND2);
       expect(s.cls.frames.filter((f) => f.st === 'ok').length / s.cls.frames.length, kind).toBeLessThan(0.2);
       const g = feed(x, 48000, 128, CANDIDATE);
       expect(g.cls.frames.filter((f) => f.st !== 'gap').length, kind).toBe(0);
     }
+  });
+  // Round 4 (docs/research/live-pitch-round4-results.md): the shipped settings are the confirmed candidate P10.
+  it('shipped settings are round 4\'s frozen candidate (bench/livepitch/frozen4.json)', () => {
+    const spec = JSON.parse(readFileSync(resolve(process.cwd(), '../bench/livepitch/frozen4.json'), 'utf8')).candidate.spec;
+    const { oneEuro, ...rest } = spec;
+    const { smoother, ...ours } = SETTINGS;
+    expect({ ...ours, octRefN: ours.octRefN ?? 1 }).toEqual(rest);
+    const sm = smoother() as unknown as { minCutoff: number; beta: number };
+    expect({ minCutoff: sm.minCutoff, beta: sm.beta }).toEqual(oneEuro);
+  });
+  it('shipped: synthetic white, pink and brown noise (3 seeds, RMS 0.003, 0.01 and 0.05, 10 s each) draws nothing in Node', () => {
+    const rate = 48000;
+    let before = 0;
+    for (const kind of ['white', 'pink', 'brown'] as const)
+      for (const seed of [11, 12, 13])
+        for (const level of [0.003, 0.01, 0.05]) {
+          const x = noise(kind, 10, rate, level, seed);
+          expect(feed(x, rate).cls.frames.filter((f) => f.st !== 'gap').length, `${kind} ${seed} ${level}`).toBe(0);
+          if (level === 0.05) before += feed(x, rate, 128, ROUND2).cls.frames.filter((f) => f.st !== 'gap').length;
+        }
+    expect(before).toBeGreaterThan(0); // round 2's settings drew some of it
+  }, 180_000);
+  it('shipped: a voice over pink noise is drawn, and nothing of the noise before it', () => {
+    const rate = 48000;
+    const bg = noise('pink', 4, rate, 0.01);
+    const v = voice([...steady(0, 200), ...steady(190, 200)], rate);
+    const s = feed(bg.map((b, i) => b + v[i]), rate);
+    expect(s.cls.frames.slice(0, 196).filter((f) => f.st !== 'gap').length).toBe(0);
+    const ok = s.cls.frames.slice(215, 400).filter((f) => f.st === 'ok');
+    expect(ok.length).toBeGreaterThan(175);
+    for (const f of ok) expect(Math.abs(cents(f.f, 190))).toBeLessThan(20);
+  });
+  it('shipped: a voice already sounding when the microphone opens is drawn after its first pause', () => {
+    const rate = 48000;
+    const s = feed(voice([...steady(190, 150), ...steady(0, 15), ...steady(190, 100)], rate), rate);
+    expect(s.cls.frames.slice(0, 150).filter((f) => f.st !== 'gap')).toEqual([]);
+    expect(s.cls.frames.slice(175, 260).filter((f) => f.st === 'ok').length).toBeGreaterThan(80);
   });
   it('candidate gate: shows a voice over steady background noise, and nothing of the noise before it', () => {
     const rate = 48000;

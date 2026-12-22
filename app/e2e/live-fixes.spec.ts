@@ -135,6 +135,7 @@ test.describe('phone 390', () => {
       await seed(page, [{ id: 'a', daysAgo: 3, f0, scale: 1 }]);
       await page.goto('./#/live');
       await start(page);
+      await voice.room(); // the gate needs a pause before the voice (round 4)
       await voice.set(f0);
       await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(f0 * 0.95);
       await page.waitForTimeout(600);
@@ -152,6 +153,7 @@ test.describe('phone 390', () => {
     const voice = await installFakeVoice(page);
     await page.goto('./#/live');
     await start(page);
+    await voice.room(); // the gate needs a pause before the voice (round 4)
     await voice.set(190);
     await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(180);
     const bandY = () => page.locator('[data-band=fem]').getAttribute('y');
@@ -187,6 +189,7 @@ test.describe('phone 390', () => {
     const voice = await installFakeVoice(page);
     await page.goto('./#/live');
     await start(page);
+    await voice.room(); // the gate needs a pause before the voice (round 4)
     await voice.set(190);
     await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(180);
     await page.waitForTimeout(500);
@@ -202,6 +205,7 @@ test.describe('phone 390', () => {
     const voice = await installFakeVoice(page);
     await page.goto('./#/live');
     await start(page);
+    await voice.room(); // the gate needs a pause before the voice (round 4)
     await voice.set(190);
     await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(180);
     await page.waitForTimeout(500);
@@ -252,6 +256,7 @@ test.describe('phone 390', () => {
     const voice = await installFakeVoice(page);
     await page.goto('./#/live');
     await start(page);
+    await voice.room(); // the gate needs a pause before the voice (round 4)
     await voice.set(190);
     await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(180);
     await page.waitForTimeout(1500);
@@ -301,6 +306,7 @@ test.describe('phone 390', () => {
     });
     const ann = () => page.evaluate(() => (window as unknown as { __ann: { t: number; s: string }[] }).__ann);
     await start(page);
+    await voice.room(); // the gate needs a pause before the voice (round 4)
     await voice.set(190);
     await expect.poll(async () => (await ann()).length, { timeout: 8000 }).toBe(1);
     expect((await ann())[0].s).toMatch(/In range/);

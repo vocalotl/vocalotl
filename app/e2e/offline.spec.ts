@@ -82,6 +82,7 @@ test('after the preload, offline: Live reads the voice, no request', async ({ pa
   await page.goto('./#/live');
   await expect(page.getByTestId('live-start')).toBeVisible();
   await page.getByTestId('live-start').click();
+  await voice.room(); // the gate needs a pause before the voice (round 4)
   await voice.set(190);
   await expect
     .poll(async () => Number((await page.getByTestId('pitch-hz').innerText()).replace(/[^\d]/g, '') || 0), {

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Classifier, type Frame } from './livepitch';
+import { Classifier, ROUND2, type Frame } from './livepitch';
 import { runs, smoothPath, tracePoints } from './livetrace';
 
+// the trace's own rules, on frames as round 2's classifier (no gate, no smoothing) shows them
 const frames = (fs: number[]): Frame[] => {
-  const c = new Classifier();
+  const c = new Classifier(ROUND2);
   fs.forEach((f) => c.push(f));
   return c.frames;
 };
