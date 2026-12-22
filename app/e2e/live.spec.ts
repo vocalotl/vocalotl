@@ -494,6 +494,26 @@ test('speech-like syllables: each is drawn at once, no dotted run, nothing alrea
   await page.getByTestId('live-stop').click();
 });
 
+// Part C of docs/research/live-octave-ref-breath-floor-results.md (owner decision 2026-12-22, "Accept missed speech"): the pitch line
+// is gated on the level above the room's noise floor, so a room's noise alone draws no trace; a voice in that room is still drawn.
+for (const kind of ['white', 'pink', 'brown'] as const)
+  test(`room noise alone (${kind}) draws no trace; a voice in that room is drawn`, async ({ page }) => {
+    const voice = await installFakeVoice(page, { noise: [kind, 0.03] });
+    await page.goto('./#/live');
+    await page.getByTestId('live-start').click();
+    await expect(page.getByTestId('live-state')).toHaveText('Listening');
+    await page.waitForTimeout(5000);
+    const fr = (await voice.live()).frames;
+    expect(fr.length).toBeGreaterThan(300);
+    expect(fr.filter((x) => x.st !== 'gap')).toEqual([]);
+    const trace = page.getByTestId('live-trace');
+    await expect(trace.locator('path[data-run]')).toHaveCount(0);
+    await voice.set(190);
+    await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(185);
+    await expect(trace.locator('path[data-run=ok]')).not.toHaveCount(0);
+    await page.getByTestId('live-stop').click();
+  });
+
 test('the pitch axis does not rescale while listening when readings scroll out of view', async ({ page }) => {
   const voice = await installFakeVoice(page);
   await page.goto('./#/live');

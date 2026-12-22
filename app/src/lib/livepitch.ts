@@ -5,9 +5,10 @@
 //  - `Classifier` decides, frame by frame, what is shown. A frame is final once sent: nothing is held back and redrawn later (the
 //    earlier classifier flagged every jump over 4 semitones and redrew it 50 ms later, which is how speech "glitched and realigned").
 //    Octave-like frames (12 or 24 semitones off the last shown pitch, kept across pauses up to 400 ms) are flagged; 8 in a row are
-//    a real leap (round 2, docs/research/live-pitch-smoothing-results-2.md). Creak is flagged. Optional, and off in the shipped
-//    settings (round 1 and 2 results): a voicing gate (pYIN's voicing probability, the level above an adaptive noise floor, a
-//    shortest voiced run whose start is filled in) and a causal smoother in semitones.
+//    a real leap (round 2, docs/research/live-pitch-smoothing-results-2.md). Creak is flagged. Shipped since part C of
+//    docs/research/live-octave-ref-breath-floor-results.md (the owner accepted more missed voice for a calmer line): a voicing gate
+//    (the level above an adaptive noise floor, a shortest voiced run whose start is filled in once it is long enough) and a causal
+//    smoother in semitones, so room noise alone draws no trace.
 export const HOP_S = 0.01;
 /** Look-ahead of the tracker (s): 25 ms of window half-width plus the longest lag (tau_max, 17 ms), rounded up. */
 export const LOOKAHEAD_S = 0.045;
@@ -32,6 +33,14 @@ export const RESET_GAP = 5;
 export const HANGOVER = 3;
 /** The noise floor is the lowest level of the unvoiced frames among the last this many frames (3 s; see `Settings.floorS`). */
 export const FLOOR_N = 300;
+/** Shipped gate (part C): a voiced frame is shown when it is at least this many dB above the noise floor, */
+export const GATE_DB = 10;
+/** in a run of at least this many such frames (80 ms; the run's start is filled in when it is shown), */
+export const GATE_RUN = 8;
+/** with the floor over this long (s), */
+export const GATE_FLOOR_S = 1;
+/** moved only by unvoiced runs of at least this many frames (50 ms: a pause or a noise, not a dropout inside the voice). */
+export const GATE_FLOOR_RUN = 5;
 
 export type FrameState = 'ok' | 'unsure' | 'oct' | 'gap';
 export interface Frame {
@@ -135,21 +144,41 @@ export const CANDIDATE: Settings = {
   minRun: 8,
   medianN: 3,
   smoother: () => new OneEuro(0.5, 0.5),
-  // pinned to round 1 (octave handling as it was: 3 frames make a leap, the reference goes with the smoother); without these it
-  // would inherit the shipped round-2 values through {...SETTINGS, ...s}
+  // pinned to round 1 (octave handling as it was: 3 frames make a leap, the reference goes with the smoother; a 3 s floor moved by
+  // every unvoiced frame; no seeding); without these it would inherit the shipped values through {...SETTINGS, ...s}
   holdOct: 3,
   octRefS: undefined,
   octRefN: 1,
+  floorS: undefined,
+  floorRun: undefined,
+  seed: false,
 };
-/** Shipped: no gate beyond the tracker's own voicing, no smoothing; frames are never held back or redrawn; the octave reference is
- *  kept across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read
- *  speech 11.2 a minute against 13.7, octave leaps followed in 110 ms). */
-export const SETTINGS: Settings = {
+/** Round 2's shipped settings (until part C): no gate beyond the tracker's own voicing, no smoothing; the octave reference kept
+ *  across pauses up to OCT_REF_S; HOLD_OCT (8) octave-like frames make a leap. Kept for the research harness and tests. */
+export const ROUND2: Settings = {
   theta: 0,
   marginDb: null,
   minRun: 1,
   medianN: 1,
   smoother: () => new Pass(),
+  holdOct: HOLD_OCT,
+  octRefS: OCT_REF_S,
+};
+/** Shipped (part C of docs/research/live-octave-ref-breath-floor-results.md, confirm run 50951517469, fresh speakers): the gate
+ *  (GATE_DB over a GATE_FLOOR_S floor moved by unvoiced runs of GATE_FLOOR_RUN frames, runs of GATE_RUN frames, each run started
+ *  from the median of its held readings), a running median of 3 and One Euro (0.5 Hz, beta 0.5), with round 2's octave handling.
+ *  Against ROUND2: room noise drawn as voice 3.5 % of frames against 15.3 %, on-screen jumps on read speech 2.0 a minute against
+ *  12.1 (2.7 against 22.3 at 20 dB SNR), jitter 2.7 cents against 5.0; added latency 30 ms. The price, accepted by the owner: voice
+ *  not drawn 12.6 % against 5.3 % in a quiet room (+7.2 points) and 19.6 % against 9.9 % at 20 dB SNR (+9.7 points). */
+export const SETTINGS: Settings = {
+  theta: 0,
+  marginDb: GATE_DB,
+  minRun: GATE_RUN,
+  medianN: 3,
+  smoother: () => new OneEuro(0.5, 0.5),
+  floorS: GATE_FLOOR_S,
+  floorRun: GATE_FLOOR_RUN,
+  seed: true,
   holdOct: HOLD_OCT,
   octRefS: OCT_REF_S,
 };

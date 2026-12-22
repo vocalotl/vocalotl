@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadDsp, type Dsp } from './dsp';
-import { CANDIDATE, Classifier, FLOOR_HZ, HOP_S, HOLD_OCT, PitchStream, reading, st, type Frame } from './livepitch';
+import { CANDIDATE, Classifier, FLOOR_HZ, HOP_S, HOLD_OCT, PitchStream, ROUND2, reading, st, type Frame } from './livepitch';
 
 const run = (fs: number[], settings = {}) => {
   const c = new Classifier(settings);
@@ -66,27 +66,28 @@ describe('Classifier', () => {
   // Review of round 1: the octave reference went with the smoother after a 50 ms gap, so an octave error on the first frame of a
   // phrase was drawn as counted and the true voice after it flagged as the octave error. Shipped in round 2: OCT_REF_S.
   it('an octave error at the start of a phrase after a short pause is flagged, and the true voice is counted', () => {
+    // round 2's octave handling, on its own (no gate: frames are shown at once)
     const fs = [...steady(190, 5), ...steady(0, 6), 380, ...steady(190, 6)];
-    expect(run(fs).states.slice(11)).toEqual(['oct', ...Array(6).fill('ok')]);
+    expect(run(fs, ROUND2).states.slice(11)).toEqual(['oct', ...Array(6).fill('ok')]);
     // the setting before round 2 (documents what it fixed)
-    expect(run(fs, { octRefS: undefined, holdOct: 3 }).states.slice(11, 15)).toEqual(['ok', 'oct', 'oct', 'oct']);
+    expect(run(fs, { ...ROUND2, octRefS: undefined, holdOct: 3 }).states.slice(11, 15)).toEqual(['ok', 'oct', 'oct', 'oct']);
     // after a pause longer than OCT_REF_S the reference is gone: a new phrase an octave away is counted at once
-    expect(run([...steady(190, 5), ...steady(0, 50), ...steady(380, 5)]).states.slice(55)).toEqual(Array(5).fill('ok'));
+    expect(run([...steady(190, 5), ...steady(0, 50), ...steady(380, 5)], ROUND2).states.slice(55)).toEqual(Array(5).fill('ok'));
   });
   // Part A of docs/research/live-octave-ref-breath-floor-results.md (research option, not shipped): with octRefN the octave reference
   // is the median of the last N shown pitches, so a transient last reading before a pause does not flag the next syllable.
   it('octRefN: a transient last reading before a pause does not make the next syllable an octave error', () => {
     for (const tail of [[282], [282, 284]]) {
       const fs = [...steady(254, 25), ...tail, ...steady(0, 12), ...steady(150, 25)];
-      expect(run(fs, { octRefN: 5 }).states.slice(-25)).toEqual(Array(25).fill('ok'));
-      // shipped (the last frame): flagged, as the e2e "speech-like syllables" test sees in some trials
-      expect(run(fs).states.slice(-25).some((x) => x === 'oct')).toBe(true);
+      expect(run(fs, { ...ROUND2, octRefN: 5 }).states.slice(-25)).toEqual(Array(25).fill('ok'));
+      // round 2 (the last frame): flagged, as the e2e "speech-like syllables" test saw in some trials
+      expect(run(fs, ROUND2).states.slice(-25).some((x) => x === 'oct')).toBe(true);
     }
     // an octave error at the start of the next phrase is still flagged
-    expect(run([...steady(254, 25), 282, ...steady(0, 12), 127, 127, ...steady(254, 10)], { octRefN: 5 }).states.slice(38, 40)).toEqual(['oct', 'oct']);
+    expect(run([...steady(254, 25), 282, ...steady(0, 12), 127, 127, ...steady(254, 10)], { ...ROUND2, octRefN: 5 }).states.slice(38, 40)).toEqual(['oct', 'oct']);
     // after a pause longer than OCT_REF_S the old pitches are not part of the new phrase's reference (fails on the version scored in
     // part A: the new phrase an octave away was flagged from its second frame until HOLD_OCT frames made a leap)
-    expect(run([...steady(190, 30), ...steady(0, 50), ...steady(380, 12)], { octRefN: 5 }).states.slice(80)).toEqual(Array(12).fill('ok'));
+    expect(run([...steady(190, 30), ...steady(0, 50), ...steady(380, 12)], { ...ROUND2, octRefN: 5 }).states.slice(80)).toEqual(Array(12).fill('ok'));
   });
   // Review of round 1: with 3 frames making a leap, a pYIN octave error of 40 ms or more was drawn as a real reading.
   it('a 70 ms octave error inside a steady voice is flagged throughout and never counted', () => {
@@ -305,6 +306,23 @@ describe('PitchStream on synthetic voices (real dsp WASM)', () => {
       const g = feed(x, 48000, 128, CANDIDATE);
       expect(g.cls.frames.filter((f) => f.st !== 'gap').length, kind).toBe(0);
     }
+  });
+  // Part C of docs/research/live-octave-ref-breath-floor-results.md: the shipped settings gate the voice, so room noise alone draws
+  // nothing (round 2's settings drew what the tracker called voiced in it), and a voice over that noise is still drawn.
+  it('shipped: room noise alone draws nothing; a voice over it is drawn', () => {
+    const rate = 48000;
+    let before = 0;
+    for (const kind of ['white', 'pink', 'brown'] as const) {
+      const x = noise(kind, 10, rate, 0.05);
+      expect(feed(x, rate).cls.frames.filter((f) => f.st !== 'gap').length, kind).toBe(0);
+      before += feed(x, rate, 128, ROUND2).cls.frames.filter((f) => f.st !== 'gap').length;
+    }
+    expect(before).toBeGreaterThan(0);
+    const bg = noise('pink', 4, rate, 0.01);
+    const v = voice([...steady(0, 200), ...steady(190, 200)], rate);
+    const s = feed(bg.map((b, i) => b + v[i]), rate);
+    expect(s.cls.frames.slice(0, 196).filter((f) => f.st !== 'gap').length).toBe(0);
+    expect(s.cls.frames.slice(215, 400).filter((f) => f.st === 'ok').length).toBeGreaterThan(175);
   });
   it('candidate gate: shows a voice over steady background noise, and nothing of the noise before it', () => {
     const rate = 48000;
