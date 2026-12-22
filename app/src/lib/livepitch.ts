@@ -116,7 +116,9 @@ export interface Settings {
   /**
    * The octave reference is the median of the shown pitch of the last this many counted frames (default 1: the last frame), so a
    * transient last reading before a pause (the tracker often reports a voice that stops 1-2 st off for one or two frames) does not
-   * become the reference that flags the next syllable (docs/research/prereg-live-octave-ref-breath-floor.md, part A).
+   * become the reference that flags the next syllable (docs/research/prereg-live-octave-ref-breath-floor.md, part A: N 5 cut those
+   * flags from 8.3 % to 0.4 % of onsets on confirm but failed one check, on-screen jumps at 20 dB SNR 19.0 against 18.4 a minute, so
+   * it is not shipped).
    */
   octRefN?: number;
 }
@@ -137,6 +139,7 @@ export const CANDIDATE: Settings = {
   // would inherit the shipped round-2 values through {...SETTINGS, ...s}
   holdOct: 3,
   octRefS: undefined,
+  octRefN: 1,
 };
 /** Shipped: no gate beyond the tracker's own voicing, no smoothing; frames are never held back or redrawn; the octave reference is
  *  kept across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read
@@ -261,6 +264,9 @@ export class Classifier {
     const s = this.#s;
     const last = this.#ref[this.#ref.length - 1];
     const live = this.#y !== null || (s.octRefS !== undefined && last !== undefined && fr.i - last.i <= s.octRefS / HOP_S);
+    // a reference older than octRefS is gone: the new phrase starts its own (in the version scored in part A, its first counted frame
+    // joined the old phrase's pitches and their median flagged the rest of it until a leap)
+    if (!live) this.#ref = [];
     const n = s.octRefN ?? 1;
     const ref = !live ? null : n > 1 && this.#ref.length ? median(this.#ref.map((r) => r.y)) : (this.#y ?? last?.y ?? null);
     if (ref !== null) {

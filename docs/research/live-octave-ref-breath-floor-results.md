@@ -85,3 +85,31 @@ Note: while this study ran, the live breathiness session's voice-over-noise figu
 `checks::check_audio`'s over the last 60 s, which no longer depends on the gate's floor; the "Too noisy" share of the held-vowel
 condition above was measured with the earlier floor-based figure (the code frozen for this study). The gate part (readings) is what
 the shipped change fixes.
+
+## Part A confirm (scored once)
+
+Part A confirm runs (scored once): 50947336174
+
+24 fresh LibriSpeech speakers (12 F, 12 M), DEMAND channel 8 confirm environments, run
+[50947336174](https://github.com/vocalotl/vocalotl/actions/runs/50947336174) (commit ad2f902; frozen code hashes and `crates/dsp` tree
+matched; run attempt 1). `results3_confirm.json` sha256 `f7cdc155…` (artifact `livepitch3-confirm`).
+
+| Pipeline | Onset false octave (fake mic, synthetic voice) | Onset errors drawn | Glitches / min clean / 20 dB | Missed % clean / 20 dB | False voiced | Flagged / min clean |
+|---|---|---|---|---|---|---|
+| Shipped | 8.3 % (3.0, 13.6), 264 onsets | 21.1 % of 876 | 15.15 / **18.45** | 5.2 / 12.2 | 15.2 % | 155.6 |
+| Median of 5 (frozen) | **0.4 %** (0.0, 0.8) | 7.5 % | 14.96 / **19.01** | 5.6 / 12.6 | 15.0 % | 171.2 |
+
+Checks: 1-4 and 6-12 pass (jitter 5.4 = 5.4 cents, lag 10 ms, leap 95 ms, off-reference 0.05 = 0.05 a minute); **check 5 fails**
+(on-screen jumps at 20 dB SNR 19.01 a minute against 18.45; "not above shipped"). **Decision: not shipped**; the app keeps the last
+frame as the octave reference. Against the predictions: fails by a hair on check 4 or 5 was the named likely failure (25 %); the
+target effect was as predicted (8.3 % to 0.4 % of onsets; onset errors drawn 21 % to 7.5 %).
+
+**Defect found after the confirm run (not in the scored decision).** Writing the ship test showed a bug in the scored candidate: after
+a pause longer than 400 ms (when the reference should be gone) the new phrase's first counted frame joined the old phrase's pitches,
+and the old median then flagged the rest of a new phrase an octave away until 8 frames made a leap. N = 1 (shipped) is not affected.
+This probably explains part of the higher flagged-frame rate (171 against 156 a minute) and may explain the 20 dB jump excess; that
+is not measured. The bug is fixed in the research option (`octRefN`, off; unit test `octRefN: a transient last reading before a
+pause does not make the next syllable an octave error`, which fails on the scored version), but nothing is shipped: shipping would
+need a new registered round on fresh speakers.
+The e2e test `speech-like syllables` (`app/e2e/live.spec.ts:483`) stays flaky under load: before this round, 150 runs at 12 workers
+with 4 busy cores: **5 failed** (each a dotted run, `path[data-run=unsure]` count 1).
