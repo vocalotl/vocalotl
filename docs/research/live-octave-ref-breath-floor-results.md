@@ -176,3 +176,88 @@ The e2e `speech-like syllables` (`live.spec.ts:483`), 150 runs at 12 workers und
 - before this round: 5 failed;
 - with the part C build: 6 failed (each a dotted run);
 - part C does not make it reliable.
+
+## Addendum, 2026-12-22: part C held after review, and corrections
+
+The sections above are left as written. Where they differ from this one, this one holds.
+
+### Part C is held, not shipped
+The "**Decision: ship.**" under "Part C" is the registered rule's outcome. **The ship was held** by the lead: the app's `SETTINGS` on
+main are still round 2's. The change stays on branch `livepitch-partc-ship`. Reason: the independent review found a cost that the
+table above leaves out.
+
+The missing row (`rmsCents` in artifact `livepitch3-confirmC`; frames both voiced offline and counted):
+
+| rms error against offline pYIN, cents | Shipped | Candidate |
+|---|---|---|
+| clean | 31.2 | **100.8** |
+| 30 dB SNR | 130.7 | 96.7 |
+| 20 dB SNR | 194.8 | 97.0 |
+| 10 dB SNR | 276.1 | 134.4 |
+
+It was not a registered check. Round 2's explore results (`bench/livepitch/results/results2_explore.json`) already showed about
+99-105 cents clean for every gated and smoothed candidate against 21.6 for the pipeline then shipped.
+
+### Where the error comes from (synthetic only; not the confirm speakers)
+The artifact holds pooled figures only, so the confirm error itself cannot be broken down. This is the app's test recording (a
+synthetic voice reading the Rainbow Passage) through the same code (`bench/livepitch/partc_rms.ts`). On it the shipped pipeline reads
+0 cents by construction (the streamed frames equal the offline track), so all of the candidate's error is what the candidate adds.
+
+| Pipeline | rms (cents) | median abs | within 50 cents | jitter, synthetic vowels (cents) | step lag |
+|---|---|---|---|---|---|
+| shipped | 0 | 0 | 100 % | 4.8 | 20 ms |
+| candidate | 86.4 | 36.2 | 60.9 % | 2.5 | 50 ms |
+| candidate without One Euro | 59.7 | 14.9 | 87.2 % | 4.7 | 30 ms |
+| candidate without the median of 3 | 55.8 | 22.6 | 77.7 % | 2.5 | 40 ms |
+| candidate without both | 23.2 | 0 | 99.4 % | 4.8 | 20 ms |
+
+- **It is mostly lag.** Against the reference delayed by 20 ms the candidate's error falls from 86 to 46 cents.
+- Of the squared error, about 43 % is One Euro, 49 % the median of 3 (each averaged over removing it first or second), and 7 % is
+  what the gate leaves without them (the start of a voiced run, and jumps).
+- By where the frame is (share of the candidate's squared error, share of frames): first 100 ms of a voiced run 30 % (24 %);
+  a jump of more than 3 st within 50 ms 35 % (6 %); a move of 1-3 st 30 % (29 %); pitch moving 1 st or less 5 % (42 %).
+- Octave errors: none on this recording (no frame within 150 cents of one or two octaves off). The harness's octave leap lag is 95 ms
+  for both pipelines. So the lag is on ordinary pitch movement, not on octave leaps.
+
+### What would cut it (not changed; needs a new registered round)
+One Euro alone is not enough while the median of 3 stays: beta 2, 5, 10 and 50 (now 0.5) give 71, 66, 64 and 61 cents. The minimum
+cutoff (0.5-4 Hz) hardly matters. Without the median (`medianN` 1):
+
+| One Euro beta, no median | rms | median abs | within 50 cents | jitter | step lag |
+|---|---|---|---|---|---|
+| 0.5 | 55.8 | 22.6 | 77.7 % | 2.5 | 40 ms |
+| 2 | 35.5 | 10.2 | 92.9 % | 3.5 | 30 ms |
+| 5 | 28.9 | 5.3 | 97.1 % | 3.9 | 20 ms |
+| 10 | 25.9 | 3.1 | 98.2 % | 4.2 | 20 ms |
+
+A candidate to register: `medianN` 1, One Euro 0.5 Hz with beta 5. With pink noise 20 dB under the same recording it reads 27 cents
+with no on-screen jumps (shipped: 71 cents, 3.9 jumps a minute). One synthetic voice and one noise: jumps, noise drawn as voice and
+onset errors on real speech are not known for it.
+
+### Room noise: a correction to "Part C ship: held for the lead"
+That section's gated-build failures (17 of 40 white, bursts of 0-6 % for pink and brown) match what the **ungated** build does, and do
+not reproduce on the gated one. Likely (not proven) a preview server still serving the old build was reused. Measured again with both
+builds on their own ports, fake microphone:
+- Noise drawn in the first 8 s, gated: 0 % in all 192 runs (3 kinds, 4 levels). Ungated: 0-6.75 %.
+- The first e2e ("draws no trace"), 40 runs a kind, 12 workers: gated 117 of 120 pass; ungated 22 of 120 pass.
+- The 3 gated failures (1 pink, 2 brown) are one burst from the first frame, 12-14 frames (about 0.13 s): until the first unvoiced run of 50 ms
+  there is no noise floor, so whatever the tracker calls voiced is drawn. **Open item for a registered round.** No burst recurring
+  with the 4 s noise loop was seen.
+- The e2e now on the branch counts frames after the first second and asks for under 0.8 % (noise RMS 0.01): gated 120 of 120 pass;
+  ungated fails 40 of 40 pink, 29 of 40 brown, 12 of 40 white.
+- The count "6 of 150 failed with the part C build" for `speech-like syllables` may have the same fault; it was not re-measured.
+
+The unit test on the branch was `room noise alone draws nothing` on one seed at one level. It now says what it covers: synthetic
+white, pink and brown noise, 3 seeds, RMS 0.003, 0.01 and 0.05, in Node.
+
+### Part B
+- The clean bias printed as "+0.70" in the confirm table is **above** the limit 0.70 (the scorer fails it), over n = 79 speakers.
+- **The shipped app path is not the one scored.** The confirm run scored the study's offline path, and the held-vowel figures used the
+  code frozen for it. Since then the live session's runs, sample rate and voice over noise changed (commit 3e8c3a9) and it tracks F0
+  itself at 16 kHz (`live-breath-equivalence-results.md`: that check failed clean, E1 -0.087 dB, and the fix is checked on synthetic
+  audio only). The floor rule `G15u5` is as scored; the app's readings with it have not been re-scored.
+
+### Labels
+`frozen3.json` called part C's candidate "median of 1": that is the octave reference (`octRefN` 1), not the running median, which
+is 3. The label now says so; the artifact of run 50951517469 keeps the old text. No setting in the file changed.
+

@@ -19,6 +19,8 @@ FS = 16000
 CV_CLIPS, CV_A, CV_MIN_B, CV_WORLD = 20, 6, 8, 8
 ED_UTTS, ED_A, ED_WORLD, ED_MIN_S, ED_SEG_MIN_S, ED_GAP_S = 12, 4, 4, 8.0, 1.0, 0.2
 EDACC = "https://huggingface.co/datasets/edinburghcstr/edacc"
+# the dataset commit (last modified 2024-02-22); pinned 2026-12-22 after the scored runs, which read `main`
+EDACC_REV = "d9ae7bd344f0562b766ec93ee5ce8f2f9568ce66"
 SEGNUM = re.compile(r"-(\d+)\.wav$")
 
 
@@ -112,11 +114,11 @@ def edacc(lst, split, out, shard):
     listed = sorted(s for sx in ("F", "M") for s in d[split][sx])
     mine = {s for i, s in enumerate(listed) if i % n == k}
     sex = {s: d["sex"][s] for s in mine}
-    names = sorted(x["path"] for x in json.load(common.open_url("https://huggingface.co/api/datasets/edinburghcstr/edacc/tree/main/data"))
+    names = sorted(x["path"] for x in json.load(common.open_url(f"https://huggingface.co/api/datasets/edinburghcstr/edacc/tree/{EDACC_REV}/data"))
                    if x["path"].endswith(".parquet"))
     segs = {s: [] for s in mine}
     for p in names:
-        f = pq.ParquetFile(pa.PythonFile(common.RangeFile(f"{EDACC}/resolve/main/{p}"), mode="r"))
+        f = pq.ParquetFile(pa.PythonFile(common.RangeFile(f"{EDACC}/resolve/{EDACC_REV}/{p}"), mode="r"))
         for g in range(f.metadata.num_row_groups):
             if not set(f.read_row_group(g, columns=["speaker"]).column(0).to_pylist()) & mine:
                 continue

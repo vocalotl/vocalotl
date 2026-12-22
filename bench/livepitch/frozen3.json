@@ -33,7 +33,7 @@
  "dspTree": "20d06d8e8889acab8cbf3878b81ed70e504887e2",
  "C": {
   "candidate": {
-   "label": "10 dB/80 ms, floor 1 s (runs >= 50 ms), seeded; holdOct 8, reference kept 400 ms, median of 1",
+   "label": "10 dB/80 ms, floor 1 s (runs >= 50 ms), seeded; holdOct 8, reference kept 400 ms, octave reference = the last counted frame (octRefN 1)",
    "spec": {
     "theta": 0,
     "marginDb": 10,

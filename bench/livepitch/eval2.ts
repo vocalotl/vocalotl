@@ -89,7 +89,7 @@ export function candidates(): Cand[] {
       for (const seed of [false, true])
         out.push({
           label: `${g}, floor ${floorS === 3 ? '3 s' : '1 s (runs >= 50 ms)'}, ${seed ? 'seeded' : 'plain'}`,
-          // octave handling pinned to round 2's stage A (the app's SETTINGS moved on: holdOct 8, octRefS 0.4, octRefN 5)
+          // octave handling pinned to round 2's stage A (the app's SETTINGS moved on: holdOct 8, octRefS 0.4; octRefN stays 1, part A did not ship)
           spec: { ...gate, medianN: 3, oneEuro: { minCutoff: 0.5, beta: 0.5 }, floorS, floorRun: floorS === 3 ? 1 : 5, seed, holdOct: 3, octRefS: undefined, octRefN: 1 },
           changes: (gate.marginDb === 10 ? 0 : 1) + (floorS === 3 ? 0 : 1) + (seed ? 1 : 0),
           gated: true,
