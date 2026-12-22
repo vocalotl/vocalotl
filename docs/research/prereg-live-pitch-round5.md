@@ -125,3 +125,7 @@ Read speech, digital noise mixing, synthetic voices for leaps and onset errors. 
 which is also where the candidates look; a phrase that truly starts in creak at half the pitch counts as an octave error. Errors longer than
 `leapRun` are not reached by any candidate. With 20 speakers T3 has power only if the fault is common on real voices; if it is rare the
 candidate fails and nothing ships, which is the intended outcome.
+
+## Correction, 2026-12-22 (before any run)
+Under "Checks", the margin of A1: 3 cents rms at round 4's level (34.3 cents, 60,000 frames) is what about 9 octave-off frames cost, not 6.
+No limit changes.
