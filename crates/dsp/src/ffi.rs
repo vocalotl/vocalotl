@@ -169,7 +169,10 @@ pub unsafe extern "C" fn vl_breath_push(pcm: *const f32, n: usize, f0: *const f3
             return "null".to_string();
         };
         live.push_audio(std::slice::from_raw_parts(pcm, n));
-        live.push_frames(std::slice::from_raw_parts(f0, nf), std::slice::from_raw_parts(vp, nf));
+        // The app sends no frames (nf = 0): the session tracks F0 itself on its 16 kHz audio, as the study's offline track.
+        if nf > 0 {
+            live.push_frames(std::slice::from_raw_parts(f0, nf), std::slice::from_raw_parts(vp, nf));
+        }
         let r = live.update();
         let num = |v: Option<f64>| v.map_or("null".to_string(), |x| format!("{x}"));
         format!(

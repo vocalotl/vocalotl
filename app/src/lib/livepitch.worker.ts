@@ -12,8 +12,6 @@ export type LiveIn =
 let stream: PitchStream | null = null;
 const BREATH_EVERY_MS = 200;
 let pending: Float32Array[] = [];
-let pendingF0: number[] = [];
-let pendingVp: number[] = [];
 let lastBreath = 0;
 const concat = (parts: Float32Array[]) => {
   const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
@@ -55,19 +53,9 @@ self.onmessage = async (e: MessageEvent<LiveIn>) => {
   }
   if (m.type === 'init') {
     pending = [];
-    pendingF0 = [];
-    pendingVp = [];
     lastBreath = performance.now();
     d.breathOpen(m.rate);
-    stream = new PitchStream(
-      (p, r) => d.f0TrackVp(p, r),
-      m.rate,
-      {},
-      (f, p) => {
-        pendingF0.push(f);
-        pendingVp.push(p);
-      },
-    );
+    stream = new PitchStream((p, r) => d.f0TrackVp(p, r), m.rate);
     self.postMessage({ type: 'ready' });
     return;
   }
@@ -76,10 +64,8 @@ self.onmessage = async (e: MessageEvent<LiveIn>) => {
   if (u) self.postMessage({ type: 'frames', ...u, sent: m.sent });
   if (stream && performance.now() - lastBreath >= BREATH_EVERY_MS) {
     lastBreath = performance.now();
-    const reading: BreathReading | null = d.breathPush(concat(pending), Float32Array.from(pendingF0), Float32Array.from(pendingVp));
+    const reading: BreathReading | null = d.breathPush(concat(pending));
     pending = [];
-    pendingF0 = [];
-    pendingVp = [];
     self.postMessage({ type: 'breath', reading });
   }
 };

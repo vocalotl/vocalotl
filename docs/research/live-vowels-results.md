@@ -74,3 +74,14 @@ Explore (20 speakers) chose θ = 0.5 by the registered rule (criteria 1–8 pass
 - A reading needs about 10 s of speech and moves slowly (the window); it shows a running level, not a per-vowel response.
 - 45 of the 80 stage-B speakers are shared with the live weight and breathiness study (amendment 1).
 - One training run, one seed.
+
+## Erratum (2026-12-22, after the review; the results and the decision are unchanged)
+
+- **L1, stage-A row label.** The row "reference vowel frames labelled correctly" shows the share of reference vowel frames labelled as *any* vowel (`kept_share_of_vowel_frames`: 0.737 / 0.687 / 0.499). The registered quantity, the share labelled as the *right* vowel (`vowel_recall_labelled`), is **0.640 clean, 0.592 noise, 0.419 phone** (stage-A confirm, θ = 0.5; `stage_a_confirm_t0.5.json` of run 50936110619).
+- **L2, aligner gap and lowest-recall vowels.** Against the offline aligner the live labeller loses **0.1–1.4 points** (accuracy 0.1–0.7, kept precision 0.9–1.4), not 0.6–1.3. The lowest clean recalls on stage-A explore are UH 0.573, EH 0.613, IH 0.619, **AO 0.649, UW 0.667** (then AH 0.689), not "AH, IH, EH, UH, 0.57–0.69".
+- **L3, `frozen.json` edited after confirm.** `bench/livevowel/frozen.json` was frozen in d058267 before confirm and edited in 7f89c65 with the results: the explore count for θ = 0.7 in `theta_rule` was corrected from 15 to 18 criteria (the explore table says 18). θ, the constants, the model and the run ids did not change; the guard of the follow-up check compares only the model sha256.
+- **L4, three windows.** The decision looked at three windows (3, 6, 10 s) and took the shortest that passed, with no correction for the three looks. 10 s passed with margin on most criteria (limits −0.066 / +0.054 against ±0.073), but the pass is one of three chances.
+- **L5, scope of the speaker check.** `bench/livevowel/pick.py` checks the 40 stage-A and 80 stage-B speakers against every JSON under `bench/` and the M3 split; it does not check every train-clean-100 speaker the labeller trained on. train-clean-100 is outside the M3 fit pool by design (the aligner's training subset), so the trained-on speakers are in no locked list, but the prereg's "(`pick.py` checks)" claimed more than the script does.
+- **L6, assets.** `livevowel.bin` (496,056 B) and the larger `align.wasm` (99,788 B) are now listed in `docs/assets-inventory.md` and `crates/align/DATA_LICENCES.md`.
+
+Follow-up (review M1, M2): the app path and its browser cost are checked in `prereg-live-vowels-phone-free.md`.

@@ -132,3 +132,98 @@ for (const [w, spacing] of [[320, '0'], [390, '0.08em']] as const) {
     }
   });
 }
+
+// Review fixes (2026-12-22). Each test failed before its fix.
+
+test('no baseline: Start goes straight to "Needs 3 takes", never a blank Usual band while the row settles', async ({ page }) => {
+  await ready(page, { noise: ['white', 0.0005] }, []);
+  await expect(lane(page)).toHaveAttribute('data-state', 'needbase');
+  await page.evaluate(() => {
+    const l = document.querySelector('[data-testid=lane-breathiness]')!;
+    const seen: string[] = ((window as unknown as { __seen: string[] }).__seen = []);
+    const rec = () => seen.push(`${l.getAttribute('data-state')}|${l.querySelector('svg[role=img] text')?.textContent ?? ''}`);
+    new MutationObserver(rec).observe(l, { attributes: true, subtree: true, childList: true, characterData: true });
+  });
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(1500);
+  const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+  expect(seen.filter((s) => s !== 'needbase|')).toEqual([]);
+  await expect(lane(page)).toHaveAttribute('data-state', 'needbase');
+});
+
+// A vowel held 12 s after a loud onset. With G15 (the gate's noise floor expired on every frame) the floor became the onset after 3 s,
+// the vowel was gated and, once the chunks read before had left the 6 s window, the row showed no speech although the vowel went on
+// (this test's second assertion was then `every(s === 'none')` after 11 s). The floor-fix round shipped G15u5 (the floor moves only on
+// unvoiced runs of 50 ms; crates/dsp/src/livebreath.rs the_app_reads_a_held_vowel_after_a_loud_breath_to_its_end): flipped, the row
+// reads to the end.
+test('a vowel held 12 s after a loud onset is read to its end', async ({ page }) => {
+  test.setTimeout(60000);
+  const voice = await ready(page, { noise: ['white', 0.0005] });
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(2000);
+  await voice.noise('white', 0.05);
+  await page.waitForTimeout(300);
+  await voice.noise('white', 0.0005);
+  await voice.set(190);
+  const t0 = Date.now();
+  const states: [number, string | null][] = [];
+  while (Date.now() - t0 < 12000) {
+    states.push([Date.now() - t0, await lane(page).getAttribute('data-state')]);
+    await page.waitForTimeout(250);
+  }
+  await voice.set(0);
+  expect(states.some(([t, s]) => t < 3500 && s === 'reading'), JSON.stringify(states)).toBe(true);
+  // Flipped by the floor-fix round (G15u5): before, every state after 11 s was 'none'.
+  expect(states.filter(([t]) => t > 11000).every(([, s]) => s === 'reading'), JSON.stringify(states)).toBe(true);
+});
+
+for (const w of [1280, 390]) {
+  test(`the strip is drawn as the mockup at ${w} px: 36 px tall, a 24 px bar, 12 px text`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 900 });
+    await ready(page);
+    const m = await page.evaluate(() => {
+      const svg = document.querySelector('[data-testid=lane-breathiness] svg[role=img]')!;
+      const t = svg.querySelector('text')!;
+      return {
+        svg: svg.getBoundingClientRect().height,
+        bar: svg.querySelector('rect')!.getBoundingClientRect().height,
+        text: Math.round(t.getBoundingClientRect().height),
+        lane: document.querySelector('[data-testid=lane-breathiness]')!.getBoundingClientRect().height,
+      };
+    });
+    expect(m.svg).toBe(36);
+    expect(m.bar).toBe(24);
+    expect(m.text).toBeLessThanOrEqual(16);
+    await lane(page).screenshot({ path: test.info().outputPath(`lane-${w}.png`) });
+  });
+}
+
+test('at 320 px each row header is one line: "vs you" does not wrap and its icon keeps its size', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const seeds of [[], BREATHY]) {
+    await ready(page, {}, [...seeds]);
+    const m = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(`[data-testid=lane-breathiness] ${s}`)!.getBoundingClientRect();
+      const hd = r('.hd');
+      const kids = [...document.querySelectorAll('[data-testid=lane-breathiness] .hd > *')].map((e) => e.getBoundingClientRect());
+      return { hd: hd.height, own: r('.own').height, icon: r('.own svg').width, inside: kids.every((k) => k.right <= hd.right + 0.5 && k.top >= hd.top - 0.5 && k.bottom <= hd.bottom + 0.5) };
+    });
+    expect(m.hd, `baseline ${seeds.length}`).toBe(36);
+    expect(m.own).toBeLessThanOrEqual(20);
+    expect(m.icon).toBe(14);
+    expect(m.inside).toBe(true);
+    await page.goto('about:blank');
+  }
+});
+
+test('one verdict for screen readers: the strip says what the pill shows, and the pill is hidden from them', async ({ page }) => {
+  await ready(page, {}, []);
+  const pill = page.getByTestId('lane-pill-breathiness');
+  await expect(pill).toHaveText('Needs 3 takes');
+  await expect(lane(page).getByRole('img')).toHaveAccessibleName('Breathiness: needs 3 takes');
+  await expect(pill.locator('xpath=ancestor-or-self::*[@aria-hidden="true"]')).not.toHaveCount(0);
+  const tree = await lane(page).ariaSnapshot();
+  expect(tree.match(/needs 3 takes/gi) ?? []).toHaveLength(1);
+});
