@@ -67,8 +67,12 @@ jobs:
         run: python3 bench/livevowel/test_pf.py
       - name: Live resonance retraining study (speaker pick, Common Voice training examples on synthetic clips)
         run: python3 -m pip install --quiet soundfile pyarrow && python3 bench/livevowel/test_rt.py && python3 crates/align/train/test_cv_data.py
+      - name: Unsmoothed live resonance (synthetic values, exploratory)
+        run: python3 bench/livevowel/test_raw.py
       - name: Locked-list exclusion (bench/real/lists.py and the studies that use it)
         run: python3 -I bench/real/test_lists.py
+      - name: Common Voice private copy and aggregate survey (synthetic archives)
+        run: python3 -I bench/cvsurvey/test_cvsurvey.py
       - name: Device study helpers (measures, ICC of a mean, channel table, DAPS files, simulated channels)
         run: |
           command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
