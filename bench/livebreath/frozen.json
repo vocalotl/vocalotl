@@ -1,0 +1,16 @@
+{
+ "part": "B",
+ "cand": "G15u5",
+ "picked_on": "explore run 50943799144 (commit 22b81be)",
+ "note": "git tree or blob ids at the explore commit; the confirm run refuses if any differs",
+ "trees": {
+  "crates/dsp": "87a86f6a6561b7fb6ff4ef3a04a863e27f603feb",
+  "crates/pipeline": "cb75e4ac27343a7411969cd1f0750f77433b5b5a",
+  "crates/align": "5c02876e3326626c5f0bd300f65e79a0f08a787a",
+  "bench/livevq": "d948a767217ed88f5655d093c037163b5e3e2c60",
+  "bench/livebreath/floor_score.py": "37fa57359db1890ddfcd4a7e3e6392ae777a3eef",
+  "bench/livebreath/floor_pick.py": "9573e4d1570fd7b99675171c6e654fcb3c977c35",
+  "bench/livebreath/floor_guard.py": "efc346082ccd920ece7dfe98646210c1cfa8d095",
+  ".github/workflows/live-breath-floor.yml": "295d709a22df6662724db8ed955985dbc62ddd7b"
+ }
+}
