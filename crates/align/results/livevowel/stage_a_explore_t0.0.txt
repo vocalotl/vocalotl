@@ -1,0 +1,6 @@
+live       clean        acc11 0.893 kept-prec 0.711 non-vowel 0.129 front/back 0.008 kept/vowel 0.871 pause-false 0.0002
+live       noise_snr10  acc11 0.880 kept-prec 0.677 non-vowel 0.160 front/back 0.009 kept/vowel 0.860 pause-false 0.0423
+live       phone        acc11 0.837 kept-prec 0.576 non-vowel 0.221 front/back 0.016 kept/vowel 0.793 pause-false 0.0154
+offline    clean        acc11 0.898 kept-prec 0.726 non-vowel 0.123 front/back 0.008 kept/vowel 0.877 pause-false 0.0000
+offline    noise_snr10  acc11 0.886 kept-prec 0.696 non-vowel 0.147 front/back 0.010 kept/vowel 0.864 pause-false 0.0197
+offline    phone        acc11 0.838 kept-prec 0.581 non-vowel 0.221 front/back 0.017 kept/vowel 0.798 pause-false 0.0078

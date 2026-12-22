@@ -1,0 +1,25 @@
+{
+ "date": "2026-12-22",
+ "model_run": 50895443783,
+ "model_artifact": "livevowel-model",
+ "model_sha256": "58aef56dac5c756fdc09e679d61f257d2c814390efbca91268129fcc60000192",
+ "model_bytes": 496056,
+ "steps": 29722,
+ "stage_b_explore_run": 50934410414,
+ "stage_b_explore_sha256": [
+  "9fd81eee68aa618d71dd6eaa7ff686604c5ffa68fe35ebaf88d3f2044324dae3",
+  "507b24e0e6eea3b19663813cbe35a104726a946fa031d439bca28bd8c4630d92",
+  "be43b2a7027f41288eeffb83a44718df866bd28ec1764655cccf40f91b57749d",
+  "06a9c5e828e4f5ef5fde1bcb396b9b1ac42bb10e4614b7025b83ff3eced501a9"
+ ],
+ "theta": 0.5,
+ "theta_rule": "most criteria 1-8 passed over 3, 6, 10 s on explore (0.0: 20, 0.5: 21, 0.7: 15)",
+ "calibration_ln": {
+  "note": "score.py recomputes these from the explore files; listed for the record (rounded)",
+  "LV_0.5@3": -0.0051,
+  "LV_0.5@6": -0.0056,
+  "LV_0.5@10": -0.0023
+ },
+ "labeller_wasm_p95_ms": 4.04,
+ "labeller_wasm_source": "crates/align/results/livevowel_cost_x4.json (3 runs, 4x throttle, headless Chromium, 60 s of the app fixture; worst p95)"
+}

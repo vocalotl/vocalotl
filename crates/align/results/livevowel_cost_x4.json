@@ -1,0 +1,47 @@
+{
+ "throttle": 4,
+ "runs": [
+  {
+   "audioSec": 60,
+   "look": 8,
+   "frames": 5990,
+   "ticks": 600,
+   "mean_ms": 3.25379166665487,
+   "p50_ms": 3.2450000010430813,
+   "p95_ms": 4.035000000149012,
+   "max_ms": 7.595000000670552,
+   "wasmMemBeforeMB": 3.5625,
+   "wasmMemAfterMB": 6.0625,
+   "modelBytes": 496056,
+   "wasmBytes": 99788
+  },
+  {
+   "audioSec": 60,
+   "look": 8,
+   "frames": 5990,
+   "ticks": 600,
+   "mean_ms": 3.261374999995654,
+   "p50_ms": 3.2799999993294477,
+   "p95_ms": 3.980000000447035,
+   "max_ms": 7.705000000074506,
+   "wasmMemBeforeMB": 3.5625,
+   "wasmMemAfterMB": 6.0625,
+   "modelBytes": 496056,
+   "wasmBytes": 99788
+  },
+  {
+   "audioSec": 60,
+   "look": 8,
+   "frames": 5990,
+   "ticks": 600,
+   "mean_ms": 3.309024999982988,
+   "p50_ms": 3.294999999925494,
+   "p95_ms": 3.974999999627471,
+   "max_ms": 5.754999998956919,
+   "wasmMemBeforeMB": 3.5625,
+   "wasmMemAfterMB": 6.0625,
+   "modelBytes": 496056,
+   "wasmBytes": 99788
+  }
+ ]
+}
