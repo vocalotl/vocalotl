@@ -128,6 +128,22 @@ describe('a microphone take', () => {
     await flow.pickMic('b');
     expect(flow.step).toBe('checking');
   });
+  it('a switch of microphone that fails says why, until the person acts or a switch succeeds', async () => {
+    await checkDone();
+    vi.mocked(openMic).mockRejectedValue(
+      Object.assign(new Error('busy'), { name: 'NotReadableError' }), // jsdom's DOMException is no Error
+    );
+    await flow.pickMic('b');
+    expect(flow.step).toBe('start');
+    expect(flow.error).toBe(
+      'The microphone is in use by another app. Close it and try again.',
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(flow.error).not.toBe('');
+    vi.mocked(openMic).mockResolvedValue(mic('b'));
+    await flow.pickMic('b');
+    expect(flow.error).toBe('');
+  });
   it('a skipped check is not kept and not remembered', async () => {
     await flow.startMic();
     flow.skipCheck();
