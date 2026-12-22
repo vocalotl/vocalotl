@@ -1,0 +1,42 @@
+{
+ "round": 4,
+ "candidate": {
+  "label": "gate (part C's, floor first); no median; One Euro 0.5 Hz, beta 10",
+  "spec": {
+   "theta": 0,
+   "marginDb": 10,
+   "minRun": 8,
+   "medianN": 1,
+   "oneEuro": {
+    "minCutoff": 0.5,
+    "beta": 10
+   },
+   "floorS": 1,
+   "floorRun": 5,
+   "seed": true,
+   "holdOct": 8,
+   "octRefS": 0.4,
+   "octRefN": 1,
+   "floorFirst": true
+  },
+  "changes": 1,
+  "gated": true
+ },
+ "pickedOn": "explore run 50970322724 (commit d098dcb); results4_explore.json sha256 39a2d36f",
+ "rule": "among candidates passing every check, the fewest clean on-screen jumps; within 0.5 a minute of it, the lowest clean rms error",
+ "note": "crates/dsp changed on main after explore (a7d3f43, resample_poly underflow; release output stated bit-identical): the rehearsal's synthetic output is identical with both builds; frozen on the new tree",
+ "code": {
+  "bench/livepitch/eval4.ts": "22b8080a8b39f2ce3bd43356c514a76d2963e23ded85e3c96a313e8200401e8d",
+  "bench/livepitch/eval3.ts": "27b5ba851f3e90a183aa188cb2f43275d103d8603f05a5729a72c10b3908cb65",
+  "bench/livepitch/eval2.ts": "1526348bcc37101421b1d5a0b7dfd3094b83d269fa0dc4817eb478d94f23c81f",
+  "bench/livepitch/current_livepitch.ts": "7bc758603fbb8117078759cb855733dac93a26054e281576d367ec4fd25552c9",
+  "bench/livepitch/fetch4.py": "65441c89a33a11f5ec02af96ff4c88dc734b15e83625018f9c60b0096092c514",
+  "bench/livepitch/synth.ts": "27b3bd2b659bda4ac7179237bb35b80ff2021431c00cf24f0518c4745d41c0a9",
+  "bench/livepitch/ts-resolve.mjs": "8fc12c5a3017b85edd6a2026fd8b4a02154be10f262434dd2d5423db890629f2",
+  "bench/livepitch/speakers4.json": "27c64e5ddecb768be925f7d22c24bd1bc0f4ccbb4ce8223f7af9a49413b2a1b6",
+  "app/src/lib/livepitch.ts": "3e7ea2f6db0d3871a3b08d3d56b451ab1f4c82f683d24376cd452a7b05d122e0",
+  "app/src/lib/livetrace.ts": "bab50a13ca15bb25b49976b34650e0c62e27ab3cb4df916218af42cc2bc5a5da",
+  "app/src/lib/dsp.ts": "46511ba18b5bb788b82214ba6a5402032338a539608a25c44d9f155cc051347d"
+ },
+ "dspTree": "2b2523622aac281144208f58f2b263e5e0c12413"
+}
