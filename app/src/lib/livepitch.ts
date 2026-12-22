@@ -122,6 +122,8 @@ export interface Settings {
    *  - a run split between octaves whose newest reading is not an octave from the reference starts from its newest readings of that
    *    octave; without a reference, once its newest SETTLE_N agree.
    * No run is held longer than SETTLE_MAX frames. Runs that are neither start as before.
+   * Not shipped (docs/research/live-pitch-round5-results.md): it mends synthetic onset errors, but wrong starts on real voices, which are
+   * rare (0.6 % of start frames), stayed as they were. Kept for the research harness.
    */
   seedCheck?: { refS: number; leapRun: number };
   /** Only unvoiced runs of at least this many frames move the noise floor (default 1: every unvoiced frame). */
@@ -210,9 +212,9 @@ export const ONE_EURO = { minCutoff: 0.5, beta: 10 } as const;
  * Shipped (round 4, docs/research/live-pitch-round4-results.md, P10; confirm run 50974140710 on fresh speakers): the gate (GATE_DB
  * over a GATE_FLOOR_S floor moved by unvoiced runs of GATE_FLOOR_RUN frames, runs of GATE_RUN frames, each run started from the
  * median of its held readings; nothing shown before the floor exists), no running median, One Euro (ONE_EURO), round 2's octave
- * handling. The cost, accepted by the owner: more voice not drawn (a short run, a quiet syllable). Added after the confirm run and not
- * scored on real voices: the wait for the floor ends after GATE_FLOOR_WAIT_S (the pre-registration's amendment), so of a voice already
- * sounding when the microphone opens only the first second is not drawn.
+ * handling. The cost, accepted by the owner: more voice not drawn (a short run, a quiet syllable). Added after the confirm run:
+ * the wait for the floor ends after GATE_FLOOR_WAIT_S (the pre-registration's amendment; no harm on real voices, round 5), so of a voice
+ * already sounding when the microphone opens only the first second is not drawn.
  */
 export const SETTINGS: Settings = {
   theta: 0,

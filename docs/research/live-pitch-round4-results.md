@@ -160,3 +160,8 @@ the wrong octave, overwrites the correct frames among them and drops the referen
 be part of the higher onset octave errors above (28.5 % against 19.0 %); that was not checked. A fix changes the scored pipeline, so it needs a
 registered round on fresh speakers. That round should also save per-speaker error sums privately, so that a bootstrap over speakers is
 possible; this round kept only pooled figures, so A1's narrow margin has no interval.
+
+## Follow-up, 2026-12-22: round 5
+The open item above (a wrong octave in the seed) and the cap on real voices were studied in round 5 (`live-pitch-round5-results.md`).
+On real read speech the overwriting is very rare (7 of 147,644 start frames), no candidate reduced wrong starts there, and nothing was shipped.
+The cap changed no item that starts after a pause and did no harm on speech already under way. The "No voice" flash is fixed.
