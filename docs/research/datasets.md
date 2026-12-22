@@ -218,6 +218,10 @@ Hours and speakers are as published; "unverified" where I could not open the pri
 **EdAcc**
 - CC BY-SA 4.0, free-text gender, but conversational video-call speech. Not read speech; skip for v1.
 - Used 2026-12-22 for evaluation only, as the free-speech arm of the live resonance check (`prereg-live-vowels-phone-free.md`): Hugging Face `edinburghcstr/edacc` (open download, licence CC BY-SA 4.0 on its card), 121 speakers labelled female or male, about 40 h of transcribed Zoom conversations. Nothing is trained on it or redistributed, so share-alike reaches no project file.
+- Used again 2026-12-22 for evaluation only (`prereg-live-vowels-2.md`, the same 20 explore speakers); left out of training because it is unsettled whether share-alike reaches model weights. 41 labelled speakers are unused.
+
+**AMI Meeting Corpus** (candidate, not used)
+- CC BY 4.0 (licence page read 2026-12-22); 100 h of meetings with individual headset microphones; 189 participants in `participants.xml` (66 F, 123 M); many non-native speakers. The site asks for a free registration. Proposed for a free-speech confirm set.
 
 **Fair-Speech** (Meta)
 - 593 US paid speakers recording voice commands on their own devices; self-provided binary gender.
