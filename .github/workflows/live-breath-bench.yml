@@ -7,7 +7,7 @@ on:
     inputs:
       base:
         description: commit to compare with (its own bench script)
-        default: afdf1b64975570acf3aebb6c9d60f1d5eba0d6a8
+        default: afdf1b6d645b3adccd9fe1ba7eb96bbc03fe961e
       throttle:
         default: "4"
       runs:
