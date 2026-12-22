@@ -160,7 +160,7 @@ export interface Dsp {
   f0Track(pcm: Float32Array, rate: number): Float32Array;
   /** F0 (Hz, 0 = unvoiced) and pYIN's voicing probability per 10 ms frame. */
   f0TrackVp(pcm: Float32Array, rate: number): { f0: Float32Array; vp: Float32Array };
-  /** Live breathiness of one microphone stream (crates/dsp/src/livebreath.rs): open, push samples with the pitch frames finished since the last push, close. */
+  /** Live breathiness of one microphone stream (crates/dsp/src/livebreath.rs): open, push samples, close. */
   breathOpen(rate: number): void;
   /** Microphone samples since the last push; the session resamples to 16 kHz and tracks F0 itself (as the study). */
   breathPush(pcm: Float32Array): BreathReading | null;

@@ -3,8 +3,9 @@
 //! 50 ms (`G15u5`, `docs/research/live-octave-ref-breath-floor-results.md` part B), so a held vowel after a breath is read to its end.
 //!
 //! The app pushes the microphone samples; the session resamples them to 16 kHz (the rate of the study's streams) and tracks F0 on
-//! them itself with the study's tracker (`f0::track_f0`, 10 ms frames), not with the live pitch display's frames, which the
-//! registered equivalence check found 0.09 dB off on clean Common Voice speech (`live-breath-equivalence-results.md`). The gate and the chunking are those of `livevq` and `live`
+//! them itself with the study's tracker (`f0::track_f0`, 10 ms frames), not with the live pitch display's frames: the registered
+//! equivalence check found the app's whole path then -0.087 dB off the study on clean Common Voice speech, and a synthetic diagnosis
+//! put the difference in the frames (`live-breath-equivalence-results.md`). The gate and the chunking are those of `livevq` and `live`
 //! (`speech_frames_floor`, `voiced_runs_mask`, `cut_run`) run over the last `KEEP_S` seconds, on the stream's own frame numbers, so
 //! the noise-floor rule and the chunks of a closed run are exactly the study's. A run still open is read in `CHUNK_MAX_S` pieces from
 //! its start, so a held vowel is read while it goes on; when it closes, those pieces are dropped and the run is measured again as
@@ -61,7 +62,7 @@ pub struct Reading {
     pub value: Option<f64>,
     /// Voice over noise (dB) of the last `VON_S` of audio, by the definition of `checks::check_audio` (its `snr_db`, the figure the
     /// study's "Too noisy" threshold was set on; see [`voice_over_noise`]); None with no speech frame in the window or no pause of
-    /// `checks::MIN_PAUSE_S` in that audio.
+    /// `checks::MIN_PAUSE_S` in that audio. The app shows no reading without it (`app/src/lib/liveown.ts`, `breathState`).
     pub voice_over_noise_db: Option<f64>,
     /// Seconds of speech frames in the window.
     pub speech_s: f64,
@@ -165,7 +166,7 @@ impl LiveBreath {
     /// frames before the next frame to the end, keeping the frames at least the estimator's delay (80 ms, the CPPS padding a chunk
     /// waits for anyway) behind the audio, once per update (about every 200 ms). The tracker decides a frame worst at a window's end,
     /// where it sees the least of what follows: on the fixture the pitch display's frames (40 ms windows at 48 kHz, 45 ms behind)
-    /// read +0.055 dB over the study, these +0.002 dB; on a noise-gated 48 kHz voice -0.074 and -0.007 dB.
+    /// read +0.055 dB over the study, these +0.002 dB; on a noise-gated 48 kHz voice -0.0347 and -0.0080 dB (451 updates).
     fn track(&mut self) {
         let next = self.k0 + self.f0.len();
         let end = self.a0 + self.audio32.len();
@@ -480,15 +481,15 @@ pub(crate) mod tests {
         }
         let mean = d.iter().sum::<f64>() / d.len() as f64;
         println!("noise-gated 48 kHz voice: {} updates read by both, mean difference {mean:+.4} dB", d.len());
-        // measured: 448 updates, -0.0067 dB (with the pitch display's frames: -0.074 dB)
+        // measured: 451 updates, -0.0080 dB (with the pitch display's frames: -0.0347 dB)
         assert!(d.len() >= 440 && mean.abs() < 0.02, "{} {mean:+.4}", d.len());
     }
 
     /// Documents a limit (not a rule): a steady hum the tracker calls voiced in every frame leaves the gate no floor (a limit of the
     /// study's gate), so the gate passes it; and with no quieter stretch there is no pause for the voice over noise either, so the
-    /// "Too noisy" check is skipped and the hum itself is read.
+    /// session gives a value without that figure, which the app does not show (`breathState` fails closed).
     #[test]
-    fn a_steady_hum_alone_skips_the_too_noisy_check() {
+    fn a_steady_hum_alone_has_no_voice_over_noise() {
         let fs = 48000u32;
         let x: Vec<f32> = (0..10 * fs as usize)
             .map(|i| {
@@ -611,6 +612,97 @@ pub(crate) mod tests {
             let vn = r.voice_over_noise_db.expect("a floor");
             assert!(vn > 35.0, "update {k}: voice over noise {vn:.1} dB");
             assert!(r.value.is_some(), "update {k}: no reading");
+        }
+    }
+
+    /// Stretches `(seconds, vowel level dB or none, room noise dB or none for exact zeros)` as audio at 16 kHz: a harmonic 150 Hz
+    /// vowel with a slow vibrato over white noise. The tracker (not the test) then decides what is voiced.
+    fn scene(parts: &[(f64, Option<f64>, Option<f64>)]) -> Vec<f32> {
+        let mut st: u64 = 11;
+        let (mut x, mut ph) = (vec![], 0.0f64);
+        for &(secs, vowel, room) in parts {
+            let n = (secs * FS as f64).round() as usize;
+            for i in 0..n {
+                st ^= st << 13;
+                st ^= st >> 7;
+                st ^= st << 17;
+                // uniform noise in +-1 has RMS 1/sqrt 3
+                let u = (st >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0;
+                let mut y = room.map_or(0.0, |db| u * 3f64.sqrt() * 10f64.powf(db / 20.0));
+                let t = x.len() as f64 / FS as f64;
+                ph += 2.0 * std::f64::consts::PI * (150.0 + 3.0 * (2.0 * std::f64::consts::PI * 5.0 * t).sin()) / FS as f64;
+                if let Some(db) = vowel {
+                    let h: f64 = (1..=10).map(|h| (h as f64 * ph).sin() / h as f64).sum();
+                    let p: f64 = (1..=10).map(|h| 0.5 / (h * h) as f64).sum();
+                    let ramp = (i.min(n - 1 - i) as f64 / 160.0).min(1.0);
+                    y += ramp * h / p.sqrt() * 10f64.powf(db / 20.0);
+                }
+                x.push(y as f32);
+            }
+        }
+        x
+    }
+
+    /// The app's whole path (`worker_readings`: the session tracks F0 itself) on a held vowel after a loud breath: read to its end,
+    /// never "Too noisy". Fails with `GATE` = "G15" (the vowel is gated, and nothing read before is left in the window by 9 s).
+    #[test]
+    fn worker_readings_read_a_held_vowel_after_a_loud_breath_to_its_end() {
+        let x = scene(&[(1.5, None, Some(-60.0)), (0.3, None, Some(-30.0)), (11.0, Some(-20.0), Some(-60.0))]);
+        let v0 = 1.8;
+        let live: Vec<(f64, Reading)> = worker_readings(&x, FS, 128).into_iter().filter(|(t, _)| *t >= v0 + 3.5).collect();
+        assert!(live.len() > 30);
+        for (t, r) in live {
+            let vn = r.voice_over_noise_db.expect("a floor");
+            assert!(vn > 35.0, "{t:.1} s: voice over noise {vn:.1} dB");
+            assert!(r.value.is_some(), "{t:.1} s: no reading");
+        }
+    }
+
+    /// The app's whole path on a microphone that starts with exact zeros: the noise floor is the room's, not digital silence.
+    /// Fails without the `DIGITAL_SILENCE_DB` filter of the session's levels.
+    #[test]
+    fn worker_readings_ignore_exact_zeros_at_mic_start() {
+        let x = scene(&[(1.0, None, None), (2.0, None, Some(-50.0)), (3.0, Some(-30.0), Some(-50.0))]);
+        let r = worker_readings(&x, FS, 128).pop().unwrap().1;
+        let vn = r.voice_over_noise_db.expect("a floor from the noise");
+        assert!((vn - 20.0).abs() < 4.0, "voice over noise {vn:.1} dB");
+        assert!(r.value.is_some());
+    }
+
+    /// How "Too noisy" (below 28 dB voice over noise, `app/src/lib/liveown.ts`) sets and clears when the room changes: speech of
+    /// 1.4 s with 0.7 s pauses, a quiet room (-65 dB), then a loud one (-38 dB, 18 dB under the voice) for 63 s, then quiet again.
+    /// Pauses are told from speech relative to the quietest 5 % of the last 60 s (`VON_S`), so a louder room is not taken for a pause
+    /// until the quiet frames have nearly left that audio: it sets late (about 50 s) however short the quiet stretch before was, and
+    /// clears early (about 9 s). Times are of the audio; the screen adds its 1 s settle.
+    #[test]
+    fn too_noisy_sets_and_clears_after_the_room_changes() {
+        let room = |x: &mut Vec<(f64, Option<f64>, Option<f64>)>, n: usize, db: f64| {
+            for _ in 0..n {
+                x.push((0.7, None, Some(db)));
+                x.push((1.4, Some(-20.0), Some(db)));
+            }
+        };
+        // seconds after each change until "Too noisy" first shows / first clears, with `before` cycles of quiet room first
+        let times = |before: usize| {
+            let mut parts = vec![];
+            room(&mut parts, before, -65.0);
+            room(&mut parts, 30, -38.0);
+            room(&mut parts, 40, -65.0);
+            let loud = before as f64 * 2.1;
+            let quiet = loud + 63.0;
+            let live = worker_readings(&scene(&parts), FS, 128);
+            let noisy = |r: &Reading| r.voice_over_noise_db.map(|v| v < 28.0);
+            let set = live.iter().find(|(t, r)| *t > loud && noisy(r) == Some(true)).expect("sets").0;
+            let clear = live.iter().find(|(t, r)| *t > quiet && noisy(r) == Some(false)).expect("clears").0;
+            assert!(live.iter().filter(|(t, _)| *t > set && *t <= quiet).all(|(_, r)| noisy(r) == Some(true)), "stays set");
+            assert!(live.iter().filter(|(t, _)| *t > clear).all(|(_, r)| noisy(r) == Some(false)), "stays clear");
+            (set - loud, clear - quiet)
+        };
+        let (full, short) = (times(30), times(5));
+        println!("Too noisy sets / clears after the room changes: after 63 s of quiet {full:.1?}, after 10.5 s {short:.1?}");
+        // measured: sets 50.0 s and 50.1 s after the noise starts, clears 8.8 s and 8.7 s after it stops
+        for t in [full, short] {
+            assert!((t.0 - 50.0).abs() < 3.0 && (t.1 - 9.0).abs() < 3.0, "{t:?}");
         }
     }
 

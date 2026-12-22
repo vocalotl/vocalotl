@@ -156,7 +156,8 @@ pub extern "C" fn vl_breath_close() {
     BREATH.with(|b| *b.borrow_mut() = None);
 }
 
-/// Feed `n` microphone samples and `nf` finished pitch frames (F0 and voicing probability, 10 ms), then read: the result is the JSON
+/// Feed `n` microphone samples, then read. The app passes `nf` = 0 and the session tracks F0 itself; tests and research may give
+/// `nf` pitch frames (F0 and voicing probability, 10 ms) instead. The result is the JSON
 /// `{"value":dB|null,"noise":dB|null,"speech_s":s}` as `vl_analyze` (free with `vl_free_result`); `null` before `vl_breath_open`.
 ///
 /// # Safety
@@ -300,5 +301,38 @@ mod tests {
             .unwrap();
         assert!((med - m).abs() < 1.0, "{med} vs {m}");
         assert!((m - 180.0).abs() < 3.0, "{m}");
+    }
+
+    /// As the app calls it (`app/src/lib/dsp.ts`, `breathPush`: null frame pointers, `nf` = 0): the session keeps tracking F0 itself
+    /// and reads a vowel. Fails if the empty frames are pushed (that turns the session's own tracking off).
+    #[test]
+    fn a_breath_push_with_no_frames_leaves_the_session_tracking_itself() {
+        let fs = 16000usize;
+        // 1 s of faint noise (the pause the noise figure needs), then 3 s of a 150 Hz harmonic vowel over it
+        let mut st: u64 = 5;
+        let x: Vec<f32> = (0..4 * fs)
+            .map(|i| {
+                st ^= st << 13;
+                st ^= st >> 7;
+                st ^= st << 17;
+                let t = i as f64 / fs as f64;
+                let v: f64 = (1..=10).map(|h| (2.0 * std::f64::consts::PI * 150.0 * h as f64 * t).sin() / h as f64).sum();
+                ((st % 2001) as f64 / 1000.0 - 1.0) as f32 * 0.001 + if i >= fs { (v * 0.05) as f32 } else { 0.0 }
+            })
+            .collect();
+        vl_breath_open(fs as u32);
+        let mut last = String::new();
+        for b in x.chunks(fs / 5) {
+            // SAFETY: `b` holds `b.len()` f32 values; no frames are read with `nf` = 0; the result is freed once read
+            last = unsafe {
+                let p = vl_breath_push(b.as_ptr(), b.len(), std::ptr::null(), std::ptr::null(), 0);
+                let len = u32::from_le_bytes(*(p as *const [u8; 4])) as usize;
+                let s = String::from_utf8(std::slice::from_raw_parts(p.add(4), len).to_vec()).unwrap();
+                vl_free_result(p);
+                s
+            };
+        }
+        vl_breath_close();
+        assert!(last.starts_with("{\"value\":") && !last.contains("\"value\":null"), "{last}");
     }
 }

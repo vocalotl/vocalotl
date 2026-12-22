@@ -35,3 +35,7 @@ Tests: `worker_path_against_the_study_on_the_fixture` (|mean| < 0.01), `worker_p
 - The fix is checked on synthetic audio only, as registered; whether it closes the clean-condition gap on Common Voice is not measured. A check on fresh speakers (not these 24, not a locked set) would need a new pre-registration.
 - Voice over noise held E2 within 0.4 dB; the app reads slightly under the study at 30 and 15 dB.
 - A steady hum the tracker calls voiced throughout skips the "Too noisy" check (no pause): a limit of the study's gate, kept.
+
+## Erratum (2026-12-22)
+
+The −0.074 → −0.007 dB of the noise-gated 48 kHz voice in the tables above was measured with the gate G15. With the gate the app now runs (G15u5) the same synthetic test reads −0.0347 dB with the pitch display's frames and −0.0080 dB with the session's own tracking (451 updates read by both). The fixture's +0.055 → +0.002 dB is unchanged.
