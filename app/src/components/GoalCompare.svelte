@@ -141,7 +141,7 @@
       <Button variant="primary" href="#/goal">Choose a starting point</Button>
     </Card>
   {/if}
-  <Card as="section" aria-labelledby="cm">
+  <Card as="section" class="mapcard" aria-labelledby="cm">
     <CardHead icon={Map} title="Where these voices are" id="cm" gap={2} />
     <GoalMap
       {reference}
