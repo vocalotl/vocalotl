@@ -75,3 +75,13 @@ Against the predictions: G15u5 picked (75 %), shipped (70 %); held-vowel reading
 vowels' own unvoiced frames, which every rule sees, matter more than predicted); G15u5 96.8 % (predicted 80-100 %); agreement figures
 within 0.05 dB of G15 except the 15 dB lower limit (-1.61 against -1.50); noise alone +0.41 points (predicted within +-0.3); the shipped
 G15 failed the gate study's rule on the fresh set (predicted pass 45 %); T 28 (predicted 28-29).
+
+### Shipped (part B)
+`crates/dsp/src/livebreath.rs` `GATE` = `G15u5` (the floor moves and expires only on unvoiced runs of at least 50 ms); "Too noisy"
+stays 28 dB. Test that fails before and passes after: `livebreath::tests::the_app_reads_a_held_vowel_after_a_loud_breath_to_its_end`
+(1 s quiet room, a breath 10 dB under the vowel, an 8 s vowel with a 30 ms dropout: with `G15` 269 of 797 vowel frames are read, with
+`G15u` 400, with `G15u5` all but the dropout; the app shows a reading to the end). The research test documenting the old rule stays.
+Note: while this study ran, the live breathiness session's voice-over-noise figure was changed (separate work, commit 3e8c3a9) to
+`checks::check_audio`'s over the last 60 s, which no longer depends on the gate's floor; the "Too noisy" share of the held-vowel
+condition above was measured with the earlier floor-based figure (the code frozen for this study). The gate part (readings) is what
+the shipped change fixes.

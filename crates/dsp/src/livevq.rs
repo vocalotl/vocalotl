@@ -65,11 +65,13 @@ pub struct Spec {
 /// shipped with no level test, and its optional gate (off) moves the noise floor only on unvoiced frames, so in a held note longer
 /// than the floor's window the floor stays where it was. Here a frame counts when the F0 tracker calls it voiced, pYIN's voicing
 /// probability is at least `theta`, its level is at least `margin_db` above the noise floor (the quietest frame the tracker calls
-/// unvoiced among the last `FLOOR_FRAMES` frames; entries expire on every frame, voiced or not, down to the most recent unvoiced
-/// frame, which never expires), and it belongs to a run of at least `min_run` such frames (gaps of up to `HANGOVER` frames after
-/// a shown frame do not restart the count). So after a held voiced stretch of more than `FLOOR_FRAMES` the floor is the level of the
-/// last unvoiced frame before it (a loud breath or onset), not the quietest one; see the test
-/// `held_vowel_after_a_loud_breath_is_gated_once_the_quiet_floor_expires` in `livebreath`.
+/// unvoiced among the last `FLOOR_FRAMES` frames, the most recent of which never expires), and it belongs to a run of at least
+/// `min_run` such frames (gaps of up to `HANGOVER` frames after a shown frame do not restart the count). When old floor entries
+/// expire is `floor`: with `FloorRule::EveryFrame` (the gate study's) after a held voiced stretch of more than `FLOOR_FRAMES` the
+/// floor is the level of the last unvoiced frame before it (a loud breath or onset), not the quietest one (test
+/// `held_vowel_after_a_loud_breath_is_gated_once_the_quiet_floor_expires` in `livebreath`); with `FloorRule::UnvoicedOnly(5)`
+/// (`G15u5`, the app's live breathiness since part B of `docs/research/prereg-live-octave-ref-breath-floor.md`) the floor holds
+/// through the vowel.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpeechGate {
     pub margin_db: f64,
