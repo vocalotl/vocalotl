@@ -217,6 +217,7 @@ Hours and speakers are as published; "unverified" where I could not open the pri
 
 **EdAcc**
 - CC BY-SA 4.0, free-text gender, but conversational video-call speech. Not read speech; skip for v1.
+- Used 2026-12-22 for evaluation only, as the free-speech arm of the live resonance check (`prereg-live-vowels-phone-free.md`): Hugging Face `edinburghcstr/edacc` (open download, licence CC BY-SA 4.0 on its card), 121 speakers labelled female or male, about 40 h of transcribed Zoom conversations. Nothing is trained on it or redistributed, so share-alike reaches no project file.
 
 **Fair-Speech** (Meta)
 - 593 US paid speakers recording voice commands on their own devices; self-provided binary gender.

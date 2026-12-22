@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>live resonance update cost</title>
+<script type="module">
+// Cost of one live resonance update (crates/dsp/src/livereso.rs via vl_reso_push, as app/src/lib/dsp.ts calls it): ms per 100 ms push.
+// Worst-case stream: every frame voiced (F0 130 Hz) and labelled a vowel, the vowel changing every 150 ms (the longest chunk), so the
+// 10 s window holds the most chunks and every update closes chunks. Audio: a 130 Hz pulse train through two formants per vowel.
+const FS = 16000;
+const FORMANTS = [[730, 1090], [660, 1720], [520, 1190], [570, 840], [530, 1840], [490, 1350], [390, 1990], [270, 2290], [440, 1020], [300, 870]];
+function worst(sec) {
+  const n = sec * FS, x = new Float32Array(n);
+  const y1 = [0, 0], y2 = [0, 0];
+  for (let i = 0; i < n; i++) {
+    const v = Math.floor(i / (0.15 * FS)) % 10;
+    let s = i % Math.round(FS / 130) === 0 ? 1 : 0;
+    for (let k = 0; k < 2; k++) {
+      const f = FORMANTS[v][k], bw = 80 + 40 * k, r = Math.exp(-Math.PI * bw / FS), c = 2 * r * Math.cos(2 * Math.PI * f / FS);
+      const y = s + c * y1[k] - r * r * y2[k]; y2[k] = y1[k]; y1[k] = y; s = y * (1 - r);
+    }
+    x[i] = s;
+  }
+  let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); for (let i = 0; i < n; i++) x[i] *= 0.3 / m;
+  return x;
+}
+window.runReso = async ({ wasmUrl, sec }) => {
+  const { instance } = await WebAssembly.instantiateStreaming(fetch(wasmUrl), {});
+  const w = instance.exports;
+  const x = worst(sec);
+  const put = (a, T) => { const p = w.vl_alloc(a.length * 4); new T(w.memory.buffer, p, a.length).set(a); return p; };
+  const read = (r) => { const len = new DataView(w.memory.buffer).getUint32(r, true); const s = new TextDecoder().decode(new Uint8Array(w.memory.buffer.slice(r + 4, r + 4 + len))); w.vl_free_result(r); return s; };
+  w.vl_reso_open();
+  const ticks = []; let readings = 0, chunks = 0, fsent = 0, lsent = 0;
+  for (let i = 0; i + 1600 <= x.length; i += 1600) {
+    const t = (i + 1600) / FS;
+    // F0 frames 45 ms behind the audio, labels 92.5 ms behind (frame j centred at 12.5 ms + 10 ms j), as the app releases them
+    const fr = Math.max(0, Math.floor((t - 0.045) / 0.01) + 1), lr = Math.max(0, Math.floor((t - 0.0925 - 0.0125) / 0.01) + 1);
+    const f0 = new Float32Array(fr - fsent).fill(130), lab = new Int32Array(lr - lsent);
+    for (let j = 0; j < lab.length; j++) lab[j] = Math.floor(((lsent + j) * 0.01 + 0.0125) / 0.15) % 10;
+    fsent = fr; lsent = lr;
+    const t0 = performance.now();
+    const a = put(x.subarray(i, i + 1600), Float32Array), b = put(f0, Float32Array), c = put(lab, Int32Array);
+    const r = JSON.parse(read(w.vl_reso_push(a, 1600, b, f0.length, c, lab.length)));
+    w.vl_free(a, 6400); w.vl_free(b, f0.length * 4); w.vl_free(c, lab.length * 4);
+    ticks.push(performance.now() - t0);
+    if (r && r.scale !== null) readings++;
+    chunks = r ? r.chunks : chunks;
+  }
+  w.vl_reso_close();
+  return { audioSec: x.length / FS, ticks, readings, chunks, memMB: w.memory.buffer.byteLength / 1048576 };
+};
+window.ready = true;
+</script>

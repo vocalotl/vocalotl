@@ -1,5 +1,5 @@
 //! vocalotl-livevowel: data of the live vowel research, stage B (`docs/research/prereg-live-vowels.md`). Not part of the app.
-//! usage: vocalotl-livevowel --manifest M.tsv --cmudict D --labeller livevowel.bin --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4]
+//! usage: vocalotl-livevowel --manifest M.tsv --cmudict D --labeller livevowel.bin --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4] [--gate]
 //! Manifest and units as vocalotl-live (`bench/livevowel/fetch.py` = `bench/live/fetch.py` with another speaker list). Per unit one JSON
 //! line: the saved-take fuse scale (ln) of A, B and the first n-world utterances of B (or of the copies), and on the stream of B (base) or
 //! of the copies (joined with 0.3 s of silence) the live runs of `Kind::Labelled`:
@@ -8,13 +8,21 @@
 //! - `OR`: oracle labels from the forced alignment of the same audio against its text (non-decisional ceiling).
 //!   Windows 3, 6 and 10 s; readings every 0.1 s; a chunk enters 92.5 ms after it ends (the labeller's look-ahead, longer than the F0
 //!   tracker's 45 ms). Also the labeller's per-block cost (native, ms per 100 ms block).
+//! - `APP` (window 10 s): the app's own path (`docs/research/prereg-live-vowels-phone-free.md`): F0 from a port of the app's `PitchStream`
+//!   (sliding-window pYIN on 128-sample quanta, `app/src/lib/livepitch.ts`), labels as `LV_0.5`, and `vocalotl_dsp::livereso::LiveReso`
+//!   (the app's module, calibration included) updated every 100 ms with what each part has released; `value` is ln of the shown scale,
+//!   `cost_ms` the native cost of each update, `eligible` as for the other runs on the app's F0.
+//!
+//! With `--gate` only `LV_0.5`, `OR` and `APP` at 10 s are run.
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use vocalotl_align::cnn::Model;
 use vocalotl_align::livevowel::{label, LiveVowel, VOWELS};
+use vocalotl_dsp::f0::{track_f0, F0_CENSOR_HZ};
 use vocalotl_dsp::json::{num, parse, string, Value};
 use vocalotl_dsp::live::{labelled_chunks, run_chunks, Kind, LiveModels};
+use vocalotl_dsp::livereso::LiveReso;
 use vocalotl_pipeline::process::{process_speaker, process_utt, Config, UttIn, UttOut};
 use vocalotl_pipeline::text;
 
@@ -81,6 +89,69 @@ fn label_stream(m: &Model, x: &[f32]) -> (Vec<f32>, Vec<f64>) {
     (out, cost)
 }
 
+/// F0 frames (Hz, 0 = unvoiced) as the app's `PitchStream` (app/src/lib/livepitch.ts) releases them from a 16 kHz stream arriving in
+/// 128-sample quanta (the recorder worklet's block): each frame with the number of samples that had arrived when it was released.
+fn app_f0(x: &[f32]) -> Vec<(usize, f64)> {
+    const LOOKAHEAD_S: f64 = 0.045;
+    const HOP_S: f64 = 0.01;
+    const OVERLAP: usize = 25;
+    const MIN_NEW: i64 = 4;
+    let rate = FS as f64;
+    let (mut next, mut total, mut out) = (0usize, 0usize, vec![]);
+    for q in x.chunks(128) {
+        total += q.len();
+        let k_max = ((total as f64 / rate - LOOKAHEAD_S) / HOP_S).floor() as i64;
+        if k_max - next as i64 + 1 < MIN_NEW {
+            continue;
+        }
+        let k0 = next.saturating_sub(OVERLAP);
+        let s0 = (k0 as f64 * HOP_S * rate).round() as usize;
+        let win: Vec<f64> = x[s0..total].iter().map(|&v| v as f64).collect();
+        let t = track_f0(&win, FS);
+        for k in next..=k_max as usize {
+            out.push((total, t.f0.get(k - k0).copied().unwrap_or(0.0) as f32 as f64));
+        }
+        next = k_max as usize + 1;
+    }
+    out
+}
+
+/// The app's live resonance on a stream: (ln of the shown scale or NaN, eligible, native ms) per 100 ms update.
+fn app_run(x: &[f32], m: &Model, tmap: &[usize], theta: f32, window_s: f64) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    let f0 = app_f0(x);
+    let mut lv = LiveVowel::new(m);
+    let mut lr = LiveReso::new();
+    let (mut fi, mut val, mut el, mut cost) = (0usize, vec![], vec![], vec![]);
+    let voiced: Vec<f64> = f0
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, f))| *f > F0_CENSOR_HZ)
+        .map(|(k, _)| k as f64 * 0.01)
+        .collect();
+    for (b, blk) in x.chunks(1600).enumerate() {
+        let end = b * 1600 + blk.len();
+        let lp = lv.push(m, blk);
+        let labs: Vec<Option<usize>> = lp.chunks(m.ncls).map(|r| label(r, theta).map(|v| tmap[v])).collect();
+        let mut fr = vec![];
+        while fi < f0.len() && f0[fi].0 <= end {
+            fr.push(f0[fi].1 as f32);
+            fi += 1;
+        }
+        let t0 = std::time::Instant::now();
+        lr.push_audio(blk);
+        lr.push_f0(&fr);
+        lr.push_labels(&labs);
+        let r = lr.update();
+        cost.push(t0.elapsed().as_secs_f64() * 1e3);
+        val.push(r.scale.map_or(f64::NAN, f64::ln));
+        let now = end as f64 / FS as f64;
+        let (lo, hi) = (now - DELAY_S - window_s, now - DELAY_S);
+        let nv = voiced.iter().filter(|&&t| t > lo && t <= hi).count() as f64 * 0.01;
+        el.push(if nv >= window_s / 3.0 { 1.0 } else { 0.0 });
+    }
+    (val, el, cost)
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (Some(man), Some(cm), Some(lab), Some(out)) = (
@@ -89,11 +160,14 @@ fn main() {
         arg(&a, "--labeller"),
         arg(&a, "--out"),
     ) else {
-        eprintln!("usage: vocalotl-livevowel --manifest M.tsv --cmudict D --labeller livevowel.bin --out OUT.jsonl [--threads N]");
+        eprintln!("usage: vocalotl-livevowel --manifest M.tsv --cmudict D --labeller livevowel.bin --out OUT.jsonl [--threads N] [--gate]");
         std::process::exit(2)
     };
     let n_a: usize = arg(&a, "--n-a").and_then(|v| v.parse().ok()).unwrap_or(4);
     let n_world: usize = arg(&a, "--n-world").and_then(|v| v.parse().ok()).unwrap_or(4);
+    let gate = a.iter().any(|x| x == "--gate");
+    let thetas: Vec<f32> = if gate { vec![0.5] } else { THETAS.to_vec() };
+    let windows: Vec<f64> = if gate { vec![10.0] } else { WINDOWS.to_vec() };
     let dict = Arc::new(text::load_cmudict(&std::fs::read(cm).expect("cmudict")));
     let dir = std::path::Path::new(&man)
         .parent()
@@ -147,6 +221,7 @@ fn main() {
     let (tx, rx) = mpsc::channel::<(usize, String)>();
     let mut hs = vec![];
     for _ in 0..threads.max(1) {
+        let (thetas, windows) = (thetas.clone(), windows.clone());
         let (units, next, tx, model, dict, lm, labeller, tmap) = (
             units.clone(),
             next.clone(),
@@ -253,12 +328,12 @@ fn main() {
                             arr(&ms, 2)
                         )
                         };
-                    for th in THETAS {
+                    for &th in &thetas {
                         let labels: Vec<Option<usize>> = (0..nfr)
                             .map(|j| label(&lp[j * nc..(j + 1) * nc], th).map(|v| tmap[v]))
                             .collect();
                         let ch = labelled_chunks(&s, FS, &f0, &labels, 0.0125, 0.01);
-                        for w in WINDOWS {
+                        for &w in &windows {
                             runs.push(emit(&format!("LV_{th:.1}"), w, &ch, &mut clock));
                         }
                     }
@@ -269,9 +344,17 @@ fn main() {
                         })
                         .collect();
                     let ch = labelled_chunks(&s, FS, &f0, &labels, 0.0125, 0.01);
-                    for w in WINDOWS {
+                    for &w in &windows {
                         runs.push(emit("OR", w, &ch, &mut clock));
                     }
+                    let (av, ae, ac) = app_run(&s, &labeller, &tmap, 0.5, vocalotl_dsp::livereso::WINDOW_S);
+                    runs.push(format!(
+                        "{{\"kind\":\"APP\",\"window_s\":{},\"chunks\":0,\"value\":{},\"eligible\":{},\"cost_ms\":{}}}",
+                        num(vocalotl_dsp::livereso::WINDOW_S),
+                        arr(&av, 4),
+                        arr(&ae, 0),
+                        arr(&ac, 2)
+                    ));
                     fields.push(format!(
                         "\"stream_{name}\":{{\"dur_s\":{},\"labeller_ms\":{},\"runs\":[{}]}}",
                         num(s.len() as f64 / FS as f64),
@@ -295,4 +378,31 @@ fn main() {
         writeln!(f, "{l}").unwrap();
     }
     eprintln!("{} units", res.len());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_f0_releases_every_frame_in_order_as_pitch_stream() {
+        // a 2 s 150 Hz tone: frames 0..=floor((2 - 0.045) / 0.01) released, each once, in quanta of at least 4 (40 ms), none before
+        // the tracker's look-ahead, and voiced in the middle as the whole-stream track
+        let x: Vec<f32> = (0..32000)
+            .map(|i| 0.3 * (2.0 * std::f32::consts::PI * 150.0 * i as f32 / 16000.0).sin())
+            .collect();
+        let f = app_f0(&x);
+        assert_eq!(f.len(), 196);
+        for (k, &(at, _)) in f.iter().enumerate() {
+            assert!(
+                at as f64 / 16000.0 >= k as f64 * 0.01 + 0.045 - 1e-9,
+                "frame {k} released at {at}"
+            );
+        }
+        let whole = track_f0(&x.iter().map(|&v| v as f64).collect::<Vec<_>>(), FS);
+        let mid: Vec<usize> = (30..170).collect();
+        assert!(mid
+            .iter()
+            .all(|&k| (f[k].1 - 150.0).abs() < 3.0 && (whole.f0[k] - 150.0).abs() < 3.0));
+    }
 }
