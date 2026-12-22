@@ -2,7 +2,7 @@
 // voices' results are precomputed out of fold (data/heard/map_heard.v1.json, merged into reference.json by
 // scripts/prepare-data.mjs); your own recording's span is computed here the same way (bench/mapheard/map_heard.py).
 import { sigma_e } from '../../../bench/map_dimensions_frozen.json';
-import { bandOf, scoreVector, type M3Cue, type M3Model } from './m3';
+import { bandScorer, type M3Cue, type M3Model } from './m3';
 import { BAND_SHORT, type Band } from './perception';
 
 export interface Span {
@@ -43,11 +43,11 @@ export function spanText(h: Heard): string {
 export const heardText = (h: Heard | null) => (h ? `${BAND_SHORT[h.band]}, ${spanText(h)}` : 'Less certain');
 
 // ---------- your own recording ----------
-const DRAWS = 400;
+const DRAWS = 2000;
 const SEED = 20261222;
 
 /** Seeded standard normals (mulberry32 and Box-Muller): the same recording always shows the same span. */
-function normals(seed: number): () => number {
+function normals(seed: number, n: number): Float64Array {
   let a = seed >>> 0;
   const uniform = () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -56,7 +56,14 @@ function normals(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  return () => Math.sqrt(-2 * Math.log(1 - uniform())) * Math.cos(2 * Math.PI * uniform());
+  const out = new Float64Array(n + 1);
+  for (let i = 0; i < n; i += 2) {
+    const r = Math.sqrt(-2 * Math.log(1 - uniform()));
+    const t = 2 * Math.PI * uniform();
+    out[i] = r * Math.cos(t);
+    out[i + 1] = r * Math.sin(t);
+  }
+  return out;
 }
 
 function cholesky(a: number[][]): number[][] {
@@ -79,21 +86,32 @@ export function takeSpan(
   sigma: number[][] = sigma_e,
 ): Span | null {
   const cues = m.cues as M3Cue[];
-  const { scale } = m.standardisation;
-  const L = cholesky(sigma.map((r, i) => r.map((v, j) => v * scale[i] * scale[j])));
-  const z = normals(SEED);
-  const bands: number[] = [];
+  const { center, scale } = m.standardisation;
+  const k = cues.length;
+  const L = cholesky(sigma);
+  const at = cues.map((c, i) => (values[c] - center[i]) / scale[i]); // a missing cue (NaN) stays missing
+  const band = bandScorer(m, values, vLnS);
+  const z = normals(SEED, DRAWS * k);
+  const x = new Float64Array(k);
+  const count = [0, 0, 0, 0, 0];
+  let kept = 0;
   for (let n = 0; n < DRAWS; n++) {
-    const e = cues.map(() => z());
-    const x = { ...values };
-    cues.forEach((c, i) => {
-      for (let k = 0; k <= i; k++) x[c] += L[i][k] * e[k]; // a missing cue (NaN) stays missing
-    });
-    const r = scoreVector(m, x, vLnS);
-    if (!r.lessCertain) bands.push(bandOf(r.pTrue, m.bands.cut_points));
+    for (let i = 0; i < k; i++) {
+      let v = at[i];
+      for (let j = 0; j <= i; j++) v += L[i][j] * z[n * k + j];
+      x[i] = v;
+    }
+    const b = band(x);
+    if (b < 0) continue;
+    count[b]++;
+    kept++;
   }
-  if (!bands.length) return null;
-  bands.sort((p, q) => p - q);
-  const last = bands.length - 1;
-  return { lo: bands[Math.floor(0.05 * last)] as Band, hi: bands[Math.ceil(0.95 * last)] as Band };
+  if (!kept) return null;
+  /** The band of the draw at `rank` when the kept draws are in order. */
+  const ranked = (rank: number) => {
+    let b = 0;
+    for (let seen = count[0]; seen <= rank; seen += count[b]) b++;
+    return b as Band;
+  };
+  return { lo: ranked(Math.floor(0.05 * (kept - 1))), hi: ranked(Math.ceil(0.95 * (kept - 1))) };
 }

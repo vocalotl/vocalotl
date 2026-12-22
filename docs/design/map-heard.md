@@ -13,7 +13,7 @@ Mockup: `mockups/map-heard.html` (`?v=list`, `?v=plot`, `?s=less`, `?you=0`; `&t
   - F (960): Feminine 932, Leans feminine 15, Either way 7, Leans masculine 5, Masculine 1; 7 less certain.
   - M (1,016): Masculine 983, Leans masculine 22, Either way 7, Leans feminine 3, Feminine 1; 4 less certain.
   - With the known corpus offsets instead: same band for 99.6 % F, 98.7 % M.
-- **Range ("one take").** A voice's cues are pooled over about 20 minutes; a user's are one passage. The range simulates one take: pooled cues plus one session's cross-session error (Σ_e, frozen in `bench/map_dimensions_frozen.json`, Common Voice 12-clip sessions), 400 draws, 5th to 95th percentile band. One band only: 702 / 960 F, 892 / 1,016 M. 380 voices' range touches a middle band.
+- **Range ("one take").** A voice's cues are pooled over about 20 minutes; a user's are one passage. The range simulates one take: pooled cues plus one session's cross-session error (Σ_e, frozen in `bench/map_dimensions_frozen.json`, Common Voice 12-clip sessions), 400 draws (2,000 for your own recording, since 2026-12-22), 5th to 95th percentile band. One band only: 702 / 960 F, 892 / 1,016 M. 380 voices' range touches a middle band.
 - **In-sample:** the shipped model was fitted on these speakers. Out-of-fold scores (5 refits, `../research/map-heard-oof.md`) keep the same band for 99.4 % of voices and are in `data/heard/map_heard.v1.json`; build from that file.
 - **Licence / privacy:** LibriSpeech and VCTK (CC BY 4.0) qualify: their per-speaker derived values are already public in `reference.json`. Common Voice does not (not on the map, no per-speaker values in public files). EARS: only after its test is scored.
 
