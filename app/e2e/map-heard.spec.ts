@@ -185,14 +185,21 @@ for (const width of [320, 390, 1280])
       }
     });
 
-test('a wide list has a "Heard as" column', async ({ page }) => {
-  await page.setViewportSize({ width: 1800, height: 900 });
+test('the "Heard as" column fits a 1920 px screen with every other column, in a wide font too', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await start(page, 'on');
+  // a goal adds the Favourite column: the widest the table gets
+  await page.evaluate(() =>
+    localStorage.setItem('vocalotl-goal', JSON.stringify({ v: 1, id: 'g1', name: 'Goal', start: 'mix', baseId: null, obj: { f0: { o: 'keep' }, p90: { o: 'ignore' }, var: { o: 'keep' }, sc: { o: 'keep' } }, favs: [], updatedAt: 1 })),
+  );
   await openMap(page);
+  // the CI runner's system font, much wider than Inter
+  await page.evaluate(() => document.documentElement.style.setProperty('--font-sans', '"DejaVu Sans"'));
   await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page.getByRole('columnheader', { name: 'Favourite' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Heard as' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Label' })).toBeVisible();
-  await shot(page, 'table-1800-light');
+  await shot(page, 'table-1920-light');
   await sound(page, 'table');
 });
 

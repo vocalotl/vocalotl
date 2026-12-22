@@ -204,7 +204,7 @@
     font-size: var(--fs-xs);
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    padding: var(--sp-2);
+    padding: var(--sp-2) 6px; /* narrow sides: every column has to fit a 1920 px screen in wide fonts too */
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
@@ -215,7 +215,7 @@
     padding-right: var(--sp-4);
   }
   .vt td {
-    padding: var(--sp-2);
+    padding: var(--sp-2) 6px;
     border-bottom: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
     vertical-align: middle;
@@ -276,6 +276,7 @@
     white-space: nowrap;
   }
   .hd .hcell {
+    white-space: normal; /* "Leans masculine" takes two lines when the table is tight */
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
