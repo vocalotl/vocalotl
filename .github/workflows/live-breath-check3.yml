@@ -65,7 +65,9 @@ jobs:
           gh release download cv-livebreath-floor -R $DATA_REPO -p livebreath_floor_speakers.txt -D w --clobber
           gh release download cv-livereso-gate -R $DATA_REPO -p livereso_gate_speakers.txt -D w --clobber
           EARLIER="--earlier w/livevq_phone_speakers.txt --earlier w/livevq_gate_speakers.txt --earlier w/livebreath_floor_speakers.txt --earlier w/livereso_gate_speakers.txt"
-          if gh release download cv-livereso2 -R $DATA_REPO -p livereso2_speakers.txt -D w --clobber 2>/dev/null; then EARLIER="$EARLIER --earlier w/livereso2_speakers.txt"; fi
+          for f in livereso2_speakers.txt livereso2_speakers_v2.txt; do
+            if gh release download cv-livereso2 -R $DATA_REPO -p $f -D w --clobber 2>/dev/null; then EARLIER="$EARLIER --earlier w/$f"; fi
+          done
           python3 -I bench/livebreath/check3_pick.py --table w/sessions_table.tsv --dev-list w/sessions_speakers_dev.txt \
             --locked-list w/sessions_speakers_locked.locked.txt --drop-clients w/drop_clients.json $EARLIER \
             --out w/livebreath_check3_speakers.txt --counts counts.json
