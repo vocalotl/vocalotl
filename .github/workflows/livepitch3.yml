@@ -1,0 +1,68 @@
+# Live pitch, parts A (octave reference) and C (noise gate, missed voice accepted) of docs/research/prereg-live-octave-ref-breath-floor.md:
+# fetch the speech and noise of one set (bench/livepitch/fetch3.py), run the app's streaming tracker and the pipelines on it
+# (bench/livepitch/eval3.ts). explore: part A's 3 candidates, the rule picks one. confirm: part A's frozen candidate; confirmC: part C's
+# frozen gate (bench/livepitch/frozen3.json), each scored once. Uploads the result tables only; no audio leaves the runner.
+# Dispatch (REST): POST repos/vocalotl/vocalotl/actions/workflows/livepitch3.yml/dispatches {"ref":"main","inputs":{"set":"explore"}}
+name: livepitch3
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "explore | confirm | confirmC"
+        default: explore
+permissions:
+  contents: read
+  actions: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Check the set; confirm and confirmC are scored once, with the frozen code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SET: ${{ inputs.set }}
+        run: |
+          set -euo pipefail
+          case "$SET" in explore|confirm|confirmC) ;; *) exit 1 ;; esac
+          if [ "$SET" != explore ]; then
+            test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "refused: a re-run of a confirm run is a second scoring"; exit 1; }
+            test ! -e "bench/livepitch/results/results3_$SET.json"
+            n=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=livepitch3-$SET" --jq .total_count)
+            echo "earlier $SET artifacts: $n"; test "$n" = 0
+            part=A; [ "$SET" = confirmC ] && part=C
+            ! grep -q "^Part $part confirm runs (scored once):" docs/research/live-octave-ref-breath-floor-results.md 2>/dev/null || { echo "refused: the results doc records part $part's confirm run"; exit 1; }
+            test "$(git rev-parse HEAD:crates/dsp)" = "$(python3 -I -c "import json; print(json.load(open('bench/livepitch/frozen3.json'))['dspTree'])")"
+          fi
+          echo "commit $GITHUB_SHA, crates/dsp tree $(git rev-parse HEAD:crates/dsp)"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy soundfile pyarrow
+      - name: Rust and the dsp WASM
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: dsp.wasm into app/public/data (as prepare-data does)
+        run: |
+          mkdir -p app/public/data
+          cp crates/dsp/target/wasm32-unknown-unknown/release/vocalotl_dsp.wasm app/public/data/dsp.wasm
+      - name: Fetch
+        run: python3 -I bench/livepitch/fetch3.py bench/livepitch/speakers3.json "$RUNNER_TEMP/work" ${{ inputs.set }}
+      - name: Score
+        run: |
+          set -o pipefail
+          node --import ./bench/livepitch/ts-resolve.mjs --experimental-transform-types bench/livepitch/eval3.ts "$RUNNER_TEMP/work" ${{ inputs.set }} bench/livepitch/frozen3.json 2>&1 | tee "$RUNNER_TEMP/work/${{ inputs.set }}3.txt"
+          mkdir -p out && cp "$RUNNER_TEMP/work/results3_${{ inputs.set }}.json" "$RUNNER_TEMP/work/${{ inputs.set }}3.txt" out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: livepitch3-${{ inputs.set }}
+          path: out
+          retention-days: 30

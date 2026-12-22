@@ -9,6 +9,7 @@
 // variants (amendment 1). Glitches are counted on the points the Live screen draws (app/src/lib/livetrace.ts, amendment 1).
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { loadDsp } from '../../app/src/lib/dsp.ts';
 import { Classifier, OneEuro, Pass, PitchStream, type Frame, type Settings } from '../../app/src/lib/livepitch.ts';
 import { runs, tracePoints } from '../../app/src/lib/livetrace.ts';
@@ -584,7 +585,10 @@ function selftest() {
   t('code hashes', Object.keys(codeHashes()).length, CODE.length);
 }
 
-const argv = process.argv.slice(2);
-if (argv[0] === '--selftest') selftest();
-else if (argv[0] === '--hashes') console.log(JSON.stringify(codeHashes(), null, 1));
-else await main(argv[0], argv[1], argv[2]);
+// run only as a script: eval3.ts (docs/research/prereg-live-octave-ref-breath-floor.md) imports the measures from here
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const argv = process.argv.slice(2);
+  if (argv[0] === '--selftest') selftest();
+  else if (argv[0] === '--hashes') console.log(JSON.stringify(codeHashes(), null, 1));
+  else await main(argv[0], argv[1], argv[2]);
+}

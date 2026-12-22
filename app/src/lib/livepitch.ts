@@ -113,6 +113,12 @@ export interface Settings {
    * the reference goes with the smoother after RESET_GAP frames.
    */
   octRefS?: number;
+  /**
+   * The octave reference is the median of the shown pitch of the last this many counted frames (default 1: the last frame), so a
+   * transient last reading before a pause (the tracker often reports a voice that stops 1-2 st off for one or two frames) does not
+   * become the reference that flags the next syllable (docs/research/prereg-live-octave-ref-breath-floor.md, part A).
+   */
+  octRefN?: number;
 }
 /**
  * The registered candidate (bench/livepitch/frozen.json, chosen on explore data): 10 dB above the noise floor, runs of 80 ms, a median
@@ -160,7 +166,7 @@ export class Classifier {
   #sm: Smoother | null = null;
   #y: number | null = null; // last shown value (st)
   #oct: number[] = [];
-  #ref: { i: number; y: number } | null = null; // the last shown pitch (st), for the octave check across gaps (octRefS)
+  #ref: { i: number; y: number }[] = []; // the last octRefN shown pitches (st), oldest first: the octave reference (octRefS, octRefN)
 
   constructor(s: Partial<Settings> = {}) {
     this.#s = { ...SETTINGS, ...s };
@@ -228,6 +234,7 @@ export class Classifier {
     this.#sm = null;
     this.#y = null;
     this.#oct = [];
+    if (this.#s.octRefS === undefined) this.#ref = [];
   }
 
   /** Start the smoother, the running median and the octave check at the median of these readings (Hz; creak left out). */
@@ -252,18 +259,21 @@ export class Classifier {
     }
     const x = toSt(f);
     const s = this.#s;
-    const ref = this.#y ?? (s.octRefS !== undefined && this.#ref && fr.i - this.#ref.i <= s.octRefS / HOP_S ? this.#ref.y : null);
+    const last = this.#ref[this.#ref.length - 1];
+    const live = this.#y !== null || (s.octRefS !== undefined && last !== undefined && fr.i - last.i <= s.octRefS / HOP_S);
+    const n = s.octRefN ?? 1;
+    const ref = !live ? null : n > 1 && this.#ref.length ? median(this.#ref.map((r) => r.y)) : (this.#y ?? last?.y ?? null);
     if (ref !== null) {
       const d = Math.abs(x - ref);
       if (Math.abs(d - 12) <= OCT_TOL_ST || Math.abs(d - 24) <= OCT_TOL_ST) {
-        const last = this.#oct[this.#oct.length - 1];
-        if (last !== undefined && Math.abs(x - last) > OCT_TOL_ST) this.#oct = [];
+        const prev = this.#oct[this.#oct.length - 1];
+        if (prev !== undefined && Math.abs(x - prev) > OCT_TOL_ST) this.#oct = [];
         this.#oct.push(x);
         fr.st = 'oct';
         fr.f = f;
         if (this.#oct.length >= (s.holdOct ?? HOLD_OCT)) {
           this.#restart();
-          this.#ref = null;
+          this.#ref = [];
         }
         return;
       }
@@ -274,7 +284,8 @@ export class Classifier {
     this.#sm ??= this.#s.smoother();
     const y = this.#sm.step(this.#med.length > 1 ? median(this.#med) : x);
     this.#y = y;
-    this.#ref = { i: fr.i, y };
+    this.#ref.push({ i: fr.i, y });
+    if (this.#ref.length > (s.octRefN ?? 1)) this.#ref.shift();
     fr.st = 'ok';
     fr.f = toHz(y);
   }

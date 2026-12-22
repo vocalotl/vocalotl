@@ -21,12 +21,20 @@ pub const WINDOW_S: f64 = 6.0;
 /// Added to the mean CPPS (dB): minus the calibration constant of the study (live minus saved take, B1h 6 s: -1.36).
 pub const CALIBRATION_DB: f64 = 1.36;
 
+/// The speech gate the app runs (a name of `livevq::gate`).
+pub const GATE: &str = "G15";
+
 /// The study's B1h estimator with gate G15.
 pub fn spec() -> Spec {
+    spec_with(GATE)
+}
+
+/// B1h with the speech gate `name` (`livevq::gate`; research: `G15` or `G15u`).
+pub fn spec_with(name: &str) -> Spec {
     Spec {
         measure: Measure::Cpps(0.004),
         gate_db: crate::live::LEVEL_DROP_DB,
-        speech: gate("G15"),
+        speech: Some(gate(name).expect("a gate of livevq::GATES")),
     }
 }
 
@@ -65,9 +73,14 @@ fn sample_of(k: usize, fs: u32) -> usize {
 
 impl LiveBreath {
     pub fn new(fs: u32) -> LiveBreath {
+        LiveBreath::with_spec(fs, spec())
+    }
+
+    /// With another B1h spec (research: the floor rule of `prereg-live-octave-ref-breath-floor.md`, part B).
+    pub fn with_spec(fs: u32, spec: Spec) -> LiveBreath {
         LiveBreath {
             fs,
-            spec: spec(),
+            spec,
             audio32: vec![],
             audio64: vec![],
             a0: 0,
