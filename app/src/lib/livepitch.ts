@@ -109,10 +109,16 @@ export interface Settings {
   /**
    * With a level test (`marginDb`): show nothing until the noise floor exists (the first unvoiced run of `floorRun` frames). Without
    * it, every frame the tracker calls voiced before that passes the level test, which draws a burst of a room's noise at the start
-   * (round 3 addendum, docs/research/live-octave-ref-breath-floor-results.md: 12-14 frames in 3 of 120 e2e runs). The cost: a voice
-   * already sounding when the microphone opens is shown only after its first pause (docs/research/prereg-live-pitch-round4.md).
+   * (round 3 addendum, docs/research/live-octave-ref-breath-floor-results.md: 12-14 frames in 3 of 120 e2e runs). Ends after
+   * `floorWaitS`.
    */
   floorFirst?: boolean;
+  /**
+   * With `floorFirst`: wait for the noise floor at most this long (s) from the first frame, then let voiced frames pass until a floor
+   * forms, so a held or sung note already sounding when the microphone opens, or speech over a steady hum, is drawn. Undefined: no
+   * limit, as scored in round 4 (docs/research/prereg-live-pitch-round4.md, amendment of 2026-12-22).
+   */
+  floorWaitS?: number;
   /** Octave-like frames in a row that make an octave leap real (default HOLD_OCT). */
   holdOct?: number;
   /**
@@ -153,6 +159,7 @@ export const CANDIDATE: Settings = {
   floorRun: undefined,
   seed: false,
   floorFirst: false,
+  floorWaitS: undefined,
 };
 /** Round 2's shipped settings (until round 4): no gate beyond the tracker's own voicing, no smoothing; the octave reference is kept
  *  across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read speech
@@ -174,14 +181,17 @@ export const GATE_RUN = 8;
 export const GATE_FLOOR_S = 1;
 /** moved only by unvoiced runs of at least this many frames (50 ms: a pause or a noise, not a dropout inside the voice). */
 export const GATE_FLOOR_RUN = 5;
+/** The gate waits for its first floor at most this long (s), then voiced frames pass until a floor forms (a steady hum is drawn too). */
+export const GATE_FLOOR_WAIT_S = 1;
 /** One Euro filter of the shipped line: minimum cutoff (Hz) and beta (round 4: no running median). */
 export const ONE_EURO = { minCutoff: 0.5, beta: 10 } as const;
 /**
  * Shipped (round 4, docs/research/live-pitch-round4-results.md, P10; confirm run 50974140710 on fresh speakers): the gate (GATE_DB
  * over a GATE_FLOOR_S floor moved by unvoiced runs of GATE_FLOOR_RUN frames, runs of GATE_RUN frames, each run started from the
  * median of its held readings; nothing shown before the floor exists), no running median, One Euro (ONE_EURO), round 2's octave
- * handling. The cost, accepted by the owner: more voice not drawn (a short run, a quiet syllable, the start of a voice already
- * sounding when the microphone opens, which is shown after its first pause).
+ * handling. The cost, accepted by the owner: more voice not drawn (a short run, a quiet syllable). Added after the confirm run and not
+ * scored on real voices: the wait for the floor ends after GATE_FLOOR_WAIT_S (the pre-registration's amendment), so of a voice already
+ * sounding when the microphone opens only the first second is not drawn.
  */
 export const SETTINGS: Settings = {
   theta: 0,
@@ -193,6 +203,7 @@ export const SETTINGS: Settings = {
   floorRun: GATE_FLOOR_RUN,
   seed: true,
   floorFirst: true,
+  floorWaitS: GATE_FLOOR_WAIT_S,
   holdOct: HOLD_OCT,
   octRefS: OCT_REF_S,
 };
@@ -250,10 +261,11 @@ export class Classifier {
       this.#uvRun = 0;
     }
     const floor = this.floorDb;
+    const waiting = !!s.floorFirst && (s.floorWaitS === undefined || i < Math.round(s.floorWaitS / HOP_S));
     const pass =
       f > 0 &&
       (vp === undefined || vp >= s.theta) &&
-      (s.marginDb === null || db === undefined || (floor === null ? !s.floorFirst : db - floor >= s.marginDb));
+      (s.marginDb === null || db === undefined || (floor === null ? !waiting : db - floor >= s.marginDb));
     const fr: Frame = { i, f: 0, st: 'gap' };
     this.frames.push(fr);
     if (!pass) {
