@@ -1,0 +1,1669 @@
+{
+ "split": "confirm",
+ "commit": "4a8d665a1747b56f99dc54d5ce98e736ea60bd9e",
+ "code": {
+  "bench/livepitch/eval6.ts": "280caa71b36e887c03a544166f437c55b3cadbea6245c56ba86101317fadc6d8",
+  "bench/livepitch/eval5.ts": "ddd7f6f3f438709be916b1a2124a1b972bf22c7799b07a2af6c19a4940dafdc3",
+  "bench/livepitch/eval3.ts": "27b5ba851f3e90a183aa188cb2f43275d103d8603f05a5729a72c10b3908cb65",
+  "bench/livepitch/eval2.ts": "1526348bcc37101421b1d5a0b7dfd3094b83d269fa0dc4817eb478d94f23c81f",
+  "bench/livepitch/current_livepitch.ts": "7bc758603fbb8117078759cb855733dac93a26054e281576d367ec4fd25552c9",
+  "bench/livepitch/fetch6.py": "ff389d8c76ea099ac75d1cec2e2f0a9689ea714a1211e6e3633db28808d2f2d1",
+  "bench/livepitch/fetch5.py": "516f1e8a8331faeb4d03ba3c63b897811a669335ebd60e67dfab3501009d8bf7",
+  "bench/livepitch/synth.ts": "27b3bd2b659bda4ac7179237bb35b80ff2021431c00cf24f0518c4745d41c0a9",
+  "bench/livepitch/ts-resolve.mjs": "8fc12c5a3017b85edd6a2026fd8b4a02154be10f262434dd2d5423db890629f2",
+  "bench/livepitch/speakers5.json": "7c6fc84f6d9b8c363d31f4ad9d1cce1f2a8af96c896dce0050d7893b8ff2fcdf",
+  ".github/workflows/livepitch6.yml": "14959520d0a5fe8b94ea6f6bca96cf0313f945ba55ff06927657dc310c7998b0",
+  "app/src/lib/livepitch.ts": "f010abbcc47adf0ea140d8cadae7d351b72606664c9c716c7c0bab66e254e984",
+  "app/src/lib/livetrace.ts": "bab50a13ca15bb25b49976b34650e0c62e27ab3cb4df916218af42cc2bc5a5da",
+  "app/src/lib/dsp.ts": "9a72fb224d9e46f4206225a3c7f93ec6ccbb2c419d36cfff0cf5fbef835f82ec"
+ },
+ "limits": {
+  "drawnMore": 0.03,
+  "drawnLow": 0.01,
+  "cutWrong": 0.005,
+  "cutWithin50": 0.01,
+  "cutOther": 0.005,
+  "demandFirst": 0.05,
+  "colouredFirst": 0.01,
+  "roomFrames": 0.008,
+  "sessionsNoisySame": 0.95,
+  "pauseSame": 0.85,
+  "pauseShare": 0.005,
+  "addedMs": 10,
+  "lagMs": 150,
+  "jitter": 0.2,
+  "jumps": 0.5,
+  "offRef": 0.5,
+  "noise": 0.005,
+  "missedClean": 0.01,
+  "missed20": 0.015,
+  "rms": 3,
+  "medianAbs": 1,
+  "within50": 0.005
+ },
+ "appDefaultEqualsBaseline": true,
+ "baseline": {
+  "r4": {
+   "jitter": 4.637897314141481,
+   "jitterRef": 5.171850865945932,
+   "jitterOnScreen": 4.471855900328381,
+   "leapLag": 95,
+   "stepLag": 10,
+   "glideLag": -0.5467667559646561,
+   "lag": 10,
+   "falseVoicedSteady": 0.02431250463271811,
+   "falseVoicedOnset": 0.032965194109772424,
+   "falseVoiced": 0.028638849371245265,
+   "missed": {
+    "clean": 0.2049073239991171,
+    "snr30": 0.22355587107088953,
+    "snr20": 0.2703204137758237,
+    "snr10": 0.4165200116926271
+   },
+   "glitch": {
+    "clean": 1.909042906077797,
+    "snr30": 1.929351873163731,
+    "snr20": 2.030896708593401,
+    "snr10": 2.193368445280873
+   },
+   "offRef": {
+    "clean": 0.3046345062890101,
+    "snr30": 0.34525244046087816,
+    "snr20": 0.5483421113202183,
+    "snr10": 1.1373021568123045
+   },
+   "rmsCents": {
+    "clean": 47.82097934204623,
+    "snr30": 53.8319158187618,
+    "snr20": 69.77783794394766,
+    "snr10": 127.38906927032113
+   },
+   "flaggedPerMin": {
+    "clean": 44.51725585236735,
+    "snr30": 35.1142040915799,
+    "snr20": 26.60474688257355,
+    "snr10": 17.039223385098634
+   },
+   "redraws": 0,
+   "onsetFalseOct": 0,
+   "onsetFalseOctBy": {
+    "osc": 0
+   },
+   "transientShare": 0.6545454545454545,
+   "onsets": 55,
+   "errorDrawn": 0.6428571428571429,
+   "errorFrames": 154,
+   "added": 0
+  },
+  "speech": {
+   "clean": {
+    "wrong": 0.009542204797047971,
+    "over": 0.00004324261992619926,
+    "lost": 0.004987315498154982,
+    "right": 0.7870589252767528,
+    "badPhrases": 0.025649794801641587,
+    "delayMs": 82.04772902232486,
+    "rms": 103.46612940384475,
+    "rmsPlain": 47.82097934204597,
+    "medianAbs": 3.6065684857246114,
+    "within50": 0.9761402771629439,
+    "missed": 0.2049073239991171,
+    "jumps": 2.457385017398015,
+    "offRef": 1.4216276960153806
+   },
+   "snr30": {
+    "wrong": 0.0097007610701107,
+    "over": 0.0000720710332103321,
+    "lost": 0.004540475092250923,
+    "right": 0.7718807656826568,
+    "badPhrases": 0.0253077975376197,
+    "delayMs": 82.92038834951457,
+    "rms": 107.05008889924802,
+    "rmsPlain": 53.831915818762155,
+    "medianAbs": 3.6804081259150805,
+    "within50": 0.9747527909460404,
+    "missed": 0.22355587107088953,
+    "jumps": 2.477693984483949,
+    "offRef": 1.4622456301872486
+   },
+   "snr20": {
+    "wrong": 0.008720595018450185,
+    "over": 0.00002882841328413284,
+    "lost": 0.003531480627306273,
+    "right": 0.7308435193726938,
+    "badPhrases": 0.023255813953488372,
+    "delayMs": 87.90962671905697,
+    "rms": 113.59355226071332,
+    "rmsPlain": 69.77783794394782,
+    "medianAbs": 3.8771024464831805,
+    "within50": 0.9731428945173897,
+    "missed": 0.2703204137758237,
+    "jumps": 2.498002951569883,
+    "offRef": 1.4825545972731826
+   },
+   "snr10": {
+    "wrong": 0.007884571033210332,
+    "over": 0,
+    "lost": 0.0027675276752767526,
+    "right": 0.592668934501845,
+    "badPhrases": 0.019835841313269494,
+    "delayMs": 99.85639686684073,
+    "rms": 154.17665702290518,
+    "rmsPlain": 127.38906927032096,
+    "medianAbs": 4.5581909701037215,
+    "within50": 0.9648900385452984,
+    "missed": 0.4165200116926271,
+    "jumps": 2.498002951569883,
+    "offRef": 1.8684249719059287
+   }
+  },
+  "cuts": {
+   "clean": {
+    "cuts": 160,
+    "voiced": 32218,
+    "drawn": 0.7308957725495064,
+    "right": 0.7179526972499845,
+    "wrong": 0.0025451610900738717,
+    "within50": 0.9779726261762189,
+    "otherDrawn": 0.027679660908098386,
+    "late": 0.25625
+   },
+   "snr20": {
+    "cuts": 160,
+    "voiced": 32218,
+    "drawn": 0.675088459867155,
+    "right": 0.6627040784654541,
+    "wrong": 0.0025451610900738717,
+    "within50": 0.976940174106316,
+    "otherDrawn": 0.020262025560336523,
+    "late": 0.25625
+   }
+  },
+  "after": {
+   "clean": {
+    "cuts": 98,
+    "voiced": 19429,
+    "drawn": 0.9167224252406196,
+    "right": 0.9029800813217356,
+    "wrong": 0.001852900303669772,
+    "within50": 0.9798305084745763,
+    "otherDrawn": 0.030238918416842973,
+    "late": 0.1326530612244898
+   },
+   "snr20": {
+    "cuts": 98,
+    "voiced": 19429,
+    "drawn": 0.8374079983529775,
+    "right": 0.824643574038808,
+    "wrong": 0.0017499613979103403,
+    "within50": 0.9779961678719328,
+    "otherDrawn": 0.02218896743898034,
+    "late": 0.12244897959183673
+   }
+  },
+  "starts": {
+   "white": {
+    "n": 200,
+    "first": 0,
+    "two": 0,
+    "frames": 0
+   },
+   "coloured": {
+    "n": 600,
+    "first": 0,
+    "two": 0,
+    "frames": 0
+   },
+   "pink": {
+    "n": 200,
+    "first": 0,
+    "two": 0,
+    "frames": 0
+   },
+   "brown": {
+    "n": 200,
+    "first": 0,
+    "two": 0,
+    "frames": 0
+   },
+   "DKITCHEN": {
+    "n": 149,
+    "first": 7,
+    "two": 17,
+    "frames": 265
+   },
+   "DEMAND": {
+    "n": 2533,
+    "first": 36,
+    "two": 139,
+    "frames": 3665
+   },
+   "DLIVING": {
+    "n": 149,
+    "first": 0,
+    "two": 7,
+    "frames": 154
+   },
+   "DWASHING": {
+    "n": 149,
+    "first": 2,
+    "two": 4,
+    "frames": 75
+   },
+   "NFIELD": {
+    "n": 149,
+    "first": 0,
+    "two": 4,
+    "frames": 154
+   },
+   "NPARK": {
+    "n": 149,
+    "first": 6,
+    "two": 12,
+    "frames": 153
+   },
+   "NRIVER": {
+    "n": 149,
+    "first": 0,
+    "two": 0,
+    "frames": 0
+   },
+   "OHALLWAY": {
+    "n": 149,
+    "first": 3,
+    "two": 8,
+    "frames": 216
+   },
+   "OMEETING": {
+    "n": 149,
+    "first": 58,
+    "two": 111,
+    "frames": 5091
+   },
+   "OOFFICE": {
+    "n": 149,
+    "first": 1,
+    "two": 3,
+    "frames": 31
+   },
+   "PCAFETER": {
+    "n": 149,
+    "first": 1,
+    "two": 3,
+    "frames": 38
+   },
+   "PRESTO": {
+    "n": 149,
+    "first": 1,
+    "two": 2,
+    "frames": 26
+   },
+   "PSTATION": {
+    "n": 149,
+    "first": 0,
+    "two": 0,
+    "frames": 0
+   },
+   "SCAFE": {
+    "n": 149,
+    "first": 0,
+    "two": 2,
+    "frames": 31
+   },
+   "SPSQUARE": {
+    "n": 149,
+    "first": 2,
+    "two": 7,
+    "frames": 147
+   },
+   "STRAFFIC": {
+    "n": 149,
+    "first": 0,
+    "two": 11,
+    "frames": 462
+   },
+   "TBUS": {
+    "n": 149,
+    "first": 6,
+    "two": 25,
+    "frames": 718
+   },
+   "TCAR": {
+    "n": 149,
+    "first": 0,
+    "two": 0,
+    "frames": 0
+   },
+   "TMETRO": {
+    "n": 149,
+    "first": 7,
+    "two": 34,
+    "frames": 1195
+   }
+  },
+  "synth": {
+   "fricative": {
+    "ok": 16,
+    "n": 75,
+    "failed": [
+     "111 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+     "111 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+     "111 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+     "111 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+     "111 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+     "111 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+     "111 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+     "111 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+     "111 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+     "111 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+     "111 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+     "111 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+     "158 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+     "158 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+     "158 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+     "158 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+     "158 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+     "158 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+     "158 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+     "158 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+     "158 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+     "158 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+     "158 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+     "158 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+     "205 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+     "205 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+     "205 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+     "205 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+     "205 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+     "205 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+     "205 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+     "205 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+     "205 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+     "205 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+     "205 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+     "262 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+     "262 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+     "262 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+     "262 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+     "262 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+     "262 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+     "262 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+     "262 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+     "262 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+     "262 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+     "262 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+     "262 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+     "315 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+     "315 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+     "315 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+     "315 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+     "315 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+     "315 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+     "315 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+     "315 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+     "315 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+     "315 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+     "315 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+     "315 Hz, 0.6 s, 180 ms, 6 dB under: 0.00"
+    ]
+   },
+   "held": {
+    "ok": 10,
+    "n": 10,
+    "failed": []
+   },
+   "hum": {
+    "ok": 9,
+    "n": 9,
+    "failed": []
+   },
+   "syllables over hum": {
+    "ok": 9,
+    "n": 9,
+    "failed": []
+   }
+  },
+  "rooms": {
+   "n": 120,
+   "worst": 0,
+   "over": 0
+  },
+  "same": {
+   "clean": [
+    20,
+    20
+   ],
+   "snr30": [
+    20,
+    20
+   ],
+   "snr20": [
+    20,
+    20
+   ],
+   "snr10": [
+    20,
+    20
+   ],
+   "pause clean": [
+    98,
+    98
+   ],
+   "pause snr20": [
+    98,
+    98
+   ]
+  }
+ },
+ "rows": [
+  {
+   "label": "wait 0.3 s",
+   "spec": {
+    "theta": 0,
+    "marginDb": 10,
+    "minRun": 8,
+    "medianN": 1,
+    "oneEuro": {
+     "minCutoff": 0.5,
+     "beta": 10
+    },
+    "floorS": 1,
+    "floorRun": 5,
+    "seed": true,
+    "floorFirst": true,
+    "floorWaitS": 0.3,
+    "holdOct": 8,
+    "octRefS": 0.4,
+    "octRefN": 1
+   },
+   "pass": false,
+   "checks": {
+    "V1 cuts that start in a voice: voiced speech drawn >= shipped + 3 points, clean and at 20 dB": true,
+    "V2 the 95 % interval of that difference (bootstrap over speakers) lies above 1 point, clean and at 20 dB": true,
+    "V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points": false,
+    "N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts": true,
+    "N2 white, pink, brown noise alone: in <= 1 % of starts, each": true,
+    "N3 white, pink, brown noise, 9 s: under 0.8 % of frames drawn in every item": true,
+    "P1 whole sessions (0.6 s before the first phrase): drawn as shipped, clean all, 30, 20 and 10 dB >= 95 % of items": true,
+    "P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points": true,
+    "S1 held vowels, hum and syllables over hum, synthetic: every item drawn": true,
+    "R1 added latency <= 10 ms; step and glide lag and octave leap lag <= 150 ms": true,
+    "R2 jitter <= shipped + 0.2 cents": true,
+    "R3 on-screen jumps <= shipped + 0.5 a minute, clean and at 20 dB; off-reference episodes, clean, <= shipped + 0.5 a minute": true,
+    "R4 noise drawn as voice (round 4) <= shipped + 0.5 points": true,
+    "R5 missed voice <= shipped + 1 point clean, + 1.5 at 20 dB": true,
+    "R6 clean: rms <= shipped + 3 cents, median <= shipped + 1 cent, within 50 cents >= shipped - 0.5 points": true
+   },
+   "bootstrap": {
+    "clean": {
+     "difference": 0.06896765783102621,
+     "ci": [
+      0.05086852490600047,
+      0.08952548661991755
+     ]
+    },
+    "snr20": {
+     "difference": 0.05649016077968838,
+     "ci": [
+      0.04261645193260655,
+      0.07261809684384901
+     ]
+    }
+   },
+   "bootstrapSessions": {
+    "wrong-octave start frames, all conditions": {
+     "baseline": 0.008962032979704796,
+     "baselineCi": [
+      0.004859753842903175,
+      0.013629627518595571
+     ],
+     "candidate": 0.008962032979704796,
+     "candidateCi": [
+      0.004859753842903175,
+      0.013629627518595571
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "wrong-octave start frames, clean": {
+     "baseline": 0.009542204797047971,
+     "baselineCi": [
+      0.005047101698411607,
+      0.014614857973201436
+     ],
+     "candidate": 0.009542204797047971,
+     "candidateCi": [
+      0.005047101698411607,
+      0.014614857973201436
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "rms, clean": {
+     "baseline": 103.46612940384475,
+     "baselineCi": [
+      74.39491065561967,
+      132.69323653225428
+     ],
+     "candidate": 103.46612940384475,
+     "candidateCi": [
+      74.39491065561967,
+      132.69323653225428
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "rms against plain pYIN, clean": {
+     "baseline": 47.82097934204597,
+     "baselineCi": [
+      32.0489774174176,
+      66.54775370300011
+     ],
+     "candidate": 47.82097934204597,
+     "candidateCi": [
+      32.0489774174176,
+      66.54775370300011
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "median abs, clean": {
+     "baseline": 3.6065684857246114,
+     "baselineCi": [
+      3.390071230020848,
+      3.8405400635368867
+     ],
+     "candidate": 3.6065684857246114,
+     "candidateCi": [
+      3.390071230020848,
+      3.8405400635368867
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "within 50 cents, clean": {
+     "baseline": 0.9761402771629439,
+     "baselineCi": [
+      0.9724524832272616,
+      0.9795229670401677
+     ],
+     "candidate": 0.9761402771629439,
+     "candidateCi": [
+      0.9724524832272616,
+      0.9795229670401677
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "missed voice, clean": {
+     "baseline": 0.2049073239991171,
+     "baselineCi": [
+      0.13209442491210446,
+      0.28868055158571365
+     ],
+     "candidate": 0.2049073239991171,
+     "candidateCi": [
+      0.13209442491210446,
+      0.28868055158571365
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "jumps a minute, clean": {
+     "baseline": 2.457385017398015,
+     "baselineCi": [
+      1.8179719512898942,
+      3.165767220498874
+     ],
+     "candidate": 2.457385017398015,
+     "candidateCi": [
+      1.8179719512898942,
+      3.165767220498874
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    }
+   },
+   "r4": {
+    "jitter": 4.637897314141481,
+    "jitterRef": 5.171850865945932,
+    "jitterOnScreen": 4.471855900328381,
+    "leapLag": 95,
+    "stepLag": 10,
+    "glideLag": -0.5467667559646561,
+    "lag": 10,
+    "falseVoicedSteady": 0.02431250463271811,
+    "falseVoicedOnset": 0.032965194109772424,
+    "falseVoiced": 0.028638849371245265,
+    "missed": {
+     "clean": 0.2049073239991171,
+     "snr30": 0.22355587107088953,
+     "snr20": 0.2703204137758237,
+     "snr10": 0.4165200116926271
+    },
+    "glitch": {
+     "clean": 1.909042906077797,
+     "snr30": 1.929351873163731,
+     "snr20": 2.030896708593401,
+     "snr10": 2.193368445280873
+    },
+    "offRef": {
+     "clean": 0.3046345062890101,
+     "snr30": 0.34525244046087816,
+     "snr20": 0.5483421113202183,
+     "snr10": 1.1373021568123045
+    },
+    "rmsCents": {
+     "clean": 47.82097934204623,
+     "snr30": 53.8319158187618,
+     "snr20": 69.77783794394766,
+     "snr10": 127.38906927032113
+    },
+    "flaggedPerMin": {
+     "clean": 44.51725585236735,
+     "snr30": 35.1142040915799,
+     "snr20": 26.60474688257355,
+     "snr10": 17.039223385098634
+    },
+    "redraws": 0,
+    "onsetFalseOct": 0,
+    "onsetFalseOctBy": {
+     "osc": 0
+    },
+    "transientShare": 0.6545454545454545,
+    "onsets": 55,
+    "errorDrawn": 0.6428571428571429,
+    "errorFrames": 154,
+    "added": 0
+   },
+   "speech": {
+    "clean": {
+     "wrong": 0.009542204797047971,
+     "over": 0.00004324261992619926,
+     "lost": 0.004987315498154982,
+     "right": 0.7870589252767528,
+     "badPhrases": 0.025649794801641587,
+     "delayMs": 82.04772902232486,
+     "rms": 103.46612940384475,
+     "rmsPlain": 47.82097934204597,
+     "medianAbs": 3.6065684857246114,
+     "within50": 0.9761402771629439,
+     "missed": 0.2049073239991171,
+     "jumps": 2.457385017398015,
+     "offRef": 1.4216276960153806
+    },
+    "snr30": {
+     "wrong": 0.0097007610701107,
+     "over": 0.0000720710332103321,
+     "lost": 0.004540475092250923,
+     "right": 0.7718807656826568,
+     "badPhrases": 0.0253077975376197,
+     "delayMs": 82.92038834951457,
+     "rms": 107.05008889924802,
+     "rmsPlain": 53.831915818762155,
+     "medianAbs": 3.6804081259150805,
+     "within50": 0.9747527909460404,
+     "missed": 0.22355587107088953,
+     "jumps": 2.477693984483949,
+     "offRef": 1.4622456301872486
+    },
+    "snr20": {
+     "wrong": 0.008720595018450185,
+     "over": 0.00002882841328413284,
+     "lost": 0.003531480627306273,
+     "right": 0.7308435193726938,
+     "badPhrases": 0.023255813953488372,
+     "delayMs": 87.90962671905697,
+     "rms": 113.59355226071332,
+     "rmsPlain": 69.77783794394782,
+     "medianAbs": 3.8771024464831805,
+     "within50": 0.9731428945173897,
+     "missed": 0.2703204137758237,
+     "jumps": 2.498002951569883,
+     "offRef": 1.4825545972731826
+    },
+    "snr10": {
+     "wrong": 0.007884571033210332,
+     "over": 0,
+     "lost": 0.0027675276752767526,
+     "right": 0.592668934501845,
+     "badPhrases": 0.019835841313269494,
+     "delayMs": 99.85639686684073,
+     "rms": 154.17665702290518,
+     "rmsPlain": 127.38906927032096,
+     "medianAbs": 4.5581909701037215,
+     "within50": 0.9648900385452984,
+     "missed": 0.4165200116926271,
+     "jumps": 2.498002951569883,
+     "offRef": 1.8684249719059287
+    }
+   },
+   "cuts": {
+    "clean": {
+     "cuts": 160,
+     "voiced": 32218,
+     "drawn": 0.7998634303805326,
+     "right": 0.7857719287354895,
+     "wrong": 0.0025451610900738717,
+     "within50": 0.9782991202346041,
+     "otherDrawn": 0.0413589364844904,
+     "late": 0.10625
+    },
+    "snr20": {
+     "cuts": 160,
+     "voiced": 32218,
+     "drawn": 0.7315786206468434,
+     "right": 0.7184182754981687,
+     "wrong": 0.0025451610900738717,
+     "within50": 0.9771804623734028,
+     "otherDrawn": 0.030409093828270502,
+     "late": 0.125
+    }
+   },
+   "after": {
+    "clean": {
+     "cuts": 98,
+     "voiced": 19429,
+     "drawn": 0.9189870811673272,
+     "right": 0.9049873899840445,
+     "wrong": 0.001852900303669772,
+     "within50": 0.9798748520209707,
+     "otherDrawn": 0.030496929666133443,
+     "late": 0.12244897959183673
+    },
+    "snr20": {
+     "cuts": 98,
+     "voiced": 19429,
+     "drawn": 0.8475474805702815,
+     "right": 0.8342168922744351,
+     "wrong": 0.0017499613979103403,
+     "within50": 0.9776447593452235,
+     "otherDrawn": 0.02528510243046597,
+     "late": 0.10204081632653061
+    }
+   },
+   "starts": {
+    "white": {
+     "n": 200,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "coloured": {
+     "n": 600,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "pink": {
+     "n": 200,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "brown": {
+     "n": 200,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "DKITCHEN": {
+     "n": 149,
+     "first": 11,
+     "two": 20,
+     "frames": 432
+    },
+    "DEMAND": {
+     "n": 2533,
+     "first": 112,
+     "two": 188,
+     "frames": 6846
+    },
+    "DLIVING": {
+     "n": 149,
+     "first": 11,
+     "two": 15,
+     "frames": 532
+    },
+    "DWASHING": {
+     "n": 149,
+     "first": 4,
+     "two": 6,
+     "frames": 141
+    },
+    "NFIELD": {
+     "n": 149,
+     "first": 6,
+     "two": 7,
+     "frames": 453
+    },
+    "NPARK": {
+     "n": 149,
+     "first": 6,
+     "two": 12,
+     "frames": 153
+    },
+    "NRIVER": {
+     "n": 149,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "OHALLWAY": {
+     "n": 149,
+     "first": 3,
+     "two": 8,
+     "frames": 216
+    },
+    "OMEETING": {
+     "n": 149,
+     "first": 87,
+     "two": 123,
+     "frames": 6423
+    },
+    "OOFFICE": {
+     "n": 149,
+     "first": 2,
+     "two": 4,
+     "frames": 57
+    },
+    "PCAFETER": {
+     "n": 149,
+     "first": 2,
+     "two": 4,
+     "frames": 48
+    },
+    "PRESTO": {
+     "n": 149,
+     "first": 1,
+     "two": 2,
+     "frames": 26
+    },
+    "PSTATION": {
+     "n": 149,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "SCAFE": {
+     "n": 149,
+     "first": 3,
+     "two": 5,
+     "frames": 101
+    },
+    "SPSQUARE": {
+     "n": 149,
+     "first": 4,
+     "two": 9,
+     "frames": 238
+    },
+    "STRAFFIC": {
+     "n": 149,
+     "first": 14,
+     "two": 20,
+     "frames": 1056
+    },
+    "TBUS": {
+     "n": 149,
+     "first": 12,
+     "two": 29,
+     "frames": 933
+    },
+    "TCAR": {
+     "n": 149,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "TMETRO": {
+     "n": 149,
+     "first": 33,
+     "two": 47,
+     "frames": 2460
+    }
+   },
+   "synth": {
+    "fricative": {
+     "ok": 16,
+     "n": 75,
+     "failed": [
+      "111 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "111 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "111 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "111 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "111 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "111 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "111 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "111 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "111 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+      "111 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "111 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "111 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+      "158 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "158 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "158 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "158 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "158 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "158 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "158 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "158 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "158 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+      "158 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "158 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "158 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+      "205 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "205 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "205 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "205 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "205 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "205 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "205 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "205 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "205 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "205 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "205 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+      "262 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "262 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "262 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "262 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "262 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "262 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "262 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "262 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "262 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+      "262 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "262 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "262 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+      "315 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "315 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "315 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "315 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "315 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "315 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "315 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "315 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "315 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+      "315 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "315 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "315 Hz, 0.6 s, 180 ms, 6 dB under: 0.00"
+     ]
+    },
+    "held": {
+     "ok": 10,
+     "n": 10,
+     "failed": []
+    },
+    "hum": {
+     "ok": 9,
+     "n": 9,
+     "failed": []
+    },
+    "syllables over hum": {
+     "ok": 9,
+     "n": 9,
+     "failed": []
+    }
+   },
+   "rooms": {
+    "n": 120,
+    "worst": 0,
+    "over": 0
+   },
+   "same": {
+    "clean": [
+     20,
+     20
+    ],
+    "snr30": [
+     20,
+     20
+    ],
+    "snr20": [
+     20,
+     20
+    ],
+    "snr10": [
+     20,
+     20
+    ],
+    "pause clean": [
+     97,
+     98
+    ],
+    "pause snr20": [
+     90,
+     98
+    ]
+   }
+  },
+  {
+   "label": "wait 0.2 s",
+   "spec": {
+    "theta": 0,
+    "marginDb": 10,
+    "minRun": 8,
+    "medianN": 1,
+    "oneEuro": {
+     "minCutoff": 0.5,
+     "beta": 10
+    },
+    "floorS": 1,
+    "floorRun": 5,
+    "seed": true,
+    "floorFirst": true,
+    "floorWaitS": 0.2,
+    "holdOct": 8,
+    "octRefS": 0.4,
+    "octRefN": 1
+   },
+   "pass": false,
+   "checks": {
+    "V1 cuts that start in a voice: voiced speech drawn >= shipped + 3 points, clean and at 20 dB": true,
+    "V2 the 95 % interval of that difference (bootstrap over speakers) lies above 1 point, clean and at 20 dB": true,
+    "V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points": false,
+    "N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts": false,
+    "N2 white, pink, brown noise alone: in <= 1 % of starts, each": true,
+    "N3 white, pink, brown noise, 9 s: under 0.8 % of frames drawn in every item": true,
+    "P1 whole sessions (0.6 s before the first phrase): drawn as shipped, clean all, 30, 20 and 10 dB >= 95 % of items": true,
+    "P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points": true,
+    "S1 held vowels, hum and syllables over hum, synthetic: every item drawn": true,
+    "R1 added latency <= 10 ms; step and glide lag and octave leap lag <= 150 ms": true,
+    "R2 jitter <= shipped + 0.2 cents": true,
+    "R3 on-screen jumps <= shipped + 0.5 a minute, clean and at 20 dB; off-reference episodes, clean, <= shipped + 0.5 a minute": true,
+    "R4 noise drawn as voice (round 4) <= shipped + 0.5 points": true,
+    "R5 missed voice <= shipped + 1 point clean, + 1.5 at 20 dB": true,
+    "R6 clean: rms <= shipped + 3 cents, median <= shipped + 1 cent, within 50 cents >= shipped - 0.5 points": true
+   },
+   "bootstrap": {
+    "clean": {
+     "difference": 0.1007511329070706,
+     "ci": [
+      0.08143165986067735,
+      0.12197835237522558
+     ]
+    },
+    "snr20": {
+     "difference": 0.08622509156372216,
+     "ci": [
+      0.07142637518064132,
+      0.10267104445824837
+     ]
+    }
+   },
+   "bootstrapSessions": {
+    "wrong-octave start frames, all conditions": {
+     "baseline": 0.008962032979704796,
+     "baselineCi": [
+      0.004859753842903175,
+      0.013629627518595571
+     ],
+     "candidate": 0.008962032979704796,
+     "candidateCi": [
+      0.004859753842903175,
+      0.013629627518595571
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "wrong-octave start frames, clean": {
+     "baseline": 0.009542204797047971,
+     "baselineCi": [
+      0.005047101698411607,
+      0.014614857973201436
+     ],
+     "candidate": 0.009542204797047971,
+     "candidateCi": [
+      0.005047101698411607,
+      0.014614857973201436
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "rms, clean": {
+     "baseline": 103.46612940384475,
+     "baselineCi": [
+      74.39491065561967,
+      132.69323653225428
+     ],
+     "candidate": 103.46612940384475,
+     "candidateCi": [
+      74.39491065561967,
+      132.69323653225428
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "rms against plain pYIN, clean": {
+     "baseline": 47.82097934204597,
+     "baselineCi": [
+      32.0489774174176,
+      66.54775370300011
+     ],
+     "candidate": 47.82097934204597,
+     "candidateCi": [
+      32.0489774174176,
+      66.54775370300011
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "median abs, clean": {
+     "baseline": 3.6065684857246114,
+     "baselineCi": [
+      3.390071230020848,
+      3.8405400635368867
+     ],
+     "candidate": 3.6065684857246114,
+     "candidateCi": [
+      3.390071230020848,
+      3.8405400635368867
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "within 50 cents, clean": {
+     "baseline": 0.9761402771629439,
+     "baselineCi": [
+      0.9724524832272616,
+      0.9795229670401677
+     ],
+     "candidate": 0.9761402771629439,
+     "candidateCi": [
+      0.9724524832272616,
+      0.9795229670401677
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "missed voice, clean": {
+     "baseline": 0.2049073239991171,
+     "baselineCi": [
+      0.13209442491210446,
+      0.28868055158571365
+     ],
+     "candidate": 0.2049073239991171,
+     "candidateCi": [
+      0.13209442491210446,
+      0.28868055158571365
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    },
+    "jumps a minute, clean": {
+     "baseline": 2.457385017398015,
+     "baselineCi": [
+      1.8179719512898942,
+      3.165767220498874
+     ],
+     "candidate": 2.457385017398015,
+     "candidateCi": [
+      1.8179719512898942,
+      3.165767220498874
+     ],
+     "difference": 0,
+     "differenceCi": [
+      0,
+      0
+     ]
+    }
+   },
+   "r4": {
+    "jitter": 4.637897314141481,
+    "jitterRef": 5.171850865945932,
+    "jitterOnScreen": 4.471855900328381,
+    "leapLag": 95,
+    "stepLag": 10,
+    "glideLag": -0.5467667559646561,
+    "lag": 10,
+    "falseVoicedSteady": 0.024451486175969164,
+    "falseVoicedOnset": 0.032965194109772424,
+    "falseVoiced": 0.028708340142870794,
+    "missed": {
+     "clean": 0.2049073239991171,
+     "snr30": 0.22355587107088953,
+     "snr20": 0.2703204137758237,
+     "snr10": 0.4165200116926271
+    },
+    "glitch": {
+     "clean": 1.909042906077797,
+     "snr30": 1.929351873163731,
+     "snr20": 2.030896708593401,
+     "snr10": 2.193368445280873
+    },
+    "offRef": {
+     "clean": 0.3046345062890101,
+     "snr30": 0.34525244046087816,
+     "snr20": 0.5483421113202183,
+     "snr10": 1.1373021568123045
+    },
+    "rmsCents": {
+     "clean": 47.82097934204623,
+     "snr30": 53.8319158187618,
+     "snr20": 69.77783794394766,
+     "snr10": 127.38906927032113
+    },
+    "flaggedPerMin": {
+     "clean": 44.51725585236735,
+     "snr30": 35.1142040915799,
+     "snr20": 26.60474688257355,
+     "snr10": 17.039223385098634
+    },
+    "redraws": 0,
+    "onsetFalseOct": 0,
+    "onsetFalseOctBy": {
+     "osc": 0
+    },
+    "transientShare": 0.6545454545454545,
+    "onsets": 55,
+    "errorDrawn": 0.6428571428571429,
+    "errorFrames": 154,
+    "added": 0
+   },
+   "speech": {
+    "clean": {
+     "wrong": 0.009542204797047971,
+     "over": 0.00004324261992619926,
+     "lost": 0.004987315498154982,
+     "right": 0.7870589252767528,
+     "badPhrases": 0.025649794801641587,
+     "delayMs": 82.04772902232486,
+     "rms": 103.46612940384475,
+     "rmsPlain": 47.82097934204597,
+     "medianAbs": 3.6065684857246114,
+     "within50": 0.9761402771629439,
+     "missed": 0.2049073239991171,
+     "jumps": 2.457385017398015,
+     "offRef": 1.4216276960153806
+    },
+    "snr30": {
+     "wrong": 0.0097007610701107,
+     "over": 0.0000720710332103321,
+     "lost": 0.004540475092250923,
+     "right": 0.7718807656826568,
+     "badPhrases": 0.0253077975376197,
+     "delayMs": 82.92038834951457,
+     "rms": 107.05008889924802,
+     "rmsPlain": 53.831915818762155,
+     "medianAbs": 3.6804081259150805,
+     "within50": 0.9747527909460404,
+     "missed": 0.22355587107088953,
+     "jumps": 2.477693984483949,
+     "offRef": 1.4622456301872486
+    },
+    "snr20": {
+     "wrong": 0.008720595018450185,
+     "over": 0.00002882841328413284,
+     "lost": 0.003531480627306273,
+     "right": 0.7308435193726938,
+     "badPhrases": 0.023255813953488372,
+     "delayMs": 87.90962671905697,
+     "rms": 113.59355226071332,
+     "rmsPlain": 69.77783794394782,
+     "medianAbs": 3.8771024464831805,
+     "within50": 0.9731428945173897,
+     "missed": 0.2703204137758237,
+     "jumps": 2.498002951569883,
+     "offRef": 1.4825545972731826
+    },
+    "snr10": {
+     "wrong": 0.007884571033210332,
+     "over": 0,
+     "lost": 0.0027675276752767526,
+     "right": 0.592668934501845,
+     "badPhrases": 0.019835841313269494,
+     "delayMs": 99.85639686684073,
+     "rms": 154.17665702290518,
+     "rmsPlain": 127.38906927032096,
+     "medianAbs": 4.5581909701037215,
+     "within50": 0.9648900385452984,
+     "missed": 0.4165200116926271,
+     "jumps": 2.498002951569883,
+     "offRef": 1.8684249719059287
+    }
+   },
+   "cuts": {
+    "clean": {
+     "cuts": 160,
+     "voiced": 32218,
+     "drawn": 0.831646905456577,
+     "right": 0.8170587870134707,
+     "wrong": 0.0025451610900738717,
+     "within50": 0.9783426079109641,
+     "otherDrawn": 0.04720313403121187,
+     "late": 0.075
+    },
+    "snr20": {
+     "cuts": 160,
+     "voiced": 32218,
+     "drawn": 0.7613135514308772,
+     "right": 0.7477807436836551,
+     "wrong": 0.0025451610900738717,
+     "within50": 0.976885494929589,
+     "otherDrawn": 0.03435874381863721,
+     "late": 0.08125
+    }
+   },
+   "after": {
+    "clean": {
+     "cuts": 98,
+     "voiced": 19429,
+     "drawn": 0.9195017756961243,
+     "right": 0.9055020845128416,
+     "wrong": 0.001852900303669772,
+     "within50": 0.979886190771311,
+     "otherDrawn": 0.030496929666133443,
+     "late": 0.12244897959183673
+    },
+    "snr20": {
+     "cuts": 98,
+     "voiced": 19429,
+     "drawn": 0.8515106284420196,
+     "right": 0.8381800401461732,
+     "wrong": 0.0017499613979103403,
+     "within50": 0.9776278193203234,
+     "otherDrawn": 0.025801124929046907,
+     "late": 0.10204081632653061
+    }
+   },
+   "starts": {
+    "white": {
+     "n": 200,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "coloured": {
+     "n": 600,
+     "first": 1,
+     "two": 1,
+     "frames": 12
+    },
+    "pink": {
+     "n": 200,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "brown": {
+     "n": 200,
+     "first": 1,
+     "two": 1,
+     "frames": 12
+    },
+    "DKITCHEN": {
+     "n": 149,
+     "first": 13,
+     "two": 22,
+     "frames": 488
+    },
+    "DEMAND": {
+     "n": 2533,
+     "first": 144,
+     "two": 215,
+     "frames": 7956
+    },
+    "DLIVING": {
+     "n": 149,
+     "first": 18,
+     "two": 22,
+     "frames": 712
+    },
+    "DWASHING": {
+     "n": 149,
+     "first": 5,
+     "two": 7,
+     "frames": 174
+    },
+    "NFIELD": {
+     "n": 149,
+     "first": 8,
+     "two": 9,
+     "frames": 535
+    },
+    "NPARK": {
+     "n": 149,
+     "first": 9,
+     "two": 15,
+     "frames": 188
+    },
+    "NRIVER": {
+     "n": 149,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "OHALLWAY": {
+     "n": 149,
+     "first": 3,
+     "two": 8,
+     "frames": 216
+    },
+    "OMEETING": {
+     "n": 149,
+     "first": 95,
+     "two": 127,
+     "frames": 6910
+    },
+    "OOFFICE": {
+     "n": 149,
+     "first": 2,
+     "two": 4,
+     "frames": 67
+    },
+    "PCAFETER": {
+     "n": 149,
+     "first": 4,
+     "two": 5,
+     "frames": 82
+    },
+    "PRESTO": {
+     "n": 149,
+     "first": 2,
+     "two": 3,
+     "frames": 34
+    },
+    "PSTATION": {
+     "n": 149,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "SCAFE": {
+     "n": 149,
+     "first": 3,
+     "two": 5,
+     "frames": 131
+    },
+    "SPSQUARE": {
+     "n": 149,
+     "first": 4,
+     "two": 9,
+     "frames": 258
+    },
+    "STRAFFIC": {
+     "n": 149,
+     "first": 16,
+     "two": 22,
+     "frames": 1218
+    },
+    "TBUS": {
+     "n": 149,
+     "first": 16,
+     "two": 32,
+     "frames": 1040
+    },
+    "TCAR": {
+     "n": 149,
+     "first": 0,
+     "two": 0,
+     "frames": 0
+    },
+    "TMETRO": {
+     "n": 149,
+     "first": 41,
+     "two": 52,
+     "frames": 2813
+    }
+   },
+   "synth": {
+    "fricative": {
+     "ok": 16,
+     "n": 75,
+     "failed": [
+      "111 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "111 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "111 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "111 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "111 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "111 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "111 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "111 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "111 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+      "111 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "111 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "111 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+      "158 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "158 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "158 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "158 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "158 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "158 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "158 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "158 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "158 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+      "158 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "158 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "158 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+      "205 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "205 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "205 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "205 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "205 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "205 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "205 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "205 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "205 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "205 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "205 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+      "262 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "262 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "262 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "262 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "262 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "262 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "262 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "262 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "262 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+      "262 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "262 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "262 Hz, 0.6 s, 180 ms, 6 dB under: 0.00",
+      "315 Hz, 0.12 s, 120 ms, 3 dB under: 0.00",
+      "315 Hz, 0.12 s, 120 ms, 6 dB under: 0.00",
+      "315 Hz, 0.12 s, 120 ms, 9 dB under: 0.00",
+      "315 Hz, 0.12 s, 180 ms, 6 dB under: 0.00",
+      "315 Hz, 0.3 s, 120 ms, 3 dB under: 0.00",
+      "315 Hz, 0.3 s, 120 ms, 6 dB under: 0.00",
+      "315 Hz, 0.3 s, 120 ms, 9 dB under: 0.00",
+      "315 Hz, 0.3 s, 180 ms, 6 dB under: 0.00",
+      "315 Hz, 0.6 s, 120 ms, 3 dB under: 0.00",
+      "315 Hz, 0.6 s, 120 ms, 6 dB under: 0.00",
+      "315 Hz, 0.6 s, 120 ms, 9 dB under: 0.00",
+      "315 Hz, 0.6 s, 180 ms, 6 dB under: 0.00"
+     ]
+    },
+    "held": {
+     "ok": 10,
+     "n": 10,
+     "failed": []
+    },
+    "hum": {
+     "ok": 9,
+     "n": 9,
+     "failed": []
+    },
+    "syllables over hum": {
+     "ok": 9,
+     "n": 9,
+     "failed": []
+    }
+   },
+   "rooms": {
+    "n": 120,
+    "worst": 0,
+    "over": 0
+   },
+   "same": {
+    "clean": [
+     20,
+     20
+    ],
+    "snr30": [
+     20,
+     20
+    ],
+    "snr20": [
+     20,
+     20
+    ],
+    "snr10": [
+     20,
+     20
+    ],
+    "pause clean": [
+     97,
+     98
+    ],
+    "pause snr20": [
+     90,
+     98
+    ]
+   }
+  }
+ ],
+ "decision": "do not ship: wait 0.3 s"
+}
