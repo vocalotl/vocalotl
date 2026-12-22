@@ -182,7 +182,7 @@ for (const width of [320, 360, 390, 1280])
       const why = page.getByTestId('perception-scale');
       await expect(why).toContainText('This take.');
       await expect(why).toContainText(
-        'Takes vary: your usual result may be anywhere on the bar. Fewer cues, longer bar.',
+        '9 in 10 times, your usual result is on the bar.',
       );
       await expect(why).toContainText(
         'Near the ends: typical voices the model learned from. Not a share of listeners.',
@@ -269,7 +269,21 @@ for (const width of [390, 1280])
     await none(page, 'result');
   });
 
-for (const width of [320, 390, 1280])
+/** How many lines of text an element shows. */
+const textLines = (l: Locator) =>
+  l.evaluate((el) => {
+    const tops = new Set<number>();
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) tops.add(Math.round(r.top));
+    }
+    return tops.size;
+  });
+
+for (const width of [320, 360, 390, 1280])
   test(`Settings: Everywhere, Map only, Hidden, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await start(page, null);
@@ -284,13 +298,25 @@ for (const width of [320, 390, 1280])
     await expect(set.getByTestId('perception-note')).toHaveText(
       'Voices on the map, not your results',
     );
+    const whole = (await seg.boundingBox())!;
     for (const b of await seg.getByRole('button').all()) {
       const box = (await b.boundingBox())!;
-      // one line each
-      expect(box.height).toBeLessThanOrEqual(46);
+      // inside the control
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        whole.x + whole.width + 0.5,
+      );
+      expect(await textLines(b), `lines of "${await b.innerText()}"`).toBe(1);
       if (width < 640) expect(box.height).toBeGreaterThanOrEqual(44);
     }
     await shot(page, `settings-${width}`);
+    // "Read" is at the end of its row, not under the label
+    const label = (await set.getByText('Cues and evidence').boundingBox())!;
+    const read = (await set
+      .getByTestId('perception-settings-link')
+      .boundingBox())!;
+    expect(read.x).toBeGreaterThanOrEqual(label.x + label.width);
+    expect(read.y).toBeLessThan(label.y + label.height);
+    expect(read.y + read.height).toBeGreaterThan(label.y);
     expect(await overlaps(set)).toEqual([]);
     await sound(page, 'settings');
 
@@ -341,4 +367,54 @@ test('"Never" on the first result hides only your own: the map keeps its voices'
   await expect(
     page.getByTestId('perception-settings').locator('[aria-pressed="true"]'),
   ).toHaveText('Map only');
+});
+
+for (const setting of ['map', 'off'] as const)
+  test(`Cues and evidence shows nothing of your recording while the setting is "${setting}"`, async ({ page }) => {
+    await start(page, setting);
+    await page.goto(`./#/perception?session=${SESSION.id}`);
+    const cues = page.getByTestId('perception-cues');
+    await expect(cues.locator('li.qcue')).toHaveCount(7);
+    await expect(page.getByTestId('perception-scale')).toHaveCount(0);
+    await expect(page.getByTestId('heard-take')).toHaveCount(0);
+    // no value, no pull bar, no "Here" line, no mark on a cue's range
+    await expect(cues.locator('.qv, .eff, .miss')).toHaveCount(0);
+    await expect(cues.locator('dt', { hasText: 'Here' })).toHaveCount(0);
+    await expect(
+      cues.getByRole('img', { name: /this recording/i }),
+    ).toHaveCount(0);
+    const pitch = SESSION.result.cues.f0MedianHz.toFixed(0);
+    await expect(page.locator('main')).not.toContainText(
+      new RegExp(`\\b${pitch} Hz`),
+    );
+  });
+
+test('every page starts at its top, however far the one before was scrolled', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await start(page, 'on');
+  await page.goto('./#/settings');
+  await page.getByTestId('perception-settings-link').scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.getByTestId('perception-settings-link').click();
+  await expect(
+    page.getByRole('heading', { name: 'How it works' }),
+  ).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  for (const route of [
+    'perception/evidence',
+    'settings',
+    'progress',
+    'perception',
+    'map',
+    `session/${SESSION.id}`,
+    'goal/compare',
+    'settings',
+  ]) {
+    await page.evaluate((route) => {
+      window.scrollTo(0, 1e5);
+      location.hash = `#/${route}`;
+    }, route);
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => window.scrollY), route).toBe(0);
+  }
 });

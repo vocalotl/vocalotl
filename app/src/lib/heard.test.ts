@@ -10,6 +10,7 @@ import {
   rangeTitle,
   share,
   takeHeard,
+  takeText,
   takeSpan,
 } from './heard';
 import {
@@ -52,7 +53,7 @@ const NO_PITCH_RES: M3Cue[] = ['f0_med', 'f0_p90', 'f0_sd', 'ln_s'];
 describe('heard-as table', () => {
   const t = {
     less: [0, 0, 1, 0],
-    p: [0.3, 1.2, null, null],
+    at: [0.3, 1.2, null, null],
     lo: [-0.1, 0.9, null, null],
     hi: [0.8, 1.6, null, null],
   };
@@ -76,8 +77,8 @@ describe('heard-as table', () => {
     const ref = json('app/public/data/reference.json');
     const file = json('data/heard/map_heard.v1.json');
     expect(ref.n).toBe(file.n);
-    expect(Object.keys(ref.heard).sort()).toEqual(['hi', 'less', 'lo', 'p']);
-    for (const k of ['less', 'p', 'lo', 'hi'] as const)
+    expect(Object.keys(ref.heard).sort()).toEqual(['at', 'hi', 'less', 'lo']);
+    for (const k of ['less', 'at', 'lo', 'hi'] as const)
       expect(ref.heard[k]).toEqual(file[k]);
   });
 });
@@ -108,17 +109,51 @@ describe('the drawn scale and its words', () => {
       'the middle to the feminine side, 28 % of the scale',
     );
   });
+  it('counts exactly 0.2 as the middle in the headline as in the words', () => {
+    expect(place(0.2)).toBe('the middle');
+    expect(place(-0.2)).toBe('the middle');
+    expect(rangeTitle({ lo: 0.2, hi: 1.1 })).toBe('Middle to feminine');
+    expect(rangeTitle({ lo: -1.1, hi: -0.2 })).toBe('Masculine to middle');
+  });
+  it('never headlines away a side the bar covers beyond 0.2', () => {
+    const omits: string[] = [];
+    for (let a = -60; a <= 60; a++)
+      for (let b = a; b <= 60; b++) {
+        const r = { lo: a / 20, hi: b / 20 };
+        const t = rangeTitle(r);
+        if (r.lo < -0.2 && /^(May sound feminine|Middle to feminine)$/.test(t))
+          omits.push(`${r.lo} ${r.hi} ${t}`);
+        if (r.hi > 0.2 && /^(May sound masculine|Masculine to middle)$/.test(t))
+          omits.push(`${r.lo} ${r.hi} ${t}`);
+      }
+    expect(omits.slice(0, 5)).toEqual([]);
+  });
+  it('gives no share of the scale to a range wholly past an end', () => {
+    expect(rangeText({ lo: 1.7, hi: 2.4 })).toBe('past the feminine end');
+    expect(rangeText({ lo: -2.4, hi: -1.7 })).toBe('past the masculine end');
+    expect(rangeText({ lo: 1.2, hi: 2.4 })).toBe(
+      'the feminine end, 10 % of the scale',
+    );
+  });
+  it('says a take and its range in one sentence', () => {
+    expect(takeText({ at: 0.5, lo: 0.3, hi: 0.9 })).toBe(
+      'This take: the feminine side. Possible range: the feminine side, 20 % of the scale.',
+    );
+  });
   it('headlines a range by where it lies against the middle', () => {
     const title = (lo: number, hi: number) => rangeTitle({ lo, hi });
     expect(title(-0.7, 0.8)).toBe('Wide range'); // half the scale
     expect(title(-0.7, 0.75)).not.toBe('Wide range');
-    expect(title(0.2, 1.1)).toBe('May sound feminine');
-    expect(title(-1.1, -0.2)).toBe('May sound masculine');
+    expect(title(0.21, 1.1)).toBe('May sound feminine');
+    expect(title(-1.1, -0.21)).toBe('May sound masculine');
     expect(title(0.19, 1.1)).toBe('Middle to feminine');
-    expect(title(-0.3, 0.61)).toBe('Middle to feminine'); // two thirds
-    expect(title(-0.3, 0.59)).toBe('Around the middle');
-    expect(title(-0.61, 0.3)).toBe('Masculine to middle'); // two thirds
-    expect(title(-0.59, 0.3)).toBe('Around the middle');
+    expect(title(-0.2, 0.41)).toBe('Middle to feminine'); // two thirds
+    expect(title(-0.2, 0.39)).toBe('Around the middle');
+    expect(title(-0.41, 0.2)).toBe('Masculine to middle'); // two thirds
+    expect(title(-0.39, 0.2)).toBe('Around the middle');
+    // most of the bar on one side, but it reaches past the middle on the other
+    expect(title(-0.3, 0.9)).toBe('Around the middle');
+    expect(title(-0.9, 0.3)).toBe('Around the middle');
     expect(title(-0.4, 0.4)).toBe('Around the middle');
     expect(title(1.7, 2.4)).toBe('May sound feminine'); // wholly past an end
     expect(title(-2.4, -1.7)).toBe('May sound masculine');

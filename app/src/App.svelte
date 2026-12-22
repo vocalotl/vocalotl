@@ -127,13 +127,19 @@
     return () => window.removeEventListener('pagehide', onHide);
   });
 
-  // After a route change, move focus to the page so keyboard and screen-reader users start at its top.
-  let lastRoute = router.route;
+  // A new page (a route, or a take's result shown in place) starts at its top, with the focus on it so keyboard and
+  // screen-reader users start there too.
+  const pageKey = () =>
+    flow.step === 'results' ? `${router.route} results` : router.route;
+  let lastPage = pageKey();
   $effect(() => {
-    const r = router.route;
-    if (r === lastRoute) return;
-    lastRoute = r;
-    untrack(() => mainEl?.focus());
+    const p = pageKey();
+    if (p === lastPage) return;
+    lastPage = p;
+    untrack(() => {
+      mainEl?.focus();
+      window.scrollTo({ top: 0 });
+    });
   });
 
   // After a step change inside focus mode, move focus to the screen's own target: the heading, or the record and stop
@@ -213,7 +219,6 @@
   // Every saved session has its own page; the lists (Home, Progress) link to it.
   function openSession(s: Session) {
     location.hash = sessionHash(s.id);
-    window.scrollTo({ top: 0 }); // the list was scrolled; the page starts at its top
   }
 </script>
 

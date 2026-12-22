@@ -126,6 +126,8 @@
   let selected = $state<Hit | null>(null);
   let view = $state<'plot' | 'list'>('plot');
   let plot: MapPlot | undefined = $state();
+  let inspector: MapInspector | undefined = $state();
+  let inspectorH = $state(0);
   let zoomK = $state(1);
   let inView = $state(0);
   let zoomed = $state(false);
@@ -302,6 +304,8 @@
           {start}
           favs={favIdx.filter((i) => mask[i])}
           {rings}
+          edges={() => inspector?.edges()}
+          edgesMoved={inspectorH}
           bind:zoomK
           bind:inView
           bind:viewport
@@ -416,6 +420,8 @@
     {/if}
   </div>
   <MapInspector
+    bind:this={inspector}
+    bind:height={inspectorH}
     {reference}
     {user}
     {hasAudio}

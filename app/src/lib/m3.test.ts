@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import {
-  bandOf,
   chi2Sf,
   cueVector,
   estimateM3,
@@ -136,14 +135,6 @@ describe('m3 pieces', () => {
     expect(chi2Sf(5.991464547107979, 2)).toBeCloseTo(0.05, 12);
     expect(chi2Sf(16.918977604620448, 9)).toBeCloseTo(0.05, 12);
     expect(chi2Sf(0, 4)).toBe(1);
-  });
-  it('bands follow the cut points', () => {
-    const cuts = model.bands.cut_points;
-    expect(
-      [0, 0.0999, 0.1, 0.3499, 0.35, 0.6499, 0.65, 0.8999, 0.9, 1].map((p) =>
-        bandOf(p, cuts),
-      ),
-    ).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
   });
   it('short voicing drops the F0 cues; an unusable scale interval drops ln s', () => {
     const c = inputOf(cases[0]);
