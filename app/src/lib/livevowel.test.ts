@@ -6,6 +6,7 @@ import { loadAligner } from '@align/align.js';
 import { analyzeRecording, createEngines, type Engines } from './analysis';
 import { parseWav } from './audio';
 import { loadDsp, type Dsp, type ResoReading } from './dsp';
+import { PitchStream } from './livepitch';
 import { GROUPS, LiveResonance, labelsOf, RATE } from './livevowel';
 
 const data = (f: string) => resolve(process.cwd(), 'public/data', f);
@@ -27,20 +28,25 @@ beforeAll(async () => {
   rec = parseWav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)!;
 });
 
-/** The fixture through a live session in 100 ms blocks, F0 frames released 45 ms behind the audio (as the pitch tracker does). */
+/** The fixture through a live session as the live worker runs it (livepitch.worker.ts): 100 ms blocks go to the app's PitchStream
+ *  (sliding-window pYIN), and each block goes to LiveResonance with the raw F0 frames PitchStream finished since the last block. */
 async function session(): Promise<ResoReading[]> {
   const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
-  const f0 = dsp.f0Track(rec.samples, RATE);
+  let pending: number[] = [];
+  const pitch = new PitchStream((p, r) => dsp.f0TrackVp(p, r), RATE, {}, (f) => pending.push(f));
   const live = new LiveResonance(lab, dsp);
   const out: ResoReading[] = [];
-  let sent = 0;
+  let frames = 0;
   for (let i = 0; i < rec.samples.length; i += 1600) {
-    const end = Math.min(i + 1600, rec.samples.length);
-    const ready = Math.min(f0.length, Math.floor((end / RATE - 0.045) / 0.01) + 1);
-    out.push(live.push(rec.samples.subarray(i, end), f0.subarray(sent, ready))!);
-    sent = Math.max(sent, ready);
+    const block = rec.samples.slice(i, Math.min(i + 1600, rec.samples.length));
+    pitch.push(block);
+    frames += pending.length;
+    out.push(live.push(block, Float32Array.from(pending))!);
+    pending = [];
   }
   live.close();
+  // every 10 ms frame up to the tracker's look-ahead was released, in order
+  expect(frames).toBe(Math.floor((rec.samples.length / RATE - 0.045) / 0.01) + 1);
   return out;
 }
 
@@ -52,6 +58,22 @@ describe('live vowel labels', () => {
     g[GROUPS + 10] = 0.6;
     g[2 * GROUPS + 10] = 1; // frame 2: other
     expect(Array.from(labelsOf(g))).toEqual([7, -1, -1]);
+  });
+
+  it('labels the arg-max vowel, not the first one over the threshold', () => {
+    const g = new Float32Array(2 * GROUPS);
+    g[2] = 0.3; // frame 0: AH reaches 0.3, IY is larger
+    g[7] = 0.6;
+    g[GROUPS + 2] = 0.35; // frame 1: other (0.4) is larger than any vowel
+    g[GROUPS + 10] = 0.4;
+    expect(Array.from(labelsOf(g, 0.3))).toEqual([7, -1]);
+  });
+
+  it('ships a causal labeller with 8 frames of look-ahead', async () => {
+    const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
+    // lv_start returns -1 unless the model normalises causally, else its look-ahead in frames (92.5 ms = 8 frames + half a window)
+    expect(lab.liveVowelStart()).toBe(8);
+    lab.liveVowelStop();
   });
 
   it('reads the fixture on the check-in scale within the change threshold', async () => {

@@ -1,5 +1,6 @@
 //! Live breathiness for the app: the tested estimator B1h (mean Praat CPPS of the voiced chunks of the last 6 s, speech gate G15,
-//! `docs/research/live-vq-gate-results.md`), one stream at a time.
+//! `docs/research/live-vq-gate-results.md`), one stream at a time. The gate's noise floor moves only on unvoiced runs of at least
+//! 50 ms (`G15u5`, `docs/research/live-octave-ref-breath-floor-results.md` part B), so a held vowel after a breath is read to its end.
 //!
 //! The app pushes the microphone samples; the session resamples them to 16 kHz (the rate of the study's streams) and tracks F0 on
 //! them itself with the study's tracker (`f0::track_f0`, 10 ms frames), not with the live pitch display's frames, which the
@@ -35,10 +36,12 @@ pub const WINDOW_S: f64 = 6.0;
 /// Added to the mean CPPS (dB): minus the calibration constant of the study (live minus saved take, B1h 6 s: -1.36).
 pub const CALIBRATION_DB: f64 = 1.36;
 
-/// The speech gate the app runs (a name of `livevq::gate`).
-pub const GATE: &str = "G15";
+/// The speech gate the app runs (a name of `livevq::gate`): G15 with the floor moved only by unvoiced runs of at least 5 frames
+/// (part B of `docs/research/prereg-live-octave-ref-breath-floor.md`, confirm run 50946256423; before: `G15`, whose floor expired on
+/// every frame, so a held vowel after a breath within 15 dB was gated after about 2.7 s and shown as too noisy).
+pub const GATE: &str = "G15u5";
 
-/// The study's B1h estimator with gate G15.
+/// The study's B1h estimator with the app's gate (`GATE`).
 pub fn spec() -> Spec {
     spec_with(GATE)
 }
@@ -546,11 +549,12 @@ pub(crate) mod tests {
         assert_eq!((r.value, r.voice_over_noise_db, r.speech_s), (None, None, 0.0));
     }
 
-    /// Documents current behaviour (not a rule change): the research gate (G15) expires floor entries on every frame, voiced or not,
+    /// The gate study's floor rule (G15, the app's until part B of `prereg-live-octave-ref-breath-floor.md`; kept for research)
+    /// expires floor entries on every frame, voiced or not,
     /// down to the latest unvoiced frame, so in a held vowel longer than the floor's 3 s memory the floor becomes the level of the last
     /// unvoiced frame before it. Here: 1 s of quiet room (-60 dB), a 0.3 s loud unvoiced breath (-30 dB), then a 6 s vowel at -20 dB,
     /// 10 dB above the breath (inside G15's 15 dB). The vowel is read while the quiet frames are within 3 s of it and gated after.
-    /// The app's pitch `Classifier` keeps the quiet floor through the whole note (it moves only on unvoiced frames).
+    /// The app's gate (`GATE`, G15u5) keeps the quiet floor through the whole note: see the next test.
     #[test]
     fn held_vowel_after_a_loud_breath_is_gated_once_the_quiet_floor_expires() {
         let fs = 16000u32;
@@ -578,6 +582,36 @@ pub(crate) mod tests {
         // the first gated frame is 399, 2.69 s into the vowel); the other 331 (55.2 %) are gated
         assert_eq!((read, vowel - read, first_gated), (269, 331, 399));
         assert!(mask[first_gated..v0 + vowel].iter().all(|&m| !m), "once gated, the vowel stays gated to its end");
+    }
+
+    /// Part B of `prereg-live-octave-ref-breath-floor.md`: the app reads a held vowel after a loud breath to its end, and its voice
+    /// over noise stays the vowel over the quiet room (with G15 the floor became the breath after 2.7 s: gated and "Too noisy"). Also
+    /// with a 30 ms tracker dropout inside the vowel (G15u would let the dropout become the floor). Fails with `GATE` = "G15".
+    #[test]
+    fn the_app_reads_a_held_vowel_after_a_loud_breath_to_its_end() {
+        let fs = 16000u32;
+        let (quiet, breath, vowel) = (100usize, 30usize, 800usize);
+        let mut lv = vec![-60.0; quiet];
+        lv.extend(vec![-30.0; breath]);
+        lv.extend(vec![-20.0; vowel]);
+        let mut vo = vec![false; quiet + breath];
+        vo.extend(vec![true; vowel]);
+        let v0 = quiet + breath;
+        for k in v0 + 400..v0 + 403 {
+            vo[k] = false; // a 30 ms dropout 4 s into the vowel, at the vowel's level
+        }
+        let (x, f0) = frames_like(&lv, &vo);
+        let (mask, _) = speech_frames_floor(&x, fs, &f0, &spec().speech.unwrap());
+        let read = (v0..v0 + vowel).filter(|&i| vo[i] && mask[i]).count();
+        assert!(read >= vowel - 3 - 10, "{read} of {} vowel frames read", vowel - 3);
+        let live = stream(&x, fs, &f0);
+        // from 3.5 s into the vowel to its end: a reading, never too noisy (the app's threshold is 28 dB)
+        let from = (v0 + 350) / 20; // one update every 200 ms (20 frames)
+        for (k, r) in live.iter().enumerate().skip(from) {
+            let vn = r.voice_over_noise_db.expect("a floor");
+            assert!(vn > 35.0, "update {k}: voice over noise {vn:.1} dB");
+            assert!(r.value.is_some(), "update {k}: no reading");
+        }
     }
 
     fn frames_like(levels: &[f64], voiced: &[bool]) -> (Vec<f32>, F0Track) {

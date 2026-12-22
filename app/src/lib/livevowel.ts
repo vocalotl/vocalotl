@@ -20,17 +20,15 @@ export interface VowelLabeller {
   liveVowelStop(): void;
 }
 
-/** Frame labels from group posteriors (frames x 11): the vowel index 0-9, or -1. */
+/** Frame labels from group posteriors (frames x 11): the vowel index 0-9 when that vowel has the largest posterior of the eleven groups and
+ *  it is at least theta (as the research's arg-max rule; at theta >= 0.5 the same frames), or -1. */
 export function labelsOf(groups: Float32Array, theta = THETA): Int32Array {
   const n = groups.length / GROUPS;
   const out = new Int32Array(n).fill(-1);
   for (let j = 0; j < n; j++) {
-    for (let v = 0; v < VOWELS.length; v++) {
-      if (groups[j * GROUPS + v] >= theta) {
-        out[j] = v;
-        break;
-      }
-    }
+    let best = 0;
+    for (let g = 1; g < GROUPS; g++) if (groups[j * GROUPS + g] > groups[j * GROUPS + best]) best = g;
+    if (best < VOWELS.length && groups[j * GROUPS + best] >= theta) out[j] = best;
   }
   return out;
 }

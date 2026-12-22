@@ -75,7 +75,7 @@ export const SHIPPED: Cand = {
   label: 'SHIPPED (no gate, no smoother)',
   // The round-2 baseline, pinned: the app's SETTINGS now has holdOct 8 and octRefS 0.4 (the round-2 result), and a candidate inherits
   // them through {...SETTINGS, ...s}; without these two fields a rerun would score the new shipping state as the baseline.
-  spec: { theta: 0, marginDb: null, minRun: 1, medianN: 1, oneEuro: null, holdOct: 3, octRefS: undefined },
+  spec: { theta: 0, marginDb: null, minRun: 1, medianN: 1, oneEuro: null, holdOct: 3, octRefS: undefined, octRefN: 1 },
   changes: 0,
   gated: false,
 };
@@ -89,7 +89,8 @@ export function candidates(): Cand[] {
       for (const seed of [false, true])
         out.push({
           label: `${g}, floor ${floorS === 3 ? '3 s' : '1 s (runs >= 50 ms)'}, ${seed ? 'seeded' : 'plain'}`,
-          spec: { ...gate, medianN: 3, oneEuro: { minCutoff: 0.5, beta: 0.5 }, floorS, floorRun: floorS === 3 ? 1 : 5, seed },
+          // octave handling pinned to round 2's stage A (the app's SETTINGS moved on: holdOct 8, octRefS 0.4, octRefN 5)
+          spec: { ...gate, medianN: 3, oneEuro: { minCutoff: 0.5, beta: 0.5 }, floorS, floorRun: floorS === 3 ? 1 : 5, seed, holdOct: 3, octRefS: undefined, octRefN: 1 },
           changes: (gate.marginDb === 10 ? 0 : 1) + (floorS === 3 ? 0 : 1) + (seed ? 1 : 0),
           gated: true,
         });

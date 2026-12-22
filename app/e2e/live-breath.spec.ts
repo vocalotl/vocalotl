@@ -152,11 +152,12 @@ test('no baseline: Start goes straight to "Needs 3 takes", never a blank Usual b
   await expect(lane(page)).toHaveAttribute('data-state', 'needbase');
 });
 
-// Documents current behaviour, not a rule: the speech gate (G15) lets its noise floor expire on every frame, so in a vowel held longer
-// than the floor's 3 s memory the floor becomes the loud onset before it and the vowel is gated; the row reads it, then, once the
-// chunks read before have left the 6 s window, shows no speech although the vowel goes on
-// (crates/dsp/src/livebreath.rs held_vowel_after_a_loud_breath_is_gated_once_the_quiet_floor_expires).
-test('a vowel held 12 s after a loud onset: read, then no speech while it still sounds (current gate rule)', async ({ page }) => {
+// A vowel held 12 s after a loud onset. With G15 (the gate's noise floor expired on every frame) the floor became the onset after 3 s,
+// the vowel was gated and, once the chunks read before had left the 6 s window, the row showed no speech although the vowel went on
+// (this test's second assertion was then `every(s === 'none')` after 11 s). The floor-fix round shipped G15u5 (the floor moves only on
+// unvoiced runs of 50 ms; crates/dsp/src/livebreath.rs the_app_reads_a_held_vowel_after_a_loud_breath_to_its_end): flipped, the row
+// reads to the end.
+test('a vowel held 12 s after a loud onset is read to its end', async ({ page }) => {
   test.setTimeout(60000);
   const voice = await ready(page, { noise: ['white', 0.0005] });
   await page.getByTestId('live-start').click();
@@ -174,8 +175,8 @@ test('a vowel held 12 s after a loud onset: read, then no speech while it still 
   }
   await voice.set(0);
   expect(states.some(([t, s]) => t < 3500 && s === 'reading'), JSON.stringify(states)).toBe(true);
-  // FLOOR-FIX ROUND: flip this assertion (with a floor that holds through a held vowel, the row should read to the end: 'reading').
-  expect(states.filter(([t]) => t > 11000).every(([, s]) => s === 'none'), JSON.stringify(states)).toBe(true);
+  // Flipped by the floor-fix round (G15u5): before, every state after 11 s was 'none'.
+  expect(states.filter(([t]) => t > 11000).every(([, s]) => s === 'reading'), JSON.stringify(states)).toBe(true);
 });
 
 for (const w of [1280, 390]) {

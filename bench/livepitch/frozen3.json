@@ -1,5 +1,5 @@
 {
- "part": "A",
+ "part": "A (confirmed, not shipped), C",
  "A": {
   "candidate": {
    "label": "octave reference = median of the last 5 counted frames",
@@ -20,15 +20,54 @@
  },
  "code": {
   "bench/livepitch/eval3.ts": "27b5ba851f3e90a183aa188cb2f43275d103d8603f05a5729a72c10b3908cb65",
-  "bench/livepitch/eval2.ts": "cb20b503f0445c330fc8aeaae238425d1627f59975e7092004a63a9cae240311",
+  "bench/livepitch/eval2.ts": "649cc9d5058a6f88055cb9c0323324c0d6c6202d0c7f4716924d796bc029163b",
   "bench/livepitch/fetch3.py": "0569bccccfc31b2eeac78b2131174e56811ef2d0e8f04ce3f40437d46d08f1a6",
   "bench/livepitch/synth.ts": "27b3bd2b659bda4ac7179237bb35b80ff2021431c00cf24f0518c4745d41c0a9",
   "bench/livepitch/ts-resolve.mjs": "8fc12c5a3017b85edd6a2026fd8b4a02154be10f262434dd2d5423db890629f2",
   "bench/livepitch/speakers3.json": "31e4a5c719e9dc134bdb3fc40ef2880d6f2869f7fa096c3595130347ea243b32",
   "bench/livepitch/results/results2_explore.json": "d7117402f05850fa7d8fe966766252d29d0af67e89a97ba5c360ba6367ecae64",
-  "app/src/lib/livepitch.ts": "68c667bcfc291f151311f7a2dcc602d8ccbc69bbc99e7794e9e487f0aacb466c",
+  "app/src/lib/livepitch.ts": "9413b67e6fe7032c42eb7b5e34cb3dfaa7b6776eb6bfafd248fcbf2ab0161f95",
   "app/src/lib/livetrace.ts": "bab50a13ca15bb25b49976b34650e0c62e27ab3cb4df916218af42cc2bc5a5da",
   "app/src/lib/dsp.ts": "19bfc0333227122486c451826a7ea8c0520e0822c5c6b177067633487d1c0f0a"
  },
- "dspTree": "87a86f6a6561b7fb6ff4ef3a04a863e27f603feb"
+ "dspTree": "20d06d8e8889acab8cbf3878b81ed70e504887e2",
+ "C": {
+  "candidate": {
+   "label": "10 dB/80 ms, floor 1 s (runs >= 50 ms), seeded; holdOct 8, reference kept 400 ms, median of 1",
+   "spec": {
+    "theta": 0,
+    "marginDb": 10,
+    "minRun": 8,
+    "medianN": 3,
+    "oneEuro": {
+     "minCutoff": 0.5,
+     "beta": 0.5
+    },
+    "floorS": 1,
+    "floorRun": 5,
+    "seed": true,
+    "holdOct": 8,
+    "octRefS": 0.4,
+    "octRefN": 1
+   },
+   "changes": 0,
+   "gated": true
+  },
+  "comparator": {
+   "label": "shipped (round 2: holdOct 8, octave reference = last frame, kept 400 ms)",
+   "spec": {
+    "theta": 0,
+    "marginDb": null,
+    "minRun": 1,
+    "medianN": 1,
+    "oneEuro": null,
+    "holdOct": 8,
+    "octRefS": 0.4,
+    "octRefN": 1
+   },
+   "changes": 0,
+   "gated": false
+  },
+  "note": "part A not shipped: octRefN 1; comparator = the shipped pipeline"
+ }
 }

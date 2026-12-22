@@ -82,3 +82,16 @@ pub fn label(row: &[f32], min_post: f32) -> Option<usize> {
     let j = VOWEL_IDS.iter().position(|&c| c == bi)?;
     (bv.exp() >= min_post).then_some(j)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::cnn::Model;
+
+    #[test]
+    fn shipped_model_is_causal_with_eight_frames_of_look_ahead() {
+        // the model the app ships (app/scripts/prepare-data.mjs copies it): 8 frames = 92.5 ms with half a window, registered <= 100 ms
+        let m = Model::load(include_bytes!("../models/livevowel.bin")).expect("livevowel.bin");
+        assert_eq!(m.norm, 1, "causal normalisation");
+        assert_eq!(m.lookahead(), 8);
+    }
+}
