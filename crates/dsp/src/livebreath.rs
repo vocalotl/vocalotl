@@ -5,17 +5,24 @@
 //! The app pushes the microphone samples; the session resamples them to 16 kHz (the rate of the study's streams) and tracks F0 on
 //! them itself with the study's tracker (`f0::track_f0`, 10 ms frames), not with the live pitch display's frames: the registered
 //! equivalence check found the app's whole path then -0.087 dB off the study on clean Common Voice speech, and a synthetic diagnosis
-//! put the difference in the frames (`live-breath-equivalence-results.md`). The gate and the chunking are those of `livevq` and `live`
-//! (`speech_frames_floor`, `voiced_runs_mask`, `cut_run`) run over the last `KEEP_S` seconds, on the stream's own frame numbers, so
-//! the noise-floor rule and the chunks of a closed run are exactly the study's. A run still open is read in `CHUNK_MAX_S` pieces from
-//! its start, so a held vowel is read while it goes on; when it closes, those pieces are dropped and the run is measured again as
-//! the study cuts it (test `every_update_matches_the_study_estimator_on_the_fixture`). Voice over noise is `checks::check_audio`'s.
+//! put the difference in the frames (`live-breath-equivalence-results.md`). The gate is that of `livevq` and `live`
+//! (`speech_frames_floor`, `voiced_runs_mask`) run over the last `KEEP_S` seconds, on the stream's own frame numbers, so the
+//! noise-floor rule is exactly the study's. A voiced run is cut into `CHUNK_MAX_S` pieces from its start as its audio comes in (the
+//! last one shorter), so a held vowel is read while it goes on and no frame is measured twice; the study cuts a closed run into equal
+//! pieces, the same frames cut at other places (test `every_update_matches_the_study_estimator_on_the_fixture`). Voice over noise is
+//! `checks::check_audio`'s.
+//!
+//! Cost (2026-12-22): an update does only what the new audio needs. The tracker's observations of frames whose audio is all in are
+//! kept (`track_from`), as are the frame levels (`levels`), both the same values as from scratch (checked in every test); the CPPS
+//! set-up is done once (`cpps::CppsPlan`); the pieces of a run that goes on are measured between readings as their audio arrives
+//! (`push_audio_ahead`). Before, a reading that closed a long run measured it again in full (worst 173 ms at 4x CPU throttle in
+//! Chromium); the app now also runs breathiness in its own worker (`app/src/lib/livebreath.worker.ts`).
 
 use crate::f0::F0Track;
 use crate::resample::StreamResampler;
 use crate::checks::{frame_db, voice_over_floor, DIGITAL_SILENCE_DB, FRAME_S};
-use crate::live::{cut_run, voiced_runs_mask, CHUNK_MAX_S};
-use crate::livevq::{cpps_chunk_values, gate, speech_frames_floor, Measure, Spec};
+use crate::live::{frame_centre, level_at, level_half, voiced_runs_at, CHUNK_MAX_S, CHUNK_MIN_S};
+use crate::livevq::{cpps_chunk_values_with, cpps_plan, gate, silent_at, speech_frames_floor_at, Measure, Spec};
 use std::collections::VecDeque;
 
 /// Rate (Hz) the audio is measured at: the study's streams were 16 kHz (as the saved takes), and CPPS, the frame levels and the
@@ -81,6 +88,8 @@ pub fn voice_over_noise(x: &[f32], fs: u32) -> Option<f64> {
 pub struct LiveBreath {
     /// The microphone's samples resampled to `FS`, the rate the study measured at.
     rs: StreamResampler,
+    /// The CPPS set-up of B1h at `FS`, done once.
+    plan: crate::cpps::CppsPlan,
     fs: u32,
     spec: Spec,
     audio32: Vec<f32>,
@@ -91,19 +100,44 @@ pub struct LiveBreath {
     vp: Vec<f64>,
     /// Absolute index of `f0[0]`.
     k0: usize,
-    /// (end time in s, CPPS frame values) of the measured chunks of closed runs, cut as the study cuts them.
+    /// Per frame (aligned with `f0`): the sample (absolute) its level window is centred on, its level (`live::frame_levels`) and
+    /// whether it is digital silence (`livevq::silent_frames`), kept while the window lies whole inside the audio (then they cannot
+    /// change); `usize::MAX` marks an entry to compute. The gate reads the same values as from scratch (test
+    /// `kept_levels_are_the_levels_from_scratch`), without going over the 12 s of audio at every update.
+    lvc: Vec<(usize, f64, bool)>,
+    /// (end time in s, CPPS frame values) of the measured chunks of closed runs.
     chunks: VecDeque<(f64, Vec<f64>)>,
     /// Chunks of closed runs are measured up to this time (s).
     done_to: f64,
-    /// Pieces of the run still open, `CHUNK_MAX_S` long from its start, measured so that a held vowel is read while it goes on, and
-    /// the start of that run (s). Dropped when the run closes: its chunks are then measured again as the study cuts them.
+    /// The chunks of the run still open (or closed but not yet measurable to its end): `CHUNK_MAX_S` pieces from its start, measured
+    /// as the audio comes in so that a held vowel is read while it goes on, and that run's first frame. They are final: when the run
+    /// closes, only what is left after the last piece is measured (see [`pieces_of`]).
     prov: Vec<(f64, Vec<f64>)>,
-    prov_run: f64,
+    prov_run: Option<usize>,
+    /// Whether that run was still open at the last reading.
+    prov_open: bool,
+    /// Pieces of that open run measured ahead, between readings, as their audio came in ([`LiveBreath::push_audio_ahead`]): (start,
+    /// end, CPPS frame values). A reading takes a piece from here when it cuts the same one (same start and end), else measures it.
+    ahead: Vec<(f64, f64, Vec<f64>)>,
     /// Levels (dB, as `checks::frame_db`) of the 20 ms frames of the last `VON_S`, and the absolute sample index of the next frame.
     lv20: VecDeque<f64>,
     lv_next: usize,
     /// The session tracks F0 itself on its 16 kHz audio (the app); false once frames are pushed from outside (tests, research).
     own: bool,
+    /// The tracker's observations of frames `obs_k0..` that read only audio inside the resampled window (see [`LiveBreath::track_from`]).
+    obs: VecDeque<Option<crate::f0::FrameObs>>,
+    obs_k0: usize,
+    om: crate::f0::ObsMaker,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Updates whose kept tracker observations and levels were checked against the ones from scratch (tests).
+    static TRACK_CHECKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static LEVEL_CHECKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// CPPS frames measured, and those of the chunks that a reading can read (tests).
+    static CPPS_FRAMES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static KEPT_FRAMES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 fn sample_of(k: usize, fs: u32) -> usize {
@@ -120,6 +154,10 @@ impl LiveBreath {
     pub fn with_spec(fs: u32, spec: Spec) -> LiveBreath {
         LiveBreath {
             rs: StreamResampler::new(fs, FS),
+            plan: cpps_plan(FS, match spec.measure {
+                Measure::Cpps(step) => step,
+                _ => panic!("B1h is CPPS"),
+            }),
             fs: FS,
             spec,
             audio32: vec![],
@@ -128,13 +166,19 @@ impl LiveBreath {
             f0: vec![],
             vp: vec![],
             k0: 0,
+            lvc: vec![],
             chunks: Default::default(),
             done_to: 0.0,
             prov: vec![],
-            prov_run: f64::NAN,
+            prov_run: None,
+            prov_open: false,
+            ahead: vec![],
             lv20: Default::default(),
             lv_next: 0,
             own: true,
+            obs: Default::default(),
+            obs_k0: 0,
+            om: crate::f0::ObsMaker::new(),
         }
     }
 
@@ -177,11 +221,56 @@ impl LiveBreath {
         let k_max = k_max as usize;
         let from = next.saturating_sub(TRACK_OVERLAP).max(self.k0);
         let s0 = sample_of(from, FS).max(self.a0) - self.a0;
-        let t = crate::f0::track_f0(&self.audio64[s0..], FS);
+        let t = self.track_from(from, s0);
         for k in next..=k_max {
             self.f0.push(t.f0.get(k - from).copied().unwrap_or(0.0) as f32 as f64);
             self.vp.push(t.voiced_prob.get(k - from).copied().unwrap_or(0.0) as f32 as f64);
         }
+    }
+
+    /// `f0::track_f0` of the audio from `s0` (the first sample of frame `from`) to the end, with the observations of the frames whose
+    /// samples at the tracker's rate lie whole inside the resampled audio kept from the last update: those depend only on the audio
+    /// around the frame, so they are the same values; only the Viterbi decoding and the frames at the two ends are computed again
+    /// (test `own_tracking_is_track_f0_of_the_window`).
+    fn track_from(&mut self, from: usize, s0: usize) -> F0Track {
+        use crate::f0::{decode, to_track_rate, track_frames, FrameObs, TRACK_HOP, TRACK_REACH};
+        let x = to_track_rate(&self.audio64[s0..], FS);
+        // the resampler (16 to 8 kHz: up 1, down 2, 20 taps either side) reads input 2m - 20 ..= 2m + 20 for output m, so output m is
+        // the same whatever the audio before and after it when 2m >= 20 and 2m + 20 < the input's length (inputs start on even samples)
+        let (lo, hi) = (10usize, (self.audio64.len() - s0).saturating_sub(21) / 2);
+        while self.obs_k0 < from {
+            self.obs.pop_front();
+            self.obs_k0 += 1;
+        }
+        let nfr = track_frames(x.len());
+        let mut edge: Vec<Option<FrameObs>> = vec![None; nfr];
+        for (fi, e) in edge.iter_mut().enumerate() {
+            let slot = from + fi - self.obs_k0;
+            let (a, b) = ((fi * TRACK_HOP) as isize - TRACK_REACH.0 as isize, fi * TRACK_HOP + TRACK_REACH.1);
+            if !(a >= lo as isize && b <= hi + 1) {
+                *e = Some(self.om.frame(&x, fi));
+                continue;
+            }
+            if self.obs.len() <= slot {
+                self.obs.resize(slot + 1, None);
+            }
+            if self.obs[slot].is_none() {
+                self.obs[slot] = Some(self.om.frame(&x, fi));
+            }
+        }
+        let refs: Vec<&FrameObs> = (0..nfr)
+            .map(|fi| edge[fi].as_ref().or_else(|| self.obs[from + fi - self.obs_k0].as_ref()).expect("an observation"))
+            .collect();
+        let t = decode(&refs);
+        #[cfg(test)]
+        {
+            // every test checks that the kept observations give the track from scratch, bit for bit
+            let want = crate::f0::track_f0(&self.audio64[s0..], FS);
+            assert!(t.f0.iter().zip(&want.f0).all(|(a, b)| a.to_bits() == b.to_bits()) && t.f0.len() == want.f0.len());
+            assert!(t.voiced_prob.iter().zip(&want.voiced_prob).all(|(a, b)| a.to_bits() == b.to_bits()));
+            TRACK_CHECKS.with(|c| c.set(c.get() + 1));
+        }
+        t
     }
 
     fn trim(&mut self) {
@@ -192,6 +281,7 @@ impl LiveBreath {
         let m = self.f0.len() - keep;
         self.f0.drain(..m);
         self.vp.drain(..m.min(self.vp.len()));
+        self.lvc.drain(..m.min(self.lvc.len()));
         self.k0 += m;
         let drop = sample_of(self.k0, self.fs).saturating_sub(self.a0).min(self.audio32.len());
         self.audio32.drain(..drop);
@@ -201,8 +291,67 @@ impl LiveBreath {
 
     /// CPPS frame values of the chunk `(a, b)` (s, on the stream's own clock).
     fn values(&mut self, a: f64, b: f64) -> Vec<f64> {
-        let Measure::Cpps(step) = self.spec.measure else { unreachable!("B1h is CPPS") };
-        cpps_chunk_values(&self.audio64, self.a0, self.fs, (a, b), step)
+        if let Some(i) = self.ahead.iter().position(|p| p.0.to_bits() == a.to_bits() && p.1.to_bits() == b.to_bits()) {
+            return self.ahead.swap_remove(i).2;
+        }
+        self.measure(a, b)
+    }
+
+    /// Microphone samples between readings: as [`LiveBreath::push_audio`], then, if the run that was open at the last reading has
+    /// the audio of its next `CHUNK_MAX_S` piece (and the CPPS padding after it), that piece is measured now rather than at the next
+    /// reading, which takes it if the run went on (it cuts the same piece; a piece depends only on its audio) and drops it if not.
+    /// The readings are the same (test `measuring_ahead_changes_no_reading`); the work of a long run is spread over the audio's arrival
+    /// instead of falling on the reading. At most one piece per call.
+    pub fn push_audio_ahead(&mut self, pcm: &[f32]) {
+        self.push_audio(pcm);
+        let Some(ra) = self.prov_run.filter(|_| self.prov_open) else { return };
+        let a = self
+            .ahead
+            .last()
+            .map(|p| p.1)
+            .or(self.prov.last().map(|p| p.0))
+            .unwrap_or_else(|| run_start(ra).max(self.done_to));
+        let b = a + CHUNK_MAX_S;
+        let end_abs = (self.a0 + self.audio32.len()) as f64 / self.fs as f64;
+        if b + self.spec.delay_s() <= end_abs {
+            let v = self.measure(a, b);
+            self.ahead.push((a, b, v));
+        }
+    }
+
+    fn measure(&mut self, a: f64, b: f64) -> Vec<f64> {
+        let v = cpps_chunk_values_with(&self.plan, &self.audio64, self.a0, self.fs, (a, b));
+        #[cfg(test)]
+        CPPS_FRAMES.with(|c| c.set(c.get() + v.len()));
+        v
+    }
+
+    /// The levels and digital-silence flags of the frames (as `live::frame_levels` and `livevq::silent_frames` of the audio kept):
+    /// entries whose level window lies whole inside the audio are kept from the last update, the others computed.
+    fn levels(&mut self) -> (Vec<f64>, Vec<bool>) {
+        let n = self.f0.len();
+        let half = level_half(self.fs);
+        let len = self.audio32.len();
+        self.lvc.resize(n, (usize::MAX, 0.0, false));
+        for (i, e) in self.lvc.iter_mut().enumerate() {
+            let c = frame_centre(i, HOP, self.fs);
+            let whole = c >= half && c + half <= len;
+            if whole && e.0 == self.a0 + c {
+                continue;
+            }
+            let (lv, si) = (level_at(&self.audio32, c, half), silent_at(&self.audio32, c, half));
+            *e = (if whole { self.a0 + c } else { usize::MAX }, lv, si);
+        }
+        let out: (Vec<f64>, Vec<bool>) = (self.lvc.iter().map(|e| e.1).collect(), self.lvc.iter().map(|e| e.2).collect());
+        #[cfg(test)]
+        {
+            // every test checks that the kept levels are those from scratch, bit for bit
+            let lv = crate::live::frame_levels(&self.audio32, self.fs, HOP, n);
+            assert!(lv.iter().zip(&out.0).all(|(a, b)| a.to_bits() == b.to_bits()));
+            assert_eq!(crate::livevq::silent_frames(&self.audio32, self.fs, HOP, n), out.1);
+            LEVEL_CHECKS.with(|c| c.set(c.get() + 1));
+        }
+        out
     }
 
     /// Measure the chunks that can be measured now and read the window.
@@ -220,9 +369,10 @@ impl LiveBreath {
         let mut vp = self.vp.clone();
         vp.resize(n, 0.0);
         let track = F0Track { hop: HOP, f0: self.f0.clone(), voiced_prob: vp };
-        let (mask, _) = speech_frames_floor(&self.audio32, self.fs, &track, &g);
-        // the runs on the stream's own frame numbers, cut exactly as the study cuts them
-        let runs: Vec<(usize, usize)> = voiced_runs_mask(&self.audio32, self.fs, &track, self.spec.gate_db, Some(&mask))
+        let (lv, silent) = self.levels();
+        let (mask, _) = speech_frames_floor_at(&lv, &silent, &track, &g);
+        // the runs on the stream's own frame numbers
+        let runs: Vec<(usize, usize)> = voiced_runs_at(&lv, &track, self.spec.gate_db, Some(&mask))
             .into_iter()
             .map(|(a, i)| (a + self.k0, i + self.k0))
             .collect();
@@ -230,30 +380,61 @@ impl LiveBreath {
         let delay = self.spec.delay_s();
         let open = runs.last().filter(|r| r.1 == self.k0 + n).copied();
         let closed = &runs[..runs.len() - open.is_some() as usize];
+        let mut waiting = None;
         for &(ra, ri) in closed {
-            for (a, b) in cut_run(ra, ri, HOP) {
-                if b <= self.done_to + 1e-9 || b + delay > end_abs {
-                    continue;
+            let run_end = run_end(ri);
+            if run_end <= self.done_to + 1e-9 {
+                continue;
+            }
+            if run_end + delay > end_abs {
+                // its end is not measurable yet: the next update measures it (its pieces so far are read meanwhile)
+                waiting = Some(ra);
+                break;
+            }
+            let mut have = if self.prov_run == Some(ra) { std::mem::take(&mut self.prov) } else { vec![] };
+            if have.last().is_some_and(|p| p.0 > run_end + 1e-9) {
+                have.clear(); // the gate moved this run's end before its last piece: measure it again
+            }
+            if run_end - run_start(ra) < CHUNK_MIN_S {
+                have.clear(); // under 50 ms: no chunk, as the study cuts runs (`live::cut_run`)
+            } else {
+                for (a, b) in pieces_of(ra, ri, self.done_to, have.last().map(|p| p.0), true) {
+                    let v = self.values(a, b);
+                    have.push((b, v));
                 }
-                let v = self.values(a.max(self.done_to), b);
-                self.chunks.push_back((b, v));
-                self.done_to = b;
+            }
+            #[cfg(test)]
+            KEPT_FRAMES.with(|c| c.set(c.get() + have.iter().map(|p| p.1.len()).sum::<usize>()));
+            self.chunks.extend(have);
+            self.done_to = run_end;
+            if self.prov_run == Some(ra) {
+                self.prov_run = None;
             }
         }
-        let run = open.map_or(f64::NAN, |r| r.0 as f64 * HOP);
-        if open.is_none() || (run - self.prov_run).abs() > 1e-9 {
+        let keep = open.map(|r| r.0).or(waiting);
+        if self.prov_run.is_some() && self.prov_run != keep {
             self.prov.clear();
-            self.prov_run = run;
+            self.prov_run = None;
         }
         if let Some((ra, ri)) = open {
-            let run_end = (ri - 1) as f64 * HOP + HOP / 2.0;
-            let mut a = self.prov.last().map_or((ra as f64 * HOP - HOP / 2.0).max(self.done_to), |p| p.0);
-            while a + CHUNK_MAX_S <= run_end && a + CHUNK_MAX_S + delay <= end_abs {
-                let v = self.values(a, a + CHUNK_MAX_S);
-                self.prov.push((a + CHUNK_MAX_S, v));
-                a += CHUNK_MAX_S;
+            if self.prov_run != Some(ra) {
+                self.prov.clear();
+                self.prov_run = Some(ra);
+            }
+            if self.prov.last().is_some_and(|p| p.0 > run_end(ri) + 1e-9) {
+                self.prov.clear();
+            }
+            let cut: Vec<(f64, f64)> = pieces_of(ra, ri, self.done_to, self.prov.last().map(|p| p.0), false)
+                .into_iter()
+                .take_while(|&(_, b)| b + delay <= end_abs)
+                .collect();
+            for (a, b) in cut {
+                let v = self.values(a, b);
+                self.prov.push((b, v));
             }
         }
+        self.prov_open = open.is_some();
+        self.ahead.clear();
         let now = end_abs - delay;
         while self.chunks.front().is_some_and(|c| c.0 <= now - KEEP_S) {
             self.chunks.pop_front();
@@ -278,19 +459,59 @@ impl LiveBreath {
     }
 }
 
-/// The app's whole path on a recording `x` at the microphone rate `fs`, as `app/src/lib/livepitch.worker.ts` runs it: blocks of
-/// `block` samples (the AudioWorklet's 128) are gathered and, once 200 ms have passed since the last reading, go to [`LiveBreath`]
-/// (which resamples to 16 kHz and tracks F0 itself) and it is read. Time is the audio's (the worker uses the clock; blocks come at
-/// the audio rate). Returns (time of the update, reading). For the implementation-equivalence check
-/// (`docs/research/prereg-live-breath-equivalence.md`) and tests.
+/// Start (s) of the voiced run whose first frame is `ra`: half a hop before it, not before 0 (as `live::cut_run`).
+fn run_start(ra: usize) -> f64 {
+    (ra as f64 * HOP - HOP / 2.0).max(0.0)
+}
+
+/// End (s) of the voiced run whose frames end before `ri`: half a hop after its last frame.
+fn run_end(ri: usize) -> f64 {
+    (ri - 1) as f64 * HOP + HOP / 2.0
+}
+
+/// The chunks of the voiced run of frames `ra..ri` still to be measured, from `from` (the end of its last piece already measured, or
+/// none) or else its start (not before `done_to`, the end of the chunks measured before it): pieces of `CHUNK_MAX_S` from its start
+/// and, once the run is `closed`, what is left after the last one. A run is cut the same way whenever it is measured, so a piece
+/// measured while the run was open is final. The study cuts a closed run into the fewest equal pieces of at most `CHUNK_MAX_S`
+/// (`live::cut_run`): the same frames, cut at other places (equivalence on the fixture: test
+/// `every_update_matches_the_study_estimator_on_the_fixture`); this way no frame is measured twice, which is what made the update
+/// that closes a long run slow (every piece measured again as the study cuts it).
+fn pieces_of(ra: usize, ri: usize, done_to: f64, from: Option<f64>, closed: bool) -> Vec<(f64, f64)> {
+    let end = run_end(ri);
+    let mut a = from.unwrap_or_else(|| run_start(ra).max(done_to));
+    let mut out = vec![];
+    while a + CHUNK_MAX_S <= end {
+        out.push((a, a + CHUNK_MAX_S));
+        a += CHUNK_MAX_S;
+    }
+    if closed && end - a > 1e-9 {
+        out.push((a, end));
+    }
+    out
+}
+
+/// The app's whole path on a recording `x` at the microphone rate `fs`, as the live breathiness worker runs it
+/// (`app/src/lib/breathfeed.ts`): each block of `block` samples (the AudioWorklet's 128) goes to [`LiveBreath::push_audio_ahead`]
+/// as it comes, and once 200 ms have passed since the last reading the session is read. Time is the audio's (the worker uses the
+/// clock; blocks come at the audio rate). Returns (time of the update, reading). For the implementation-equivalence checks
+/// (`docs/research/prereg-live-breath-equivalence.md`, `prereg-live-breath-noise-real.md`) and tests.
 pub fn worker_readings(x: &[f32], fs: u32, block: usize) -> Vec<(f64, Reading)> {
+    worker_readings_with(x, fs, block, true)
+}
+
+/// [`worker_readings`], with or without measuring ahead (without: the audio goes in at each reading, as before 2026-12-22).
+pub fn worker_readings_with(x: &[f32], fs: u32, block: usize, ahead: bool) -> Vec<(f64, Reading)> {
     const BREATH_EVERY_S: f64 = 0.2;
     let mut lb = LiveBreath::new(fs);
     let (mut total, mut last) = (0usize, 0.0f64);
     let mut pa: Vec<f32> = vec![];
     let mut out = vec![];
     for b in x.chunks(block) {
-        pa.extend_from_slice(b);
+        if ahead {
+            lb.push_audio_ahead(b);
+        } else {
+            pa.extend_from_slice(b);
+        }
         total += b.len();
         let now = total as f64 / fs as f64;
         if now - last >= BREATH_EVERY_S - 1e-9 {
@@ -307,7 +528,7 @@ pub fn worker_readings(x: &[f32], fs: u32, block: usize) -> Vec<(f64, Reading)> 
 pub(crate) mod tests {
     use super::*;
     use crate::f0::track_f0;
-    use crate::livevq::run_stream;
+    use crate::livevq::{run_stream, speech_frames_floor};
     use crate::livevq::tests::talker;
 
     /// Stream `x` through the session in blocks of `block` samples, with the frames of the offline F0 track released as the audio
@@ -363,18 +584,67 @@ pub(crate) mod tests {
         }
         let same = d.iter().filter(|v| v.abs() < 1e-6).count();
         let mean = d.iter().sum::<f64>() / d.len() as f64;
-        let worst = d.iter().fold(0f64, |m, v| m.max(v.abs()));
+        let mut ad: Vec<f64> = d.iter().map(|v| v.abs()).collect();
+        ad.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let worst = ad[ad.len() - 1];
         println!(
-            "fixture: {} updates read by both, {same} identical, mean difference {mean:+.4} dB, worst {worst:.3} dB; read by one only: {only:?}",
-            d.len()
+            "fixture: {} updates read by both, {same} identical, mean difference {mean:+.4} dB, median |d| {:.3}, worst {worst:.3} dB; read by one only: {only:?}",
+            d.len(),
+            ad[ad.len() / 2]
         );
-        // measured: 193 read by both, 122 identical (to 1e-6 dB), mean -0.0016 dB, worst 0.357 dB; one update (14.0 s) read by the study only.
-        // The differences are all at updates where a voiced run is still open: the study knows how the run will be cut (it cuts the
-        // whole stream first), the app cuts it in 150 ms pieces until it closes and then measures it again as the study does.
-        assert!(d.len() >= 190 && same >= 115, "{} {same}", d.len());
-        assert!(mean.abs() < 0.005, "mean {mean:+.4} dB");
-        assert!(worst < 0.4, "worst {worst:.3} dB");
-        assert!(only.len() <= 1, "{only:?}");
+        // measured: 193 read by both, none identical, mean -0.0075 dB, median |d| 0.035, worst 0.627 dB; two updates (12.0 and 14.0 s)
+        // read by one path only. The study cuts a closed run into the fewest equal pieces of at most 150 ms; the app cuts it into 150 ms
+        // pieces from its start (the last one shorter), the same frames cut at other places, so that the pieces measured while the run
+        // was open are kept (`pieces_of`); the chunks then end at other times and enter and leave the 6 s window at other updates.
+        // Before (2026-12-22, the run measured again as the study cuts it when it closed): 122 identical, mean -0.0016, worst 0.357.
+        assert!(d.len() >= 190, "{}", d.len());
+        assert!(mean.abs() < 0.01, "mean {mean:+.4} dB");
+        assert!(ad[ad.len() / 2] < 0.06, "median |d| {:.3} dB", ad[ad.len() / 2]);
+        assert!(worst < 0.7, "worst {worst:.3} dB");
+        assert!(only.len() <= 2, "{only:?}");
+    }
+
+    /// The fixture at 48 kHz through the app's path: (readings, CPPS frames measured, frames of the chunks read, observations and
+    /// levels checked against the ones from scratch).
+    fn fixture_counts(ahead: bool) -> (Vec<(f64, Reading)>, usize, usize, usize) {
+        let x48: Vec<f32> = crate::resample::resample_to(&fixture().iter().map(|&v| v as f64).collect::<Vec<_>>(), 16000, 48000)
+            .into_iter()
+            .map(|v| v as f32)
+            .collect();
+        CPPS_FRAMES.with(|c| c.set(0));
+        KEPT_FRAMES.with(|c| c.set(0));
+        TRACK_CHECKS.with(|c| c.set(0));
+        LEVEL_CHECKS.with(|c| c.set(0));
+        let r = worker_readings_with(&x48, 48000, 128, ahead);
+        let checks = TRACK_CHECKS.with(|c| c.get()).min(LEVEL_CHECKS.with(|c| c.get()));
+        (r, CPPS_FRAMES.with(|c| c.get()), KEPT_FRAMES.with(|c| c.get()), checks)
+    }
+
+    /// Measuring ahead, between readings, gives the same readings bit for bit, and the kept tracker observations and levels are those
+    /// from scratch at every update (checked inside `track_from` and `levels` in every test).
+    #[test]
+    fn measuring_ahead_changes_no_reading() {
+        let (with, m1, k1, checks) = fixture_counts(true);
+        let (without, m0, k0, _) = fixture_counts(false);
+        assert_eq!(with.len(), without.len());
+        for ((t, a), (_, b)) in with.iter().zip(&without) {
+            let same = |x: Option<f64>, y: Option<f64>| x.map(f64::to_bits) == y.map(f64::to_bits);
+            assert!(same(a.value, b.value) && same(a.voice_over_noise_db, b.voice_over_noise_db) && a.speech_s == b.speech_s, "{t}");
+        }
+        assert_eq!(k1, k0);
+        assert!(checks >= with.len() - 2, "{checks} of {}", with.len());
+        println!("fixture: {k0} CPPS frames read; measured {m0} without measuring ahead, {m1} with");
+    }
+
+    /// No frame is measured twice: a closed run keeps the pieces measured while it was open (before, they were dropped and the run
+    /// measured again as the study cuts it, about twice the work, all of it in the reading that closed a long run). Measuring ahead
+    /// wastes at most the piece of a run that ended inside it.
+    #[test]
+    fn no_frame_is_measured_twice() {
+        let (_, measured, kept, _) = fixture_counts(false);
+        assert!(measured as f64 <= 1.01 * kept as f64, "measured {measured} CPPS frames for {kept} read");
+        let (_, measured, kept, _) = fixture_counts(true);
+        assert!(measured as f64 <= 1.5 * kept as f64, "measured {measured} CPPS frames for {kept} read (ahead)");
     }
 
     /// Voice over noise is `checks::check_audio`'s figure of the audio kept (16 kHz), from a microphone at 16 or 48 kHz: noise, then

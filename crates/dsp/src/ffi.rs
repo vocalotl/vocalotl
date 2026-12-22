@@ -186,6 +186,21 @@ pub unsafe extern "C" fn vl_breath_push(pcm: *const f32, n: usize, f0: *const f3
     pack(out)
 }
 
+/// Feed `n` microphone samples between readings (no reading): the session measures ahead what it can of the voiced run that was
+/// open at the last reading (`LiveBreath::push_audio_ahead`), so that the reading itself (`vl_breath_push` with `n` = 0) has less to
+/// do. The readings are the same as feeding everything to `vl_breath_push`.
+///
+/// # Safety
+/// `pcm` points to `n` f32 values (4-byte aligned, as returned by `vl_alloc`).
+#[no_mangle]
+pub unsafe extern "C" fn vl_breath_audio(pcm: *const f32, n: usize) {
+    BREATH.with(|b| {
+        if let Some(live) = b.borrow_mut().as_mut() {
+            live.push_audio_ahead(std::slice::from_raw_parts(pcm, n));
+        }
+    });
+}
+
 thread_local! {
     static RESO: std::cell::RefCell<Option<crate::livereso::LiveReso>> = const { std::cell::RefCell::new(None) };
 }

@@ -1,17 +1,19 @@
-// usage: node bench/livevq/web/bench_breath.mjs [throttle=4] [runs=3] [seconds=60]
-//   Cost of the live worker's work (pitch stream and live breathiness, app/src/lib/livefeed.ts over dsp.wasm) in headless Chromium
-//   with CPU throttling, run on the page's main thread as bench/livevowel/web/bench_reso.* does (CDP throttling does not reach a
-//   worker). Stream: synthetic 48 kHz voice (10 harmonics, gliding 130 to 200 Hz) in 1.4 s phrases with 0.7 s pauses over faint
-//   noise, fed in the AudioWorklet's 128-sample blocks. Prints JSON: per run the p50, p95 and worst ms of the two kinds of update
-//   and the share of one core (all handle() time over the audio's duration). Needs app/public/data/dsp.wasm (prepare-data).
-//   Not counted: drawing the screen (main thread) and the AudioWorklet.
+// usage: node bench/livevq/web/bench_breath.mjs [throttle=4] [runs=3] [seconds=60] [max_p95_ms]
+//   Cost of the live workers' work in headless Chromium with CPU throttling, run on the page's main thread as
+//   bench/livevowel/web/bench_reso.* does (CDP throttling does not reach a worker): the pitch worker's (app/src/lib/livefeed.ts) and
+//   the breathiness worker's (app/src/lib/breathfeed.ts), each over dsp.wasm, timed apart (in the app they are two workers, so a
+//   breathiness reading never delays the pitch display). Stream: synthetic 48 kHz voice (10 harmonics, gliding 130 to 200 Hz) in
+//   1.4 s phrases with 0.7 s pauses over faint noise, fed in the AudioWorklet's 128-sample blocks. Prints JSON: per run the p50, p95
+//   and worst ms of a breathiness reading (the block whose handle() reads), of the other breathiness blocks (the session measures
+//   ahead), and of a pitch update, and the share of one core. With max_p95_ms, exits 1 if a run's breathiness reading p95 is over it.
+//   Needs app/public/data/dsp.wasm (prepare-data). Not counted: drawing the screen (main thread) and the AudioWorklet.
 import { createRequire } from 'node:module';
 import path from 'node:path';
 const app = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../app');
 const require = createRequire(path.join(app, 'package.json'));
 const { chromium } = require('@playwright/test');
 const { createServer } = await import(require.resolve('vite'));
-const [throttle = '4', runs = '3', sec = '60'] = process.argv.slice(2);
+const [throttle = '4', runs = '3', sec = '60', maxP95 = ''] = process.argv.slice(2);
 
 const server = await createServer({ root: app, configFile: path.join(app, 'vite.config.ts'), logLevel: 'error', server: { port: 0 } });
 await server.listen();
@@ -25,6 +27,7 @@ const run = () =>
   page.evaluate(async (seconds) => {
     const { loadDsp } = await import('/src/lib/dsp.ts');
     const { LiveFeed } = await import('/src/lib/livefeed.ts');
+    const { BreathFeed } = await import('/src/lib/breathfeed.ts');
     const d = await loadDsp(await (await fetch('/data/dsp.wasm')).arrayBuffer());
     const rate = 48000;
     const x = new Float32Array(seconds * rate);
@@ -46,19 +49,26 @@ const run = () =>
       breathPush: (p) => ((did = 'breath'), d.breathPush(p)),
     };
     let readings = 0;
-    const feed = new LiveFeed(timed, (m) => m.type === 'breath' && m.reading?.value != null && readings++, () => now);
-    feed.handle({ type: 'init', rate });
-    const ms = { pitch: [], breath: [] };
+    const pitch = new LiveFeed(timed, () => {});
+    const breath = new BreathFeed(timed, (m) => m.type === 'breath' && m.reading?.value != null && readings++, () => now);
+    pitch.handle({ type: 'init', rate });
+    breath.handle({ type: 'init', rate });
+    const ms = { pitch: [], breath: [], ahead: [] };
     const all = performance.now();
     for (let i = 0; i + 128 <= x.length; i += 128) {
       now = ((i + 128) / rate) * 1000;
       did = null;
-      const t0 = performance.now();
-      feed.handle({ type: 'block', audio: x.slice(i, i + 128), sent: 0 });
-      if (did) ms[did].push(performance.now() - t0);
+      let t0 = performance.now();
+      pitch.handle({ type: 'block', audio: x.slice(i, i + 128), sent: 0 });
+      if (did) ms.pitch.push(performance.now() - t0);
+      did = null;
+      t0 = performance.now();
+      breath.handle({ type: 'block', audio: x.slice(i, i + 128), sent: 0 });
+      ms[did === 'breath' ? 'breath' : 'ahead'].push(performance.now() - t0);
     }
     const total = performance.now() - all;
-    feed.handle({ type: 'reset' });
+    pitch.handle({ type: 'reset' });
+    breath.handle({ type: 'reset' });
     return { ms, total, readings, seconds };
   }, Number(sec));
 
@@ -70,9 +80,10 @@ for (let i = 0; i < Number(runs); i++) {
   const sum = (a) => a.reduce((s, v) => s + v, 0);
   out.runs.push({
     readings: r.readings,
-    breath_update: stats(r.ms.breath),
+    breath_reading: stats(r.ms.breath),
+    breath_other_blocks: stats(r.ms.ahead),
     pitch_update: stats(r.ms.pitch),
-    breath_share_of_a_core: +(sum(r.ms.breath) / (r.seconds * 1000)).toFixed(3),
+    breath_share_of_a_core: +((sum(r.ms.breath) + sum(r.ms.ahead)) / (r.seconds * 1000)).toFixed(3),
     pitch_share_of_a_core: +(sum(r.ms.pitch) / (r.seconds * 1000)).toFixed(3),
     total_share_of_a_core: +(r.total / (r.seconds * 1000)).toFixed(3),
   });
@@ -80,3 +91,7 @@ for (let i = 0; i < Number(runs); i++) {
 console.log(JSON.stringify(out, null, 1));
 await browser.close();
 await server.close();
+if (maxP95 && out.runs.some((r) => r.breath_reading.p95_ms > Number(maxP95))) {
+  console.error(`breathiness reading p95 over ${maxP95} ms`);
+  process.exit(1);
+}

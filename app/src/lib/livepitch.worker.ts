@@ -1,6 +1,6 @@
 // Worker of live pitch: the dsp WASM alone (not the aligner), so it is ready at once and the page stays responsive.
 // Messages in: init {rate}, block {audio}. Out: frames {frames, revised, sent} (t: performance.now() when the block that
-// produced them arrived at the worker, to measure latency), breath {reading} (live breathiness, about every 200 ms), ready.
+// produced them arrived at the worker, to measure latency), ready. Live breathiness runs in its own worker (livebreath.worker.ts).
 import { loadDsp } from './dsp';
 import { LiveFeed, type LiveIn } from './livefeed';
 

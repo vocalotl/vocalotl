@@ -15,7 +15,6 @@
 //! Frames are streamed (a ring of 8 trend-subtracted frames), so memory does not grow with the recording.
 
 use crate::fft::Fft;
-use crate::resample::resample_to;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrendFit {
@@ -278,6 +277,12 @@ impl<'a> Trend<'a> {
                 }
             })
             .collect();
+        Trend::with_axis(s, xq, dq)
+    }
+
+    /// With the axis `xq` that [`Trend::new`] computes.
+    fn with_axis(s: &'a CppsSettings, xq: Vec<f64>, dq: f64) -> Trend<'a> {
+        let nq = xq.len();
         // fit range as Praat: samples with q in [lo, hi]; hi <= lo means the whole axis
         let (mut i0, i1) = if s.trend_q_hi <= s.trend_q_lo {
             (0, nq - 1)
@@ -322,173 +327,215 @@ pub fn cpps(x: &[f64], fs: u32, s: &CppsSettings) -> Option<Cpps> {
 /// (`cpps_db` is their mean). Every returned frame is bit-identical to the one `cpps` gives: the frames of the time smoothing
 /// around it are computed too, the frames far from every interval are not (this is what makes it cheaper).
 pub fn cpps_within(x: &[f64], fs: u32, s: &CppsSettings, keep: Option<&[(f64, f64)]>) -> Option<Cpps> {
-    let f = 2.0 * s.max_frequency;
-    let fr = f as u32;
-    let mut y = if fs == fr { x.to_vec() } else { resample_to(x, fs, fr) };
-    let a = (-2.0 * std::f64::consts::PI * s.pre_emphasis_from / f).exp();
-    for i in (1..y.len()).rev() {
-        y[i] -= a * y[i - 1];
-    }
-    let dur = x.len() as f64 / fs as f64;
-    let wdur = 2.0 * 3.0 / s.pitch_floor;
-    if wdur > dur {
-        return None;
-    }
-    let dt = s.time_step;
-    let nfr = ((dur - wdur) / dt).floor() as usize + 1;
-    let t1 = 0.5 * dur - 0.5 * nfr as f64 * dt + 0.5 * dt;
-    let n = (wdur * f).round() as usize;
-    let nfft = n.next_power_of_two().max(2);
-    let nq = nfft / 2 + 1;
-    let dq = 1.0 / f;
-    let fft = Fft::new(nfft);
-    let nf = n as f64;
-    let edge = (-12.0f64).exp();
-    let win: Vec<f64> = (1..=n)
-        .map(|i| {
-            let d = i as f64 - 0.5 * (nf + 1.0);
-            ((-48.0 * d * d / ((nf + 1.0) * (nf + 1.0))).exp() - edge) / (1.0 - edge)
-        })
-        .collect();
+    CppsPlan::new(fs, s).within(x, keep)
+}
 
-    let mut trend = Trend::new(s, nq, dq);
-    let hq = s.quefrency_averaging / dq / 2.0;
-    let ht = s.time_averaging / dt / 2.0;
-    let smooth_q = s.quefrency_averaging / dq > 1.0;
-    let smooth_t = (s.time_averaging / dt).floor() > 1.0;
-    let qw: Vec<Vec<(usize, f64)>> = (0..nq).map(|i| mean_weights(i, nq, hq)).collect();
-    let (ilo, ihi) = (
-        ((1.0 / s.peak_pitch_hi) / dq - 1e-9).ceil().max(1.0) as usize,
-        (((1.0 / s.peak_pitch_lo) / dq + 1e-9).floor() as usize).min(nq - 2),
-    );
+/// What [`cpps_within`] sets up before it reads the signal (the resampling filter, the FFT, the window, the quefrency weights, the
+/// trend's axis), kept for many calls on signals at one rate with one set of settings: a live session measures a chunk every
+/// 150 ms, and the set-up cost about a quarter of a chunk. The values are those `cpps_within` computes (it builds a plan).
+pub struct CppsPlan {
+    s: CppsSettings,
+    fs: u32,
+    f: f64,
+    /// Resampling `fs` to `f`: (up, down, filter), none at the same rate.
+    rs: Option<(usize, usize, Vec<f64>)>,
+    n: usize,
+    nfft: usize,
+    nq: usize,
+    dq: f64,
+    fft: Fft,
+    win: Vec<f64>,
+    qw: Vec<Vec<(usize, f64)>>,
+    qsm: QuefrencySmoother,
+    xq: Vec<f64>,
+    ilo: usize,
+    ihi: usize,
+}
 
-    let mut re = vec![0.0; nfft];
-    let mut im = vec![0.0; nfft];
-    let mut d = vec![0.0; nq];
-    // ring of the stage-1 (trend-subtracted) frames, by frame index modulo its length
-    let ring_len = (2.0 * ht).ceil() as usize + 6;
-    let mut ring: Vec<Vec<f64>> = vec![vec![0.0; nq]; ring_len];
-    let mut col = vec![0.0; nq];
-    let mut col2 = vec![0.0; nq];
-    let mut seg = vec![0.0; n];
-    let mut lg = vec![0.0; nfft];
-    let qsm = QuefrencySmoother::new(&qw);
-    let mut out_t = Vec::with_capacity(nfr);
-    let mut out_c = Vec::with_capacity(nfr);
-    let ln10_10 = std::f64::consts::LN_10 / 10.0;
-    // which frame each ring slot holds (usize::MAX: none)
-    let mut held = vec![usize::MAX; ring_len];
-    for k in 0..nfr {
-        if let Some(iv) = keep {
-            let t = t1 + k as f64 * dt;
-            if !iv.iter().any(|&(a, b)| t >= a && t < b) {
-                continue;
-            }
+impl CppsPlan {
+    pub fn new(fs: u32, s: &CppsSettings) -> CppsPlan {
+        let f = 2.0 * s.max_frequency;
+        let fr = f as u32;
+        let rs = (fs != fr).then(|| crate::resample::poly_filter(fs, fr));
+        let wdur = 2.0 * 3.0 / s.pitch_floor;
+        let n = (wdur * f).round() as usize;
+        let nfft = n.next_power_of_two().max(2);
+        let nq = nfft / 2 + 1;
+        let dq = 1.0 / f;
+        let nf = n as f64;
+        let edge = (-12.0f64).exp();
+        let win: Vec<f64> = (1..=n)
+            .map(|i| {
+                let d = i as f64 - 0.5 * (nf + 1.0);
+                ((-48.0 * d * d / ((nf + 1.0) * (nf + 1.0))).exp() - edge) / (1.0 - edge)
+            })
+            .collect();
+        let hq = s.quefrency_averaging / dq / 2.0;
+        let qw: Vec<Vec<(usize, f64)>> = (0..nq).map(|i| mean_weights(i, nq, hq)).collect();
+        let qsm = QuefrencySmoother::new(&qw);
+        let xq = Trend::new(s, nq, dq).xq;
+        let (ilo, ihi) = (
+            ((1.0 / s.peak_pitch_hi) / dq - 1e-9).ceil().max(1.0) as usize,
+            (((1.0 / s.peak_pitch_lo) / dq + 1e-9).floor() as usize).min(nq - 2),
+        );
+        CppsPlan { s: *s, fs, f, rs, n, nfft, nq, dq, fft: Fft::new(nfft), win, qw, qsm, xq, ilo, ihi }
+    }
+
+    /// [`cpps_within`] of `x` (at the plan's rate).
+    pub fn within(&self, x: &[f64], keep: Option<&[(f64, f64)]>) -> Option<Cpps> {
+        let (s, fs, f) = (&self.s, self.fs, self.f);
+        let mut y = match &self.rs {
+            None => x.to_vec(),
+            Some((up, down, h)) => crate::resample::resample_poly_h(x, *up, *down, h),
+        };
+        let a = (-2.0 * std::f64::consts::PI * s.pre_emphasis_from / f).exp();
+        for i in (1..y.len()).rev() {
+            y[i] -= a * y[i - 1];
         }
-        // frames needed for output k: those in its time-weight support
-        let tw = if smooth_t { mean_weights(k, nfr, ht) } else { vec![(k, 1.0)] };
-        for &(next, _) in &tw {
-            if held[next % ring_len] == next {
-                continue;
+        let dur = x.len() as f64 / fs as f64;
+        let wdur = 2.0 * 3.0 / s.pitch_floor;
+        if wdur > dur {
+            return None;
+        }
+        let dt = s.time_step;
+        let nfr = ((dur - wdur) / dt).floor() as usize + 1;
+        let t1 = 0.5 * dur - 0.5 * nfr as f64 * dt + 0.5 * dt;
+        let (n, nfft, nq, dq) = (self.n, self.nfft, self.nq, self.dq);
+        let (fft, win, qw, qsm) = (&self.fft, &self.win, &self.qw, &self.qsm);
+        let nf = n as f64;
+        let mut trend = Trend::with_axis(s, self.xq.clone(), dq);
+        let ht = s.time_averaging / dt / 2.0;
+        let smooth_q = s.quefrency_averaging / dq > 1.0;
+        let smooth_t = (s.time_averaging / dt).floor() > 1.0;
+        let (ilo, ihi) = (self.ilo, self.ihi);
+
+        let mut re = vec![0.0; nfft];
+        let mut im = vec![0.0; nfft];
+        let mut d = vec![0.0; nq];
+        // ring of the stage-1 (trend-subtracted) frames, by frame index modulo its length
+        let ring_len = (2.0 * ht).ceil() as usize + 6;
+        let mut ring: Vec<Vec<f64>> = vec![vec![0.0; nq]; ring_len];
+        let mut col = vec![0.0; nq];
+        let mut col2 = vec![0.0; nq];
+        let mut seg = vec![0.0; n];
+        let mut lg = vec![0.0; nfft];
+        let mut out_t = Vec::with_capacity(nfr);
+        let mut out_c = Vec::with_capacity(nfr);
+        let ln10_10 = std::f64::consts::LN_10 / 10.0;
+        // which frame each ring slot holds (usize::MAX: none)
+        let mut held = vec![usize::MAX; ring_len];
+        for k in 0..nfr {
+            if let Some(iv) = keep {
+                let t = t1 + k as f64 * dt;
+                if !iv.iter().any(|&(a, b)| t >= a && t < b) {
+                    continue;
+                }
             }
-            held[next % ring_len] = next;
-            // stage 1 for frame `next`
-            let t = t1 + next as f64 * dt;
-            let i0 = ((t - 0.5 * wdur) * f - 0.5).round() as isize;
-            if i0 >= 0 && (i0 as usize) + n <= y.len() {
-                seg.copy_from_slice(&y[i0 as usize..i0 as usize + n]);
+            // frames needed for output k: those in its time-weight support
+            let tw = if smooth_t { mean_weights(k, nfr, ht) } else { vec![(k, 1.0)] };
+            for &(next, _) in &tw {
+                if held[next % ring_len] == next {
+                    continue;
+                }
+                held[next % ring_len] = next;
+                // stage 1 for frame `next`
+                let t = t1 + next as f64 * dt;
+                let i0 = ((t - 0.5 * wdur) * f - 0.5).round() as isize;
+                if i0 >= 0 && (i0 as usize) + n <= y.len() {
+                    seg.copy_from_slice(&y[i0 as usize..i0 as usize + n]);
+                } else {
+                    for (j, v) in seg.iter_mut().enumerate() {
+                        let p = i0 + j as isize;
+                        *v = if p >= 0 && (p as usize) < y.len() { y[p as usize] } else { 0.0 };
+                    }
+                }
+                let mean = seg.iter().sum::<f64>() / nf;
+                for ((r, &sv), &wv) in re.iter_mut().zip(&seg).zip(win) {
+                    *r = (sv - mean) * wv;
+                }
+                re[n..].fill(0.0);
+                im.fill(0.0);
+                fft.forward(&mut re, &mut im);
+                // log power spectrum, even extension -> cepstrum by a second (real, symmetric) transform
+                for kk in 0..=nfft / 2 {
+                    let v = (re[kk] * re[kk] + im[kk] * im[kk] + 1e-300).ln();
+                    lg[kk] = v;
+                    if kk > 0 && kk < nfft / 2 {
+                        lg[nfft - kk] = v;
+                    }
+                }
+                re.copy_from_slice(&lg);
+                im.fill(0.0);
+                fft.forward(&mut re, &mut im);
+                // c[q] = re[q] / nfft; Praat's cepstrum is f x c with the DC term shifted by 2 ln(1/f) (spectrum scaled by dt)
+                let slot = &mut ring[next % ring_len];
+                for q in 0..nq {
+                    let mut c = re[q] / nfft as f64;
+                    if q == 0 {
+                        c += 2.0 * dq.ln();
+                    }
+                    slot[q] = (c * f) * (c * f);
+                }
+                if s.subtract_trend_before_smoothing {
+                    for q in 0..nq {
+                        d[q] = db(slot[q]);
+                    }
+                    let (m, b) = trend.fit(&d);
+                    // exp(0) = 1 exactly: bins on or under the trend (about half of them) skip the call
+                    let at_trend = 1.0f64 - 1e-30;
+                    for q in 0..nq {
+                        let diff = (d[q] - (m * trend.xq[q] + b)).max(0.0);
+                        slot[q] = if diff == 0.0 { at_trend } else { (diff * ln10_10).exp() - 1e-30 };
+                    }
+                }
+            }
+            // time smoothing
+            col.fill(0.0);
+            for &(j, w) in &tw {
+                let src = &ring[j % ring_len];
+                for (c, &sv) in col.iter_mut().zip(src) {
+                    *c += w * sv;
+                }
+            }
+            // quefrency smoothing
+            if smooth_q {
+                qsm.apply(qw, &col, &mut col2);
             } else {
-                for (j, v) in seg.iter_mut().enumerate() {
-                    let p = i0 + j as isize;
-                    *v = if p >= 0 && (p as usize) < y.len() { y[p as usize] } else { 0.0 };
-                }
+                col2.copy_from_slice(&col);
             }
-            let mean = seg.iter().sum::<f64>() / nf;
-            for ((r, &sv), &wv) in re.iter_mut().zip(&seg).zip(&win) {
-                *r = (sv - mean) * wv;
-            }
-            re[n..].fill(0.0);
-            im.fill(0.0);
-            fft.forward(&mut re, &mut im);
-            // log power spectrum, even extension -> cepstrum by a second (real, symmetric) transform
-            for kk in 0..=nfft / 2 {
-                let v = (re[kk] * re[kk] + im[kk] * im[kk] + 1e-300).ln();
-                lg[kk] = v;
-                if kk > 0 && kk < nfft / 2 {
-                    lg[nfft - kk] = v;
-                }
-            }
-            re.copy_from_slice(&lg);
-            im.fill(0.0);
-            fft.forward(&mut re, &mut im);
-            // c[q] = re[q] / nfft; Praat's cepstrum is f x c with the DC term shifted by 2 ln(1/f) (spectrum scaled by dt)
-            let slot = &mut ring[next % ring_len];
             for q in 0..nq {
-                let mut c = re[q] / nfft as f64;
-                if q == 0 {
-                    c += 2.0 * dq.ln();
-                }
-                slot[q] = (c * f) * (c * f);
+                d[q] = db(col2[q]);
             }
-            if s.subtract_trend_before_smoothing {
-                for q in 0..nq {
-                    d[q] = db(slot[q]);
-                }
-                let (m, b) = trend.fit(&d);
-                // exp(0) = 1 exactly: bins on or under the trend (about half of them) skip the call
-                let at_trend = 1.0f64 - 1e-30;
-                for q in 0..nq {
-                    let diff = (d[q] - (m * trend.xq[q] + b)).max(0.0);
-                    slot[q] = if diff == 0.0 { at_trend } else { (diff * ln10_10).exp() - 1e-30 };
+            let (m, b) = trend.fit(&d);
+            let mut best = ilo;
+            for i in ilo..=ihi {
+                if d[i] > d[best] {
+                    best = i;
                 }
             }
+            let (a1, b1, c1) = (d[best - 1], d[best], d[best + 1]);
+            let den = a1 - 2.0 * b1 + c1;
+            let (pk, qp) = if den < 0.0 {
+                let off = (0.5 * (a1 - c1) / den).clamp(-1.0, 1.0);
+                (b1 - 0.25 * (a1 - c1) * off, (best as f64 + off) * dq)
+            } else {
+                (b1, best as f64 * dq)
+            };
+            let xp = if s.trend_type == TrendType::ExponentialDecay {
+                qp.ln()
+            } else {
+                qp
+            };
+            out_t.push(t1 + k as f64 * dt);
+            out_c.push(pk - (m * xp + b));
         }
-        // time smoothing
-        col.fill(0.0);
-        for &(j, w) in &tw {
-            let src = &ring[j % ring_len];
-            for (c, &sv) in col.iter_mut().zip(src) {
-                *c += w * sv;
-            }
-        }
-        // quefrency smoothing
-        if smooth_q {
-            qsm.apply(&qw, &col, &mut col2);
-        } else {
-            col2.copy_from_slice(&col);
-        }
-        for q in 0..nq {
-            d[q] = db(col2[q]);
-        }
-        let (m, b) = trend.fit(&d);
-        let mut best = ilo;
-        for i in ilo..=ihi {
-            if d[i] > d[best] {
-                best = i;
-            }
-        }
-        let (a1, b1, c1) = (d[best - 1], d[best], d[best + 1]);
-        let den = a1 - 2.0 * b1 + c1;
-        let (pk, qp) = if den < 0.0 {
-            let off = (0.5 * (a1 - c1) / den).clamp(-1.0, 1.0);
-            (b1 - 0.25 * (a1 - c1) * off, (best as f64 + off) * dq)
-        } else {
-            (b1, best as f64 * dq)
-        };
-        let xp = if s.trend_type == TrendType::ExponentialDecay {
-            qp.ln()
-        } else {
-            qp
-        };
-        out_t.push(t1 + k as f64 * dt);
-        out_c.push(pk - (m * xp + b));
+        let mean = if out_c.is_empty() { f64::NAN } else { out_c.iter().sum::<f64>() / out_c.len() as f64 };
+        Some(Cpps {
+            cpps_db: mean,
+            t: out_t,
+            cpp_db: out_c,
+        })
     }
-    let mean = if out_c.is_empty() { f64::NAN } else { out_c.iter().sum::<f64>() / out_c.len() as f64 };
-    Some(Cpps {
-        cpps_db: mean,
-        t: out_t,
-        cpp_db: out_c,
-    })
 }
 
 #[cfg(test)]

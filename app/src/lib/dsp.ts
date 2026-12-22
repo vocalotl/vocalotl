@@ -133,6 +133,7 @@ interface Exports {
   vl_breath_open(rate: number): void;
   vl_breath_close(): void;
   vl_breath_push(pcm: number, n: number, f0: number, vp: number, nf: number): number;
+  vl_breath_audio(pcm: number, n: number): void;
   vl_reso_open(): void;
   vl_reso_close(): void;
   vl_reso_push(pcm: number, n: number, f0: number, nf: number, labels: number, nl: number): number;
@@ -162,8 +163,10 @@ export interface Dsp {
   f0TrackVp(pcm: Float32Array, rate: number): { f0: Float32Array; vp: Float32Array };
   /** Live breathiness of one microphone stream (crates/dsp/src/livebreath.rs): open, push samples, close. */
   breathOpen(rate: number): void;
-  /** Microphone samples since the last push; the session resamples to 16 kHz and tracks F0 itself (as the study). */
+  /** Microphone samples since the last push, then a reading; the session resamples to 16 kHz and tracks F0 itself (as the study). */
   breathPush(pcm: Float32Array): BreathReading | null;
+  /** Microphone samples between readings (no reading): the session measures ahead what it can, so a reading has less to do; the readings are the same. */
+  breathAudio(pcm: Float32Array): void;
   breathClose(): void;
   /** Live resonance of one 16 kHz stream (crates/dsp/src/livereso.rs): open, push samples with the pitch frames and vowel labels finished since the last push, close. */
   resoOpen(): void;
@@ -257,6 +260,7 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
     breathOpen: (rate) => w.vl_breath_open(rate),
     breathClose: () => w.vl_breath_close(),
     breathPush: (pcm) => JSON.parse(dec.decode(withPcm(pcm, (p) => readResult(w.vl_breath_push(p, pcm.length, 0, 0, 0))))),
+    breathAudio: (pcm) => withPcm(pcm, (p) => w.vl_breath_audio(p, pcm.length)),
     resoOpen: () => w.vl_reso_open(),
     resoClose: () => w.vl_reso_close(),
     resoPush: (pcm, f0, labels) =>
