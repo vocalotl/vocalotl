@@ -1,4 +1,4 @@
-// Live breathiness row (B1h, 6 s window, gate G15; docs/research/live-vq-gate-results.md): its states with a synthetic microphone.
+// Live breathiness row (B1h, 6 s window, gate G15u5; docs/research/live-octave-ref-breath-floor-results.md): its states with a synthetic microphone.
 import { expect, test, type Page } from '@playwright/test';
 import { installFakeVoice } from './support/fakeVoice';
 import { BREATHY, seed } from './support/seed';
