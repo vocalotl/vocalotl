@@ -2,6 +2,7 @@
 the value the same measurement gives with the true label and boundaries. Prints and writes pooled figures only.
    w3_eval.py explore STREAMS OUT.json --model NAME=livevowel.bin [--model ...] [--sweep]
    w3_eval.py recorded STREAMS --cmudict FILE    the recorded path on the same audio (<cond>/<spk>.rec.f32)
+   w3_eval.py confirm STREAMS OUT.json --model old=livevowel.bin --model new=FILE --cmudict FILE    the registered table
    w3_eval.py lp STREAMS --model NAME=FILE       only the posteriors (<cond>/<spk>.NAME.lp)
 STREAMS: w3_data.py `streams`/`held` output, with <cond>/<spk>.rec.f32 (the recorded path) when present.
 A true vowel counts when its own interval can be measured (voiced and loud long enough); `right` = it gets a value within TOL of its true-label value."""
@@ -95,7 +96,7 @@ def posteriors(ss, name, model):
 MIN_PIECE = [0.05]
 
 
-def measure(ss, ivs):
+def measure(ss, ivs, min_piece=None):
     """ivs: per stream (n, 2) start, end -> per stream (n, COLS)."""
     with tempfile.TemporaryDirectory() as t:
         with open(f"{t}/l.tsv", "w") as f:
@@ -105,7 +106,14 @@ def measure(ss, ivs):
                 np.asarray(v, np.float32).reshape(-1, 2).tofile(f"{t}/{i}.iv")
                 f.write(f"{s.base}.f32\t{t}/{i}.iv\t{t}/{i}.out\t{s.base}.f0\n")
         subprocess.run(
-            [WV, f"{t}/l.tsv", "--threads", "4", "--min-piece", str(MIN_PIECE[0])],
+            [
+                WV,
+                f"{t}/l.tsv",
+                "--threads",
+                "4",
+                "--min-piece",
+                str(min_piece or MIN_PIECE[0]),
+            ],
             check=True,
         )
         return [
@@ -413,6 +421,21 @@ def score(ss, tr, ivs, ws, meas=None, extra=False):
         for k in range(10)
         if (g & (m[:, 1] == k)).any()
     }
+    # per stream: measurable vowels, right ones, given ones, values shown (for the bootstrap over speakers)
+    out["_spk"] = np.array(
+        [
+            (
+                (m[:, 0] == i).sum(),
+                (np.abs(np.where(g, e, 9)) <= TOL)[m[:, 0] == i].sum(),
+                g[m[:, 0] == i].sum(),
+                (d[:, 0] == i).sum(),
+                (np.abs(np.nan_to_num(d[:, 2] - d[:, 3], nan=9)) <= TOL)[
+                    d[:, 0] == i
+                ].sum(),
+            )
+            for i in range(len(ss))
+        ]
+    )
     if spk:
         q = np.array([x[:3] for x in spk])
         sx = np.array([x[3] for x in spk])
@@ -458,6 +481,97 @@ def show(name, o):
         ),
         flush=True,
     )
+
+
+def boot(a, b=None, num=1, den=0, n=2000):
+    """95 % interval over speakers of the pooled share num/den of `a` (of a minus b)."""
+    r = np.random.default_rng(0).integers(len(a), size=(n, len(a)))
+    f = lambda x: x[r, num].sum(1) / np.maximum(x[r, den].sum(1), 1)
+    d = f(a) - (f(b) if b is not None else 0)
+    return [round(float(v), 3) for v in np.percentile(d, [2.5, 97.5])]
+
+
+def systems(gs, model, old, cmudict):
+    """The registered rows (docs/research/prereg-live-vowels-3.md): {name: (segments, weights, smallest piece)}. TODAY: the shipped labeller,
+    frames of posterior >= 0.5, pieces from 50 ms. OLD+: the same labeller with the phone search and pieces from 30 ms. NEW: the new labeller with
+    it. READ, READ-JUMPS, READ-OFF: the known text followed (lag 30 frames), over the new labeller."""
+    out = {}
+    d = [dec_frames(s.lp("old"), 0.5) for s in gs]
+    out["TODAY"] = ([seg_time(x[0]) for x in d], [x[1] for x in d], 0.05)
+    for tag, n, f in (("OLD+", "old", old), ("NEW", "new", model)):
+        d = rust_segments(gs, n, f)
+        out[tag] = ([seg_time(x[0]) for x in d], [x[1] for x in d], 0.03)
+    if cmudict and any(any(s.text) for s in gs):
+        for tag, case in (
+            ("READ", "read"),
+            ("READ-JUMPS", "jumps"),
+            ("READ-OFF", "off"),
+        ):
+            m = [
+                merge_follow(f, x)
+                for f, x in zip(follow(gs, "new", model, cmudict, 30, case), d)
+            ]
+            out[tag] = ([seg_time(x[0]) for x in m], [x[1] for x in m], 0.03)
+    if os.path.exists(gs[0].base + ".rec.f32"):
+        rec = [np.fromfile(s.base + ".rec.f32", np.float32).reshape(-1, 3) for s in gs]
+        out["RECORDED"] = (
+            [r[:, :2] for r in rec],
+            [onehot(r[:, 2]) for r in rec],
+            0.03,
+        )
+    return out
+
+
+def confirm(ss, model, old, cmudict, path):
+    posteriors(ss, "old", old)
+    posteriors(ss, "new", model)
+    res = {}
+    for arm in ("held", "heldalone", "heldtalk"):
+        hs = [s for s in ss if s.arm == arm]
+        if hs:
+            res[f"{arm} old"] = held(hs, "old", old)
+            res[f"{arm} new"] = held(hs, "new", model)
+    groups = {}
+    for s in ss:
+        if not s.arm.startswith("held"):
+            groups.setdefault(s.name, []).append(s)
+    if groups:
+        print(f"{'':44s}", " ".join(f"{h[-6:]:>6s}" for h in HEAD))
+    for g, gs in groups.items():
+        tr = Truth(gs)
+        res[g] = R = dict(
+            speakers=len(gs),
+            vowels=sum(map(len, tr.k)),
+            measurable=float(np.mean(np.concatenate([np.isfinite(v) for v in tr.val]))),
+        )
+        print(g, json.dumps(R))
+        o = {}
+        for name, (iv, w, mp) in systems(gs, model, old, cmudict).items():
+            ms = measure(gs, iv, mp)
+            x = o[name] = score(gs, tr, iv, w, meas=ms)
+            show(f"{g} {name}", x)
+            p = x.pop("_spk")
+            x["ci_right"] = boot(p)
+            x["ci_dot_right"] = boot(p, num=4, den=3)
+            if name != "TODAY":
+                x["ci_right_minus_today"] = boot(p, today)
+                x["ci_dot_right_minus_today"] = boot(p, today, 4, 3)
+            else:
+                today = p
+            x["by_length"] = by_length(gs, tr, iv, w, ms)
+            print(
+                "   ",
+                json.dumps(
+                    {
+                        k: v
+                        for k, v in x.items()
+                        if k[:3] in ("ci_", "rig", "bia", "spk")
+                    }
+                ),
+            )
+            print("    by length", json.dumps(x["by_length"]))
+        R["rows"] = o
+    json.dump(res, open(path, "w"), indent=1)
 
 
 def breakdown(ss, tr, name, theta=0.5):
@@ -616,7 +730,7 @@ def by_length(ss, tr, ivs, ws, meas):
             (n[x], k[x], v[x] - np.median(v[long]), agree[x], abs(v[x] - t[x]) <= TOL)
             for x in np.flatnonzero(np.isfinite(v))
         ]
-    r = np.array(rows, float)
+    r = np.array(rows, float).reshape(-1, 5)
     out = {}
     for tag, q in (("all", r), ("halves", r[r[:, 3] > 0])):
         lg = q[q[:, 0] >= 8]
@@ -670,6 +784,9 @@ def main():
     if a.cmd == "recorded":
         return recorded(ss, a.cmudict)
     models = [m.split("=", 1) for m in a.model]
+    if a.cmd == "confirm":
+        MIN_PIECE[0] = 0.03
+        return confirm(ss, dict(models)["new"], dict(models)["old"], a.cmudict, a.out)
     files = dict(models)
     a.has_text = bool(a.cmudict) and all(f != "have" for f in files.values())
     for n, f in models:
@@ -709,6 +826,7 @@ def main():
 
         def put(name, ivs, ws, **k):
             R[name] = score(gs, tr, ivs, ws, **k)
+            R[name].pop("_spk")
             show(f"{g} {name}", R[name])
 
         tiv = [np.stack([s.start[k], s.end[k]], 1) for s, k in zip(gs, tr.k)]

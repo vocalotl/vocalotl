@@ -1,5 +1,6 @@
 # Whole-vowel study (docs/research/prereg-live-vowels-3.md).
 #   stage=streams set=explore|confirm   test streams per arm (bench/livevowel/w3_data.py) into the private release cv-lv3; reused by every bench run
+#   stage=confirm set=confirm arms=ONE  models=new=RUN_ID/ARTIFACT   the registered table, once per arm (guard: bench/livevowel/w3_guard.py)
 #   stage=bench                         explore only: posteriors, decoders and per-vowel figures (bench/livevowel/w3_eval.py); pooled figures only
 # Common Voice audio, ids and per-speaker values never reach the log, an artifact or a cache.
 name: live-vowel3
@@ -7,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: streams or bench
+        description: streams, bench or confirm
         required: true
       set:
         description: explore or confirm
@@ -176,6 +177,50 @@ jobs:
           stat -c '%s bytes' "$T"; sha256sum "$T"
           gh release upload $REL "$T" -R $DATA_REPO --clobber
           rm -rf "$W" "$T" prep.err
+
+  confirm:
+    needs: plan
+    if: ${{ inputs.stage == 'confirm' && inputs.set == 'confirm' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      ARM: ${{ inputs.arms }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - name: Guard (one scoring per arm, frozen code and model)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODELS: ${{ inputs.models }}
+        run: |
+          set -euo pipefail
+          r=${MODELS#*=}
+          gh run download "${r%%/*}" -R "$GITHUB_REPOSITORY" -n "${r##*/}" -D m
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=w3-confirm-$ARM&per_page=100" --jq '.artifacts' > artifacts.json
+          python3 -I bench/livevowel/w3_guard.py confirm "$ARM" "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ID" docs/research/live-vowels-3-results.md artifacts.json m/vowel3.bin
+      - run: python3 -m pip install --quiet numpy pandas pyarrow
+      - name: Build
+        run: |
+          (cd bench/livevowel/whole && cargo build --release 2>&1 | tail -1)
+          (cd crates/align && cargo build --release 2>&1 | tail -1)
+      - name: Score (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/st" "$RUNNER_TEMP/t" out
+          gh release download $REL -R $DATA_REPO -p "streams_confirm_${ARM}*.tar" -D "$RUNNER_TEMP/t"
+          for t in "$RUNNER_TEMP"/t/*.tar; do tar xf "$t" -C "$RUNNER_TEMP/st"; done; rm -rf "$RUNNER_TEMP/t"
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          python3 bench/livevowel/w3_eval.py confirm "$RUNNER_TEMP/st" "out/$ARM.json" --cmudict cmudict.dict \
+            --model old=crates/align/models/livevowel.bin --model new=m/vowel3.bin 2> err.txt | tee "out/$ARM.txt" || { echo "failed: $(grep -E '^[A-Za-z]*Error' err.txt | cut -d: -f1)"; exit 1; }
+          rm -rf "$RUNNER_TEMP/st"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w3-confirm-${{ inputs.arms }}
+          path: out
+          retention-days: 90
 
   bench:
     needs: plan
