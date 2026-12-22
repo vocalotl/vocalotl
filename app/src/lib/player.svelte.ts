@@ -84,7 +84,9 @@ export class ClipPlayer {
   }
 
   #settle() {
-    this.#waiting = this.#waiting.filter((w) => this.active(w.id) || (w.done(), false));
+    this.#waiting = this.#waiting.filter(
+      (w) => this.active(w.id) || (w.done(), false),
+    );
   }
 
   #start(id: string) {

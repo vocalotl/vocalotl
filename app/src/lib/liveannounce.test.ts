@@ -17,7 +17,8 @@ describe('announcements', () => {
   it('a status that flips before it holds is never said', () => {
     const a = new Announcer();
     const said: (string | null)[] = [];
-    for (let t = 0; t < 10_000; t += 200) said.push(a.update(t % 1000 < 500 ? 'Above' : 'In range', t));
+    for (let t = 0; t < 10_000; t += 200)
+      said.push(a.update(t % 1000 < 500 ? 'Above' : 'In range', t));
     expect(said.every((s) => s === null)).toBe(true);
   });
   it('say at most one thing every 3 s', () => {

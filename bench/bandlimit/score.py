@@ -2,6 +2,7 @@
 python3 -I score.py OUT.md OUT.json BANDS.jsonl [BANDS.jsonl ...]
 
 Input lines: bench/bandlimit/bands.mjs output (one per version of a take, with the rule before and after the change)."""
+
 import json, math, random, sys
 
 CLASSES = ["vctk_mic1", "vctk_mic2", "libri_dev-clean", "libri_dev-other", "cv"]
@@ -26,8 +27,13 @@ BAND_MEASURE_HZ, BAND_NOTE_HZ = 5000, 8000  # app/src/lib/quality.ts RECORDING_R
 MIN_N = 20
 FP_MAX, CATCH_MIN = 0.05, 0.95
 # criterion per variant: (outcome, direction, limit)
-CRITERIA = {"clean16": ("flagged", "max", FP_MAX), "tel16": ("excluded", "min", CATCH_MIN), "lp4_16": ("excluded", "min", CATCH_MIN),
-            "lp5_16": ("flagged", "min", CATCH_MIN), "lp7_48": ("note", "min", CATCH_MIN)}
+CRITERIA = {
+    "clean16": ("flagged", "max", FP_MAX),
+    "tel16": ("excluded", "min", CATCH_MIN),
+    "lp4_16": ("excluded", "min", CATCH_MIN),
+    "lp5_16": ("flagged", "min", CATCH_MIN),
+    "lp7_48": ("note", "min", CATCH_MIN),
+}
 DRAWS, SEED = 2000, 20261222
 
 
@@ -58,13 +64,24 @@ def boot(rows, stat, rng):
     for r in rows:
         by.setdefault(r["speaker"], []).append(r)
     spk = sorted(by)
-    vals = sorted(stat([r for s in rng.choices(spk, k=len(spk)) for r in by[s]]) for _ in range(DRAWS))
+    vals = sorted(
+        stat([r for s in rng.choices(spk, k=len(spk)) for r in by[s]])
+        for _ in range(DRAWS)
+    )
     vals = [v for v in vals if not math.isnan(v)]
-    return (vals[int(0.025 * len(vals))], vals[int(0.975 * len(vals)) - 1]) if vals else (float("nan"), float("nan"))
+    return (
+        (vals[int(0.025 * len(vals))], vals[int(0.975 * len(vals)) - 1])
+        if vals
+        else (float("nan"), float("nan"))
+    )
 
 
 def pct(v):
-    return "-" if v is None or (isinstance(v, float) and math.isnan(v)) else f"{100 * v:.1f}%"
+    return (
+        "-"
+        if v is None or (isinstance(v, float) and math.isnan(v))
+        else f"{100 * v:.1f}%"
+    )
 
 
 def verdict(cells):
@@ -77,7 +94,16 @@ def verdict(cells):
             if not cell or cell["n_ran"] < MIN_N:
                 continue
             r = cell["after"][kind]
-            checks.append({"variant": v, "class": c, "kind": kind, "rate": r, "limit": lim, "ok": r <= lim if d == "max" else r >= lim})
+            checks.append(
+                {
+                    "variant": v,
+                    "class": c,
+                    "kind": kind,
+                    "rate": r,
+                    "limit": lim,
+                    "ok": r <= lim if d == "max" else r >= lim,
+                }
+            )
     return bool(checks) and all(x["ok"] for x in checks), checks
 
 
@@ -86,7 +112,9 @@ def main():
     rows = [json.loads(l) for f in files for l in open(f) if l.strip()]
     rng = random.Random(SEED)
     cells, md = {}, []
-    md.append("| Version | Class | Versions | Check ran | Flagged before | Flagged after | Edge < 5 kHz before | after | Note 5-8 kHz before | after |")
+    md.append(
+        "| Version | Class | Versions | Check ran | Flagged before | Flagged after | Edge < 5 kHz before | after | Note 5-8 kHz before | after |"
+    )
     md.append("|---" * 10 + "|")
     for v in VARIANTS:
         for c in CLASSES:
@@ -94,31 +122,61 @@ def main():
             if not g:
                 continue
             n_ran = sum(ran(r["after"]) for r in g)
-            cell = {"n": len(g), "n_ran": n_ran, "n_ran_before": sum(ran(r["before"]) for r in g), "speakers": len({r["speaker"] for r in g}),
-                    "errors": sum(r["after"]["status"] == "error" or r["before"]["status"] == "error" for r in g)}
+            cell = {
+                "n": len(g),
+                "n_ran": n_ran,
+                "n_ran_before": sum(ran(r["before"]) for r in g),
+                "speakers": len({r["speaker"] for r in g}),
+                "errors": sum(
+                    r["after"]["status"] == "error" or r["before"]["status"] == "error"
+                    for r in g
+                ),
+            }
             for rule in ("before", "after"):
-                cell[rule] = {k: rate(g, rule, k) for k in ("flagged", "excluded", "note")}
+                cell[rule] = {
+                    k: rate(g, rule, k) for k in ("flagged", "excluded", "note")
+                }
             if v in CRITERIA:
                 kind = CRITERIA[v][0]
                 cell["ci95_after"] = boot(g, lambda s: rate(s, "after", kind), rng)
             cells[(v, c)] = cell
             b, a = cell["before"], cell["after"]
-            md.append(f"| {VLABEL[v]} | {LABEL[c]} | {len(g)} | {pct(n_ran / len(g))} | {pct(b['flagged'])} | {pct(a['flagged'])} | "
-                      f"{pct(b['excluded'])} | {pct(a['excluded'])} | {pct(b['note'])} | {pct(a['note'])} |")
+            md.append(
+                f"| {VLABEL[v]} | {LABEL[c]} | {len(g)} | {pct(n_ran / len(g))} | {pct(b['flagged'])} | {pct(a['flagged'])} | "
+                f"{pct(b['excluded'])} | {pct(a['excluded'])} | {pct(b['note'])} | {pct(a['note'])} |"
+            )
     ok, checks = verdict(cells)
     md.append("")
-    md.append("Registered criteria (after the change; classes with at least %d versions on which the check ran):" % MIN_N)
+    md.append(
+        "Registered criteria (after the change; classes with at least %d versions on which the check ran):"
+        % MIN_N
+    )
     md.append("")
     md.append("| Version | Class | Outcome | Rate | 95% interval | Limit | Holds |")
     md.append("|---|---|---|---|---|---|---|")
     for x in checks:
         lo, hi = cells[(x["variant"], x["class"])]["ci95_after"]
-        md.append(f"| {VLABEL[x['variant']]} | {LABEL[x['class']]} | {x['kind']} | {pct(x['rate'])} | {pct(lo)}-{pct(hi)} | "
-                  f"{'<=' if CRITERIA[x['variant']][1] == 'max' else '>='} {pct(x['limit'])} | {'yes' if x['ok'] else '**no**'} |")
+        md.append(
+            f"| {VLABEL[x['variant']]} | {LABEL[x['class']]} | {x['kind']} | {pct(x['rate'])} | {pct(lo)}-{pct(hi)} | "
+            f"{'<=' if CRITERIA[x['variant']][1] == 'max' else '>='} {pct(x['limit'])} | {'yes' if x['ok'] else '**no**'} |"
+        )
     md.append("")
-    md.append(f"**{'Pass' if ok else 'Fail'}**" + ("" if checks else " (no scorable class)") + ".")
+    md.append(
+        f"**{'Pass' if ok else 'Fail'}**"
+        + ("" if checks else " (no scorable class)")
+        + "."
+    )
     open(out_md, "w").write("\n".join(md) + "\n")
-    json.dump({"pass": ok, "checks": checks, "cells": {f"{v}|{c}": cell for (v, c), cell in cells.items()}}, open(out_json, "w"), indent=1, sort_keys=True)
+    json.dump(
+        {
+            "pass": ok,
+            "checks": checks,
+            "cells": {f"{v}|{c}": cell for (v, c), cell in cells.items()},
+        },
+        open(out_json, "w"),
+        indent=1,
+        sort_keys=True,
+    )
     print("\n".join(md))
 
 

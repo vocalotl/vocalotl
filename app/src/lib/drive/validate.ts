@@ -2,7 +2,12 @@
 // folder, and a file can be edited by hand. Rows are checked and only known fields are copied
 // (docs/design/drive-security-review.md section 3.10).
 import { isPassageId } from '../passages';
-import type { AudioRecord, RecordingOnlyRow, Session, StoredRow } from '../storage';
+import type {
+  AudioRecord,
+  RecordingOnlyRow,
+  Session,
+  StoredRow,
+} from '../storage';
 
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export const MIN_RATE = 8000;
@@ -54,7 +59,10 @@ export function validateRow(v: unknown, id?: string): StoredRow {
     if (!isObj(v)) throw new Error('row');
     if (typeof v.id !== 'string' || !ID_RE.test(v.id)) throw new Error('id');
     if (id !== undefined && v.id !== id) throw new Error('id');
-    if (!str(v.createdAt, 40) || Number.isNaN(Date.parse(v.createdAt as string)))
+    if (
+      !str(v.createdAt, 40) ||
+      Number.isNaN(Date.parse(v.createdAt as string))
+    )
       throw new Error('createdAt');
     if (v.source !== 'microphone' && v.source !== 'file')
       throw new Error('source');
@@ -100,7 +108,8 @@ export function validateRow(v: unknown, id?: string): StoredRow {
 
 /// Parse and check the bytes of a stored row.
 export function parseRow(bytes: Uint8Array, id: string): StoredRow {
-  if (bytes.byteLength > MAX_ROW_BYTES) throw new Error('A saved item is too large.');
+  if (bytes.byteLength > MAX_ROW_BYTES)
+    throw new Error('A saved item is too large.');
   let v: unknown;
   try {
     v = JSON.parse(new TextDecoder().decode(bytes));

@@ -49,6 +49,7 @@ Mockup: `mockups/map-heard.html` (`?v=list`, `?v=plot`, `?s=less`, `?you=0`; `&t
 Approved: heard-as on comparison voices, with the one-take span (1, 2); your own result card shows the same kind of span (3); the ◆ marker (4); the "Heard in between" chip on the plot (5); a hidden estimate hides heard-as everywhere on the map (7). The corpus labels are called "Label", not "Self-reported". Built from `data/heard/map_heard.v1.json` (out of fold, so question 6 is closed).
 
 Choices made in the build where the mockup and the decisions did not settle it:
+
 - "Hidden" is the setting "off". Before you have chosen, the voices show heard-as, without ◆.
 - "Heard in between" starts off and appears with "Gender labels" off, on the plot only.
 - Your card's span uses a seeded draw (`lib/heard.ts`), so one recording always shows the same span; its only key item is "One-take range".

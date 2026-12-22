@@ -62,8 +62,7 @@
     Recording checks
     {#if checks.notes > 0}
       <Badge kind="warn"
-        >{checks.notes}
-        {checks.notes === 1 ? 'note' : 'notes'}</Badge
+        >{checks.notes} {checks.notes === 1 ? 'note' : 'notes'}</Badge
       >
     {/if}
     <span class="chev"><ChevronDown size={20} aria-hidden="true" /></span>

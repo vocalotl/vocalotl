@@ -24,8 +24,18 @@ STEP = np.array([4.0, 4.0, 0.7, 0.08, 0.05, 0.15, 0.05])
 def test_scorer_matches_app_fixture():
     model = json.loads(MODEL_JSON.read_text())
     fit, thr = H.shipped_model(MODEL_JSON)
-    cases = json.loads((REPO / "app" / "src" / "lib" / "m3_parity.fixture.json").read_text())["cases"]
-    values = np.array([[math.nan if c["values"][q] is None else c["values"][q] for q in model["cues"]] for c in cases])
+    cases = json.loads(
+        (REPO / "app" / "src" / "lib" / "m3_parity.fixture.json").read_text()
+    )["cases"]
+    values = np.array(
+        [
+            [
+                math.nan if c["values"][q] is None else c["values"][q]
+                for q in model["cues"]
+            ]
+            for c in cases
+        ]
+    )
     p, band, less = H.score(fit, thr, values, np.array([c["v_ln_s"] for c in cases]))
     compared = 0
     for i, c in enumerate(cases):
@@ -42,10 +52,23 @@ def row(corpus, speaker, sex, z, rng, frames=3000):
     x = CENTER + STEP * z
     s = math.exp(x[3])
     return {
-        "corpus": corpus, "speaker": speaker, "status": "ok", "meta": {"sex": sex}, "quality": {},
-        "cues": {"f0g_uncensored_frames": frames, "f0g_median_st_re100": x[0], "f0g_p90_st_re100": x[1], "f0g_sd_st": x[2],
-                 "scale": s, "scale_ci95": [s * 0.99, s * 1.01], "f2_norm_median": x[4], "s_peak_hz_median": math.exp(x[5]),
-                 "vowel_dispersion": x[6], "f0_median_hz": float(100 * 2 ** (x[0] / 12)) if rng else 100.0},
+        "corpus": corpus,
+        "speaker": speaker,
+        "status": "ok",
+        "meta": {"sex": sex},
+        "quality": {},
+        "cues": {
+            "f0g_uncensored_frames": frames,
+            "f0g_median_st_re100": x[0],
+            "f0g_p90_st_re100": x[1],
+            "f0g_sd_st": x[2],
+            "scale": s,
+            "scale_ci95": [s * 0.99, s * 1.01],
+            "f2_norm_median": x[4],
+            "s_peak_hz_median": math.exp(x[5]),
+            "vowel_dispersion": x[6],
+            "f0_median_hz": float(100 * 2 ** (x[0] / 12)) if rng else 100.0,
+        },
     }
 
 
@@ -65,14 +88,31 @@ def make_tree(seed=1, shift_fold0=0.0):
             if fold == "0":
                 z = z + shift_fold0
             if fold in ("test", "excluded"):
-                z = z + 1000.0 * (-1 if sex == "F" else 1)  # would wreck any fit or table that read it
+                z = z + 1000.0 * (
+                    -1 if sex == "F" else 1
+                )  # would wreck any fit or table that read it
                 z[3] = 0.0
             spk = "%s%03d" % (corpus[0], i)
-            lines.append(json.dumps(row(corpus, spk, sex, z, fold not in ("test", "excluded"))))
-            key = "m3_speakers_commonvoice.json" if corpus == "commonvoice" else "m3_speakers.json"
-            splits[key].append({"corpus": corpus, "speaker": spk, "fold": fold if not fold.isdigit() else int(fold), "label": sex})
+            lines.append(
+                json.dumps(row(corpus, spk, sex, z, fold not in ("test", "excluded")))
+            )
+            key = (
+                "m3_speakers_commonvoice.json"
+                if corpus == "commonvoice"
+                else "m3_speakers.json"
+            )
+            splits[key].append(
+                {
+                    "corpus": corpus,
+                    "speaker": spk,
+                    "fold": fold if not fold.isdigit() else int(fold),
+                    "label": sex,
+                }
+            )
         suffix = ".public.jsonl" if corpus == "commonvoice" else ".jsonl"
-        (d / "data" / "cues" / ("%s.speakers.v3%s" % (corpus, suffix))).write_text("\n".join(lines) + "\n")
+        (d / "data" / "cues" / ("%s.speakers.v3%s" % (corpus, suffix))).write_text(
+            "\n".join(lines) + "\n"
+        )
     for name, speakers in splits.items():
         (d / "data" / "splits" / name).write_text(json.dumps({"speakers": speakers}))
     (d / "sigma_e.json").write_text(json.dumps({"sigma_e": (0.1 * np.eye(7)).tolist()}))
@@ -80,7 +120,14 @@ def make_tree(seed=1, shift_fold0=0.0):
 
 
 def run(tree):
-    return H.run(H.data.Paths(repo=str(tree)), CFG, MODEL_JSON, tree / "sigma_e.json", draws=50, log=lambda m: None)
+    return H.run(
+        H.data.Paths(repo=str(tree)),
+        CFG,
+        MODEL_JSON,
+        tree / "sigma_e.json",
+        draws=50,
+        log=lambda m: None,
+    )
 
 
 def test_out_of_fold_and_dev_only():
@@ -88,7 +135,10 @@ def test_out_of_fold_and_dev_only():
     moved, refits_moved = run(make_tree(shift_fold0=3.0))
     assert sorted(refits) == ["0", "1", "2", "3", "4"]
     # moving fold 0's cues leaves the model that scores fold 0 untouched, and changes the others
-    assert np.array_equal(refits["0"][0].mu, refits_moved["0"][0].mu) and refits["0"][1] == refits_moved["0"][1]
+    assert (
+        np.array_equal(refits["0"][0].mu, refits_moved["0"][0].mu)
+        and refits["0"][1] == refits_moved["0"][1]
+    )
     assert not np.allclose(refits["1"][0].mu, refits_moved["1"][0].mu)
     assert {v["corpus"] for v in voices} == {"librispeech", "vctk"}
     assert {v["fold"] for v in voices} == {"0", "1", "2", "3", "4"}
@@ -110,7 +160,11 @@ def test_missing_cues():
     r["cues"]["scale_ci95"] = None  # no interval: ln s missing, nothing borrowed
     r["_blanks"] = {"s_peak_hz_median"}
     values, v = H.user_cues(r, CFG)
-    assert np.isnan(values[[0, 1, 2, 3, 5]]).all() and np.isfinite(values[[4, 6]]).all() and v == 0
+    assert (
+        np.isnan(values[[0, 1, 2, 3, 5]]).all()
+        and np.isfinite(values[[4, 6]]).all()
+        and v == 0
+    )
     fit, thr = H.shipped_model(MODEL_JSON)
     assert H.score(fit, thr, values[None], np.array([v]))[1][0] == -1  # under 3 cues
 
@@ -120,7 +174,9 @@ def test_one_take_range():
     values, v = fit.center.copy(), 0.0
     band = H.score(fit, thr, values[None], np.array([v]))[1][0]
     assert H.one_take_range(fit, thr, values, v, np.zeros((20, 7))) == (band, band)
-    lo, hi = H.one_take_range(fit, thr, values, v, H.take_noise(np.eye(7), fit.scale, 1)[0])
+    lo, hi = H.one_take_range(
+        fit, thr, values, v, H.take_noise(np.eye(7), fit.scale, 1)[0]
+    )
     assert lo < hi
     noise = H.take_noise(np.eye(7), fit.scale, 1, draws=20000)[0]
     assert np.allclose(noise.std(0), fit.scale, rtol=0.03)  # Sigma_e is in z units
@@ -129,19 +185,35 @@ def test_one_take_range():
 def test_app_range_fixture_matches():
     """The expected ranges the app's tests use are still the reference's (with a tenth of the draws: its cases are clear of a step)."""
     fit, thr = H.shipped_model(MODEL_JSON)
-    fx = json.loads((REPO / "app" / "src" / "lib" / "heard_range.fixture.json").read_text())
-    sigma = json.loads((REPO / "bench" / "map_dimensions_frozen.json").read_text())["sigma_e"]
+    fx = json.loads(
+        (REPO / "app" / "src" / "lib" / "heard_range.fixture.json").read_text()
+    )
+    sigma = json.loads((REPO / "bench" / "map_dimensions_frozen.json").read_text())[
+        "sigma_e"
+    ]
     noise = H.take_noise(sigma, fit.scale, 1, draws=fx["draws"] // 10)[0]
     for i, c in enumerate(fx["cases"]):
-        values = np.array([math.nan if c["values"][q] is None else c["values"][q] for q in fit.cues])
-        assert H.one_take_range(fit, thr, values, c["v_ln_s"], noise) == (c["lo"], c["hi"]), i
+        values = np.array(
+            [math.nan if c["values"][q] is None else c["values"][q] for q in fit.cues]
+        )
+        assert H.one_take_range(fit, thr, values, c["v_ln_s"], noise) == (
+            c["lo"],
+            c["hi"],
+        ), i
 
 
 def test_committed_file_lists_the_map_voices():
     out = json.loads((REPO / "data" / "heard" / "map_heard.v1.json").read_text())
-    keys = ["%s/%s" % (r["corpus"], r["speaker"]) for r in H.map_voices(H.load_dev(H.data.Paths()))]
-    assert out["key"] == keys, "data/heard/map_heard.v1.json is stale: run python3 bench/mapheard/map_heard.py"
-    assert all(len(out[k]) == out["n"] == len(keys) for k in ("band", "less", "lo", "hi"))
+    keys = [
+        "%s/%s" % (r["corpus"], r["speaker"])
+        for r in H.map_voices(H.load_dev(H.data.Paths()))
+    ]
+    assert out["key"] == keys, (
+        "data/heard/map_heard.v1.json is stale: run python3 bench/mapheard/map_heard.py"
+    )
+    assert all(
+        len(out[k]) == out["n"] == len(keys) for k in ("band", "less", "lo", "hi")
+    )
 
 
 if __name__ == "__main__":

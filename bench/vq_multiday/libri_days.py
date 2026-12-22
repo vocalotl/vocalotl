@@ -41,8 +41,20 @@ def write_speaker(man, spk, info, chs, counts):
             counts["chapter_too_short"] += 1
             continue
         for u in ids:
-            man.add("librispeech", f"{spk}-{ch}", u, utts[u][0], "flac", utts[u][1],
-                    {"sex": info["sex"], "subset": info["subset"], "chapter": ch, "project": info["project"][ch]})
+            man.add(
+                "librispeech",
+                f"{spk}-{ch}",
+                u,
+                utts[u][0],
+                "flac",
+                utts[u][1],
+                {
+                    "sex": info["sex"],
+                    "subset": info["subset"],
+                    "chapter": ch,
+                    "project": info["project"][ch],
+                },
+            )
         counts["takes"] += 1
     counts["speakers"] += 1
 
@@ -52,7 +64,11 @@ def main():
     ap.add_argument("speakers")
     common.add_common_args(ap)
     a = ap.parse_args()
-    lst = {k: v for k, v in json.load(open(a.speakers))["speakers"].items() if v["subset"] == a.subset}
+    lst = {
+        k: v
+        for k, v in json.load(open(a.speakers))["speakers"].items()
+        if v["subset"] == a.subset
+    }
     import librispeech as ls
 
     man = common.Manifest(a.work)
@@ -65,7 +81,10 @@ def main():
                 write_speaker(man, cur, lst[cur], chs, counts)
             cur, chs = spk, {}
         if spk in lst and str(r["chapter_id"]) in lst[spk]["project"]:
-            chs.setdefault(str(r["chapter_id"]), {})[r["id"]] = (r["audio"]["bytes"], r["text"])
+            chs.setdefault(str(r["chapter_id"]), {})[r["id"]] = (
+                r["audio"]["bytes"],
+                r["text"],
+            )
     if cur in lst:
         write_speaker(man, cur, lst[cur], chs, counts)
     man.close()

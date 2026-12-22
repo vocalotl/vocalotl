@@ -2,6 +2,7 @@
 Sennheiser MKH 800), from the Hugging Face parquet copy, reading only the needed column chunks (bench/livetrack/fetch_vctk.py).
 usage: python3 -I fetch_vctk.py SPEAKERS.json WORK [RATE]   (SPEAKERS.json: bench/recfx/speakers.json, vctk explore + confirm)
 Writes WORK/wav/<spk>_<nnn>_<mic>.wav (mono 16-bit at RATE, default 16 kHz; 48000 keeps the corpus rate). No audio leaves WORK."""
+
 import json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,7 +20,9 @@ def main():
     work = sys.argv[2]
     rate = sys.argv[3] if len(sys.argv) > 3 else "16000"
     os.makedirs(f"{work}/wav", exist_ok=True)
-    files = json.loads(get("https://huggingface.co/api/datasets/sanchit-gandhi/vctk/tree/main/data"))
+    files = json.loads(
+        get("https://huggingface.co/api/datasets/sanchit-gandhi/vctk/tree/main/data")
+    )
     need = {(s, n, m) for s in want for n in UTTS for m in MICS}
     for fi in sorted(files, key=lambda x: x["path"]):
         url = f"{REPO}/resolve/main/{fi['path']}"
@@ -33,25 +36,60 @@ def main():
             tmin, tmax = rg.column(ci_t).statistics.min, rg.column(ci_t).statistics.max
             if not any(smin <= s <= smax for s in want) or tmin > "011" or tmax < "006":
                 continue
-            ids = pf.read_row_group(g, columns=["speaker_id", "text_id", "file"]).to_pydict()
+            ids = pf.read_row_group(
+                g, columns=["speaker_id", "text_id", "file"]
+            ).to_pydict()
             rows = []
-            for i, (s, t, p) in enumerate(zip(ids["speaker_id"], ids["text_id"], ids["file"])):
-                mic = "mic1" if p.endswith("_mic1.flac") else "mic2" if p.endswith("_mic2.flac") else None
+            for i, (s, t, p) in enumerate(
+                zip(ids["speaker_id"], ids["text_id"], ids["file"])
+            ):
+                mic = (
+                    "mic1"
+                    if p.endswith("_mic1.flac")
+                    else "mic2"
+                    if p.endswith("_mic2.flac")
+                    else None
+                )
                 if mic and (s, int(t) if t.isdigit() else -1, mic) in need:
                     rows.append((i, mic))
             if not rows:
                 continue
-            tb = pf.read_row_group(g, columns=["speaker_id", "text_id", "audio"]).to_pydict()
+            tb = pf.read_row_group(
+                g, columns=["speaker_id", "text_id", "audio"]
+            ).to_pydict()
             for i, mic in rows:
                 s, n = tb["speaker_id"][i], int(tb["text_id"][i])
                 out = f"{work}/wav/{s}_{n:03d}_{mic}.wav"
-                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "pipe:0", "-ac", "1", "-ar", rate, "-c:a", "pcm_s16le", out],
-                               input=tb["audio"][i]["bytes"], check=True)
+                subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-v",
+                        "error",
+                        "-y",
+                        "-i",
+                        "pipe:0",
+                        "-ac",
+                        "1",
+                        "-ar",
+                        rate,
+                        "-c:a",
+                        "pcm_s16le",
+                        out,
+                    ],
+                    input=tb["audio"][i]["bytes"],
+                    check=True,
+                )
                 need.discard((s, n, mic))
             print(fi["path"][-40:], g, len(rows), "left", len(need), flush=True)
         if not need:
             break
-    print("done; missing", len(need), "sentence-microphone files of", len(want), "speakers")
+    print(
+        "done; missing",
+        len(need),
+        "sentence-microphone files of",
+        len(want),
+        "speakers",
+    )
 
 
 if __name__ == "__main__":

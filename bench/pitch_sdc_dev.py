@@ -52,7 +52,9 @@ def sessions_of(s, measure):
             continue
         h = j["dsp"]["hum"]
         hum = bool(h.get("found")) and (j["cues"].get("hum_found_frac") or 0) >= 0.5
-        out.append((int(j["session"]), j["n_clips_table"], v, j["native_rate_max"], hum))
+        out.append(
+            (int(j["session"]), j["n_clips_table"], v, j["native_rate_max"], hum)
+        )
     return out
 
 
@@ -74,7 +76,16 @@ def boot_sdc(d, rng, scale):
     lo, hi = np.percentile(bs, [2.5, 97.5])
     f = (lambda x: x) if scale == "st" else math.expm1
     bm = d[idx].mean(axis=1)
-    return dict(n=len(d), sdc=f(point), lo=f(lo), hi=f(hi), mean=d.mean(), mlo=np.percentile(bm, 2.5), mhi=np.percentile(bm, 97.5), sd=d.std(ddof=1))
+    return dict(
+        n=len(d),
+        sdc=f(point),
+        lo=f(lo),
+        hi=f(hi),
+        mean=d.mean(),
+        mlo=np.percentile(bm, 2.5),
+        mhi=np.percentile(bm, 97.5),
+        sd=d.std(ddof=1),
+    )
 
 
 def fmt_sdc(r, scale):
@@ -133,7 +144,9 @@ def padded(seqs, rng, reps):
 def fa_rate(T, owner, c, rng, nsp):
     """Share of speakers (mean over their redraws) with an alert at c, plus a speaker-bootstrap interval."""
     a = (np.where(np.isnan(T), 0.0, T) > c).astype(float)
-    per = np.bincount(owner, weights=a, minlength=nsp) / np.maximum(np.bincount(owner, minlength=nsp), 1)
+    per = np.bincount(owner, weights=a, minlength=nsp) / np.maximum(
+        np.bincount(owner, minlength=nsp), 1
+    )
     idx = rng.integers(0, nsp, size=(1000, nsp))
     bs = per[idx].mean(axis=1)
     return per.mean(), np.percentile(bs, 2.5), np.percentile(bs, 97.5)
@@ -154,7 +167,9 @@ def shift_sens(X, owner, n, c, y, rng, nsp, relative):
         t = n + 1 + cidx
         win = (t >= j) & (t <= j + n - 1)
         hit |= win & (np.where(np.isnan(S[:, cidx]), 0.0, S[:, cidx]) > c)
-    per = np.bincount(owner, weights=hit.astype(float), minlength=nsp) / np.maximum(np.bincount(owner, minlength=nsp), 1)
+    per = np.bincount(owner, weights=hit.astype(float), minlength=nsp) / np.maximum(
+        np.bincount(owner, minlength=nsp), 1
+    )
     idx = rng.integers(0, nsp, size=(1000, nsp))
     bs = per[idx].mean(axis=1)
     return per.mean(), np.percentile(bs, 2.5), np.percentile(bs, 97.5)
@@ -171,11 +186,19 @@ def alert_section(measure, spk, rng, w, sdc_point):
     for s in spk.values():
         ss = sessions_of(s, measure)
         if len(ss) >= 2:
-            seqs_all.append((s["fold"], s["sex"], [t[2] for t in sorted(ss, key=lambda t: t[0])]))
+            seqs_all.append(
+                (s["fold"], s["sex"], [t[2] for t in sorted(ss, key=lambda t: t[0])])
+            )
     nsp = len(seqs_all)
-    w(f"\n### Alert rules, {'resonance (log scale, fuse)' if rel else 'pitch (semitones)'}\n")
-    w(f"Speakers with at least 2 usable sessions: {nsp}. Looks at sessions 1+n..{K}; threshold c_n = smallest value with a dev false-alert rate of at most {int(ALPHA_FA*100)}%.\n")
-    w("| n | speakers with 1+n sessions | sequence set used for c_n | c_n | c_n / two-session SDC | false alerts at c_n, padded sequences (in-sample) | leave-one-fold-out false alerts (held-out fold) |")
+    w(
+        f"\n### Alert rules, {'resonance (log scale, fuse)' if rel else 'pitch (semitones)'}\n"
+    )
+    w(
+        f"Speakers with at least 2 usable sessions: {nsp}. Looks at sessions 1+n..{K}; threshold c_n = smallest value with a dev false-alert rate of at most {int(ALPHA_FA*100)}%.\n"
+    )
+    w(
+        "| n | speakers with 1+n sessions | sequence set used for c_n | c_n | c_n / two-session SDC | false alerts at c_n, padded sequences (in-sample) | leave-one-fold-out false alerts (held-out fold) |"
+    )
     w("|---|---|---|---|---|---|---|")
     seqs = [v for _, _, v in seqs_all]
     folds = np.array([f for f, _, _ in seqs_all])
@@ -199,15 +222,23 @@ def alert_section(measure, spk, rng, w, sdc_point):
             tr = np.isin(owner, np.where(folds != f)[0])
             te = ~tr
             cf = threshold(Tp[tr])
-            lofo.append(f"fold {f}: {100*np.mean(Tp[te] > cf):.1f}% (c {fmt_c(cf, rel)})")
-        w(f"| {n} | {reach} | {'real sessions' if use_real else 'padded to 6 by redrawing own values (no drift, optimistic)'} | {fmt_c(c, rel)} (padded-only: {fmt_c(cpad, rel)}) | {c / sdc_point:.2f} | {pct(rate_p)} | {'; '.join(lofo)} |")
+            lofo.append(
+                f"fold {f}: {100*np.mean(Tp[te] > cf):.1f}% (c {fmt_c(cf, rel)})"
+            )
+        w(
+            f"| {n} | {reach} | {'real sessions' if use_real else 'padded to 6 by redrawing own values (no drift, optimistic)'} | {fmt_c(c, rel)} (padded-only: {fmt_c(cpad, rel)}) | {c / sdc_point:.2f} | {pct(rate_p)} | {'; '.join(lofo)} |"
+        )
         if reach:
             ra = float(np.mean(Tr_valid > c)) if len(Tr_valid) else float("nan")
             lo, hi = cp(int((Tr_valid > c).sum()), len(Tr_valid))
-            w(f"|   | real sequences only: {len(Tr_valid)} speakers | real sessions | same c | - | {100*ra:.1f}% [{100*lo:.1f}, {100*hi:.1f}] (Clopper-Pearson) | |")
+            w(
+                f"|   | real sequences only: {len(Tr_valid)} speakers | real sessions | same c | - | {100*ra:.1f}% [{100*lo:.1f}, {100*hi:.1f}] (Clopper-Pearson) | |"
+            )
     w("")
     # sensitivity
-    w("Known-shift arm (padded sequences, no drift; the shift is added to the values only, so the F0-formant coupling is not modelled). Share alerted within n sessions of the start, speaker-bootstrap 95% interval.\n")
+    w(
+        "Known-shift arm (padded sequences, no drift; the shift is added to the values only, so the F0-formant coupling is not modelled). Share alerted within n sessions of the start, speaker-bootstrap 95% interval.\n"
+    )
     shifts = RES_SHIFTS if rel else PITCH_SHIFTS
     w("| shift | " + " | ".join(f"n = {n} (c {fmt_c(cs[n], rel)})" for n in NS) + " |")
     w("|---|" + "---|" * len(NS))
@@ -216,7 +247,11 @@ def alert_section(measure, spk, rng, w, sdc_point):
         for n in NS:
             r = shift_sens(pad, owner, n, cs[n], y, rng, nsp, rel)
             cells.append(pct(r))
-        w(f"| {'+-%d%%' % round(100*y) if rel else '+-%.1f st' % y} | " + " | ".join(cells) + " |")
+        w(
+            f"| {'+-%d%%' % round(100*y) if rel else '+-%.1f st' % y} | "
+            + " | ".join(cells)
+            + " |"
+        )
     return cs, seqs_all
 
 
@@ -243,31 +278,63 @@ def main():
 
     # ---------- counts ----------
     nses = sum(len(s["sessions"]) for s in dev.values())
-    big = sum(1 for s in dev.values() for j in s["sessions"] if j["n_clips_table"] >= 12)
-    comp = sum(1 for s in dev.values() for j in s["sessions"] if j["n_clips_table"] >= 12 and j["complete"] and j["status"] == "ok")
+    big = sum(
+        1 for s in dev.values() for j in s["sessions"] if j["n_clips_table"] >= 12
+    )
+    comp = sum(
+        1
+        for s in dev.values()
+        for j in s["sessions"]
+        if j["n_clips_table"] >= 12 and j["complete"] and j["status"] == "ok"
+    )
     w("## Counts\n")
-    w(f"- Dev speakers with output: {len(dev)} (F {sum(s['sex']=='F' for s in dev.values())}, M {sum(s['sex']=='M' for s in dev.values())}); by fold and sex: "
-      + "; ".join(f"fold {f} F {sum(1 for s in dev.values() if s['fold']==f and s['sex']=='F')} / M {sum(1 for s in dev.values() if s['fold']==f and s['sex']=='M')}" for f in '0123'))
-    w(f"- Session lines: {nses}; of at least 12 clips in the table: {big}; complete (12 usable clips): {comp}.")
+    w(
+        f"- Dev speakers with output: {len(dev)} (F {sum(s['sex']=='F' for s in dev.values())}, M {sum(s['sex']=='M' for s in dev.values())}); by fold and sex: "
+        + "; ".join(
+            f"fold {f} F {sum(1 for s in dev.values() if s['fold']==f and s['sex']=='F')} / M {sum(1 for s in dev.values() if s['fold']==f and s['sex']=='M')}"
+            for f in "0123"
+        )
+    )
+    w(
+        f"- Session lines: {nses}; of at least 12 clips in the table: {big}; complete (12 usable clips): {comp}."
+    )
     for m, name in (("pitch", "pitch (2 s rule)"), ("reson", "resonance (fuse)")):
         use = sum(len(sessions_of(s, m)) for s in dev.values())
         ge2 = sum(1 for s in dev.values() if len(sessions_of(s, m)) >= 2)
-        c = {n: sum(1 for s in dev.values() if len(sessions_of(s, m)) >= 1 + n) for n in NS}
-        w(f"- Usable {name}: {use} sessions; speakers with at least 2: {ge2} (F {sum(1 for s in dev.values() if s['sex']=='F' and len(sessions_of(s,m))>=2)}); with 3: {c[2]}; with 4: {c[3]}.")
+        c = {
+            n: sum(1 for s in dev.values() if len(sessions_of(s, m)) >= 1 + n)
+            for n in NS
+        }
+        w(
+            f"- Usable {name}: {use} sessions; speakers with at least 2: {ge2} (F {sum(1 for s in dev.values() if s['sex']=='F' and len(sessions_of(s,m))>=2)}); with 3: {c[2]}; with 4: {c[3]}."
+        )
     w("")
 
     res = {}
     for m, scale, unit in (("pitch", "st", "st"), ("reson", "log", "%")):
-        w(f"## {'Pitch (F0 median, semitones)' if m=='pitch' else 'Resonance (fuse scale, log)'}: cross-session SDC of the two largest sessions\n")
+        w(
+            f"## {'Pitch (F0 median, semitones)' if m=='pitch' else 'Resonance (fuse scale, log)'}: cross-session SDC of the two largest sessions\n"
+        )
         pairs = []
         for s in dev.values():
             ss = sessions_of(s, m)
             if len(ss) < 2:
                 continue
             a_, b_ = pair(ss)
-            pairs.append(dict(fold=s["fold"], sex=s["sex"], d=b_[2] - a_[2], rate_change=a_[3] != b_[3], hum=any(t[4] for t in ss), gap=b_[0] - a_[0]))
+            pairs.append(
+                dict(
+                    fold=s["fold"],
+                    sex=s["sex"],
+                    d=b_[2] - a_[2],
+                    rate_change=a_[3] != b_[3],
+                    hum=any(t[4] for t in ss),
+                    gap=b_[0] - a_[0],
+                )
+            )
         d = np.array([p["d"] for p in pairs])
-        w("| group | SDC = 1.96 sd(d) [95% speaker-bootstrap CI] | mean d (later - earlier) [CI] |")
+        w(
+            "| group | SDC = 1.96 sd(d) [95% speaker-bootstrap CI] | mean d (later - earlier) [CI] |"
+        )
         w("|---|---|---|")
 
         def row(label, sel):
@@ -285,17 +352,29 @@ def main():
         row("M", lambda p: p["sex"] == "M")
         for f in "0123":
             row(f"fold {f}", lambda p, f=f: p["fold"] == f)
-        row("without hum-flagged speakers (proxy: hum found in at least half the blocks of any session)", lambda p: not p["hum"])
+        row(
+            "without hum-flagged speakers (proxy: hum found in at least half the blocks of any session)",
+            lambda p: not p["hum"],
+        )
         row("pairs with the same native sample rate", lambda p: not p["rate_change"])
-        row("pairs with a different native sample rate (device proxy)", lambda p: p["rate_change"])
+        row(
+            "pairs with a different native sample rate (device proxy)",
+            lambda p: p["rate_change"],
+        )
         res[m] = (allr, pairs)
         if allr:
             if m == "pitch":
                 hi = math.ceil(allr["hi"] * 10 - 1e-9) / 10
-                w(f"\nFrozen value by the draft's rule (upper CI end rounded up to 0.1 st): **{hi:.1f} st**, `SDC_F0_REL` = 2^({hi:.1f}/12) - 1 = **{100*(2**(hi/12)-1):.2f}%**. Point estimate {allr['sdc']:.2f} st = {100*(2**(allr['sdc']/12)-1):.2f}%.")
+                w(
+                    f"\nFrozen value by the draft's rule (upper CI end rounded up to 0.1 st): **{hi:.1f} st**, `SDC_F0_REL` = 2^({hi:.1f}/12) - 1 = **{100*(2**(hi/12)-1):.2f}%**. Point estimate {allr['sdc']:.2f} st = {100*(2**(allr['sdc']/12)-1):.2f}%."
+                )
             else:
-                w(f"\nCompare: dev fuse figure of `bench/RESULTS_v3.md` 4.27% (m3b dev), locked 5.08% (n 29), LibriSpeech 3.54%. Here: {100*allr['sdc']:.2f}% [{100*allr['lo']:.2f}, {100*allr['hi']:.2f}].")
-        w(f"\nDays between the two sessions are unknown; the median gap of the pair in session indices is {int(np.median([p['gap'] for p in pairs]))} and the share of pairs that are adjacent sessions is {100*np.mean([p['gap']==1 for p in pairs]):.0f}%.\n")
+                w(
+                    f"\nCompare: dev fuse figure of `bench/RESULTS_v3.md` 4.27% (m3b dev), locked 5.08% (n 29), LibriSpeech 3.54%. Here: {100*allr['sdc']:.2f}% [{100*allr['lo']:.2f}, {100*allr['hi']:.2f}]."
+                )
+        w(
+            f"\nDays between the two sessions are unknown; the median gap of the pair in session indices is {int(np.median([p['gap'] for p in pairs]))} and the share of pairs that are adjacent sessions is {100*np.mean([p['gap']==1 for p in pairs]):.0f}%.\n"
+        )
 
     # two-session reliable-change rule on dev pairs (the rule of change.ts, without the reading CI term)
     w("## Two-session rule on dev pairs\n")
@@ -305,31 +384,54 @@ def main():
     for label, thr in (("point SDC", allr["sdc"]), (f"frozen {hi:.1f} st", hi)):
         fa = int((np.abs(d) > thr).sum())
         l, h = cp(fa, len(d))
-        w(f"- Pitch, threshold {label}: {fa} of {len(d)} dev pairs exceed it ({100*fa/len(d):.1f}% [{100*l:.1f}, {100*h:.1f}] Clopper-Pearson); in-sample, these pairs have no intervention.")
+        w(
+            f"- Pitch, threshold {label}: {fa} of {len(d)} dev pairs exceed it ({100*fa/len(d):.1f}% [{100*l:.1f}, {100*h:.1f}] Clopper-Pearson); in-sample, these pairs have no intervention."
+        )
     w("")
-    w("Sensitivity of the two-session rule to a sustained pitch shift added to one session of each dev pair (frozen threshold):\n")
+    w(
+        "Sensitivity of the two-session rule to a sustained pitch shift added to one session of each dev pair (frozen threshold):\n"
+    )
     w("| shift | pairs alerted |")
     w("|---|---|")
     for y in PITCH_SHIFTS:
-        k = int(((np.abs(d + y) > hi).astype(int) + (np.abs(d - y) > hi).astype(int)).sum())
+        k = int(
+            ((np.abs(d + y) > hi).astype(int) + (np.abs(d - y) > hi).astype(int)).sum()
+        )
         n2 = 2 * len(d)
         l, h = cp(k, n2)
-        w(f"| +-{y:.1f} st | {100*k/n2:.1f}% [{100*l:.1f}, {100*h:.1f}] (both signs pooled; intervals treat pairs as independent) |")
+        w(
+            f"| +-{y:.1f} st | {100*k/n2:.1f}% [{100*l:.1f}, {100*h:.1f}] (both signs pooled; intervals treat pairs as independent) |"
+        )
     w("")
     allr, pairs = res["reson"]
     d = np.array([p["d"] for p in pairs])
     thr = math.log1p(0.0508)
-    w("Resonance, the deployed threshold (5.08%, without the reading-uncertainty term):\n")
-    w(f"- False reliable changes on dev pairs at 5.08%: {int((np.abs(d)>thr).sum())} of {len(d)} ({100*np.mean(np.abs(d)>thr):.1f}%).")
+    w(
+        "Resonance, the deployed threshold (5.08%, without the reading-uncertainty term):\n"
+    )
+    w(
+        f"- False reliable changes on dev pairs at 5.08%: {int((np.abs(d)>thr).sum())} of {len(d)} ({100*np.mean(np.abs(d)>thr):.1f}%)."
+    )
     for x in RES_SHIFTS:
-        k = int(((np.abs(d + math.log1p(x)) > thr).astype(int) + (np.abs(d - math.log1p(x)) > thr).astype(int)).sum())
-        w(f"- Sensitivity to a sustained {int(100*x)}% change: {100*k/(2*len(d)):.1f}% of dev pairs alerted (both signs pooled).")
+        k = int(
+            (
+                (np.abs(d + math.log1p(x)) > thr).astype(int)
+                + (np.abs(d - math.log1p(x)) > thr).astype(int)
+            ).sum()
+        )
+        w(
+            f"- Sensitivity to a sustained {int(100*x)}% change: {100*k/(2*len(d)):.1f}% of dev pairs alerted (both signs pooled)."
+        )
     w("")
 
     w("## Multi-session alert rules\n")
-    w(f"Padding when fewer than {MIN_ALERT_SPEAKERS} speakers reach 1+n sessions: each speaker's sequence is completed to {K} sessions by {REPS} redraws of the speaker's own values.")
+    w(
+        f"Padding when fewer than {MIN_ALERT_SPEAKERS} speakers reach 1+n sessions: each speaker's sequence is completed to {K} sessions by {REPS} redraws of the speaker's own values."
+    )
     for m in ("pitch", "reson"):
-        alert_section(m, dev, rng, w, 1.96 * np.std([p["d"] for p in res[m][1]], ddof=1))
+        alert_section(
+            m, dev, rng, w, 1.96 * np.std([p["d"] for p in res[m][1]], ddof=1)
+        )
 
     Path(a.out).write_text("\n".join(lines) + "\n")
     print("wrote", a.out, "(aggregates only)")

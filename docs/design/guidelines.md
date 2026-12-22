@@ -1,6 +1,7 @@
 # Design guidelines
 
 ## Words and visuals (owner, 2026-12-18)
+
 "Don't use too many words. Use visual cues."
 
 - One short line where a paragraph was. Labels of 1 to 3 words; headlines of 2 to 4.

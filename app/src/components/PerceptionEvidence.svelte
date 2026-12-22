@@ -25,13 +25,16 @@
 
   let version = $state('');
   void loadM3Model().then(
-    (m) => (version = `Model version ${m.version} · ${m.provenance.frozen_json_sha256.slice(0, 8)}`),
+    (m) =>
+      (version = `Model version ${m.version} · ${m.provenance.frozen_json_sha256.slice(0, 8)}`),
     () => undefined,
   );
 </script>
 
 <div class="page">
-  <a class="back" href="#/perception"><ArrowLeft size={16} aria-hidden="true" />Back</a>
+  <a class="back" href="#/perception"
+    ><ArrowLeft size={16} aria-hidden="true" />Back</a
+  >
   <div class="ph">
     <h1>Evidence</h1>
     <Badge kind="accent" icon={FlaskConical}>Still being tested</Badge>
@@ -43,7 +46,15 @@
     <EvTable
       id="e1"
       head={['Band', 'Score', 'Voices', 'Mean score', 'Labelled female']}
-      rows={TEST1_BANDS.map((b, i) => [BAND_TITLE[i], BAND_RANGE[i], b.n, b.mean, pct1(b.f, b.n)])}
+      rows={
+        TEST1_BANDS.map((b, i) => [
+          BAND_TITLE[i],
+          BAND_RANGE[i],
+          b.n,
+          b.mean,
+          pct1(b.f, b.n),
+        ])
+      }
       bars={TEST1_BANDS.map((b) => b.f / b.n)}
     />
     <h3 id="e1b">Score against outcome, ten steps</h3>
@@ -64,12 +75,18 @@
 
   <Card as="section" aria-labelledby="e2">
     <h2 id="e2">EARS: 103 speakers, another setting</h2>
-    <EvTable id="e2" head={['Measure', 'Result']} rows={EARS_SUMMARY.map((r) => [...r])} />
+    <EvTable
+      id="e2"
+      head={['Measure', 'Result']}
+      rows={EARS_SUMMARY.map((r) => [...r])}
+    />
     <h3 id="e2a">By band</h3>
     <EvTable
       id="e2a"
       head={['Band', 'Voices', 'Labelled female']}
-      rows={EARS_BANDS.map((b, i) => [BAND_TITLE[i], b[0], `${b[1]} of ${b[0]}`])}
+      rows={
+        EARS_BANDS.map((b, i) => [BAND_TITLE[i], b[0], `${b[1]} of ${b[0]}`])
+      }
       bars={EARS_BANDS.map((b) => b[1] / b[0])}
     />
     <p class="src">test2_ears.txt</p>
@@ -77,11 +94,21 @@
 
   <Card as="section" aria-labelledby="e3">
     <h2 id="e3">Speech Accent Archive: 2,971 speakers</h2>
-    <EvTable id="e3" head={['Group', 'Voices', 'AUC', 'Calibration error']} rows={SAA_GROUPS.map((r) => [...r])} />
+    <EvTable
+      id="e3"
+      head={['Group', 'Voices', 'AUC', 'Calibration error']}
+      rows={SAA_GROUPS.map((r) => [...r])}
+    />
     <h3 id="e3a">Weakest at 145 to 165 Hz</h3>
     <EvTable
       id="e3a"
-      head={['Median pitch', 'Voices', 'Labelled female', 'AUC', 'Calibration error']}
+      head={[
+        'Median pitch',
+        'Voices',
+        'Labelled female',
+        'AUC',
+        'Calibration error',
+      ]}
       rows={SAA_PITCH.map((r) => [...r])}
     />
     <p class="src">test3_saa.txt</p>
@@ -89,22 +116,39 @@
 
   <Card as="section" aria-labelledby="e4">
     <h2 id="e4">Agreement with listeners: 299 rated voices</h2>
-    <EvTable id="e4" head={['Group', 'Voices', 'Agreement', '95 % range']} rows={LISTENERS.map((r) => [...r])} />
+    <EvTable
+      id="e4"
+      head={['Group', 'Voices', 'Agreement', '95 % range']}
+      rows={LISTENERS.map((r) => [...r])}
+    />
     <p class="src">test1_locked_fold.txt, LibriTTS-P</p>
   </Card>
 
   <Card as="section" aria-labelledby="e5">
     <h2 id="e5">Re-runs of listening studies: 20 voices</h2>
-    <EvTable id="e5" head={['Change', 'Score moved', 'Control']} rows={RERUNS.map((r) => [...r])} />
+    <EvTable
+      id="e5"
+      head={['Change', 'Score moved', 'Control']}
+      rows={RERUNS.map((r) => [...r])}
+    />
     <p class="src">test4_perception.txt · direction only</p>
   </Card>
 
   <Card as="section" aria-labelledby="e6">
     <h2 id="e6">Not published or not done</h2>
     <ul class="nd">
-      <li><Lock size={16} aria-hidden="true" />Trans and non-binary speakers (PTMV): run once, totals not published</li>
-      <li><FlaskConical size={16} aria-hidden="true" />Voice-quality measures: tested, not used</li>
-      <li><FlaskConical size={16} aria-hidden="true" />New-listener study: not done</li>
+      <li>
+        <Lock size={16} aria-hidden="true" />Trans and non-binary speakers
+        (PTMV): run once, totals not published
+      </li>
+      <li>
+        <FlaskConical size={16} aria-hidden="true" />Voice-quality measures:
+        tested, not used
+      </li>
+      <li>
+        <FlaskConical size={16} aria-hidden="true" />New-listener study: not
+        done
+      </li>
     </ul>
   </Card>
 </div>

@@ -35,7 +35,8 @@ let spareCtx: AudioContext | null = null;
 /// An audio context with the recorder worklet already loaded, kept for the next recording so it needs no network (a
 /// service worker is not used). Taken by `openMic`, which asks for a new one. Quietly nothing where the browser refuses.
 export function prepareRecorder(): Promise<boolean> {
-  if (spare || typeof AudioContext === "undefined") return Promise.resolve(!!spare);
+  if (spare || typeof AudioContext === 'undefined')
+    return Promise.resolve(!!spare);
   const ctx = new AudioContext();
   spareCtx = ctx;
   const p = ctx.audioWorklet.addModule(workletUrl()).then(() => ctx);
@@ -60,7 +61,7 @@ export async function openMic(
   onFallback?: () => void,
   fullScale = 0.999,
 ): Promise<Mic> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported');
   // iOS Safari starts a context made outside a tap suspended, and only a resume inside the tap's call stack counts: do it
   // here, before any await. A fresh context (no spare) is made here too, for the same reason.
   const takenSpare = spare;
@@ -94,7 +95,7 @@ export async function openMic(
     const gone =
       deviceId &&
       e instanceof DOMException &&
-      (e.name === "OverconstrainedError" || e.name === "NotFoundError");
+      (e.name === 'OverconstrainedError' || e.name === 'NotFoundError');
     if (!gone) {
       giveUp();
       throw e;
@@ -111,7 +112,15 @@ export async function openMic(
   }
   const track = stream.getAudioTracks()[0];
   let ctx: AudioContext;
-  if (early && takenSpare && (await takenSpare.then(() => true, () => false))) ctx = early;
+  if (
+    early &&
+    takenSpare &&
+    (await takenSpare.then(
+      () => true,
+      () => false,
+    ))
+  )
+    ctx = early;
   else {
     if (early) void early.close().catch(() => {});
     ctx = fresh ?? new AudioContext();
@@ -119,7 +128,7 @@ export async function openMic(
     await ctx.audioWorklet.addModule(workletUrl());
   }
   void prepareRecorder(); // the next recording's context
-  const node = new AudioWorkletNode(ctx, "vl-rec", { numberOfOutputs: 0 });
+  const node = new AudioWorkletNode(ctx, 'vl-rec', { numberOfOutputs: 0 });
   ctx.createMediaStreamSource(stream).connect(node);
   const sinks = new Set<(c: Float32Array) => void>();
   node.port.onmessage = (e: MessageEvent<Float32Array>) =>
@@ -160,7 +169,7 @@ export async function openMic(
       };
     },
     onEnded(cb) {
-      track.addEventListener("ended", cb, { once: true });
+      track.addEventListener('ended', cb, { once: true });
     },
     close() {
       node.disconnect();

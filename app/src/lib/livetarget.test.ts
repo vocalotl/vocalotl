@@ -17,7 +17,11 @@ import {
 
 describe('preset ranges', () => {
   it('are the middle 80% of each reference group, with Androgynous the gap between them', () => {
-    expect(PITCH_PRESETS).toEqual({ masc: [95, 145], andro: [145, 170], fem: [170, 230] });
+    expect(PITCH_PRESETS).toEqual({
+      masc: [95, 145],
+      andro: [145, 170],
+      fem: [170, 230],
+    });
     expect(PITCH_PRESETS.masc[1]).toBe(PITCH_PRESETS.andro[0]);
     expect(PITCH_PRESETS.andro[1]).toBe(PITCH_PRESETS.fem[0]);
   });
@@ -25,16 +29,42 @@ describe('preset ranges', () => {
 
 describe('the goal as a target', () => {
   it('a pitch band is a band', () => {
-    const g = withBand(setAim(newGoal('custom'), 'f0', 'target'), 'f0', 180, 220);
-    expect(goalTarget(g, 200)).toEqual({ kind: 'band', lo: 180, hi: 220, preset: null });
-    expect(goalTarget(g, null)).toEqual({ kind: 'band', lo: 180, hi: 220, preset: null });
+    const g = withBand(
+      setAim(newGoal('custom'), 'f0', 'target'),
+      'f0',
+      180,
+      220,
+    );
+    expect(goalTarget(g, 200)).toEqual({
+      kind: 'band',
+      lo: 180,
+      hi: 220,
+      preset: null,
+    });
+    expect(goalTarget(g, null)).toEqual({
+      kind: 'band',
+      lo: 180,
+      hi: 220,
+      preset: null,
+    });
   });
   it('Raise and Lower stay directions from the start pitch, not a band', () => {
-    expect(goalTarget(newGoal('higher'), 168.4)).toEqual({ kind: 'above', start: 168 });
-    expect(goalTarget(newGoal('lower'), 168.4)).toEqual({ kind: 'below', start: 168 });
+    expect(goalTarget(newGoal('higher'), 168.4)).toEqual({
+      kind: 'above',
+      start: 168,
+    });
+    expect(goalTarget(newGoal('lower'), 168.4)).toEqual({
+      kind: 'below',
+      start: 168,
+    });
   });
   it('Keep is one semitone either side of the start', () => {
-    expect(goalTarget(setAim(newGoal('custom'), 'f0', 'keep'), 200)).toEqual({ kind: 'band', lo: 189, hi: 212, preset: null });
+    expect(goalTarget(setAim(newGoal('custom'), 'f0', 'keep'), 200)).toEqual({
+      kind: 'band',
+      lo: 189,
+      hi: 212,
+      preset: null,
+    });
   });
   it('Explore, an ignored pitch, no goal, or a direction with no start: none', () => {
     expect(goalTarget(newGoal('explore'), 200)).toBeNull();
@@ -48,31 +78,67 @@ describe('the default target', () => {
   it('is the goal when it has a pitch part, else Feminine', () => {
     expect(defaultChoice(newGoal('higher'), 170)).toEqual({ kind: 'goal' });
     expect(defaultChoice(null, 170)).toEqual({ kind: 'preset', id: 'fem' });
-    expect(defaultChoice(newGoal('explore'), 170)).toEqual({ kind: 'preset', id: 'fem' });
-    expect(defaultChoice(newGoal('higher'), null)).toEqual({ kind: 'preset', id: 'fem' });
+    expect(defaultChoice(newGoal('explore'), 170)).toEqual({
+      kind: 'preset',
+      id: 'fem',
+    });
+    expect(defaultChoice(newGoal('higher'), null)).toEqual({
+      kind: 'preset',
+      id: 'fem',
+    });
   });
   it('choosing a preset does not touch the goal', () => {
     const g = newGoal('higher');
     const before = JSON.stringify(g);
     resolvePitch({ kind: 'preset', id: 'masc' }, g, 170);
     expect(JSON.stringify(g)).toBe(before);
-    expect(resolvePitch({ kind: 'goal' }, g, 170)).toEqual({ kind: 'above', start: 170 });
+    expect(resolvePitch({ kind: 'goal' }, g, 170)).toEqual({
+      kind: 'above',
+      start: 170,
+    });
   });
 });
 
 describe('resolving a choice', () => {
   const g = newGoal('higher');
   it('presets, none and the goal', () => {
-    expect(resolvePitch({ kind: 'preset', id: 'andro' }, g, 170)).toEqual({ kind: 'band', lo: 145, hi: 170, preset: 'andro' });
+    expect(resolvePitch({ kind: 'preset', id: 'andro' }, g, 170)).toEqual({
+      kind: 'band',
+      lo: 145,
+      hi: 170,
+      preset: 'andro',
+    });
     expect(resolvePitch({ kind: 'none' }, g, 170)).toEqual({ kind: 'none' });
   });
-  const custom = (aim: 'raise' | 'lower' | 'keep' | 'range' | 'off', lo = 165, hi = 200): TargetChoice => ({ kind: 'custom', pitch: { aim, lo, hi } });
+  const custom = (
+    aim: 'raise' | 'lower' | 'keep' | 'range' | 'off',
+    lo = 165,
+    hi = 200,
+  ): TargetChoice => ({ kind: 'custom', pitch: { aim, lo, hi } });
   it('Custom: Range, Raise, Lower, Keep near my usual, Off', () => {
-    expect(resolvePitch(custom('range'), null, null)).toEqual({ kind: 'band', lo: 165, hi: 200, preset: null });
-    expect(resolvePitch(custom('range', 200, 180), null, null)).toEqual({ kind: 'none' });
-    expect(resolvePitch(custom('raise'), null, 170)).toEqual({ kind: 'above', start: 170 });
-    expect(resolvePitch(custom('lower'), null, 170)).toEqual({ kind: 'below', start: 170 });
-    expect(resolvePitch(custom('keep'), null, 200)).toEqual({ kind: 'band', lo: 189, hi: 212, preset: null });
+    expect(resolvePitch(custom('range'), null, null)).toEqual({
+      kind: 'band',
+      lo: 165,
+      hi: 200,
+      preset: null,
+    });
+    expect(resolvePitch(custom('range', 200, 180), null, null)).toEqual({
+      kind: 'none',
+    });
+    expect(resolvePitch(custom('raise'), null, 170)).toEqual({
+      kind: 'above',
+      start: 170,
+    });
+    expect(resolvePitch(custom('lower'), null, 170)).toEqual({
+      kind: 'below',
+      start: 170,
+    });
+    expect(resolvePitch(custom('keep'), null, 200)).toEqual({
+      kind: 'band',
+      lo: 189,
+      hi: 212,
+      preset: null,
+    });
     expect(resolvePitch(custom('keep'), null, null)).toEqual({ kind: 'none' });
     expect(resolvePitch(custom('off'), null, 170)).toEqual({ kind: 'none' });
   });
@@ -103,7 +169,9 @@ describe('share in range', () => {
   const band = resolvePitch({ kind: 'preset', id: 'fem' }, null, null);
   it('counts voiced readings only', () => {
     expect(inRangeShare(band, [180, 190, 100, 200])).toBe(0.75);
-    expect(inRangeShare({ kind: 'above', start: 168 }, [170, 160, 200, 210])).toBe(0.75);
+    expect(
+      inRangeShare({ kind: 'above', start: 168 }, [170, 160, 200, 210]),
+    ).toBe(0.75);
     expect(inRangeShare({ kind: 'below', start: 168 }, [170, 160])).toBe(0.5);
   });
   it('is null with nothing voiced or no target', () => {
@@ -118,7 +186,9 @@ describe('names and the tone', () => {
     expect(choiceName({ kind: 'goal' }, g)).toBe(g.name);
     expect(choiceName({ kind: 'preset', id: 'andro' }, g)).toBe('Androgynous');
     expect(choiceName({ kind: 'none' }, g)).toBe('No target');
-    expect(choiceName({ kind: 'custom', pitch: { aim: 'range', lo: 1, hi: 2 } }, g)).toBe('Custom');
+    expect(
+      choiceName({ kind: 'custom', pitch: { aim: 'range', lo: 1, hi: 2 } }, g),
+    ).toBe('Custom');
   });
   it('the tone is the geometric middle of a band, a step beyond the start for a direction', () => {
     expect(toneHz({ kind: 'band', lo: 170, hi: 230, preset: 'fem' })).toBe(198);
@@ -130,7 +200,13 @@ describe('names and the tone', () => {
 describe('pill words', () => {
   it('are short; the screen reader gets the longer ones', async () => {
     const { PILL_TEXT, STATUS_TEXT } = await import('./livetarget');
-    expect(PILL_TEXT).toEqual({ in: 'In range', above: 'Above', below: 'Below', abovestart: 'Above start', belowstart: 'Below start' });
+    expect(PILL_TEXT).toEqual({
+      in: 'In range',
+      above: 'Above',
+      below: 'Below',
+      abovestart: 'Above start',
+      belowstart: 'Below start',
+    });
     expect(STATUS_TEXT.above).toBe('Above range');
   });
 });
@@ -151,7 +227,11 @@ describe('axisFor', () => {
     expect(hi).toBeGreaterThan(400);
   });
   it('takes in a custom range outside the usual axis', () => {
-    const [lo, hi] = axisFor({ kind: 'band', lo: 60, hi: 400, preset: null }, null, null);
+    const [lo, hi] = axisFor(
+      { kind: 'band', lo: 60, hi: 400, preset: null },
+      null,
+      null,
+    );
     expect(lo).toBeLessThan(60);
     expect(hi).toBeGreaterThan(400);
   });

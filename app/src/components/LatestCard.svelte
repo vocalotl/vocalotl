@@ -62,16 +62,13 @@
       {@const c = session.result.cues}
       {@const v = m.k === 'f0' ? c.f0MedianHz : c.scale}
       {@const ci = m.k === 'f0' ? (c.f0MedianCi ?? null) : c.scaleCi}
-      {@const fmt = (n: number) =>
-        m.k === 'f0' ? n.toFixed(0) : String(resPct(n))}
+      {@const fmt = (n: number) => (m.k === 'f0' ? n.toFixed(0) : String(resPct(n)))}
       <div class="lrow">
         <div
           class="metric"
           data-testid={m.k === 'f0' ? 'home-pitch' : 'home-resonance'}
         >
-          <h3 class="label">
-            <m.icon size={14} aria-hidden="true" />{m.t}
-          </h3>
+          <h3 class="label"><m.icon size={14} aria-hidden="true" />{m.t}</h3>
           {#if Number.isFinite(v)}
             <div class="top">
               <span class="val num">{fmt(v)}</span>
@@ -91,7 +88,11 @@
         </div>
         {#if Number.isFinite(v) && goal}
           {@const pid = (m.k === 'f0' ? 'f0' : 'sc') as PartId}
-          {@const bv = base ? (pid === 'f0' ? base.result.cues.f0MedianHz : base.result.cues.scale) : null}
+          {@const bv = base
+            ? pid === 'f0'
+              ? base.result.cues.f0MedianHz
+              : base.result.cues.scale
+            : null}
           <div class="strip" data-testid="goal-strip-{pid}">
             <GoalStrip
               part={pid}
@@ -122,12 +123,32 @@
       {#if goal}
         <span><GroupMark group="you" />&nbsp;Now, 95% range</span>
         <span
-          ><svg width="4" height="14" aria-hidden="true"><line x1="2" x2="2" y1="0" y2="14" stroke="currentColor" stroke-dasharray="3 2" stroke-width="1.5" /></svg
+          ><svg width="4" height="14" aria-hidden="true">
+            <line
+              x1="2"
+              x2="2"
+              y1="0"
+              y2="14"
+              stroke="currentColor"
+              stroke-dasharray="3 2"
+              stroke-width="1.5"
+            /></svg
           >Start</span
         >
-        {#if goal.obj && (goal.obj.f0.o === 'target' || goal.obj.sc.o === 'target')}
+        {#if goal.obj &&
+        (goal.obj.f0.o === 'target' || goal.obj.sc.o === 'target')}
           <span
-            ><svg width="16" height="12" aria-hidden="true"><rect x="1" y="1" width="14" height="10" rx="2" fill="var(--accent-soft)" stroke="var(--accent-data)" stroke-width="1.5" /></svg
+            ><svg width="16" height="12" aria-hidden="true">
+              <rect
+                x="1"
+                y="1"
+                width="14"
+                height="10"
+                rx="2"
+                fill="var(--accent-soft)"
+                stroke="var(--accent-data)"
+                stroke-width="1.5"
+              /></svg
             >Target</span
           >
         {/if}

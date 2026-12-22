@@ -6,9 +6,17 @@
   let { heard }: { heard: Heard | null } = $props();
 </script>
 
-<span class="mini" class:none={!heard} aria-hidden="true" data-testid="heard-mini">
+<span
+  class="mini"
+  class:none={!heard}
+  aria-hidden="true"
+  data-testid="heard-mini"
+>
   {#each [0, 1, 2, 3, 4] as k (k)}
-    <i class:rg={!!heard && k >= heard.lo && k <= heard.hi && k !== heard.band} class:on={heard?.band === k}></i>
+    <i
+      class:rg={!!heard && k >= heard.lo && k <= heard.hi && k !== heard.band}
+      class:on={heard?.band === k}
+    ></i>
   {/each}
 </span>
 

@@ -6,7 +6,10 @@ import Croissant from '@lucide/svelte/icons/croissant';
 import CloudRainWind from '@lucide/svelte/icons/cloud-rain-wind';
 import type { PassageId } from './passages';
 
-export const PASSAGE_ICON: Record<PassageId, Component<{ size?: number | string }>> = {
+export const PASSAGE_ICON: Record<
+  PassageId,
+  Component<{ size?: number | string }>
+> = {
   rainbow: Rainbow,
   wind: Wind,
   bakery: Croissant,

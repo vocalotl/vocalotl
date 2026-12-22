@@ -3,13 +3,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeGoogle } from '../../../e2e/support/fakeGoogle';
 import { blobId } from '../destinationBase';
-import { driveDestination, signIn, signOut, syncNow, deleteDriveData, moveAllToDrive, deleteRemoteRecordings, remoteItems } from './destination';
+import {
+  driveDestination,
+  signIn,
+  signOut,
+  syncNow,
+  deleteDriveData,
+  moveAllToDrive,
+  deleteRemoteRecordings,
+  remoteItems,
+} from './destination';
 import { resetGis, hasToken, dropToken } from './gis';
 import { setSleep, backoffMs } from './api';
-import { clearDriveState, loadDriveState, updateDriveState, DRIVE_STATE_KEY } from './state';
+import {
+  clearDriveState,
+  loadDriveState,
+  updateDriveState,
+  DRIVE_STATE_KEY,
+} from './state';
 import { driveUi, refreshDriveUi, syncView } from './store.svelte';
 import { decide, pendingCount } from './sync';
-import { installFetch, installGis, uninstallGis, type FakeGis } from './testsupport';
+import {
+  installFetch,
+  installGis,
+  uninstallGis,
+  type FakeGis,
+} from './testsupport';
 import { updateSettings, reloadSettings } from '../settingsStore.svelte';
 import {
   db,
@@ -28,9 +47,15 @@ import { goalState, reloadGoal } from '../goalStore.svelte';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const pcmBytes = (n = 800) => new Uint8Array(Int16Array.from({ length: n }, (_, i) => i - 400).buffer);
+const pcmBytes = (n = 800) =>
+  new Uint8Array(Int16Array.from({ length: n }, (_, i) => i - 400).buffer);
 const progBytes = (id: string, iso = '2026-01-01T00:00:00Z', audio = false) =>
-  enc.encode(JSON.stringify({ ...mkSession(id, iso), ...(audio ? { audio: { rate: 16000, samples: 800, bytes: 1600 } } : {}) }));
+  enc.encode(
+    JSON.stringify({
+      ...mkSession(id, iso),
+      ...(audio ? { audio: { rate: 16000, samples: 800, bytes: 1600 } } : {}),
+    }),
+  );
 
 let g: FakeGoogle;
 let gis: FakeGis;
@@ -47,11 +72,21 @@ async function wipeLocal() {
 /// Save an item while signed out: it waits on this device (the sync starts at the next sign-in).
 async function queue(id: string, o: { audio?: boolean; iso?: string } = {}) {
   const iso = o.iso ?? '2026-01-01T00:00:00Z';
-  const row = { ...mkSession(id, iso), ...(o.audio ? { audio: { rate: 16000, samples: 800, bytes: 1600 } } : {}) };
+  const row = {
+    ...mkSession(id, iso),
+    ...(o.audio ? { audio: { rate: 16000, samples: 800, bytes: 1600 } } : {}),
+  };
   if (o.audio) {
-    await driveDestination.put(blobId('recording', id), pcmBytes(), { kind: 'recording', id });
+    await driveDestination.put(blobId('recording', id), pcmBytes(), {
+      kind: 'recording',
+      id,
+    });
   }
-  await driveDestination.put(blobId('progress', id), enc.encode(JSON.stringify(row)), { kind: 'progress', id });
+  await driveDestination.put(
+    blobId('progress', id),
+    enc.encode(JSON.stringify(row)),
+    { kind: 'progress', id },
+  );
 }
 async function settle() {
   await vi.waitFor(() => expect(driveUi.busy).toBe(false));
@@ -60,7 +95,11 @@ async function settle() {
 beforeEach(async () => {
   localStorage.clear();
   reloadSettings();
-  updateSettings({ keepRecordings: true, keepProgress: true, destinationId: 'drive' });
+  updateSettings({
+    keepRecordings: true,
+    keepProgress: true,
+    destinationId: 'drive',
+  });
   await wipeLocal();
   g = new FakeGoogle();
   installFetch(g);
@@ -79,26 +118,46 @@ afterEach(() => {
 describe('decide (what to do with one item)', () => {
   const B = { rev: 2, hash: 'h' };
   it('does nothing when neither side changed', () => {
-    expect(decide({ hash: 'h' }, { rev: 2, deleted: false }, B)).toEqual({ action: 'none', conflict: false });
+    expect(decide({ hash: 'h' }, { rev: 2, deleted: false }, B)).toEqual({
+      action: 'none',
+      conflict: false,
+    });
   });
   it('pushes a local change, pulls a remote change', () => {
-    expect(decide({ hash: 'x' }, { rev: 2, deleted: false }, B).action).toBe('push');
-    expect(decide({ hash: 'h' }, { rev: 3, deleted: false }, B).action).toBe('pull');
+    expect(decide({ hash: 'x' }, { rev: 2, deleted: false }, B).action).toBe(
+      'push',
+    );
+    expect(decide({ hash: 'h' }, { rev: 3, deleted: false }, B).action).toBe(
+      'pull',
+    );
   });
   it('keeps the Drive copy when both changed, and says so', () => {
-    expect(decide({ hash: 'x' }, { rev: 3, deleted: false }, B)).toEqual({ action: 'pull', conflict: true });
+    expect(decide({ hash: 'x' }, { rev: 3, deleted: false }, B)).toEqual({
+      action: 'pull',
+      conflict: true,
+    });
   });
   it('uploads what is new here or missing on Drive, never deletes locally for a missing file', () => {
     expect(decide({ hash: 'x' }, null, null).action).toBe('push');
     expect(decide({ hash: 'h' }, null, B).action).toBe('push');
   });
   it('a delete here becomes a delete marker; a change on Drive wins over it', () => {
-    expect(decide(null, { rev: 2, deleted: false }, B).action).toBe('push-delete');
-    expect(decide(null, { rev: 3, deleted: false }, B)).toEqual({ action: 'pull', conflict: true });
+    expect(decide(null, { rev: 2, deleted: false }, B).action).toBe(
+      'push-delete',
+    );
+    expect(decide(null, { rev: 3, deleted: false }, B)).toEqual({
+      action: 'pull',
+      conflict: true,
+    });
   });
   it('a delete marker on Drive deletes here, unless it was edited here', () => {
-    expect(decide({ hash: 'h' }, { rev: 3, deleted: true }, B).action).toBe('pull-delete');
-    expect(decide({ hash: 'x' }, { rev: 3, deleted: true }, B)).toEqual({ action: 'push', conflict: true });
+    expect(decide({ hash: 'h' }, { rev: 3, deleted: true }, B).action).toBe(
+      'pull-delete',
+    );
+    expect(decide({ hash: 'x' }, { rev: 3, deleted: true }, B)).toEqual({
+      action: 'push',
+      conflict: true,
+    });
   });
   it('a new item on Drive is pulled; gone on both sides is dropped', () => {
     expect(decide(null, { rev: 1, deleted: false }, null).action).toBe('pull');
@@ -112,7 +171,11 @@ describe('sign-in', () => {
     await signIn();
     expect(hasToken()).toBe(true);
     expect(gis.requests).toEqual([
-      expect.objectContaining({ prompt: 'select_account', scope: 'https://www.googleapis.com/auth/drive.appdata', include_granted_scopes: false }),
+      expect.objectContaining({
+        prompt: 'select_account',
+        scope: 'https://www.googleapis.com/auth/drive.appdata',
+        include_granted_scopes: false,
+      }),
     ]);
     expect(loadDriveState().linked).toBe(true);
     // a later sign-in is quiet
@@ -122,10 +185,15 @@ describe('sign-in', () => {
   });
 
   it('never writes the token anywhere it could be read later', async () => {
-    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m));
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
+      (m) => vi.spyOn(console, m),
+    );
     await signIn();
     updateSettings({ keepRecordings: true });
-    await driveDestination.put(blobId('progress', 's1'), progBytes('s1'), { kind: 'progress', id: 's1' });
+    await driveDestination.put(blobId('progress', 's1'), progBytes('s1'), {
+      kind: 'progress',
+      id: 's1',
+    });
     await settle();
     await syncNow();
     const token = 'tok:A:1';
@@ -134,8 +202,12 @@ describe('sign-in', () => {
     expect(dump(localStorage).join()).not.toContain(token);
     expect(dump(sessionStorage).join()).not.toContain(token);
     expect(location.href).not.toContain(token);
-    expect(JSON.stringify(await (await db()).getAll('sessions'))).not.toContain(token);
-    expect(JSON.stringify(spies.flatMap((s) => s.mock.calls))).not.toContain(token);
+    expect(JSON.stringify(await (await db()).getAll('sessions'))).not.toContain(
+      token,
+    );
+    expect(JSON.stringify(spies.flatMap((s) => s.mock.calls))).not.toContain(
+      token,
+    );
     expect(JSON.stringify(loadDriveState())).not.toContain(token);
   });
 
@@ -181,14 +253,20 @@ describe('sign-in', () => {
 
   it('maps each way the popup can fail to its own state', async () => {
     gis.popup = 'blocked';
-    await expect(signIn()).rejects.toMatchObject({ kind: 'popup-blocked', message: expect.stringMatching(/pop-ups/) });
+    await expect(signIn()).rejects.toMatchObject({
+      kind: 'popup-blocked',
+      message: expect.stringMatching(/pop-ups/),
+    });
     gis.popup = 'closed';
     await expect(signIn()).rejects.toMatchObject({ kind: 'popup-closed' });
     gis.popup = 'denied';
     await expect(signIn()).rejects.toMatchObject({ kind: 'denied' });
     expect(hasToken()).toBe(false);
     expect(await syncNow({ interactive: true })).toBe('failed'); // denied is a failure with a message
-    expect(syncView()).toMatchObject({ key: 'reconnect', detail: expect.stringContaining('did not sign you in') });
+    expect(syncView()).toMatchObject({
+      key: 'reconnect',
+      detail: expect.stringContaining('did not sign you in'),
+    });
   });
 });
 
@@ -200,8 +278,13 @@ describe('the Drive destination (contract)', () => {
     await settle();
     await syncNow();
     expect(JSON.parse(dec.decode(await d.get('progress/s1'))).id).toBe('s1');
-    expect(new Int16Array((await d.get('recording/s1')).slice().buffer)[0]).toBe(-400);
-    expect((await d.list()).map((m) => `${m.kind}/${m.id}`).sort()).toEqual(['progress/s1', 'recording/s1']);
+    expect(
+      new Int16Array((await d.get('recording/s1')).slice().buffer)[0],
+    ).toBe(-400);
+    expect((await d.list()).map((m) => `${m.kind}/${m.id}`).sort()).toEqual([
+      'progress/s1',
+      'recording/s1',
+    ]);
     await d.delete('recording/s1');
     await d.delete('progress/s1');
     await settle();
@@ -213,14 +296,29 @@ describe('the Drive destination (contract)', () => {
 
   it('fails on a bad id, a mismatched id, and a missing item', async () => {
     await signIn();
-    await expect(driveDestination.put('progress/../x', new Uint8Array(1), { kind: 'progress', id: '../x' })).rejects.toThrow();
-    await expect(driveDestination.put('recording/a', new Uint8Array(2), { kind: 'recording', id: 'b' })).rejects.toThrow();
+    await expect(
+      driveDestination.put('progress/../x', new Uint8Array(1), {
+        kind: 'progress',
+        id: '../x',
+      }),
+    ).rejects.toThrow();
+    await expect(
+      driveDestination.put('recording/a', new Uint8Array(2), {
+        kind: 'recording',
+        id: 'b',
+      }),
+    ).rejects.toThrow();
     await expect(driveDestination.get('progress/nope')).rejects.toBeTruthy();
     await expect(driveDestination.get('weird/x')).rejects.toThrow();
   });
 
   it('is cloud kind, needs a connection, and reports its status', async () => {
-    expect(driveDestination).toMatchObject({ id: 'drive', displayName: 'Google Drive', kind: 'cloud', needsConnection: true });
+    expect(driveDestination).toMatchObject({
+      id: 'drive',
+      displayName: 'Google Drive',
+      kind: 'cloud',
+      needsConnection: true,
+    });
     expect(driveDestination.status()).toEqual({ state: 'needs-reconnect' });
     await signIn();
     expect(driveDestination.status()).toEqual({ state: 'connected' });
@@ -248,8 +346,13 @@ describe('sync', () => {
 
   it('uploads a recording only with the opt-in (Keep recordings); a Move is an explicit opt-in', async () => {
     updateSettings({ keepRecordings: false });
-    await saveSession({ ...mkSession('s1', '2026-01-01T00:00:00Z'), audio: { rate: 16000, samples: 800, bytes: 1600 } });
-    await (await db()).put('audio', { id: 's1', rate: 16000, pcm: new Int16Array(800) });
+    await saveSession({
+      ...mkSession('s1', '2026-01-01T00:00:00Z'),
+      audio: { rate: 16000, samples: 800, bytes: 1600 },
+    });
+    await (
+      await db()
+    ).put('audio', { id: 's1', rate: 16000, pcm: new Int16Array(800) });
     await queue('s1', { audio: true });
     await syncNow({ interactive: true });
     expect(g.drive('A').count('progress', false)).toBe(1);
@@ -260,7 +363,7 @@ describe('sync', () => {
     expect(g.drive('A').count('recording', false)).toBe(1);
   });
 
-  it('a second device gets the first one\'s items, and a delete marker removes them there', async () => {
+  it("a second device gets the first one's items, and a delete marker removes them there", async () => {
     await queue('s1');
     await syncNow({ interactive: true });
     expect(g.drive('A').files.size).toBe(2); // store + session
@@ -295,7 +398,9 @@ describe('sync', () => {
     const row = (await listSessions())[0];
     await saveSession({ ...row, fileName: 'edited-here.wav' });
     const f = g.drive('A').props('progress', 's1')!;
-    f.bytes = enc.encode(JSON.stringify({ ...row, fileName: 'edited-there.wav' }));
+    f.bytes = enc.encode(
+      JSON.stringify({ ...row, fileName: 'edited-there.wav' }),
+    );
     f.appProperties = { ...f.appProperties, rev: '2' };
     expect(await syncNow()).toBe('done');
     expect((await listSessions())[0].fileName).toBe('edited-there.wav');
@@ -315,7 +420,9 @@ describe('sync', () => {
     f.appProperties = { ...f.appProperties, rev: '2', deleted: '1' };
     await saveSession({ ...row, fileName: 'edited.wav' });
     await syncNow();
-    expect(g.drive('A').props('progress', 's1')!.appProperties.deleted).toBeUndefined();
+    expect(
+      g.drive('A').props('progress', 's1')!.appProperties.deleted,
+    ).toBeUndefined();
     expect((await listSessions())[0].fileName).toBe('edited.wav');
   });
 
@@ -344,7 +451,13 @@ describe('sync', () => {
   it('a retry after a lost answer reuses the file id: one file, no duplicate (409 treated as success)', async () => {
     await queue('s1');
     // the first upload of the session reaches Drive but its answer is lost
-    g.fail({ when: (r) => r.method === 'POST' && r.url.includes('uploadType=multipart') && g.drive('A').count('store') > 0, status: -1 });
+    g.fail({
+      when: (r) =>
+        r.method === 'POST' &&
+        r.url.includes('uploadType=multipart') &&
+        g.drive('A').count('store') > 0,
+      status: -1,
+    });
     expect(await syncNow({ interactive: true })).toBe('failed');
     expect(g.drive('A').count('progress', false)).toBe(1); // it did arrive
     expect(await syncNow()).toBe('done');
@@ -355,21 +468,38 @@ describe('sync', () => {
 
   it('retries rate limits with growing waits, then gives up with a message', async () => {
     await queue('s1');
-    g.fail({ when: 'GET https://www.googleapis.com/drive/v3/files?', status: 429, times: Infinity });
+    g.fail({
+      when: 'GET https://www.googleapis.com/drive/v3/files?',
+      status: 429,
+      times: Infinity,
+    });
     expect(await syncNow({ interactive: true })).toBe('failed');
     expect(sleeps.length).toBe(4);
     expect(sleeps[1]).toBeGreaterThan(sleeps[0]);
     expect(sleeps[3]).toBeGreaterThan(sleeps[2]);
-    expect(syncView()).toMatchObject({ key: 'failed', detail: expect.stringContaining('Google is busy') });
+    expect(syncView()).toMatchObject({
+      key: 'failed',
+      detail: expect.stringContaining('Google is busy'),
+    });
     expect(backoffMs(10, 0)).toBe(32000);
     g.faults = [];
-    g.fail({ status: 403, reason: 'userRateLimitExceeded', times: 2, when: 'files?' });
+    g.fail({
+      status: 403,
+      reason: 'userRateLimitExceeded',
+      times: 2,
+      when: 'files?',
+    });
     expect(await syncNow()).toBe('done');
   });
 
   it('says "Your Google storage is full" on a storage quota error and keeps everything here', async () => {
     await queue('s1');
-    g.fail({ when: (r) => r.method === 'POST' && g.drive('A').count('store') > 0, status: 403, reason: 'storageQuotaExceeded', times: Infinity });
+    g.fail({
+      when: (r) => r.method === 'POST' && g.drive('A').count('store') > 0,
+      status: 403,
+      reason: 'storageQuotaExceeded',
+      times: Infinity,
+    });
     expect(await syncNow({ interactive: true })).toBe('failed');
     expect(syncView().detail).toContain('Your Google storage is full.');
     expect((await listSessions()).length).toBe(1);
@@ -378,11 +508,14 @@ describe('sync', () => {
 
   it('keeps the local recording when the copy read back differs', async () => {
     await queue('s1', { audio: true });
-    await (await db()).put('audio', { id: 's1', rate: 16000, pcm: new Int16Array(800) });
+    await (
+      await db()
+    ).put('audio', { id: 's1', rate: 16000, pcm: new Int16Array(800) });
     const d = g.drive('A');
     const orig = d.handle.bind(d);
     d.handle = (r) => {
-      if (r.url.includes('alt=media') && d.props('recording', 's1')) d.corruptNextDownload = true;
+      if (r.url.includes('alt=media') && d.props('recording', 's1'))
+        d.corruptNextDownload = true;
       return orig(r);
     };
     expect(await syncNow({ interactive: true })).toBe('failed');
@@ -392,9 +525,18 @@ describe('sync', () => {
   });
 
   it('uses a resumable upload above 5 MB', async () => {
-    await saveSession({ ...mkSession('s1', '2026-01-01T00:00:00Z'), audio: { rate: 16000, samples: 3_000_000, bytes: 6_000_000 } });
-    await driveDestination.put(blobId('recording', 's1'), new Uint8Array(6_000_000), { kind: 'recording', id: 's1' });
-    await (await db()).put('audio', { id: 's1', rate: 16000, pcm: new Int16Array(3_000_000) });
+    await saveSession({
+      ...mkSession('s1', '2026-01-01T00:00:00Z'),
+      audio: { rate: 16000, samples: 3_000_000, bytes: 6_000_000 },
+    });
+    await driveDestination.put(
+      blobId('recording', 's1'),
+      new Uint8Array(6_000_000),
+      { kind: 'recording', id: 's1' },
+    );
+    await (
+      await db()
+    ).put('audio', { id: 's1', rate: 16000, pcm: new Int16Array(3_000_000) });
     expect(await syncNow({ interactive: true })).toBe('done');
     expect(g.drive('A').resumable).toBe(1);
     expect(g.drive('A').props('recording', 's1')!.bytes.length).toBe(6_000_000);
@@ -405,7 +547,12 @@ describe('sync', () => {
     await syncNow({ interactive: true });
     expect(g.drive('A').count('progress', false)).toBe(1);
     // another account answers without a sign-out in between; it has its own Vocalotl folder
-    g.drive('B').files.set('b1', { id: 'b1', name: 'store.json', appProperties: { kind: 'store', id: 'store', rev: '1', storeId: 'other' }, bytes: enc.encode('{}') });
+    g.drive('B').files.set('b1', {
+      id: 'b1',
+      name: 'store.json',
+      appProperties: { kind: 'store', id: 'store', rev: '1', storeId: 'other' },
+      bytes: enc.encode('{}'),
+    });
     dropToken();
     gis.account = 'B';
     await signIn();
@@ -425,8 +572,18 @@ describe('sync', () => {
     await queue('s1');
     await syncNow({ interactive: true });
     const d = g.drive('A');
-    d.files.set('bad', { id: 'bad', name: 'x', appProperties: { kind: 'progress', id: 'bad1', rev: '1', v: '1' }, bytes: enc.encode('{"id":"bad1","createdAt":"x"}') });
-    d.files.set('evil', { id: 'evil', name: 'x', appProperties: { kind: 'progress', id: '../etc', rev: '1', v: '1' }, bytes: enc.encode('{}') });
+    d.files.set('bad', {
+      id: 'bad',
+      name: 'x',
+      appProperties: { kind: 'progress', id: 'bad1', rev: '1', v: '1' },
+      bytes: enc.encode('{"id":"bad1","createdAt":"x"}'),
+    });
+    d.files.set('evil', {
+      id: 'evil',
+      name: 'x',
+      appProperties: { kind: 'progress', id: '../etc', rev: '1', v: '1' },
+      bytes: enc.encode('{}'),
+    });
     expect(await syncNow()).toBe('done');
     expect((await listSessions()).map((s) => s.id)).toEqual(['s1']);
   });
@@ -437,7 +594,10 @@ describe('sync', () => {
     await settle();
     g.drive('A').files.clear();
     g.log.length = 0;
-    await saveSession({ ...mkSession('s1', '2026-01-01T00:00:00Z'), fileName: 'x.wav' });
+    await saveSession({
+      ...mkSession('s1', '2026-01-01T00:00:00Z'),
+      fileName: 'x.wav',
+    });
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await refreshDriveUi();
     expect(syncView().key).toBe('offline');
@@ -455,7 +615,10 @@ describe('view, delete and reset', () => {
   it('lists what Drive holds, and deletes all recordings in Drive without touching sessions', async () => {
     await queue('s1', { audio: true });
     await syncNow({ interactive: true });
-    expect((await remoteItems()).map((i) => i.kind).sort()).toEqual(['progress', 'recording']);
+    expect((await remoteItems()).map((i) => i.kind).sort()).toEqual([
+      'progress',
+      'recording',
+    ]);
     expect(await deleteRemoteRecordings()).toBe(1);
     expect((await remoteItems()).map((i) => i.kind)).toEqual(['progress']);
     expect((await listSessions())[0].audio).toBeUndefined();
@@ -493,7 +656,10 @@ describe('pending count', () => {
     expect(await pendingCount(true)).toBe(1);
     await syncNow({ interactive: true });
     expect(await pendingCount(true)).toBe(0);
-    await saveSession({ ...mkSession('s1', '2026-01-01T00:00:00Z'), fileName: 'x.wav' });
+    await saveSession({
+      ...mkSession('s1', '2026-01-01T00:00:00Z'),
+      fileName: 'x.wav',
+    });
     expect(await pendingCount(true)).toBe(1);
     await deleteSession('s1');
     expect(await pendingCount(true)).toBe(1);
@@ -508,7 +674,10 @@ describe('the goal', () => {
     reloadGoal();
     return goal;
   };
-  const files = () => [...g.drive('A').files.values()].filter((f) => f.appProperties?.kind === 'goal');
+  const files = () =>
+    [...g.drive('A').files.values()].filter(
+      (f) => f.appProperties?.kind === 'goal',
+    );
 
   it('goes to Drive with the first sync, and a second device gets it', async () => {
     const goal = put();
@@ -550,10 +719,17 @@ describe('the goal', () => {
   it('a newer goal on Drive replaces an unchanged one here', async () => {
     const mine = put();
     await syncNow({ interactive: true });
-    const theirs = { ...mine, name: 'From elsewhere', updatedAt: mine.updatedAt + 5000 };
+    const theirs = {
+      ...mine,
+      name: 'From elsewhere',
+      updatedAt: mine.updatedAt + 5000,
+    };
     const f = files()[0];
     f.bytes = enc.encode(JSON.stringify(theirs));
-    f.appProperties = { ...f.appProperties, rev: String(Number(f.appProperties?.rev) + 1) };
+    f.appProperties = {
+      ...f.appProperties,
+      rev: String(Number(f.appProperties?.rev) + 1),
+    };
     await syncNow();
     expect(loadGoal()?.name).toBe('From elsewhere');
   });
@@ -561,10 +737,17 @@ describe('the goal', () => {
   it('when both changed, the newer goal wins and the conflict is counted', async () => {
     const mine = put();
     await syncNow({ interactive: true });
-    const older = { ...mine, name: 'Older there', updatedAt: mine.updatedAt - 10_000 };
+    const older = {
+      ...mine,
+      name: 'Older there',
+      updatedAt: mine.updatedAt - 10_000,
+    };
     const f = files()[0];
     f.bytes = enc.encode(JSON.stringify(older));
-    f.appProperties = { ...f.appProperties, rev: String(Number(f.appProperties?.rev) + 1) };
+    f.appProperties = {
+      ...f.appProperties,
+      rev: String(Number(f.appProperties?.rev) + 1),
+    };
     put({ ...mine, name: 'Newer here', updatedAt: mine.updatedAt + 1000 });
     await syncNow();
     expect(dec.decode(files()[0].bytes)).toContain('Newer here');
@@ -577,7 +760,10 @@ describe('the goal', () => {
     await syncNow({ interactive: true });
     const f = files()[0];
     f.bytes = enc.encode('not json');
-    f.appProperties = { ...f.appProperties, rev: String(Number(f.appProperties?.rev) + 1) };
+    f.appProperties = {
+      ...f.appProperties,
+      rev: String(Number(f.appProperties?.rev) + 1),
+    };
     put({ ...mine, name: 'Edited', updatedAt: mine.updatedAt + 1 });
     await syncNow();
     expect(loadGoal()?.name).toBe('Edited');
@@ -586,6 +772,8 @@ describe('the goal', () => {
   it('is not listed among the items you can view or delete one by one', async () => {
     put();
     await syncNow({ interactive: true });
-    expect((await driveDestination.list()).some((x) => x.id.includes('goal'))).toBe(false);
+    expect(
+      (await driveDestination.list()).some((x) => x.id.includes('goal')),
+    ).toBe(false);
   });
 });

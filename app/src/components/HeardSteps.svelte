@@ -28,34 +28,65 @@
     paleKey?: string;
   } = $props();
 
-  const ranged = (i: number) => lo !== null && hi !== null && i >= lo && i <= hi && i !== band;
+  const ranged = (i: number) =>
+    lo !== null && hi !== null && i >= lo && i <= hi && i !== band;
   const anyRange = $derived(BAND_SHORT.some((_, i) => ranged(i)));
-  const key = $derived(band !== null && (!!solidKey || anyRange || you !== null));
+  const key = $derived(
+    band !== null && (!!solidKey || anyRange || you !== null),
+  );
 </script>
 
-<div class="hsteps" class:none={band === null} role="img" aria-label={label} data-testid="heard-steps">
+<div
+  class="hsteps"
+  class:none={band === null}
+  role="img"
+  aria-label={label}
+  data-testid="heard-steps"
+>
   {#each BAND_SHORT as s, i (s)}
     <span class:rg={ranged(i)} class:cur={i === band} data-step={i + 1}>
       {#if marker && band !== null}
         <span class="you">
           {#if you === i}
-            <svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true" data-testid="heard-you">
+            <svg
+              width="18"
+              height="18"
+              viewBox="-9 -9 18 18"
+              aria-hidden="true"
+              data-testid="heard-you"
+            >
               <path d="M0 -7.5L7.5 0L0 7.5L-7.5 0Z" />
             </svg>
           {/if}
         </span>
       {/if}
       <span class="blk"></span>
-      {#if band !== null}<span class="sl">{s}</span>{/if}
+      {#if band !== null}
+        <span class="sl">{s}</span>
+      {/if}
     </span>
   {/each}
 </div>
 {#if key}
   <div class="hkey" aria-hidden="true" data-testid="heard-key">
-    {#if solidKey}<span><i class="sw solid"></i>{solidKey}</span>{/if}
-    {#if anyRange}<span><i class="sw pale"></i>{paleKey}</span>{/if}
+    {#if solidKey}
+      <span><i class="sw solid"></i>{solidKey}</span>
+    {/if}
+    {#if anyRange}
+      <span><i class="sw pale"></i>{paleKey}</span>
+    {/if}
     {#if you !== null}
-      <span><svg class="you-key" aria-hidden="true" width="12" height="12" viewBox="-6 -6 12 12"><path d="M0 -5L5 0L0 5L-5 0Z" /></svg>You</span>
+      <span
+        ><svg
+          class="you-key"
+          aria-hidden="true"
+          width="12"
+          height="12"
+          viewBox="-6 -6 12 12"
+        >
+          <path d="M0 -5L5 0L0 5L-5 0Z" /></svg
+        >You</span
+      >
     {/if}
   </div>
 {/if}

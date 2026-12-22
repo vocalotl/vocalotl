@@ -67,11 +67,18 @@ function call<T>(
 export const checkAudio = (audio: Float32Array, rate: number) =>
   call<CheckReport>('check', audio, rate);
 /// `processing`: the browser kept its sound processing on (the take's weight is then not compared).
-export const analyze = (audio: Float32Array, rate: number, passage: PassageId, processing = false) =>
-  call<Take>('analyze', audio, rate, passage, processing);
+export const analyze = (
+  audio: Float32Array,
+  rate: number,
+  passage: PassageId,
+  processing = false,
+) => call<Take>('analyze', audio, rate, passage, processing);
 /// A file: its text is detected (`last` is tried first) and the result is of that text.
-export const analyzeFile = (audio: Float32Array, rate: number, last: PassageId) =>
-  call<{ passage: PassageId; take: Take }>('detect', audio, rate, last);
+export const analyzeFile = (
+  audio: Float32Array,
+  rate: number,
+  last: PassageId,
+) => call<{ passage: PassageId; take: Take }>('detect', audio, rate, last);
 /// The recording at 16 kHz, the rate it is stored and analysed at.
 export const resample16k = (audio: Float32Array, rate: number) =>
   call<Float32Array>('resample', audio, rate);

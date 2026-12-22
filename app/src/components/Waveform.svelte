@@ -165,7 +165,8 @@
   </p>
 {:else if signInNeeded}
   <p class="small muted" data-testid="audio-signin">
-    Sign in with Google in <a href="#/settings">Settings</a> to play this recording.
+    Sign in with Google in <a href="#/settings">Settings</a> to play this
+    recording.
   </p>
 {:else if missing}
   <p class="small muted" data-testid="no-recording">

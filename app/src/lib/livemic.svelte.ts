@@ -10,7 +10,9 @@ export class LiveMic {
   mics = $state<MicInfo[]>([]);
   error = $state('');
 
-  async open(id: string | undefined = this.id ?? savedMic()): Promise<Mic | null> {
+  async open(
+    id: string | undefined = this.id ?? savedMic(),
+  ): Promise<Mic | null> {
     this.error = '';
     try {
       this.close();

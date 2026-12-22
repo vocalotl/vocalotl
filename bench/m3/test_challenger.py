@@ -1,4 +1,5 @@
 """Tests for bench/m3/challenger.py. Run: python3 -I bench/m3/test_challenger.py (or pytest bench/m3). Synthetic data only."""
+
 import json
 import os
 import shutil
@@ -14,19 +15,34 @@ from m3.test_m3 import CFG, Env, make_tree  # noqa: E402
 
 
 def _line(c, s, n, v):
-    return json.dumps({"corpus": c, "speaker": s, "n_utts": n, "embedding": [float(x) for x in v]})
+    return json.dumps(
+        {"corpus": c, "speaker": s, "n_utts": n, "embedding": [float(x) for x in v]}
+    )
 
 
 def test_merge_weights_a_repeated_speaker_by_utterance_count():
     root = tempfile.mkdtemp()
     try:
         a, b = os.path.join(root, "a.jsonl"), os.path.join(root, "b.jsonl")
-        open(a, "w").write(_line("commonvoice", "x", 20, np.full(192, 1.0)) + "\n" + _line("commonvoice", "y", 3, np.zeros(192)) + "\n")
-        open(b, "w").write(_line("commonvoice", "x", 5, np.full(192, 6.0)) + "\n" + _line("vctk", "p1", 2, np.ones(192)) + "\n")
+        open(a, "w").write(
+            _line("commonvoice", "x", 20, np.full(192, 1.0))
+            + "\n"
+            + _line("commonvoice", "y", 3, np.zeros(192))
+            + "\n"
+        )
+        open(b, "w").write(
+            _line("commonvoice", "x", 5, np.full(192, 6.0))
+            + "\n"
+            + _line("vctk", "p1", 2, np.ones(192))
+            + "\n"
+        )
         out = os.path.join(root, "out")
         res = challenger.merge_shards([a, b], out, "vT")
         assert res == {"commonvoice": (2, 1), "vctk": (1, 0)}, res
-        rows = [json.loads(l) for l in open(os.path.join(out, "commonvoice.embeddings.vT.jsonl"))]
+        rows = [
+            json.loads(l)
+            for l in open(os.path.join(out, "commonvoice.embeddings.vT.jsonl"))
+        ]
         assert [r["speaker"] for r in rows] == ["x", "y"] and rows[0]["n_utts"] == 25
         assert abs(rows[0]["embedding"][0] - (20 * 1 + 5 * 6) / 25) < 1e-4
     finally:
@@ -57,7 +73,11 @@ def test_dev_report_reads_dev_folds_only_and_offers_no_locked_path():
         ed = os.path.join(root, "emb")
         os.makedirs(ed)
         rng = np.random.default_rng(1)
-        ids = {"librispeech": ["10", "11", "12", "13"], "vctk": ["p1", "p2"], "commonvoice": ["aa", "bb", "cc"]}
+        ids = {
+            "librispeech": ["10", "11", "12", "13"],
+            "vctk": ["p1", "p2"],
+            "commonvoice": ["aa", "bb", "cc"],
+        }
         for c, l in ids.items():
             with open(os.path.join(ed, "%s.embeddings.vT.jsonl" % c), "w") as f:
                 for s in l:
@@ -65,10 +85,18 @@ def test_dev_report_reads_dev_folds_only_and_offers_no_locked_path():
         p.embeddings = ed
         with Env(None):
             df, X, missing = challenger.load_frame("vT", p, CFG)
-        assert missing == [] and sorted(df["speaker"]) == ["10", "11", "aa", "cc", "p1"]  # no test (12, p2, bb), no excluded (13)
+        assert missing == [] and sorted(df["speaker"]) == [
+            "10",
+            "11",
+            "aa",
+            "cc",
+            "p1",
+        ]  # no test (12, p2, bb), no excluded (13)
         assert X.shape == (5, 192)
         # the dev commands offer no locked path: load_frame reads dev folds only, and the CLI has no --locked
-        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "challenger.py")).read()
+        src = open(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "challenger.py")
+        ).read()
         assert "--locked" not in src and "locked=True" not in src.split("def main")[1]
     finally:
         shutil.rmtree(root)

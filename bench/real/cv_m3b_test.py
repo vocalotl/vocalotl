@@ -20,7 +20,9 @@ sys.path.insert(0, os.path.join(HERE, "../../crates/pipeline/adapters"))
 import draw_test_v3 as D
 import commonvoice as cv
 
-GAP = 50000  # a new session starts where consecutive clip numbers differ by more than this
+GAP = (
+    50000
+)  # a new session starts where consecutive clip numbers differ by more than this
 MIN_CLIPS = 12  # a candidate needs two sessions of at least this many clips
 MAX_CLIPS = 24  # clips taken from each of the two chosen sessions
 MIN_TOKENS_SESSION = 60  # frozen code rule of crates/dsp/examples/m3b.rs `sessions`
@@ -119,8 +121,12 @@ def draw(a):
         and s["speaker"] not in excl
     }
     print(f"fold 4 speakers labelled F/M and not excluded or R3-dropped: {len(cand)}")
-    paths = collections.defaultdict(set)  # sid -> clip paths, from the speaker's own subset
-    present = collections.defaultdict(set)  # sid -> subsets whose tables hold the speaker
+    paths = collections.defaultdict(
+        set
+    )  # sid -> clip paths, from the speaker's own subset
+    present = collections.defaultdict(
+        set
+    )  # sid -> subsets whose tables hold the speaker
     for slug in slugs:
         ids = {}
         n_rows = 0
@@ -162,9 +168,7 @@ def draw(a):
             S2=[p for _, p in sess[s][ch[1]][:MAX_CLIPS]],
             sessions=[ch[0], ch[1]],
         )
-    priv_bytes = json.dumps(
-        dict(speakers=private), sort_keys=True, indent=0
-    ).encode()
+    priv_bytes = json.dumps(dict(speakers=private), sort_keys=True, indent=0).encode()
     open(a.out_private, "wb").write(priv_bytes)
     lst = dict(
         rule=RULE,
@@ -200,7 +204,10 @@ def draw(a):
 def fetch(a):
     sel = read_json(a.selection)["speakers"]
     lst = read_json(a.list)
-    if hashlib.sha256(open(a.selection, "rb").read()).hexdigest() != lst["private_selection_sha256"]:
+    if (
+        hashlib.sha256(open(a.selection, "rb").read()).hexdigest()
+        != lst["private_selection_sha256"]
+    ):
         raise SystemExit("private selection does not match the committed list (sha256)")
     mine = {s: v for s, v in sel.items() if v["slug"] == a.slug}
     for s, v in mine.items():  # the committed list and the private selection must agree
@@ -319,17 +326,30 @@ def main():
     common_args.add_argument("--local-archives", default="")
     d = sub.add_parser("draw", parents=[common_args])
     d.add_argument("--datasets", required=True)
-    d.add_argument("--splits", default=os.path.join(HERE, "../../data/splits/m3_speakers_commonvoice.json"))
-    d.add_argument("--exclusions", default=os.path.join(HERE, "../../data/validation/exclusions_commonvoice.json"))
+    d.add_argument(
+        "--splits",
+        default=os.path.join(HERE, "../../data/splits/m3_speakers_commonvoice.json"),
+    )
+    d.add_argument(
+        "--exclusions",
+        default=os.path.join(HERE, "../../data/validation/exclusions_commonvoice.json"),
+    )
     d.add_argument("--drop-clients", required=True)
-    d.add_argument("--n", type=int, default=30, help="speakers to draw (30; smaller only in the mock test)")
+    d.add_argument(
+        "--n",
+        type=int,
+        default=30,
+        help="speakers to draw (30; smaller only in the mock test)",
+    )
     d.add_argument("--out-list", required=True)
     d.add_argument("--out-private", required=True)
     d.set_defaults(f=draw)
     f = sub.add_parser("fetch", parents=[common_args])
     f.add_argument("--slug", required=True)
     f.add_argument("--selection", required=True)
-    f.add_argument("--list", default=os.path.join(HERE, "m3b_test_list_v3_commonvoice.json"))
+    f.add_argument(
+        "--list", default=os.path.join(HERE, "m3b_test_list_v3_commonvoice.json")
+    )
     f.set_defaults(f=fetch)
     h = sub.add_parser("hum-flagged")
     h.add_argument("out")

@@ -18,17 +18,37 @@
 </script>
 
 <table class="stk" aria-labelledby={id}>
-  <thead
-    ><tr
-      >{#each head as h, i (i)}<th scope="col" class:r={i > 0}>{h}</th>{/each}{#if bars}<th scope="col"><span class="sr-only">Share</span></th>{/if}</tr
-    ></thead
-  >
+  <thead>
+    <tr>
+      {#each head as h, i (i)}
+        <th scope="col" class:r={i > 0}>{h}</th>
+      {/each}
+      {#if bars}
+        <th scope="col"><span class="sr-only">Share</span></th>
+      {/if}
+    </tr>
+  </thead>
   <tbody>
     {#each rows as r, ri (ri)}
       <tr>
         <th scope="row" class:nw={String(r[0]).length <= SHORT_NAME}>{r[0]}</th>
-        {#each r.slice(1) as c, i (i)}<td class="r" class:blank={c === ''} class:nw={String(c).length <= SHORT_VALUE} data-l={head[i + 1]}>{c}</td>{/each}
-        {#if bars}<td class="barc" aria-hidden="true"><span class="bar"><i style="width:{Math.round(bars[ri] * 100)}%"></i></span></td>{/if}
+        {#each r.slice(1) as c, i (i)}
+          <td
+            class="r"
+            class:blank={c === ''}
+            class:nw={String(c).length <= SHORT_VALUE}
+            data-l={head[i + 1]}
+          >
+            {c}
+          </td>
+        {/each}
+        {#if bars}
+          <td class="barc" aria-hidden="true">
+            <span class="bar"
+              ><i style="width:{Math.round(bars[ri] * 100)}%"></i
+            ></span>
+          </td>
+        {/if}
       </tr>
     {/each}
   </tbody>
@@ -120,7 +140,7 @@
       display: none;
     }
     td[data-l]::before {
-      content: attr(data-l) ': ';
+      content: attr(data-l) ": ";
       color: var(--text-muted);
     }
     .barc {

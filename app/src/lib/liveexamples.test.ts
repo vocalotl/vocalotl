@@ -23,7 +23,16 @@ function ref(): Reference {
   f0.push(110);
   scale.push(1);
   clip.push('low');
-  return { n: f0.length, f0, scale, lo: scale, hi: scale, label: f0.map(() => 'F'), corpus: f0.map(() => 'VCTK'), clip };
+  return {
+    n: f0.length,
+    f0,
+    scale,
+    lo: scale,
+    hi: scale,
+    label: f0.map(() => 'F'),
+    corpus: f0.map(() => 'VCTK'),
+    clip,
+  };
 }
 describe('comparison voices', () => {
   it('uses only voices with a clip, near the pitch', () => {
@@ -40,7 +49,9 @@ describe('comparison voices', () => {
     expect(pickVoice(r, 190, 'brighter')).toEqual(b);
     expect(Math.abs(Math.log2(b.f0 / d.f0)) * 12).toBeLessThan(2);
     expect(pickVoice(r, 190, 'nearest')!.f0).toBe(190);
-    expect(pickVoice(r, 190, 'typical', d.scale)!.scale).toBeLessThanOrEqual(d.scale + 0.03);
+    expect(pickVoice(r, 190, 'typical', d.scale)!.scale).toBeLessThanOrEqual(
+      d.scale + 0.03,
+    );
   });
   it('gives nothing when no voice has a clip', () => {
     expect(pickVoice({ ...ref(), clip: [] }, 190, 'nearest')).toBeNull();

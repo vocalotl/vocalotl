@@ -8,7 +8,7 @@ Research: `docs/research/extra-passages.md` (texts and licences), `docs/research
 
 Owner: "Approved." The five recommendations below are approved as written:
 
-1. Add The North Wind and the Sun (Townsend 1867 wording), *Bakery* and *Storm*.
+1. Add The North Wind and the Sun (Townsend 1867 wording), _Bakery_ and _Storm_.
 2. Townsend's wording, not the 1912 IPA printing.
 3. Compare only sessions of the same text; the text joins the change rule's setup key with its own reason, shown as "Not compared · Different text"; no per-text offsets; the Map and the perception estimate still show for every text, marked with the text's icon.
 4. The choice lives on the Read step as four tiles, defaulting to the last text used; no Settings entry.
@@ -18,14 +18,14 @@ Built from these mockups on 2026-12-18 (`docs/research/extra-passages.md`, list 
 
 ## Screens
 
-| screen | light | dark |
-|---|---|---|
+| screen                                        | light                                                   | dark                                                              |
+| --------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- |
 | Choose the text (Read step, before recording) | `png/passage-pick-390.png`, `png/passage-pick-1440.png` | `png/passage-pick-dark-390.png`, `png/passage-pick-dark-1440.png` |
-| Choose another text: one badge, said once | `png/passage-pick-wind-390.png`, `-1440` | `png/passage-pick-wind-dark-390.png`, `-1440` |
-| Result: Not compared · Different text | `png/passage-result-390.png`, `-1440` | `png/passage-result-dark-390.png`, `-1440` |
-| Result: same text, compared | `png/passage-result-same-390.png`, `-1440` | |
-| Progress: one text at a time | `png/passage-progress-390.png`, `-1440` | `png/passage-progress-dark-390.png`, `-1440` |
-| Progress: the other text | `png/passage-progress-wind-390.png`, `-1440` | `png/passage-progress-wind-dark-390.png`, `-1440` |
+| Choose another text: one badge, said once     | `png/passage-pick-wind-390.png`, `-1440`                | `png/passage-pick-wind-dark-390.png`, `-1440`                     |
+| Result: Not compared · Different text         | `png/passage-result-390.png`, `-1440`                   | `png/passage-result-dark-390.png`, `-1440`                        |
+| Result: same text, compared                   | `png/passage-result-same-390.png`, `-1440`              |                                                                   |
+| Progress: one text at a time                  | `png/passage-progress-390.png`, `-1440`                 | `png/passage-progress-dark-390.png`, `-1440`                      |
+| Progress: the other text                      | `png/passage-progress-wind-390.png`, `-1440`            | `png/passage-progress-wind-dark-390.png`, `-1440`                 |
 
 Mockups: `mockups/passage-pick.html`, `passage-result.html`, `passage-progress.html` (shared parts `assets/passages.js`, `passages.css`, `passages-icons.js`). Rendered with `render.cjs --only passage`.
 
@@ -47,7 +47,7 @@ Mockups: `mockups/passage-pick.html`, `passage-result.html`, `passage-progress.h
 
 ## Questions for the owner (5)
 
-1. **Which extra texts?** Recommendation: three, all with clear terms: *The North Wind and the Sun* (Townsend 1867, public domain everywhere), and two texts written for Vocalotl, *Bakery* and *Storm*, which carry more of the sounds the measures use (every resonance vowel 4+ times, /s/ about twice as often as Rainbow). Rejected for unclear or restrictive terms: Please call Stella (non-commercial, share-alike), Grandfather, Arthur the Rat, Caterpillar.
+1. **Which extra texts?** Recommendation: three, all with clear terms: _The North Wind and the Sun_ (Townsend 1867, public domain everywhere), and two texts written for Vocalotl, _Bakery_ and _Storm_, which carry more of the sounds the measures use (every resonance vowel 4+ times, /s/ about twice as often as Rainbow). Rejected for unclear or restrictive terms: Please call Stella (non-commercial, share-alike), Grandfather, Arthur the Rat, Caterpillar.
 2. **Which North Wind wording?** Recommendation: Townsend's 1867 wording (public domain everywhere). The phonetics wording ("...were disputing which was the stronger...") is the famous one but its 1912 printing names no author, so it is clear only in the US.
 3. **Comparing across texts.** Recommendation: compare only sessions of the same text, as the mockups show. Measured on 105 VCTK speakers reading four texts (`docs/research/passage-shift-results.md`): pitch is comparable across texts, resonance is not (false claims 5.9-9.4% against at most 5%), and a fixed offset per text does not fix it. For a new text, the Map and the perception estimate would compare against voices measured on other texts: show them with the text mark (Rainbow-based evidence) or hide them for that text. My recommendation: show them, with the mark, since the map already compares across texts today.
 4. **Where the choice lives.** Recommendation: on the Read step above the text, defaulting to your last text (mockups `passage-pick`). Alternative: a Settings entry; it hides the choice from the moment it matters.

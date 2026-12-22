@@ -14,15 +14,25 @@ export type LiveReading = Reading & { noise?: boolean };
 
 /** How long (s) the engine has listened: the audio it has answered for, so that a slow start or a busy device does not count against a
  *  voice it has not reached yet; the wall clock while no frame has come at all. */
-export const heard = (frames: number, clockS: number) => (frames ? frames * HOP_S : clockS);
+export const heard = (frames: number, clockS: number) =>
+  frames ? frames * HOP_S : clockS;
 
 /** `heardS`: how long the engine has listened (`heard`). */
-export function gapOf(r: LiveReading, listening: boolean, heardS: number): Gap | null {
+export function gapOf(
+  r: LiveReading,
+  listening: boolean,
+  heardS: number,
+): Gap | null {
   if (!listening) return null;
   if (r.noise) return 'noise';
   if (r.voiced) return null;
-  const quiet = Number.isFinite(r.quietS) ? r.quietS >= NO_VOICE_S : heardS >= NO_VOICE_FIRST_S;
+  const quiet = Number.isFinite(r.quietS)
+    ? r.quietS >= NO_VOICE_S
+    : heardS >= NO_VOICE_FIRST_S;
   return quiet ? 'silent' : null;
 }
 
-export const GAP_TEXT: Record<Gap, string> = { silent: 'No voice', noise: 'Noise' };
+export const GAP_TEXT: Record<Gap, string> = {
+  silent: 'No voice',
+  noise: 'Noise',
+};

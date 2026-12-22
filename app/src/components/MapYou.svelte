@@ -13,11 +13,7 @@
 <g transform="translate({x} {y})">
   <g class="drop">
     <circle r="15" class="halo-you" />
-    <path
-      d="M0 -10l10 10l-10 10l-10 -10z"
-      class="you"
-      data-testid="you"
-    />
+    <path d="M0 -10l10 10l-10 10l-10 -10z" class="you" data-testid="you" />
   </g>
   {#if !preview}
     <g class="youpill" transform="translate(14 -34)" aria-hidden="true">
@@ -27,13 +23,7 @@
   {/if}
   {#if preview && label}
     <g class="youlabel" transform="translate(14 22)" aria-hidden="true">
-      <rect
-        x="0"
-        y="-12"
-        width={label.length * 7.4 + 20}
-        height="24"
-        rx="12"
-      />
+      <rect x="0" y="-12" width={label.length * 7.4 + 20} height="24" rx="12" />
       <text x="10" y="4">{label}</text>
     </g>
   {/if}

@@ -22,8 +22,10 @@
   {...rest}
   class="chip {tone}"
   aria-expanded={open}
-  aria-controls={controls}>{@render children()}</button
+  aria-controls={controls}
 >
+  {@render children()}
+</button>
 
 <style>
   .chip {

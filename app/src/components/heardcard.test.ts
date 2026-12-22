@@ -10,8 +10,19 @@ import type { Session } from '../lib/storage';
 const root = resolve(process.cwd(), '..');
 const json = (p: string) => JSON.parse(readFileSync(resolve(root, p), 'utf8'));
 const model = json('bench/m3/m3_model.json');
-const c = (json('app/src/lib/m3_parity.fixture.json').cases as { values: Record<string, number | null>; p_true: number; less_certain: boolean }[])
-  .find((x) => !x.less_certain && x.p_true > 0.45 && x.p_true < 0.55 && Object.values(x.values).every((v) => v !== null))!;
+const c = (
+  json('app/src/lib/m3_parity.fixture.json').cases as {
+    values: Record<string, number | null>;
+    p_true: number;
+    less_certain: boolean;
+  }[]
+).find(
+  (x) =>
+    !x.less_certain &&
+    x.p_true > 0.45 &&
+    x.p_true < 0.55 &&
+    Object.values(x.values).every((v) => v !== null),
+)!;
 const v = c.values as Record<string, number>;
 const scale = Math.exp(v.ln_s);
 const session = {
@@ -46,12 +57,18 @@ describe('your own result card', () => {
     setPerception('on');
     render(PerceptionCard, { session, onnew: () => {} });
     const img = await waitFor(() => screen.getByTestId('heard-steps'));
-    expect(screen.getByTestId('perception-answer')).toHaveTextContent('Could be either');
+    expect(screen.getByTestId('perception-answer')).toHaveTextContent(
+      'Could be either',
+    );
     expect(img).toHaveAttribute('role', 'img');
-    expect(img.getAttribute('aria-label')).toMatch(/^Band 3 of 5\. One take: (leans )?masculine to (leans )?feminine\.$/);
+    expect(img.getAttribute('aria-label')).toMatch(
+      /^Band 3 of 5\. One take: (leans )?masculine to (leans )?feminine\.$/,
+    );
     expect(img.querySelectorAll('.rg').length).toBeGreaterThan(0);
     expect(img.querySelector('.cur')).toHaveTextContent('Either way');
-    expect(within(screen.getByTestId('heard-key')).getByText('One-take range')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('heard-key')).getByText('One-take range'),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('heard-you')).toBeNull();
   });
 });

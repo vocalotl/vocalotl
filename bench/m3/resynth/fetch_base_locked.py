@@ -4,6 +4,7 @@ Usage: fetch_base_locked.py --work DIR [--list FILE]
 The speakers sit in the original LibriSpeech subsets named in the list (train-clean-360, train-other-500, test-clean). Per parquet file only the
 `speaker_id` column is read first; whole row groups are fetched only where a base voice has rows. Utterances: sha256 order of the id among those with
 at least 25 words, 10 per speaker (same rule as fetch_base.py). Writes DIR/manifest.tsv (meta sex=F|M, the list's label)."""
+
 import argparse, collections, hashlib, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,7 +32,12 @@ def main():
         for path in librispeech.hf_files(subset):
             pf = librispeech.hf_open(path)
             for g in range(pf.metadata.num_row_groups):
-                ids = {str(v) for v in pf.read_row_group(g, columns=["speaker_id"]).column(0).to_pylist()}
+                ids = {
+                    str(v)
+                    for v in pf.read_row_group(g, columns=["speaker_id"])
+                    .column(0)
+                    .to_pylist()
+                }
                 if not ids & want:
                     continue
                 for r in pf.read_row_group(g).to_pylist():
@@ -45,10 +51,26 @@ def main():
     n = 0
     for s in sorted(sex):
         for r in sorted(rows[s], key=lambda r: H("utt", r["id"]))[: a.utts]:
-            man.add("librispeech", s, r["id"], r["audio"]["bytes"], "flac", r["text"], {"sex": sex[s]})
+            man.add(
+                "librispeech",
+                s,
+                r["id"],
+                r["audio"]["bytes"],
+                "flac",
+                r["text"],
+                {"sex": sex[s]},
+            )
             n += 1
     man.close()
-    print("%d speakers (%d F, %d M), %d utterances" % (len(sex), sum(v == "F" for v in sex.values()), sum(v == "M" for v in sex.values()), n))
+    print(
+        "%d speakers (%d F, %d M), %d utterances"
+        % (
+            len(sex),
+            sum(v == "F" for v in sex.values()),
+            sum(v == "M" for v in sex.values()),
+            n,
+        )
+    )
 
 
 if __name__ == "__main__":

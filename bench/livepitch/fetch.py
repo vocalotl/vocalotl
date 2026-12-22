@@ -4,6 +4,7 @@ N_UTT utterances, its first N_UTT utterances (sorted by id), joined with SILENCE
 WORK/speech/<split>/<spk>.wav.
 Noise: DEMAND (CC BY 4.0, zenodo record 1227121), 16 kHz, channel 1 of each environment: WORK/noise/<split>/<ENV>.wav. Environments split
 by rule below (explore: the first of each DEMAND category, alphabetically; confirm: the rest). Nothing is written inside the checkout."""
+
 import io, json, os, sys, tarfile, urllib.request, zipfile
 import numpy as np
 import soundfile as sf
@@ -21,18 +22,29 @@ ENVS = {
     "S": ["SPSQUARE", "STRAFFIC"],
     "T": ["TBUS", "TCAR", "TMETRO"],
 }
-NOISE_SPLIT = {"explore": [v[0] for v in ENVS.values()], "confirm": [e for v in ENVS.values() for e in v[1:]]}
+NOISE_SPLIT = {
+    "explore": [v[0] for v in ENVS.values()],
+    "confirm": [e for v in ENVS.values() for e in v[1:]],
+}
 
 
 def speech(lst, work):
-    want = {s: ("explore" if s in lst["explore"]["F"] + lst["explore"]["M"] else "confirm") for s in lst["sex"]}
+    want = {
+        s: ("explore" if s in lst["explore"]["F"] + lst["explore"]["M"] else "confirm")
+        for s in lst["sex"]
+    }
     got = {}
-    r = urllib.request.urlopen(urllib.request.Request(URL, headers={"User-Agent": "vocalotl-research"}), timeout=600)
+    r = urllib.request.urlopen(
+        urllib.request.Request(URL, headers={"User-Agent": "vocalotl-research"}),
+        timeout=600,
+    )
     with tarfile.open(fileobj=r, mode="r|gz") as t:
         for m in t:
             p = m.name.split("/")
             if len(p) == 5 and m.isfile() and p[2] in want and p[4].endswith(".flac"):
-                got.setdefault(p[2], {}).setdefault(p[3], {})[p[4][:-5]] = t.extractfile(m).read()
+                got.setdefault(p[2], {}).setdefault(p[3], {})[p[4][:-5]] = (
+                    t.extractfile(m).read()
+                )
     for spk, split in sorted(want.items()):
         chs = sorted(c for c, u in got.get(spk, {}).items() if len(u) >= N_UTT)
         ch = chs[0]
@@ -42,7 +54,12 @@ def speech(lst, work):
             assert fs == 16000
             parts += [x, np.zeros(int(SILENCE_S * fs), np.float32)]
         os.makedirs(f"{work}/speech/{split}", exist_ok=True)
-        sf.write(f"{work}/speech/{split}/{spk}.wav", np.concatenate([np.zeros(int(SILENCE_S * 16000), np.float32)] + parts), 16000, subtype="PCM_16")
+        sf.write(
+            f"{work}/speech/{split}/{spk}.wav",
+            np.concatenate([np.zeros(int(SILENCE_S * 16000), np.float32)] + parts),
+            16000,
+            subtype="PCM_16",
+        )
         print("speech", split, spk, ch, flush=True)
 
 

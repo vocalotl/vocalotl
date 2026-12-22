@@ -19,7 +19,13 @@
   import HeardSteps from './HeardSteps.svelte';
   import HeardMini from './HeardMini.svelte';
   import Badge from '../design/Badge.svelte';
-  import { heardOf, heardText, inBetween, spanText, type HeardTable } from '../lib/heard';
+  import {
+    heardOf,
+    heardText,
+    inBetween,
+    spanText,
+    type HeardTable,
+  } from '../lib/heard';
   import { BAND_SHORT, BAND_TITLE, type Band } from '../lib/perception';
   import Ear from '@lucide/svelte/icons/ear';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
@@ -78,9 +84,13 @@
   const i = $derived(selected?.kind === 'ref' ? selected.index : -1);
   const voice = $derived(heardOf(heard, i));
   const ringed = $derived(highlight && inBetween(heard, i));
-  const youShort = $derived(youBand === null ? '' : BAND_SHORT[youBand].toLowerCase());
+  const youShort = $derived(
+    youBand === null ? '' : BAND_SHORT[youBand].toLowerCase(),
+  );
   const female = $derived(i >= 0 && reference.label[i] === 'F');
-  const title = $derived(!labels ? 'Comparison voice' : female ? 'Female voice' : 'Male voice');
+  const title = $derived(
+    !labels ? 'Comparison voice' : female ? 'Female voice' : 'Male voice',
+  );
   const dur = $derived(i >= 0 ? (reference.dur?.[i] ?? 0) : 0);
   const clip = $derived(i >= 0 ? (reference.clip?.[i] ?? '') : '');
   const source = $derived(
@@ -154,9 +164,18 @@
   const inTarget = $derived.by(() => {
     if (!goal || i < 0) return [];
     const out: { ok: boolean; text: string }[] = [];
-    const chk = (name: string, v: number, b: [number, number] | null, d: number, u: string) => {
+    const chk = (
+      name: string,
+      v: number,
+      b: [number, number] | null,
+      d: number,
+      u: string,
+    ) => {
       if (!b) return;
-      const t = u === ' %' ? fmtResRange(b[0], b[1]) : `${b[0].toFixed(d)}–${b[1].toFixed(d)}${u}`;
+      const t =
+        u === ' %'
+          ? fmtResRange(b[0], b[1])
+          : `${b[0].toFixed(d)}–${b[1].toFixed(d)}${u}`;
       out.push(
         v < b[0]
           ? { ok: false, text: `${name} below ${t}` }
@@ -185,14 +204,21 @@
   <svg width={size} height={size} viewBox="-8 -8 16 16" aria-hidden="true">
     <path
       d={markerPath([[0, 0]], !labels || isF ? 'circle' : 'triangle', 5.5)}
-      fill={!labels ? 'var(--text-muted)' : isF ? 'var(--female)' : 'var(--male)'}
+      fill={
+        !labels ? 'var(--text-muted)' : isF ? 'var(--female)' : 'var(--male)'
+      }
     />
   </svg>
 {/snippet}
 {#snippet headMark(size: number)}
   {#if ringed}
     <svg width={size} height={size} viewBox="-8 -8 16 16" aria-hidden="true">
-      <circle r="5.5" fill="var(--surface)" stroke="var(--text)" stroke-width="2.5" />
+      <circle
+        r="5.5"
+        fill="var(--surface)"
+        stroke="var(--text)"
+        stroke-width="2.5"
+      />
     </svg>
   {:else}
     {@render marker(female, size)}
@@ -290,7 +316,10 @@
     {#if voice !== undefined}
       <div class="row hline" data-testid="heard">
         <span class="hic"><Ear size={16} aria-hidden="true" /></span>
-        <span class="sr-only">Heard as: {heardText(voice)}.{youBand === null || !voice ? '' : ` You: ${youShort}.`}</span>
+        <span class="sr-only"
+          >Heard as: {heardText(voice)}.{
+          youBand === null || !voice ? '' : ` You: ${youShort}.`}</span
+        >
         <span class="hcell" aria-hidden="true">
           <HeardMini heard={voice} />
           <b class="sm">{voice ? BAND_SHORT[voice.band] : 'Less certain'}</b>
@@ -347,7 +376,9 @@
           <b class="num" data-testid="cmp-pitch">{sign(dSt, 1)} st</b>
         </div>
         {#if stRange}
-          <div class="xs muted rng num">{sign(stRange[0], 1)} to {sign(stRange[1], 1)} st</div>
+          <div class="xs muted rng num">
+            {sign(stRange[0], 1)} to {sign(stRange[1], 1)} st
+          </div>
         {/if}
         <div class="cmp">
           <span class="muted">Resonance</span>
@@ -358,7 +389,9 @@
           <b class="num" data-testid="cmp-res">{sign(dPct, 0)} pts</b>
         </div>
         {#if pctRange}
-          <div class="xs muted rng num">{sign(pctRange[0], 0)} to {sign(pctRange[1], 0)} pts</div>
+          <div class="xs muted rng num">
+            {sign(pctRange[0], 0)} to {sign(pctRange[1], 0)} pts
+          </div>
         {/if}
         <p class="xs muted">{sentence}</p>
       </section>
@@ -367,14 +400,22 @@
     {/if}
     {@render heardSection()}
     {#if inTarget.length}
-      <section class="col" aria-label="Compared with your target" data-testid="vs-target">
+      <section
+        class="col"
+        aria-label="Compared with your target"
+        data-testid="vs-target"
+      >
         <h3>Compared with your target</h3>
         <ul class="tlist">
           {#each inTarget as t (t.text)}
             <li class="row sm">
               <span class:ok={t.ok} class="mkc">
-                {#if t.ok}<CircleCheck size={16} aria-hidden="true" />{:else}<CircleAlert size={16} aria-hidden="true" />{/if}
-              </span>{t.text}
+                {#if t.ok}
+                  <CircleCheck size={16} aria-hidden="true" />
+                {:else}
+                  <CircleAlert size={16} aria-hidden="true" />
+                {/if}</span
+              >{t.text}
             </li>
           {/each}
         </ul>

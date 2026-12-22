@@ -36,7 +36,11 @@
   };
   const STEPS = [
     { icon: Ear, name: 'Sound check', text: '5 seconds. Skip any time.' },
-    { icon: BookOpen, name: 'Read aloud', text: 'Read the text shown on screen.' },
+    {
+      icon: BookOpen,
+      name: 'Read aloud',
+      text: 'Read the text shown on screen.',
+    },
     {
       icon: ChartSpline,
       name: 'See your result',
@@ -48,9 +52,7 @@
 <section class="hero" aria-labelledby="home-h">
   <div class="copy">
     <div class="trust" data-testid="banner">
-      <Badge kind="accent" icon={ShieldCheck}
-        >Saved only on this device</Badge
-      >
+      <Badge kind="accent" icon={ShieldCheck}>Saved only on this device</Badge>
       <Badge icon={Info}>Early version</Badge>
     </div>
     <h1 id="home-h">See how your voice compares.</h1>

@@ -20,7 +20,11 @@ import numpy as np
 
 GB_TARGETS = [116, 145, 155, 165, 207]
 SS_LEVELS = [0, 50, 100]
-SS_F0_HZ = {0: 94.0, 50: 149.0, 100: 203.0}  # Table B of the supplement (doi 10.23641/asha.6170438), Full morph, pair 1 (/aba/)
+SS_F0_HZ = {
+    0: 94.0,
+    50: 149.0,
+    100: 203.0,
+}  # Table B of the supplement (doi 10.23641/asha.6170438), Full morph, pair 1 (/aba/)
 SS_FF_F0_HZ = 140.0  # Table B: F0 of the formant-only morphs
 F0_TOL_ST = 1.0
 
@@ -40,7 +44,11 @@ def speaker_f0_range(sounds):
     """Pooled median and the pitch range of the speaker (de Looze and Hirst 2008: 0.75 q1 to 2.5 q3), from a first wide pass."""
     f = np.concatenate([f0_frames(s) for s in sounds])
     q1, q3 = np.percentile(f, [25, 75])
-    return float(np.median(f)), float(np.clip(0.75 * q1, 50, 400)), float(np.clip(2.5 * q3, 200, 900))
+    return (
+        float(np.median(f)),
+        float(np.clip(0.75 * q1, 50, 400)),
+        float(np.clip(2.5 * q3, 200, 900)),
+    )
 
 
 def change(snd, formant_ratio, f0_factor, floor, ceil):
@@ -51,7 +59,9 @@ def change(snd, formant_ratio, f0_factor, floor, ceil):
     new_med = 0.0
     if f0_factor != 1.0:
         new_med = float(np.median(f0_frames(snd, floor, ceil))) * f0_factor
-    out = call(snd, "Change gender", floor, ceil, float(formant_ratio), new_med, 1.0, 1.0)
+    out = call(
+        snd, "Change gender", floor, ceil, float(formant_ratio), new_med, 1.0, 1.0
+    )
     peak_in, peak_out = np.abs(snd.values).max(), np.abs(out.values).max()
     if peak_out > 0:
         out.values = out.values * (peak_in / peak_out)  # same peak as the base file
@@ -66,14 +76,27 @@ def recipes(sex, f0_hz, ln_s, ref):
     d_lns = ref["ln_s"][other] - ref["ln_s"][sex]
     hc_f0 = f0_hz * 2 ** (d_st / 12)
     hc_r = math.exp(d_lns)
-    rc = {"control": (None, 1.0), "hc_f0": (hc_f0, 1.0), "hc_ff": (None, hc_r), "hc_both": (hc_f0, hc_r)}
+    rc = {
+        "control": (None, 1.0),
+        "hc_f0": (hc_f0, 1.0),
+        "hc_ff": (None, hc_r),
+        "hc_both": (hc_f0, hc_r),
+    }
     for t in GB_TARGETS:
         rc[f"gb_{t}"] = (float(t), 1.0)
-    lns = lambda lvl: ref["ln_s"]["M"] + lvl / 100 * (ref["ln_s"]["F"] - ref["ln_s"]["M"])
+    lns = lambda lvl: ref["ln_s"]["M"] + lvl / 100 * (
+        ref["ln_s"]["F"] - ref["ln_s"]["M"]
+    )
     mid = lns(50)
     for lvl in SS_LEVELS:
-        rc[f"ss_f0_{lvl}"] = (SS_F0_HZ[lvl], math.exp(mid - ln_s))  # F0 morph: formants at the 50% (androgynous) level
-        rc[f"ss_ff_{lvl}"] = (SS_FF_F0_HZ, math.exp(lns(lvl) - ln_s))  # formant morph: F0 held at 140 Hz
+        rc[f"ss_f0_{lvl}"] = (
+            SS_F0_HZ[lvl],
+            math.exp(mid - ln_s),
+        )  # F0 morph: formants at the 50% (androgynous) level
+        rc[f"ss_ff_{lvl}"] = (
+            SS_FF_F0_HZ,
+            math.exp(lns(lvl) - ln_s),
+        )  # formant morph: F0 held at 140 Hz
         rc[f"ss_full_{lvl}"] = (SS_F0_HZ[lvl], math.exp(lns(lvl) - ln_s))
     return rc
 
@@ -82,8 +105,21 @@ def read_manifest(path):
     rows = []
     for l in open(path, encoding="utf-8"):
         f = l.rstrip("\n").split("\t")
-        meta = dict(kv.split("=", 1) for kv in (f[5] if len(f) > 5 else "").split(";") if "=" in kv)
-        rows.append({"corpus": f[0], "speaker": f[1], "utt": f[2], "wav": f[3], "text": f[4], "meta": meta})
+        meta = dict(
+            kv.split("=", 1)
+            for kv in (f[5] if len(f) > 5 else "").split(";")
+            if "=" in kv
+        )
+        rows.append(
+            {
+                "corpus": f[0],
+                "speaker": f[1],
+                "utt": f[2],
+                "wav": f[3],
+                "text": f[4],
+                "meta": meta,
+            }
+        )
     return rows
 
 
@@ -116,7 +152,14 @@ def make(a):
         med, floor, ceil = speaker_f0_range(snds)
         ln_s = math.log(base[spk]["scale"])
         rc = recipes(sex, med, ln_s, ref)
-        plan[spk] = {"sex": sex, "praat_f0_median_hz": med, "floor": floor, "ceil": ceil, "base_ln_s": ln_s, "variants": {}}
+        plan[spk] = {
+            "sex": sex,
+            "praat_f0_median_hz": med,
+            "floor": floor,
+            "ceil": ceil,
+            "base_ln_s": ln_s,
+            "variants": {},
+        }
         for name, (f0t, ratio) in rc.items():
             plan[spk]["variants"][name] = {"f0_target_hz": f0t, "formant_ratio": ratio}
             os.makedirs(os.path.join(a.out_dir, name), exist_ok=True)
@@ -125,7 +168,19 @@ def make(a):
                 rel = os.path.join(name, f"{spk}_{r['utt']}.wav")
                 out.save(os.path.join(a.out_dir, rel), "WAV")
                 lines.append(
-                    "\t".join([r["corpus"], f"{spk}~{name}", r["utt"], os.path.relpath(os.path.join(a.out_dir, rel), os.path.dirname(os.path.abspath(a.out_manifest))), r["text"], f"sex={sex};variant={name};base={spk}"])
+                    "\t".join(
+                        [
+                            r["corpus"],
+                            f"{spk}~{name}",
+                            r["utt"],
+                            os.path.relpath(
+                                os.path.join(a.out_dir, rel),
+                                os.path.dirname(os.path.abspath(a.out_manifest)),
+                            ),
+                            r["text"],
+                            f"sex={sex};variant={name};base={spk}",
+                        ]
+                    )
                     + "\n"
                 )
     open(a.out_manifest, "w", encoding="utf-8").writelines(lines)
@@ -159,39 +214,89 @@ def verify(a):
                 row["f0_target_hz"] = v["f0_target_hz"]
                 row["f0_err_st"] = st(f_meas, v["f0_target_hz"])
             rows.append(row)
-    ctrl = {r["speaker"]: r for r in rows if r["variant"] == "control" and not r.get("missing")}
+    ctrl = {
+        r["speaker"]: r
+        for r in rows
+        if r["variant"] == "control" and not r.get("missing")
+    }
     summ = {}
     for name in sorted({r["variant"] for r in rows}):
         rs = [r for r in rows if r["variant"] == name and not r.get("missing")]
-        s = {"n": len(rs), "missing": sum(1 for r in rows if r["variant"] == name and r.get("missing"))}
+        s = {
+            "n": len(rs),
+            "missing": sum(
+                1 for r in rows if r["variant"] == name and r.get("missing")
+            ),
+        }
         if rs and "f0_err_st" in rs[0]:
             e = np.array([r["f0_err_st"] for r in rs])
-            s["f0_err_st_median"], s["f0_err_st_max_abs"] = float(np.median(e)), float(np.abs(e).max())
+            s["f0_err_st_median"], s["f0_err_st_max_abs"] = float(np.median(e)), float(
+                np.abs(e).max()
+            )
             s["f0_within_1st"] = int((np.abs(e) <= F0_TOL_ST).sum())
         if rs:
             s["f0_change_st_median"] = float(np.median([r["f0_change_st"] for r in rs]))
-            d = np.array([r["d_ln_s"] - ctrl.get(r["speaker"], {"d_ln_s": 0.0})["d_ln_s"] for r in rs])  # relative to the control path
+            d = np.array(
+                [
+                    r["d_ln_s"] - ctrl.get(r["speaker"], {"d_ln_s": 0.0})["d_ln_s"]
+                    for r in rs
+                ]
+            )  # relative to the control path
             s["d_ln_s_vs_control_median"] = float(np.median(d))
             lr = np.array([r["ln_ratio"] for r in rs])
             s["ln_ratio_median"] = float(np.median(lr))
-            moved = np.abs(lr) > 0.02  # ratios under 2% (a base voice already at the target) carry no direction
+            moved = (
+                np.abs(lr) > 0.02
+            )  # ratios under 2% (a base voice already at the target) carry no direction
             if moved.any():
-                s["d_ln_s_right_direction"] = int((np.sign(d[moved]) == np.sign(lr[moved])).sum())
-                s["d_ln_s_over_ln_ratio_median"] = float(np.median(d[moved] / lr[moved]))
+                s["d_ln_s_right_direction"] = int(
+                    (np.sign(d[moved]) == np.sign(lr[moved])).sum()
+                )
+                s["d_ln_s_over_ln_ratio_median"] = float(
+                    np.median(d[moved] / lr[moved])
+                )
         summ[name] = s
     # levels of the S&S analogue must be ordered: F0 (f0 and full) and ln s (ff and full) rise from level 0 to 50 to 100
-    for kind, key in (("f0", "f0_meas_hz"), ("ff", "d_ln_s"), ("full", "f0_meas_hz"), ("full", "d_ln_s")):
+    for kind, key in (
+        ("f0", "f0_meas_hz"),
+        ("ff", "d_ln_s"),
+        ("full", "f0_meas_hz"),
+        ("full", "d_ln_s"),
+    ):
         ok = tot = 0
         for spk in plan:
-            v = [next((r for r in rows if r["speaker"] == spk and r["variant"] == f"ss_{kind}_{l}" and not r.get("missing")), None) for l in SS_LEVELS]
+            v = [
+                next(
+                    (
+                        r
+                        for r in rows
+                        if r["speaker"] == spk
+                        and r["variant"] == f"ss_{kind}_{l}"
+                        and not r.get("missing")
+                    ),
+                    None,
+                )
+                for l in SS_LEVELS
+            ]
             if all(v):
                 tot += 1
                 ok += int(v[0][key] < v[1][key] < v[2][key])
         if tot and not (kind == "f0" and key == "d_ln_s"):
-            summ.setdefault("ss_level_order", {})[f"{kind}:{key}"] = f"{ok}/{tot} speakers increasing"
-    json.dump({"tolerance_st": F0_TOL_ST, "summary": summ, "rows": rows}, open(a.out, "w"), indent=1)
+            summ.setdefault("ss_level_order", {})[f"{kind}:{key}"] = (
+                f"{ok}/{tot} speakers increasing"
+            )
+    json.dump(
+        {"tolerance_st": F0_TOL_ST, "summary": summ, "rows": rows},
+        open(a.out, "w"),
+        indent=1,
+    )
     for name, s in summ.items():
-        print(name, json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in s.items()}))
+        print(
+            name,
+            json.dumps(
+                {k: (round(v, 3) if isinstance(v, float) else v) for k, v in s.items()}
+            ),
+        )
 
 
 def main():

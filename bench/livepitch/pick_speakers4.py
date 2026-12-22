@@ -6,6 +6,7 @@ anywhere under bench/ (every speaker list of every study, including round 1-3's 
 under bench/real/, every result file) or data/validation/exclusions*.json (any number in those files counts as a speaker id), and not
 in bench/real/lists.py's locked ids. Per sex, ordered by sha256("20261222:livepitch4:<speaker>"): the first 6 explore, the next 12
 confirm."""
+
 import glob, hashlib, json, os, re, sys
 
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
@@ -20,7 +21,14 @@ for f in files:
     used |= set(re.findall(r"\b(\d+)\b", open(f, encoding="utf-8").read()))
 used |= lists.locked_ids()
 spk = json.load(open(os.path.join(REPO, "data/splits/m3_speakers.json")))["speakers"]
-out = {"rule": __doc__.split("\n", 2)[2].strip(), "subsets": {}, "excludedFiles": len(files), "explore": {}, "confirm": {}, "sex": {}}
+out = {
+    "rule": __doc__.split("\n", 2)[2].strip(),
+    "subsets": {},
+    "excludedFiles": len(files),
+    "explore": {},
+    "confirm": {},
+    "sex": {},
+}
 sub = {r["speaker"]: r["subset"] for r in spk if r["corpus"] == "librispeech"}
 for sex in ("F", "M"):
     el = [
@@ -34,7 +42,9 @@ for sex in ("F", "M"):
         and not r.get("disputed")
         and r["speaker"] not in used
     ]
-    el.sort(key=lambda s: hashlib.sha256(f"20261222:livepitch4:{s}".encode()).hexdigest())
+    el.sort(
+        key=lambda s: hashlib.sha256(f"20261222:livepitch4:{s}".encode()).hexdigest()
+    )
     out["eligible_" + sex] = len(el)
     assert len(el) >= 18, (sex, len(el))
     out["explore"][sex] = el[:6]
@@ -44,6 +54,8 @@ for sex in ("F", "M"):
         out["subsets"][s] = sub[s]
 # check: no chosen speaker is named in any of the files above or in a locked list
 for f in files:
-    assert not set(out["sex"]) & set(re.findall(r"\b(\d+)\b", open(f, encoding="utf-8").read())), f
+    assert not set(out["sex"]) & set(
+        re.findall(r"\b(\d+)\b", open(f, encoding="utf-8").read())
+    ), f
 assert not set(out["sex"]) & lists.locked_ids()
 print(json.dumps(out, indent=1))

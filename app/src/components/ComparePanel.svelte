@@ -14,12 +14,7 @@
   const claims = $derived(claimsFor(pair.from, pair.to));
 </script>
 
-<section
-  class="cmp"
-  id="cmp"
-  aria-label={pair.label}
-  data-testid="compare"
->
+<section class="cmp" id="cmp" aria-label={pair.label} data-testid="compare">
   <div class="h">
     {pair.label}
     {#if media.compact}
@@ -31,16 +26,28 @@
   </div>
   {#if !claims.comparable}
     <div class="m nc" data-testid="compare-nocomp">
-      <NcIcon why={claims.why} from={passageOf(pair.from)} to={passageOf(pair.to)} size={28} />
+      <NcIcon
+        why={claims.why}
+        from={passageOf(pair.from)}
+        to={passageOf(pair.to)}
+        size={28}
+      />
       <span><b>Not compared</b></span>
       <span class="muted">{reasonText(claims.why)}</span>
     </div>
   {:else}
     {#each [claims.pitch, claims.scale] as c (c.kind)}
-      <div class="m" data-testid={c.kind === 'pitch' ? 'compare-pitch' : 'compare-resonance'}>
+      <div
+        class="m"
+        data-testid={c.kind === 'pitch' ? 'compare-pitch' : 'compare-resonance'}
+      >
         <ClaimMark verdict={c.verdict} size={28} />
-        <span>{c.name} <b>{c.words}</b></span>
-        {#if c.verdict !== 'missing'}<span class="muted">{c.nums}</span>{/if}
+        <span
+          >{c.name} <b>{c.words}</b></span
+        >
+        {#if c.verdict !== 'missing'}
+          <span class="muted">{c.nums}</span>
+        {/if}
       </div>
     {/each}
     <ClaimsHow />

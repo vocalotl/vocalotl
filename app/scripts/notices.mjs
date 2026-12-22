@@ -64,7 +64,7 @@ const out = [
   rule,
   '  - Rainbow: the first paragraph of the Rainbow Passage (Fairbanks, 1960).',
   '  - North Wind: "The North Wind and the Sun", in the wording of George Fyler Townsend, Three Hundred',
-  '    Aesop\'s Fables (1867), Project Gutenberg eBook #21. Public domain; the moral is left out.',
+  "    Aesop's Fables (1867), Project Gutenberg eBook #21. Public domain; the moral is left out.",
   '  - Bakery and Storm: written for Vocalotl, MIT licence with the rest of the source.',
   '',
   rule,

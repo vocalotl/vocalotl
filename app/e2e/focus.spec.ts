@@ -41,9 +41,9 @@ test('focus flow: nav hidden, stepper, focus moves, keyboard start and stop', as
   await expect(page.getByRole('meter', { name: 'Input level' })).toBeVisible();
   await expect(page.getByTestId('phase')).toHaveText('Say “aaah”');
   await expect(page.getByTestId('phase')).toHaveText('Quiet');
-  await expect(
-    page.getByTestId('check-result'),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   // result: check chips with verdicts; the 16 kHz fixture's band edge is 5 kHz or above, so nothing trips
   const chips = page.getByTestId('check-chips').locator('li');
@@ -103,14 +103,17 @@ test('the level words agree with the audio check: a take that passes the level c
   for (let i = 0; i < 10; i++) {
     const badge = page.locator('.zone-badge');
     if (await badge.count()) {
-      const t = await badge.first().textContent({ timeout: 500 }).catch(() => null);
+      const t = await badge
+        .first()
+        .textContent({ timeout: 500 })
+        .catch(() => null);
       if (t && seen[seen.length - 1] !== t.trim()) seen.push(t.trim());
     }
     await page.waitForTimeout(300);
   }
-  await expect(
-    page.getByTestId('check-result'),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
   // the check passed the level, so the meter never said it was too quiet
   await expect(
     page.getByTestId('check-chips').locator('li', { hasText: 'Volume' }),
@@ -131,7 +134,9 @@ test('microphone picker: lists inputs, switches, remembers the choice, locked du
   // locked while the take runs, then free
   await expect(page.getByTestId('phase')).toBeVisible();
   await expect(picker).toBeDisabled();
-  await expect(page.getByTestId('check-result')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(picker).toBeEnabled();
   await picker.click();
   const options = page.getByTestId('mic-option');
@@ -145,9 +150,9 @@ test('microphone picker: lists inputs, switches, remembers the choice, locked du
   await expect(picker).toContainText(other);
   await expect(page.getByTestId('phase')).toBeVisible(); // a new microphone starts at the sound check
   await expect(picker).toBeDisabled();
-  await expect(
-    page.getByTestId('check-result'),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(picker).toBeEnabled();
   // remembered on the next visit; the fake device ids change per page load, so the gone device falls back to the
   // default input without an error
@@ -168,9 +173,9 @@ test('reduced motion: the ring and the meter still work', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('start-mic').click();
   await expect(page.getByRole('meter', { name: 'Input level' })).toBeVisible();
-  await expect(
-    page.getByTestId('check-result'),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
 });
 
 for (const width of [390, 800, 1440]) {
@@ -183,9 +188,9 @@ for (const width of [390, 800, 1440]) {
       await expect(page.getByTestId('skip-check')).toBeVisible();
       await expect(page.getByTestId('phase')).toHaveText('Say “aaah”');
       await axe(page, 'check-live');
-      await expect(
-        page.getByTestId('check-result'),
-      ).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('check-result')).toBeVisible({
+        timeout: 30_000,
+      });
       await axe(page, 'check-result');
       await page.getByTestId('continue').click();
       await expect(page.getByTestId('start-reading')).toBeVisible();

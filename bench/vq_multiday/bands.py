@@ -15,10 +15,21 @@ import importlib.util
 
 # The same-day study's reading rules (the app's usable-value rules), loaded by path: both scripts are called analyze/bands.
 _spec = importlib.util.spec_from_file_location(
-    "vq_sameday_analyze", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "vq_sameday", "analyze.py"))
+    "vq_sameday_analyze",
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "vq_sameday", "analyze.py"
+    ),
+)
 _sd = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_sd)
-value, f0_st, pct, robust_sdc, F0_GATE_ST, MEASURES = _sd.value, _sd.f0_st, _sd.pct, _sd.robust_sdc, _sd.F0_GATE_ST, _sd.MEASURES
+value, f0_st, pct, robust_sdc, F0_GATE_ST, MEASURES = (
+    _sd.value,
+    _sd.f0_st,
+    _sd.pct,
+    _sd.robust_sdc,
+    _sd.F0_GATE_ST,
+    _sd.MEASURES,
+)
 
 SEED = 20261221
 DRAWS = 2000
@@ -43,8 +54,15 @@ def load(speakers_path, cue_paths):
     rows = {}
     for spk, info in lst.items():
         got = lines.get(spk, {})
-        rows[spk] = {"sex": info["sex"], "subset": info["subset"],
-                     "takes": [(ch, info["project"][ch], got[ch]) for ch in info["chapters"] if ch in got]}
+        rows[spk] = {
+            "sex": info["sex"],
+            "subset": info["subset"],
+            "takes": [
+                (ch, info["project"][ch], got[ch])
+                for ch in info["chapters"]
+                if ch in got
+            ],
+        }
     return rows
 
 
@@ -115,14 +133,22 @@ def stats(xs, rng, measure):
 def cell(units, measure, rng):
     es = [u["e"] for u in units if "e" in u]
     ds = [u["d"] for u in units if "d" in u]
-    c = {"speakers": len(units), "four_usable": sum(u["usable"] > BASELINE_N for u in units),
-         "gated": sum(bool(u.get("gated")) for u in units), "primary": stats(es, rng, measure)}
+    c = {
+        "speakers": len(units),
+        "four_usable": sum(u["usable"] > BASELINE_N for u in units),
+        "gated": sum(bool(u.get("gated")) for u in units),
+        "primary": stats(es, rng, measure),
+    }
     c["pair"] = stats(ds, rng, measure)
     if "band" in c["pair"]:
         c["pair"]["as_baseline3"] = c["pair"]["band"] * math.sqrt(2 / 3)
     c["day5"] = stats([u["e5"] for u in units if "e5" in u], rng, measure)
-    c["same_project"] = stats([u["e"] for u in units if u.get("same_project")], rng, measure)
-    c["mixed_project"] = stats([u["e"] for u in units if "e" in u and not u.get("same_project")], rng, measure)
+    c["same_project"] = stats(
+        [u["e"] for u in units if u.get("same_project")], rng, measure
+    )
+    c["mixed_project"] = stats(
+        [u["e"] for u in units if "e" in u and not u.get("same_project")], rng, measure
+    )
     return c
 
 
@@ -133,10 +159,20 @@ def analyse(rows):
         units = {spk: unit(r, m) for spk, r in rows.items()}
         res[m] = {"all": cell(list(units.values()), m, rng)}
         for s in ("F", "M"):
-            res[m][s] = cell([units[k] for k, r in rows.items() if r["sex"] == s], m, rng)
+            res[m][s] = cell(
+                [units[k] for k, r in rows.items() if r["sex"] == s], m, rng
+            )
         for sub in ("train-clean-360", "train-other-500"):
             for s in ("F", "M"):
-                res[m][f"{sub} {s}"] = cell([units[k] for k, r in rows.items() if r["sex"] == s and r["subset"] == sub], m, rng)
+                res[m][f"{sub} {s}"] = cell(
+                    [
+                        units[k]
+                        for k, r in rows.items()
+                        if r["sex"] == s and r["subset"] == sub
+                    ],
+                    m,
+                    rng,
+                )
     return res
 
 
@@ -145,47 +181,81 @@ def decide(res, measure):
     r = res[measure]
     if not r["all"]["primary"]["scorable"]:
         return {"rule": 1, "band": None, "provisional": True}
-    above = {s: r[s]["pair"].get("band", float("nan")) > SAMEDAY[measure][s] for s in ("F", "M")}
+    above = {
+        s: r[s]["pair"].get("band", float("nan")) > SAMEDAY[measure][s]
+        for s in ("F", "M")
+    }
     if not all(above.values()):
         return {"rule": 2, "band": None, "provisional": True, "above_sameday": above}
-    ups = [r[k]["primary"]["band_ci"][1] for k in ("all", "F", "M") if r[k]["primary"]["scorable"]]
+    ups = [
+        r[k]["primary"]["band_ci"][1]
+        for k in ("all", "F", "M")
+        if r[k]["primary"]["scorable"]
+    ]
     b = math.ceil(max(ups) * 10 - 1e-9) / 10
     agree = {}
     for s in ("F", "M"):
         a, c = r[f"train-clean-360 {s}"]["pair"], r[f"train-other-500 {s}"]["pair"]
-        agree[s] = a["scorable"] and c["scorable"] and max(a["band"], c["band"]) <= 1.5 * min(a["band"], c["band"])
+        agree[s] = (
+            a["scorable"]
+            and c["scorable"]
+            and max(a["band"], c["band"]) <= 1.5 * min(a["band"], c["band"])
+        )
     ok = all(agree.values()) and all(r[s]["primary"]["scorable"] for s in ("F", "M"))
-    return {"rule": 4 if ok else 3, "band": b, "provisional": not ok,
-            "above_sameday": above, "subsets_agree": agree}
+    return {
+        "rule": 4 if ok else 3,
+        "band": b,
+        "provisional": not ok,
+        "above_sameday": above,
+        "subsets_agree": agree,
+    }
 
 
 def f(x, nd=2):
-    return "n/a" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:.{nd}f}"
+    return (
+        "n/a"
+        if x is None or (isinstance(x, float) and math.isnan(x))
+        else f"{x:.{nd}f}"
+    )
 
 
 def row_md(name, st, extra=""):
     ci, mci = st.get("band_ci", (None, None)), st.get("mean_ci", (None, None))
     oc = st.get("out_current")
-    return (f"| {name} | {st['n']}{'' if st['scorable'] else ' (not scorable)'} | {f(st.get('band'))} [{f(ci[0])}, {f(ci[1])}]"
-            f" | {f(st.get('robust'))} | {f(st.get('mean'))} [{f(mci[0])}, {f(mci[1])}] | {f(st.get('abs_p95'))}"
-            f" | {'-' if oc is None else f'{100 * oc:.0f}%'} |{extra}")
+    return (
+        f"| {name} | {st['n']}{'' if st['scorable'] else ' (not scorable)'} | {f(st.get('band'))} [{f(ci[0])}, {f(ci[1])}]"
+        f" | {f(st.get('robust'))} | {f(st.get('mean'))} [{f(mci[0])}, {f(mci[1])}] | {f(st.get('abs_p95'))}"
+        f" | {'-' if oc is None else f'{100 * oc:.0f}%'} |{extra}"
+    )
 
 
 def markdown(res):
     out = []
     for m, label, unit_ in MEASURES:
         out.append(f"#### {label} ({unit_})\n")
-        out.append("| cell | speakers | 4+ usable | pitch-gated | e: n | band = 1.96 SD(e) [95% CI] | robust | mean e [95% CI] | 95th pct of abs e | abs e above current band |")
+        out.append(
+            "| cell | speakers | 4+ usable | pitch-gated | e: n | band = 1.96 SD(e) [95% CI] | robust | mean e [95% CI] | 95th pct of abs e | abs e above current band |"
+        )
         out.append("|---|---|---|---|---|---|---|---|---|---|")
         for k, c in res[m].items():
             p = c["primary"]
             r = row_md(k, p).split(" | ", 1)[1]
-            out.append(f"| {k} | {c['speakers']} | {c['four_usable']} | {c['gated'] if m in GATED else '-'} | {r}")
+            out.append(
+                f"| {k} | {c['speakers']} | {c['four_usable']} | {c['gated'] if m in GATED else '-'} | {r}"
+            )
         out.append("")
-        out.append("| cell (secondary) | n | statistic [95% CI] | robust | mean [95% CI] | 95th pct of abs | above current band | pair SDC x sqrt(2/3) |")
+        out.append(
+            "| cell (secondary) | n | statistic [95% CI] | robust | mean [95% CI] | 95th pct of abs | above current band | pair SDC x sqrt(2/3) |"
+        )
         out.append("|---|---|---|---|---|---|---|---|")
         for k, c in res[m].items():
-            out.append(row_md(f"{k} pair (reading 2 - 1)", c["pair"], f" {f(c['pair'].get('as_baseline3'))} |"))
+            out.append(
+                row_md(
+                    f"{k} pair (reading 2 - 1)",
+                    c["pair"],
+                    f" {f(c['pair'].get('as_baseline3'))} |",
+                )
+            )
             out.append(row_md(f"{k} day 5 - baseline", c["day5"], " - |"))
             out.append(row_md(f"{k} e, one project", c["same_project"], " - |"))
             out.append(row_md(f"{k} e, mixed projects", c["mixed_project"], " - |"))

@@ -311,8 +311,7 @@ async function failPuts(page: Page, times: number) {
     let left = n;
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (...a: Parameters<typeof put>) {
-      if (left-- > 0)
-        throw new DOMException('Connection lost', 'UnknownError');
+      if (left-- > 0) throw new DOMException('Connection lost', 'UnknownError');
       return put.apply(this, a);
     };
   }, times);

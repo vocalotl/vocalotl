@@ -5,6 +5,7 @@ Spec: `bench/PREREGISTRATION_M3_DRAFT.md` (sections 1, 2, 4, 5 and "Lead decisio
 Run: `python3 bench/m3/run.py dev --version v21` (about 40 s on 4 cores), `python3 -I bench/m3/test_m3.py`, `... run.py freeze --version v3`. Python 3.12 target (also runs on 3.13), numpy, scipy, pandas (`requirements.txt`).
 
 ## Guard (`data.py`, `freeze.py`)
+
 - G1. `load_rows` is the only reader of `data/cues`. It reads the split files, keeps fold `0`-`4` rows and drops `test`, `excluded` and speakers missing from the split.
 - G2. Locked rows need all of: `locked=True` (CLI `--locked`, accepted by `score-locked` only), env `M3_LOCKED_OK=1`, and `bench/m3/FROZEN.json` whose `config_sha256`, `code_sha256` (every `.py` listed in `freeze.CODE_FILES`) and `params_sha256` match the files on disk. Any change to config, code or fitted parameters after freezing therefore closes the locked path until a new freeze.
 - G3. `model_sha256` = sha256 of `frozen_params.json`. FROZEN.json also stores the cue-table version and the sha256 of the cue tables and split files used.
@@ -12,6 +13,7 @@ Run: `python3 bench/m3/run.py dev --version v21` (about 40 s on 4 cores), `pytho
 - G5. `score-locked` is a bare scorer (core metrics on the locked fold, no bookkeeping of "once per change"); the registration still owns that discipline. It was never run.
 
 ## Features (`features.py`)
+
 - F1. Cues: `f0_med`, `f0_p90`, `f0_sd` = `f0g_median_st_re100`, `f0g_p90_st_re100`, `f0g_sd_st` (speech-gated, hum-cleaned; plan 102); `ln_s` = ln(`scale`) (method 2, fuse); `f2n` = `f2_norm_median`; `ln_speak` = ln(`s_peak_hz_median`); `vdisp` = `vowel_dispersion` (hull area is the dev alternative, not built).
 - F2. Measurement error: variance of ln s = ((ln hi - ln lo) / (2 x 1.96))^2 from `scale_ci95` (plan 387), added to the (ln s, ln s) entry of the class covariance for each speaker. The CI is used as given in the table (no further inflation).
 - F3. F0 cues are missing when `f0g_uncensored_frames` x 0.01 s < 2 s (hop from `crates/dsp/src/f0.rs`). None of the 7468 dev speakers of v21 is affected.
@@ -22,6 +24,7 @@ Run: `python3 bench/m3/run.py dev --version v21` (about 40 s on 4 cores), `pytho
 - F8. No quality exclusion; hum fraction is carried as a column but not used.
 
 ## Model (`model.py`)
+
 - M1. Density: one full-covariance Gaussian per class on the true cues. Gaussian mixtures (draft: "Gaussian or Gaussian mixture") are not built; the single Gaussian is the simplest reading and the tuning of the density family is left for the dev round that comes after this code exists.
 - M2. Fit by EM (exact, deterministic, about 1 s). The latent true class has prior 1 - eps (own label) / eps (the other); missing cues are marginalised exactly (the observed sub-vector); the true cue is a latent variable so the ln s measurement noise is deconvolved out of the class covariance. Ridge 1e-4 (standardised units) on the covariance.
 - M3. Corpus terms (plan 388): additive offsets, shared by both classes, on `f0_sd`, `ln_speak`, `vdisp` only; none on ln s. They are fixed effects constrained to sum to zero over corpora (the shift goes to the class means). A new or left-out corpus is marginalised: offset 0 and variance tau2 added on those cues, tau2 = sample variance of the offsets across the training corpora (ddof 1), floor 0.01 (standardised). With 3 (or, in leave-one-corpus-out, 2) corpora tau2 is a weak estimate; this is a known limitation.
@@ -31,6 +34,7 @@ Run: `python3 bench/m3/run.py dev --version v21` (about 40 s on 4 cores), `pytho
 - M7. Typicality: the chi-square tail probability of the Mahalanobis distance of the observed cues (on the observed dimensions, with measurement variance) under each class density, so speakers with different missing cues are comparable; the log density is also output. The all-speaker density is a single pooled Gaussian (no class, same corpus terms and EM) because no trans or non-binary speakers exist in the training tables. Less certain = both class typicalities below the 2.5th percentile of own-class typicality among the training speakers of that label (draft prior). This is a typicality, not a density, threshold; it equals the draft's rule for a Gaussian up to the dimension adjustment.
 
 ## Evaluation (`metrics.py`, `evaluate.py`)
+
 - E1. 5-fold CV uses the dev folds as given (speaker-disjoint; duplicate groups sit in one fold by the split files). Each fold is scored by a model refitted on the other four, bootstrap included. The corpus is known (offsets used).
 - E2. Leave-one-corpus-out refits without the corpus and scores it with the corpus terms marginalised. eps of the held-out corpus is its configured prior.
 - E3. Class-balanced log loss = mean of the per-class mean losses (probabilities clipped at 1e-12). Brier also class-balanced. ECE: 10 equal-width bins of P(F), weighted by n. AUC by ranks (ties averaged).
@@ -39,16 +43,20 @@ Run: `python3 bench/m3/run.py dev --version v21` (about 40 s on 4 cores), `pytho
 - E6. Not built (outside "core fit and scoring"): LibriTTS-P graded check, voice-quality ablation, sensitivity fits (eps 1%, age post-stratification, hum-flagged dropped, no /s/ cues), challenger, external tests.
 
 ## Lead round 2 (dev notes on v21)
+
 - C1. Calibration reweighting: `metrics.balance_weights` gives each class half of its corpus's total weight (each corpus keeps its size). The report shows ECE, Brier, class-agnostic log loss and the reliability table after this weighting, beside the unweighted values (all speakers and per corpus). The prior stays 0.5. v21 dev: ECE 0.023 unweighted, 0.019 reweighted; Common Voice 0.031 and 0.026; the Common Voice 0.64 bin observes 0.55 reweighted (0.28 unweighted).
 - I1. Interval inflation: **no defensible per-speaker coverage criterion exists, so `interval_inflation` stays null in `config.json` and I recommend dropping interval coverage as a criterion.** A binary label gives no per-speaker truth for P(F), so a per-speaker target has to be a calibrated probability. I tried two: (A) the observed F rate of the speaker's reliability bin, (B) a Platt recalibration of logit p fitted on the same out-of-fold predictions. Multiplying the logit half-width by k: 95% interval coverage of (A) is 0.06 at k=1, 0.24 at k=3, 0.39 at k=10, 0.61 at k=100, 0.77 at k=1000; (B) 0.14, 0.26, 0.39, 0.58, 0.75. Nominal is not reached at any k up to 1000. The bootstrap half-widths (median 0.01 on the logit scale) are far smaller than the systematic calibration error (median 0.23), so a multiplicative factor cannot make the target covered; a factor large enough to try would make the interval meaningless, and both targets are fitted on the same predictions, so they would be circular. The check is kept in the report (`interval_check`) so the amendment can cite it. If an interval is wanted for display, define it by an additive logit floor from the calibration error rather than by coverage.
 - P1. Corpus-prior sensitivity (descriptive, not adopted): prior = each corpus's F base rate among dev speakers (CV likelihoods, same eps). Plain log loss 0.130 -> 0.120 overall, Common Voice 0.166 -> 0.152, LibriSpeech unchanged, VCTK 0.024 -> 0.022; class-balanced log loss 0.129 -> 0.130 (Common Voice 0.176 -> 0.184); Brier 0.033 -> 0.030. The base rates are dev-sample values (CV 0.237, LibriSpeech 0.481, VCTK 0.571), so the gain is in-sample for one number per corpus and is the sex mix of the corpus, which the model is not meant to estimate.
 
 ## Findings that matter for the amendment (v21, dev only; `results/dev_v21.txt`)
+
 - Reliability is off in the middle of the range for Common Voice: observed F rate sits below the predicted one in the 0.2-0.9 bins, consistent with the equal prior against a 24% F base rate in that corpus and with real label or voice overlap (teens, high-F0 men). The fixed P(F) = P(M) = 0.5 is the spec; a corpus-prior sensitivity is a candidate dev experiment.
 - F0 band report: the model is least certain at 145-165 Hz, as plan 110 expects.
 
 ## Round 2: dev tuning (implementer, 2026-12-16; v3 tables, dev folds 0-4 only; `results/dev_v3_round2.txt`, selected design in `results/dev_v3_selected.txt`)
+
 Run: `python3 bench/m3/tune.py --version v3 --cues DIR --emb-dir DIR --out results/dev_v3_round2.txt [--write-config]` (about 6 min on 4 cores). Private v3 tables stay outside the checkout; their sha256 values equal the `inputs` line of `dev_v3.txt`. Criterion: class-balanced log loss of 5-fold CV; an option replaces a simpler one only if better by more than 0.002. Decisions taken in order, each from the earlier choices. Code: `model.py` (mixture EM, speaker weights), `tune.py`, `compare.py`, `evaluate.graded_check`, `features.age_weights`.
+
 - R2-1 Density (lead decision B: single Gaussian stays): single Gaussian kept. 2-component mixture CV ll_cb 0.1296 vs 0.1240 (worse, CI [-0.002, +0.013] on the difference; seeds 1 and 2: 0.1292, 0.1277); VCTK overfits (0.092). Not in the decision set, for information: 3 components 0.1187 (-0.0054, CI includes 0, LOCO 0.1226 vs 0.1268, ECEw 0.014 vs 0.018). Dev note only.
 - R2-2 Spread cue: `vowel_hull_area` exists in all v3 tables (CV missing 0.002). Hull area 0.1237 vs vdisp 0.1240: a tie, `vowel_dispersion` kept (`vhull` and `ln_hull` features are built; ln hull 0.1233 is also inside the tolerance).
 - R2-3 Corpus effects: none 0.1244, current 0.1240, current + f2n 0.1242: a CV tie, so the CV rule alone would pick none. **Lead decision A: the current structure (offsets on f0_sd, ln_speak, vdisp) is kept**: LOCO favours it (0.1268 vs 0.1353 none; LibriSpeech held out 0.029 vs 0.043; + f2n 0.1255 is a tie with current, so the simpler current wins), tests 2 and 3 are new corpora, and plan 388 calls for the terms. `tune.py` encodes this override and prints the rule's own pick.
@@ -62,7 +70,9 @@ Run: `python3 bench/m3/tune.py --version v3 --cues DIR --emb-dir DIR --out resul
 - Not built or limited: Common Voice R4 hum flags (private); H1*-H2* / CPPS device-shift term (deferred by the lead). Tests pin the offset design in `test_m3.CFG` explicitly (same as the config now).
 
 ## Locked and external scoring (implementer, 2026-12-16; code and synthetic tests only, nothing locked or external was scored)
+
 Code: `external.py` (loaders, SAA families, EARS age merge), `score_locked.py` (orchestration, reports, rules), `challenger.fit_frozen/score_frozen`, `freeze.py`, `run.py`; tests `test_score_locked.py`. Run: `run.py freeze --version v3 --emb-dir DIR [--cues DIR]`, then `M3_LOCKED_OK=1 run.py score-locked --version v3 --locked --emb-dir DIR ...` (flags in the `run.py` docstring).
+
 - L1. Freeze also fits the challenger head (standardised 192-d embedding, class-weighted L2 logistic, penalty 0.01 fixed = the dev choice "C = 0.01" of Amendment 2; no inner tuning) on all dev speakers: `frozen_params_challenger.json`, hashed in FROZEN.json (`params_challenger_sha256`). `challenger.py`, `external.py`, `score_locked.py`, `compare.py` join `freeze.CODE_FILES`; `saa_frozen_list.json` is hashed as `data_sha256`. Changing any of them closes every locked path (G2).
 - L2. G2 for external sets: `data.check_external_allowed` is stricter than the locked check: `locked=False` is refused (no dev mode exists), then the full check. Called first by every EARS, SAA, PTMV cue and embedding loader (the cue files carry the labels). `challenger.score_frozen` repeats the check before reading the head.
 - L3. `score-locked`: needs `--locked`, `M3_LOCKED_OK=1`, matching FROZEN.json. Order 1, 2, 3, 6; a test needs its predecessors to have reports or run in the same call. A report that exists is never replaced (exclusive create); the check runs before any data is read. Each report logs the FROZEN.json sha256 and the input file hashes and ends with a `summary:` JSON line (aggregates) that later tests read (test 2 reads test 1's log loss and challenger verdict). Test 6 writes its report only to `--ptmv-out` (refused inside the checkout) and leaves `test6_ptmv.done.json` (sha only) in `results/locked/`. Test 4: `score_test4` refuses.
@@ -76,6 +86,7 @@ Code: `external.py` (loaders, SAA families, EARS age merge), `score_locked.py` (
 - L11. PTMV (test 6): group aggregates only (mean, median, IQR of P(F), share at or above 0.5, share less certain, median typicality), groups under 5 reported as "not reported"; no per-speaker value is formed into text; wording is about the model. Report test: no id appears in any report.
 
 ## App-side rules (M3c; `app/src/lib/m3.ts`, `export_app.py`; not model rules, no frozen file involved; lead accepted 2026-12-17)
+
 - A1. (superseded by A5) The app first scored the frozen voice-quality package (adopted on EARS). New device: corpus offset 0, `tau2` on the corpus-effect cues; missing cues marginalised as in `model.py`; shown value is `p_true`.
 - A2. `min_core_cues = 3`: a recording with fewer than 3 usable cues of the 7 core cues gets a retake reason instead of an estimate. This is an app input guard, not a model rule; the model itself accepts any number of observed cues.
 - A3. An unusable `scale_ci95` makes ln s missing in the app (the pipeline's corpus-median fallback, F5, has no corpus to borrow from).

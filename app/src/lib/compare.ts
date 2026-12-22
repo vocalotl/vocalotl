@@ -23,7 +23,13 @@ const voiceAt = (ref: Reference, i: number): Voice => ({
 });
 
 /// The unused voice with a clip that is nearest each wanted value of `key`, among those passing `ok`.
-function pick(ref: Reference, ok: (i: number) => boolean, key: 'f0' | 'scale', wanted: number[], used: Set<number>): Voice[] {
+function pick(
+  ref: Reference,
+  ok: (i: number) => boolean,
+  key: 'f0' | 'scale',
+  wanted: number[],
+  used: Set<number>,
+): Voice[] {
   const pool: number[] = [];
   for (let i = 0; i < ref.n; i++) if (ref.clip?.[i] && ok(i)) pool.push(i);
   const out: Voice[] = [];
@@ -32,7 +38,10 @@ function pick(ref: Reference, ok: (i: number) => boolean, key: 'f0' | 'scale', w
     let bd = Infinity;
     for (const i of pool) {
       if (used.has(i)) continue;
-      const d = key === 'f0' ? Math.abs(Math.log(ref.f0[i] / w)) : Math.abs(ref.scale[i] - w);
+      const d =
+        key === 'f0'
+          ? Math.abs(Math.log(ref.f0[i] / w))
+          : Math.abs(ref.scale[i] - w);
       if (d < bd) {
         bd = d;
         best = i;
@@ -47,10 +56,32 @@ function pick(ref: Reference, ok: (i: number) => boolean, key: 'f0' | 'scale', w
 }
 
 /// Four voices near `f0` (within 3%) with resonance from darker to brighter around `sc`.
-export function samePitch(ref: Reference, f0: number, sc: number, used = new Set<number>()): Voice[] {
-  return pick(ref, (i) => Math.abs(Math.log(ref.f0[i] / f0)) < 0.03, 'scale', [sc - 0.11, sc - 0.04, sc + 0.02, sc + 0.09], used);
+export function samePitch(
+  ref: Reference,
+  f0: number,
+  sc: number,
+  used = new Set<number>(),
+): Voice[] {
+  return pick(
+    ref,
+    (i) => Math.abs(Math.log(ref.f0[i] / f0)) < 0.03,
+    'scale',
+    [sc - 0.11, sc - 0.04, sc + 0.02, sc + 0.09],
+    used,
+  );
 }
 /// Four voices near `sc` (within 0.015) with pitch from lower to higher around `f0`.
-export function sameResonance(ref: Reference, f0: number, sc: number, used = new Set<number>()): Voice[] {
-  return pick(ref, (i) => Math.abs(ref.scale[i] - sc) < 0.015, 'f0', [f0 * 0.74, f0 * 0.89, f0 * 1.03, f0 * 1.2], used);
+export function sameResonance(
+  ref: Reference,
+  f0: number,
+  sc: number,
+  used = new Set<number>(),
+): Voice[] {
+  return pick(
+    ref,
+    (i) => Math.abs(ref.scale[i] - sc) < 0.015,
+    'f0',
+    [f0 * 0.74, f0 * 0.89, f0 * 1.03, f0 * 1.2],
+    used,
+  );
 }

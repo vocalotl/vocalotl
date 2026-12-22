@@ -6,19 +6,45 @@ import { goalOf, seed, setGoal } from './support/seed';
 // and in the export, Live reading it, and the five layout items of the round 1 self-critique. Synthetic data only.
 // 390 px screenshots go to SHOTS (set GOAL_SHOTS to change the folder).
 const SHOTS = process.env.GOAL_SHOTS ?? 'test-results/goals';
-const HIGHER = goalOf('higher', { f0: { o: 'raise' }, p90: { o: 'raise' }, sc: { o: 'raise' } });
+const HIGHER = goalOf('higher', {
+  f0: { o: 'raise' },
+  p90: { o: 'raise' },
+  sc: { o: 'raise' },
+});
 const MIX = (favs: string[] = []) =>
-  goalOf('mix', { f0: { o: 'target', lo: 185, hi: 215 }, var: { o: 'keep' }, sc: { o: 'target', lo: 1.1, hi: 1.2 } }, favs);
+  goalOf(
+    'mix',
+    {
+      f0: { o: 'target', lo: 185, hi: 215 },
+      var: { o: 'keep' },
+      sc: { o: 'target', lo: 1.1, hi: 1.2 },
+    },
+    favs,
+  );
 const EXPLORE = goalOf('explore', null);
 
 async function noOverflow(page: Page, where: string) {
-  const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const o = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
   expect(o, `${where}: sideways scroll`).toBeLessThanOrEqual(0);
 }
 async function axe(page: Page, where: string) {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))));
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  expect(r.violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+  await page.evaluate(() =>
+    Promise.all(
+      document.getAnimations().map((a) => a.finished.catch(() => null)),
+    ),
+  );
+  const r = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(
+    r.violations.map(
+      (v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`,
+    ),
+  ).toEqual([]);
 }
 /// The screen in both colour schemes: axe, no sideways scroll, a screenshot at 390.
 async function inBoth(page: Page, name: string) {
@@ -29,7 +55,11 @@ async function inBoth(page: Page, name: string) {
     const where = `${name} ${w} ${scheme}`;
     await noOverflow(page, where);
     await axe(page, where);
-    if (w === 390 || scheme === 'light') await page.screenshot({ path: `${SHOTS}/${name}-${w}-${scheme}.png`, fullPage: true });
+    if (w === 390 || scheme === 'light')
+      await page.screenshot({
+        path: `${SHOTS}/${name}-${w}-${scheme}.png`,
+        fullPage: true,
+      });
   }
 }
 
@@ -46,11 +76,17 @@ for (const { w, h } of SIZES) {
       await seed(page);
       await page.goto('./#/goal');
       await expect(page.getByTestId('goal-start')).toBeVisible();
-      for (const id of ['higher', 'lower', 'mix', 'custom', 'explore']) await expect(page.getByTestId(`start-${id}`)).toBeVisible();
+      for (const id of ['higher', 'lower', 'mix', 'custom', 'explore'])
+        await expect(page.getByTestId(`start-${id}`)).toBeVisible();
       await inBoth(page, 'goal-start');
     });
 
-    for (const [id, name] of [['higher', 'goal-edit-higher'], ['lower', 'goal-edit-lower'], ['mix', 'goal-edit-mix'], ['custom', 'goal-edit-custom']] as const) {
+    for (const [id, name] of [
+      ['higher', 'goal-edit-higher'],
+      ['lower', 'goal-edit-lower'],
+      ['mix', 'goal-edit-mix'],
+      ['custom', 'goal-edit-custom'],
+    ] as const) {
       test(`goal edit from "${id}"`, async ({ page }) => {
         await seed(page);
         await page.goto('./#/goal');
@@ -85,18 +121,26 @@ for (const { w, h } of SIZES) {
       await setGoal(page, MIX(['x']));
       await page.goto('./#/goal/compare');
       await expect(page.getByTestId('compare')).toBeVisible();
-      await expect(page.locator('[data-testid^="voice-"]').first()).toBeVisible();
+      await expect(
+        page.locator('[data-testid^="voice-"]').first(),
+      ).toBeVisible();
       await inBoth(page, 'goal-compare');
     });
 
-    for (const [name, g] of [['mix', MIX()], ['higher', HIGHER], ['explore', EXPLORE]] as const) {
+    for (const [name, g] of [
+      ['mix', MIX()],
+      ['higher', HIGHER],
+      ['explore', EXPLORE],
+    ] as const) {
       test(`home with a ${name} goal`, async ({ page }) => {
         await seed(page);
         await setGoal(page, g);
         await page.goto('./');
         await expect(page.getByTestId('goal-card')).toBeVisible();
-        if (name === 'explore') await expect(page.getByTestId('goal-row-f0')).toBeVisible();
-        if (name === 'mix') await expect(page.getByTestId('goal-row-f0')).toContainText('target');
+        if (name === 'explore')
+          await expect(page.getByTestId('goal-row-f0')).toBeVisible();
+        if (name === 'mix')
+          await expect(page.getByTestId('goal-row-f0')).toContainText('target');
         await inBoth(page, `home-goal-${name}`);
       });
     }
@@ -105,7 +149,10 @@ for (const { w, h } of SIZES) {
       await seed(page);
       await page.goto('./');
       await expect(page.getByTestId('goal-card')).toHaveCount(0);
-      await expect(page.getByTestId('set-goal')).toHaveAttribute('href', '#/goal');
+      await expect(page.getByTestId('set-goal')).toHaveAttribute(
+        'href',
+        '#/goal',
+      );
     });
 
     test('map with a goal: target, start, favourites; labels off; list', async ({ page }) => {
@@ -144,21 +191,33 @@ test('a goal is kept over a reload, written to the export, and removed with the 
   await page.getByTestId('goal-name').fill('Brighter');
   await page.getByTestId('goal-save').click();
   await page.reload();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vocalotl-goal')!).name)).toBe('Brighter');
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('vocalotl-goal')!).name,
+    ),
+  ).toBe('Brighter');
   await page.goto('./#/goal/edit');
   await expect(page.getByTestId('goal-name')).toHaveValue('Brighter');
   // the export file carries it
   await page.goto('./#/settings');
   const dl = page.waitForEvent('download');
-  await page.getByRole('button', { name: /Export/ }).first().click();
+  await page
+    .getByRole('button', { name: /Export/ })
+    .first()
+    .click();
   const path = await (await dl).path();
   const text = (await import('node:fs')).readFileSync(path!, 'utf8');
   expect(JSON.parse(text).goal.name).toBe('Brighter');
   // remove it
   await page.goto('./#/goal/edit');
   await page.getByTestId('goal-remove').click();
-  await page.getByTestId('goal-remove-dialog').getByRole('button', { name: /Remove/ }).click();
-  expect(await page.evaluate(() => localStorage.getItem('vocalotl-goal'))).toBeNull();
+  await page
+    .getByTestId('goal-remove-dialog')
+    .getByRole('button', { name: /Remove/ })
+    .click();
+  expect(
+    await page.evaluate(() => localStorage.getItem('vocalotl-goal')),
+  ).toBeNull();
 });
 
 test('"Play A to D" stops when a clip cannot be played', async ({ page }) => {
@@ -178,7 +237,11 @@ test('Explore saves at once and goes Home; no target is drawn', async ({ page })
   await page.getByTestId('start-explore').click();
   await page.getByTestId('goal-continue').click();
   await expect(page.getByTestId('goal-card')).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vocalotl-goal')!).obj)).toBeNull();
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem('vocalotl-goal')!).obj,
+    ),
+  ).toBeNull();
   await page.goto('./#/progress');
   await expect(page.getByTestId('target-scale')).toHaveCount(0);
 });
@@ -195,11 +258,20 @@ test('Live opens on the goal when it has a pitch part, else on Feminine', async 
 // ---- the five layout items from the round 1 self-critique, each by measuring the screen
 
 const boxes = async (page: Page, a: string, b: string) => {
-  const [p, q] = await Promise.all([page.locator(a).first().boundingBox(), page.locator(b).first().boundingBox()]);
+  const [p, q] = await Promise.all([
+    page.locator(a).first().boundingBox(),
+    page.locator(b).first().boundingBox(),
+  ]);
   return [p!, q!] as const;
 };
-const apart = (p: { x: number; y: number; width: number; height: number }, q: typeof p) =>
-  p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y;
+const apart = (
+  p: { x: number; y: number; width: number; height: number },
+  q: typeof p,
+) =>
+  p.x + p.width <= q.x ||
+  q.x + q.width <= p.x ||
+  p.y + p.height <= q.y ||
+  q.y + q.height <= p.y;
 
 test.describe('critique items, 390 px', () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -207,12 +279,19 @@ test.describe('critique items, 390 px', () => {
   test('1 the Start label never touches a slider thumb (goal edit)', async ({ page }) => {
     await seed(page);
     // a band right around the start pitch (190 Hz): the worst case
-    await setGoal(page, goalOf('custom', { f0: { o: 'target', lo: 188, hi: 192 } }));
+    await setGoal(
+      page,
+      goalOf('custom', { f0: { o: 'target', lo: 188, hi: 192 } }),
+    );
     await page.goto('./#/goal/edit');
     const strip = page.getByTestId('strip-f0');
     await expect(strip.getByTestId('strip-start-label')).toBeVisible();
     for (const k of ['lo', 'hi']) {
-      const [lab, thumb] = await boxes(page, '[data-testid=strip-f0] [data-testid=strip-start-label]', `[data-testid=thumb-f0-${k}]`);
+      const [lab, thumb] = await boxes(
+        page,
+        '[data-testid=strip-f0] [data-testid=strip-start-label]',
+        `[data-testid=thumb-f0-${k}]`,
+      );
       expect(apart(lab, thumb), `Start label vs ${k} thumb`).toBe(true);
     }
     await strip.scrollIntoViewIfNeeded();
@@ -223,16 +302,25 @@ test.describe('critique items, 390 px', () => {
     await seed(page);
     await setGoal(page, MIX());
     await page.goto('./#/goal/compare');
-    const ids = await page.locator('[data-testid^="voice-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(6)));
+    const ids = await page
+      .locator('[data-testid^="voice-"]')
+      .evaluateAll((els) =>
+        els.map((e) => e.getAttribute('data-testid')!.slice(6)),
+      );
     await page.getByTestId(`star-${ids[0]}`).click();
     await page.getByTestId(`star-${ids[4]}`).click();
     for (const n of ['pitch', 'resonance']) {
       const strip = page.getByTestId(`fav-${n}`);
       await expect(strip).toBeVisible();
-      expect(await strip.locator('text').count(), `${n} tick labels`).toBeGreaterThanOrEqual(3);
+      expect(
+        await strip.locator('text').count(),
+        `${n} tick labels`,
+      ).toBeGreaterThanOrEqual(3);
     }
     await page.getByTestId('fav-pitch').scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${SHOTS}/critique-2-compare-ticks-390.png` });
+    await page.screenshot({
+      path: `${SHOTS}/critique-2-compare-ticks-390.png`,
+    });
   });
 
   test('3 a star is drawn over the selected voice on the map', async ({ page }) => {
@@ -242,7 +330,12 @@ test.describe('critique items, 390 px', () => {
     await expect(page.getByTestId('plot')).toBeVisible();
     // star the first voice with a clip via the keyboard selection, which keeps it selected
     await page.getByTestId('plot').focus();
-    for (let i = 0; i < 60 && !(await page.getByTestId('inspector-fav').count()); i++) await page.keyboard.press('Shift+ArrowRight');
+    for (
+      let i = 0;
+      i < 60 && !(await page.getByTestId('inspector-fav').count());
+      i++
+    )
+      await page.keyboard.press('Shift+ArrowRight');
     const fav = page.getByTestId('inspector-fav');
     await expect(fav).toBeVisible();
     await fav.click();
@@ -251,38 +344,77 @@ test.describe('critique items, 390 px', () => {
     const after = await page.evaluate(() => {
       const s = document.querySelector('[data-testid=selected-mark]')!;
       const f = document.querySelector('[data-testid=map-fav]')!;
-      return !!(s.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return !!(
+        s.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
     });
-    expect(after, 'star after (above) the selected ring in paint order').toBe(true);
-    await page.screenshot({ path: `${SHOTS}/critique-3-star-over-selected-390.png`, fullPage: true });
+    expect(after, 'star after (above) the selected ring in paint order').toBe(
+      true,
+    );
+    await page.screenshot({
+      path: `${SHOTS}/critique-3-star-over-selected-390.png`,
+      fullPage: true,
+    });
   });
 
   test('4 Progress: Target and Start labels never overlap, even when the target sits on the start value', async ({ page }) => {
     await seed(page);
-    for (const [name, lo, hi] of [['near', 1.0, 1.04], ['top', 1.14, 1.4], ['apart', 1.2, 1.3]] as const) {
-      await setGoal(page, goalOf('custom', { sc: { o: 'target', lo, hi } }, [], 'f')); // start = latest: 1.15
+    for (const [name, lo, hi] of [
+      ['near', 1.0, 1.04],
+      ['top', 1.14, 1.4],
+      ['apart', 1.2, 1.3],
+    ] as const) {
+      await setGoal(
+        page,
+        goalOf('custom', { sc: { o: 'target', lo, hi } }, [], 'f'),
+      ); // start = latest: 1.15
       await page.goto('./#/progress');
       await expect(page.getByTestId('lab-target-scale')).toBeVisible();
       await expect
-        .poll(async () => {
-          const [s, t] = await boxes(page, '[data-testid=lab-start-scale]', '[data-testid=lab-target-scale]');
-          return apart(s, t);
-        }, { message: `${name}: Start and Target labels` })
+        .poll(
+          async () => {
+            const [s, t] = await boxes(
+              page,
+              '[data-testid=lab-start-scale]',
+              '[data-testid=lab-target-scale]',
+            );
+            return apart(s, t);
+          },
+          { message: `${name}: Start and Target labels` },
+        )
         .toBe(true);
     }
-    for (const [lo, hi] of [[185, 195], [230, 250]]) {
-      await setGoal(page, goalOf('custom', { f0: { o: 'target', lo, hi } }, [], 'a'));
+    for (const [lo, hi] of [
+      [185, 195],
+      [230, 250],
+    ]) {
+      await setGoal(
+        page,
+        goalOf('custom', { f0: { o: 'target', lo, hi } }, [], 'a'),
+      );
       await expect(page.getByTestId('lab-target-pitch')).toBeVisible();
       await expect
-        .poll(async () => {
-          const [s, t] = await boxes(page, '[data-testid=lab-start-pitch]', '[data-testid=lab-target-pitch]');
-          return apart(s, t);
-        }, { message: `pitch ${lo}-${hi}: Start and Target labels` })
+        .poll(
+          async () => {
+            const [s, t] = await boxes(
+              page,
+              '[data-testid=lab-start-pitch]',
+              '[data-testid=lab-target-pitch]',
+            );
+            return apart(s, t);
+          },
+          { message: `pitch ${lo}-${hi}: Start and Target labels` },
+        )
         .toBe(true);
     }
-    await setGoal(page, goalOf('custom', { sc: { o: 'target', lo: 1.14, hi: 1.16 } }, [], 'f'));
+    await setGoal(
+      page,
+      goalOf('custom', { sc: { o: 'target', lo: 1.14, hi: 1.16 } }, [], 'f'),
+    );
     await page.getByTestId('chart-scale').scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${SHOTS}/critique-4-progress-labels-390.png` });
+    await page.screenshot({
+      path: `${SHOTS}/critique-4-progress-labels-390.png`,
+    });
   });
 
   test('5 the compare map legend names the dashed area around You', async ({ page }) => {

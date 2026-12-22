@@ -35,8 +35,8 @@
   <div class="col">
     {#if !sum.change}
       <p class="muted">
-        Make a new recording on another day to see how your pitch and
-        resonance change.
+        Make a new recording on another day to see how your pitch and resonance
+        change.
       </p>
       <Sparkline
         points={sum.points}
@@ -45,7 +45,11 @@
     {:else}
       {#if claims && !claims.comparable}
         <div class="trend" data-testid="change-nocomp">
-          <NcIcon why={claims.why} from={passageOf(sum.first)} to={passageOf(sum.latest)} />
+          <NcIcon
+            why={claims.why}
+            from={passageOf(sum.first)}
+            to={passageOf(sum.latest)}
+          />
           <div class="grow">
             <b>Not compared</b>
             <div class="small muted">{reasonText(claims.why)}</div>
@@ -53,7 +57,10 @@
         </div>
       {:else if claims}
         {#each [claims.pitch, claims.scale] as c (c.kind)}
-          <div class="trend" data-testid={c.kind === 'pitch' ? 'change-pitch' : 'change-scale'}>
+          <div
+            class="trend"
+            data-testid={c.kind === 'pitch' ? 'change-pitch' : 'change-scale'}
+          >
             <ClaimMark verdict={c.verdict} />
             <div class="grow">
               <b>{c.name}: {c.words}</b>

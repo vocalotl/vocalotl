@@ -3,4 +3,5 @@
 export const resPct = (scale: number): number => Math.round(scale * 100);
 export const fmtRes = (scale: number): string => `${resPct(scale)} %`;
 /// "95–128 %" for a range of scale values.
-export const fmtResRange = (lo: number, hi: number): string => `${resPct(lo)}–${resPct(hi)} %`;
+export const fmtResRange = (lo: number, hi: number): string =>
+  `${resPct(lo)}–${resPct(hi)} %`;

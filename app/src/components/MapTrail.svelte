@@ -29,10 +29,7 @@
   } = $props();
 </script>
 
-<g
-  transform="translate({view.x} {view.y}) scale({view.k})"
-  aria-hidden="true"
->
+<g transform="translate({view.x} {view.y}) scale({view.k})" aria-hidden="true">
   <path d={line} class="trailline" />
 </g>
 {#each points as p, i (i)}

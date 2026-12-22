@@ -4,11 +4,7 @@
   // zoom, reset, find me), the legend, the inspector (side panel or phone sheet) and the table view. `variant="preview"` is
   // the static embed (click opens #/map).
   import { onMount, tick } from 'svelte';
-  import {
-    type Hit,
-    type MapPast,
-    type MapUser,
-  } from '../lib/mapgeom';
+  import { type Hit, type MapPast, type MapUser } from '../lib/mapgeom';
   import {
     ALL_ON,
     chipCounts,
@@ -99,7 +95,9 @@
   let labels = $state(true);
   let showTarget = $state(true);
   // Heard-as: gone from the map with the estimate once that is hidden for good.
-  const heard = $derived(perception.setting === 'off' ? undefined : reference.heard);
+  const heard = $derived(
+    perception.setting === 'off' ? undefined : reference.heard,
+  );
   let between = $state(false);
   const goal = $derived(goalState.goal);
   const favClips = $derived(new Set(goal?.favs ?? []));
@@ -114,7 +112,9 @@
   const mask = $derived(visibleMask(reference, filters, favClips));
   const counts = $derived(chipCounts(reference, filters));
   const inBetweenShown = $derived(
-    heard ? mask.flatMap((on, i) => (on && inBetween(heard, i) ? [i] : [])) : [],
+    heard
+      ? mask.flatMap((on, i) => (on && inBetween(heard, i) ? [i] : []))
+      : [],
   );
   const toggleStar = (clip: string) => {
     if (goal && clip) setGoal(toggleFav(goal, clip));
@@ -310,38 +310,70 @@
           <li><GroupMark group="male" />Male (label)</li>
         {:else if rings}
           <li>
-            <svg width="12" height="12" aria-hidden="true"
-              ><circle cx="6" cy="6" r="4.5" fill="var(--surface)" stroke="var(--text)" stroke-width="2" /></svg
+            <svg width="12" height="12" aria-hidden="true">
+              <circle
+                cx="6"
+                cy="6"
+                r="4.5"
+                fill="var(--surface)"
+                stroke="var(--text)"
+                stroke-width="2"
+              /></svg
             >Heard in between
           </li>
           <li>
-            <svg width="10" height="10" aria-hidden="true"
-              ><circle cx="5" cy="5" r="4" fill="var(--text-muted)" fill-opacity=".55" /></svg
+            <svg width="10" height="10" aria-hidden="true">
+              <circle
+                cx="5"
+                cy="5"
+                r="4"
+                fill="var(--text-muted)"
+                fill-opacity=".55"
+              /></svg
             >Other voices
           </li>
         {:else}
           <li>
-            <svg width="10" height="10" aria-hidden="true"
-              ><circle cx="5" cy="5" r="4" fill="var(--text-muted)" fill-opacity=".55" /></svg
+            <svg width="10" height="10" aria-hidden="true">
+              <circle
+                cx="5"
+                cy="5"
+                r="4"
+                fill="var(--text-muted)"
+                fill-opacity=".55"
+              /></svg
             >Comparison voice
           </li>
         {/if}
         {#if user}
-          <li>
-            <GroupMark group="you" />&nbsp;You (dashed line: 95% range)
-          </li>
+          <li><GroupMark group="you" />&nbsp;You (dashed line: 95% range)</li>
         {/if}
         {#if start}
           <li>
-            <svg width="12" height="12" aria-hidden="true"
-              ><path d="M6 1L11 6L6 11L1 6Z" fill="none" stroke="currentColor" stroke-width="1.5" /></svg
+            <svg width="12" height="12" aria-hidden="true">
+              <path
+                d="M6 1L11 6L6 11L1 6Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              /></svg
             >Start
           </li>
         {/if}
         {#if hasTarget && showTarget}
           <li>
-            <svg width="16" height="12" aria-hidden="true"
-              ><rect x="1" y="1" width="14" height="10" rx="2" fill="none" stroke="var(--accent-data)" stroke-width="1.5" stroke-dasharray="3 2" /></svg
+            <svg width="16" height="12" aria-hidden="true">
+              <rect
+                x="1"
+                y="1"
+                width="14"
+                height="10"
+                rx="2"
+                fill="none"
+                stroke="var(--accent-data)"
+                stroke-width="1.5"
+                stroke-dasharray="3 2"
+              /></svg
             >Your target
           </li>
         {/if}

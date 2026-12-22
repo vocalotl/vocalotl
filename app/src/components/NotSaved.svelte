@@ -17,34 +17,73 @@
 
   // Headline (2-3 words), icon and one fix line per reason.
   const COPY = {
-    text: { icon: FileText, head: 'Didn’t match the text', fix: 'Read the words on screen.' },
+    text: {
+      icon: FileText,
+      head: 'Didn’t match the text',
+      fix: 'Read the words on screen.',
+    },
     short: { icon: Timer, head: 'Too short', fix: 'Read to the end.' },
-    quiet: { icon: VolumeX, head: 'Too quiet', fix: 'Hold the mic a hand’s width away.' },
-    noise: { icon: AudioWaveform, head: 'Too noisy', fix: 'Find a quieter room.' },
-    speech: { icon: MicOff, head: 'Not enough speech', fix: 'Read the passage aloud.' },
+    quiet: {
+      icon: VolumeX,
+      head: 'Too quiet',
+      fix: 'Hold the mic a hand’s width away.',
+    },
+    noise: {
+      icon: AudioWaveform,
+      head: 'Too noisy',
+      fix: 'Find a quieter room.',
+    },
+    speech: {
+      icon: MicOff,
+      head: 'Not enough speech',
+      fix: 'Read the passage aloud.',
+    },
   } satisfies Record<FatalReason, { icon: unknown; head: string; fix: string }>;
   const c = $derived(COPY[fatal.reason]);
   const Icon = $derived(c.icon);
 </script>
 
-<section class="card c" aria-live="polite" data-testid="not-saved" data-reason={fatal.reason}>
+<section
+  class="card c"
+  aria-live="polite"
+  data-testid="not-saved"
+  data-reason={fatal.reason}
+>
   <span class="big" aria-hidden="true"><Icon size={34} /></span>
-  <h1 class="h" tabindex="-1" data-autofocus data-testid="not-saved-reason">{c.head}</h1>
+  <h1 class="h" tabindex="-1" data-autofocus data-testid="not-saved-reason">
+    {c.head}
+  </h1>
   <Badge kind="warn" icon={SaveOff}>Not saved</Badge>
   <span class="sr-only">Nothing from this take was saved.</span>
   {#if fatal.meter}
     {@const m = fatal.meter}
-    <div class="meter" role="img" aria-label={m.sr} data-testid="not-saved-meter">
-      <div class="top"><span>{m.label}</span><b>{m.right}</b></div>
+    <div
+      class="meter"
+      role="img"
+      aria-label={m.sr}
+      data-testid="not-saved-meter"
+    >
+      <div class="top">
+        <span>{m.label}</span><b>{m.right}</b>
+      </div>
       <div class="bar" aria-hidden="true">
         <span class="fill" style:width="{m.value * 100}%"></span>
         <span class="tick" style:left="{m.need * 100}%"></span>
       </div>
-      <div class="need" aria-hidden="true"><span style:left="{m.need * 100}%">Needed</span></div>
+      <div class="need" aria-hidden="true">
+        <span style:left="{m.need * 100}%">Needed</span>
+      </div>
     </div>
   {/if}
   <p class="fixline">{c.fix}</p>
-  <Button variant="primary" size="lg" icon={RotateCcw} onclick={onretake} data-testid="retake">Retake</Button>
+  <Button
+    variant="primary"
+    size="lg"
+    icon={RotateCcw}
+    onclick={onretake}
+    data-testid="retake"
+    >Retake</Button
+  >
 </section>
 
 <style>

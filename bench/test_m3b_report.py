@@ -46,7 +46,10 @@ d2 = R.drop_excluded(
     pd.DataFrame(dict(id=["2074", "1", "2074"], kind=["full", "full", "var"])), ex
 )
 assert list(d2.id) == ["1"]
-d3 = R.drop_ids(pd.DataFrame(dict(id=["12345678e1234567", "b", "c"], kind=["full"] * 3)), ["b", 12345678])
+d3 = R.drop_ids(
+    pd.DataFrame(dict(id=["12345678e1234567", "b", "c"], kind=["full"] * 3)),
+    ["b", 12345678],
+)
 assert list(d3.id) == ["12345678e1234567", "c"]
 
 # real report on a list with only sex/vctk keys (Common Voice: one corpus, ICC within sex), hashed ids that look like numbers
@@ -57,7 +60,14 @@ rows = []
 for i in ids:
     t = rng.normal(0, 0.1)
     for kind in ("full", "A", "B", "S1", "S2"):
-        rows.append(dict(kind=kind, id=i, variant="", **{c: t + rng.normal(0, 0.02) for c in R.CANDS}))
+        rows.append(
+            dict(
+                kind=kind,
+                id=i,
+                variant="",
+                **{c: t + rng.normal(0, 0.02) for c in R.CANDS},
+            )
+        )
 tmp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_tmp_real.csv")
 pd.DataFrame(rows).to_csv(tmp, index=False)
 try:

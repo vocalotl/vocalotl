@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { breathState, lanePos, TOO_NOISY_DB, verdict } from './liveown';
 
-const r = (value: number | null, noise: number | null) => ({ value, noise, speech_s: 3 });
+const r = (value: number | null, noise: number | null) => ({
+  value,
+  noise,
+  speech_s: 3,
+});
 
 describe('breathiness state', () => {
   it('without a baseline the row asks for recordings, whatever is heard', () => {

@@ -20,31 +20,53 @@ def order(s):
     return hashlib.sha256(f"20261222:livevq-gate:{s}".encode()).hexdigest()
 
 
-def pick(splits, table, dev, locked, excluded, n_explore=N_EXPLORE, n_confirm=N_CONFIRM):
+def pick(
+    splits, table, dev, locked, excluded, n_explore=N_EXPLORE, n_confirm=N_CONFIRM
+):
     """-> ([(speaker, subset, session, sex, 1, split)], counts). `excluded` holds the phone check's speakers too."""
     rows, counts = P.pick(splits, table, dev, locked, excluded, per_sex=10**9)
     out = []
     for sx in ("F", "M"):
-        pool = sorted((r for r in rows if r[3] == sx and r[4] == 1), key=lambda r: order(r[0]))
+        pool = sorted(
+            (r for r in rows if r[3] == sx and r[4] == 1), key=lambda r: order(r[0])
+        )
         for i, r in enumerate(pool[: n_explore + n_confirm]):
             out.append(r + ("explore" if i < n_explore else "confirm",))
         for sp in ("explore", "confirm"):
-            counts[f"{sx}/picked_{sp}"] = sum(1 for r in out if r[3] == sx and r[5] == sp)
+            counts[f"{sx}/picked_{sp}"] = sum(
+                1 for r in out if r[3] == sx and r[5] == sp
+            )
     counts = {k: v for k, v in counts.items() if "picked_pool" not in k}
     return sorted(out), dict(sorted(counts.items()))
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    for k in ("--table", "--dev-list", "--locked-list", "--drop-clients", "--phone-list", "--out", "--counts"):
+    for k in (
+        "--table",
+        "--dev-list",
+        "--locked-list",
+        "--drop-clients",
+        "--phone-list",
+        "--out",
+        "--counts",
+    ):
         ap.add_argument(k, required=True)
-    ap.add_argument("--splits", default=os.path.join(P.REPO, "data/splits/m3_speakers_commonvoice.json"))
-    ap.add_argument("--exclusions", default=os.path.join(P.REPO, "data/validation/exclusions_commonvoice.json"))
+    ap.add_argument(
+        "--splits",
+        default=os.path.join(P.REPO, "data/splits/m3_speakers_commonvoice.json"),
+    )
+    ap.add_argument(
+        "--exclusions",
+        default=os.path.join(P.REPO, "data/validation/exclusions_commonvoice.json"),
+    )
     a = ap.parse_args(argv)
     excluded = {k.split("/", 1)[-1] for k in json.load(open(a.exclusions))["speakers"]}
     excluded |= set(json.load(open(a.drop_clients))["sids"])
     for f in sorted(glob.glob(os.path.join(P.REPO, "bench/real/*.json"))):
-        excluded |= set(re.findall(r"\b[0-9a-f]{16}\b", open(f, encoding="utf-8").read()))
+        excluded |= set(
+            re.findall(r"\b[0-9a-f]{16}\b", open(f, encoding="utf-8").read())
+        )
     phone = P.read_ids(a.phone_list)
     rows, counts = pick(json.load(open(a.splits)), P.read_table(a.table), P.read_ids(a.dev_list), P.read_ids(a.locked_list),
                         excluded | phone)  # fmt: skip
@@ -52,7 +74,12 @@ def main(argv=None):
     counts["phone_list_size"] = len(phone)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("".join("\t".join(str(x) for x in r) + "\n" for r in rows))
-    json.dump({"picked": len(rows), "by_rule": counts}, open(a.counts, "w"), indent=1, sort_keys=True)
+    json.dump(
+        {"picked": len(rows), "by_rule": counts},
+        open(a.counts, "w"),
+        indent=1,
+        sort_keys=True,
+    )
     print("picked", len(rows))
 
 

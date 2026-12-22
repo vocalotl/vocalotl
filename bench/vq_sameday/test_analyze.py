@@ -7,12 +7,29 @@ import analyze  # noqa: E402
 from libri_halves import halves, flac_seconds  # noqa: E402
 
 
-def line(spk, take, sex, h1h2, cpps, f0_st, scale, nw=300, nc=2000, nf=500, status="ok"):
-    return {"kind": "speaker", "speaker": f"{spk}-{take}", "status": status, "meta": {"sex": sex},
-            "cues": {"f0g_median_st_re100": f0_st, "f0g_median_hz": 100 * 2 ** (f0_st / 12), "f0g_uncensored_frames": nf,
-                     "scale": scale},
-            "dsp": {"weight": {"h1h2_star_db": h1h2, "n_frames_corrected": nw, "cpps_praat_vowels_db": cpps,
-                               "cpps_praat_vowels_frames": nc}}}
+def line(
+    spk, take, sex, h1h2, cpps, f0_st, scale, nw=300, nc=2000, nf=500, status="ok"
+):
+    return {
+        "kind": "speaker",
+        "speaker": f"{spk}-{take}",
+        "status": status,
+        "meta": {"sex": sex},
+        "cues": {
+            "f0g_median_st_re100": f0_st,
+            "f0g_median_hz": 100 * 2 ** (f0_st / 12),
+            "f0g_uncensored_frames": nf,
+            "scale": scale,
+        },
+        "dsp": {
+            "weight": {
+                "h1h2_star_db": h1h2,
+                "n_frames_corrected": nw,
+                "cpps_praat_vowels_db": cpps,
+                "cpps_praat_vowels_frames": nc,
+            }
+        },
+    }
 
 
 def make(path, n, sd_w, sd_c, sd_p, sd_r, shift_w=0.0, seed=1):
@@ -20,10 +37,41 @@ def make(path, n, sd_w, sd_c, sd_p, sd_r, shift_w=0.0, seed=1):
     with open(path, "w") as fo:
         for i in range(n):
             sex = "F" if i % 2 else "M"
-            w, c, p, r = rng.gauss(5, 4), rng.gauss(14, 1.5), rng.gauss(8, 3), rng.gauss(0, 0.1)
+            w, c, p, r = (
+                rng.gauss(5, 4),
+                rng.gauss(14, 1.5),
+                rng.gauss(8, 3),
+                rng.gauss(0, 0.1),
+            )
             e = lambda sd: rng.gauss(0, sd / math.sqrt(2))
-            fo.write(json.dumps(line(i, "a", sex, w + e(sd_w), c + e(sd_c), p + e(sd_p), math.exp(r + e(sd_r) / 100))) + "\n")
-            fo.write(json.dumps(line(i, "b", sex, w + e(sd_w) + shift_w, c + e(sd_c), p + e(sd_p), math.exp(r + e(sd_r) / 100))) + "\n")
+            fo.write(
+                json.dumps(
+                    line(
+                        i,
+                        "a",
+                        sex,
+                        w + e(sd_w),
+                        c + e(sd_c),
+                        p + e(sd_p),
+                        math.exp(r + e(sd_r) / 100),
+                    )
+                )
+                + "\n"
+            )
+            fo.write(
+                json.dumps(
+                    line(
+                        i,
+                        "b",
+                        sex,
+                        w + e(sd_w) + shift_w,
+                        c + e(sd_c),
+                        p + e(sd_p),
+                        math.exp(r + e(sd_r) / 100),
+                    )
+                )
+                + "\n"
+            )
             fo.write(json.dumps({"kind": "utterance", "speaker": f"{i}-a"}) + "\n")
 
 
@@ -51,20 +99,48 @@ def main():
     p3 = os.path.join(d, "c.jsonl")
     with open(p3, "w") as fo:
         for i in range(40):
-            fo.write(json.dumps(line(i, "a", "F", 5, 14, 8, 1.0, nw=149 if i < 5 else 300)) + "\n")
-            fo.write(json.dumps(line(i, "b", "F", 6, 14.5, 8 + (4 if i >= 35 else 0), 1.0, nc=999 if i < 3 else 2000)) + "\n")
+            fo.write(
+                json.dumps(line(i, "a", "F", 5, 14, 8, 1.0, nw=149 if i < 5 else 300))
+                + "\n"
+            )
+            fo.write(
+                json.dumps(
+                    line(
+                        i,
+                        "b",
+                        "F",
+                        6,
+                        14.5,
+                        8 + (4 if i >= 35 else 0),
+                        1.0,
+                        nc=999 if i < 3 else 2000,
+                    )
+                )
+                + "\n"
+            )
         fo.write(json.dumps(line(99, "a", "M", 5, 14, 8, 1.0)) + "\n")
         fo.write(json.dumps(line(99, "b", "M", 5, 14, 8, 1.0, status="failed")) + "\n")
     r = analyze.analyse([("c", p3, "a", "b")])["c"]
-    assert r["weight"]["F"]["suppressed_takes"] == 5 and r["weight"]["F"]["f0_gated"] == 5 and r["weight"]["F"]["pairs"] == 30
+    assert (
+        r["weight"]["F"]["suppressed_takes"] == 5
+        and r["weight"]["F"]["f0_gated"] == 5
+        and r["weight"]["F"]["pairs"] == 30
+    )
     assert r["weight"]["F"]["scorable"]
-    assert r["breath"]["F"]["suppressed_takes"] == 3 and r["breath"]["F"]["f0_gated"] == 5 and r["breath"]["F"]["pairs"] == 32
+    assert (
+        r["breath"]["F"]["suppressed_takes"] == 3
+        and r["breath"]["F"]["f0_gated"] == 5
+        and r["breath"]["F"]["pairs"] == 32
+    )
     assert r["pitch"]["F"]["pairs"] == 40
     assert r["weight"]["M"]["pairs"] == 0 and not r["weight"]["M"]["scorable"]
     assert analyze.band({"c": r}, "weight") is None
     assert "not scorable" in analyze.markdown({"c": r})
     # halves
-    assert halves([("u1", 20), ("u2", 15), ("u3", 30), ("u4", 3), ("u5", 9)]) == (["u1", "u2"], ["u3", "u4", "u5"])
+    assert halves([("u1", 20), ("u2", 15), ("u3", 30), ("u4", 3), ("u5", 9)]) == (
+        ["u1", "u2"],
+        ["u3", "u4", "u5"],
+    )
     assert halves([("u1", 20), ("u2", 15), ("u3", 30)]) is None
     # FLAC STREAMINFO: 16 kHz, 48,000 samples = 3 s
     si = bytearray(34)

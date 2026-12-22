@@ -2,7 +2,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { fixture } from './support/fixture';
 
-
 // Home (both states), the result screen with the checks chip open, and the microphone screens, at both sizes and in
 // both themes: no WCAG A/AA violations, and no horizontal overflow.
 for (const width of [390, 1280]) {

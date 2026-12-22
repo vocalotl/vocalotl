@@ -3,6 +3,7 @@ usage: python3 -I select.py score_explore.json RUN_ID [CANDIDATES] > frozen.json
 Per candidate: the grid point passing the most of criteria 1-5 over both conditions; ties: higher mean of the four sentence-correct values
 (1a, 1b x clean, phone); then lower cost (C1: longer R; C2: equal cost); round 2 (C3) then: fewer spurious episodes per take (mean of the
 two conditions), shorter lag L, then the configuration text."""
+
 import json, sys
 
 res = json.load(open(sys.argv[1]))["results"]
@@ -21,11 +22,21 @@ def key(cfg):
     return (npass, sc, r)
 
 
-out = {"rule": " ".join(__doc__.split("\n")[2:]).strip(), "explore_run": sys.argv[2], "configs": {}, "explore": {}}
-for cand in (sys.argv[3].split(",") if len(sys.argv) > 3 else ("C1", "C2")):
+out = {
+    "rule": " ".join(__doc__.split("\n")[2:]).strip(),
+    "explore_run": sys.argv[2],
+    "configs": {},
+    "explore": {},
+}
+for cand in sys.argv[3].split(",") if len(sys.argv) > 3 else ("C1", "C2"):
     cfgs = sorted((c for c in res if c.startswith(cand)), key=key, reverse=True)
     best = cfgs[0]
     out["configs"][cand] = best
-    out["explore"][cand] = {"passes_of_14": key(best)[0], "mean_sentence_correct": round(key(best)[1], 4),
-                            "runner_up": cfgs[1], "runner_up_passes": key(cfgs[1])[0], "runner_up_mean": round(key(cfgs[1])[1], 4)}
+    out["explore"][cand] = {
+        "passes_of_14": key(best)[0],
+        "mean_sentence_correct": round(key(best)[1], 4),
+        "runner_up": cfgs[1],
+        "runner_up_passes": key(cfgs[1])[0],
+        "runner_up_mean": round(key(cfgs[1])[1], 4),
+    }
 print(json.dumps(out, indent=1))

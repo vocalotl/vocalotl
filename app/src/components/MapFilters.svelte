@@ -37,7 +37,12 @@
   <Chip icon={Tag} bind:pressed={labels} data-chip="labels">Gender labels</Chip>
   <span class="sep" aria-hidden="true"></span>
   {#if betweenCount !== null}
-    <Chip bind:pressed={between} count={betweenCount.toLocaleString('en')} data-chip="between">Heard in between</Chip>
+    <Chip
+      bind:pressed={between}
+      count={betweenCount.toLocaleString('en')}
+      data-chip="between"
+      >Heard in between</Chip
+    >
     <span class="sep" aria-hidden="true"></span>
   {/if}
   {#if hasTarget}
@@ -48,26 +53,30 @@
       icon={Star}
       bind:pressed={filters.favOnly}
       count={favCount}
-      data-chip="favourites">Favourites</Chip
+      data-chip="favourites"
+      >Favourites</Chip
     >
     <span class="sep" aria-hidden="true"></span>
   {/if}
   <Chip
     bind:pressed={filters.librispeech}
     count={counts.librispeech.toLocaleString('en')}
-    data-chip="librispeech">LibriSpeech</Chip
+    data-chip="librispeech"
+    >LibriSpeech</Chip
   >
   <Chip
     bind:pressed={filters.vctk}
     count={counts.vctk.toLocaleString('en')}
-    data-chip="vctk">VCTK</Chip
+    data-chip="vctk"
+    >VCTK</Chip
   >
   <span class="sep" aria-hidden="true"></span>
   <Chip
     icon={Volume2}
     bind:pressed={filters.clipOnly}
     count={counts.clip.toLocaleString('en')}
-    data-chip="clipOnly">Has clip</Chip
+    data-chip="clipOnly"
+    >Has clip</Chip
   >
 </div>
 

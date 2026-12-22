@@ -29,7 +29,12 @@ import voice_quality_compare as V  # noqa: E402
 SEED = 20261222
 KS = (1, 2, 3)
 NS = [0, 1, 2, 3, 4, 6]  # the 7 cues without the /s/ peak
-NS3 = [0, 1, 3, 4]  # (a3) without the /s/ peak: F0 median, F0 upper range, ln s, normalised F2
+NS3 = [
+    0,
+    1,
+    3,
+    4,
+]  # (a3) without the /s/ peak: F0 median, F0 upper range, ln s, normalised F2
 S_PEAK = "s_peak_hz_median"
 K = MD.K
 SPACES = [
@@ -45,13 +50,29 @@ SPACES = [
     ("x", "x alone (model gender direction)"),
 ]
 LABEL = dict(SPACES)
-MODEL_ORDER = ("as", "a2s", "a3s")  # candidates for the map, in the registered order of preference
-SIM_SPACES = ("a", "a3", "as", "a3s", "b1", "b2")  # compared with (c) on reference voices
+MODEL_ORDER = (
+    "as",
+    "a2s",
+    "a3s",
+)  # candidates for the map, in the registered order of preference
+SIM_SPACES = (
+    "a",
+    "a3",
+    "as",
+    "a3s",
+    "b1",
+    "b2",
+)  # compared with (c) on reference voices
 REF_SPACE = {"a2": "a", "a2s": "as"}
-SHRUNK = ("a2", "a2s")  # use the frozen Sigma_e, estimated on the round-1 explore speakers' sessions  # references (long recordings) are not shrunk (round 1)
+SHRUNK = (
+    "a2",
+    "a2s",
+)  # use the frozen Sigma_e, estimated on the round-1 explore speakers' sessions  # references (long recordings) are not shrunk (round 1)
 CHANNEL = ["SNR", "hum level", "native rate"]
 RESULTS_DOC = "docs/research/map-dimensions-2-results.md"
-CONFIRM_MARKER = "Confirm runs (scored once):"  # the results document records the confirm run id(s) after this text
+CONFIRM_MARKER = (
+    "Confirm runs (scored once):"
+)  # the results document records the confirm run id(s) after this text
 
 
 class Geometry:
@@ -100,7 +121,12 @@ class Placed:
     def __init__(self, model, line, blanks, corpus=None, extra=None):
         self.p = MD.Pos(model, line, blanks, corpus=corpus, extra=extra)
         self.s = MD.Pos(model, line, set(blanks) | {S_PEAK}, corpus=corpus, extra=extra)
-        self.ok = self.p.ok and self.s.ok and math.isfinite(self.p.zraw[0]) and math.isfinite(self.p.zraw[MD.LNS_IDX])
+        self.ok = (
+            self.p.ok
+            and self.s.ok
+            and math.isfinite(self.p.zraw[0])
+            and math.isfinite(self.p.zraw[MD.LNS_IDX])
+        )
 
     def at(self, geo, space, ref=False):
         return geo.pos(space, self.p.z, self.p.pf, self.s.z, self.s.pf, 1, ref)
@@ -110,7 +136,14 @@ def set_pos(geo, space, items, k):
     """Position of the mean of a set of sessions (completed z averaged, P(F) averaged)."""
     zf = np.mean([s.p.z for s in items], axis=0)
     zs = np.mean([s.s.z for s in items], axis=0)
-    return geo.pos(space, zf, float(np.mean([s.p.pf for s in items])), zs, float(np.mean([s.s.pf for s in items])), k)
+    return geo.pos(
+        space,
+        zf,
+        float(np.mean([s.p.pf for s in items])),
+        zs,
+        float(np.mean([s.s.pf for s in items])),
+        k,
+    )
 
 
 def t1_pair(geo, space, d, k):
@@ -123,15 +156,18 @@ def t1_pair(geo, space, d, k):
 def usable_sessions(spk, k, placed):
     """Usable sessions of a speaker in session (time) order: status ok, complete (12 clips), a position with and without the /s/
     peak, F0 tracked and ln s finite."""
-    return [placed[(k, i)] for i, j in enumerate(spk[k]["sessions"])
-            if j.get("status") == "ok" and j.get("complete") and placed[(k, i)].ok]
+    return [
+        placed[(k, i)]
+        for i, j in enumerate(spk[k]["sessions"])
+        if j.get("status") == "ok" and j.get("complete") and placed[(k, i)].ok
+    ]
 
 
 def k_vs_1(sessions, k):
     """The last k + 1 usable sessions: A = the earlier k, B = the last one; None if fewer than k + 1."""
     if len(sessions) < k + 1:
         return None
-    last = sessions[-(k + 1):]
+    last = sessions[-(k + 1) :]
     return last[:k], last[k:]
 
 
@@ -149,7 +185,9 @@ def rel_kv1(pairs, rng=None):
     point = r(np.arange(len(A)))
     if rng is None:
         return point
-    vals = [r(rng.integers(0, len(A), len(A))) for _ in range(V.boot_ci.__defaults__[0])]
+    vals = [
+        r(rng.integers(0, len(A), len(A))) for _ in range(V.boot_ci.__defaults__[0])
+    ]
     return point, (float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5)))
 
 
@@ -157,7 +195,7 @@ def disjoint_sets(sessions, k):
     """The last 2k usable sessions: A = the earlier k, B = the later k; None if fewer than 2k."""
     if len(sessions) < 2 * k:
         return None
-    last = sessions[-2 * k:]
+    last = sessions[-2 * k :]
     return last[:k], last[k:]
 
 
@@ -165,15 +203,20 @@ def channel(line):
     q = line.get("quality") or {}
     h = (line.get("dsp") or {}).get("hum") or {}
     rate = MD.num(q.get("native_rate"))
-    return {"SNR": MD.num(q.get("snr_db")), "hum level": MD.num(h.get("level_db")) if h.get("found") else float("nan"),
-            "native rate": math.log2(rate) if rate > 0 else float("nan")}
+    return {
+        "SNR": MD.num(q.get("snr_db")),
+        "hum level": MD.num(h.get("level_db")) if h.get("found") else float("nan"),
+        "native rate": math.log2(rate) if rate > 0 else float("nan"),
+    }
 
 
 def stratum(r, snr_edges):
     """Recording-condition stratum of a reference voice: LibriSpeech subset family (clean / other), native-rate class
     (>= 44.1 kHz or lower) and SNR tercile of the pool."""
     ch = r["_ch"]
-    fam = "other" if "other" in str((r.get("meta") or {}).get("subset", "")) else "clean"
+    fam = (
+        "other" if "other" in str((r.get("meta") or {}).get("subset", "")) else "clean"
+    )
     rate = 2 ** ch["native rate"] if math.isfinite(ch["native rate"]) else 0
     t = int(np.searchsorted(snr_edges, ch["SNR"])) if math.isfinite(ch["SNR"]) else -1
     return (fam, rate >= 44100, t)
@@ -206,14 +249,18 @@ def place_references(model, repo, emb_paths):
     refs = MD.load_refs(repo, emb_paths)
     groups = {}
     for r in refs:
-        groups.setdefault((r["corpus"], r["_sex"]), []).append((r["corpus"], str(r["speaker"])))
+        groups.setdefault((r["corpus"], r["_sex"]), []).append(
+            (r["corpus"], str(r["speaker"]))
+        )
     ph_ref = MD.assign_phase(groups)
     rpl, z_explore = [], []
     for r in refs:
         r["_ch"] = channel(r)
         pl = Placed(model, r, r["_blanks"], corpus=r["corpus"], extra=np.zeros(7))
         if pl.p.ok and ph_ref[(r["corpus"], str(r["speaker"]))] == "explore":
-            z_explore.append(pl.p.z)  # as round 1: every explore reference with a position
+            z_explore.append(
+                pl.p.z
+            )  # as round 1: every explore reference with a position
         if pl.p.ok and pl.s.ok:
             rpl.append((r, pl))
     return refs, rpl, ph_ref, MD.pc1_complement(model, z_explore)
@@ -226,7 +273,9 @@ def check_confirm(args, frozen2, emb_sha):
         sys.exit("confirm needs Amendment 1 committed in the registration")
     res = Path(args.repo) / RESULTS_DOC
     if res.exists() and CONFIRM_MARKER in res.read_text():
-        sys.exit("confirm is scored once: a confirm run is recorded in the results document")
+        sys.exit(
+            "confirm is scored once: a confirm run is recorded in the results document"
+        )
     if emb_sha != frozen2["emb_sha256"]:
         sys.exit("confirm embedding inputs differ from the frozen embedding files")
 
@@ -236,13 +285,20 @@ def run(args):
     model = MD.Model(args.model, args.frozen_params)
     frozen = json.load(open(args.frozen))
     frozen2 = json.load(open(args.frozen2)) if args.frozen2 else None
-    MD.check_inputs(args.files, frozen)  # every phase: exactly the 19 round-1 session files
+    MD.check_inputs(
+        args.files, frozen
+    )  # every phase: exactly the 19 round-1 session files
     emb_sha = {Path(p).name: sha(p) for p in (args.emb or [])}
     if args.phase == "confirm":
         check_confirm(args, frozen2, emb_sha)
     spk, _ = MD.load_sessions(args.files, args.repo)
     bl, bl_cues = MD.band_limited(args.repo)
-    ph_cv = MD.assign_phase({sex: [("commonvoice", k) for k, v in spk.items() if v["sex"] == sex] for sex in ("F", "M")})
+    ph_cv = MD.assign_phase(
+        {
+            sex: [("commonvoice", k) for k, v in spk.items() if v["sex"] == sex]
+            for sex in ("F", "M")
+        }
+    )
     placed = {}
     for k in spk:
         for i, j in enumerate(spk[k]["sessions"]):
@@ -251,11 +307,31 @@ def run(args):
     out = {"phase": args.phase, "emb_sha256": emb_sha, "counts": {}}
     for ph in ("explore", "confirm"):
         for sex in ("F", "M"):
-            ids = [k for k, v in spk.items() if v["sex"] == sex and ph_cv[("commonvoice", k)] == ph]
-            out["counts"][f"{ph}/{sex}"] = {"speakers": len(ids), "usable_sessions": sum(len(us[k]) for k in ids),
-                                            **{f"ge{n}_usable": sum(len(us[i]) >= n for i in ids) for n in range(2, 7)}}
-    L = [f"# Map dimensions round 2, {args.phase} phase", "", f"Registration `docs/research/prereg-map-dimensions-2.md`. Seed {SEED}. Aggregates only.", "",
-         "## Counts (speakers by number of usable sessions; round-1 phase)", "", "```", json.dumps(out["counts"], indent=1), "```", ""]
+            ids = [
+                k
+                for k, v in spk.items()
+                if v["sex"] == sex and ph_cv[("commonvoice", k)] == ph
+            ]
+            out["counts"][f"{ph}/{sex}"] = {
+                "speakers": len(ids),
+                "usable_sessions": sum(len(us[k]) for k in ids),
+                **{
+                    f"ge{n}_usable": sum(len(us[i]) >= n for i in ids)
+                    for n in range(2, 7)
+                },
+            }
+    L = [
+        f"# Map dimensions round 2, {args.phase} phase",
+        "",
+        f"Registration `docs/research/prereg-map-dimensions-2.md`. Seed {SEED}. Aggregates only.",
+        "",
+        "## Counts (speakers by number of usable sessions; round-1 phase)",
+        "",
+        "```",
+        json.dumps(out["counts"], indent=1),
+        "```",
+        "",
+    ]
     if args.phase == "counts":
         Path(args.out).write_text("\n".join(L) + "\n")
         if args.json:
@@ -263,24 +339,50 @@ def run(args):
         return out
 
     refs, rpl, ph_ref, v1 = place_references(model, args.repo, args.emb or [])
-    emb_of = {(r["corpus"], str(r["speaker"])): r["_emb"] for r in refs if r["_emb"] is not None}
-    ref_ph = [(r, pl) for r, pl in rpl if ph_ref[(r["corpus"], str(r["speaker"]))] == "confirm"]  # round-1 confirm reference pool
-    assert np.allclose(v1, frozen["y1_direction"], atol=1e-9), "y1 direction differs from the frozen one"
+    emb_of = {
+        (r["corpus"], str(r["speaker"])): r["_emb"]
+        for r in refs
+        if r["_emb"] is not None
+    }
+    ref_ph = [
+        (r, pl)
+        for r, pl in rpl
+        if ph_ref[(r["corpus"], str(r["speaker"]))] == "confirm"
+    ]  # round-1 confirm reference pool
+    assert np.allclose(v1, frozen["y1_direction"], atol=1e-9), (
+        "y1 direction differs from the frozen one"
+    )
     geo = Geometry(model, frozen["sigma_e"], v1)
     # scored speakers: every eligible speaker (nothing of round 2 is fitted on Common Voice sessions); the shrunk spaces only on
     # round-1 confirm speakers, because Sigma_e was estimated on the round-1 explore speakers' sessions
-    ids_all = {sex: [k for k, v in spk.items() if v["sex"] == sex] for sex in ("F", "M")}
-    ids_conf = {sex: [k for k in ids_all[sex] if ph_cv[("commonvoice", k)] == "confirm"] for sex in ("F", "M")}
+    ids_all = {
+        sex: [k for k, v in spk.items() if v["sex"] == sex] for sex in ("F", "M")
+    }
+    ids_conf = {
+        sex: [k for k in ids_all[sex] if ph_cv[("commonvoice", k)] == "confirm"]
+        for sex in ("F", "M")
+    }
     ids_for = lambda sp: ids_conf if sp in SHRUNK else ids_all
     ids = ids_all
-    out["counts"]["refs_phase"] = {c: sum(r["corpus"] == c for r, _ in ref_ph) for c in ("librispeech", "vctk", "commonvoice")}
-    out["counts"]["refs_phase_with_embedding"] = sum(r["_emb"] is not None for r, _ in ref_ph)
-    out["counts"]["cv_speakers_with_embedding"] = sum(("commonvoice", k) in emb_of for s in ids for k in ids[s])
+    out["counts"]["refs_phase"] = {
+        c: sum(r["corpus"] == c for r, _ in ref_ph)
+        for c in ("librispeech", "vctk", "commonvoice")
+    }
+    out["counts"]["refs_phase_with_embedding"] = sum(
+        r["_emb"] is not None for r, _ in ref_ph
+    )
+    out["counts"]["cv_speakers_with_embedding"] = sum(
+        ("commonvoice", k) in emb_of for s in ids for k in ids[s]
+    )
 
     # ---------------- T1 (primary): reliability of a k-session mean against one later disjoint session
-    L += ["## T1 Reliability of a k-session mean (primary: k sessions against the next, disjoint session; within sex)", "",
-          "Per space and k: speakers; R_k [95%]; verdict. R_k = sum of between-speaker covariances of the k-mean A with the later session B "
-          "/ sum of variances of A (the share of the k-mean's spread that is the person).", ""]
+    L += [
+        "## T1 Reliability of a k-session mean (primary: k sessions against the next, disjoint session; within sex)",
+        "",
+        "Per space and k: speakers; R_k [95%]; verdict. R_k = sum of between-speaker covariances of the k-mean A with the later session B "
+        "/ sum of variances of A (the share of the k-mean's spread that is the person).",
+        "",
+    ]
     t1 = {}
     md = []
     for sp, label in SPACES:
@@ -299,19 +401,42 @@ def run(args):
                     continue
                 R, Rci = rel_kv1(pairs, rng)
                 verdict, why = r_verdict(n, R, Rci, None)
-                t1[f"{sp}/k{k}/{sex}"] = {"n": n, "R": R, "R_ci": Rci, "verdict": verdict, "why": why}
+                t1[f"{sp}/k{k}/{sex}"] = {
+                    "n": n,
+                    "R": R,
+                    "R_ci": Rci,
+                    "verdict": verdict,
+                    "why": why,
+                }
                 row.append(f"{n}; {V.f(R)} {V.ci(Rci)}; {verdict}")
         md.append(row)
     MD.table(L, ["space"] + [f"k{k} {s}" for k in KS for s in ("F", "M")], md)
-    passing = {(sp, k): all(t1[f"{sp}/k{k}/{s}"].get("verdict") == "pass" for s in ("F", "M")) for sp, _ in SPACES for k in KS}
-    m_only = {(sp, k): t1[f"{sp}/k{k}/M"].get("verdict") == "pass" and t1[f"{sp}/k{k}/F"].get("verdict") == "not scorable"
-              for sp, _ in SPACES for k in KS}
+    passing = {
+        (sp, k): all(t1[f"{sp}/k{k}/{s}"].get("verdict") == "pass" for s in ("F", "M"))
+        for sp, _ in SPACES
+        for k in KS
+    }
+    m_only = {
+        (sp, k): t1[f"{sp}/k{k}/M"].get("verdict") == "pass"
+        and t1[f"{sp}/k{k}/F"].get("verdict") == "not scorable"
+        for sp, _ in SPACES
+        for k in KS
+    }
     out["t1"] = t1
-    L += ["Both sexes pass: " + ("; ".join(f"{sp} k{k}" for (sp, k), ok in passing.items() if ok) or "none"),
-          "", "M passes, F not scorable: " + ("; ".join(f"{sp} k{k}" for (sp, k), ok in m_only.items() if ok) or "none"), ""]
+    L += [
+        "Both sexes pass: "
+        + ("; ".join(f"{sp} k{k}" for (sp, k), ok in passing.items() if ok) or "none"),
+        "",
+        "M passes, F not scorable: "
+        + ("; ".join(f"{sp} k{k}" for (sp, k), ok in m_only.items() if ok) or "none"),
+        "",
+    ]
 
     # same speakers at every k (4+ usable sessions; B = the 4th of the last 4, A = the 1, 2 or 3 before): R_k and Spearman-Brown from k = 1
-    L += ["Same speakers at every k (4+ usable sessions; B = the last, A = the 1, 2, 3 sessions before it): R_k, and Spearman-Brown from R_1", ""]
+    L += [
+        "Same speakers at every k (4+ usable sessions; B = the last, A = the 1, 2, 3 sessions before it): R_k, and Spearman-Brown from R_1",
+        "",
+    ]
     md = []
     out["common_subset"] = {}
     for sp, label in SPACES:
@@ -321,16 +446,35 @@ def run(args):
             if len(sub) < 10:
                 row.append(f"n {len(sub)}")
                 continue
-            Rs = {k: rel_kv1([t1_pair(geo, sp, k_vs_1(us[i][-4:][-(k + 1):], k), k) for i in sub])
-                  for k in KS}
-            out["common_subset"][f"{sp}/{sex}"] = {"n": len(sub), **{f"R_k{k}": Rs[k] for k in KS}}
-            row.append(f"n {len(sub)}: " + ", ".join(f"{V.f(Rs[k])} (SB {V.f(spearman_brown(Rs[1], k))})" for k in KS))
+            Rs = {
+                k: rel_kv1(
+                    [
+                        t1_pair(geo, sp, k_vs_1(us[i][-4:][-(k + 1) :], k), k)
+                        for i in sub
+                    ]
+                )
+                for k in KS
+            }
+            out["common_subset"][f"{sp}/{sex}"] = {
+                "n": len(sub),
+                **{f"R_k{k}": Rs[k] for k in KS},
+            }
+            row.append(
+                f"n {len(sub)}: "
+                + ", ".join(
+                    f"{V.f(Rs[k])} (SB {V.f(spearman_brown(Rs[1], k))})" for k in KS
+                )
+            )
         md.append(row)
     MD.table(L, ["space", "F: R k1, k2, k3", "M: R k1, k2, k3"], md)
 
     # ---------------- T1b (secondary, descriptive): two disjoint sets of k sessions each; R (ANOVA), displacement ratio
-    L += ["## T1b Two disjoint sets of k sessions each (secondary; the last 2k usable sessions)", "",
-          "Per space and k: speakers; R [95%]; displacement ratio.", ""]
+    L += [
+        "## T1b Two disjoint sets of k sessions each (secondary; the last 2k usable sessions)",
+        "",
+        "Per space and k: speakers; R [95%]; displacement ratio.",
+        "",
+    ]
     pairs_of = {}
     md = []
     out["t1b"] = {}
@@ -342,7 +486,9 @@ def run(args):
                 for i in ids_for(sp)[sex]:
                     d = disjoint_sets(us[i], k)
                     if d:
-                        pairs.append((set_pos(geo, sp, d[0], k), set_pos(geo, sp, d[1], k)))
+                        pairs.append(
+                            (set_pos(geo, sp, d[0], k), set_pos(geo, sp, d[1], k))
+                        )
                 pairs_of[(sp, k, sex)] = pairs
                 n = len(pairs)
                 if n < 10:
@@ -350,14 +496,22 @@ def run(args):
                     continue
                 R, Rci = MD.reliability([np.array(p) for p in pairs], rng)
                 disp = MD.displacement_ratio(pairs) if sp != "x" else None
-                out["t1b"][f"{sp}/k{k}/{sex}"] = {"n": n, "R": R, "R_ci": Rci, "disp": disp}
+                out["t1b"][f"{sp}/k{k}/{sex}"] = {
+                    "n": n,
+                    "R": R,
+                    "R_ci": Rci,
+                    "disp": disp,
+                }
                 row.append(f"{n}; {V.f(R)} {V.ci(Rci)}; {V.f(disp)}")
         md.append(row)
     MD.table(L, ["space"] + [f"k{k} {s}" for k in KS for s in ("F", "M")], md)
 
     # neighbour stability: the 10 nearest LibriSpeech + VCTK reference voices of this phase from set A and from set B
     pool = [(r, pl) for r, pl in ref_ph if r["corpus"] in MD.REF_CORPORA]
-    L += ["Neighbour stability: share of the 10 nearest reference voices (round-1 confirm LibriSpeech + VCTK) in common between sets A and B:", ""]
+    L += [
+        "Neighbour stability: share of the 10 nearest reference voices (round-1 confirm LibriSpeech + VCTK) in common between sets A and B:",
+        "",
+    ]
     md = []
     out["neighbour_stability"] = {}
     for sp, label in SPACES:
@@ -381,7 +535,10 @@ def run(args):
     MD.table(L, ["space"] + [f"k{k} {s}" for k in KS for s in ("F", "M")], md)
 
     # ---------------- T2 corpus shift of the drawing coordinates (cues: round 1)
-    L += ["## T2 Corpus shift of x, y1, y2 (Common Voice phase speakers, mean over usable sessions, against all dev reference speakers)", ""]
+    L += [
+        "## T2 Corpus shift of x, y1, y2 (Common Voice phase speakers, mean over usable sessions, against all dev reference speakers)",
+        "",
+    ]
     md = []
     out["t2"] = {}
     for name, sp, j in (("x", "x", 0), ("y1", "b1", 1), ("y2", "b2", 1)):
@@ -397,7 +554,13 @@ def run(args):
                     for s in S:
                         zf = s.p.z - (model.delta["commonvoice"] if corrected else 0)
                         vals.append(geo.pos(sp, zf, s.p.pf, s.s.z, s.s.pf)[j])
-                    cv.append((sex, float(np.mean([s.p.f0_st for s in S])), float(np.mean(vals))))
+                    cv.append(
+                        (
+                            sex,
+                            float(np.mean([s.p.f0_st for s in S])),
+                            float(np.mean(vals)),
+                        )
+                    )
                     if len(vals) >= 2:
                         groups_sd[sex].append(np.array(vals))
             for corp in MD.REF_CORPORA:
@@ -406,23 +569,64 @@ def run(args):
                     if r["corpus"] != corp or not math.isfinite(pl.p.f0_st):
                         continue
                     zf = pl.p.z if corrected else pl.p.z + model.delta[corp]
-                    ref.append((r["_sex"], pl.p.f0_st, geo.pos(sp, zf, pl.p.pf, pl.s.z, pl.s.pf)[j]))
+                    ref.append(
+                        (
+                            r["_sex"],
+                            pl.p.f0_st,
+                            geo.pos(sp, zf, pl.p.pf, pl.s.z, pl.s.pf)[j],
+                        )
+                    )
                 oks, cells = [], []
                 for sex in ("F", "M"):
-                    sb = V.anova(groups_sd[sex])[1] if len(groups_sd[sex]) >= 5 else None
+                    sb = (
+                        V.anova(groups_sd[sex])[1] if len(groups_sd[sex]) >= 5 else None
+                    )
                     s = V.shift(cv, ref, sex, rng, sb) if sb else None
                     oks.append(V.shift_ok(s))
-                    cells.append("n/a" if s is None else f"{V.f(s['shift'])} {V.ci(s['ci'])}")
-                    out["t2"][f"{name}/{'offsets removed' if corrected else 'raw'}/{corp}/{sex}"] = s
-                md.append([name, "offsets removed" if corrected else "raw", corp, cells[0], cells[1], "met" if all(oks) else "not met"])
-    MD.table(L, ["coordinate", "variant", "reference", "F shift [95%]", "M shift [95%]", "rule in both sexes"], md)
+                    cells.append(
+                        "n/a" if s is None else f"{V.f(s['shift'])} {V.ci(s['ci'])}"
+                    )
+                    out["t2"][
+                        f"{name}/{'offsets removed' if corrected else 'raw'}/{corp}/{sex}"
+                    ] = s
+                md.append(
+                    [
+                        name,
+                        "offsets removed" if corrected else "raw",
+                        corp,
+                        cells[0],
+                        cells[1],
+                        "met" if all(oks) else "not met",
+                    ]
+                )
+    MD.table(
+        L,
+        [
+            "coordinate",
+            "variant",
+            "reference",
+            "F shift [95%]",
+            "M shift [95%]",
+            "rule in both sexes",
+        ],
+        md,
+    )
 
     # ---------------- T4 similarity on reference voices (k does not apply), with the channel control
-    L += ["## T4 Similarity: ECAPA cosine of the 10 nearest voices (same corpus, both sexes), space - (c)", ""]
+    L += [
+        "## T4 Similarity: ECAPA cosine of the 10 nearest voices (same corpus, both sexes), space - (c)",
+        "",
+    ]
     md, md_held, md_strat = [], [], []
     out["t4"] = {}
     for corp in ("librispeech", "vctk", "commonvoice"):
-        P = [(r, pl) for r, pl in ref_ph if r["corpus"] == corp and r["_emb"] is not None and not np.isnan(pl.p.zraw).any()]
+        P = [
+            (r, pl)
+            for r, pl in ref_ph
+            if r["corpus"] == corp
+            and r["_emb"] is not None
+            and not np.isnan(pl.p.zraw).any()
+        ]
         if len(P) < 3 * K:
             continue
         n = len(P)
@@ -432,9 +636,14 @@ def run(args):
         np.fill_diagonal(S, np.nan)
         rand = float(np.nanmean(S))
         ceil = float(np.sort(np.where(np.isnan(S), -np.inf, S), axis=1)[:, -K:].mean())
-        X = {sp: np.array([pl.at(geo, sp, ref=True) for _, pl in P]) for sp in SIM_SPACES + ("c",)}
+        X = {
+            sp: np.array([pl.at(geo, sp, ref=True) for _, pl in P])
+            for sp in SIM_SPACES + ("c",)
+        }
         nns = {sp: MD.knn(X[sp], X[sp], K, True) for sp in X}
-        sims = {sp: np.array([np.nanmean(S[i, nns[sp][i]]) for i in range(n)]) for sp in X}
+        sims = {
+            sp: np.array([np.nanmean(S[i, nns[sp][i]]) for i in range(n)]) for sp in X
+        }
         res = {"n": n, "random": rand, "ceiling": ceil}
         cells = [corp, n, f"{V.f(rand, 3)} / {V.f(ceil, 3)}", V.f(sims["c"].mean(), 3)]
         for sp in SIM_SPACES:
@@ -466,18 +675,36 @@ def run(args):
         for sp in SIM_SPACES:
             d = ssims[sp] - ssims["c"]
             d = d[np.isfinite(d)]
-            c = MD.boot(lambda it: float(np.mean(it)), list(d), rng) if len(d) >= 10 else (float("nan"), float("nan"))
-            res[f"{sp}_minus_c_within_condition"] = (float(d.mean()) if len(d) else float("nan"), c)
+            c = (
+                MD.boot(lambda it: float(np.mean(it)), list(d), rng)
+                if len(d) >= 10
+                else (float("nan"), float("nan"))
+            )
+            res[f"{sp}_minus_c_within_condition"] = (
+                float(d.mean()) if len(d) else float("nan"),
+                c,
+            )
             row.append(f"{V.f(d.mean() if len(d) else None, 4)} {V.ci(c, 4)}")
         md_strat.append(row)
         # channel control 2: are model-space neighbours closer on channel descriptors? (and held-out voice descriptors)
         for h in CHANNEL + MD.HELD_OUT:
-            vals = np.array([r["_ch"][h] if h in CHANNEL else pl.p.extra[h] for r, pl in P])
+            vals = np.array(
+                [r["_ch"][h] if h in CHANNEL else pl.p.extra[h] for r, pl in P]
+            )
             sd = np.nanstd(vals)
             if not sd > 0:
                 continue
-            diff = {sp: np.array([np.nanmean(np.abs(vals[nns[sp][i]] - vals[i])) / sd if math.isfinite(vals[i]) else np.nan for i in range(n)])
-                    for sp in ("c", "as", "a3s")}
+            diff = {
+                sp: np.array(
+                    [
+                        np.nanmean(np.abs(vals[nns[sp][i]] - vals[i])) / sd
+                        if math.isfinite(vals[i])
+                        else np.nan
+                        for i in range(n)
+                    ]
+                )
+                for sp in ("c", "as", "a3s")
+            }
             cells = [corp, h, V.f(np.nanmean(diff["c"]))]
             for sp in ("as", "a3s"):
                 dd = diff[sp] - diff["c"]
@@ -487,15 +714,33 @@ def run(args):
                 cells.append(f"{V.f(dd.mean(), 3)} {V.ci(c, 3)}")
             md_held.append(cells)
         out["t4"][corp] = res
-    MD.table(L, ["pool", "n", "random / ceiling", "(c) sim"] + [f"{LABEL[s]} - (c)" for s in SIM_SPACES], md)
-    L += ["Channel control 1: neighbours only among voices of the same recording-condition stratum (subset family, native-rate class, SNR tercile):", ""]
+    MD.table(
+        L,
+        ["pool", "n", "random / ceiling", "(c) sim"]
+        + [f"{LABEL[s]} - (c)" for s in SIM_SPACES],
+        md,
+    )
+    L += [
+        "Channel control 1: neighbours only among voices of the same recording-condition stratum (subset family, native-rate class, SNR tercile):",
+        "",
+    ]
     MD.table(L, ["pool", "n"] + [f"{LABEL[s]} - (c)" for s in SIM_SPACES], md_strat)
-    L += ["Channel control 2 and held-out descriptors: mean |difference| to the 10 neighbours in pool SD units ((c); space - (c) [95%]; negative = closer):", ""]
+    L += [
+        "Channel control 2 and held-out descriptors: mean |difference| to the 10 neighbours in pool SD units ((c); space - (c) [95%]; negative = closer):",
+        "",
+    ]
     MD.table(L, ["pool", "descriptor", "(c)", "(a-s) - (c)", "(a3-s) - (c)"], md_held)
 
     # ---------------- T4u: neighbours of a Common Voice speaker placed from k sessions (set B), among the round-1 confirm Common Voice references
-    L += ["## T4u Neighbours of a user placed from k sessions (descriptive): ECAPA cosine to the 10 nearest Common Voice reference voices", ""]
-    cvref = [(r, pl) for r, pl in ref_ph if r["corpus"] == "commonvoice" and r["_emb"] is not None]
+    L += [
+        "## T4u Neighbours of a user placed from k sessions (descriptive): ECAPA cosine to the 10 nearest Common Voice reference voices",
+        "",
+    ]
+    cvref = [
+        (r, pl)
+        for r, pl in ref_ph
+        if r["corpus"] == "commonvoice" and r["_emb"] is not None
+    ]
     md = []
     out["t4u"] = {}
     if len(cvref) >= 3 * K:
@@ -504,9 +749,17 @@ def run(args):
         row_of = {}
         for j, (r, _) in enumerate(cvref):
             row_of.setdefault(str(r["speaker"]), []).append(j)
-        Xr = {sp: np.array([pl.at(geo, sp, ref=True) for _, pl in cvref]) for sp in ("c",) + MODEL_ORDER + ("b2",)}
+        Xr = {
+            sp: np.array([pl.at(geo, sp, ref=True) for _, pl in cvref])
+            for sp in ("c",) + MODEL_ORDER + ("b2",)
+        }
         for k in KS:
-            q = [i for s in ids for i in ids[s] if ("commonvoice", i) in emb_of and len(us[i]) >= k + 1]
+            q = [
+                i
+                for s in ids
+                for i in ids[s]
+                if ("commonvoice", i) in emb_of and len(us[i]) >= k + 1
+            ]
             if len(q) < 10:
                 continue
             sims = {}
@@ -527,10 +780,17 @@ def run(args):
                 out["t4u"][f"{sp}/k{k}"] = (float(d.mean()), c)
                 row.append(f"{V.f(d.mean(), 4)} {V.ci(c, 4)}")
             md.append(row)
-    MD.table(L, ["k", "n", "(c) sim"] + [f"{LABEL[s]} - (c)" for s in MODEL_ORDER + ("b2",)], md)
+    MD.table(
+        L,
+        ["k", "n", "(c) sim"] + [f"{LABEL[s]} - (c)" for s in MODEL_ORDER + ("b2",)],
+        md,
+    )
 
     # ---------------- T5 drawing faithfulness against the model spaces without the /s/ peak (descriptive)
-    L += ["## T5 Drawing faithfulness (round-1 confirm reference voices, all corpora): 10-NN overlap / Spearman of distances", ""]
+    L += [
+        "## T5 Drawing faithfulness (round-1 confirm reference voices, all corpora): 10-NN overlap / Spearman of distances",
+        "",
+    ]
     Z = [pl for _, pl in ref_ph]
     md = []
     out["t5"] = {}
@@ -545,7 +805,10 @@ def run(args):
             n = len(Z)
             prs = rng.integers(0, n, (min(200000, n * (n - 1) // 2), 2))
             prs = prs[prs[:, 0] != prs[:, 1]]
-            spr = MD.spearman(np.linalg.norm(A[prs[:, 0]] - A[prs[:, 1]], axis=1), np.linalg.norm(Xl[prs[:, 0]] - Xl[prs[:, 1]], axis=1))
+            spr = MD.spearman(
+                np.linalg.norm(A[prs[:, 0]] - A[prs[:, 1]], axis=1),
+                np.linalg.norm(Xl[prs[:, 0]] - Xl[prs[:, 1]], axis=1),
+            )
             out["t5"][f"{lo}_vs_{hi}"] = {"overlap": ov, "spearman": spr, "n": n}
             row.append(f"{V.f(ov)} / {V.f(spr)}")
         md.append(row)
@@ -560,15 +823,35 @@ def run(args):
                 break
         if dec["space"]:
             break
-    dec["m_passes_f_not_scorable"] = [f"{sp} k{k}" for (sp, k), ok in m_only.items() if ok]
+    dec["m_passes_f_not_scorable"] = [
+        f"{sp} k{k}" for (sp, k), ok in m_only.items() if ok
+    ]
     dec["drawing_b2_passes_at"] = [k for k in KS if passing[("b2", k)]]
     dec["c_passes_at"] = [k for k in KS if passing[("c", k)]]
     out["decision_inputs"] = dec
-    L += ["## Decision inputs (registered rule applied mechanically; the corpus rule and similarity qualifier are in the results document)", "",
-          "```", json.dumps(dec, indent=1), "```", "", "## Embedding inputs (sha256)", "", "```", json.dumps(emb_sha, indent=1), "```", ""]
+    L += [
+        "## Decision inputs (registered rule applied mechanically; the corpus rule and similarity qualifier are in the results document)",
+        "",
+        "```",
+        json.dumps(dec, indent=1),
+        "```",
+        "",
+        "## Embedding inputs (sha256)",
+        "",
+        "```",
+        json.dumps(emb_sha, indent=1),
+        "```",
+        "",
+    ]
     Path(args.out).write_text("\n".join(L) + "\n")
     if args.json:
-        Path(args.json).write_text(json.dumps(out, indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
+        Path(args.json).write_text(
+            json.dumps(
+                out,
+                indent=1,
+                default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o),
+            )
+        )
     return out
 
 
@@ -578,9 +861,18 @@ def main():
     ap.add_argument("--repo", default=str(HERE.parent))
     ap.add_argument("--model", default=str(HERE / "m3" / "m3_model.json"))
     ap.add_argument("--frozen-params", default=str(HERE / "m3" / "frozen_params.json"))
-    ap.add_argument("--frozen", default=str(HERE / "map_dimensions_frozen.json"), help="round 1 frozen file (Sigma_e, y1, session sha256)")
-    ap.add_argument("--frozen2", help="round 2 frozen file (embedding sha256); required for confirm")
-    ap.add_argument("--prereg", default=str(HERE.parent / "docs" / "research" / "prereg-map-dimensions-2.md"))
+    ap.add_argument(
+        "--frozen",
+        default=str(HERE / "map_dimensions_frozen.json"),
+        help="round 1 frozen file (Sigma_e, y1, session sha256)",
+    )
+    ap.add_argument(
+        "--frozen2", help="round 2 frozen file (embedding sha256); required for confirm"
+    )
+    ap.add_argument(
+        "--prereg",
+        default=str(HERE.parent / "docs" / "research" / "prereg-map-dimensions-2.md"),
+    )
     ap.add_argument("--emb", action="append", help="speaker embedding jsonl files")
     ap.add_argument("--out", required=True)
     ap.add_argument("--json")

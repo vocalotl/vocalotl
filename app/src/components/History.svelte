@@ -105,7 +105,11 @@
         data-testid="session-row"
         title="Open session"
       >
-        <PassageMark id={s.passage} size={28} label={passageInfo(s.passage).name} />
+        <PassageMark
+          id={s.passage}
+          size={28}
+          label={passageInfo(s.passage).name}
+        />
         <a
           class="open"
           href={href(s)}

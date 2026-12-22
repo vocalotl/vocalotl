@@ -49,10 +49,12 @@
 
   const isNew = goalNewOf(location.hash);
   const source = isNew || goalDraft.back ? goalDraft.goal : goalState.goal;
-goalDraft.back = false;
+  goalDraft.back = false;
   // Nothing to edit (the page was opened directly, or the goal is Explore): the starting point comes first.
   if (!source || !source.obj) queueMicrotask(() => (location.hash = '#/goal'));
-  let g = $state<Goal>(structuredClone($state.snapshot(source) ?? goalState.goal ?? ({} as Goal)));
+  let g = $state<Goal>(
+    structuredClone($state.snapshot(source) ?? goalState.goal ?? ({} as Goal)),
+  );
   let sessions = $state<Session[]>([]);
   onMount(() => {
     void listSessions().then(
@@ -66,7 +68,13 @@ goalDraft.back = false;
     g.favs
       .map((c) => ({ clip: c, i: fav(c) }))
       .filter((v) => v.i >= 0 && reference)
-      .map((v) => ({ clip: v.clip, f0: reference!.f0[v.i], sc: reference!.scale[v.i], corpus: reference!.corpus?.[v.i], dur: reference!.dur?.[v.i] })),
+      .map((v) => ({
+        clip: v.clip,
+        f0: reference!.f0[v.i],
+        sc: reference!.scale[v.i],
+        corpus: reference!.corpus?.[v.i],
+        dur: reference!.dur?.[v.i],
+      })),
   );
   const val = (s: Session | null, p: PartId) => {
     if (!s) return null;
@@ -85,10 +93,17 @@ goalDraft.back = false;
     const b = bandFromFavs(reference, g.favs, p);
     if (b) g = withBand(g, p, b[0], b[1]);
   }
-  const goalBands = $derived({ f0: targetBand(g, 'f0'), sc: targetBand(g, 'sc') });
+  const goalBands = $derived({
+    f0: targetBand(g, 'f0'),
+    sc: targetBand(g, 'sc'),
+  });
   const startName = $derived(STARTS.find((s) => s.id === g.start)?.name ?? '');
-  const nowV = $derived(sl.now ? { f0: val(sl.now, 'f0'), sc: val(sl.now, 'sc') } : null);
-  const baseV = $derived(sl.base ? { f0: val(sl.base, 'f0'), sc: val(sl.base, 'sc') } : null);
+  const nowV = $derived(
+    sl.now ? { f0: val(sl.now, 'f0'), sc: val(sl.now, 'sc') } : null,
+  );
+  const baseV = $derived(
+    sl.base ? { f0: val(sl.base, 'f0'), sc: val(sl.base, 'sc') } : null,
+  );
 
   function save() {
     const name = g.name.trim() || startName || 'My goal';
@@ -118,7 +133,9 @@ goalDraft.back = false;
     sheet = false;
   }
   const baseLabel = $derived(
-    sl.base ? `${day(sl.base.createdAt)}${sessions.length && sl.base.id === sessions[sessions.length - 1].id ? ' · first\u00a0session' : ''}` : 'No session yet',
+    sl.base
+      ? `${day(sl.base.createdAt)}${sessions.length && sl.base.id === sessions[sessions.length - 1].id ? ' · first\u00a0session' : ''}`
+      : 'No session yet',
   );
   const LATER = ['Vocal weight', 'Brightness of “s”', 'Vowel spread'];
 </script>
@@ -131,157 +148,260 @@ goalDraft.back = false;
   closeLabel={isNew ? 'Back' : undefined}
   wide
 >
-    {#if g.obj}
-      <div class="col" style="gap: var(--sp-2)">
-        {#if isNew}<h1 data-testid="goal-edit">Set the details</h1>{/if}
-        <p class="muted lead" data-testid="goal-edit-line">Ignored parts are still measured.</p>
-      </div>
-      <div class="twocol">
-        <div class="col" style="gap: var(--sp-5)">
-          <Card as="section" aria-labelledby="gn">
-            <div class="fieldrow">
-              <div class="col" style="gap:4px;flex:1;min-width:240px">
-                <label for="goal-name" class="sm" id="gn" style="font-weight:600">Name</label>
-                <input id="goal-name" class="textin" maxlength="60" bind:value={g.name} data-testid="goal-name" />
-              </div>
-              <div class="col" style="gap:4px">
-                <span class="sm" style="font-weight:600">Starting point</span>
-                <div class="row">
-                  <span class="chosen"><Check size={14} aria-hidden="true" />{startName}</span>
-                  <a href="#/goal" class="sm change" data-testid="goal-change-start">Change</a>
-                </div>
+  {#if g.obj}
+    <div class="col" style="gap: var(--sp-2)">
+      {#if isNew}
+        <h1 data-testid="goal-edit">Set the details</h1>
+      {/if}
+      <p class="muted lead" data-testid="goal-edit-line">
+        Ignored parts are still measured.
+      </p>
+    </div>
+    <div class="twocol">
+      <div class="col" style="gap: var(--sp-5)">
+        <Card as="section" aria-labelledby="gn">
+          <div class="fieldrow">
+            <div class="col" style="gap: 4px; flex: 1; min-width: 240px">
+              <label for="goal-name" class="sm" id="gn" style="font-weight: 600"
+                >Name</label
+              >
+              <input
+                id="goal-name"
+                class="textin"
+                maxlength="60"
+                bind:value={g.name}
+                data-testid="goal-name"
+              />
+            </div>
+            <div class="col" style="gap: 4px">
+              <span class="sm" style="font-weight: 600">Starting point</span>
+              <div class="row">
+                <span class="chosen"
+                  ><Check size={14} aria-hidden="true" />{startName}</span
+                >
+                <a
+                  href="#/goal"
+                  class="sm change"
+                  data-testid="goal-change-start"
+                  >Change</a
+                >
               </div>
             </div>
-          </Card>
-          <Card as="section" aria-labelledby="ga" style="padding-block: var(--sp-3)">
-            <CardHead icon={Target} title="What to aim for" id="ga" />
-            <div class="g-cues">
-              {#each PART_IDS as p (p)}
-                <GoalCue
-                  part={p}
-                  obj={g.obj[p]}
-                  base={val(sl.base, p)}
-                  now={val(sl.now, p)}
-                  ci={sl.now ? partCi(sl.now.result.cues, p) : null}
-                  baseCi={sl.base ? partCi(sl.base.result.cues, p) : null}
-                  hasFavs={(p === 'f0' || p === 'sc') && favVoices.length > 0}
-                  onaim={(a) => aim(p, a)}
-                  onband={(lo, hi) => band(p, lo, hi)}
-                  onfavs={() => fromFavs(p as 'f0' | 'sc')}
-                />
+          </div>
+        </Card>
+        <Card
+          as="section"
+          aria-labelledby="ga"
+          style="padding-block: var(--sp-3)"
+        >
+          <CardHead icon={Target} title="What to aim for" id="ga" />
+          <div class="g-cues">
+            {#each PART_IDS as p (p)}
+              <GoalCue
+                part={p}
+                obj={g.obj[p]}
+                base={val(sl.base, p)}
+                now={val(sl.now, p)}
+                ci={sl.now ? partCi(sl.now.result.cues, p) : null}
+                baseCi={sl.base ? partCi(sl.base.result.cues, p) : null}
+                hasFavs={(p === 'f0' || p === 'sc') && favVoices.length > 0}
+                onaim={(a) => aim(p, a)}
+                onband={(lo, hi) => band(p, lo, hi)}
+                onfavs={() => fromFavs(p as 'f0' | 'sc')}
+              />
+            {/each}
+          </div>
+          <Collapsible title="Being tested" icon={Hourglass}>
+            <p class="sm muted">{LATER.join(', ')}</p>
+          </Collapsible>
+        </Card>
+      </div>
+      <div class="side">
+        <Card as="section" aria-labelledby="gm">
+          <CardHead icon={Map} title="On the map" id="gm" />
+          <GoalMap
+            {reference}
+            goal={goalBands.f0 || goalBands.sc ? goalBands : null}
+            start={
+              baseV?.f0 && baseV.sc ? { f0: baseV.f0, sc: baseV.sc } : null
+            }
+            you={
+              nowV?.f0 && nowV.sc && sl.now
+                ? {
+                    f0: nowV.f0,
+                    sc: nowV.sc,
+                    f0ci: partCi(sl.now.result.cues, 'f0'),
+                    scci: partCi(sl.now.result.cues, 'sc'),
+                  }
+                : null
+            }
+            favs={favVoices.map((v) => [v.f0, v.sc] as [number, number])}
+            h={260}
+            label="Your goal on the map. {goalBands.f0 ? `Target pitch ${goalBands.f0[0]} to ${goalBands.f0[1]} Hz. ` : ''}{goalBands.sc ? `Target resonance ${goalBands.sc[0]} to ${goalBands.sc[1]}. ` : ''}"
+          />
+          <ul class="legend xs">
+            {#if nowV}
+              <li><span class="mk you"></span>Now</li>
+            {/if}
+            {#if baseV}
+              <li>
+                <svg width="12" height="12" aria-hidden="true">
+                  <path
+                    d="M6 1L11 6L6 11L1 6Z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  /></svg
+                >Start
+              </li>
+            {/if}
+            {#if goalBands.f0 || goalBands.sc}
+              <li>
+                <svg width="16" height="12" aria-hidden="true">
+                  <rect
+                    x="1"
+                    y="1"
+                    width="14"
+                    height="10"
+                    rx="2"
+                    fill="none"
+                    stroke="var(--accent-data)"
+                    stroke-width="1.5"
+                    stroke-dasharray="3 2"
+                  /></svg
+                >Target
+              </li>
+            {/if}
+            {#if favVoices.length}
+              <li><Star size={12} aria-hidden="true" />Favourite</li>
+            {/if}
+          </ul>
+        </Card>
+        <Card as="section" aria-labelledby="gb">
+          <CardHead icon={Flag} title="Start point" id="gb" />
+          <div class="row" style="gap: var(--sp-3)">
+            <div style="flex: 1">
+              {#if sl.base}
+                <b data-testid="goal-base">{baseLabel}</b>
+                <div class="sm muted num">
+                  {
+                    val(sl.base, 'f0')
+                      ? `${val(sl.base, 'f0')!.toFixed(0)} Hz`
+                      : 'no pitch'
+                  }
+                  ·
+                  {
+                    val(sl.base, 'sc')
+                      ? resPct(val(sl.base, 'sc')!) + ' %'
+                      : '–'
+                  }
+                </div>
+              {:else}
+                <b>Your first session</b>
+              {/if}
+            </div>
+            {#if sessions.length > 1}
+              <Button
+                variant="secondary"
+                onclick={() => (sheet = true)}
+                data-testid="goal-base-change"
+                >Change</Button
+              >
+            {/if}
+          </div>
+        </Card>
+        <Card as="section" aria-labelledby="gf">
+          <div class="card-head">
+            <span class="ico"><Star size={18} aria-hidden="true" /></span>
+            <h2 id="gf">Favourite voices</h2>
+            <span class="spacer"></span>
+            <span class="xs muted">{favVoices.length} of 10</span>
+          </div>
+          {#if favVoices.length}
+            <div class="list">
+              {#each favVoices.slice(0, 3) as v, i (v.clip)}
+                <div class="li">
+                  <ClipButton
+                    clip={v.clip}
+                    what="favourite voice {i + 1}, {v.f0.toFixed(0)} Hz"
+                  />
+                  <div style="flex: 1; min-width: 0">
+                    <div class="main-t num">
+                      {v.f0.toFixed(0)} Hz · {resPct(v.sc)} %
+                    </div>
+                    <div class="xs muted">
+                      {v.corpus}{v.dur ? ` · ${v.dur.toFixed(1)} s` : ''}
+                    </div>
+                  </div>
+                  <span class="favbtn">
+                    <IconButton
+                      icon={Star}
+                      label="Remove from favourites"
+                      aria-pressed="true"
+                      onclick={() => (g = toggleFav(g, v.clip))}
+                    />
+                  </span>
+                </div>
               {/each}
             </div>
-            <Collapsible title="Being tested" icon={Hourglass}>
-              <p class="sm muted">{LATER.join(', ')}</p>
-            </Collapsible>
-          </Card>
-        </div>
-        <div class="side">
-          <Card as="section" aria-labelledby="gm">
-            <CardHead icon={Map} title="On the map" id="gm" />
-            <GoalMap
-              {reference}
-              goal={goalBands.f0 || goalBands.sc ? goalBands : null}
-              start={baseV?.f0 && baseV.sc ? { f0: baseV.f0, sc: baseV.sc } : null}
-              you={nowV?.f0 && nowV.sc && sl.now ? { f0: nowV.f0, sc: nowV.sc, f0ci: partCi(sl.now.result.cues, 'f0'), scci: partCi(sl.now.result.cues, 'sc') } : null}
-              favs={favVoices.map((v) => [v.f0, v.sc] as [number, number])}
-              h={260}
-              label="Your goal on the map. {goalBands.f0 ? `Target pitch ${goalBands.f0[0]} to ${goalBands.f0[1]} Hz. ` : ''}{goalBands.sc ? `Target resonance ${goalBands.sc[0]} to ${goalBands.sc[1]}. ` : ''}"
-            />
-            <ul class="legend xs">
-              {#if nowV}
-                <li><span class="mk you"></span>Now</li>
-              {/if}
-              {#if baseV}
-                <li>
-                  <svg width="12" height="12" aria-hidden="true"><path d="M6 1L11 6L6 11L1 6Z" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>Start
-                </li>
-              {/if}
-              {#if goalBands.f0 || goalBands.sc}
-                <li>
-                  <svg width="16" height="12" aria-hidden="true"><rect x="1" y="1" width="14" height="10" rx="2" fill="none" stroke="var(--accent-data)" stroke-width="1.5" stroke-dasharray="3 2" /></svg>Target
-                </li>
-              {/if}
-              {#if favVoices.length}
-                <li><Star size={12} aria-hidden="true" />Favourite</li>
-              {/if}
-            </ul>
-          </Card>
-          <Card as="section" aria-labelledby="gb">
-            <CardHead icon={Flag} title="Start point" id="gb" />
-            <div class="row" style="gap: var(--sp-3)">
-              <div style="flex:1">
-                {#if sl.base}
-                  <b data-testid="goal-base">{baseLabel}</b>
-                  <div class="sm muted num">
-                    {val(sl.base, 'f0') ? `${val(sl.base, 'f0')!.toFixed(0)} Hz` : 'no pitch'} · {val(sl.base, 'sc') ? resPct(val(sl.base, 'sc')!) + ' %' : '–'}
-                  </div>
-                {:else}
-                  <b>Your first session</b>
-                {/if}
-              </div>
-              {#if sessions.length > 1}
-                <Button variant="secondary" onclick={() => (sheet = true)} data-testid="goal-base-change">Change</Button>
-              {/if}
-            </div>
-          </Card>
-          <Card as="section" aria-labelledby="gf">
-            <div class="card-head">
-              <span class="ico"><Star size={18} aria-hidden="true" /></span>
-              <h2 id="gf">Favourite voices</h2>
-              <span class="spacer"></span>
-              <span class="xs muted">{favVoices.length} of 10</span>
-            </div>
-            {#if favVoices.length}
-              <div class="list">
-                {#each favVoices.slice(0, 3) as v, i (v.clip)}
-                  <div class="li">
-                    <ClipButton clip={v.clip} what="favourite voice {i + 1}, {v.f0.toFixed(0)} Hz" />
-                    <div style="flex: 1; min-width: 0">
-                      <div class="main-t num">{v.f0.toFixed(0)} Hz · {resPct(v.sc)} %</div>
-                      <div class="xs muted">{v.corpus}{v.dur ? ` · ${v.dur.toFixed(1)} s` : ''}</div>
-                    </div>
-                    <span class="favbtn">
-                      <IconButton
-                        icon={Star}
-                        label="Remove from favourites"
-                        aria-pressed="true"
-                        onclick={() => (g = toggleFav(g, v.clip))}
-                      />
-                    </span>
-                  </div>
-                {/each}
-              </div>
-            {:else}
-              <p class="sm muted">None yet.</p>
-            {/if}
-            <Button
-              variant="ghost"
-              icon={GitCompareArrows}
-              href="#/goal/compare"
-              onclick={toCompare}
-              class="compare"
-              data-testid="goal-compare">Compare voices</Button
-            >
-          </Card>
-          {#if !isNew}
-            <Button variant="ghost" icon={Trash2} onclick={() => (removing = true)} data-testid="goal-remove">Remove goal</Button>
+          {:else}
+            <p class="sm muted">None yet.</p>
           {/if}
-        </div>
+          <Button
+            variant="ghost"
+            icon={GitCompareArrows}
+            href="#/goal/compare"
+            onclick={toCompare}
+            class="compare"
+            data-testid="goal-compare"
+            >Compare voices</Button
+          >
+        </Card>
+        {#if !isNew}
+          <Button
+            variant="ghost"
+            icon={Trash2}
+            onclick={() => (removing = true)}
+            data-testid="goal-remove"
+            >Remove goal</Button
+          >
+        {/if}
       </div>
-    {/if}
+    </div>
+  {/if}
   {#snippet dock()}
-    <Button variant="primary" size="lg" onclick={save} data-testid="goal-save" data-autofocus>Save goal</Button>
+    <Button
+      variant="primary"
+      size="lg"
+      onclick={save}
+      data-testid="goal-save"
+      data-autofocus
+      >Save goal</Button
+    >
   {/snippet}
 </GoalShell>
 
 <Sheet bind:open={sheet} title="Start point">
   <div class="list" role="radiogroup" aria-label="Start session">
     {#each [...sessions].reverse() as s (s.id)}
-      <button type="button" class="pick" role="radio" aria-checked={s.id === sl.base?.id} onclick={() => pickBase(s.id)} data-testid="base-{s.id}">
+      <button
+        type="button"
+        class="pick"
+        role="radio"
+        aria-checked={s.id === sl.base?.id}
+        onclick={() => pickBase(s.id)}
+        data-testid="base-{s.id}"
+      >
         <span class="rd" aria-hidden="true"></span>
         <span class="num">{day(s.createdAt)}</span>
-        <span class="muted num">{Number.isFinite(s.result.cues.f0MedianHz) ? `${s.result.cues.f0MedianHz.toFixed(0)} Hz` : ''} · {resPct(s.result.cues.scale)} %</span>
+        <span class="muted num"
+          >{
+            Number.isFinite(s.result.cues.f0MedianHz)
+              ? `${s.result.cues.f0MedianHz.toFixed(0)} Hz`
+              : ''
+          }
+          · {resPct(s.result.cues.scale)} %</span
+        >
       </button>
     {/each}
   </div>
@@ -457,11 +577,11 @@ goalDraft.back = false;
     display: grid;
     place-items: center;
   }
-  .pick[aria-checked='true'] .rd {
+  .pick[aria-checked="true"] .rd {
     border-color: var(--accent);
   }
-  .pick[aria-checked='true'] .rd::after {
-    content: '';
+  .pick[aria-checked="true"] .rd::after {
+    content: "";
     width: 9px;
     height: 9px;
     border-radius: 50%;

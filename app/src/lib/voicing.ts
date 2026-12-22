@@ -11,7 +11,11 @@ const FRAME_S = 0.01;
 /** More than this share of the opening quiet part voiced: a steady tone, not a voice. */
 const QUIET_VOICED_MAX = 0.5;
 
-export function voicedSeconds(f0: ArrayLike<number>, from: number, to: number): number {
+export function voicedSeconds(
+  f0: ArrayLike<number>,
+  from: number,
+  to: number,
+): number {
   let n = 0;
   const a = Math.max(0, Math.floor(from / FRAME_S));
   const b = Math.min(f0.length, Math.ceil(to / FRAME_S));
@@ -21,7 +25,10 @@ export function voicedSeconds(f0: ArrayLike<number>, from: number, to: number): 
 
 /// Adds the `voice-held` finding (suspect: no voice in the "aaah" window) to a sound check report. `f0`: the pitch track of
 /// the same take, 10 ms frames, 0 = unvoiced.
-export function withHeldVoice(report: CheckReport, f0: ArrayLike<number>): CheckReport {
+export function withHeldVoice(
+  report: CheckReport,
+  f0: ArrayLike<number>,
+): CheckReport {
   const held = voicedSeconds(f0, LEAD_S, LEAD_S + VOWEL_S);
   // the lead is the one quiet part nobody speaks in yet (the end one may still hold the vowel or the next word)
   const steady = voicedSeconds(f0, 0, LEAD_S) > QUIET_VOICED_MAX * LEAD_S;

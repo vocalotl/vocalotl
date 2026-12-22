@@ -5,7 +5,18 @@
 import type { Dsp, ResoReading } from './dsp';
 
 /** The ten vowels of the resonance models, in the order of the labeller's group posteriors and the dsp's label indices. */
-export const VOWELS = ['AA', 'AE', 'AH', 'AO', 'EH', 'ER', 'IH', 'IY', 'UH', 'UW'] as const;
+export const VOWELS = [
+  'AA',
+  'AE',
+  'AH',
+  'AO',
+  'EH',
+  'ER',
+  'IH',
+  'IY',
+  'UH',
+  'UW',
+] as const;
 /** A frame is a vowel when that vowel's posterior is at least THETA (frozen on explore). */
 export const THETA = 0.5;
 /** Group posteriors per frame: the ten vowels, then everything else. */
@@ -27,8 +38,10 @@ export function labelsOf(groups: Float32Array, theta = THETA): Int32Array {
   const out = new Int32Array(n).fill(-1);
   for (let j = 0; j < n; j++) {
     let best = 0;
-    for (let g = 1; g < GROUPS; g++) if (groups[j * GROUPS + g] > groups[j * GROUPS + best]) best = g;
-    if (best < VOWELS.length && groups[j * GROUPS + best] >= theta) out[j] = best;
+    for (let g = 1; g < GROUPS; g++)
+      if (groups[j * GROUPS + g] > groups[j * GROUPS + best]) best = g;
+    if (best < VOWELS.length && groups[j * GROUPS + best] >= theta)
+      out[j] = best;
   }
   return out;
 }

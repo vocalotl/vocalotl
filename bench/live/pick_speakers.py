@@ -3,6 +3,7 @@
 Fresh dev speakers: LibriSpeech train-clean-360, M3 dev folds 0-4 of data/splits/m3_speakers.json, not touched or disputed, and in no list
 under bench/real/ (the M3b fit, every locked test list). Per sex, ordered by sha256("20261218:live:<speaker>"): the first 10 explore
 (calibration), the next 30 confirm (scored once)."""
+
 import glob, hashlib, json, os
 
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
@@ -24,7 +25,13 @@ def walk(x):
 for f in sorted(glob.glob(os.path.join(REPO, "bench/real/*.json"))):
     walk(json.load(open(f)))
 spk = json.load(open(os.path.join(REPO, "data/splits/m3_speakers.json")))["speakers"]
-out = {"rule": __doc__.split("\n", 2)[2].strip(), "subset": "train-clean-360", "explore": {}, "confirm": {}, "sex": {}}
+out = {
+    "rule": __doc__.split("\n", 2)[2].strip(),
+    "subset": "train-clean-360",
+    "explore": {},
+    "confirm": {},
+    "sex": {},
+}
 for sex in ("F", "M"):
     el = [
         r["speaker"]

@@ -27,13 +27,7 @@
 </script>
 
 {#each yTicks as t, ti (ti)}
-  <line
-    x1={box.l}
-    x2={right}
-    y1={y(t)}
-    y2={y(t)}
-    class="grid"
-  />
+  <line x1={box.l} x2={right} y1={y(t)} y2={y(t)} class="grid" />
   <text
     x={box.l - 8}
     y={y(t)}
@@ -44,23 +38,12 @@
   >
 {/each}
 {#each xTicks as t, ti (ti)}
-  <line
-    x1={x(t)}
-    x2={x(t)}
-    y1={box.t}
-    y2={bottom}
-    class="grid"
-  />
+  <line x1={x(t)} x2={x(t)} y1={box.t} y2={bottom} class="grid" />
   <text x={x(t)} y={bottom + 18} class="tick" text-anchor="middle"
     >{tickText(t)}</text
   >
 {/each}
-<text
-  x={(box.l + right) / 2}
-  y={box.h - 6}
-  class="axis"
-  text-anchor="middle"
->
+<text x={(box.l + right) / 2} y={box.h - 6} class="axis" text-anchor="middle">
   {preview ? 'Pitch' : 'Pitch (Hz)'}
 </text>
 <text
@@ -73,7 +56,9 @@
 {#if !preview}
   <!-- what the directions mean, not who is where -->
   <text x={box.l} y={box.h - 6} class="axis dir">← lower</text>
-  <text x={right} y={box.h - 6} class="axis dir" text-anchor="end">higher →</text>
+  <text x={right} y={box.h - 6} class="axis dir" text-anchor="end"
+    >higher →</text
+  >
 {/if}
 
 <style>

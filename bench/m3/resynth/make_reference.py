@@ -15,7 +15,8 @@ def main():
     dev = {
         s["speaker"]
         for s in json.load(open(SPLITS))["speakers"]
-        if s["corpus"] == "librispeech" and s["fold"] in (0, 1, 2, 3, 4, "0", "1", "2", "3", "4")
+        if s["corpus"] == "librispeech"
+        and s["fold"] in (0, 1, 2, 3, 4, "0", "1", "2", "3", "4")
     }
     acc = {"F": [[], []], "M": [[], []]}
     for l in open(TABLE):

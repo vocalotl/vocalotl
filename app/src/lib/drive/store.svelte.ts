@@ -43,7 +43,8 @@ export async function refreshDriveUi() {
   try {
     // items wait here also before the first sign-in (Drive chosen, not yet signed in)
     driveUi.pendingParts = await pendingParts(storageSettings.keepRecordings);
-    driveUi.pending = driveUi.pendingParts.sessions + driveUi.pendingParts.recordings;
+    driveUi.pending =
+      driveUi.pendingParts.sessions + driveUi.pendingParts.recordings;
     driveUi.movable = await unenrolled();
   } catch {
     /* storage unavailable */
@@ -66,7 +67,18 @@ export const needsTap = () =>
 export type SyncKey = 'ok' | 'pending' | 'failed' | 'reconnect' | 'offline';
 
 const MONTHS = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 const hm = (d: Date) =>
   `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -74,13 +86,17 @@ export function whenText(ms: number | null, now = new Date()): string {
   if (!ms) return '';
   const d = new Date(ms);
   const same = d.toDateString() === now.toDateString();
-  return same ? `today at ${hm(d)}` : `${d.getDate()} ${MONTHS[d.getMonth()]} at ${hm(d)}`;
+  return same
+    ? `today at ${hm(d)}`
+    : `${d.getDate()} ${MONTHS[d.getMonth()]} at ${hm(d)}`;
 }
 
 /// The one state the sync row shows (docs/design/mockups/settings-sync.html): title, a line under it, and its tone.
 export function syncView(): { key: SyncKey; title: string; detail: string } {
   // the line under "Up to date" is only the time ("today at 07:59"); the longer form is for the failure note
-  const when = driveUi.lastSyncAt ? whenText(driveUi.lastSyncAt) : 'Not synced yet';
+  const when = driveUi.lastSyncAt
+    ? whenText(driveUi.lastSyncAt)
+    : 'Not synced yet';
   const last = driveUi.lastSyncAt ? `Last synced ${when}.` : 'Not synced yet.';
   if (!driveUi.online)
     return {

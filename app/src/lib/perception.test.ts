@@ -32,7 +32,9 @@ import {
 import fixture from './m3_parity.fixture.json';
 
 const root = path.join(__dirname, '../../..');
-const model = JSON.parse(fs.readFileSync(path.join(root, 'bench/m3/m3_model.json'), 'utf8')) as M3Model;
+const model = JSON.parse(
+  fs.readFileSync(path.join(root, 'bench/m3/m3_model.json'), 'utf8'),
+) as M3Model;
 type Case = (typeof fixture.cases)[number];
 const cases = fixture.cases as Case[];
 
@@ -41,7 +43,8 @@ function cuesOf(c: Case, drop: M3Cue[] = []): Cues {
   const hz = (st: number | null) => (st === null ? NaN : 100 * 2 ** (st / 12));
   const scale = v.ln_s === null ? NaN : Math.exp(v.ln_s);
   const half = 1.959963984540054 * Math.sqrt(c.v_ln_s);
-  const keep = (k: M3Cue, x: number | null | undefined) => (drop.includes(k) ? null : x);
+  const keep = (k: M3Cue, x: number | null | undefined) =>
+    drop.includes(k) ? null : x;
   return {
     f0MedianHz: hz(v.f0_med),
     f0MedianCi: null,
@@ -53,11 +56,17 @@ function cuesOf(c: Case, drop: M3Cue[] = []): Cues {
     ceilingHz: 5000,
     vowelTokens: 100,
     f2NormMedian: keep('f2n', v.f2n),
-    sPeakHzMedian: keep('ln_speak', v.ln_speak === null ? null : Math.exp(v.ln_speak)),
+    sPeakHzMedian: keep(
+      'ln_speak',
+      v.ln_speak === null ? null : Math.exp(v.ln_speak),
+    ),
     vowelDispersion: keep('vdisp', v.vdisp),
   } as Cues;
 }
-const full = (pred: (c: Case) => boolean) => cases.find((c) => Object.values(c.values).every((v) => v !== null) && pred(c))!;
+const full = (pred: (c: Case) => boolean) =>
+  cases.find(
+    (c) => Object.values(c.values).every((v) => v !== null) && pred(c),
+  )!;
 
 describe('bands', () => {
   it('five headlines of two to four words, wording B', () => {
@@ -77,7 +86,16 @@ describe('bands', () => {
       const v = perceptionView(model, cuesOf(c));
       expect(v.kind).toBe('estimate');
       if (v.kind !== 'estimate') continue;
-      const want = c.p_true < 0.1 ? 0 : c.p_true < 0.35 ? 1 : c.p_true < 0.65 ? 2 : c.p_true < 0.9 ? 3 : 4;
+      const want =
+        c.p_true < 0.1
+          ? 0
+          : c.p_true < 0.35
+            ? 1
+            : c.p_true < 0.65
+              ? 2
+              : c.p_true < 0.9
+                ? 3
+                : 4;
       expect(v.band).toBe(want);
       expect(v.title).toBe(BAND_TITLE[want]);
     }
@@ -85,21 +103,32 @@ describe('bands', () => {
   it('shows no number of any probability', () => {
     const c = full((x) => !x.less_certain);
     const v = perceptionView(model, cuesOf(c));
-    expect(JSON.stringify(v.kind === 'estimate' ? v.title : '')).not.toMatch(/%|0\.\d/);
+    expect(JSON.stringify(v.kind === 'estimate' ? v.title : '')).not.toMatch(
+      /%|0\.\d/,
+    );
   });
 });
 
 describe('typicality (less certain)', () => {
   it('is the model flag: both class typicalities under their thresholds, no band, unusual cues named', () => {
-    const lc = cases.filter((c) => c.less_certain && Object.values(c.values).filter((v) => v !== null).length >= 3);
+    const lc = cases.filter(
+      (c) =>
+        c.less_certain &&
+        Object.values(c.values).filter((v) => v !== null).length >= 3,
+    );
     expect(lc.length).toBeGreaterThan(3);
     for (const c of lc) {
       const v = perceptionView(model, cuesOf(c));
       expect(v.kind).toBe('less');
       if (v.kind === 'less') expect(v.unusual.length).toBeLessThanOrEqual(2);
     }
-    const ok = cases.filter((c) => !c.less_certain && Object.values(c.values).filter((v) => v !== null).length >= 5);
-    for (const c of ok.slice(0, 20)) expect(perceptionView(model, cuesOf(c)).kind).toBe('estimate');
+    const ok = cases.filter(
+      (c) =>
+        !c.less_certain &&
+        Object.values(c.values).filter((v) => v !== null).length >= 5,
+    );
+    for (const c of ok.slice(0, 20))
+      expect(perceptionView(model, cuesOf(c)).kind).toBe('estimate');
   });
 });
 
@@ -115,9 +144,17 @@ describe('missing cues', () => {
   });
   it('under 2 s of voicing is "short"; too few cues for another reason is "noisy"', () => {
     const c = full((x) => !x.less_certain);
-    const short = perceptionView(model, { ...cuesOf(c, ['vdisp']), f0VoicedSeconds: 1.4, scaleCi: [NaN, NaN] } as Cues);
+    const short = perceptionView(model, {
+      ...cuesOf(c, ['vdisp']),
+      f0VoicedSeconds: 1.4,
+      scaleCi: [NaN, NaN],
+    } as Cues);
     expect(short.kind).toBe('short');
-    const noisy = perceptionView(model, { ...cuesOf(c, ['f2n', 'ln_speak', 'vdisp']), f0SdSt: NaN, scaleCi: [NaN, NaN] } as Cues);
+    const noisy = perceptionView(model, {
+      ...cuesOf(c, ['f2n', 'ln_speak', 'vdisp']),
+      f0SdSt: NaN,
+      scaleCi: [NaN, NaN],
+    } as Cues);
     expect(noisy.kind).toBe('noisy');
   });
 });
@@ -153,7 +190,9 @@ describe('noise bands and units', () => {
     expect(NOISE_BAND.f2n.text).toBe('0.11');
     expect(NOISE_BAND.ln_speak.text).toBe('×/÷ 1.24');
     expect(NOISE_BAND.vdisp.text).toBe('0.14');
-    const exp = CUES.filter((c) => NOISE_BAND[c.id].experimental).map((c) => c.id).sort();
+    const exp = CUES.filter((c) => NOISE_BAND[c.id].experimental)
+      .map((c) => c.id)
+      .sort();
     expect(exp).toEqual(['f0_p90', 'f0_sd', 'f2n', 'ln_speak', 'vdisp']);
     // the two that come from change.ts agree with it
     expect(SDC_SCALE_REL).toBe(0.076);
@@ -171,8 +210,14 @@ describe('noise bands and units', () => {
     };
     for (const c of CUES) {
       const r = likelyRange(model, c.id);
-      expect(r.lo).toBeCloseTo(want[c.id][0], c.id === 'f0_med' || c.id === 'f0_p90' || c.id === 'ln_s' ? -0.5 : 1);
-      expect(r.hi).toBeCloseTo(want[c.id][1], c.id === 'f0_med' || c.id === 'f0_p90' || c.id === 'ln_s' ? -0.5 : 1);
+      expect(r.lo).toBeCloseTo(
+        want[c.id][0],
+        c.id === 'f0_med' || c.id === 'f0_p90' || c.id === 'ln_s' ? -0.5 : 1,
+      );
+      expect(r.hi).toBeCloseTo(
+        want[c.id][1],
+        c.id === 'f0_med' || c.id === 'f0_p90' || c.id === 'ln_s' ? -0.5 : 1,
+      );
       expect(r.min).toBeLessThan(r.lo);
       expect(r.max).toBeGreaterThan(r.hi);
     }
@@ -207,19 +252,24 @@ describe('setting', () => {
 });
 
 describe('evidence page numbers match the locked reports', () => {
-  const read = (f: string) => fs.readFileSync(path.join(root, 'bench/m3/results/locked', f), 'utf8');
+  const read = (f: string) =>
+    fs.readFileSync(path.join(root, 'bench/m3/results/locked', f), 'utf8');
   const t1 = read('test1_locked_fold.txt');
   const t2 = read('test2_ears.txt');
   const t3 = read('test3_saa.txt');
   it('test 1: bands, steps, groups', () => {
     expect(BAND_RANGE).toHaveLength(5);
-    for (const b of TEST1_BANDS) expect(t1).toMatch(new RegExp(`\\b${b.n}\\s+${b.mean}\\b`));
-    for (const [, n, mean, obs] of TEST1_STEPS) expect(t1).toMatch(new RegExp(`\\b${n}\\s+${mean}\\s+${obs}\\b`));
+    for (const b of TEST1_BANDS)
+      expect(t1).toMatch(new RegExp(`\\b${b.n}\\s+${b.mean}\\b`));
+    for (const [, n, mean, obs] of TEST1_STEPS)
+      expect(t1).toMatch(new RegExp(`\\b${n}\\s+${mean}\\s+${obs}\\b`));
     // labelled female count per band = n x observed share, to the nearest voice
     const obsF = [0.004, 0.12, 0.176, 0.625, 0.967];
     TEST1_BANDS.forEach((b, i) => expect(Math.round(b.n * obsF[i])).toBe(b.f));
     expect(TEST1_BANDS.reduce((a, b) => a + b.n, 0)).toBe(1254);
-    expect(t1).toMatch(/all\s+n=1254[^\n]*auc=0\.993[^\n]*ece=0\.026[^\n]*less_certain=0\.012/);
+    expect(t1).toMatch(
+      /all\s+n=1254[^\n]*auc=0\.993[^\n]*ece=0\.026[^\n]*less_certain=0\.012/,
+    );
     expect(t1).toMatch(/commonvoice\s+n=947[^\n]*auc=0\.992[^\n]*ece=0\.033/);
     expect(t1).toMatch(/librispeech\s+n=303[^\n]*auc=0\.993[^\n]*ece=0\.012/);
     expect(TEST1_GROUPS.map((g) => g[2])).toEqual(['0.993', '0.992', '0.993']);
@@ -227,11 +277,15 @@ describe('evidence page numbers match the locked reports', () => {
     for (const g of LISTENERS) expect(t1).toContain(g[1]);
   });
   it('test 2 (EARS)', () => {
-    expect(t2).toMatch(/core\s+n=103[^\n]*auc=0\.998[^\n]*ece=0\.057[^\n]*less_certain=0\.000/);
+    expect(t2).toMatch(
+      /core\s+n=103[^\n]*auc=0\.998[^\n]*ece=0\.057[^\n]*less_certain=0\.000/,
+    );
     expect(t2).toContain('0.0470');
     expect(EARS_SUMMARY[1][1]).toBe('0.057');
     expect(EARS_BANDS.reduce((a, b) => a + b[0], 0)).toBe(103);
-    const lines = t2.split('\n').filter((l) => /^\s+\[0\.\d\d, [01]\.\d\d[\])]\s+\d+/.test(l));
+    const lines = t2
+      .split('\n')
+      .filter((l) => /^\s+\[0\.\d\d, [01]\.\d\d[\])]\s+\d+/.test(l));
     const ns = lines.slice(0, 5).map((l) => Number(l.trim().split(/\s+/)[2]));
     expect(ns).toEqual(EARS_BANDS.map((b) => b[0]));
   });

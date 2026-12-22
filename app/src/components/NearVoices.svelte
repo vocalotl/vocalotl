@@ -60,39 +60,39 @@
 
 {#if rows.length}
   <section class="card near" aria-labelledby="near-h" data-testid="near-voices">
-  <details>
-    <summary class="card-head">
-      <span class="ico"><Users size={18} aria-hidden="true" /></span>
-      <h2 id="near-h">{title}</h2>
-      <span class="spacer"></span>
-      <span class="xs muted num">{rows.length}</span>
-      <span class="chev"><ChevronDown size={20} aria-hidden="true" /></span>
-    </summary>
-    <ol class="list">
-      {#each rows as r (r.i)}
-        <li class="li">
-          <ClipButton clip={r.clip} what="{r.f0} Hz, resonance {r.scale}" />
-          <GroupMark
-            group={r.female ? 'female' : 'male'}
-            label={r.female ? 'Female' : 'Male'}
-          />
-          <div class="txt">
-            <div class="main-t num">{r.f0} Hz · {r.scale}</div>
-            <div class="sub-t">{r.source}</div>
-          </div>
-          <span class="delta num">{r.st} st</span>
-          <a
-            class="iconbtn locate"
-            href={mapHref(r.clip, sessionId)}
-            aria-label="Show {r.f0} Hz, resonance {r.scale} on the map"
-            title="Show on map"
-          >
-            <Locate size={18} aria-hidden="true" />
-          </a>
-        </li>
-      {/each}
-    </ol>
-  </details>
+    <details>
+      <summary class="card-head">
+        <span class="ico"><Users size={18} aria-hidden="true" /></span>
+        <h2 id="near-h">{title}</h2>
+        <span class="spacer"></span>
+        <span class="xs muted num">{rows.length}</span>
+        <span class="chev"><ChevronDown size={20} aria-hidden="true" /></span>
+      </summary>
+      <ol class="list">
+        {#each rows as r (r.i)}
+          <li class="li">
+            <ClipButton clip={r.clip} what="{r.f0} Hz, resonance {r.scale}" />
+            <GroupMark
+              group={r.female ? 'female' : 'male'}
+              label={r.female ? 'Female' : 'Male'}
+            />
+            <div class="txt">
+              <div class="main-t num">{r.f0} Hz · {r.scale}</div>
+              <div class="sub-t">{r.source}</div>
+            </div>
+            <span class="delta num">{r.st} st</span>
+            <a
+              class="iconbtn locate"
+              href={mapHref(r.clip, sessionId)}
+              aria-label="Show {r.f0} Hz, resonance {r.scale} on the map"
+              title="Show on map"
+            >
+              <Locate size={18} aria-hidden="true" />
+            </a>
+          </li>
+        {/each}
+      </ol>
+    </details>
   </section>
 {/if}
 

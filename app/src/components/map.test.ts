@@ -57,7 +57,9 @@ describe('Map v2 component', () => {
     );
     await fireEvent.click(screen.getByRole('button', { name: 'List' }));
     expect(screen.getAllByTestId('list-row')).toHaveLength(2);
-    await fireEvent.click(screen.getByRole('button', { name: /LibriSpeech 2/ }));
+    await fireEvent.click(
+      screen.getByRole('button', { name: /LibriSpeech 2/ }),
+    );
     expect(screen.getByTestId('map-list')).toHaveTextContent(
       'No voices match these filters',
     );

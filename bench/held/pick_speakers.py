@@ -4,6 +4,7 @@ Saarbruecken Voice Database, healthy subset (healthy.zip): recording type "n" wi
 age 18-65 at the recording, the speaker's earliest such session in healthy.zip. The session must hold i_n, i_l, i_h, a_n and u_n, and
 i_n (sustained /i/ at normal pitch) must last at least 1.0 s. Per sex, speakers ordered by sha256("20261221:held:<speaker>"): the first
 20 eligible explore (calibration), the next 80 confirm (scored once)."""
+
 import collections, datetime, hashlib, json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -14,7 +15,9 @@ NEED = ("i_n", "i_l", "i_h", "a_n", "u_n")
 
 
 def age(r):
-    a, b = datetime.date.fromisoformat(r["AufnahmeDatum"]), datetime.date.fromisoformat(r["Geburtsdatum"])
+    a, b = datetime.date.fromisoformat(r["AufnahmeDatum"]), datetime.date.fromisoformat(
+        r["Geburtsdatum"]
+    )
     return (a - b).days / 365.25
 
 
@@ -23,10 +26,16 @@ def main():
     z = svd.open_zip()
     names = set(z.namelist())
     sessions = {n.split("/")[0] for n in names}
-    pathological = {r["SprecherID"] for r in rows if r["AufnahmeTyp"] == "p" or r["Pathologien"]}
+    pathological = {
+        r["SprecherID"] for r in rows if r["AufnahmeTyp"] == "p" or r["Pathologien"]
+    }
     by = collections.defaultdict(list)
     for r in rows:
-        if r["AufnahmeTyp"] == "n" and not r["Pathologien"] and r["AufnahmeID"] in sessions:
+        if (
+            r["AufnahmeTyp"] == "n"
+            and not r["Pathologien"]
+            and r["AufnahmeID"] in sessions
+        ):
             by[r["SprecherID"]].append(r)
     cand = {"F": [], "M": []}
     for s, rs in by.items():
@@ -38,7 +47,11 @@ def main():
         cand["F" if r["Geschlecht"] == "w" else "M"].append((s, r["AufnahmeID"]))
     out = {
         "rule": __doc__.split("\n", 2)[2].strip(),
-        "source": {"zip": svd.ZIP_URL, "zip_size": svd.ZIP_SIZE, "metadata_sha256": svd.META_SHA256},
+        "source": {
+            "zip": svd.ZIP_URL,
+            "zip_size": svd.ZIP_SIZE,
+            "metadata_sha256": svd.META_SHA256,
+        },
         "explore": {},
         "confirm": {},
         "sex": {},
@@ -46,7 +59,9 @@ def main():
         "excluded": {},
     }
     for sex in ("F", "M"):
-        cand[sex].sort(key=lambda x: hashlib.sha256(f"20261221:held:{x[0]}".encode()).hexdigest())
+        cand[sex].sort(
+            key=lambda x: hashlib.sha256(f"20261221:held:{x[0]}".encode()).hexdigest()
+        )
         ok, exc = [], collections.Counter()
         for s, sess in cand[sex]:
             if len(ok) >= N_EXPLORE + N_CONFIRM:

@@ -23,7 +23,9 @@ const dataBytes = () =>
 let started: Promise<PreloadReport> | null = null;
 
 /// Start the preload once. `waits` are the page's own data loads (they run at mount) so the report covers them.
-export function preload(waits: Promise<unknown>[] = []): Promise<PreloadReport> {
+export function preload(
+  waits: Promise<unknown>[] = [],
+): Promise<PreloadReport> {
   started ??= (async () => {
     const parts = await Promise.allSettled([
       warmAnalysis(),
@@ -32,14 +34,20 @@ export function preload(waits: Promise<unknown>[] = []): Promise<PreloadReport> 
       loadM3Model(),
       ...waits,
     ]);
-    const ready = parts.every((p) => p.status === 'fulfilled') && parts[2].status === 'fulfilled' && (parts[2] as PromiseFulfilledResult<boolean>).value;
+    const ready =
+      parts.every((p) => p.status === 'fulfilled') &&
+      parts[2].status === 'fulfilled' &&
+      (parts[2] as PromiseFulfilledResult<boolean>).value;
     const bytes =
       dataBytes() +
       [parts[0], parts[1]].reduce(
         (a, p) => a + (p.status === 'fulfilled' ? (p.value as number) : 0),
         0,
       );
-    (window as unknown as { __preload?: PreloadReport }).__preload = { bytes, ready };
+    (window as unknown as { __preload?: PreloadReport }).__preload = {
+      bytes,
+      ready,
+    };
     return { bytes, ready };
   })();
   return started;

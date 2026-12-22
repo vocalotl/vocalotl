@@ -4,8 +4,16 @@ import type { Goal } from './goal';
 
 export type PresetId = 'masc' | 'andro' | 'fem';
 export const PRESET_IDS: PresetId[] = ['masc', 'andro', 'fem'];
-export const PRESET_NAME: Record<PresetId, string> = { masc: 'Masculine', andro: 'Androgynous', fem: 'Feminine' };
-export const PRESET_SHORT: Record<PresetId, string> = { masc: 'Masc', andro: 'Andro', fem: 'Fem' };
+export const PRESET_NAME: Record<PresetId, string> = {
+  masc: 'Masculine',
+  andro: 'Androgynous',
+  fem: 'Feminine',
+};
+export const PRESET_SHORT: Record<PresetId, string> = {
+  masc: 'Masc',
+  andro: 'Andro',
+  fem: 'Fem',
+};
 
 /**
  * Preset pitch ranges (Hz, median speaking pitch). Source: the 1,976 dev-fold reference speakers behind the map
@@ -26,7 +34,12 @@ export const PITCH_DOMAIN: [number, number] = [85, 250];
  * The pitch axis for a target, before listening starts: the usual domain, widened to take in the target, the start pitch
  * (with room to move a third either way) and the person's own range, with a margin of `marginSt` semitones.
  */
-export function axisFor(t: PitchTarget, startHz: number | null, own: [number, number] | null, marginSt = 2): [number, number] {
+export function axisFor(
+  t: PitchTarget,
+  startHz: number | null,
+  own: [number, number] | null,
+  marginSt = 2,
+): [number, number] {
   let lo: number = PITCH_DOMAIN[0];
   let hi: number = PITCH_DOMAIN[1];
   const k = 2 ** (marginSt / 12);
@@ -36,7 +49,8 @@ export function axisFor(t: PitchTarget, startHz: number | null, own: [number, nu
     hi = Math.max(hi, v * k);
   };
   if (t.kind === 'band') [t.lo, t.hi].forEach(take);
-  if (t.kind === 'above' || t.kind === 'below') [t.start / 1.25, t.start * 1.25].forEach(take);
+  if (t.kind === 'above' || t.kind === 'below')
+    [t.start / 1.25, t.start * 1.25].forEach(take);
   if (startHz) take(startHz);
   own?.forEach(take);
   return [Math.floor(lo), Math.ceil(hi)];
@@ -65,7 +79,8 @@ export type PitchTarget =
   | { kind: 'below'; start: number }
   | { kind: 'none' };
 
-export type PitchStatus = 'in' | 'above' | 'below' | 'abovestart' | 'belowstart';
+export type PitchStatus =
+  'in' | 'above' | 'below' | 'abovestart' | 'belowstart';
 export const STATUS_TEXT: Record<PitchStatus, string> = {
   in: 'In range',
   above: 'Above range',
@@ -89,10 +104,14 @@ const around = (hz: number): [number, number] => {
 };
 
 /** The goal's pitch part as a target; null when it has none (no goal, Explore, pitch ignored) or needs a start pitch it lacks. */
-export function goalTarget(goal: Goal | null, startHz: number | null): PitchTarget | null {
+export function goalTarget(
+  goal: Goal | null,
+  startHz: number | null,
+): PitchTarget | null {
   const o = goal?.obj?.f0;
   if (!o || o.o === 'ignore') return null;
-  if (o.o === 'target') return { kind: 'band', lo: o.lo, hi: o.hi, preset: null };
+  if (o.o === 'target')
+    return { kind: 'band', lo: o.lo, hi: o.hi, preset: null };
   if (!startHz) return null;
   const s = Math.round(startHz);
   if (o.o === 'raise') return { kind: 'above', start: s };
@@ -102,20 +121,33 @@ export function goalTarget(goal: Goal | null, startHz: number | null): PitchTarg
 }
 
 /** The target the screen opens on: the goal if it has a pitch part, else Feminine (docs/design/live.md, round 2 row 4). */
-export function defaultChoice(goal: Goal | null, startHz: number | null): TargetChoice {
-  return goalTarget(goal, startHz) ? { kind: 'goal' } : { kind: 'preset', id: 'fem' };
+export function defaultChoice(
+  goal: Goal | null,
+  startHz: number | null,
+): TargetChoice {
+  return goalTarget(goal, startHz)
+    ? { kind: 'goal' }
+    : { kind: 'preset', id: 'fem' };
 }
 
-export function resolvePitch(choice: TargetChoice, goal: Goal | null, startHz: number | null): PitchTarget {
+export function resolvePitch(
+  choice: TargetChoice,
+  goal: Goal | null,
+  startHz: number | null,
+): PitchTarget {
   if (choice.kind === 'none') return { kind: 'none' };
-  if (choice.kind === 'goal') return goalTarget(goal, startHz) ?? { kind: 'none' };
+  if (choice.kind === 'goal')
+    return goalTarget(goal, startHz) ?? { kind: 'none' };
   if (choice.kind === 'preset') {
     const [lo, hi] = PITCH_PRESETS[choice.id];
     return { kind: 'band', lo, hi, preset: choice.id };
   }
   const { aim, lo, hi } = choice.pitch;
   if (aim === 'off') return { kind: 'none' };
-  if (aim === 'range') return lo > 0 && hi > lo ? { kind: 'band', lo, hi, preset: null } : { kind: 'none' };
+  if (aim === 'range')
+    return lo > 0 && hi > lo
+      ? { kind: 'band', lo, hi, preset: null }
+      : { kind: 'none' };
   if (!startHz) return { kind: 'none' };
   if (aim === 'raise') return { kind: 'above', start: Math.round(startHz) };
   if (aim === 'lower') return { kind: 'below', start: Math.round(startHz) };
@@ -123,10 +155,15 @@ export function resolvePitch(choice: TargetChoice, goal: Goal | null, startHz: n
   return { kind: 'band', lo: a, hi: b, preset: null };
 }
 
-export function pitchStatus(t: PitchTarget, hz: number | null): PitchStatus | null {
+export function pitchStatus(
+  t: PitchTarget,
+  hz: number | null,
+): PitchStatus | null {
   if (hz === null || t.kind === 'none') return null;
-  if (t.kind === 'above') return hz > t.start ? 'abovestart' : hz < t.start ? 'belowstart' : null;
-  if (t.kind === 'below') return hz < t.start ? 'belowstart' : hz > t.start ? 'abovestart' : null;
+  if (t.kind === 'above')
+    return hz > t.start ? 'abovestart' : hz < t.start ? 'belowstart' : null;
+  if (t.kind === 'below')
+    return hz < t.start ? 'belowstart' : hz > t.start ? 'abovestart' : null;
   return hz < t.lo ? 'below' : hz > t.hi ? 'above' : 'in';
 }
 
@@ -134,7 +171,11 @@ export function pitchStatus(t: PitchTarget, hz: number | null): PitchStatus | nu
 export const isMet = (t: PitchTarget, hz: number): boolean => {
   const s = pitchStatus(t, hz);
   if (s === 'in') return true;
-  return t.kind === 'above' ? s === 'abovestart' : t.kind === 'below' ? s === 'belowstart' : false;
+  return t.kind === 'above'
+    ? s === 'abovestart'
+    : t.kind === 'below'
+      ? s === 'belowstart'
+      : false;
 };
 
 /** Name shown on the target chip. */
@@ -153,7 +194,10 @@ export function toneHz(t: PitchTarget, fallback = 190): number {
 }
 
 /** The share of voiced time in range (0 to 1), or null when nothing was voiced or there is no target. */
-export function inRangeShare(t: PitchTarget, readings: number[]): number | null {
+export function inRangeShare(
+  t: PitchTarget,
+  readings: number[],
+): number | null {
   if (t.kind === 'none' || !readings.length) return null;
   return readings.filter((h) => isMet(t, h)).length / readings.length;
 }

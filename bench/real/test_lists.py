@@ -46,7 +46,16 @@ def test_every_json_list_is_locked_unless_declared_dev():
 def test_new_list_counts_as_locked_and_draw_exclusions_do_not():
     with tempfile.TemporaryDirectory() as d:
         with open(os.path.join(d, "new_list.json"), "w") as f:
-            json.dump({"seed": 1, "rule": "x", "libri": {"11": "dev-clean"}, "vctk": ["p999"], "excluded_vctk": ["p998"]}, f)
+            json.dump(
+                {
+                    "seed": 1,
+                    "rule": "x",
+                    "libri": {"11": "dev-clean"},
+                    "vctk": ["p999"],
+                    "excluded_vctk": ["p998"],
+                },
+                f,
+            )
         with open(os.path.join(d, lists.DEV_LISTS[0]), "w") as f:
             json.dump({"libri": {"22": "dev-clean"}}, f)
         assert lists.locked_ids(d) == {"11", "p999"}
@@ -65,7 +74,11 @@ def test_libri_halves_reads_no_locked_speaker():
 
 
 def test_speaker_pickers_use_the_shared_helper():
-    for rel in ("bench/vq_sameday/libri_halves.py", "bench/passages/extract_vctk_texts.py", "bench/m3/resynth/fetch_base.py"):
+    for rel in (
+        "bench/vq_sameday/libri_halves.py",
+        "bench/passages/extract_vctk_texts.py",
+        "bench/m3/resynth/fetch_base.py",
+    ):
         with open(os.path.join(REPO, rel), encoding="utf-8") as f:
             assert "lists.locked_ids()" in f.read(), rel
 

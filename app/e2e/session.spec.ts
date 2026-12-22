@@ -262,9 +262,9 @@ test('the result right after a fake-microphone recording is its session page, an
   await page.goto('./');
   await page.getByTestId('start-mic').click();
   const t0 = Date.now(); // the fake device starts the file when the microphone opens
-  await expect(
-    page.getByTestId('check-result'),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
   await page.getByTestId('continue').click();
   await page.getByTestId('start-reading').click();
   await untilFixtureEnds(page, t0);

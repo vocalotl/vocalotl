@@ -14,7 +14,12 @@ const dsp = () =>
       return { f0: new Float32Array(n), vp: new Float32Array(n) };
     }),
   }) as unknown as Dsp;
-const block = (session = 1) => ({ type: 'block' as const, audio: new Float32Array(128), sent: 0, session });
+const block = (session = 1) => ({
+  type: 'block' as const,
+  audio: new Float32Array(128),
+  sent: 0,
+  session,
+});
 const init = (session = 1) => ({ type: 'init' as const, rate: 48000, session });
 const reset = (session = 1) => ({ type: 'reset' as const, session });
 
@@ -26,7 +31,13 @@ describe('the live pitch worker', () => {
     for (let i = 0; i < 2000; i++) f.handle(block());
     f.handle(reset());
     expect(d.f0TrackVp).toHaveBeenCalled();
-    for (const k of ['breathOpen', 'breathAudio', 'breathPush', 'breathClose'] as const) expect(d[k]).not.toHaveBeenCalled();
+    for (const k of [
+      'breathOpen',
+      'breathAudio',
+      'breathPush',
+      'breathClose',
+    ] as const)
+      expect(d[k]).not.toHaveBeenCalled();
   });
 });
 
@@ -35,7 +46,11 @@ describe('the live breathiness worker', () => {
     let t = 0;
     const d = dsp();
     const out: object[] = [];
-    const f = new BreathFeed(d, (m) => out.push(m), () => t);
+    const f = new BreathFeed(
+      d,
+      (m) => out.push(m),
+      () => t,
+    );
     f.handle(init());
     f.handle(block());
     expect(d.breathAudio).toHaveBeenCalledTimes(1);
@@ -45,16 +60,28 @@ describe('the live breathiness worker', () => {
     expect(d.breathAudio).toHaveBeenCalledTimes(2);
     expect(d.breathPush).toHaveBeenCalledTimes(1);
     // the reading carries no samples: they all went in by breathAudio
-    expect((d.breathPush as unknown as { mock: { calls: Float32Array[][] } }).mock.calls[0][0]).toHaveLength(0);
+    expect(
+      (d.breathPush as unknown as { mock: { calls: Float32Array[][] } }).mock
+        .calls[0][0],
+    ).toHaveLength(0);
     expect(out).toEqual([
       { type: 'ready', session: 1 },
-      { type: 'breath', reading: { value: null, noise: null, speech_s: 0 }, session: 1, upto: 256 },
+      {
+        type: 'breath',
+        reading: { value: null, noise: null, speech_s: 0 },
+        session: 1,
+        upto: 256,
+      },
     ]);
   });
 
   it('drops blocks that arrive after a reset, and closes its session once', () => {
     const d = dsp();
-    const f = new BreathFeed(d, () => {}, () => 0);
+    const f = new BreathFeed(
+      d,
+      () => {},
+      () => 0,
+    );
     f.handle(init());
     f.handle(block());
     f.handle(reset());
@@ -83,7 +110,11 @@ describe('a worker and the sessions of its page', () => {
     let t = 0;
     const d = dsp();
     const out: { type: string; session?: number; upto?: number }[] = [];
-    const f = new BreathFeed(d, (m) => out.push(m as { type: string }), () => t);
+    const f = new BreathFeed(
+      d,
+      (m) => out.push(m as { type: string }),
+      () => t,
+    );
     f.handle(init(2));
     f.handle(block(1));
     f.handle(reset(1));

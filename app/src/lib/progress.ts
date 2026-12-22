@@ -16,7 +16,6 @@ import type { Session } from './storage';
 
 export type Kind = 'pitch' | 'scale';
 
-
 /// The first session whose resonance counts (is not left out by a recording problem), or null.
 export const firstCounting = (oldestFirst: Session[]): Session | null =>
   oldestFirst.find((s) => !excludedReason(s.result, 'scale')) ?? null;
@@ -179,7 +178,12 @@ export function trends(
         };
   for (const k of ['scale', 'pitch'] as const) {
     // a recording whose resonance is left out makes no resonance trend
-    if (k === 'scale' && (excludedReason(first.result, 'scale') || excludedReason(last.result, 'scale'))) continue;
+    if (
+      k === 'scale' &&
+      (excludedReason(first.result, 'scale') ||
+        excludedReason(last.result, 'scale'))
+    )
+      continue;
     const c = reliableChange(
       rd(first, k),
       rd(last, k),

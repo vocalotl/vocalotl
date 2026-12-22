@@ -22,35 +22,35 @@ New files: `mockups/perception-result.html` (the Result page with the estimate i
 
 ## Pass 1: design critique (first renders)
 
-| Finding | Severity | Change made |
-|---|---|---|
-| Cue effect words wrapped mid-word ("female-/sounding") | yellow | Effect column widened to 236 px; on phone the words move under the bar |
-| Phone: card heading, "Model's estimate" badge and menu squeezed the title to three lines | yellow | Badge hidden below 640 px (the fixed text says it); title on one line |
-| Phone: cue name and effect fought for one row ("Upper / pitch") | yellow | Phone rows stack: name and value, bar, effect |
-| Evidence page: the test list was drawn twice on desktop (the phone cards were forced visible by an inline style) | red | Inline display removed; cards only below 640 px |
-| Evidence page: band table row labels were smaller than the numbers | green | Row header set to 14 px |
-| Wording page: "femasculine" in alternative B (replace order) | red | Female replaced first |
-| Wording page: "every title starts with may" was false for the middle band | green | "says may or could" |
-| Less certain: a dashed empty scale read as a broken chart | yellow | Scale removed in that state |
-| Opt-in copy "rough, wordy estimate" is odd wording | yellow | "a rough estimate in words, not numbers" |
-| Live trace: range label sat on the line and on the current-reading dot | yellow | Label at the left, above the band |
-| Live trace: unsure readings drawn as tiny dashed circles looked like noise | yellow | 9 px open circles with a solid outline; legend matches |
-| Live trace: octave label cut off at the right edge on phone | yellow | Label flips to the left and shortens on phone |
-| Hide dialog used a dark "danger" fill for a non-destructive action | green | Primary button; no danger styling |
-| Hierarchy | ok | Result: answer first, then scale, then cues, then the test note. One filled button at most (Record in the navigation; Start attempt / Start listening in focus mode) |
+| Finding                                                                                                          | Severity | Change made                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cue effect words wrapped mid-word ("female-/sounding")                                                           | yellow   | Effect column widened to 236 px; on phone the words move under the bar                                                                                               |
+| Phone: card heading, "Model's estimate" badge and menu squeezed the title to three lines                         | yellow   | Badge hidden below 640 px (the fixed text says it); title on one line                                                                                                |
+| Phone: cue name and effect fought for one row ("Upper / pitch")                                                  | yellow   | Phone rows stack: name and value, bar, effect                                                                                                                        |
+| Evidence page: the test list was drawn twice on desktop (the phone cards were forced visible by an inline style) | red      | Inline display removed; cards only below 640 px                                                                                                                      |
+| Evidence page: band table row labels were smaller than the numbers                                               | green    | Row header set to 14 px                                                                                                                                              |
+| Wording page: "femasculine" in alternative B (replace order)                                                     | red      | Female replaced first                                                                                                                                                |
+| Wording page: "every title starts with may" was false for the middle band                                        | green    | "says may or could"                                                                                                                                                  |
+| Less certain: a dashed empty scale read as a broken chart                                                        | yellow   | Scale removed in that state                                                                                                                                          |
+| Opt-in copy "rough, wordy estimate" is odd wording                                                               | yellow   | "a rough estimate in words, not numbers"                                                                                                                             |
+| Live trace: range label sat on the line and on the current-reading dot                                           | yellow   | Label at the left, above the band                                                                                                                                    |
+| Live trace: unsure readings drawn as tiny dashed circles looked like noise                                       | yellow   | 9 px open circles with a solid outline; legend matches                                                                                                               |
+| Live trace: octave label cut off at the right edge on phone                                                      | yellow   | Label flips to the left and shortens on phone                                                                                                                        |
+| Hide dialog used a dark "danger" fill for a non-destructive action                                               | green    | Primary button; no danger styling                                                                                                                                    |
+| Hierarchy                                                                                                        | ok       | Result: answer first, then scale, then cues, then the test note. One filled button at most (Record in the navigation; Start attempt / Start listening in focus mode) |
 
 ## Pass 2: accessibility review (WCAG 2.1 AA)
 
 Automated: axe-core 4 (wcag2a, wcag2aa, wcag21aa, best-practice) over every page and state, light and dark where drawn, 1440 and 390: 73 scans. First run: `region` on the practice and drill pages (the bottom dock was outside a landmark). Fixed (the dock is a labelled `section`). Final run: 0 violations in all 73.
 
-| Check | Result |
-|---|---|
-| Contrast | Only existing tokens. Accent step on accent-soft 4.7:1 light, link step 6.9:1 dark (note, chips). Muted text on surface-2 6.0:1. Voiced pill ok on ok-soft 5.5:1. Warn text on warn-soft 5.0:1. The scale's inactive steps use `--border-strong` outline (3.6:1); the active step is accent fill (5.4:1) |
-| Colour alone | Never. Band = filled step plus bold label plus chevron plus the title text. Cue direction = side, arrow and words. Voiced = dot plus "Voice heard / No voice heard". Position = icon plus words. Unsure reading = open dot, in the legend and the text. Replay token problem = warn icon plus "set aside" |
-| Keyboard | Menu items, dialog buttons, aim radio groups (one tab stop, arrows move), range thumbs `role=slider` with `aria-valuetext` ("180 Hz") and number fields beside them, drill steps `aria-current=step`. Dialog focus trap and Escape to be built |
-| Targets | Buttons, chips and radios 36 px fine pointer, 44 px under `pointer: coarse`; thumbs 20 px with a 44 px hit area; play rings 44 px |
-| Screen readers | Scale is an ordered list, `aria-label` "Estimate, band 4 of 5: May lean female-sounding"; band title in a `role=status` region; charts `role=img` with a sentence; cue rows are list items with the effect as text; the trace is not a live region (see below) |
-| Motion | None added. The live trace would follow the input per frame without easing, as the level meter does |
+| Check          | Result                                                                                                                                                                                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contrast       | Only existing tokens. Accent step on accent-soft 4.7:1 light, link step 6.9:1 dark (note, chips). Muted text on surface-2 6.0:1. Voiced pill ok on ok-soft 5.5:1. Warn text on warn-soft 5.0:1. The scale's inactive steps use `--border-strong` outline (3.6:1); the active step is accent fill (5.4:1)  |
+| Colour alone   | Never. Band = filled step plus bold label plus chevron plus the title text. Cue direction = side, arrow and words. Voiced = dot plus "Voice heard / No voice heard". Position = icon plus words. Unsure reading = open dot, in the legend and the text. Replay token problem = warn icon plus "set aside" |
+| Keyboard       | Menu items, dialog buttons, aim radio groups (one tab stop, arrows move), range thumbs `role=slider` with `aria-valuetext` ("180 Hz") and number fields beside them, drill steps `aria-current=step`. Dialog focus trap and Escape to be built                                                            |
+| Targets        | Buttons, chips and radios 36 px fine pointer, 44 px under `pointer: coarse`; thumbs 20 px with a 44 px hit area; play rings 44 px                                                                                                                                                                         |
+| Screen readers | Scale is an ordered list, `aria-label` "Estimate, band 4 of 5: May lean female-sounding"; band title in a `role=status` region; charts `role=img` with a sentence; cue rows are list items with the effect as text; the trace is not a live region (see below)                                            |
+| Motion         | None added. The live trace would follow the input per frame without easing, as the level meter does                                                                                                                                                                                                       |
 
 ## Not fixed (and why)
 
@@ -70,29 +70,30 @@ Supersedes the earlier text where they differ: wording is masculine/feminine (no
 
 ### Pass 1: design critique (round 2 renders)
 
-| Finding | Severity | Change made |
-|---|---|---|
-| Cue rows on the Result card read "0.99" for resonance while the cue page says 99 % | yellow | Card rows now use the same formatter as the cue page; the cue page says "0.99 there, 99 % here" and the mismatch with the tile is flagged to the owner |
-| Upper pitch said 252 Hz on the card but the tile says "highest 10% above 263 Hz" | yellow | Both 263 Hz |
-| "Likely range" appears as a bar and again as text | green | Kept on purpose: the bar is a picture for sighted users, the text is what screen readers read; low cost |
-| Evidence tables would not fit a phone | yellow | Tables become labelled stacked rows below 640 px (no sideways scrolling) |
-| Old evidence page said the listening-study re-runs were "not run yet" | red | Corrected from `test4_perception.txt`: reported as direction-only results |
-| An inference I wrote about EARS middle-band voices went beyond the table | red | Removed; the sentence now states only the counts (10 of 103 in the middle bands, all labelled female) |
-| Hierarchy | ok | Why page: cues first, limits, evidence summary with one button, hide. Evidence page: reading guide first, then tables from the strongest evidence to the weakest. One filled button at most |
+| Finding                                                                            | Severity | Change made                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cue rows on the Result card read "0.99" for resonance while the cue page says 99 % | yellow   | Card rows now use the same formatter as the cue page; the cue page says "0.99 there, 99 % here" and the mismatch with the tile is flagged to the owner                                      |
+| Upper pitch said 252 Hz on the card but the tile says "highest 10% above 263 Hz"   | yellow   | Both 263 Hz                                                                                                                                                                                 |
+| "Likely range" appears as a bar and again as text                                  | green    | Kept on purpose: the bar is a picture for sighted users, the text is what screen readers read; low cost                                                                                     |
+| Evidence tables would not fit a phone                                              | yellow   | Tables become labelled stacked rows below 640 px (no sideways scrolling)                                                                                                                    |
+| Old evidence page said the listening-study re-runs were "not run yet"              | red      | Corrected from `test4_perception.txt`: reported as direction-only results                                                                                                                   |
+| An inference I wrote about EARS middle-band voices went beyond the table           | red      | Removed; the sentence now states only the counts (10 of 103 in the middle bands, all labelled female)                                                                                       |
+| Hierarchy                                                                          | ok       | Why page: cues first, limits, evidence summary with one button, hide. Evidence page: reading guide first, then tables from the strongest evidence to the weakest. One filled button at most |
 
 ### Pass 2: accessibility review (WCAG 2.1 AA)
 
 Automated: axe-core 4 (wcag2a, wcag2aa, wcag21aa, best-practice) over every perception, practice and drill page and state, light and dark where drawn, 1440 and 390: after a second pass (noise bands and the not-measured state; one `definition-list` violation found and fixed) 82 scans, 0 violations.
 
-| Check | Result |
-|---|---|
-| Contrast | Only existing tokens. The Experimental badge is accent on accent-soft (4.7:1 light). The likely-range bar and mark are decoration with the values as text beside them (and in the `aria-label`) |
-| Colour alone | Never. The range bar has its numbers as labels; pull and effect are words with an arrow; Experimental is a word and an icon |
-| Tables | Real tables with column headers and row headers (`scope`); the phone layout keeps the header text with each value ("Voices: 834") |
-| Screen readers | Each cue is a list item labelled by its heading; the bar is `role=img` with the range and value as a sentence |
-| Targets, keyboard, motion | Unchanged from round 1 (no new controls except one link button) |
+| Check                     | Result                                                                                                                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contrast                  | Only existing tokens. The Experimental badge is accent on accent-soft (4.7:1 light). The likely-range bar and mark are decoration with the values as text beside them (and in the `aria-label`) |
+| Colour alone              | Never. The range bar has its numbers as labels; pull and effect are words with an arrow; Experimental is a word and an icon                                                                     |
+| Tables                    | Real tables with column headers and row headers (`scope`); the phone layout keeps the header text with each value ("Voices: 834")                                                               |
+| Screen readers            | Each cue is a list item labelled by its heading; the bar is `role=img` with the range and value as a sentence                                                                                   |
+| Targets, keyboard, motion | Unchanged from round 1 (no new controls except one link button)                                                                                                                                 |
 
 ### Not fixed (and why)
+
 - **Noise bands and Experimental badges** now come from the scored repeatability test (all five cues failed). The Experimental label's wording is mine and can change.
 - **"Not measured" state** is drawn for vowel spread only (`?m=1`); the same layout would serve "s" brightness.
 - **Likely ranges come from the fitted model**, not raw data histograms. If the owner wants observed ranges, they need a new pass over the cue tables.

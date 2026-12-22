@@ -4,4 +4,7 @@
 import { BreathFeed } from './breathfeed';
 import { liveWorker, type WorkerScope } from './liveworker';
 
-liveWorker(self as unknown as WorkerScope, (d, post) => new BreathFeed(d, post));
+liveWorker(
+  self as unknown as WorkerScope,
+  (d, post) => new BreathFeed(d, post),
+);

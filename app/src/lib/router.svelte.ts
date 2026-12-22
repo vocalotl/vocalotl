@@ -24,7 +24,11 @@ export const ROUTES: { id: Route; hash: string; label: string }[] = [
   { id: 'settings', hash: '#/settings', label: 'Settings' },
   { id: 'listen', hash: '#/listen', label: 'Listening audit' },
   { id: 'perception', hash: '#/perception', label: 'How the estimate works' },
-  { id: 'evidence', hash: '#/perception/evidence', label: 'Evidence for the estimate' },
+  {
+    id: 'evidence',
+    hash: '#/perception/evidence',
+    label: 'Evidence for the estimate',
+  },
 ];
 /// The destinations shown in the navigation (the gallery and `#/listen`, an internal research tool, are reached by their address only; Settings has its own link at the foot of the sidebar and in the top bar).
 export const NAV_ROUTES = ROUTES.filter(
@@ -126,4 +130,5 @@ export function startRouter(): () => void {
 }
 
 /// `#/goal/edit?new=1`: the details step of the first set-up (a step header with Back, not Cancel).
-export const goalNewOf = (hash: string): boolean => mapParam(hash, 'new') === '1';
+export const goalNewOf = (hash: string): boolean =>
+  mapParam(hash, 'new') === '1';

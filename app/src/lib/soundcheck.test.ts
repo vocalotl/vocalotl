@@ -45,7 +45,8 @@ function take(
     const v0 = p.lead + late;
     if (t >= v0 && t < p.lead + p.vowel) {
       let h = 0;
-      for (let k = 1; k <= 12; k++) h += Math.sin(2 * Math.PI * 150 * k * t) / k;
+      for (let k = 1; k <= 12; k++)
+        h += Math.sin(2 * Math.PI * 150 * k * t) / k;
       v += 0.1 * h;
     }
     x[i] = v;
@@ -82,7 +83,10 @@ describe('sound check length', () => {
             const ds = Math.abs(b.snr_db! - a.snr_db!);
             worstFloor = Math.max(worstFloor, df);
             worstSnr = Math.max(worstSnr, ds);
-            expect(df, `${sr} ${noiseDb} ${colour} ${seed}`).toBeLessThanOrEqual(TOL_DB);
+            expect(
+              df,
+              `${sr} ${noiseDb} ${colour} ${seed}`,
+            ).toBeLessThanOrEqual(TOL_DB);
             expect(ds).toBeLessThanOrEqual(TOL_DB);
             expect(verdict(b)).toBe(verdict(a));
             if (seed === 1 && sr === 48000)
@@ -146,7 +150,8 @@ describe('voice in the "aaah" window', () => {
   it('a steady tone that is already voiced in the opening quiet part is not a voice', async () => {
     const sr = 16000;
     const x = new Float32Array(Math.round(CHECK_S * sr));
-    for (let i = 0; i < x.length; i++) x[i] = 0.05 * Math.sin((2 * Math.PI * 120 * i) / sr);
+    for (let i = 0; i < x.length; i++)
+      x[i] = 0.05 * Math.sin((2 * Math.PI * 120 * i) / sr);
     expect((await heldVoice(x, sr)).status).toBe('suspect');
   });
 });

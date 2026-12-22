@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { gapOf, heard, NO_VOICE_FIRST_S, NO_VOICE_S, type LiveReading } from './livestate';
+import {
+  gapOf,
+  heard,
+  NO_VOICE_FIRST_S,
+  NO_VOICE_S,
+  type LiveReading,
+} from './livestate';
 import { Classifier, reading } from './livepitch';
 import { availableMeasures, MEASURES } from './livemeasures';
 
-const r = (o: Partial<LiveReading>): LiveReading => ({ hz: null, unsure: false, voiced: false, quietS: Infinity, ...o });
+const r = (o: Partial<LiveReading>): LiveReading => ({
+  hz: null,
+  unsure: false,
+  voiced: false,
+  quietS: Infinity,
+  ...o,
+});
 
 describe('what the meter says about the input', () => {
   it('voice: nothing', () => {
@@ -22,14 +34,17 @@ describe('what the meter says about the input', () => {
     const said: (string | null)[] = [];
     for (let k = 0; k < 300; k++) {
       c.push(190, 0.9, -20); // no pause, so no noise floor: the gate opens after GATE_FLOOR_WAIT_S and the first run shows 80 ms later
-      said.push(gapOf(reading(c.frames), true, heard(c.frames.length, k / 100)));
+      said.push(
+        gapOf(reading(c.frames), true, heard(c.frames.length, k / 100)),
+      );
     }
     expect(said.filter((g) => g !== null)).toEqual([]);
     const q = new Classifier();
     let at = -1;
     for (let k = 0; k < 300 && at < 0; k++) {
       q.push(0, 0, -60);
-      if (gapOf(reading(q.frames), true, heard(q.frames.length, k / 100))) at = q.frames.length / 100;
+      if (gapOf(reading(q.frames), true, heard(q.frames.length, k / 100)))
+        at = q.frames.length / 100;
     }
     expect(at).toBeGreaterThanOrEqual(NO_VOICE_S);
     expect(at).toBeLessThanOrEqual(NO_VOICE_S + 0.2);
@@ -50,9 +65,16 @@ describe('what the meter says about the input', () => {
 describe('measures', () => {
   it('pitch and breathiness are on; resonance and weight wait for their checks', () => {
     expect(availableMeasures()).toEqual(['pitch', 'breathiness']);
-    expect(MEASURES.resonance.available || MEASURES.weight.available).toBe(false);
+    expect(MEASURES.resonance.available || MEASURES.weight.available).toBe(
+      false,
+    );
   });
   it('a flag switches a measure on', () => {
-    expect(availableMeasures({ ...MEASURES, weight: { ...MEASURES.weight, available: true } })).toEqual(['pitch', 'weight', 'breathiness']);
+    expect(
+      availableMeasures({
+        ...MEASURES,
+        weight: { ...MEASURES.weight, available: true },
+      }),
+    ).toEqual(['pitch', 'weight', 'breathiness']);
   });
 });

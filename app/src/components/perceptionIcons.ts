@@ -8,7 +8,10 @@ import ScanSearch from '@lucide/svelte/icons/scan-search';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
 
-export const CUE_ICON: Record<IconKey, Component<{ size?: number; 'aria-hidden'?: 'true' }>> = {
+export const CUE_ICON: Record<
+  IconKey,
+  Component<{ size?: number; 'aria-hidden'?: 'true' }>
+> = {
   'audio-lines': AudioLines,
   'trending-up': TrendingUp,
   activity: Activity,

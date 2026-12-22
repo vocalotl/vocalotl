@@ -16,10 +16,34 @@ export interface PassageInfo {
 }
 
 export const PASSAGES: readonly PassageInfo[] = [
-  { id: 'rainbow', name: 'Rainbow', icon: 'rainbow', text: 'rainbow.txt', graph: 'rainbow.graph' },
-  { id: 'wind', name: 'North Wind', icon: 'wind', text: 'wind.txt', graph: 'wind.graph' },
-  { id: 'bakery', name: 'Bakery', icon: 'croissant', text: 'bakery.txt', graph: 'bakery.graph' },
-  { id: 'storm', name: 'Storm', icon: 'cloud-rain-wind', text: 'storm.txt', graph: 'storm.graph' },
+  {
+    id: 'rainbow',
+    name: 'Rainbow',
+    icon: 'rainbow',
+    text: 'rainbow.txt',
+    graph: 'rainbow.graph',
+  },
+  {
+    id: 'wind',
+    name: 'North Wind',
+    icon: 'wind',
+    text: 'wind.txt',
+    graph: 'wind.graph',
+  },
+  {
+    id: 'bakery',
+    name: 'Bakery',
+    icon: 'croissant',
+    text: 'bakery.txt',
+    graph: 'bakery.graph',
+  },
+  {
+    id: 'storm',
+    name: 'Storm',
+    icon: 'cloud-rain-wind',
+    text: 'storm.txt',
+    graph: 'storm.graph',
+  },
 ];
 
 /// A session without a `passage` is a Rainbow reading (every session before passages existed).
@@ -38,7 +62,9 @@ export const passageOf = (s: { passage?: PassageId }): PassageId =>
 /// Sessions per passage (the dots of the picker, the counts of the Progress control).
 /// The text Progress opens on, given sessions newest first: the latest session's text, unless it has too few sessions to
 /// draw a trend (under two) and another text has more; then the text with the most sessions (the most recent of a tie).
-export function openingPassage(newestFirst: { passage?: PassageId }[]): PassageId {
+export function openingPassage(
+  newestFirst: { passage?: PassageId }[],
+): PassageId {
   if (!newestFirst.length) return DEFAULT_PASSAGE;
   const latest = passageOf(newestFirst[0]);
   const n = passageCounts(newestFirst);
@@ -51,8 +77,13 @@ export function openingPassage(newestFirst: { passage?: PassageId }[]): PassageI
   return best;
 }
 
-export function passageCounts(sessions: { passage?: PassageId }[]): Record<PassageId, number> {
-  const n = { rainbow: 0, wind: 0, bakery: 0, storm: 0 } as Record<PassageId, number>;
+export function passageCounts(
+  sessions: { passage?: PassageId }[],
+): Record<PassageId, number> {
+  const n = { rainbow: 0, wind: 0, bakery: 0, storm: 0 } as Record<
+    PassageId,
+    number
+  >;
   for (const s of sessions) n[passageOf(s)]++;
   return n;
 }

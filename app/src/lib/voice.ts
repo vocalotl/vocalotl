@@ -24,14 +24,16 @@ export const VOICE_LIMITS = {
 /// Worst |error| (dB) of the corrected H1-H2 against the synthetic source with the crate's tracked formants, by F0 band
 /// (crates/dsp/README.md "Weight measures": 100 Hz 0.71, 150 4.1, 200 5.0, 250 9.9, 300 8.2). A stated limit of the formant
 /// tracker on synthetic vowels, not an interval of this reading; there is no real-speech reference yet.
-export const WEIGHT_TRACKER_LIMIT: { maxF0Hz: number; worstAbsErrorDb: number }[] =
-  [
-    { maxF0Hz: 100, worstAbsErrorDb: 0.71 },
-    { maxF0Hz: 150, worstAbsErrorDb: 4.1 },
-    { maxF0Hz: 200, worstAbsErrorDb: 5.0 },
-    { maxF0Hz: 250, worstAbsErrorDb: 9.9 },
-    { maxF0Hz: Infinity, worstAbsErrorDb: 9.9 },
-  ];
+export const WEIGHT_TRACKER_LIMIT: {
+  maxF0Hz: number;
+  worstAbsErrorDb: number;
+}[] = [
+  { maxF0Hz: 100, worstAbsErrorDb: 0.71 },
+  { maxF0Hz: 150, worstAbsErrorDb: 4.1 },
+  { maxF0Hz: 200, worstAbsErrorDb: 5.0 },
+  { maxF0Hz: 250, worstAbsErrorDb: 9.9 },
+  { maxF0Hz: Infinity, worstAbsErrorDb: 9.9 },
+];
 
 export type SuppressedReason =
   /** The dsp could not compute it (no formants tracked, no voiced vowel frames, recording too short for CPPS). */
@@ -40,7 +42,6 @@ export type SuppressedReason =
   | 'too-few-frames'
   /** No pitch was tracked, so the harmonics cannot be placed. */
   | 'no-pitch';
-
 
 export interface Reading {
   /** The measure; null when suppressed. */
@@ -120,7 +121,8 @@ export function voiceMeasures(
   flags: Pick<Flag, 'id' | 'level'>[],
 ): VoiceMeasures {
   const w = an.weight;
-  const f0 = fin(an.f0.median_hz) && an.f0.n_voiced > 0 ? an.f0.median_hz : null;
+  const f0 =
+    fin(an.f0.median_hz) && an.f0.n_voiced > 0 ? an.f0.median_hz : null;
   const noPitch = f0 === null;
   const { minWeightFrames: mw, minCppsFrames: mc } = VOICE_LIMITS;
   return {
@@ -135,7 +137,12 @@ export function voiceMeasures(
       trackerWorstErrorDb: trackerWorstErrorDb(f0),
     },
     cpps: {
-      vowels: reading(w.cpps_praat_vowels_db, w.cpps_praat_vowels_frames, mc, false),
+      vowels: reading(
+        w.cpps_praat_vowels_db,
+        w.cpps_praat_vowels_frames,
+        mc,
+        false,
+      ),
       method: CPPS_METHOD,
       fit: w.cpps_praat_fit,
     },

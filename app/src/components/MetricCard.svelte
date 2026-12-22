@@ -54,9 +54,8 @@
     <div class="label" {id}><Icon size={16} aria-hidden="true" />{name}</div>
     {#if Number.isFinite(value)}
       <div class="top">
-        <span class="val num">{format(value)}</span><span class="unit"
-          >{unit}</span
-        >
+        <span class="val num">{format(value)}</span
+        ><span class="unit">{unit}</span>
         {#if noteName}
           <ValuePill title="Nearest note">{noteName}</ValuePill>
         {/if}
@@ -78,9 +77,8 @@
       <div class="ci num">
         {#if ci}
           <span class="rg" title="95% range"
-            ><MoveHorizontal size={16} aria-hidden="true" />{format(
-              ci[0],
-            )}–{format(ci[1])} {unit}</span
+            ><MoveHorizontal size={16} aria-hidden="true" />{format(ci[0])}–{
+            format(ci[1])} {unit}</span
           >
         {/if}
         {#if p90 !== undefined}

@@ -28,8 +28,29 @@ async function seed(page: Page, rows: [number, Id][]) {
           appVersion: '0.1.0',
           methodVersion: 2,
           result: {
-            cues: { f0MedianHz: f0, f0MedianCi: [f0 - 4, f0 + 4], f0P90Hz: f0 * 1.3, f0SdSt: 3, f0VoicedSeconds: 25, scale: 0.95, scaleCi: [0.94, 0.96], ceilingHz: 5000, vowelTokens: 50 },
-            passage: { durationS: 60, wordsInScript: 100, wordsFound: 100, garbageFrac: 0, creakFrac: 0, vowelConfMean: 0.9, vowelIntervals: 60, vowelTokens: 50, snrDb: 30, clipFrac: 0 },
+            cues: {
+              f0MedianHz: f0,
+              f0MedianCi: [f0 - 4, f0 + 4],
+              f0P90Hz: f0 * 1.3,
+              f0SdSt: 3,
+              f0VoicedSeconds: 25,
+              scale: 0.95,
+              scaleCi: [0.94, 0.96],
+              ceilingHz: 5000,
+              vowelTokens: 50,
+            },
+            passage: {
+              durationS: 60,
+              wordsInScript: 100,
+              wordsFound: 100,
+              garbageFrac: 0,
+              creakFrac: 0,
+              vowelConfMean: 0.9,
+              vowelIntervals: 60,
+              vowelTokens: 50,
+              snrDb: 30,
+              clipFrac: 0,
+            },
             checks: { findings: [] },
             flags: [],
           },
@@ -58,11 +79,20 @@ for (const width of [360, 390, 412])
     test(`Progress with ${n} texts: the 2 x 2 text grid stays on screen at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       const ids = ALL.slice(0, n);
-      await seed(page, ids.map((id, i) => [30 - i * 7, id] as [number, Id]));
+      await seed(
+        page,
+        ids.map((id, i) => [30 - i * 7, id] as [number, Id]),
+      );
       await page.goto('./#/progress');
       const filter = page.getByTestId('passage-filter');
       await expect(filter.getByRole('button')).toHaveCount(n);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
       const boxes = [];
       for (const id of ids) {
         const box = await page.getByTestId(`filter-${id}`).boundingBox();
@@ -78,8 +108,13 @@ for (const width of [360, 390, 412])
       if (n > 2) expect(boxes[2].y).toBeGreaterThan(boxes[0].y);
       if (n > 2) expect(boxes[2].x).toBe(boxes[0].x);
       // exactly one chip is pressed, and it is the text of the latest session
-      await expect(filter.locator('button[aria-pressed="true"]')).toHaveCount(1);
-      await expect(page.getByTestId(`filter-${ids[n - 1]}`)).toHaveAttribute('aria-pressed', 'true');
+      await expect(filter.locator('button[aria-pressed="true"]')).toHaveCount(
+        1,
+      );
+      await expect(page.getByTestId(`filter-${ids[n - 1]}`)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
 
 test('the picker names a text with one session in the singular', async ({ page }) => {
@@ -87,13 +122,19 @@ test('the picker names a text with one session in the singular', async ({ page }
   await page.getByTestId('start-mic').click();
   await page.getByTestId('skip-check').click();
   await expect(page.getByTestId('start-reading')).toBeVisible();
-  await expect(page.getByTestId('pick-bakery')).toHaveAccessibleName('Bakery, 1 session');
-  await expect(page.getByTestId('pick-wind')).toHaveAccessibleName('North Wind, 1 session');
+  await expect(page.getByTestId('pick-bakery')).toHaveAccessibleName(
+    'Bakery, 1 session',
+  );
+  await expect(page.getByTestId('pick-wind')).toHaveAccessibleName(
+    'North Wind, 1 session',
+  );
 });
 
 test('a plain disclosure label is at least 24 px tall (Live, "How ranges are set")', async ({ page }) => {
   await page.goto('./#/live');
   await page.getByTestId('target-chip').click();
-  const box = await page.locator('details > summary', { hasText: 'How ranges are set' }).boundingBox();
+  const box = await page
+    .locator('details > summary', { hasText: 'How ranges are set' })
+    .boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(24);
 });

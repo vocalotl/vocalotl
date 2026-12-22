@@ -71,34 +71,41 @@ const TOL: Record<string, number> = {
   vdisp: 1e-6,
 };
 
-describe.each(['clean', 'hum'] as const)('app cues equal the pipeline cues (%s)', (variant) => {
-  it('every model cue (and the stored H1*-H2* and CPPS) is within its tolerance', () => {
-    const g = golden[variant];
-    const r = analyzeRecording(eng, passage(variant === 'hum'), 16000);
-    const { values } = cueVector(r.cues, model);
-    const want: Record<string, number> = {
-      f0_med: g.f0g_median_st_re100,
-      f0_p90: g.f0g_p90_st_re100,
-      f0_sd: g.f0g_sd_st,
-      ln_s: Math.log(g.scale),
-      f2n: g.f2_norm_median,
-      ln_speak: Math.log(g.s_peak_hz_median),
-      vdisp: g.vowel_dispersion,
-    };
-    const diffs: Record<string, number> = {};
-    for (const k of Object.keys(TOL)) {
-      const got = (values as Record<string, number>)[k];
-      expect(Number.isFinite(got), `${k} is computed`).toBe(true);
-      diffs[k] = got - want[k];
-      expect(Math.abs(diffs[k]), `${variant} ${k}`).toBeLessThanOrEqual(TOL[k]);
-    }
-    console.log('app minus pipeline', variant, JSON.stringify(diffs));
-    // the stored voice-quality measures still match the pipeline (they are not model inputs)
-    expect(Math.abs(r.cues.h1h2StarDb! - g.h1h2_star_db)).toBeLessThan(1e-6);
-    expect(Math.abs(r.cues.cppsDb! - g.cpps_praat_vowels_db)).toBeLessThan(1e-6);
-    // and the whole chain: the app's cues go straight into the model
-    const est = estimateM3(model, r.cues);
-    expect(est.status).toBe('ok');
-    if (est.status === 'ok') expect(est.missingCues).toEqual([]);
-  });
-});
+describe.each(['clean', 'hum'] as const)(
+  'app cues equal the pipeline cues (%s)',
+  (variant) => {
+    it('every model cue (and the stored H1*-H2* and CPPS) is within its tolerance', () => {
+      const g = golden[variant];
+      const r = analyzeRecording(eng, passage(variant === 'hum'), 16000);
+      const { values } = cueVector(r.cues, model);
+      const want: Record<string, number> = {
+        f0_med: g.f0g_median_st_re100,
+        f0_p90: g.f0g_p90_st_re100,
+        f0_sd: g.f0g_sd_st,
+        ln_s: Math.log(g.scale),
+        f2n: g.f2_norm_median,
+        ln_speak: Math.log(g.s_peak_hz_median),
+        vdisp: g.vowel_dispersion,
+      };
+      const diffs: Record<string, number> = {};
+      for (const k of Object.keys(TOL)) {
+        const got = (values as Record<string, number>)[k];
+        expect(Number.isFinite(got), `${k} is computed`).toBe(true);
+        diffs[k] = got - want[k];
+        expect(Math.abs(diffs[k]), `${variant} ${k}`).toBeLessThanOrEqual(
+          TOL[k],
+        );
+      }
+      console.log('app minus pipeline', variant, JSON.stringify(diffs));
+      // the stored voice-quality measures still match the pipeline (they are not model inputs)
+      expect(Math.abs(r.cues.h1h2StarDb! - g.h1h2_star_db)).toBeLessThan(1e-6);
+      expect(Math.abs(r.cues.cppsDb! - g.cpps_praat_vowels_db)).toBeLessThan(
+        1e-6,
+      );
+      // and the whole chain: the app's cues go straight into the model
+      const est = estimateM3(model, r.cues);
+      expect(est.status).toBe('ok');
+      if (est.status === 'ok') expect(est.missingCues).toEqual([]);
+    });
+  },
+);

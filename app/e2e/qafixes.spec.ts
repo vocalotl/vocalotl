@@ -7,16 +7,23 @@ import { fixture } from './support/fixture';
 // words. Use visual cues."), the error toast, a second tab following the first, a clean timer after a too-short take.
 
 /** Words as a reader counts them: a run of letters or digits ("·", "→" and "−" alone are not words). */
-const words = (t: string) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+const words = (t: string) =>
+  t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 const BUDGET = 120;
 
 async function scan(page: Page, where: string) {
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
-  expect(r.violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+  expect(
+    r.violations.map(
+      (v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`,
+    ),
+  ).toEqual([]);
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
   );
   expect(overflow, `${where} overflow`).toBeLessThanOrEqual(0);
 }
@@ -34,8 +41,12 @@ test.describe('word budget at 390 px: no more than 120 words before any disclosu
     const result = await page.locator('main').innerText();
     expect(words(result), result).toBeLessThanOrEqual(BUDGET);
     // one "How this is measured" entry for every measure, and none inside the weight card
-    await expect(page.getByRole('button', { name: 'How this is measured' })).toHaveCount(0);
-    await expect(page.locator('summary', { hasText: 'How this is measured' })).toHaveCount(1);
+    await expect(
+      page.getByRole('button', { name: 'How this is measured' }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('summary', { hasText: 'How this is measured' }),
+    ).toHaveCount(1);
     await scan(page, 'result 390');
 
     await page.goto('./#/settings');
@@ -49,9 +60,13 @@ test.describe('word budget at 390 px: no more than 120 words before any disclosu
     test.setTimeout(240_000);
     await page.goto('./');
     await page.getByTestId('file-input').setInputFiles(fixture);
-    await expect(page.getByTestId('perception-invite')).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByTestId('perception-invite')).toBeVisible({
+      timeout: 120_000,
+    });
     await page.getByTestId('perception-show').click();
-    await expect(page.getByTestId('perception-answer')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('perception-answer')).toBeVisible({
+      timeout: 30_000,
+    });
     const card = await page.getByTestId('perception-card').innerText();
     expect(words(card), card).toBeLessThanOrEqual(32);
   });
@@ -60,7 +75,10 @@ test.describe('word budget at 390 px: no more than 120 words before any disclosu
 // The same budget with Google Drive on (the VITE_CLOUD_STORAGE=1 build; runs in the drive-preview workflow, skipped elsewhere):
 // the Google option, the Drive group and the move offer all stay inside the 120 words of the page. QA B11.
 test.describe('word budget with Drive: Settings at 390 px, no more than 120 words', () => {
-  test.skip(process.env.E2E_DRIVE !== '1', 'Drive sync is off in this build (set E2E_DRIVE=1 with a VITE_CLOUD_STORAGE=1 build)');
+  test.skip(
+    process.env.E2E_DRIVE !== '1',
+    'Drive sync is off in this build (set E2E_DRIVE=1 with a VITE_CLOUD_STORAGE=1 build)',
+  );
   const origin = new URL(process.env.E2E_PROD_URL!).origin;
   test.use({
     viewport: { width: 390, height: 844 },
@@ -72,7 +90,12 @@ test.describe('word budget with Drive: Settings at 390 px, no more than 120 word
           localStorage: [
             {
               name: 'vocalotl-storage',
-              value: JSON.stringify({ keepRecordings: false, keepProgress: true, destinationId: 'drive', introduced: true }),
+              value: JSON.stringify({
+                keepRecordings: false,
+                keepProgress: true,
+                destinationId: 'drive',
+                introduced: true,
+              }),
             },
           ],
         },
@@ -93,7 +116,10 @@ test.describe('word budget with Drive: Settings at 390 px, no more than 120 word
         open.onerror = () => fail(open.error);
       });
       const tx = db.transaction(['sessions', 'audio'], 'readwrite');
-      for (const [id, days] of [['w1', 3], ['w2', 2]] as const) {
+      for (const [id, days] of [
+        ['w1', 3],
+        ['w2', 2],
+      ] as const) {
         tx.objectStore('sessions').put({
           id,
           createdAt: new Date(Date.now() - days * 86_400_000).toISOString(),
@@ -101,11 +127,23 @@ test.describe('word budget with Drive: Settings at 390 px, no more than 120 word
           device: { userAgent: 'seed', sampleRate: 16000 },
           appVersion: '0.1.0',
           methodVersion: 2,
-          audio: id === 'w1' ? { rate: 16000, samples: 16000, bytes: 32000 } : undefined,
-          result: { cues: {}, passage: {}, checks: { findings: [] }, flags: [] },
+          audio:
+            id === 'w1'
+              ? { rate: 16000, samples: 16000, bytes: 32000 }
+              : undefined,
+          result: {
+            cues: {},
+            passage: {},
+            checks: { findings: [] },
+            flags: [],
+          },
         });
       }
-      tx.objectStore('audio').put({ id: 'w1', rate: 16000, pcm: new Int16Array(16000) });
+      tx.objectStore('audio').put({
+        id: 'w1',
+        rate: 16000,
+        pcm: new Int16Array(16000),
+      });
       await new Promise((ok) => (tx.oncomplete = ok));
       db.close();
     });
@@ -121,7 +159,9 @@ test.describe('word budget with Drive: Settings at 390 px, no more than 120 word
     await expect(page.getByTestId('move-row')).toBeVisible();
     await expect(page.getByTestId('sync-title')).toHaveText('Up to date');
     const moved = await page.locator('main').innerText();
-    expect(words(moved), `signed in, move offer\n${moved}`).toBeLessThanOrEqual(BUDGET);
+    expect(words(moved), `signed in, move offer\n${moved}`).toBeLessThanOrEqual(
+      BUDGET,
+    );
     await scan(page, 'settings drive move offer 390');
 
     await page.getByTestId('keep-here').click();
@@ -129,7 +169,8 @@ test.describe('word budget with Drive: Settings at 390 px, no more than 120 word
     const plain = await page.locator('main').innerText();
     expect(words(plain), `signed in\n${plain}`).toBeLessThanOrEqual(BUDGET);
     // the same two sentences of meaning, as icons and values: no row carries a sentence
-    for (const line of plain.split('\n')) expect(words(line), line).toBeLessThanOrEqual(8);
+    for (const line of plain.split('\n'))
+      expect(words(line), line).toBeLessThanOrEqual(8);
   });
 });
 
@@ -161,14 +202,20 @@ test('a second tab follows the first: new session in Progress, a switch in Setti
   await page.goto('./');
   await page.getByTestId('file-input').setInputFiles(fixture);
   await expect(page.getByTestId('pitch')).toBeVisible({ timeout: 120_000 });
-  await expect(b.getByTestId('no-sessions')).toHaveCount(0, { timeout: 10_000 });
+  await expect(b.getByTestId('no-sessions')).toHaveCount(0, {
+    timeout: 10_000,
+  });
   await expect(b.locator('a[href^="#/session/"]').first()).toBeVisible();
 
   // a switch changed in tab A reaches tab C
   await page.goto('./#/settings');
   await page.getByRole('switch', { name: 'Keep recordings' }).click();
-  await expect(page.getByRole('switch', { name: 'Keep recordings' })).toHaveAttribute('aria-checked', 'false');
-  await expect(sw).toHaveAttribute('aria-checked', 'false', { timeout: 10_000 });
+  await expect(
+    page.getByRole('switch', { name: 'Keep recordings' }),
+  ).toHaveAttribute('aria-checked', 'false');
+  await expect(sw).toHaveAttribute('aria-checked', 'false', {
+    timeout: 10_000,
+  });
 });
 
 test('after a take that is not saved the timer is back at 0:00 (B9)', async ({ page }) => {

@@ -4,12 +4,26 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const cases = (
-  JSON.parse(readFileSync(resolve(import.meta.dirname, '../../src/lib/m3_parity.fixture.json'), 'utf8')) as {
-    cases: { values: Record<string, number | null>; v_ln_s: number; p_true: number; less_certain: boolean }[];
+  JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, '../../src/lib/m3_parity.fixture.json'),
+      'utf8',
+    ),
+  ) as {
+    cases: {
+      values: Record<string, number | null>;
+      v_ln_s: number;
+      p_true: number;
+      less_certain: boolean;
+    }[];
   }
 ).cases;
 const c = cases.find(
-  (x) => !x.less_certain && x.p_true > 0.68 && x.p_true < 0.85 && Object.values(x.values).every((v) => v !== null),
+  (x) =>
+    !x.less_certain &&
+    x.p_true > 0.68 &&
+    x.p_true < 0.85 &&
+    Object.values(x.values).every((v) => v !== null),
 )!;
 const v = c.values as Record<string, number>;
 const hz = (st: number) => 100 * 2 ** (st / 12);
@@ -35,7 +49,18 @@ export const SESSION = {
       sPeakHzMedian: Math.exp(v.ln_speak),
       vowelDispersion: v.vdisp,
     },
-    passage: { durationS: 47, wordsInScript: 100, wordsFound: 100, garbageFrac: 0, creakFrac: 0, vowelConfMean: 0.9, vowelIntervals: 60, vowelTokens: 50, snrDb: 31, clipFrac: 0 },
+    passage: {
+      durationS: 47,
+      wordsInScript: 100,
+      wordsFound: 100,
+      garbageFrac: 0,
+      creakFrac: 0,
+      vowelConfMean: 0.9,
+      vowelIntervals: 60,
+      vowelTokens: 50,
+      snrDb: 31,
+      clipFrac: 0,
+    },
     checks: { peak_db: -18, clip_frac: 0, snr_db: 31, findings: [] },
     flags: [],
   },
@@ -50,8 +75,12 @@ export async function start(page: Page, setting: 'on' | 'off') {
       open.onupgradeneeded = () => {
         const d = open.result;
         if (!d.objectStoreNames.contains('sessions'))
-          d.createObjectStore('sessions', { keyPath: 'id' }).createIndex('by-date', 'createdAt');
-        if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio', { keyPath: 'id' });
+          d.createObjectStore('sessions', { keyPath: 'id' }).createIndex(
+            'by-date',
+            'createdAt',
+          );
+        if (!d.objectStoreNames.contains('audio'))
+          d.createObjectStore('audio', { keyPath: 'id' });
       };
       const db: IDBDatabase = await new Promise((res, rej) => {
         open.onsuccess = () => res(open.result);
@@ -74,7 +103,14 @@ export async function voice(page: Page, kind: 'range' | 'less') {
   return page.evaluate(async (kind) => {
     const r = await (await fetch('./data/reference.json')).json();
     const i = (r.clip as string[]).findIndex((clip, i) =>
-      !clip ? false : kind === 'less' ? r.heard.less[i] === 1 : !r.heard.less[i] && r.heard.band[i] === 4 && r.heard.lo[i] === 2 && r.heard.hi[i] === 4,
+      !clip
+        ? false
+        : kind === 'less'
+          ? r.heard.less[i] === 1
+          : !r.heard.less[i] &&
+              r.heard.band[i] === 4 &&
+              r.heard.lo[i] === 2 &&
+              r.heard.hi[i] === 4,
     );
     return r.clip[i] as string;
   }, kind);

@@ -32,8 +32,25 @@
   onMount(() => main?.focus());
 </script>
 
-<FocusHeader steps={[]} {title} {onclose} closeLabel={undefined} mic={mic || 'Microphone'} {mics} {micId} {micLocked} {onmic} {onmics} />
-<main class="stack pmain" class:compact={media.compact} id="main" tabindex="-1" bind:this={main}>
+<FocusHeader
+  steps={[]}
+  {title}
+  {onclose}
+  closeLabel={undefined}
+  mic={mic || 'Microphone'}
+  {mics}
+  {micId}
+  {micLocked}
+  {onmic}
+  {onmics}
+/>
+<main
+  class="stack pmain"
+  class:compact={media.compact}
+  id="main"
+  tabindex="-1"
+  bind:this={main}
+>
   {@render children()}
 </main>
 {#if dock}

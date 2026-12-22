@@ -6,7 +6,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const RATE = 16000;
-const fixturePath = resolve(import.meta.dirname, '../../tests/fixtures/fixture.wav');
+const fixturePath = resolve(
+  import.meta.dirname,
+  '../../tests/fixtures/fixture.wav',
+);
 
 /** The fixture as floats (16 kHz, mono, 16 bit). */
 export function fixtureSamples(): Float32Array {
@@ -32,14 +35,21 @@ export function wav(x: Float32Array): Buffer {
   b.writeUInt16LE(16, 34);
   b.write('data', 36);
   b.writeUInt32LE(2 * x.length, 40);
-  for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x[i])) * 32767), 44 + 2 * i);
+  for (let i = 0; i < x.length; i++)
+    b.writeInt16LE(
+      Math.round(Math.max(-1, Math.min(1, x[i])) * 32767),
+      44 + 2 * i,
+    );
   return b;
 }
 
 /** White noise from a fixed generator, `rms` times a uniform in [-1, 1] added to the take. */
 export function withNoise(x: Float32Array, amp: number): Float32Array {
   let seed = 1;
-  return x.map((v) => v + amp * (((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1));
+  return x.map(
+    (v) =>
+      v + amp * (((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1),
+  );
 }
 
 /** Windowed-sinc low-pass (Blackman, 255 taps) at `fc` Hz: a take with no high sounds. */
@@ -49,8 +59,14 @@ export function lowpass(x: Float32Array, fc: number, n = 255): Float32Array {
   let sum = 0;
   for (let i = 0; i < n; i++) {
     const k = i - m;
-    const w = 0.42 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1)) + 0.08 * Math.cos((4 * Math.PI * i) / (n - 1));
-    h[i] = (k === 0 ? (2 * fc) / RATE : Math.sin(((2 * Math.PI * fc) / RATE) * k) / (Math.PI * k)) * w;
+    const w =
+      0.42 -
+      0.5 * Math.cos((2 * Math.PI * i) / (n - 1)) +
+      0.08 * Math.cos((4 * Math.PI * i) / (n - 1));
+    h[i] =
+      (k === 0
+        ? (2 * fc) / RATE
+        : Math.sin(((2 * Math.PI * fc) / RATE) * k) / (Math.PI * k)) * w;
     sum += h[i];
   }
   const y = new Float32Array(x.length);
@@ -76,12 +92,25 @@ export function variants() {
     text: wav(Float32Array.from([...x].reverse())),
     /** The same, then 40 s of digital silence: the unmatched audio falls under 25% of the take, the words are still scattered over
      * the script (another text, not a reading that stopped early). */
-    textQuiet: wav(Float32Array.from([...[...x].reverse(), ...new Float32Array(RATE * 40)])),
+    textQuiet: wav(
+      Float32Array.from([...[...x].reverse(), ...new Float32Array(RATE * 40)]),
+    ),
     /** The first 32 s (about two thirds of the words), then 12 s of the fixture's own room tone (its last 2 s, noise only, six
      * times): the reader stopped early. */
-    stopped: wav(Float32Array.from([...x.subarray(0, RATE * 32), ...Array.from({ length: 6 }, () => [...x.subarray(x.length - RATE * 2)]).flat()])),
+    stopped: wav(
+      Float32Array.from([
+        ...x.subarray(0, RATE * 32),
+        ...Array.from({ length: 6 }, () => [
+          ...x.subarray(x.length - RATE * 2),
+        ]).flat(),
+      ]),
+    ),
     /** A steady 200 Hz tone: no speech. */
-    speech: wav(new Float32Array(RATE * 30).map((_, i) => 0.2 * Math.sin((2 * Math.PI * 200 * i) / RATE))),
+    speech: wav(
+      new Float32Array(RATE * 30).map(
+        (_, i) => 0.2 * Math.sin((2 * Math.PI * 200 * i) / RATE),
+      ),
+    ),
     /** White noise about 17 dB under the voice: saved, breathiness and resonance not compared. */
     noisy17: wav(withNoise(x, 0.0105)),
     /** White noise about 13 dB under the voice (measured 13.0 dB): saved since the limit moved to 11 dB, breathiness and resonance not compared. */
@@ -102,10 +131,12 @@ export function speakPadded(text: string, padS = 10): string {
   const b = readFileSync(raw);
   const rate = b.readUInt32LE(24);
   let at = 12;
-  while (b.toString('latin1', at, at + 4) !== 'data') at += 8 + b.readUInt32LE(at + 4);
+  while (b.toString('latin1', at, at + 4) !== 'data')
+    at += 8 + b.readUInt32LE(at + 4);
   const n = b.readUInt32LE(at + 4) >> 1;
   const x = new Float32Array(n + 2 * padS * rate);
-  for (let i = 0; i < n; i++) x[padS * rate + i] = b.readInt16LE(at + 8 + 2 * i) / 32768;
+  for (let i = 0; i < n; i++)
+    x[padS * rate + i] = b.readInt16LE(at + 8 + 2 * i) / 32768;
   const out = join(dir, 'reading.wav');
   const w = wav(x);
   w.writeUInt32LE(rate, 24);

@@ -12,17 +12,24 @@ Per take (rate R, mono 16-bit):
   about 8 kHz, the top of the note range). Named 48 for the usual rate; the rate is in the manifest.
 Writes OUT/wav/<id>.<variant>.wav and OUT/manifest.jsonl ({"id", "group", "speaker", "variant", "rate", "wav"}). No audio enters
 the checkout; for Common Voice the output stays inside the private job."""
+
 import json, os, subprocess, sys, wave
 
 import numpy as np
 
-TAPS = 255  # at 16 kHz; scaled with the rate so the transition stays about 0.35 kHz wide
+TAPS = (
+    255
+)  # at 16 kHz; scaled with the rate so the transition stays about 0.35 kHz wide
 
 
 def read_wav(p):
     with wave.open(p) as w:
         assert w.getnchannels() == 1 and w.getsampwidth() == 2, p
-        return w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768.0
+        return (
+            w.getframerate(),
+            np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32)
+            / 32768.0,
+        )
 
 
 def write_wav(p, x, rate):
@@ -37,8 +44,29 @@ def resample(x, a, b):
     """ffmpeg's default resampler (as the rejection study's takes), float in and out."""
     if a == b:
         return x
-    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(a), "-ac", "1", "-i", "pipe:0", "-ar", str(b), "-f", "f32le", "pipe:1"],
-                       input=x.astype("<f4").tobytes(), capture_output=True, check=True)
+    r = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "f32le",
+            "-ar",
+            str(a),
+            "-ac",
+            "1",
+            "-i",
+            "pipe:0",
+            "-ar",
+            str(b),
+            "-f",
+            "f32le",
+            "pipe:1",
+        ],
+        input=x.astype("<f4").tobytes(),
+        capture_output=True,
+        check=True,
+    )
     return np.frombuffer(r.stdout, "<f4").astype(np.float32)
 
 
@@ -50,7 +78,7 @@ def fir(x, rate, lo, hi):
     if lo > 0:
         h -= 2 * lo / rate * np.sinc(2 * lo / rate * m)
     h *= np.blackman(n)
-    y = np.convolve(x.astype(np.float64), h)[(n - 1) // 2:][: len(x)]
+    y = np.convolve(x.astype(np.float64), h)[(n - 1) // 2 :][: len(x)]
     return y.astype(np.float32)
 
 
@@ -66,7 +94,10 @@ def variants(x, rate):
     if rate >= 32000:
         out["clean48"] = (x, rate)
         out["lp7_48"] = (fir(x, rate, 0, 7000), rate)
-        out["link16_48"] = (resample(resample(x, rate, 16000), 16000, rate)[: len(x)], rate)
+        out["link16_48"] = (
+            resample(resample(x, rate, 16000), 16000, rate)[: len(x)],
+            rate,
+        )
     return out
 
 
@@ -81,7 +112,19 @@ def main():
             for v, (y, r) in variants(x, rate).items():
                 p = os.path.abspath(os.path.join(out, "wav", f"{t['id']}.{v}.wav"))
                 write_wav(p, y, r)
-                mf.write(json.dumps({"id": t["id"], "group": t["group"], "speaker": t["speaker"], "variant": v, "rate": r, "wav": p}) + "\n")
+                mf.write(
+                    json.dumps(
+                        {
+                            "id": t["id"],
+                            "group": t["group"],
+                            "speaker": t["speaker"],
+                            "variant": v,
+                            "rate": r,
+                            "wav": p,
+                        }
+                    )
+                    + "\n"
+                )
                 counts[v] = counts.get(v, 0) + 1
     print(json.dumps(counts, sort_keys=True))
 

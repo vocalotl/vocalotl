@@ -5,6 +5,7 @@ in any JSON list under bench/real/ (the M3b fit, every locked test list), bench/
 bench/vq_multiday/speakers.json (multi-day bands), bench/m3/test4_base_voices.json or data/validation/exclusions.json (any number in
 those files counts as a speaker id: conservative). Per sex, ordered by sha256("20261221:livevq:<speaker>"): the first 10 explore
 (calibration constants), the next 30 confirm (scored once)."""
+
 import glob, hashlib, json, os, re
 
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
@@ -21,7 +22,13 @@ used = set()
 for f in files:
     used |= set(re.findall(r"\b(\d+)\b", open(f, encoding="utf-8").read()))
 spk = json.load(open(os.path.join(REPO, "data/splits/m3_speakers.json")))["speakers"]
-out = {"rule": __doc__.split("\n", 2)[2].strip(), "subset": "train-clean-360", "explore": {}, "confirm": {}, "sex": {}}
+out = {
+    "rule": __doc__.split("\n", 2)[2].strip(),
+    "subset": "train-clean-360",
+    "explore": {},
+    "confirm": {},
+    "sex": {},
+}
 for sex in ("F", "M"):
     el = [
         r["speaker"]

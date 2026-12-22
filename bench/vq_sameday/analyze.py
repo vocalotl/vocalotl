@@ -11,7 +11,9 @@ import argparse, json, math, random, statistics
 SEED = 20261218
 DRAWS = 2000
 MIN_PAIRS = 30
-F0_GATE_ST = 3.8  # the app compares weight and breathiness only within this pitch distance (VQ_F0_RANGE_ST)
+F0_GATE_ST = (
+    3.8
+)  # the app compares weight and breathiness only within this pitch distance (VQ_F0_RANGE_ST)
 MIN_WEIGHT_FRAMES = 150  # app VOICE_LIMITS
 MIN_CPPS_FRAMES = 1000
 MIN_F0_FRAMES = 200  # app MIN_F0_VOICED_S (2 s of uncensored voiced frames)
@@ -49,8 +51,12 @@ def value(line, measure):
     raise ValueError(measure)
 
 
-MEASURES = [("weight", "H1*-H2*", "dB"), ("breath", "CPPS (vowels)", "dB"), ("pitch", "pitch (median F0)", "st"),
-            ("resonance", "resonance (ln scale x 100)", "%")]
+MEASURES = [
+    ("weight", "H1*-H2*", "dB"),
+    ("breath", "CPPS (vowels)", "dB"),
+    ("pitch", "pitch (median F0)", "st"),
+    ("resonance", "resonance (ln scale x 100)", "%"),
+]
 
 
 def load(path, take_a, take_b):
@@ -124,19 +130,27 @@ def analyse(pairs):
     res = {}
     for name, path, ta, tb in pairs:
         rows = load(path, ta, tb)
-        res[name] = {m: {s: cell(rows, m, s, rng) for s in ("F", "M")} for m, _, _ in MEASURES}
+        res[name] = {
+            m: {s: cell(rows, m, s, rng) for s in ("F", "M")} for m, _, _ in MEASURES
+        }
     return res
 
 
 def f(x, nd=2):
-    return "n/a" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:.{nd}f}"
+    return (
+        "n/a"
+        if x is None or (isinstance(x, float) and math.isnan(x))
+        else f"{x:.{nd}f}"
+    )
 
 
 def markdown(res):
     out = []
     for m, label, unit in MEASURES:
         out.append(f"#### {label} ({unit})\n")
-        out.append("| corpus | sex | speakers with both takes | takes suppressed | pitch-gated | pairs | SDC [95% CI] | robust SDC | mean d [95% CI] | 95th pct of abs d |")
+        out.append(
+            "| corpus | sex | speakers with both takes | takes suppressed | pitch-gated | pairs | SDC [95% CI] | robust SDC | mean d [95% CI] | 95th pct of abs d |"
+        )
         out.append("|---|---|---|---|---|---|---|---|---|---|")
         for name, r in res.items():
             for s in ("F", "M"):
@@ -146,7 +160,8 @@ def markdown(res):
                 out.append(
                     f"| {name} | {s} | {c['speakers']} | {c['suppressed_takes']} | {c.get('f0_gated', '-')} | {c['pairs']}"
                     f"{'' if c['scorable'] else ' (not scorable)'} | {f(c.get('sdc'))} [{f(ci[0])}, {f(ci[1])}] | {f(c.get('robust_sdc'))}"
-                    f" | {f(c.get('mean_d'))} [{f(mci[0])}, {f(mci[1])}] | {f(c.get('abs_d_p95'))} |")
+                    f" | {f(c.get('mean_d'))} [{f(mci[0])}, {f(mci[1])}] | {f(c.get('abs_d_p95'))} |"
+                )
         out.append("")
     return "\n".join(out)
 
@@ -157,7 +172,12 @@ def band(res, measure):
     for s in ("F", "M"):
         if not any(r[measure][s]["scorable"] for r in res.values()):
             return None
-    ups = [r[measure][s]["sdc_ci"][1] for r in res.values() for s in ("F", "M") if r[measure][s]["scorable"]]
+    ups = [
+        r[measure][s]["sdc_ci"][1]
+        for r in res.values()
+        for s in ("F", "M")
+        if r[measure][s]["scorable"]
+    ]
     return math.ceil(max(ups) * 10 - 1e-9) / 10
 
 
@@ -176,13 +196,18 @@ def agree(res, measure, ratio=1.5):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pair", action="append", required=True, help="NAME:CUES.jsonl:TAKE_A:TAKE_B")
+    ap.add_argument(
+        "--pair", action="append", required=True, help="NAME:CUES.jsonl:TAKE_A:TAKE_B"
+    )
     ap.add_argument("--json")
     a = ap.parse_args()
     pairs = [p.split(":") for p in a.pair]
     res = analyse(pairs)
     print(markdown(res))
-    dec = {m: {"band": band(res, m), "corpora_agree": agree(res, m)} for m in ("weight", "breath")}
+    dec = {
+        m: {"band": band(res, m), "corpora_agree": agree(res, m)}
+        for m in ("weight", "breath")
+    }
     print("Rule inputs:", json.dumps(dec))
     if a.json:
         json.dump({"results": res, "rule": dec}, open(a.json, "w"), indent=1)

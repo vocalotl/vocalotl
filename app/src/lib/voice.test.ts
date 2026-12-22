@@ -72,8 +72,15 @@ describe('voiceMeasures', () => {
     a.weight.cpps_praat_vowels_frames = 0;
     a.weight.cpps_praat_fit = null;
     const v = voiceMeasures(a, []);
-    expect(v.weight.h1h2Star).toMatchObject({ value: null, suppressed: 'not-computed' });
-    expect(v.cpps.vowels).toMatchObject({ value: null, suppressed: 'not-computed', usable: 0 });
+    expect(v.weight.h1h2Star).toMatchObject({
+      value: null,
+      suppressed: 'not-computed',
+    });
+    expect(v.cpps.vowels).toMatchObject({
+      value: null,
+      suppressed: 'not-computed',
+      usable: 0,
+    });
     expect(v.cpps.fit).toBeNull();
   });
 
@@ -108,9 +115,9 @@ describe('voiceMeasures', () => {
 
 describe('tracker limit', () => {
   it('rises with pitch, as the synthetic validation did', () => {
-    expect([90, 100, 101, 150, 151, 200, 250, 400].map(trackerWorstErrorDb)).toEqual(
-      [0.71, 0.71, 4.1, 4.1, 5.0, 5.0, 9.9, 9.9],
-    );
+    expect(
+      [90, 100, 101, 150, 151, 200, 250, 400].map(trackerWorstErrorDb),
+    ).toEqual([0.71, 0.71, 4.1, 4.1, 5.0, 5.0, 9.9, 9.9]);
     expect(trackerWorstErrorDb(null)).toBeNull();
   });
 });

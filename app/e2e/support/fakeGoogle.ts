@@ -44,14 +44,18 @@ const err = (status: number, reason = '', message = 'error'): Res =>
 
 function find(hay: Uint8Array, needle: Uint8Array, from = 0): number {
   outer: for (let i = from; i <= hay.length - needle.length; i++) {
-    for (let j = 0; j < needle.length; j++) if (hay[i + j] !== needle[j]) continue outer;
+    for (let j = 0; j < needle.length; j++)
+      if (hay[i + j] !== needle[j]) continue outer;
     return i;
   }
   return -1;
 }
 
 /// "multipart/related": the metadata part (JSON), then the media part.
-function parseMultipart(body: Uint8Array, type: string): { meta: Record<string, unknown>; data: Uint8Array } {
+function parseMultipart(
+  body: Uint8Array,
+  type: string,
+): { meta: Record<string, unknown>; data: Uint8Array } {
   const b = /boundary=(.+)$/.exec(type)?.[1];
   if (!b) throw new Error('no boundary');
   const delim = enc.encode(`--${b}`);
@@ -72,18 +76,24 @@ export class FakeDrive {
   corruptNextDownload = false;
   /// Test switch: how many resumable sessions were opened.
   resumable = 0;
-  private sessions = new Map<string, { meta: Record<string, unknown>; fileId?: string }>();
+  private sessions = new Map<
+    string,
+    { meta: Record<string, unknown>; fileId?: string }
+  >();
   constructor(public account: string) {}
 
   count(kind?: string, deleted?: boolean) {
     return [...this.files.values()].filter(
       (f) =>
         (!kind || f.appProperties.kind === kind) &&
-        (deleted === undefined || (f.appProperties.deleted === '1') === deleted),
+        (deleted === undefined ||
+          (f.appProperties.deleted === '1') === deleted),
     ).length;
   }
   props(kind: string, id: string) {
-    return [...this.files.values()].find((f) => f.appProperties.kind === kind && f.appProperties.id === id);
+    return [...this.files.values()].find(
+      (f) => f.appProperties.kind === kind && f.appProperties.id === id,
+    );
   }
 
   handle(r: Req): Res {
@@ -92,10 +102,17 @@ export class FakeDrive {
     const m = r.method;
     if (path === '/drive/v3/files/generateIds' && m === 'GET') {
       const n = Number(u.searchParams.get('count') ?? 1);
-      return json(200, { ids: Array.from({ length: n }, () => `fid${this.account}${++this.next}x${Math.random().toString(36).slice(2, 8)}`) });
+      return json(200, {
+        ids: Array.from(
+          { length: n },
+          () =>
+            `fid${this.account}${++this.next}x${Math.random().toString(36).slice(2, 8)}`,
+        ),
+      });
     }
     if (path === '/drive/v3/files' && m === 'GET') {
-      if (u.searchParams.get('spaces') !== 'appDataFolder') return err(400, 'badRequest');
+      if (u.searchParams.get('spaces') !== 'appDataFolder')
+        return err(400, 'badRequest');
       const all = [...this.files.values()];
       const size = Number(u.searchParams.get('pageSize') ?? 100);
       const from = Number(u.searchParams.get('pageToken') ?? 0);
@@ -105,9 +122,13 @@ export class FakeDrive {
         files: page.map((f) => ({
           id: f.id,
           ...(fields.includes('size') ? { size: String(f.bytes.length) } : {}),
-          ...(fields.includes('appProperties') ? { appProperties: f.appProperties } : {}),
+          ...(fields.includes('appProperties')
+            ? { appProperties: f.appProperties }
+            : {}),
         })),
-        ...(from + size < all.length ? { nextPageToken: String(from + size) } : {}),
+        ...(from + size < all.length
+          ? { nextPageToken: String(from + size) }
+          : {}),
       });
     }
     let mm = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
@@ -121,7 +142,11 @@ export class FakeDrive {
         bytes = bytes.slice();
         bytes[0] = bytes[0] ^ 0xff;
       }
-      return { status: 200, headers: { 'content-type': 'application/octet-stream' }, body: bytes };
+      return {
+        status: 200,
+        headers: { 'content-type': 'application/octet-stream' },
+        body: bytes,
+      };
     }
     if (mm && m === 'DELETE') {
       if (!this.files.delete(mm[1])) return err(404, 'notFound');
@@ -133,7 +158,10 @@ export class FakeDrive {
       const type = u.searchParams.get('uploadType');
       const existing = mm[1];
       if (type === 'multipart') {
-        const { meta, data } = parseMultipart(r.body, r.headers['content-type'] ?? '');
+        const { meta, data } = parseMultipart(
+          r.body,
+          r.headers['content-type'] ?? '',
+        );
         return this.store(existing, meta, data);
       }
       if (type === 'resumable') {
@@ -141,7 +169,12 @@ export class FakeDrive {
         const meta = JSON.parse(dec.decode(r.body));
         const sid = `s${this.resumable}`;
         this.sessions.set(sid, { meta, fileId: existing });
-        return { status: 200, headers: { location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${sid}` } };
+        return {
+          status: 200,
+          headers: {
+            location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${sid}`,
+          },
+        };
       }
       return err(400, 'badRequest');
     }
@@ -153,14 +186,20 @@ export class FakeDrive {
     return err(404, 'notFound');
   }
 
-  private store(existing: string | undefined, meta: Record<string, unknown>, data: Uint8Array): Res {
+  private store(
+    existing: string | undefined,
+    meta: Record<string, unknown>,
+    data: Uint8Array,
+  ): Res {
     const props = (meta.appProperties ?? {}) as Record<string, string>;
     if (existing) {
       const f = this.files.get(existing);
       if (!f) return err(404, 'notFound');
       f.bytes = data;
       const next = { ...f.appProperties } as Record<string, string | null>;
-      for (const [k, v] of Object.entries(props as Record<string, string | null>)) {
+      for (const [k, v] of Object.entries(
+        props as Record<string, string | null>,
+      )) {
         if (v === null) delete next[k];
         else next[k] = v;
       }
@@ -170,8 +209,14 @@ export class FakeDrive {
     }
     const id = String(meta.id ?? `fid${++this.next}`);
     if (this.files.has(id)) return err(409, 'alreadyExists');
-    if (!Array.isArray(meta.parents) || meta.parents[0] !== 'appDataFolder') return err(400, 'badRequest');
-    this.files.set(id, { id, name: String(meta.name ?? id), appProperties: props, bytes: data });
+    if (!Array.isArray(meta.parents) || meta.parents[0] !== 'appDataFolder')
+      return err(400, 'badRequest');
+    this.files.set(id, {
+      id,
+      name: String(meta.name ?? id),
+      appProperties: props,
+      bytes: data,
+    });
     return json(200, { id });
   }
 }
@@ -218,7 +263,9 @@ export class FakeGoogle {
     for (const f of this.faults) {
       const hit =
         !f.when ||
-        (typeof f.when === 'string' ? `${r.method} ${r.url}`.includes(f.when) : f.when(r));
+        (typeof f.when === 'string'
+          ? `${r.method} ${r.url}`.includes(f.when)
+          : f.when(r));
       if (hit && (f.times ?? 1) > 0) {
         f.times = (f.times ?? 1) - 1;
         if (f.status === -1) {

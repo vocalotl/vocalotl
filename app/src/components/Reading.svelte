@@ -13,7 +13,12 @@
   import IconButton from '../design/IconButton.svelte';
   import LevelMeter from '../design/LevelMeter.svelte';
   import { clock, ZONE_LABEL, type Zone } from '../lib/level';
-  import { PASSAGES, passageCounts, passageInfo, type PassageId } from '../lib/passages';
+  import {
+    PASSAGES,
+    passageCounts,
+    passageInfo,
+    type PassageId,
+  } from '../lib/passages';
   import PassageMark from './PassageMark.svelte';
 
   let {
@@ -88,7 +93,12 @@
     >
   </div>
   {#if !recording}
-    <div class="picker" role="radiogroup" aria-label="Text to read" data-testid="picker">
+    <div
+      class="picker"
+      role="radiogroup"
+      aria-label="Text to read"
+      data-testid="picker"
+    >
       {#each PASSAGES as p, i (p.id)}
         {@const on = p.id === passage}
         {@const n = counts[p.id]}
@@ -102,19 +112,41 @@
           data-testid="pick-{p.id}"
           onclick={() => (passage = p.id)}
           onkeydown={(e) => {
-            const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+            const d =
+              e.key === 'ArrowRight' || e.key === 'ArrowDown'
+                ? 1
+                : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                  ? -1
+                  : 0;
             if (!d) return;
             e.preventDefault();
-            const next = PASSAGES[(i + d + PASSAGES.length) % PASSAGES.length];
+            const next =
+              PASSAGES[
+                (i + d + PASSAGES.length) % PASSAGES.length
+              ];
             passage = next.id;
-            (e.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`[data-testid="pick-${next.id}"]`)?.focus();
+            (e.currentTarget as HTMLElement).parentElement
+              ?.querySelector<HTMLElement>(
+                `[data-testid="pick-${next.id}"]`,
+              )
+              ?.focus();
           }}
         >
-          {#if on}<span class="ck"><Check size={14} aria-hidden="true" /></span>{/if}
+          {#if on}
+            <span class="ck"><Check size={14} aria-hidden="true" /></span>
+          {/if}
           <PassageMark id={p.id} size={36} plain={on} />
           <span class="nm">{p.name}</span>
           <span class="dots" class:none={n === 0} aria-hidden="true">
-            {#if n === 0}<i></i>{:else if n <= 5}{#each Array(n) as _, k (k)}<i></i>{/each}{:else}<i></i><i></i><i></i>{n}{/if}
+            {#if n === 0}
+              <i></i>
+            {:else if n <= 5}
+              {#each Array(n) as _, k (k)}
+                <i></i>
+              {/each}
+            {:else}
+              <i></i><i></i><i></i>{n}
+            {/if}
           </span>
         </button>
       {/each}
@@ -122,7 +154,8 @@
     {#if sayOnce}
       <div class="newnote" data-testid="compared-only">
         <span class="badge warn"
-          ><EqualNot size={14} aria-hidden="true" />Compared only with {passageInfo(passage).name}</span
+          ><EqualNot size={14} aria-hidden="true" />Compared only with
+          {passageInfo(passage).name}</span
         >
       </div>
     {/if}
@@ -137,7 +170,9 @@
       <div class="t">
         <b id="sc-save">Save this session</b>
         {#if locked}
-          <span id="sc-why">Turn on Keep recordings or Keep progress in Settings.</span>
+          <span id="sc-why"
+            >Turn on Keep recordings or Keep progress in Settings.</span
+          >
         {/if}
       </div>
       <Switch
@@ -312,7 +347,7 @@
     font: inherit;
     cursor: pointer;
   }
-  .ptile[aria-checked='true'] {
+  .ptile[aria-checked="true"] {
     border: 2px solid var(--accent);
     padding: calc(var(--sp-3) - 1px) calc(var(--sp-2) - 1px);
     background: var(--accent-soft);
@@ -474,7 +509,7 @@
     .ptile {
       padding: var(--sp-2) 4px;
     }
-    .ptile[aria-checked='true'] {
+    .ptile[aria-checked="true"] {
       padding: calc(var(--sp-2) - 1px) 3px;
     }
     .ptile .nm {

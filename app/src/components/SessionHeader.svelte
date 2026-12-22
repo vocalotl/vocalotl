@@ -75,10 +75,8 @@
       {:else}
         <div class="sub">
           {#if saved}
-            Session {saved.ordinal} of {saved.total} · {timeOfDay(
-              session.createdAt,
-            )} ·
-            {source}
+            Session {saved.ordinal} of {saved.total} ·
+            {timeOfDay(session.createdAt)} · {source}
           {:else}
             {timeOfDay(session.createdAt)} · {source}
           {/if}
@@ -86,9 +84,9 @@
         <h1 data-testid="session-title">{sessionDay(session.createdAt)}</h1>
       {/if}
       <span class="ptag" data-testid="session-passage"
-        ><PassageMark id={session.passage} size={24} />{passageInfo(
-          session.passage,
-        ).name}</span
+        ><PassageMark id={session.passage} size={24} />{
+          passageInfo(session.passage).name
+        }</span
       >
     </div>
     {#if !media.compact && saved}
@@ -107,18 +105,18 @@
       >
         {#if checks.attention}
           <span class="mark warn"
-            ><TriangleAlert size={16} aria-hidden="true" /></span
-          >
+            ><TriangleAlert size={16} aria-hidden="true"
+          /></span>
         {:else}
           <span class="mark ok"
-            ><CircleCheck size={16} aria-hidden="true" /></span
-          >
+            ><CircleCheck size={16} aria-hidden="true"
+          /></span>
         {/if}
         {checks.fine} of {checks.tiles.length}
         {media.compact ? '' : 'checks '}fine
         <span class="mark muted"
-          ><ChevronDown size={16} aria-hidden="true" /></span
-        >
+          ><ChevronDown size={16} aria-hidden="true"
+        /></span>
       </DisclosureChip>
       {#if compareOpen !== undefined}
         <DisclosureChip
@@ -138,7 +136,8 @@
         icon={Mic}
         onclick={onnew}
         title="Start a new session; this one stays saved"
-        data-testid="new-recording">New recording</Button
+        data-testid="new-recording"
+        >New recording</Button
       >
     {:else if !media.compact && saved}
       <!-- Back and the menu wrap together: the menu never sits alone on a line (768 px). -->
@@ -147,7 +146,8 @@
           variant="secondary"
           icon={ArrowLeft}
           href="#/progress"
-          data-testid="back-progress">Back to Progress</Button
+          data-testid="back-progress"
+          >Back to Progress</Button
         >
         <SessionMenu {session} ondelete={(w) => dialog?.ask(w)} />
       </div>

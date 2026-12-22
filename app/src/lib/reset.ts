@@ -46,7 +46,13 @@ export async function ownedSummary(): Promise<{
   try {
     // The storage settings alone are not data to delete (they are removed with everything else, but never block "no data").
     for (const k of OWNED_STORAGE.localStorage)
-      if (k !== STORAGE_SETTINGS_KEY && k !== DRIVE_STATE_KEY && k !== PERCEPTION_KEY && k !== PASSAGE_KEY && localStorage.getItem(k) !== null)
+      if (
+        k !== STORAGE_SETTINGS_KEY &&
+        k !== DRIVE_STATE_KEY &&
+        k !== PERCEPTION_KEY &&
+        k !== PASSAGE_KEY &&
+        localStorage.getItem(k) !== null
+      )
         localKeys.push(k);
   } catch {
     /* storage blocked: nothing to remove there */

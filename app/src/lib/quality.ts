@@ -69,7 +69,8 @@ export const CHECK_COPY: Record<string, Copy> = {
   clipping: {
     title: 'The recording is too loud, so the loudest parts are cut off.',
     fix: 'Move the microphone farther away or lower the input volume.',
-    effect: 'A little cut-off sound barely moves your numbers. They still count.',
+    effect:
+      'A little cut-off sound barely moves your numbers. They still count.',
   },
   'voice-held': {
     title: 'No voice was heard.',
@@ -97,19 +98,18 @@ export const CHECK_COPY: Record<string, Copy> = {
   'agc-release': {
     title: 'The microphone gets louder during pauses.',
     fix: 'Turn off automatic volume (also called auto gain) in your device settings, or use another microphone.',
-    effect:
-      'Your numbers still count. Automatic volume barely moves them.',
+    effect: 'Your numbers still count. Automatic volume barely moves them.',
   },
   'nr-hangover': {
     title: 'Background sound fades out after you speak. Noise reduction is on.',
     fix: 'Turn off noise reduction or Voice Isolation. On iPhone: open Control Center, tap Mic Mode, choose Standard. Or use another microphone.',
-    effect: 'Your numbers still count. Noise reduction can change your voice a little.',
+    effect:
+      'Your numbers still count. Noise reduction can change your voice a little.',
   },
   bandlimit: {
     title: 'This microphone does not pick up high sounds.',
     fix: 'Use the built-in microphone or a wired one. Do not use a Bluetooth headset.',
-    effect:
-      `Below ${RECORDING_RULE.bandMeasureHz / 1000} kHz, resonance and weight are not compared. Pitch still counts.`,
+    effect: `Below ${RECORDING_RULE.bandMeasureHz / 1000} kHz, resonance and weight are not compared. Pitch still counts.`,
   },
   'voice-isolation': {
     title: 'Voice Isolation is on. It changes your voice.',
@@ -136,7 +136,11 @@ export const INCONCLUSIVE_COPY: Record<string, string> = {
 /// The status the app shows for a finding. One place, so the sound check, the session tiles and the flags (and so the Home
 /// count) agree: a `suspect` band-limit finding with its edge at or above `BAND_PASS_HZ` is treated as passing.
 export function shownStatus(f: Finding): Finding['status'] {
-  return f.id === 'bandlimit' && f.status === 'suspect' && f.value !== null && Number.isFinite(f.value) && f.value >= BAND_PASS_HZ
+  return f.id === 'bandlimit' &&
+    f.status === 'suspect' &&
+    f.value !== null &&
+    Number.isFinite(f.value) &&
+    f.value >= BAND_PASS_HZ
     ? 'pass'
     : f.status;
 }
@@ -206,7 +210,11 @@ export interface PassageLike {
 }
 
 /// The words and garbage limits alone: whether a reading matches this text (used to tell which text a file is of).
-export function passesGate(p: { wordsFound: number; wordsInScript: number; garbageFrac: number }): boolean {
+export function passesGate(p: {
+  wordsFound: number;
+  wordsInScript: number;
+  garbageFrac: number;
+}): boolean {
   return (
     p.wordsFound / p.wordsInScript >= PASSAGE_LIMITS.minWordsFoundFrac &&
     p.garbageFrac <= PASSAGE_LIMITS.maxGarbageFrac
@@ -290,13 +298,19 @@ export function assessPassage(p: PassageLike, checks: CheckReport): Flag[] {
 
 /** The measures a problem can leave out (pitch never is). */
 export type Measure = 'scale' | 'weight' | 'breath';
-export type Reason = 'noise' | 'band' | 'processing' | 'few-vowels' | 'isolation';
+export type Reason =
+  'noise' | 'band' | 'processing' | 'few-vowels' | 'isolation';
 /** Why a take is not saved, in the order the screen names them when several apply. */
 export type FatalReason = 'quiet' | 'noise' | 'text' | 'short' | 'speech';
-export const FATAL_ORDER: FatalReason[] = ['quiet', 'noise', 'text', 'short', 'speech'];
+export const FATAL_ORDER: FatalReason[] = [
+  'quiet',
+  'noise',
+  'text',
+  'short',
+  'speech',
+];
 /** The errors the alignment pipeline throws (analysis.ts). */
 export type PipelineError = 'too-short' | 'no-alignment' | 'no-vowels';
-
 
 /** The reason of a per-measure exclusion, in 1-3 words (the second half of "Not compared · reason"). */
 export const REASON_TEXT: Record<Reason, string> = {
@@ -352,7 +366,8 @@ export function assessRecording(i: RecordingInput): {
   const find = (id: string) => fs.find((f) => f.id === id);
   const suspect = (id: string) => find(id)?.status === 'suspect';
   const p = i.passage;
-  const snr = p && p.snrDb !== null && Number.isFinite(p.snrDb) ? p.snrDb : null;
+  const snr =
+    p && p.snrDb !== null && Number.isFinite(p.snrDb) ? p.snrDb : null;
 
   const level = find('level');
   const quiet = level?.status === 'suspect';
@@ -360,7 +375,8 @@ export function assessRecording(i: RecordingInput): {
   const words = p ? p.wordsFound / p.wordsInScript : 1;
   // The gate failed: "Too short" when the reader stopped early (few words, and those at the start), else "Didn't match the text".
   const gate = p !== null && !passesGate(p);
-  const early = p !== null && words < PASSAGE_LIMITS.minWordsFoundFrac && stoppedEarly(p);
+  const early =
+    p !== null && words < PASSAGE_LIMITS.minWordsFoundFrac && stoppedEarly(p);
   const short = i.error === 'too-short' || (gate && early);
   const text = gate && !early;
   const speech = i.error === 'no-alignment' || i.error === 'no-vowels';
@@ -385,7 +401,11 @@ export function assessRecording(i: RecordingInput): {
   const meterOf: Record<FatalReason, () => Meter | null> = {
     quiet: () => ({
       label: 'Loudness',
-      value: clamp01(((level?.value ?? R.meter.loudnessFloorDbfs) - R.meter.loudnessFloorDbfs) / R.meter.loudnessSpanDb),
+      value: clamp01(
+        ((level?.value ?? R.meter.loudnessFloorDbfs) -
+          R.meter.loudnessFloorDbfs) /
+          R.meter.loudnessSpanDb,
+      ),
       need: (R.quietDbfs - R.meter.loudnessFloorDbfs) / R.meter.loudnessSpanDb,
       right: '',
       sr: 'Loudness below what is needed.',
@@ -402,12 +422,17 @@ export function assessRecording(i: RecordingInput): {
     speech: () => null,
   };
   const first = fatals[0];
-  const fatal: Fatal | null = first ? { reason: first, meter: meterOf[first]() } : null;
+  const fatal: Fatal | null = first
+    ? { reason: first, meter: meterOf[first]() }
+    : null;
 
   const excluded: Quality['excluded'] = {};
   const bf = find('bandlimit');
   const edge =
-    bf && (bf.status === 'suspect' || bf.status === 'inconclusive') && bf.value !== null && Number.isFinite(bf.value)
+    bf &&
+    (bf.status === 'suspect' || bf.status === 'inconclusive') &&
+    bf.value !== null &&
+    Number.isFinite(bf.value)
       ? bf.value
       : null;
   const lowBand = edge !== null && edge < R.bandMeasureHz;
@@ -418,7 +443,8 @@ export function assessRecording(i: RecordingInput): {
   // resonance: 11-20 dB, a band under 5 kHz, fewer than 20 vowels
   if (snr !== null && snr < R.measureSnrDb) excluded.scale = 'noise';
   else if (lowBand) excluded.scale = 'band';
-  else if (p && p.vowelTokens < PASSAGE_LIMITS.minVowelTokens) excluded.scale = 'few-vowels';
+  else if (p && p.vowelTokens < PASSAGE_LIMITS.minVowelTokens)
+    excluded.scale = 'few-vowels';
   // weight: a band under 5 kHz (the phone-band row), browser processing
   if (lowBand) excluded.weight = 'band';
   else if (i.browserProcessing) excluded.weight = 'processing';
@@ -427,8 +453,10 @@ export function assessRecording(i: RecordingInput): {
   for (const id of ['clipping', 'gate', 'nr-hangover', 'agc-release', 'hum'])
     if (suspect(id)) notes.push(id);
   if (p && snr === null) notes.push('no-snr');
-  if (p && (p.creakFrac ?? 0) >= PASSAGE_LIMITS.creakNoteFrac) notes.push('creaky');
-  if (p && p.vowelConfMean < PASSAGE_LIMITS.minVowelConf) notes.push('unsure-alignment');
+  if (p && (p.creakFrac ?? 0) >= PASSAGE_LIMITS.creakNoteFrac)
+    notes.push('creaky');
+  if (p && p.vowelConfMean < PASSAGE_LIMITS.minVowelConf)
+    notes.push('unsure-alignment');
   return { fatal, fatals, quality: { excluded, notes } };
 }
 

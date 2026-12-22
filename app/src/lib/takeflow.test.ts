@@ -7,7 +7,12 @@ import type { CheckReport } from './dsp';
 import { justSaved } from './sessionsStore.svelte';
 import { updateSettings } from './settingsStore.svelte';
 import { memoryAudio } from './storage';
-import { isFocusStep, sessionHash, stepperOf, TakeFlow } from './takeflow.svelte';
+import {
+  isFocusStep,
+  sessionHash,
+  stepperOf,
+  TakeFlow,
+} from './takeflow.svelte';
 import { mkSession } from './testkit';
 
 vi.mock('./capture', async (real) => ({
@@ -72,9 +77,9 @@ const checkDone = async () => {
 
 describe('steps', () => {
   it('home, analysis and results are not focus steps', () => {
-    expect(
-      (['start', 'analyzing', 'results'] as const).some(isFocusStep),
-    ).toBe(false);
+    expect((['start', 'analyzing', 'results'] as const).some(isFocusStep)).toBe(
+      false,
+    );
     expect(isFocusStep('recording')).toBe(true);
   });
   it('the stepper has Before you start only for the first recording', () => {
@@ -103,7 +108,10 @@ describe('a microphone take', () => {
     expect(flow.elapsed).toBeGreaterThan(2.5);
     await flow.stopReading();
     const s = vi.mocked(saveTake).mock.calls[0][1];
-    expect(s).toMatchObject({ source: 'microphone', device: { label: 'Mic a' } });
+    expect(s).toMatchObject({
+      source: 'microphone',
+      device: { label: 'Mic a' },
+    });
     expect(s.sessionCheck).toBeDefined();
     expect(justSaved.id).toBe(s.id);
     expect(flow.statusOf(s.id)).toBe('both');
@@ -219,7 +227,10 @@ describe('storing the take', () => {
     flow.startReading();
     await flow.stopReading();
     const [settings, s] = vi.mocked(saveTake).mock.calls[0];
-    expect(settings).toMatchObject({ keepRecordings: false, keepProgress: false });
+    expect(settings).toMatchObject({
+      keepRecordings: false,
+      keepProgress: false,
+    });
     expect(flow.step).toBe('results');
     expect(flow.unsaved?.id).toBe(s.id);
     expect(flow.statusOf(s.id)).toBe('none');

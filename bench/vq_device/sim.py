@@ -29,7 +29,9 @@ CONDITIONS = {
 
 
 def ffmpeg(args, data=None):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y"] + args, input=data, capture_output=True)
+    r = subprocess.run(
+        ["ffmpeg", "-v", "error", "-y"] + args, input=data, capture_output=True
+    )
     if r.returncode:
         raise RuntimeError(r.stderr.decode(errors="replace")[-300:])
     return r.stdout
@@ -42,7 +44,23 @@ def render(src, dst, cond):
         ffmpeg(["-i", src] + af + ["-ac", "1", "-c:a", "pcm_s16le", dst])
         return
     rate, br = mp3
-    enc = ffmpeg(["-i", src] + af + ["-ac", "1", "-ar", str(rate), "-c:a", "libmp3lame", "-b:a", br, "-f", "mp3", "pipe:1"])
+    enc = ffmpeg(
+        ["-i", src]
+        + af
+        + [
+            "-ac",
+            "1",
+            "-ar",
+            str(rate),
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            br,
+            "-f",
+            "mp3",
+            "pipe:1",
+        ]
+    )
     ffmpeg(["-f", "mp3", "-i", "pipe:0", "-ac", "1", "-c:a", "pcm_s16le", dst], enc)
 
 
@@ -58,7 +76,10 @@ def main():
     if unknown:
         sys.exit(f"unknown conditions: {unknown}")
     os.makedirs(os.path.join(a.out, "wav"), exist_ok=True)
-    lines = [l.rstrip("\n").split("\t") for l in open(os.path.join(a.inp, "manifest.tsv"), encoding="utf-8")]
+    lines = [
+        l.rstrip("\n").split("\t")
+        for l in open(os.path.join(a.inp, "manifest.tsv"), encoding="utf-8")
+    ]
     lines = [f for f in lines if len(f) >= 5 and f[1].endswith("-" + a.take)]
     jobs, out = [], []
     for cond in conds:
@@ -66,12 +87,16 @@ def main():
             rel = os.path.join("wav", f"{cond}_{os.path.basename(f[3])}")
             jobs.append((os.path.join(a.inp, f[3]), os.path.join(a.out, rel), cond))
             meta = (f[5] + ";" if len(f) > 5 and f[5] else "") + f"cond={cond}"
-            out.append("\t".join([f[0], f"{f[1]}~{cond}", f[2], rel, f[4], meta]) + "\n")
+            out.append(
+                "\t".join([f[0], f"{f[1]}~{cond}", f[2], rel, f[4], meta]) + "\n"
+            )
     with ThreadPoolExecutor(os.cpu_count() or 4) as ex:
         list(ex.map(lambda j: render(*j), jobs))
     with open(os.path.join(a.out, "manifest.tsv"), "w", encoding="utf-8") as fh:
         fh.writelines(out)
-    print(f'{{"takes": {len({f[1] for f in lines})}, "conditions": {len(conds)}, "utterances": {len(out)}}}')
+    print(
+        f'{{"takes": {len({f[1] for f in lines})}, "conditions": {len(conds)}, "utterances": {len(out)}}}'
+    )
 
 
 if __name__ == "__main__":

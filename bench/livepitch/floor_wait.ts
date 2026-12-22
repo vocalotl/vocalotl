@@ -3,12 +3,18 @@
 //   node --import ./bench/livepitch/ts-resolve.mjs --experimental-transform-types bench/livepitch/floor_wait.ts
 import { readFileSync } from 'node:fs';
 import { loadDsp } from '../../app/src/lib/dsp.ts';
-import { PitchStream, type Frame, type Settings } from '../../app/src/lib/livepitch.ts';
+import {
+  PitchStream,
+  type Frame,
+  type Settings,
+} from '../../app/src/lib/livepitch.ts';
 import { rng, voice } from './synth.ts';
 
 const RATE = 48000;
 const repo = new URL('../../', import.meta.url);
-const dsp = await loadDsp(readFileSync(new URL('app/public/data/dsp.wasm', repo)));
+const dsp = await loadDsp(
+  readFileSync(new URL('app/public/data/dsp.wasm', repo)),
+);
 const NO_CAP: Partial<Settings> = { floorWaitS: undefined };
 
 function feed(x: Float32Array, settings: Partial<Settings> = {}, rate = RATE) {
@@ -50,7 +56,9 @@ for (const [name, contour] of [120, 200, 220]
     const first = fr.findIndex((f) => f.st !== 'gap');
     const rest = fr.slice(110);
     const ok = rest.filter((f) => f.st === 'ok');
-    const near = ok.filter((f) => Math.abs(cents(f.f, contour(f.i / 100))) <= 100).length / Math.max(1, ok.length);
+    const near =
+      ok.filter((f) => Math.abs(cents(f.f, contour(f.i / 100))) <= 100).length /
+      Math.max(1, ok.length);
     const share = ok.length / rest.length;
     const before = feed(x, NO_CAP).frames.filter((f) => f.st !== 'gap').length;
     console.log(
@@ -65,7 +73,9 @@ const EVERY_S = 0.37;
 const START_S = 0.5;
 const syllable = (t: number) => {
   const k = Math.floor((t - START_S) / EVERY_S);
-  return t >= START_S && t - START_S - k * EVERY_S < ON_S ? SYL[k % SYL.length] : 0;
+  return t >= START_S && t - START_S - k * EVERY_S < ON_S
+    ? SYL[k % SYL.length]
+    : 0;
 };
 const rmsTo = (x: Float32Array, level: number) => {
   const g = level / Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
@@ -76,11 +86,19 @@ const white = (n: number, seed: number) => {
   return Float32Array.from({ length: n }, () => 2 * r() - 1);
 };
 /** The syllables, silent in between (the generator's quiet noise there is left out, so that only the background is heard). */
-const syllables = (seconds: number) => voice(syllable, seconds, RATE, 41).map((v, i) => (syllable(i / RATE) > 0 ? v : 0));
+const syllables = (seconds: number) =>
+  voice(syllable, seconds, RATE, 41).map((v, i) =>
+    syllable(i / RATE) > 0 ? v : 0,
+  );
 function hum(f: number, db: number, seconds: number) {
   const n = Math.round(seconds * RATE);
   const h = rmsTo(
-    Float32Array.from({ length: n }, (_, i) => [1, 2, 3, 4, 5].reduce((a, k) => a + Math.sin((2 * Math.PI * f * k * i) / RATE) / k, 0)),
+    Float32Array.from({ length: n }, (_, i) =>
+      [1, 2, 3, 4, 5].reduce(
+        (a, k) => a + Math.sin((2 * Math.PI * f * k * i) / RATE) / k,
+        0,
+      ),
+    ),
     10 ** (db / 20),
   );
   const w = rmsTo(white(n, 42), 10 ** ((db - 20) / 20));
@@ -95,7 +113,14 @@ function drawnSyllables(fr: Frame[]) {
     if (t0 <= 1.1) continue;
     const s = fr.slice(Math.round(t0 * 100), Math.round((t0 + ON_S) * 100));
     n++;
-    if (s.filter((f) => f.st === 'ok' && Math.abs(cents(f.f, SYL[k % SYL.length])) <= 100).length >= s.length / 2) drawn++;
+    if (
+      s.filter(
+        (f) =>
+          f.st === 'ok' && Math.abs(cents(f.f, SYL[k % SYL.length])) <= 100,
+      ).length >=
+      s.length / 2
+    )
+      drawn++;
   }
   return { n, drawn };
 }
@@ -107,27 +132,39 @@ for (const f of [100, 120, 180])
     const x = speech.map((v, i) => v + h[i]);
     const { n, drawn } = drawnSyllables(feed(x).frames);
     const b = drawnSyllables(feed(x, NO_CAP).frames);
-    console.log(`  hum ${f} Hz at ${db} dBFS: ${drawn} of ${n} syllables drawn; without the cap ${b.drawn}: ${verdict(drawn >= 0.9 * n)}`);
+    console.log(
+      `  hum ${f} Hz at ${db} dBFS: ${drawn} of ${n} syllables drawn; without the cap ${b.drawn}: ${verdict(drawn >= 0.9 * n)}`,
+    );
   }
 
 // ---------- K4: speech that starts after a pause is the same frame for frame ----------
 function wav(path: string) {
   const b = readFileSync(new URL(path, repo));
   let o = 12;
-  while (b.toString('ascii', o, o + 4) !== 'data') o += 8 + b.readUInt32LE(o + 4);
-  return Float32Array.from({ length: b.readUInt32LE(o + 4) / 2 }, (_, i) => b.readInt16LE(o + 8 + 2 * i) / 32768);
+  while (b.toString('ascii', o, o + 4) !== 'data')
+    o += 8 + b.readUInt32LE(o + 4);
+  return Float32Array.from(
+    { length: b.readUInt32LE(o + 4) / 2 },
+    (_, i) => b.readInt16LE(o + 8 + 2 * i) / 32768,
+  );
 }
 console.log('K4 speech after a pause, with and without the cap');
 const room = rmsTo(white(speech.length, 43), 10 ** (-60 / 20));
 for (const [name, x, rate] of [
   ['fixture.wav', wav('app/tests/fixtures/fixture.wav'), 16000],
   ['mic.wav', wav('app/tests/fixtures/mic.wav'), 16000],
-  ['syllables after 0.5 s of room noise', speech.map((v, i) => v + room[i]), RATE],
+  [
+    'syllables after 0.5 s of room noise',
+    speech.map((v, i) => v + room[i]),
+    RATE,
+  ],
 ] as [string, Float32Array, number][]) {
   const a = feed(x, {}, rate);
   const b = feed(x, NO_CAP, rate);
   const drawn = a.frames.filter((f) => f.st !== 'gap').length;
-  console.log(`  ${name}: ${a.frames.length} frames, ${drawn} drawn: ${verdict(drawn > 0 && JSON.stringify(a) === JSON.stringify(b))}`);
+  console.log(
+    `  ${name}: ${a.frames.length} frames, ${drawn} drawn: ${verdict(drawn > 0 && JSON.stringify(a) === JSON.stringify(b))}`,
+  );
 }
 console.log(failed ? `${failed} FAILED` : 'all pass');
 process.exitCode = failed ? 1 : 0;

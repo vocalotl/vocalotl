@@ -11,6 +11,7 @@ so they have no pauses; -65 dBFS is the room tone of the hum experiment, crates/
 LibriSpeech take: the speaker's chapter with the most audio, utterances in reading order from the first until at least 34 s
 (take a of bench/vq_sameday/libri_halves.py), joined end to end (LibriSpeech utterances are cut at pauses and keep the
 recording's own floor)."""
+
 import hashlib, io, json, os, subprocess, sys, tarfile, urllib.request, wave
 
 import numpy as np
@@ -27,8 +28,13 @@ def seed_of(s):
 
 def read_wav16(p):
     with wave.open(p) as w:
-        assert w.getframerate() == FS and w.getnchannels() == 1 and w.getsampwidth() == 2, p
-        return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768.0
+        assert (
+            w.getframerate() == FS and w.getnchannels() == 1 and w.getsampwidth() == 2
+        ), p
+        return (
+            np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32)
+            / 32768.0
+        )
 
 
 def tone(n, rng):
@@ -63,8 +69,25 @@ def vctk(lst, sel, work, out):
 
 
 def flac16(b):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-ac", "1", "-ar", str(FS), "-f", "s16le", "pipe:1"],
-                       input=b, capture_output=True, check=True)
+    r = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            "pipe:0",
+            "-ac",
+            "1",
+            "-ar",
+            str(FS),
+            "-f",
+            "s16le",
+            "pipe:1",
+        ],
+        input=b,
+        capture_output=True,
+        check=True,
+    )
     return np.frombuffer(r.stdout, "<i2").astype(np.float32) / 32768.0
 
 
@@ -85,12 +108,23 @@ def libri(lst, sel, out):
                     continue
                 data = tf.extractfile(m).read()
                 if p[4].endswith(".trans.txt"):
-                    trans.update(dict(l.split(" ", 1) for l in data.decode("utf-8").splitlines() if " " in l))
+                    trans.update(
+                        dict(
+                            l.split(" ", 1)
+                            for l in data.decode("utf-8").splitlines()
+                            if " " in l
+                        )
+                    )
                 elif p[4].endswith(".flac"):
-                    audio.setdefault(p[2], {}).setdefault(p[3], []).append((p[4][:-5], data))
+                    audio.setdefault(p[2], {}).setdefault(p[3], []).append(
+                        (p[4][:-5], data)
+                    )
         for spk in sorted(audio, key=int):
             chs = {ch: sorted(v) for ch, v in audio[spk].items()}
-            dec = {ch: [(u, flac16(b)) for u, b in v if u in trans] for ch, v in chs.items()}
+            dec = {
+                ch: [(u, flac16(b)) for u, b in v if u in trans]
+                for ch, v in chs.items()
+            }
             dur = {ch: sum(len(x) for _, x in v) / FS for ch, v in dec.items()}
             ch = sorted(dec, key=lambda c: (-dur[c], int(c)))[0]
             items = sorted(dec[ch], key=lambda x: int(x[0].split("-")[-1]))
@@ -105,7 +139,12 @@ def libri(lst, sel, out):
                 print("too short", spk)
                 continue
             np.save(os.path.join(out, "clean", spk + ".npy"), np.concatenate(parts))
-            takes[spk] = {"corpus": "librispeech", "sex": L["sex"][spk], "units": units, "chapter": ch}
+            takes[spk] = {
+                "corpus": "librispeech",
+                "sex": L["sex"][spk],
+                "units": units,
+                "chapter": ch,
+            }
     missing = sorted(want - set(takes))
     if missing:
         print("missing", len(missing))
@@ -120,7 +159,7 @@ def main():
     if "--shard" in sys.argv:
         k = sys.argv.index("--shard")
         SHARD = tuple(int(v) for v in sys.argv[k + 1].split("/"))
-        del sys.argv[k:k + 2]
+        del sys.argv[k : k + 2]
     kind, lst, sel = sys.argv[1], json.load(open(sys.argv[2])), sys.argv[3]
     out = sys.argv[-1]
     os.makedirs(os.path.join(out, "clean"), exist_ok=True)

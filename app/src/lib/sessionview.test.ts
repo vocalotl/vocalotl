@@ -9,7 +9,9 @@ import {
 } from './sessionview';
 import { mkSession } from './testkit';
 
-const list = [3, 2, 1].map((d) => mkSession(`s${d}`, `2026-12-0${d}T10:00:00Z`));
+const list = [3, 2, 1].map((d) =>
+  mkSession(`s${d}`, `2026-12-0${d}T10:00:00Z`),
+);
 const at = (id: string) => placeOf(list, id) as SessionPlace;
 
 describe('session page helpers', () => {

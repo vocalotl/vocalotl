@@ -88,9 +88,7 @@
       () => (sessions = []),
     );
   });
-  const at = $derived(
-    sessions && !transient ? placeOf(sessions, id) : null,
-  );
+  const at = $derived(sessions && !transient ? placeOf(sessions, id) : null);
   const session = $derived(transient ?? at?.session ?? null);
   const cues = $derived(session?.result.cues);
   const checks = $derived(session ? checkSummary(session) : null);
@@ -207,9 +205,8 @@
       >
         {#if scaleWhy}
           <div class="ncline" data-testid="resonance-excluded">
-            <EqualNot size={16} aria-hidden="true" /><b>Not compared</b> · {REASON_TEXT[
-              scaleWhy
-            ]}
+            <EqualNot size={16} aria-hidden="true" /><b>Not compared</b> ·
+            {REASON_TEXT[scaleWhy]}
           </div>
         {/if}
       </MetricCard>
@@ -263,10 +260,7 @@
       flags={session.result.flags}
     />
 
-    <HowMeasured
-      voices={reference?.n ?? 0}
-      passage={session.result.passage}
-    />
+    <HowMeasured voices={reference?.n ?? 0} passage={session.result.passage} />
 
     {#if media.compact && !fresh && !transient}
       <Button

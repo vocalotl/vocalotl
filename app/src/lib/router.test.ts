@@ -58,8 +58,14 @@ describe('map voice addresses', () => {
 
 describe('old Practice addresses', () => {
   it('redirect to #/live; nothing else does', () => {
-    for (const h of ['#/practice', '#/practice/', '#/practice/live', '#/practice/drill/both'])
+    for (const h of [
+      '#/practice',
+      '#/practice/',
+      '#/practice/live',
+      '#/practice/drill/both',
+    ])
       expect(liveRedirect(h)).toBe('#/live');
-    for (const h of ['#/live', '#/', '#/practiced', '#/map?x=practice']) expect(liveRedirect(h)).toBeNull();
+    for (const h of ['#/live', '#/', '#/practiced', '#/map?x=practice'])
+      expect(liveRedirect(h)).toBeNull();
   });
 });

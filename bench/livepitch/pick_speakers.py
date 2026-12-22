@@ -4,6 +4,7 @@ Dev speakers only: LibriSpeech dev-other, M3 dev folds 0-4 of data/splits/m3_spe
 'excluded'), not disputed, and in no locked test list under bench/real/ (*test*.json). Speakers of the M3b fit list are allowed: it
 is a dev list, and this research neither fits nor scores the M3 model. Per sex, ordered by
 sha256("20261221:livepitch:<speaker>"): the first 4 explore (candidates and parameter search), the next 8 confirm (scored once)."""
+
 import glob, hashlib, json, os
 
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
@@ -25,7 +26,13 @@ def walk(x):
 for f in sorted(glob.glob(os.path.join(REPO, "bench/real/*test*.json"))):
     walk(json.load(open(f)))
 spk = json.load(open(os.path.join(REPO, "data/splits/m3_speakers.json")))["speakers"]
-out = {"rule": __doc__.split("\n", 2)[2].strip(), "subset": "dev-other", "explore": {}, "confirm": {}, "sex": {}}
+out = {
+    "rule": __doc__.split("\n", 2)[2].strip(),
+    "subset": "dev-other",
+    "explore": {},
+    "confirm": {},
+    "sex": {},
+}
 for sex in ("F", "M"):
     el = [
         r["speaker"]
@@ -37,7 +44,9 @@ for sex in ("F", "M"):
         and not r.get("disputed")
         and r["speaker"] not in used
     ]
-    el.sort(key=lambda s: hashlib.sha256(f"20261221:livepitch:{s}".encode()).hexdigest())
+    el.sort(
+        key=lambda s: hashlib.sha256(f"20261221:livepitch:{s}".encode()).hexdigest()
+    )
     out["explore"][sex] = el[:4]
     out["confirm"][sex] = el[4:12]
     for s in el[:12]:

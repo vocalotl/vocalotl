@@ -74,7 +74,8 @@ export class ReplayBuffer {
   take(): Int16Array {
     const out = new Int16Array(this.#len);
     const start = (this.#end - this.#len + this.#cap) % this.#cap;
-    for (let i = 0; i < this.#len; i++) out[i] = this.#buf[(start + i) % this.#cap];
+    for (let i = 0; i < this.#len; i++)
+      out[i] = this.#buf[(start + i) % this.#cap];
     return out;
   }
 }

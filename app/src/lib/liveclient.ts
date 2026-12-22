@@ -31,7 +31,14 @@ function keeper(make: () => Worker) {
     let loaded!: (bytes: number) => void;
     let fail!: (e: Error) => void;
     const failed = new Promise<never>((_, no) => (fail = no));
-    const entry: Live = { w, loaded: Promise.race([new Promise<number>((ok) => (loaded = ok)), failed]), failed };
+    const entry: Live = {
+      w,
+      loaded: Promise.race([
+        new Promise<number>((ok) => (loaded = ok)),
+        failed,
+      ]),
+      failed,
+    };
     failed.catch(() => {});
     entry.loaded.catch(() => {});
     const drop = () => {
@@ -55,10 +62,21 @@ function keeper(make: () => Worker) {
   };
 }
 
-const pitchWorker = keeper(() => new Worker(new URL('./livepitch.worker.ts', import.meta.url), { type: 'module' }));
-const breathKept = keeper(() => new Worker(new URL('./livebreath.worker.ts', import.meta.url), { type: 'module' }));
+const pitchWorker = keeper(
+  () =>
+    new Worker(new URL('./livepitch.worker.ts', import.meta.url), {
+      type: 'module',
+    }),
+);
+const breathKept = keeper(
+  () =>
+    new Worker(new URL('./livebreath.worker.ts', import.meta.url), {
+      type: 'module',
+    }),
+);
 /** The live breathiness worker (its own, so that a reading never delays the pitch display), when breathiness is available. */
-const breathWorker = (): Live | null => (MEASURES.breathiness.available ? breathKept() : null);
+const breathWorker = (): Live | null =>
+  MEASURES.breathiness.available ? breathKept() : null;
 
 /** Create the live workers, which starts loading the dsp WASM at once. They stay (each holds only the dsp, about 0.4 MB) so the next visit needs no network offline. */
 export function warmUp() {
@@ -67,7 +85,10 @@ export function warmUp() {
 }
 /** Start the workers and resolve with the bytes they fetched; rejects if either fails. */
 export async function warmLive(): Promise<number> {
-  const bytes = await Promise.all([pitchWorker().loaded, breathWorker()?.loaded ?? 0]);
+  const bytes = await Promise.all([
+    pitchWorker().loaded,
+    breathWorker()?.loaded ?? 0,
+  ]);
   return bytes[0] + bytes[1];
 }
 
@@ -110,7 +131,11 @@ export class LiveSession {
     if (this.#breathW) {
       this.#breathListener = (e: MessageEvent) => this.#breathMessage(e);
       this.#breathW.w.addEventListener('message', this.#breathListener);
-      this.#breathW.w.postMessage({ type: 'init', rate: mic.rate, session: this.#breathId });
+      this.#breathW.w.postMessage({
+        type: 'init',
+        rate: mic.rate,
+        session: this.#breathId,
+      });
       this.#breathW.failed.catch(() => {
         this.#breathOn = false;
         this.#show(null);
@@ -146,9 +171,15 @@ export class LiveSession {
       };
       this.#pitch.w.addEventListener('message', this.#listener);
     });
-    this.#ready = Promise.race([ready, this.#pitch.failed]).finally(() => clearTimeout(timer));
+    this.#ready = Promise.race([ready, this.#pitch.failed]).finally(() =>
+      clearTimeout(timer),
+    );
     this.#ready.catch(() => {});
-    this.#pitch.w.postMessage({ type: 'init', rate: mic.rate, session: this.#id });
+    this.#pitch.w.postMessage({
+      type: 'init',
+      rate: mic.rate,
+      session: this.#id,
+    });
   }
 
   #show(reading: BreathReading | null) {
@@ -161,7 +192,12 @@ export class LiveSession {
     const m = e.data as
       | { type: 'ready'; session: number }
       | { type: 'loaded' | 'error'; session?: undefined }
-      | { type: 'breath'; reading: BreathReading | null; session: number; upto: number };
+      | {
+          type: 'breath';
+          reading: BreathReading | null;
+          session: number;
+          upto: number;
+        };
     if (m.session !== this.#breathId) return;
     if (m.type === 'ready') {
       this.#breathOn = true;
@@ -169,7 +205,9 @@ export class LiveSession {
       this.#taken = 0;
     } else if (m.type === 'breath') {
       this.#taken = m.upto;
-      this.#show(this.#sent - m.upto > STALE_S * this.mic.rate ? null : m.reading);
+      this.#show(
+        this.#sent - m.upto > STALE_S * this.mic.rate ? null : m.reading,
+      );
     }
   }
 
@@ -181,13 +219,20 @@ export class LiveSession {
       this.#breathW.w.postMessage({ type: 'reset', session: this.#breathId });
       this.#breathId = ++sessions;
       this.#breathOn = false;
-      this.#breathW.w.postMessage({ type: 'init', rate: this.mic.rate, session: this.#breathId });
+      this.#breathW.w.postMessage({
+        type: 'init',
+        rate: this.mic.rate,
+        session: this.#breathId,
+      });
       this.#show(null);
       return;
     }
     this.#sent += block.length;
     const copy = block.slice();
-    this.#breathW.w.postMessage({ type: 'block', audio: copy, sent: 0, session: this.#breathId }, [copy.buffer]);
+    this.#breathW.w.postMessage(
+      { type: 'block', audio: copy, sent: 0, session: this.#breathId },
+      [copy.buffer],
+    );
     if (this.#sent - this.#taken > STALE_S * this.mic.rate) this.#show(null);
   }
 
@@ -217,7 +262,10 @@ export class LiveSession {
         this.onBlock?.(audio);
         // before the pitch post, which takes the block's buffer away
         this.#breathBlock(audio);
-        this.#pitch.w.postMessage({ type: 'block', audio, sent: performance.now(), session: this.#id }, [audio.buffer]);
+        this.#pitch.w.postMessage(
+          { type: 'block', audio, sent: performance.now(), session: this.#id },
+          [audio.buffer],
+        );
       },
       false,
     );

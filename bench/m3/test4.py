@@ -10,6 +10,7 @@ resynthesised audio, which this tool does not compute (stated in the report).
   python3 -m m3.test4 --base ... --variants ... --dry-out FILE
       rehearsal on DEV speakers: the report goes to FILE outside the checkout; refuses the locked report path and any speaker of the registered list
 Run with PYTHONPATH=bench. Aggregates only: no per-speaker row is printed or written."""
+
 import argparse
 import hashlib
 import json
@@ -84,9 +85,11 @@ def have(T, ss, *vs):
 
 
 def hc_lines(T):
-    L = ["Hillenbrand & Clark 2009 analogue: shift toward the other sex by the dev female-male mean differences (direction only)",
-         "  'flip' = predicted class (P(F) >= 0.5) differs from the base voice's; 'toward other sex' = the flip goes to the sex the voice does not have (labelled sex).",
-         "  shift = change of P(F) in the direction of the other sex (base minus variant for F voices, variant minus base for M voices)."]
+    L = [
+        "Hillenbrand & Clark 2009 analogue: shift toward the other sex by the dev female-male mean differences (direction only)",
+        "  'flip' = predicted class (P(F) >= 0.5) differs from the base voice's; 'toward other sex' = the flip goes to the sex the voice does not have (labelled sex).",
+        "  shift = change of P(F) in the direction of the other sex (base minus variant for F voices, variant minus base for M voices).",
+    ]
     for g, ss in groups(T):
         ss = have(T, ss, "base", "control", "hc_f0", "hc_ff", "hc_both")
         if len(ss) < MIN_N:
@@ -94,7 +97,10 @@ def hc_lines(T):
             continue
         b = np.array([T[(s, "base")][1] for s in ss])
         sx = np.array([T[(s, "base")][0] for s in ss])
-        L.append("  %-4s n=%d base voices; base P(F) >= 0.5 share %.2f; correct class at base %.2f" % (g, len(ss), np.mean(b >= 0.5), np.mean((b >= 0.5) == (sx == "F"))))
+        L.append(
+            "  %-4s n=%d base voices; base P(F) >= 0.5 share %.2f; correct class at base %.2f"
+            % (g, len(ss), np.mean(b >= 0.5), np.mean((b >= 0.5) == (sx == "F")))
+        )
         for v in ("control", "hc_f0", "hc_ff", "hc_both"):
             pv = np.array([T[(s, v)][1] for s in ss])
             sign = np.where(sx == "F", -1.0, 1.0)
@@ -102,8 +108,21 @@ def hc_lines(T):
             flip = (pv >= 0.5) != (b >= 0.5)
             toward = flip & ((pv >= 0.5) == (sx == "M"))
             ok = (b >= 0.5) == (sx == "F")
-            L.append("    %-8s flips %2d/%d (toward other sex %2d/%d); among correctly classified bases: toward other sex %2d/%d; shift mean %+.3f median %+.3f; mean P(F) %.3f" % (
-                v, flip.sum(), len(ss), toward.sum(), len(ss), (toward & ok).sum(), ok.sum(), d.mean(), np.median(d), pv.mean()))
+            L.append(
+                "    %-8s flips %2d/%d (toward other sex %2d/%d); among correctly classified bases: toward other sex %2d/%d; shift mean %+.3f median %+.3f; mean P(F) %.3f"
+                % (
+                    v,
+                    flip.sum(),
+                    len(ss),
+                    toward.sum(),
+                    len(ss),
+                    (toward & ok).sum(),
+                    ok.sum(),
+                    d.mean(),
+                    np.median(d),
+                    pv.mean(),
+                )
+            )
     return L
 
 
@@ -113,13 +132,17 @@ def crossing(ps):
         return "below", None
     for i in range(1, len(ps)):
         if ps[i] >= 0.5:
-            return "within", GB[i - 1] + (0.5 - ps[i - 1]) / (ps[i] - ps[i - 1]) * (GB[i] - GB[i - 1])
+            return "within", GB[i - 1] + (0.5 - ps[i - 1]) / (ps[i] - ps[i - 1]) * (
+                GB[i] - GB[i - 1]
+            )
     return "above", None
 
 
 def gb_lines(T):
     names = ["gb_%d" % t for t in GB]
-    L = ["Gelfer & Bennett 2013 analogue: median F0 set to 116, 145, 155, 165, 207 Hz, formants unchanged (direction only; the paper's listeners called 116-155 male-leaning and 207 female)"]
+    L = [
+        "Gelfer & Bennett 2013 analogue: median F0 set to 116, 145, 155, 165, 207 Hz, formants unchanged (direction only; the paper's listeners called 116-155 male-leaning and 207 female)"
+    ]
     for g, ss in groups(T):
         ss = have(T, ss, *names)
         if len(ss) < MIN_N:
@@ -133,18 +156,37 @@ def gb_lines(T):
         within = [c[1] for c in cr if c[0] == "within"]
         cm, _ = crossing(mean)
         _, chz = crossing(mean)
-        L.append("  %-4s n=%d  mean P(F) at %s Hz: %s" % (g, len(ss), "/".join(map(str, GB)), " ".join(f(x) for x in mean)))
-        L.append("       median P(F): %s; share of voices with P(F) rising 116 -> 207: %.2f; non-decreasing at every step: %.2f" % (" ".join(f(x) for x in med), up, mono))
-        L.append("       P(F) = 0.5 first reached: group-mean curve %s; voices: %d below 116 Hz, %d within 116-207 Hz (median %s Hz), %d never by 207 Hz" % (
-            ("at %s Hz" % f(chz, 0)) if cm == "within" else ("below 116 Hz" if cm == "below" else "not by 207 Hz"),
-            sum(c[0] == "below" for c in cr), len(within), f(np.median(within), 0) if within else "n/a", sum(c[0] == "above" for c in cr)))
+        L.append(
+            "  %-4s n=%d  mean P(F) at %s Hz: %s"
+            % (g, len(ss), "/".join(map(str, GB)), " ".join(f(x) for x in mean))
+        )
+        L.append(
+            "       median P(F): %s; share of voices with P(F) rising 116 -> 207: %.2f; non-decreasing at every step: %.2f"
+            % (" ".join(f(x) for x in med), up, mono)
+        )
+        L.append(
+            "       P(F) = 0.5 first reached: group-mean curve %s; voices: %d below 116 Hz, %d within 116-207 Hz (median %s Hz), %d never by 207 Hz"
+            % (
+                ("at %s Hz" % f(chz, 0))
+                if cm == "within"
+                else ("below 116 Hz" if cm == "below" else "not by 207 Hz"),
+                sum(c[0] == "below" for c in cr),
+                len(within),
+                f(np.median(within), 0) if within else "n/a",
+                sum(c[0] == "above" for c in cr),
+            )
+        )
     return L
 
 
 def ss_lines(T):
-    L = ["Skuk & Schweinberger 2014 analogue: three morph levels (0, 50, 100%) built from one base voice; F0 only, formants only, both (direction only)"]
+    L = [
+        "Skuk & Schweinberger 2014 analogue: three morph levels (0, 50, 100%) built from one base voice; F0 only, formants only, both (direction only)"
+    ]
     for g, ss in groups(T):
-        ss = have(T, ss, *["ss_%s_%d" % (k, l) for k in ("f0", "ff", "full") for l in LEVELS])
+        ss = have(
+            T, ss, *["ss_%s_%d" % (k, l) for k in ("f0", "ff", "full") for l in LEVELS]
+        )
         if len(ss) < MIN_N:
             L.append("  %-4s n=%d: not reported (fewer than 5)" % (g, len(ss)))
             continue
@@ -153,12 +195,22 @@ def ss_lines(T):
         for k, lab in (("f0", "F0 only"), ("ff", "formants only"), ("full", "both")):
             M = np.array([[T[(s, "ss_%s_%d" % (k, l))][1] for l in LEVELS] for s in ss])
             eff[k] = M
-            L.append("    %-14s mean P(F) at 0/50/100%%: %s; rising at both steps %.2f; step 0->50 %+.3f, step 50->100 %+.3f, total %+.3f" % (
-                lab, " ".join(f(x) for x in M.mean(0)), np.mean(np.all(np.diff(M, axis=1) > 0, axis=1)),
-                (M[:, 1] - M[:, 0]).mean(), (M[:, 2] - M[:, 1]).mean(), (M[:, 2] - M[:, 0]).mean()))
+            L.append(
+                "    %-14s mean P(F) at 0/50/100%%: %s; rising at both steps %.2f; step 0->50 %+.3f, step 50->100 %+.3f, total %+.3f"
+                % (
+                    lab,
+                    " ".join(f(x) for x in M.mean(0)),
+                    np.mean(np.all(np.diff(M, axis=1) > 0, axis=1)),
+                    (M[:, 1] - M[:, 0]).mean(),
+                    (M[:, 2] - M[:, 1]).mean(),
+                    (M[:, 2] - M[:, 0]).mean(),
+                )
+            )
         a, b = eff["f0"][:, 2] - eff["f0"][:, 0], eff["ff"][:, 2] - eff["ff"][:, 0]
-        L.append("    total 0->100 effect F0 only %+.3f vs formants only %+.3f (larger in F0 for %.2f of voices); per step F0 %+.3f vs formants %+.3f" % (
-            a.mean(), b.mean(), np.mean(a > b), a.mean() / 2, b.mean() / 2))
+        L.append(
+            "    total 0->100 effect F0 only %+.3f vs formants only %+.3f (larger in F0 for %.2f of voices); per step F0 %+.3f vs formants %+.3f"
+            % (a.mean(), b.mean(), np.mean(a > b), a.mean() / 2, b.mean() / 2)
+        )
     return L
 
 
@@ -168,24 +220,47 @@ def build_report(fz, base_path, var_path, list_path, mode):
     rows = build_rows(base, var, lst)
     P = predict(fz, rows)
     inputs = external.sha256_files([base_path, var_path, list_path])
-    L = fz.header("M3 test 4: perception re-runs (%s; core and voice-quality package; qualitative, direction only; aggregates only)" % mode, inputs)
+    L = fz.header(
+        "M3 test 4: perception re-runs (%s; core and voice-quality package; qualitative, direction only; aggregates only)"
+        % mode,
+        inputs,
+    )
     n_base = len({s for s, v, _, _ in rows if v == "base"})
-    L += ["Base voices: %d (bench/m3/test4_base_voices.json, seed 20261216, fixed before resynthesis); variants by Praat Change gender (bench/m3/resynth/README.md);" % n_base,
-          "cues by vocalotl-cues --scale-method 2; speakers pooled per variant; corpus LibriSpeech. The challenger head is not scored (no embeddings of resynthesised audio).",
-          "Class = P(F) >= 0.5. Registered as direction-only checks: no test, no threshold, no pass/fail.", ""]
+    L += [
+        "Base voices: %d (bench/m3/test4_base_voices.json, seed 20261216, fixed before resynthesis); variants by Praat Change gender (bench/m3/resynth/README.md);"
+        % n_base,
+        "cues by vocalotl-cues --scale-method 2; speakers pooled per variant; corpus LibriSpeech. The challenger head is not scored (no embeddings of resynthesised audio).",
+        "Class = P(F) >= 0.5. Registered as direction-only checks: no test, no threshold, no pass/fail.",
+        "",
+    ]
     for name, key in MODELS:
         if key not in P:
             continue
         T = table(rows, P[key])
-        L += [name, "-" * len(name)] + hc_lines(T) + [""] + gb_lines(T) + [""] + ss_lines(T) + [""]
+        L += (
+            [name, "-" * len(name)]
+            + hc_lines(T)
+            + [""]
+            + gb_lines(T)
+            + [""]
+            + ss_lines(T)
+            + [""]
+        )
     return "\n".join(L)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--base", required=True)
     ap.add_argument("--variants", required=True)
-    ap.add_argument("--list", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "test4_base_voices.json"))
+    ap.add_argument(
+        "--list",
+        default=os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "test4_base_voices.json"
+        ),
+    )
     ap.add_argument("--locked", action="store_true")
     ap.add_argument("--dry-out")
     a = ap.parse_args(argv)
@@ -199,20 +274,34 @@ def main(argv=None):
             raise score_locked.ScoreOnceError("%s exists: test 4 is scored once" % out)
         for t in score_locked.ORDER:
             if not os.path.exists(score_locked.report_path(paths, t)):
-                raise score_locked.OrderError("test 4 follows tests 1, 2, 3 and 6; test %s has no report" % t)
+                raise score_locked.OrderError(
+                    "test 4 follows tests 1, 2, 3 and 6; test %s has no report" % t
+                )
         mode = "locked list, scored once"
     else:
         out = a.dry_out
-        if os.path.commonpath([os.path.realpath(os.path.dirname(os.path.abspath(out))), os.path.realpath(paths.repo)]) == os.path.realpath(paths.repo):
+        if os.path.commonpath(
+            [
+                os.path.realpath(os.path.dirname(os.path.abspath(out))),
+                os.path.realpath(paths.repo),
+            ]
+        ) == os.path.realpath(paths.repo):
             raise ValueError("--dry-out must be outside the checkout")
         reg = listed(a.list)
-        if any(str(r["speaker"]).partition("~")[0] in reg for r in read_speakers(a.base)):
+        if any(
+            str(r["speaker"]).partition("~")[0] in reg for r in read_speakers(a.base)
+        ):
             raise ValueError("a registered locked speaker is in a dry run: refused")
         mode = "DRY RUN on development speakers; not a result"
-    fz = score_locked.Frozen(paths, cfg)  # the guard: M3_LOCKED_OK=1 and FROZEN.json matching config, code and parameters
+    fz = score_locked.Frozen(
+        paths, cfg
+    )  # the guard: M3_LOCKED_OK=1 and FROZEN.json matching config, code and parameters
     text = build_report(fz, a.base, a.variants, a.list, mode)
     score_locked.write_once(out, text + "\n")
-    print("test 4 report written to %s (sha256 %s)" % (out, hashlib.sha256((text + "\n").encode()).hexdigest()[:16]))
+    print(
+        "test 4 report written to %s (sha256 %s)"
+        % (out, hashlib.sha256((text + "\n").encode()).hexdigest()[:16])
+    )
     return 0
 
 

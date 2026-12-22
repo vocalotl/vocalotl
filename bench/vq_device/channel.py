@@ -56,8 +56,18 @@ def table(paths, ref, ms, devices=None):
                 if len(sh) < 3:
                     continue
                 sd = statistics.stdev(sh)
-                out.setdefault(m, []).append(dict(sex=s, cond=c, n=len(sh), mean=statistics.mean(sh), sd=sd,
-                                                  p95=pct([abs(x) for x in sh], 0.95), between_sd=bsd, ratio=sd / bsd))
+                out.setdefault(m, []).append(
+                    dict(
+                        sex=s,
+                        cond=c,
+                        n=len(sh),
+                        mean=statistics.mean(sh),
+                        sd=sd,
+                        p95=pct([abs(x) for x in sh], 0.95),
+                        between_sd=bsd,
+                        ratio=sd / bsd,
+                    )
+                )
             if devices:
                 per = []
                 for t in r:
@@ -67,8 +77,14 @@ def table(paths, ref, ms, devices=None):
                     if len(v) >= 2:
                         per.append(statistics.variance(v))
                 if per:
-                    out.setdefault(m + ":devices", []).append(dict(sex=s, n=len(per), rms_sd=math.sqrt(statistics.mean(per)),
-                                                                   between_sd=bsd))
+                    out.setdefault(m + ":devices", []).append(
+                        dict(
+                            sex=s,
+                            n=len(per),
+                            rms_sd=math.sqrt(statistics.mean(per)),
+                            between_sd=bsd,
+                        )
+                    )
     return out
 
 
@@ -84,12 +100,18 @@ def main():
     res = table(a.cues, a.ref, ms, a.devices.split(",") if a.devices else None)
     for m in ms:
         print(f"\n#### {m} (dB), shift against {a.ref}\n")
-        print("| condition | sex | takes | mean shift | SD of shift | P95 abs shift | between-take SD (ref) | SD shift / between SD |")
+        print(
+            "| condition | sex | takes | mean shift | SD of shift | P95 abs shift | between-take SD (ref) | SD shift / between SD |"
+        )
         print("|---|---|---|---|---|---|---|---|")
         for r in res.get(m, []):
-            print(f"| {r['cond']} | {r['sex']} | {r['n']} | {r['mean']:+.2f} | {r['sd']:.2f} | {r['p95']:.2f} | {r['between_sd']:.2f} | {r['ratio']:.2f} |")
+            print(
+                f"| {r['cond']} | {r['sex']} | {r['n']} | {r['mean']:+.2f} | {r['sd']:.2f} | {r['p95']:.2f} | {r['between_sd']:.2f} | {r['ratio']:.2f} |"
+            )
         for r in res.get(m + ":devices", []):
-            print(f"\nDevice-to-device spread ({r['sex']}, {r['n']} takes): RMS SD {r['rms_sd']:.2f} dB against between-take SD {r['between_sd']:.2f} dB")
+            print(
+                f"\nDevice-to-device spread ({r['sex']}, {r['n']} takes): RMS SD {r['rms_sd']:.2f} dB against between-take SD {r['between_sd']:.2f} dB"
+            )
     if a.json:
         json.dump(res, open(a.json, "w"), indent=1)
 

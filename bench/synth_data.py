@@ -1,4 +1,5 @@
 """Adapters for the synthetic shards (bench/vtlgen/shard.py output)."""
+
 import glob, json, pickle
 import numpy as np
 import methods as M
@@ -18,7 +19,10 @@ def load(dirs):
                 tr[r["spec"]["id"]] = r
     for r in recs:
         if r["spec"]["id"] in tr:
-            r["truth"], r["ref"] = tr[r["spec"]["id"]]["truth"], tr[r["spec"]["id"]]["ref"]
+            r["truth"], r["ref"] = (
+                tr[r["spec"]["id"]]["truth"],
+                tr[r["spec"]["id"]]["ref"],
+            )
     return recs
 
 
@@ -42,10 +46,20 @@ def units(rec, vowels, tok_filter=None):
         seen = {}
         for t in u["tokens"]:
             w = t["key"][1]
-            k = seen.get(w, 0); seen[w] = k + 1
+            k = seen.get(w, 0)
+            seen[w] = k + 1
             if w in vowels:
-                toks.append(dict(vowel=w, f0=t["f0"], res=t["res"])); half.append(0 if k < 2 else 1)
-        if len(toks) < 8: continue
+                toks.append(dict(vowel=w, f0=t["f0"], res=t["res"]))
+                half.append(0 if k < 2 else 1)
+        if len(toks) < 8:
+            continue
         un = M.Unit(toks, VIDX)
-        out.append(dict(band=u["band"], unit=un, half=np.array(half), f0=float(np.median([t["f0"] for t in toks]))))
+        out.append(
+            dict(
+                band=u["band"],
+                unit=un,
+                half=np.array(half),
+                f0=float(np.median([t["f0"] for t in toks])),
+            )
+        )
     return out

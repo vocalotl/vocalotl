@@ -5,6 +5,7 @@ LibriTTS: the Hugging Face parquet copy mythicinfinity/libritts (CC BY 4.0; 24 k
 SAA: the OSF FLAC copy (osf.io/e2j5y, CC BY-NC-SA 4.0), files found by hashed id (crates/pipeline/adapters/saa.py).
 Writes WORK/wav/<key>.wav (16 kHz mono 16-bit) and WORK/units.json (the shard's units: speaker, sentence texts, wav keys).
 Shard: units (LibriTTS) or speakers (SAA) in sorted order, index mod NSHARDS."""
+
 import json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,11 +15,34 @@ from fetch_vctk import RangeFile, get  # noqa: E402
 import pyarrow.parquet as pq  # noqa: E402
 
 LT_REPO = "https://huggingface.co/datasets/mythicinfinity/libritts"
-SUBSETS = {"dev-clean": "dev.clean", "dev-other": "dev.other", "test-clean": "test.clean", "test-other": "test.other"}
+SUBSETS = {
+    "dev-clean": "dev.clean",
+    "dev-other": "dev.other",
+    "test-clean": "test.clean",
+    "test-other": "test.other",
+}
 
 
 def to_wav(data, out):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "pipe:0", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", out], input=data, check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            "pipe:0",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-c:a",
+            "pcm_s16le",
+            out,
+        ],
+        input=data,
+        check=True,
+    )
 
 
 def shard(keys, a):
@@ -35,11 +59,17 @@ def libritts(r2, sel, work, sh):
             need.setdefault(v["subset"], set()).add(i)
     left = {i for s in need.values() for i in s}
     for sub, ids in sorted(need.items()):
-        tree = json.loads(get(f"https://huggingface.co/api/datasets/mythicinfinity/libritts/tree/main/data/{SUBSETS[sub]}"))
+        tree = json.loads(
+            get(
+                f"https://huggingface.co/api/datasets/mythicinfinity/libritts/tree/main/data/{SUBSETS[sub]}"
+            )
+        )
         for f in sorted(tree, key=lambda x: x["path"]):
             if not f["path"].endswith(".parquet") or not (ids & left):
                 continue
-            pf = pq.ParquetFile(RangeFile(f"{LT_REPO}/resolve/main/{f['path']}", f["size"]))
+            pf = pq.ParquetFile(
+                RangeFile(f"{LT_REPO}/resolve/main/{f['path']}", f["size"])
+            )
             for g in range(pf.metadata.num_row_groups):
                 gi = pf.read_row_group(g, columns=["id"]).to_pydict()["id"]
                 rows = [k for k, i in enumerate(gi) if i in ids and i in left]
@@ -50,14 +80,24 @@ def libritts(r2, sel, work, sh):
                     to_wav(tb["audio"][k]["bytes"], f"{work}/wav/{tb['id'][k]}.wav")
                     left.discard(tb["id"][k])
                 print(f["path"][-40:], g, len(rows), "left", len(left), flush=True)
-    out = {u: dict(speaker=v["speaker"], text="libritts", sex=v["sex"], sents=v["texts"], keys=v["utts"]) for u, v in units.items()
-           if not set(v["utts"]) & left}
+    out = {
+        u: dict(
+            speaker=v["speaker"],
+            text="libritts",
+            sex=v["sex"],
+            sents=v["texts"],
+            keys=v["utts"],
+        )
+        for u, v in units.items()
+        if not set(v["utts"]) & left
+    }
     print("libritts units", len(out), "of", len(units), "missing utterances", len(left))
     return out
 
 
 def saa(r2, sel, work, sh):
     import saa as adapter  # crates/pipeline/adapters/saa.py
+
     sa = r2["saa"]
     want = shard(sa[sel], sh)
     urls = {}
@@ -79,7 +119,13 @@ def saa(r2, sel, work, sh):
                 print("retry", e, flush=True)
                 time.sleep(5 + 10 * k)
         to_wav(data, f"{work}/wav/saa_{i}.wav")
-        out[i] = dict(speaker=i, text="stella_saa", sex=sa["sex"][i], sents=sa["text"], keys=[f"saa_{i}"])
+        out[i] = dict(
+            speaker=i,
+            text="stella_saa",
+            sex=sa["sex"][i],
+            sents=sa["text"],
+            keys=[f"saa_{i}"],
+        )
         time.sleep(0.5)  # OSF throttles fast clients
     print("saa readings", len(out), "of", len(want))
     return out

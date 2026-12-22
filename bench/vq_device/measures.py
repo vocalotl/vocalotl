@@ -49,7 +49,12 @@ def frames_of(line):
     out = []
     for fr in w.get("frames") or []:
         f, y = fr.get("f0"), fr.get("h1h2_star")
-        if isinstance(f, (int, float)) and isinstance(y, (int, float)) and f > 0 and math.isfinite(y):
+        if (
+            isinstance(f, (int, float))
+            and isinstance(y, (int, float))
+            and f > 0
+            and math.isfinite(y)
+        ):
             out.append((fr.get("token"), f, y))
     return out
 
@@ -60,13 +65,29 @@ def reading(line, m):
     w = line.get("dsp", {}).get("weight") or {}
     num = lambda k: w.get(k) if isinstance(w.get(k), (int, float)) else None
     if m == "h12":
-        return num("h1h2_star_db") if (num("n_frames_corrected") or 0) >= MIN_WEIGHT_FRAMES else None
+        return (
+            num("h1h2_star_db")
+            if (num("n_frames_corrected") or 0) >= MIN_WEIGHT_FRAMES
+            else None
+        )
     if m == "h24":
-        return num("h2h4_star_db") if (num("n_frames_h2h4_star") or 0) >= MIN_WEIGHT_FRAMES else None
+        return (
+            num("h2h4_star_db")
+            if (num("n_frames_h2h4_star") or 0) >= MIN_WEIGHT_FRAMES
+            else None
+        )
     if m == "h13":
-        return num("h1a3_star_db") if (num("n_frames_h1a3_star") or 0) >= MIN_WEIGHT_FRAMES else None
+        return (
+            num("h1a3_star_db")
+            if (num("n_frames_h1a3_star") or 0) >= MIN_WEIGHT_FRAMES
+            else None
+        )
     if m == "cpps":
-        return num("cpps_praat_vowels_db") if (num("cpps_praat_vowels_frames") or 0) >= MIN_CPPS_FRAMES else None
+        return (
+            num("cpps_praat_vowels_db")
+            if (num("cpps_praat_vowels_frames") or 0) >= MIN_CPPS_FRAMES
+            else None
+        )
     fr = frames_of(line)
     if len(fr) < MIN_WEIGHT_FRAMES:
         return None
@@ -82,4 +103,6 @@ def reading(line, m):
 
 def lf_cutoff(line):
     fr = frames_of(line)
-    return lf_fit([(f, y) for _, f, y in fr])[1] if len(fr) >= MIN_WEIGHT_FRAMES else None
+    return (
+        lf_fit([(f, y) for _, f, y in fr])[1] if len(fr) >= MIN_WEIGHT_FRAMES else None
+    )

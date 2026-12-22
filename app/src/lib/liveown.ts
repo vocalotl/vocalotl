@@ -12,25 +12,39 @@ export type Verdict = 'higher' | 'lower' | 'usual';
 
 /** Your usual breathiness: the baseline of your saved recordings (newest first), null until there are BASELINE_N on one setup. */
 export function usualBreath(newestFirst: Session[]): number | null {
-  return voiceQualityMeasure([...newestFirst].reverse(), 'breath').baseline?.mean ?? null;
+  return (
+    voiceQualityMeasure([...newestFirst].reverse(), 'breath').baseline?.mean ??
+    null
+  );
 }
 
 /**
  * The state of the breathiness row. It fails closed: without a voice over noise figure (no pause of 0.6 s in the last 60 s of audio,
  * or no speech) the noise cannot be judged, so nothing is read.
  */
-export function breathState(r: BreathReading | null, usual: number | null): OwnState {
+export function breathState(
+  r: BreathReading | null,
+  usual: number | null,
+): OwnState {
   if (usual === null) return 'needbase';
   if (!r || r.noise === null) return 'none';
   if (r.noise < TOO_NOISY_DB) return 'noisy';
   return r.value === null ? 'none' : 'reading';
 }
 
-export const verdict = (value: number, usual: number, band = VQ_BAND_DB.breath): Verdict =>
+export const verdict = (
+  value: number,
+  usual: number,
+  band = VQ_BAND_DB.breath,
+): Verdict =>
   value > usual + band ? 'higher' : value < usual - band ? 'lower' : 'usual';
 
 /** Position (0 to 1) of a reading on the lane: your usual band is the middle 0.30, the lane spans about 3.3 bands. */
-export const lanePos = (value: number, usual: number, band = VQ_BAND_DB.breath): number =>
+export const lanePos = (
+  value: number,
+  usual: number,
+  band = VQ_BAND_DB.breath,
+): number =>
   Math.max(0.02, Math.min(0.98, 0.5 + ((value - usual) / band) * 0.15));
 
 export { BASELINE_N };

@@ -67,7 +67,10 @@ export function loadGis(): Promise<void> {
     s.onerror = () => {
       s.remove();
       fail(
-        new DriveError('script', 'Could not reach Google. Check your connection.'),
+        new DriveError(
+          'script',
+          'Could not reach Google. Check your connection.',
+        ),
       );
     };
     document.head.appendChild(s);
@@ -109,10 +112,7 @@ export function requestToken(prompt: '' | 'select_account'): Promise<void> {
       c.callback = (r) => {
         if (r.error || !r.access_token)
           return fail(
-            new DriveError(
-              'denied',
-              'Google did not sign you in. Try again.',
-            ),
+            new DriveError('denied', 'Google did not sign you in. Try again.'),
           );
         if (!g.hasGrantedAllScopes(r, DRIVE_SCOPE))
           return fail(
@@ -136,7 +136,9 @@ export function requestToken(prompt: '' | 'select_account'): Promise<void> {
       try {
         c.requestAccessToken({ prompt });
       } catch {
-        fail(new DriveError('denied', 'Google did not sign you in. Try again.'));
+        fail(
+          new DriveError('denied', 'Google did not sign you in. Try again.'),
+        );
       }
     });
   })().finally(() => {

@@ -26,7 +26,9 @@ import voice_quality_compare as vqc  # noqa: E402
 def session_value(j, m):
     if j.get("status") != "ok" or not j.get("complete"):
         return None
-    if m != "cpps" and not vqc.fin(((j.get("dsp") or {}).get("f0") or {}).get("median_hz")):
+    if m != "cpps" and not vqc.fin(
+        ((j.get("dsp") or {}).get("f0") or {}).get("median_hz")
+    ):
         return None
     return measures.reading(j, m)
 
@@ -39,7 +41,15 @@ def table(spk, ids, m):
         for idx, j in enumerate(spk[k]["sessions"]):
             v = session_value(j, m)
             if v is not None:
-                cand.append((-(j.get("n_clips_table") or 0), idx, v, vqc.f0_st(j), vqc.rate_key(j)))
+                cand.append(
+                    (
+                        -(j.get("n_clips_table") or 0),
+                        idx,
+                        v,
+                        vqc.f0_st(j),
+                        vqc.rate_key(j),
+                    )
+                )
         cand.sort(key=lambda c: (c[0], c[1]))
         top = [(c, r) for r, c in enumerate(cand[: vqc.MAX_SESSIONS])]
         top.sort(key=lambda t: t[0][1])
@@ -52,7 +62,7 @@ def icc_k(groups, k):
     icc, sb, sw = vqc.anova([np.array(g) for g in groups])
     if k == 1:
         return icc
-    return sb ** 2 / (sb ** 2 + sw ** 2 / k) if sb > 0 else float("nan")
+    return sb**2 / (sb**2 + sw**2 / k) if sb > 0 else float("nan")
 
 
 def analyse(rows, rng, k):
@@ -80,10 +90,17 @@ def diagnose(spk, ids, m):
         if a[1] is not None and b[1] is not None:
             keys.append("|dF0| >= 1 st" if abs(b[1] - a[1]) >= 1 else "|dF0| < 1 st")
             f = 100 * 2 ** (((a[1] + b[1]) / 2) / 12)
-            keys.append("F0 < 110 Hz" if f < 110 else ("F0 110-150 Hz" if f < 150 else "F0 >= 150 Hz"))
+            keys.append(
+                "F0 < 110 Hz"
+                if f < 110
+                else ("F0 110-150 Hz" if f < 150 else "F0 >= 150 Hz")
+            )
         for key in keys:
             cells.setdefault((sex, key), []).append(d)
-    return {f"{s}|{key}": (len(v), math.sqrt(float(np.mean(np.square(v))) / 2)) for (s, key), v in sorted(cells.items())}
+    return {
+        f"{s}|{key}": (len(v), math.sqrt(float(np.mean(np.square(v))) / 2))
+        for (s, key), v in sorted(cells.items())
+    }
 
 
 def main():
@@ -99,17 +116,27 @@ def main():
     res = {}
     for m in a.measures.split(","):
         for sex in ("F", "M"):
-            ids = [s for s, v in spk.items() if v["sex"] == sex and (a.phase == "all" or split[s] == "explore")]
+            ids = [
+                s
+                for s, v in spk.items()
+                if v["sex"] == sex and (a.phase == "all" or split[s] == "explore")
+            ]
             rows = list(table(spk, ids, m).values())
             r = analyse(rows, np.random.default_rng(vqc.SEED), a.k)
             verdict, why = vqc.passes(r) if "icc" in r else ("not scorable", [])
             r["verdict"], r["why"] = verdict, why
-            r["diagnosis"] = {k: v for k, v in diagnose(spk, ids, m).items() if k.startswith(sex + "|")}
+            r["diagnosis"] = {
+                k: v
+                for k, v in diagnose(spk, ids, m).items()
+                if k.startswith(sex + "|")
+            }
             res[f"{m}|{sex}"] = r
-            print(f"{m} {sex} k={a.k}: n {r['n']}, ICC {r.get('icc', float('nan')):.2f} "
-                  f"[{r.get('icc_ci', (float('nan'),) * 2)[0]:.2f}, {r.get('icc_ci', (float('nan'),) * 2)[1]:.2f}], "
-                  f"between {r.get('sd_between', float('nan')):.2f}, within {r.get('sd_within', float('nan')):.2f}, "
-                  f"SDC {r.get('sdc', float('nan')):.2f}, SDC/range {r.get('sdc_over_range', float('nan')):.2f}: {verdict} {'; '.join(why)}")
+            print(
+                f"{m} {sex} k={a.k}: n {r['n']}, ICC {r.get('icc', float('nan')):.2f} "
+                f"[{r.get('icc_ci', (float('nan'),) * 2)[0]:.2f}, {r.get('icc_ci', (float('nan'),) * 2)[1]:.2f}], "
+                f"between {r.get('sd_between', float('nan')):.2f}, within {r.get('sd_within', float('nan')):.2f}, "
+                f"SDC {r.get('sdc', float('nan')):.2f}, SDC/range {r.get('sdc_over_range', float('nan')):.2f}: {verdict} {'; '.join(why)}"
+            )
             for key, (n, w) in r["diagnosis"].items():
                 print(f"    {key.split('|', 1)[1]}: pairs {n}, within SD {w:.2f}")
     if a.json:

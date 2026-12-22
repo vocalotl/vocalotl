@@ -2,7 +2,13 @@
 // hover, reduced motion, target and guide, replay, privacy. The layout checks follow docs/design/mockups/live.test.cjs.
 // Screenshots go to LIVE_SHOTS when it is set.
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { goalOf, seed, setGoal } from './support/seed';
 import { installFakeVoice, wavTone } from './support/fakeVoice';
 
@@ -12,9 +18,19 @@ const shot = async (page: Page, name: string) => {
 };
 
 async function axe(page: Page, where: string) {
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
-  expect(r.violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const r = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    .analyze();
+  expect(
+    r.violations.map(
+      (v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`,
+    ),
+  ).toEqual([]);
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
   expect(overflow, `${where} overflow`).toBeLessThanOrEqual(0);
 }
 
@@ -22,7 +38,11 @@ function watch(context: BrowserContext) {
   const seen: { url: URL; method: string; body: string | null }[] = [];
   context.on('request', (r) => {
     if (!/^https?:/.test(r.url())) return;
-    seen.push({ url: new URL(r.url()), method: r.method(), body: r.postData() });
+    seen.push({
+      url: new URL(r.url()),
+      method: r.method(),
+      body: r.postData(),
+    });
   });
   return seen;
 }
@@ -54,7 +74,10 @@ const stored = (page: Page) =>
       }),
   );
 
-const hz = async (page: Page) => Number((await page.getByTestId('pitch-hz').innerText()).replace(/[^\d]/g, '') || 0);
+const hz = async (page: Page) =>
+  Number(
+    (await page.getByTestId('pitch-hz').innerText()).replace(/[^\d]/g, '') || 0,
+  );
 const live = async (page: Page, h = 190) => {
   const voice = await installFakeVoice(page);
   await page.goto('./#/live');
@@ -68,15 +91,37 @@ const live = async (page: Page, h = 190) => {
 /// How long a drawn run is (s): its width on the trace, whose plot is 10 s wide between margins of 34 and 10 px (LiveTrace.svelte).
 const seconds = (path: Locator) =>
   path
-    .evaluate((e: SVGPathElement) => (10 * e.getBBox().width) / (e.ownerSVGElement!.viewBox.baseVal.width - 44))
+    .evaluate(
+      (e: SVGPathElement) =>
+        (10 * e.getBBox().width) /
+        (e.ownerSVGElement!.viewBox.baseVal.width - 44),
+    )
     .catch(() => 0);
-const HIGHER = goalOf('higher', { f0: { o: 'raise' }, p90: { o: 'ignore' }, var: { o: 'ignore' }, sc: { o: 'ignore' } });
-const MIX = goalOf('mix', { f0: { o: 'target', lo: 185, hi: 215 }, p90: { o: 'ignore' }, var: { o: 'ignore' }, sc: { o: 'ignore' } });
+const HIGHER = goalOf('higher', {
+  f0: { o: 'raise' },
+  p90: { o: 'ignore' },
+  var: { o: 'ignore' },
+  sc: { o: 'ignore' },
+});
+const MIX = goalOf('mix', {
+  f0: { o: 'target', lo: 185, hi: 215 },
+  p90: { o: 'ignore' },
+  var: { o: 'ignore' },
+  sc: { o: 'ignore' },
+});
 
 /// Positions and sizes of the parts that must not move when the state changes.
 const layout = (page: Page) =>
   page.evaluate(() =>
-    ['[data-testid=pitch-now]', '.phead', '[data-testid=live-pill-slot]', '.num1', '[data-testid=live-trace]', '.lvctl', '.dock']
+    [
+      '[data-testid=pitch-now]',
+      '.phead',
+      '[data-testid=live-pill-slot]',
+      '.num1',
+      '[data-testid=live-trace]',
+      '.lvctl',
+      '.dock',
+    ]
       .map((s) => {
         const r = document.querySelector(s)!.getBoundingClientRect();
         return `${s}:${Math.round(r.top)}:${Math.round(r.height)}`;
@@ -98,12 +143,18 @@ test.describe('phone 390', () => {
     await expect(page.getByTestId('target-chip')).toContainText('Feminine');
     const r = await page.evaluate(() => ({
       dock: document.querySelector('.dock')!.getBoundingClientRect().top,
-      cardTop: document.querySelector('[data-testid=pitch-now]')!.getBoundingClientRect().top,
-      cardBottom: document.querySelector('[data-testid=pitch-now]')!.getBoundingClientRect().bottom,
+      cardTop: document
+        .querySelector('[data-testid=pitch-now]')!
+        .getBoundingClientRect().top,
+      cardBottom: document
+        .querySelector('[data-testid=pitch-now]')!
+        .getBoundingClientRect().bottom,
     }));
     expect(r.cardBottom).toBeLessThanOrEqual(r.dock);
     expect(r.cardTop).toBeLessThan(160);
-    await expect(page.locator('[role=radiogroup][aria-label="Target range"]')).toHaveCount(0);
+    await expect(
+      page.locator('[role=radiogroup][aria-label="Target range"]'),
+    ).toHaveCount(0);
     await shot(page, 'ready-390');
     await axe(page, 'live ready');
   });
@@ -116,11 +167,16 @@ test.describe('phone 390', () => {
     await expect(page.getByText(/^Voice( heard)?$/)).toHaveCount(0);
     // drawn: a solid run at least 1 s long on the 10 s time axis (a steady voice's smoothed line can be exactly flat, a box 0 px high,
     // which Playwright calls hidden)
-    const ok = page.getByTestId('live-trace').locator('path[data-run=ok]').first();
+    const ok = page
+      .getByTestId('live-trace')
+      .locator('path[data-run=ok]')
+      .first();
     await expect.poll(() => seconds(ok)).toBeGreaterThan(1);
     await expect(ok).toHaveCSS('visibility', 'visible');
     await voice.set(260);
-    await expect(page.getByTestId('live-pill')).toHaveText('Above', { timeout: 6000 });
+    await expect(page.getByTestId('live-pill')).toHaveText('Above', {
+      timeout: 6000,
+    });
     await shot(page, 'live-390');
     await axe(page, 'live');
   });
@@ -137,7 +193,9 @@ test.describe('phone 390', () => {
     await shot(page, 'silent-390');
     await axe(page, 'live silent');
     await voice.set(190);
-    await expect(page.getByTestId('live-gap')).toHaveCount(0, { timeout: 6000 });
+    await expect(page.getByTestId('live-gap')).toHaveCount(0, {
+      timeout: 6000,
+    });
     expect(await layout(page)).toBe(a);
   });
 
@@ -145,18 +203,37 @@ test.describe('phone 390', () => {
     await live(page, 190);
     await expect(page.locator('[aria-live]')).toHaveCount(0);
     await expect(page.locator('[role=status]')).toHaveCount(1);
-    await expect(page.getByTestId('live-announce')).toHaveText('In range', { timeout: 8000 });
-    expect(await page.getByTestId('live-announce').evaluate((e) => e.getBoundingClientRect().width), 'visually hidden').toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('live-announce')).toHaveText('In range', {
+      timeout: 8000,
+    });
+    expect(
+      await page
+        .getByTestId('live-announce')
+        .evaluate((e) => e.getBoundingClientRect().width),
+      'visually hidden',
+    ).toBeLessThanOrEqual(1);
   });
 
   test('touch targets are at least 44 px: ready, Hear it open, Guide open, done, target sheet and Custom', async ({ page }) => {
     const small = () =>
       page.evaluate(() =>
-        [...document.querySelectorAll('button, a, input, [role=slider], summary')]
-          .filter((e) => !e.closest('.vh') && e.getBoundingClientRect().width > 0)
+        [
+          ...document.querySelectorAll(
+            'button, a, input, [role=slider], summary',
+          ),
+        ]
+          .filter(
+            (e) => !e.closest('.vh') && e.getBoundingClientRect().width > 0,
+          )
           .map((e) => {
             const r = e.getBoundingClientRect();
-            return [e.getAttribute('aria-label') || e.textContent?.trim() || e.tagName, Math.round(r.width), Math.round(r.height)] as const;
+            return [
+              e.getAttribute('aria-label') ||
+                e.textContent?.trim() ||
+                e.tagName,
+              Math.round(r.width),
+              Math.round(r.height),
+            ] as const;
           })
           .filter((x) => x[1] < 44 || x[2] < 44),
       );
@@ -186,13 +263,28 @@ test.describe('phone 390', () => {
     await live(page, 190);
     await page.getByTestId('live-stop').click();
     await expect(page.getByTestId('replay')).toBeVisible();
-    const sels = ['[data-testid=pitch-now]', '.phead', '[data-testid=live-pill-slot]', '.num1', '[data-testid=live-trace]', '[data-testid=replay]', '[data-testid=inrange] .bar'];
+    const sels = [
+      '[data-testid=pitch-now]',
+      '.phead',
+      '[data-testid=live-pill-slot]',
+      '.num1',
+      '[data-testid=live-trace]',
+      '[data-testid=replay]',
+      '[data-testid=inrange] .bar',
+    ];
     for (const sel of sels) {
       const el = page.locator(sel).first();
       const get = () =>
         el.evaluate((e) => {
           const c = getComputedStyle(e);
-          return [c.backgroundColor, c.boxShadow, c.transform, c.cursor, c.color, c.borderColor].join('|');
+          return [
+            c.backgroundColor,
+            c.boxShadow,
+            c.transform,
+            c.cursor,
+            c.color,
+            c.borderColor,
+          ].join('|');
         });
       const a = await get();
       await el.hover();
@@ -218,14 +310,22 @@ test.describe('phone 390', () => {
   });
 
   test('Hear it works before Start: a tone at the middle of the target, and the voice by rule', async ({ page }) => {
-    await page.route('**/clips/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: wavTone(190, 2) }));
+    await page.route('**/clips/**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'audio/wav',
+        body: wavTone(190, 2),
+      }),
+    );
     await page.goto('./#/live');
     await page.getByTestId('hear-btn').click();
     const pop = page.getByTestId('hear-pop');
     await expect(pop).toContainText('Tone');
     await expect(pop).toContainText('198 Hz'); // the middle of 170 to 230 Hz
     await pop.getByRole('button', { name: /tone/i }).click();
-    await expect(pop.getByRole('button', { name: /^Stop voice/ })).toBeVisible();
+    await expect(
+      pop.getByRole('button', { name: /^Stop voice/ }),
+    ).toBeVisible();
     await shot(page, 'hear-390');
     await page.keyboard.press('Escape');
     await expect(pop).toHaveCount(0);
@@ -234,18 +334,25 @@ test.describe('phone 390', () => {
   test('the target sheet: presets, Custom, No target; Use applies, the close button drops, the goal is never changed', async ({ page }) => {
     await seed(page);
     await setGoal(page, HIGHER);
-    const goalBefore = await page.evaluate(() => localStorage.getItem('vocalotl-goal'));
+    const goalBefore = await page.evaluate(() =>
+      localStorage.getItem('vocalotl-goal'),
+    );
     await page.goto('./#/live');
     await expect(page.getByTestId('target-chip')).toContainText('My goal');
     await page.getByTestId('target-chip').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Target');
-    await expect(page.getByTestId('target-goal')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('target-goal')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await shot(page, 'target-390');
     await axe(page, 'target sheet');
     await page.getByTestId('target-masc').click();
     await page.getByTestId('target-use').click();
     await expect(page.getByTestId('target-chip')).toContainText('Masculine');
-    expect(await page.evaluate(() => localStorage.getItem('vocalotl-goal'))).toBe(goalBefore);
+    expect(
+      await page.evaluate(() => localStorage.getItem('vocalotl-goal')),
+    ).toBe(goalBefore);
     // closing the sheet drops what was chosen in it
     await page.getByTestId('target-chip').click();
     await page.getByTestId('target-none').click();
@@ -254,17 +361,31 @@ test.describe('phone 390', () => {
     // Custom: a range typed in Hz
     await page.getByTestId('target-chip').click();
     await page.getByTestId('target-custom').click();
-    await expect(page.getByTestId('aim-range')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('aim-range')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await page.getByTestId('input-lo').fill('160');
     await page.keyboard.press('Tab');
-    await expect(page.getByTestId('handle-lo')).toHaveAttribute('aria-valuenow', '160');
+    await expect(page.getByTestId('handle-lo')).toHaveAttribute(
+      'aria-valuenow',
+      '160',
+    );
     for (const t of ['Lowest pitch', 'Highest pitch']) {
-      const hidden = await page.locator('label.numin span.sr-only', { hasText: t }).evaluate((e) => e.getBoundingClientRect().width);
-      expect(hidden, `${t} label is for screen readers only`).toBeLessThanOrEqual(1);
+      const hidden = await page
+        .locator('label.numin span.sr-only', { hasText: t })
+        .evaluate((e) => e.getBoundingClientRect().width);
+      expect(
+        hidden,
+        `${t} label is for screen readers only`,
+      ).toBeLessThanOrEqual(1);
     }
     await page.getByTestId('handle-hi').focus();
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByTestId('handle-hi')).toHaveAttribute('aria-valuenow', '201');
+    await expect(page.getByTestId('handle-hi')).toHaveAttribute(
+      'aria-valuenow',
+      '201',
+    );
     await shot(page, 'target-custom-390');
     await axe(page, 'target custom');
     await page.getByTestId('target-use').click();
@@ -285,11 +406,15 @@ test.describe('phone 390', () => {
     await expect(page.getByTestId('live-state')).toHaveText('Listening');
     await voice.room();
     await voice.set(230);
-    await expect(page.getByTestId('live-pill')).toHaveText('Above start', { timeout: 8000 });
+    await expect(page.getByTestId('live-pill')).toHaveText('Above start', {
+      timeout: 8000,
+    });
     await expect(page.getByTestId('live-trace')).toContainText('Start 190');
     await shot(page, 'goal-direction-390');
     await voice.set(150);
-    await expect(page.getByTestId('live-pill')).toHaveText('Below start', { timeout: 8000 });
+    await expect(page.getByTestId('live-pill')).toHaveText('Below start', {
+      timeout: 8000,
+    });
     await page.getByTestId('live-stop').click();
     await setGoal(page, MIX);
     await page.goto('./#/live');
@@ -298,7 +423,13 @@ test.describe('phone 390', () => {
   });
 
   test('after Stop: replay of the take, the share of voiced time in range, and the example', async ({ page }) => {
-    await page.route('**/clips/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: wavTone(190, 2) }));
+    await page.route('**/clips/**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'audio/wav',
+        body: wavTone(190, 2),
+      }),
+    );
     const voice = await live(page, 190);
     await page.waitForTimeout(1200);
     await voice.set(0);
@@ -308,13 +439,29 @@ test.describe('phone 390', () => {
     await expect(rep).toContainText('Last 60 s');
     await expect(rep).toContainText('In range');
     await expect(page.getByTestId('live-state')).toHaveText('Done');
-    expect(await hz(page), 'the last reading stays on screen after Stop').toBeGreaterThan(180);
+    expect(
+      await hz(page),
+      'the last reading stays on screen after Stop',
+    ).toBeGreaterThan(180);
     await expect(page.getByTestId('live-pill')).toHaveText('In range');
-    const pct = Number((await page.getByTestId('inrange').locator('b').innerText()).replace('%', ''));
+    const pct = Number(
+      (await page.getByTestId('inrange').locator('b').innerText()).replace(
+        '%',
+        '',
+      ),
+    );
     expect(pct).toBeGreaterThan(80); // voiced time only: the silent seconds do not count against it
-    await expect(page.getByTestId('inrange').getByRole('img')).toHaveAccessibleName(/In range \d+ percent of the time you were speaking/);
-    await expect(rep.getByRole('button', { name: /Play voice: your take/ })).toBeVisible();
-    await expect(rep.getByRole('button', { name: /Play voice: the example/ })).toBeVisible();
+    await expect(
+      page.getByTestId('inrange').getByRole('img'),
+    ).toHaveAccessibleName(
+      /In range \d+ percent of the time you were speaking/,
+    );
+    await expect(
+      rep.getByRole('button', { name: /Play voice: your take/ }),
+    ).toBeVisible();
+    await expect(
+      rep.getByRole('button', { name: /Play voice: the example/ }),
+    ).toBeVisible();
     await shot(page, 'done-390');
     await axe(page, 'live done');
     await page.getByTestId('live-again').click();
@@ -324,11 +471,16 @@ test.describe('phone 390', () => {
 
   test('a microphone that is blocked is explained, not a blank screen', async ({ page }) => {
     await page.addInitScript(() => {
-      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(
+          new DOMException('Permission denied', 'NotAllowedError'),
+        );
     });
     await page.goto('./#/live');
     await page.getByTestId('live-start').click();
-    await expect(page.getByTestId('error')).toContainText('microphone is blocked');
+    await expect(page.getByTestId('error')).toContainText(
+      'microphone is blocked',
+    );
     await expect(page.getByTestId('live-state')).toHaveText('Ready');
   });
 
@@ -340,7 +492,10 @@ test.describe('phone 390', () => {
       () =>
         [...document.querySelectorAll('main *, .dock *')].filter((e) => {
           const c = getComputedStyle(e);
-          return parseFloat(c.transitionDuration) > 0 || parseFloat(c.animationDuration) > 0;
+          return (
+            parseFloat(c.transitionDuration) > 0 ||
+            parseFloat(c.animationDuration) > 0
+          );
         }).length,
     );
     expect(n).toBe(0);
@@ -366,7 +521,8 @@ for (const scheme of ['light', 'dark'] as const) {
           return [m[0], m[1], m[2], m[3] ?? 1];
         };
         const lum = (c: number[]) => {
-          const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          const f = (v: number) =>
+            (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
           return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
         };
         const ratio = (a: number[], b: number[]) => {
@@ -381,17 +537,29 @@ for (const scheme of ['light', 'dark'] as const) {
           i.remove();
           return c;
         };
-        const bg = rgba(getComputedStyle(document.querySelector('[data-testid=pitch-now]')!).backgroundColor);
+        const bg = rgba(
+          getComputedStyle(document.querySelector('[data-testid=pitch-now]')!)
+            .backgroundColor,
+        );
         let worst = 99;
         let n = 0;
-        for (const t of document.querySelectorAll<SVGTextElement>('[data-testid=live-trace] text.bl')) {
+        for (const t of document.querySelectorAll<SVGTextElement>(
+          '[data-testid=live-trace] text.bl',
+        )) {
           const tb = t.getBBox();
           const cx = tb.x + tb.width / 2;
           const cy = tb.y + tb.height / 2;
           let under = bg.slice(0, 3);
-          for (const r of [...t.ownerSVGElement!.querySelectorAll<SVGRectElement>('rect')].filter((q) => {
+          for (const r of [
+            ...t.ownerSVGElement!.querySelectorAll<SVGRectElement>('rect'),
+          ].filter((q) => {
             const b = q.getBBox();
-            return cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height;
+            return (
+              cx >= b.x &&
+              cx <= b.x + b.width &&
+              cy >= b.y &&
+              cy <= b.y + b.height
+            );
           })) {
             const f = getComputedStyle(r).fill;
             if (f.startsWith('url')) {
@@ -401,7 +569,8 @@ for (const scheme of ['light', 'dark'] as const) {
               under = s3.slice(0, 3).map((u, i) => u * (1 - al) + tm[i] * al);
             } else {
               const c = rgba(f);
-              const a = c[3] * (parseFloat(getComputedStyle(r).fillOpacity) || 1);
+              const a =
+                c[3] * (parseFloat(getComputedStyle(r).fillOpacity) || 1);
               under = under.map((u, i) => u * (1 - a) + c[i] * a);
             }
           }
@@ -412,7 +581,10 @@ for (const scheme of ['light', 'dark'] as const) {
         return { worst, n };
       });
       expect(res.n, `${scheme} ${pick}`).toBeGreaterThanOrEqual(3);
-      expect(res.worst, `${scheme} ${pick} worst label contrast`).toBeGreaterThanOrEqual(4.5);
+      expect(
+        res.worst,
+        `${scheme} ${pick} worst label contrast`,
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 }
@@ -460,7 +632,9 @@ test('Live: no request beyond the site, nothing stored, works offline once loade
   await page.goto('./#/live');
   await expect(page.getByTestId('live-start')).toBeVisible();
   await page.waitForLoadState('networkidle');
-  await expect.poll(() => seen.some((r) => /dsp\.wasm$/.test(r.url.pathname))).toBe(true);
+  await expect
+    .poll(() => seen.some((r) => /dsp\.wasm$/.test(r.url.pathname)))
+    .toBe(true);
   await page.waitForTimeout(500);
   const before = await stored(page);
   const n0 = seen.length;
@@ -471,7 +645,12 @@ test('Live: no request beyond the site, nothing stored, works offline once loade
   await expect.poll(() => hz(page), { timeout: 5000 }).toBeGreaterThan(186);
   for (let f = 190; f <= 230; f += 4) await voice.play([[f, 100]]);
   await page.waitForTimeout(500);
-  const lat = await page.evaluate(() => performance.getEntriesByName('vl-live-latency').map((e) => e.duration).sort((a, b) => a - b));
+  const lat = await page.evaluate(() =>
+    performance
+      .getEntriesByName('vl-live-latency')
+      .map((e) => e.duration)
+      .sort((a, b) => a - b),
+  );
   expect(lat.length).toBeGreaterThan(20);
   expect(lat[lat.length >> 1]).toBeLessThan(150);
   await page.getByTestId('live-stop').click();
@@ -490,7 +669,8 @@ test('Live: no request beyond the site, nothing stored, works offline once loade
   expect(await stored(page)).toBe(before);
 });
 
-const okFrames = (fr: { f: number; st: string }[]) => fr.filter((f) => f.st === 'ok');
+const okFrames = (fr: { f: number; st: string }[]) =>
+  fr.filter((f) => f.st === 'ok');
 
 test('speech-like syllables: each is drawn at once, no dotted run, nothing already drawn is redrawn', async ({ page }) => {
   const voice = await installFakeVoice(page);
@@ -502,7 +682,9 @@ test('speech-like syllables: each is drawn at once, no dotted run, nothing alrea
   const l = await voice.live();
   expect(okFrames(l.frames).length).toBeGreaterThan(120);
   expect(l.changed).toBe(0);
-  await expect(page.getByTestId('live-trace').locator('path[data-run=unsure]')).toHaveCount(0);
+  await expect(
+    page.getByTestId('live-trace').locator('path[data-run=unsure]'),
+  ).toHaveCount(0);
   await page.getByTestId('live-stop').click();
 });
 
@@ -516,14 +698,21 @@ for (const kind of ['white', 'pink', 'brown'] as const)
     await page.goto('./#/live');
     await page.getByTestId('live-start').click();
     await expect(page.getByTestId('live-state')).toHaveText('Listening');
-    await expect.poll(async () => (await voice.live()).frames.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(900);
+    await expect
+      .poll(async () => (await voice.live()).frames.length, { timeout: 60_000 })
+      .toBeGreaterThanOrEqual(900);
     const fr = (await voice.live()).frames.slice(0, 900);
     expect(fr[0].i).toBe(0);
     const drawn = fr.filter((x) => x.st !== 'gap');
-    expect(drawn.length / fr.length, JSON.stringify(drawn.slice(0, 20))).toBeLessThan(0.008);
+    expect(
+      drawn.length / fr.length,
+      JSON.stringify(drawn.slice(0, 20)),
+    ).toBeLessThan(0.008);
     await voice.set(190);
     await expect.poll(() => hz(page), { timeout: 8000 }).toBeGreaterThan(185);
-    await expect(page.getByTestId('live-trace').locator('path[data-run=ok]')).not.toHaveCount(0);
+    await expect(
+      page.getByTestId('live-trace').locator('path[data-run=ok]'),
+    ).not.toHaveCount(0);
     await page.getByTestId('live-stop').click();
   });
 
@@ -543,12 +732,21 @@ test('a voice already sounding when the microphone opens is drawn from 1 s on, t
   }
   expect(gaps.filter((n) => n > 0)).toEqual([]);
   await expect(page.getByTestId('live-trace')).not.toContainText('No voice');
-  await expect.poll(async () => (await voice.live()).frames.length).toBeGreaterThan(1200);
+  await expect
+    .poll(async () => (await voice.live()).frames.length)
+    .toBeGreaterThan(1200);
   const fr = (await voice.live()).frames;
   expect(fr.slice(0, 100).filter((x) => x.st !== 'gap')).toEqual([]);
   const rest = fr.slice(115);
-  expect(rest.filter((x) => x.st === 'ok' && Math.abs(x.f - 190) < 3).length / rest.length).toBeGreaterThan(0.95);
-  expect(await seconds(page.getByTestId('live-trace').locator('path[data-run=ok]').last())).toBeGreaterThan(8);
+  expect(
+    rest.filter((x) => x.st === 'ok' && Math.abs(x.f - 190) < 3).length /
+      rest.length,
+  ).toBeGreaterThan(0.95);
+  expect(
+    await seconds(
+      page.getByTestId('live-trace').locator('path[data-run=ok]').last(),
+    ),
+  ).toBeGreaterThan(8);
   await page.getByTestId('live-stop').click();
 });
 
@@ -561,20 +759,33 @@ const watchGap = (page: Page) =>
     w.__since = null;
     let was = false;
     new MutationObserver(() => {
-      if (w.__since === null && document.querySelector('[data-testid=live-state]')?.textContent?.trim() === 'Listening') w.__since = performance.now();
+      if (
+        w.__since === null &&
+        document
+          .querySelector('[data-testid=live-state]')
+          ?.textContent?.trim() === 'Listening'
+      )
+        w.__since = performance.now();
       const now = !!document.querySelector('[data-testid=live-gap]');
       if (now && !was) w.__gaps.push(performance.now() - (w.__since ?? 0));
       was = now;
-    }).observe(document, { subtree: true, childList: true, characterData: true });
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
   });
-const gapsSeen = (page: Page) => page.evaluate(() => (window as unknown as { __gaps: number[] }).__gaps);
+const gapsSeen = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __gaps: number[] }).__gaps);
 test('a voice already sounding when the microphone opens never flashes "No voice"', async ({ page }) => {
   await watchGap(page);
   const voice = await installFakeVoice(page, { hz: 190 });
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
-  await expect.poll(async () => (await voice.live()).frames.length).toBeGreaterThan(300);
+  await expect
+    .poll(async () => (await voice.live()).frames.length)
+    .toBeGreaterThan(300);
   await expect.poll(() => hz(page)).toBeGreaterThan(185);
   expect(await gapsSeen(page)).toEqual([]);
   // the watch does see the overlay: the voice stops
@@ -590,9 +801,16 @@ test('without a voice "No voice" still comes, once, about 1.2 s after Listening'
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-gap')).toBeVisible();
   const [at] = await gapsSeen(page);
-  test.info().annotations.push({ type: 'No voice after Listening (ms)', description: String(Math.round(at)) });
+  test
+    .info()
+    .annotations.push({
+      type: 'No voice after Listening (ms)',
+      description: String(Math.round(at)),
+    });
   console.log(`"No voice" ${Math.round(at)} ms after Listening`);
-  await expect.poll(async () => (await voice.live()).frames.length).toBeGreaterThan(300);
+  await expect
+    .poll(async () => (await voice.live()).frames.length)
+    .toBeGreaterThan(300);
   expect(await gapsSeen(page)).toHaveLength(1);
   expect(at).toBeGreaterThan(900);
   expect(at).toBeLessThan(1600); // 1.2 s, and room for a busy test machine
@@ -602,15 +820,23 @@ test('without a voice "No voice" still comes, once, about 1.2 s after Listening'
 // The tracker calls a steady hum voiced, so no pause comes; before the cap no syllable over it was ever drawn.
 for (const hum of [100, 120, 180])
   test(`syllables over a steady ${hum} Hz hum at -50 dBFS are drawn`, async ({ page }) => {
-    const voice = await installFakeVoice(page, { hum: [hum, 10 ** (-50 / 20)] });
+    const voice = await installFakeVoice(page, {
+      hum: [hum, 10 ** (-50 / 20)],
+    });
     await page.goto('./#/live');
     await page.getByTestId('live-start').click();
     await expect(page.getByTestId('live-state')).toHaveText('Listening');
-    await expect.poll(async () => (await voice.live()).frames.length).toBeGreaterThan(120);
+    await expect
+      .poll(async () => (await voice.live()).frames.length)
+      .toBeGreaterThan(120);
     const pitches = [190, 254, 150, 220, 170, 240, 160, 230];
     await voice.syllables(pitches, 250, 120);
     const ok = okFrames((await voice.live()).frames);
-    for (const p of pitches) expect(ok.filter((x) => Math.abs(1200 * Math.log2(x.f / p)) < 100).length, `${p} Hz`).toBeGreaterThanOrEqual(13);
+    for (const p of pitches)
+      expect(
+        ok.filter((x) => Math.abs(1200 * Math.log2(x.f / p)) < 100).length,
+        `${p} Hz`,
+      ).toBeGreaterThanOrEqual(13);
     await page.getByTestId('live-stop').click();
   });
 
@@ -619,7 +845,12 @@ test('the pitch axis does not rescale while listening when readings scroll out o
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
-  const ticks = () => page.getByTestId('live-trace').locator('svg > text').allTextContents().then((t) => t.filter((x) => /^\d+$/.test(x)).join(','));
+  const ticks = () =>
+    page
+      .getByTestId('live-trace')
+      .locator('svg > text')
+      .allTextContents()
+      .then((t) => t.filter((x) => /^\d+$/.test(x)).join(','));
   await voice.room();
   await voice.set(330);
   await page.waitForTimeout(1000);
@@ -651,7 +882,12 @@ test('a 50 ms octave error inside a steady voice is flagged throughout and never
   expect(okFrames(fr).every((x) => x.f > 160)).toBe(true);
   // back at 190 Hz the voice is counted at once
   const lastLow = Math.max(...low.map((x) => x.i));
-  expect(fr.filter((x) => x.i > lastLow && x.st !== 'gap').slice(0, 20).every((x) => x.st === 'ok')).toBe(true);
+  expect(
+    fr
+      .filter((x) => x.i > lastLow && x.st !== 'gap')
+      .slice(0, 20)
+      .every((x) => x.st === 'ok'),
+  ).toBe(true);
   await page.getByTestId('live-stop').click();
 });
 
@@ -669,8 +905,14 @@ test('the drawn line keeps its shape while it scrolls: after the voice stops, on
   await voice.set(0);
   await page.waitForTimeout(600);
   const ys = async () => {
-    const d = await page.getByTestId('live-trace').locator('path[data-run=ok]').last().getAttribute('d');
-    return [...(d ?? '').matchAll(/-?\d+\.\d/g)].map((m) => Number(m[0])).filter((_, k) => k % 2 === 1);
+    const d = await page
+      .getByTestId('live-trace')
+      .locator('path[data-run=ok]')
+      .last()
+      .getAttribute('d');
+    return [...(d ?? '').matchAll(/-?\d+\.\d/g)]
+      .map((m) => Number(m[0]))
+      .filter((_, k) => k % 2 === 1);
   };
   const a = await ys();
   expect(a.length).toBeGreaterThan(10);

@@ -242,10 +242,17 @@ for (const [width, kind] of [
 test('the Live tab opens the full-screen Live screen; the old Practice addresses go there', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('./');
-  await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Live' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main', exact: true })
+    .getByRole('link', { name: 'Live' })
+    .click();
   await expect(page).toHaveURL(/#\/live$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Live');
-  for (const old of ['#/practice', '#/practice/live', '#/practice/drill/pitch']) {
+  for (const old of [
+    '#/practice',
+    '#/practice/live',
+    '#/practice/drill/pitch',
+  ]) {
     await page.goto('./#/');
     await page.goto(`./${old}`);
     await expect(page).toHaveURL(/#\/live$/);

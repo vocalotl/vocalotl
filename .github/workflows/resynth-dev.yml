@@ -72,4 +72,5 @@ jobs:
             out/reference.json
       - uses: actions/upload-artifact@v4
         if: inputs.keep_audio == 'true'
-        with: { name: resynth-dev-audio, path: work/variants, retention-days: 3 }
+        with:
+          { name: resynth-dev-audio, path: work/variants, retention-days: 3 }

@@ -1,4 +1,5 @@
 """Synthetic lines for score.py (no audio, no corpus). python3 -I -m pytest bench/rejection/test_score.py -q"""
+
 import json, os, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -6,7 +7,14 @@ import score  # noqa: E402
 
 
 def take(group, spk, fatal=None, fatals=None, snr=25.0, excluded=None, error=None):
-    r = {"id": f"{group}_{spk}", "group": group, "speaker": spk, "fatal": fatal, "snrDb": snr, "excluded": excluded or {}}
+    r = {
+        "id": f"{group}_{spk}",
+        "group": group,
+        "speaker": spk,
+        "fatal": fatal,
+        "snrDb": snr,
+        "excluded": excluded or {},
+    }
     if fatal:
         r["fatals"] = fatals or [fatal]
     if error:
@@ -45,7 +53,9 @@ def test_no_limit_passes_goes_to_the_floor_when_it_helps():
     for i in range(10):
         c["cv"][i] = take("cv", f"s{i}", "noise", snr=8.0)
     d = score.decide(c)
-    assert not d["pass"] and d["cut"] == 15 and not d["passes_after"]  # 10 dB changes nothing for 8 dB takes
+    assert (
+        not d["pass"] and d["cut"] == 15 and not d["passes_after"]
+    )  # 10 dB changes nothing for 8 dB takes
     for i in range(10):
         c["cv"][i] = take("cv", f"s{i}", "noise", snr=11.0 if i < 3 else 8.0)
     d = score.decide(c)
@@ -60,13 +70,21 @@ def test_small_classes_are_not_judged():
 
 
 def test_writes_pooled_tables_without_ids():
-    rows = [take(k, f"spk{i}", excluded={"breath": "noise"} if i % 4 == 0 else {}) for k in score.CLASSES for i in range(30)]
+    rows = [
+        take(k, f"spk{i}", excluded={"breath": "noise"} if i % 4 == 0 else {})
+        for k in score.CLASSES
+        for i in range(30)
+    ]
     rows[0] = take("vctk_mic1", "spk0", "short", snr=None)
     rows.append({**take("vctk_mic1", "spk1", "text"), "cross": "storm"})
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "r.jsonl")
         open(p, "w").write("\n".join(json.dumps(r) for r in rows) + "\n")
-        subprocess.run([sys.executable, "-I", score.__file__, f"{d}/o.md", f"{d}/o.json", p], check=True, capture_output=True)
+        subprocess.run(
+            [sys.executable, "-I", score.__file__, f"{d}/o.md", f"{d}/o.json", p],
+            check=True,
+            capture_output=True,
+        )
         md = open(f"{d}/o.md").read()
         res = json.load(open(f"{d}/o.json"))
     assert "spk" not in md and "spk" not in json.dumps(res)
@@ -76,10 +94,16 @@ def test_writes_pooled_tables_without_ids():
 
 
 def test_pooled_speakers_count_distinct_people():
-    assert score.person(take("vctk_mic1", "p1")) == score.person(take("vctk_mic2", "p1"))
-    assert score.person(take("libri_dev-clean", "7")) != score.person(take("libri_dev-other", "8"))
+    assert score.person(take("vctk_mic1", "p1")) == score.person(
+        take("vctk_mic2", "p1")
+    )
+    assert score.person(take("libri_dev-clean", "7")) != score.person(
+        take("libri_dev-other", "8")
+    )
     c = {k: [] for k in score.CLASSES}
     c["vctk_mic1"] = [take("vctk_mic1", "p1"), take("vctk_mic1", "p2")]
     c["vctk_mic2"] = [take("vctk_mic2", "p1")]
-    c["cv"] = [take("cv", "p1")]  # another corpus: a different person with the same id string
+    c["cv"] = [
+        take("cv", "p1")
+    ]  # another corpus: a different person with the same id string
     assert len({score.person(r) for k in score.CLASSES for r in c[k]}) == 3

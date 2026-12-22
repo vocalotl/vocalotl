@@ -58,10 +58,8 @@
     <Card as="section" class="today" aria-labelledby="home-dash-h">
       <div class="grow">
         <div class="small muted">
-          {dateText(now, { weekday: true })} · last session {agoText(
-            sum.latest.createdAt,
-            now,
-          )}
+          {dateText(now, { weekday: true })} · last session
+          {agoText(sum.latest.createdAt, now)}
         </div>
         <h1 id="home-dash-h">Record today’s session</h1>
         <p class="muted">
@@ -102,7 +100,8 @@
         variant="ghost"
         class="setgoal"
         href="#/goal"
-        data-testid="set-goal">Set a goal</Button
+        data-testid="set-goal"
+        >Set a goal</Button
       >
     {/if}
 

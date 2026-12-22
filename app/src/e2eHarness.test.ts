@@ -14,7 +14,10 @@ describe('e2e harness', () => {
   let url = '';
   beforeAll(async () => {
     mkdirSync(join(dist, 'assets'));
-    writeFileSync(join(dist, 'index.html'), '<script src="./assets/index-a.js"></script>');
+    writeFileSync(
+      join(dist, 'index.html'),
+      '<script src="./assets/index-a.js"></script>',
+    );
     writeFileSync(join(dist, 'assets/index-a.js'), 'mine()');
     server = createServer((req, res) => {
       const body = served[req.url!];
@@ -33,10 +36,16 @@ describe('e2e harness', () => {
     served['/assets/index-a.js'] = 'mine()';
     await expect(checkServedBuild(url, dist)).resolves.toBeUndefined();
     served['/assets/index-a.js'] = 'theirs()';
-    await expect(checkServedBuild(url, dist)).rejects.toThrow(/does not serve this checkout's build: assets\/index-a\.js/);
+    await expect(checkServedBuild(url, dist)).rejects.toThrow(
+      /does not serve this checkout's build: assets\/index-a\.js/,
+    );
     served['/'] = '<script src="./assets/index-b.js"></script>';
-    await expect(checkServedBuild(url, dist)).rejects.toThrow(/does not serve this checkout's build: index\.html/);
-    await expect(checkServedBuild(url, join(dist, 'none'))).rejects.toThrow(/No local build/);
+    await expect(checkServedBuild(url, dist)).rejects.toThrow(
+      /does not serve this checkout's build: index\.html/,
+    );
+    await expect(checkServedBuild(url, join(dist, 'none'))).rejects.toThrow(
+      /No local build/,
+    );
   });
 
   it('builds its own site, on a free port, and never reuses a server', () => {

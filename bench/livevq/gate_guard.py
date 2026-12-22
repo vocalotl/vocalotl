@@ -14,8 +14,15 @@ def refusals(split, run_attempt, run_id, doc, artifacts):
         return []
     out = []
     if int(run_attempt) > 1:
-        out.append(f"run_attempt {run_attempt} > 1: a re-run of a confirm run is a second scoring")
-    prior = [a["workflow_run"]["id"] for a in artifacts if a.get("name") == "live-vq-gate-score-confirm" and str(a["workflow_run"]["id"]) != str(run_id)]
+        out.append(
+            f"run_attempt {run_attempt} > 1: a re-run of a confirm run is a second scoring"
+        )
+    prior = [
+        a["workflow_run"]["id"]
+        for a in artifacts
+        if a.get("name") == "live-vq-gate-score-confirm"
+        and str(a["workflow_run"]["id"]) != str(run_id)
+    ]
     if prior:
         out.append(f"a confirm score artifact exists from run {prior[0]}")
     if RECORD.search(doc):
@@ -25,7 +32,13 @@ def refusals(split, run_attempt, run_id, doc, artifacts):
 
 def main(argv):
     split, attempt, run_id, doc_p, art_p = argv
-    r = refusals(split, attempt, run_id, open(doc_p, encoding="utf-8").read(), json.load(open(art_p)))
+    r = refusals(
+        split,
+        attempt,
+        run_id,
+        open(doc_p, encoding="utf-8").read(),
+        json.load(open(art_p)),
+    )
     for x in r:
         print("refused: " + x)
     return 1 if r else 0

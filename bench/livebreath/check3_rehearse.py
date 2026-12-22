@@ -14,15 +14,25 @@ FS = 16000
 
 
 def main(out):
-    x, fs = sf.read(os.path.join(REPO, "app/tests/fixtures/fixture.wav"), dtype="float64")
+    x, fs = sf.read(
+        os.path.join(REPO, "app/tests/fixtures/fixture.wav"), dtype="float64"
+    )
     assert fs == FS
-    passage = x[13 * FS : len(x) - 2 * FS]  # layout of make_fixture.py: 13 s before the passage, 2 s after
-    text = " ".join(open(os.path.join(REPO, "crates/align/data/rainbow.txt"), encoding="utf-8").read().split())
+    passage = x[
+        13 * FS : len(x) - 2 * FS
+    ]  # layout of make_fixture.py: 13 s before the passage, 2 s after
+    text = " ".join(
+        open(os.path.join(REPO, "crates/align/data/rainbow.txt"), encoding="utf-8")
+        .read()
+        .split()
+    )
     rng = np.random.default_rng(7)
     os.makedirs(os.path.join(out, "wav"), exist_ok=True)
     os.makedirs(os.path.join(out, "noise"), exist_ok=True)
     rows = []
-    for k, (sp, gain, sex) in enumerate((("fake0000000000a1", 1.0, "F"), ("fake0000000000b2", 0.5, "M"))):
+    for k, (sp, gain, sex) in enumerate(
+        (("fake0000000000a1", 1.0, "F"), ("fake0000000000b2", 0.5, "M"))
+    ):
         for j in range(9):
             pad = rng.standard_normal(FS // 2) * 10 ** (-62 / 20)
             y = np.concatenate([pad, gain * passage, pad])

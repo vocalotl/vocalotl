@@ -22,14 +22,18 @@ export function freePorts(n: number): number[] {
     .map(Number);
 }
 
-const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 12);
+const sha = (b: Uint8Array) =>
+  createHash('sha256').update(b).digest('hex').slice(0, 12);
 
 /// Throws unless `baseUrl` serves the build in `dist`: index.html (which names the hashed main script and style), every
 /// file under assets/ and data/, byte for byte.
 export async function checkServedBuild(baseUrl: string, dist = DIST) {
-  const off = 'To test a site that is not this build (with E2E_BASE_URL), set E2E_CHECK_BUILD=0.';
+  const off =
+    'To test a site that is not this build (with E2E_BASE_URL), set E2E_CHECK_BUILD=0.';
   if (!existsSync(join(dist, 'index.html')))
-    throw new Error(`No local build to compare ${baseUrl} with: ${dist}/index.html is missing. Run "npm run build". ${off}`);
+    throw new Error(
+      `No local build to compare ${baseUrl} with: ${dist}/index.html is missing. Run "npm run build". ${off}`,
+    );
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
   const files = ['index.html'];
   for (const dir of ['assets', 'data'])

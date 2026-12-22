@@ -79,7 +79,9 @@ describe('MapInspector', () => {
       onpick: () => {},
     });
     // the title is the heading (or the sheet's name line), which is also what a screen reader reads
-    expect(container.querySelector('.top h2, .top .name')?.textContent).toBe(title);
+    expect(container.querySelector('.top h2, .top .name')?.textContent).toBe(
+      title,
+    );
     expect(container.textContent).not.toMatch(/voice\s+voice/i);
   });
 

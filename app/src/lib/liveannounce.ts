@@ -16,7 +16,8 @@ export class Announcer {
       this.#since = nowMs;
     }
     if (!status || status === this.#said) return null;
-    if (nowMs - this.#since < HOLD_MS || nowMs - this.#lastAt < GAP_MS) return null;
+    if (nowMs - this.#since < HOLD_MS || nowMs - this.#lastAt < GAP_MS)
+      return null;
     this.#said = status;
     this.#lastAt = nowMs;
     return status;
@@ -46,7 +47,8 @@ export class Settle<T> {
       this.#cand = v;
       this.#since = nowMs;
     }
-    if (this.#cand !== this.#shown && nowMs - this.#since >= this.holdMs) this.#shown = this.#cand;
+    if (this.#cand !== this.#shown && nowMs - this.#since >= this.holdMs)
+      this.#shown = this.#cand;
     return this.#shown;
   }
 

@@ -6,8 +6,8 @@ The owner asked the lead to write the text ("You can handle privacy policy", 202
 
 ## Screens
 
-| Screen | PNGs (`png/`) |
-|---|---|
+| Screen       | PNGs (`png/`)                                                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Privacy page | [1440](png/privacy-1440-full.png), [390](png/privacy-390-full.png), [dark 1440](png/privacy-dark-1440-full.png), [dark 390](png/privacy-dark-390-full.png) |
 
 ## Build shape (proposed)
@@ -18,15 +18,15 @@ The owner asked the lead to write the text ("You can handle privacy policy", 202
 
 ## Facts the text relies on (checked)
 
-| Statement | Evidence |
-|---|---|
-| Analysis on device, no server | Analysis loads `dsp` and `graph` from the same origin (`app/src/lib/analysis.ts`); the CSP has `connect-src 'self'` (`app/index.html`). |
-| A visit loads files from vocalotl.github.io only | Every `fetch` is same-origin (`reference.ts`, `thresholds.ts`, `App.svelte`, `ListenPage.svelte`); fonts are self-hosted; the privacy e2e spec checks the request log. |
-| Settings kept in this browser | `localStorage` for theme, microphone and storage settings (`theme.ts`, `micpref.ts`, `storageSettings.ts`). |
-| Recordings off by default, progress on by default | `storage-architecture.md` rule 1. |
-| One Google permission, hidden folder, token in memory | `drive-security-review.md` sections 2.5, 3.3; owner decisions 2026-12-15. |
-| Delete everything revokes; Drive deletes are final | `drive-security-review.md` sections 3.6, 4.5. |
-| No cookies | The app sets none. Google's sign-in popup is on Google's own domain and is covered by Google's policy. |
+| Statement                                             | Evidence                                                                                                                                                               |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Analysis on device, no server                         | Analysis loads `dsp` and `graph` from the same origin (`app/src/lib/analysis.ts`); the CSP has `connect-src 'self'` (`app/index.html`).                                |
+| A visit loads files from vocalotl.github.io only      | Every `fetch` is same-origin (`reference.ts`, `thresholds.ts`, `App.svelte`, `ListenPage.svelte`); fonts are self-hosted; the privacy e2e spec checks the request log. |
+| Settings kept in this browser                         | `localStorage` for theme, microphone and storage settings (`theme.ts`, `micpref.ts`, `storageSettings.ts`).                                                            |
+| Recordings off by default, progress on by default     | `storage-architecture.md` rule 1.                                                                                                                                      |
+| One Google permission, hidden folder, token in memory | `drive-security-review.md` sections 2.5, 3.3; owner decisions 2026-12-15.                                                                                              |
+| Delete everything revokes; Drive deletes are final    | `drive-security-review.md` sections 3.6, 4.5.                                                                                                                          |
+| No cookies                                            | The app sets none. Google's sign-in popup is on Google's own domain and is covered by Google's policy.                                                                 |
 
 ## Self-critique and accessibility
 

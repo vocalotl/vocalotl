@@ -3,6 +3,7 @@
 Why: the owner's review of the first app. It was mostly black and white, text instead of colour and icons, had no hover or easing, had a map you could not zoom or filter where close dots could not be clicked, used "labelled male/female", had a separate sessions page with unclear navigation, and had no progress chart. The UX survey (researcher, 2026-12-12) is summarised at the end. These decisions are binding for the implementation steps below.
 
 ## Information architecture
+
 - Hash routes: `#/` Home, `#/progress` Progress, `#/map` Map, and later `#/practice`.
 - Mobile: a bottom nav of Lucide icon plus label. Desktop: the same items in the top bar.
 - Theme, export, import and about go in a settings menu (gear icon).
@@ -17,6 +18,7 @@ Why: the owner's review of the first app. It was mostly black and white, text in
   - "Voices near you".
 
 ## Visual system
+
 - Groups (owner decision, which reverses the earlier no-pink/blue rule): Female is a saturated rose (about #D6336C) and Male a saturated cobalt (about #2563EB), each with a tuned dark-mode step.
   - Shapes stay as backup: circle for female, triangle for male.
   - Labels are just "Female" and "Male". The note that these are the dataset's self-reported labels moves into the info disclosure.
@@ -34,6 +36,7 @@ Why: the owner's review of the first app. It was mostly black and white, text in
 - Axolotl: one simple SVG line character in 3 poses (waving, listening, sleeping), used only in onboarding, loading (gills pulse) and empty states. Never next to a result judgement.
 
 ## Map v2
+
 - Zoom and pan with d3-zoom: wheel, drag and pinch.
   - Buttons: +, −, reset and "Find me". Keyboard: + − 0 and the arrow keys.
   - Zoom range 1x to 12x.
@@ -51,6 +54,7 @@ Why: the owner's review of the first app. It was mostly black and white, text in
 - Mobile: the map embedded in a page is static, so one finger scrolls the page. "Explore" opens a full-screen map where one finger pans.
 
 ## Audio
+
 - Circular play button whose SVG ring fills with progress (stroke-dashoffset updated per animation frame).
   - The icon morphs between play and pause.
   - It shows the remaining seconds.
@@ -58,18 +62,20 @@ Why: the owner's review of the first app. It was mostly black and white, text in
 - One clip plays at a time.
 
 ## Progress
+
 - Two stacked time charts that share the date axis: pitch (log Hz) and resonance.
   - Each session is a point with its 95% band.
   - A baseline line and a target band the user sets.
 - Trend sentence ("Your resonance is trending up"): shown only when a change exceeds both:
   - 1.96·sqrt(se1²+se2²);
   - the method's cross-session smallest detectable change (SDC).
-  Until M3b is scored, this uses the dev estimate in `bench/DEV_M3B.md` for the method the app runs. It is replaced when the scored method ships.
+    Until M3b is scored, this uses the dev estimate in `bench/DEV_M3B.md` for the method the app runs. It is replaced when the scored method ships.
 - Flag resonance points where F0 rose more than 2 semitones from baseline: a hollow marker and a short note, because resonance estimates drift slightly with pitch.
 - Below the charts: the session list with a calendar strip.
 - Empty state when there are fewer than 2 sessions: a ghosted chart and "Record again on another day to see a trend".
 
 ## Build steps
+
 Each step is one implementer, in this order; steps 2 and 3 may run in parallel after step 1.
 
 1. **Foundation and navigation.**
@@ -83,6 +89,7 @@ Each step is one implementer, in this order; steps 2 and 3 may run in parallel a
    - Acceptance: the reliable-change rule is a pure, tested function; e2e with seeded IndexedDB renders N points and the F0 flag.
 
 ## Survey references
+
 - Acoustic Genderspace Viewer: select a point, see its stats and play it.
 - Genderfluent: getting-started checklist and calendar.
 - Euphonia: per-take dashboard.
@@ -94,6 +101,8 @@ Each step is one implementer, in this order; steps 2 and 3 may run in parallel a
 - Observable: zoomable scatterplot with Delaunay find plus zoom.
 
 ## Design process (owner, 2026-12-12)
+
 Every design step uses Anthropic's design plugin skills, the reference for design work: https://github.com/anthropics/knowledge-work-plugins/tree/main/design (skills in `design/skills/`):
+
 - **Before reporting**, the implementer runs `design-system` (audit of tokens and components), `accessibility-review` and `ux-copy` over its changes.
 - **Before a step counts as done**, the lead runs `design-critique` on the step's screenshots, at 390 and 1280 px, light and dark.

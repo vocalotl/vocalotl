@@ -33,12 +33,12 @@
       : status !== 'none' && sync === 'failed'
         ? `Upload to ${place} failed.`
         : status === 'results'
-      ? `Results saved to ${place}.`
-      : status === 'both'
-        ? `Recording and results saved to ${place}.`
-        : status === 'recording'
-          ? `Recording saved to ${place}.`
-          : 'Nothing from this session is saved.',
+          ? `Results saved to ${place}.`
+          : status === 'both'
+            ? `Recording and results saved to ${place}.`
+            : status === 'recording'
+              ? `Recording saved to ${place}.`
+              : 'Nothing from this session is saved.',
   );
 </script>
 
@@ -69,14 +69,16 @@
       variant="primary"
       icon={RefreshCw}
       onclick={onretry}
-      data-testid="status-retry">Retry</Button
+      data-testid="status-retry"
+      >Retry</Button
     >
   {:else if status !== 'none'}
     <Button
       variant="danger-outline"
       aria-label="Delete this session"
       onclick={ondelete}
-      data-testid="status-delete">Delete</Button
+      data-testid="status-delete"
+      >Delete</Button
     >
   {/if}
 </section>

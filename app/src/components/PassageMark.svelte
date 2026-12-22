@@ -29,7 +29,8 @@
   aria-label={label}
   aria-hidden={label ? undefined : 'true'}
   data-passage={info.id}
-><Icon size={Math.round(size * 0.6)} /></span>
+  ><Icon size={Math.round(size * 0.6)}
+/></span>
 
 <style>
   .pmark {

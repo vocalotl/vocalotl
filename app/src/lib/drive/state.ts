@@ -64,7 +64,9 @@ export function parseState(text: string | null): DriveState {
     if (typeof o.lastSyncAt === 'number') s.lastSyncAt = o.lastSyncAt;
     if (typeof o.lastConflicts === 'number') s.lastConflicts = o.lastConflicts;
     if (Array.isArray(o.lastConflictIds))
-      s.lastConflictIds = o.lastConflictIds.filter((x): x is string => typeof x === 'string').slice(0, 50);
+      s.lastConflictIds = o.lastConflictIds
+        .filter((x): x is string => typeof x === 'string')
+        .slice(0, 50);
     const e = o.lastError as { kind?: unknown; message?: unknown } | undefined;
     if (e && typeof e.kind === 'string' && typeof e.message === 'string')
       s.lastError = { kind: e.kind, message: e.message };
@@ -72,7 +74,9 @@ export function parseState(text: string | null): DriveState {
       for (const [k, v] of Object.entries(o.items)) {
         const x = v as Partial<Entry>;
         if (
-          (x.kind === 'progress' || x.kind === 'recording' || x.kind === 'goal') &&
+          (x.kind === 'progress' ||
+            x.kind === 'recording' ||
+            x.kind === 'goal') &&
           typeof x.id === 'string' &&
           typeof x.rev === 'number' &&
           typeof x.hash === 'string'
@@ -133,7 +137,11 @@ export function fingerprint(text: string): string {
     h1 = Math.imul(h1 ^ c, 2654435761);
     h2 = Math.imul(h2 ^ c, 1597334677);
   }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  h1 =
+    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 =
+    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }

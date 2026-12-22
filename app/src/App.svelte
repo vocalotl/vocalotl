@@ -14,7 +14,11 @@
   import { activeDestination, placeName } from './lib/destination';
   import { placeDisabled, STORAGE_SETTINGS_KEY } from './lib/storageSettings';
   import { reloadSettings, storageSettings } from './lib/settingsStore.svelte';
-  import { bumpSessions, justSaved, sessionsRev } from './lib/sessionsStore.svelte';
+  import {
+    bumpSessions,
+    justSaved,
+    sessionsRev,
+  } from './lib/sessionsStore.svelte';
   import { applyTheme, loadTheme, THEME_KEY, type Theme } from './design/theme';
   import { listenToOtherTabs } from './lib/crosstab';
   import { PERCEPTION_KEY } from './lib/perceptionSetting';
@@ -112,7 +116,8 @@
       if (all || key === THEME_KEY) {
         theme = loadTheme();
         document.documentElement.toggleAttribute('data-theme', false);
-        if (theme !== 'auto') document.documentElement.setAttribute('data-theme', theme);
+        if (theme !== 'auto')
+          document.documentElement.setAttribute('data-theme', theme);
       }
     }),
   );
@@ -151,16 +156,20 @@
     const stopMedia = startMedia();
     applyTheme(theme);
     const loads: Promise<unknown>[] = [];
-    loads.push(loadReference(`${base}data/reference.json`).then(
-      (r) => (reference = r),
-      () =>
-        (flow.error =
-          'The comparison voices could not be loaded. Reload the page to try again.'),
-    ));
-    loads.push(loadThresholds(`${base}data/thresholds.json`).then(
-      (t) => (flow.thresholds = t),
-      () => (flow.thresholds = null),
-    ));
+    loads.push(
+      loadReference(`${base}data/reference.json`).then(
+        (r) => (reference = r),
+        () =>
+          (flow.error =
+            'The comparison voices could not be loaded. Reload the page to try again.'),
+      ),
+    );
+    loads.push(
+      loadThresholds(`${base}data/thresholds.json`).then(
+        (t) => (flow.thresholds = t),
+        () => (flow.thresholds = null),
+      ),
+    );
     for (const p of PASSAGES)
       loads.push(
         fetch(`${base}data/${p.text}`)
@@ -187,7 +196,13 @@
   // Escape does what the close button does. An open dialog or menu takes its own Escape first.
   function onEscape(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || !focus) return;
-    if (leaveOpen || document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [aria-expanded="true"]')) return;
+    if (
+      leaveOpen ||
+      document.querySelector(
+        '[role="dialog"], [role="alertdialog"], [role="menu"], [aria-expanded="true"]',
+      )
+    )
+      return;
     e.preventDefault();
     leave();
   }
@@ -217,168 +232,171 @@
   {:else if router.route === 'live'}
     <Live {reference} />
   {:else}
-  {#if focus}
-    <FocusHeader
-      steps={stepper.steps}
-      current={stepper.current}
-      onclose={leave}
-      closeLabel={flow.step === 'first-use' ? 'Back' : undefined}
-      mic={flow.micLabel}
-      mics={flow.mics}
-      micId={flow.micId}
-      micLocked={flow.step === 'checking' || recording}
-      onmic={(id) => void flow.pickMic(id)}
-      onmics={flow.refreshMics}
-    />
-  {:else if media.compact}
-    <TopBar
-      {recording}
-      time={clock}
-      settings={router.route === 'settings'}
-      onhome={flow.reset}
-    />
-  {:else}
-    <AppNav
-      where="side"
-      live={recording}
-      time={clock}
-      onrecord={flow.record}
-      onhome={flow.reset}
-    />
-  {/if}
-
-  <main
-    class="stack page"
-    class:focusmain={focus}
-    class:session={router.route === 'session'}
-    class:wide={
-      router.route === 'map' ||
-      router.route === 'compare' ||
-      router.route === 'progress' ||
-      router.route === 'session' ||
-      router.route === 'settings' ||
-      (router.route === 'home' && (flow.step === 'start' || flow.step === 'results'))
-    }
-    id="main"
-    tabindex="-1"
-    bind:this={mainEl}
-  >
-    {#if FEATURES.cloudStorage && !focus}<DriveChip />{/if}
-    {#if flow.error}
-      <p class="notice" role="alert" data-testid="error">{flow.error}</p>
-    {/if}
-
-    {#if router.route === 'progress'}
-      <Progress onopen={openSession} {reference} />
-    {:else if router.route === 'map'}
-      <MapPage {reference} />
-    {:else if router.route === 'compare'}
-      <GoalCompare {reference} />
-    {:else if router.route === 'settings'}
-      <SettingsPage
-        {theme}
-        onTheme={setTheme}
-        onMessage={(m, kind) => {
-          messageError = kind === 'error';
-          message = m;
-        }}
-        version={VERSION}
+    {#if focus}
+      <FocusHeader
+        steps={stepper.steps}
+        current={stepper.current}
+        onclose={leave}
+        closeLabel={flow.step === 'first-use' ? 'Back' : undefined}
+        mic={flow.micLabel}
+        mics={flow.mics}
+        micId={flow.micId}
+        micLocked={flow.step === 'checking' || recording}
+        onmic={(id) => void flow.pickMic(id)}
+        onmics={flow.refreshMics}
       />
-    {:else if router.route === 'perception'}
-      <PerceptionWhy />
-    {:else if router.route === 'evidence'}
-      <PerceptionEvidence />
-    {:else if router.route === 'gallery' && import.meta.env.DEV}
-      {#await import('./components/Gallery.svelte') then m}
-        <m.default />
-      {/await}
-    {:else if router.route === 'listen' && import.meta.env.DEV}
-      {#await import('./components/ListenPage.svelte') then m}
-        <m.default />
-      {/await}
-    {:else if router.route === 'session' && router.id}
-      <SessionPage
-        id={router.id}
-        {reference}
-        fresh={justSaved.id === router.id}
-        note={justSaved.id === router.id ? justSaved.note : ''}
-        transient={
-          pendingDelete.session?.id === router.id
-            ? pendingDelete.session
-            : undefined
-        }
-        status={flow.statusOf(router.id)}
-        {place}
-        ondelete={(x) => void requestDelete(x)}
-        onnew={flow.record}
-      />
-    {:else if flow.step === 'start'}
-      <Home
-        {reference}
-        onrecord={flow.startMic}
-        onfile={flow.chooseFile}
-        onopen={openSession}
-      />
-    {:else if flow.step === 'first-use'}
-      <FirstUse oncontinue={() => void flow.firstUseDone()} />
-    {:else if flow.step === 'checking' || flow.step === 'check-result'}
-      <SoundCheck
-        stage={flow.step === 'checking' ? 'checking' : 'result'}
-        elapsed={flow.elapsed}
-        pos={flow.pos}
-        zone={flow.zone}
-        flags={flow.checkFlags}
-        blocked={flow.blocked}
-        report={flow.check}
-        onskip={flow.skipCheck}
-        onagain={flow.runCheck}
-        oncontinue={flow.toPassage}
-      />
-    {:else if flow.step === 'passage' || flow.step === 'recording'}
-      <Reading
-        text={passageText}
-        bind:passage={flow.passage}
-        counts={flow.counts}
-        sayOnce={flow.sayOnce}
+    {:else if media.compact}
+      <TopBar
         {recording}
-        elapsed={flow.elapsed}
-        expected={expectedReadingS(passageText)}
-        pos={flow.pos}
-        zone={flow.zone}
-        bind:saveSession={flow.saveThis}
-        {locked}
-        onstart={flow.startReading}
-        onstop={flow.stopReading}
-        onagain={flow.restartReading}
+        time={clock}
+        settings={router.route === 'settings'}
+        onhome={flow.reset}
       />
-    {:else if flow.step === 'analyzing'}
-      <Analysing />
-    {:else if flow.step === 'not-saved' && flow.notSaved}
-      <NotSaved fatal={flow.notSaved} onretake={flow.retake} />
-    {:else if flow.step === 'results' && flow.unsaved}
-      <SessionPage
-        id={flow.unsaved.id}
-        {reference}
-        fresh
-        note={flow.unsavedNote}
-        transient={flow.unsaved}
-        status={flow.statusOf(flow.unsaved.id)}
-        {place}
-        ondelete={(x) => void requestDelete(x)}
-        onnew={flow.record}
+    {:else}
+      <AppNav
+        where="side"
+        live={recording}
+        time={clock}
+        onrecord={flow.record}
+        onhome={flow.reset}
       />
     {/if}
-  </main>
 
-  {#if media.compact && !focus}
-    <AppNav
-      where="tabs"
-      live={recording}
-      time={clock}
-      onrecord={flow.record}
-      onhome={flow.reset}
-    />
-  {/if}
+    <main
+      class="stack page"
+      class:focusmain={focus}
+      class:session={router.route === 'session'}
+      class:wide={
+        router.route === 'map' ||
+        router.route === 'compare' ||
+        router.route === 'progress' ||
+        router.route === 'session' ||
+        router.route === 'settings' ||
+        (router.route === 'home' &&
+          (flow.step === 'start' || flow.step === 'results'))
+      }
+      id="main"
+      tabindex="-1"
+      bind:this={mainEl}
+    >
+      {#if FEATURES.cloudStorage && !focus}
+        <DriveChip />
+      {/if}
+      {#if flow.error}
+        <p class="notice" role="alert" data-testid="error">{flow.error}</p>
+      {/if}
+
+      {#if router.route === 'progress'}
+        <Progress onopen={openSession} {reference} />
+      {:else if router.route === 'map'}
+        <MapPage {reference} />
+      {:else if router.route === 'compare'}
+        <GoalCompare {reference} />
+      {:else if router.route === 'settings'}
+        <SettingsPage
+          {theme}
+          onTheme={setTheme}
+          onMessage={(m, kind) => {
+            messageError = kind === 'error';
+            message = m;
+          }}
+          version={VERSION}
+        />
+      {:else if router.route === 'perception'}
+        <PerceptionWhy />
+      {:else if router.route === 'evidence'}
+        <PerceptionEvidence />
+      {:else if router.route === 'gallery' && import.meta.env.DEV}
+        {#await import('./components/Gallery.svelte') then m}
+          <m.default />
+        {/await}
+      {:else if router.route === 'listen' && import.meta.env.DEV}
+        {#await import('./components/ListenPage.svelte') then m}
+          <m.default />
+        {/await}
+      {:else if router.route === 'session' && router.id}
+        <SessionPage
+          id={router.id}
+          {reference}
+          fresh={justSaved.id === router.id}
+          note={justSaved.id === router.id ? justSaved.note : ''}
+          transient={
+            pendingDelete.session?.id === router.id
+              ? pendingDelete.session
+              : undefined
+          }
+          status={flow.statusOf(router.id)}
+          {place}
+          ondelete={(x) => void requestDelete(x)}
+          onnew={flow.record}
+        />
+      {:else if flow.step === 'start'}
+        <Home
+          {reference}
+          onrecord={flow.startMic}
+          onfile={flow.chooseFile}
+          onopen={openSession}
+        />
+      {:else if flow.step === 'first-use'}
+        <FirstUse oncontinue={() => void flow.firstUseDone()} />
+      {:else if flow.step === 'checking' || flow.step === 'check-result'}
+        <SoundCheck
+          stage={flow.step === 'checking' ? 'checking' : 'result'}
+          elapsed={flow.elapsed}
+          pos={flow.pos}
+          zone={flow.zone}
+          flags={flow.checkFlags}
+          blocked={flow.blocked}
+          report={flow.check}
+          onskip={flow.skipCheck}
+          onagain={flow.runCheck}
+          oncontinue={flow.toPassage}
+        />
+      {:else if flow.step === 'passage' || flow.step === 'recording'}
+        <Reading
+          text={passageText}
+          bind:passage={flow.passage}
+          counts={flow.counts}
+          sayOnce={flow.sayOnce}
+          {recording}
+          elapsed={flow.elapsed}
+          expected={expectedReadingS(passageText)}
+          pos={flow.pos}
+          zone={flow.zone}
+          bind:saveSession={flow.saveThis}
+          {locked}
+          onstart={flow.startReading}
+          onstop={flow.stopReading}
+          onagain={flow.restartReading}
+        />
+      {:else if flow.step === 'analyzing'}
+        <Analysing />
+      {:else if flow.step === 'not-saved' && flow.notSaved}
+        <NotSaved fatal={flow.notSaved} onretake={flow.retake} />
+      {:else if flow.step === 'results' && flow.unsaved}
+        <SessionPage
+          id={flow.unsaved.id}
+          {reference}
+          fresh
+          note={flow.unsavedNote}
+          transient={flow.unsaved}
+          status={flow.statusOf(flow.unsaved.id)}
+          {place}
+          ondelete={(x) => void requestDelete(x)}
+          onnew={flow.record}
+        />
+      {/if}
+    </main>
+
+    {#if media.compact && !focus}
+      <AppNav
+        where="tabs"
+        live={recording}
+        time={clock}
+        onrecord={flow.record}
+        onhome={flow.reset}
+      />
+    {/if}
   {/if}
 </div>
 

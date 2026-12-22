@@ -7,12 +7,7 @@ import { pendingDelete } from './deferredDelete.svelte';
 import { saveTake } from './destination';
 import type { CheckReport } from './dsp';
 import { explainError } from './errors';
-import {
-  CHECK_S,
-  LevelTracker,
-  meterPos,
-  zoneOf,
-} from './level';
+import { CHECK_S, LevelTracker, meterPos, zoneOf } from './level';
 import { listMics, rememberMic, savedMic, type MicInfo } from './micpref';
 import {
   DEFAULT_PASSAGE,
@@ -31,7 +26,11 @@ import {
   type Fatal,
   type Flag,
 } from './quality';
-import { bumpSessions, justSaved, type TakeStatus } from './sessionsStore.svelte';
+import {
+  bumpSessions,
+  justSaved,
+  type TakeStatus,
+} from './sessionsStore.svelte';
 import { storageSettings, updateSettings } from './settingsStore.svelte';
 import { memoryAudio, type Session } from './storage';
 import { sessionOf, storedStatus, withAudio } from './takeresult';
@@ -125,10 +124,7 @@ export class TakeFlow {
   /** A file chosen before "Before you start" was shown waits for it, like the first microphone recording. */
   #pendingFile: File | null = null;
   /** Microphones whose check passed earlier in this page visit: their check is not asked again. */
-  readonly #checked = new Map<
-    string,
-    { report: CheckReport; flags: Flag[] }
-  >();
+  readonly #checked = new Map<string, { report: CheckReport; flags: Flag[] }>();
   readonly #version: string;
 
   constructor(appVersion: string) {
@@ -218,7 +214,11 @@ export class TakeFlow {
 
   /** Another microphone: the sound check is per microphone, so it starts again. */
   pickMic = async (id: string) => {
-    if (id === this.micId || this.step === 'checking' || this.step === 'recording')
+    if (
+      id === this.micId ||
+      this.step === 'checking' ||
+      this.step === 'recording'
+    )
       return;
     this.error = '';
     try {
@@ -481,7 +481,9 @@ async function pcmOf(
   rate: number,
 ): Promise<Int16Array | null> {
   try {
-    return toInt16(rate === STORE_RATE ? audio : await resample16k(audio, rate));
+    return toInt16(
+      rate === STORE_RATE ? audio : await resample16k(audio, rate),
+    );
   } catch {
     return null;
   }

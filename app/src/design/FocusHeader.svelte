@@ -60,33 +60,33 @@
   {#if title && !steps.length}
     <h1 class="ttl">{title}</h1>
   {:else}
-  <ol class="stepper" aria-label="Steps">
-    {#each steps as s, i (s)}
-      {#if i > 0}
-        <li class="ln" aria-hidden="true"></li>
-      {/if}
-      <li
-        class="st"
-        class:done={i < current}
-        class:cur={i === current}
-        aria-current={i === current ? 'step' : undefined}
-      >
-        <span class="n">
-          {#if i < current}
-            <Check size={14} aria-hidden="true" />
-          {:else}
-            {i + 1}
-          {/if}
-        </span>
-        <span class="lbl"
-          >{s}
-          {#if i < current}
-            <span class="sr-only"> (done)</span>
-          {/if}
-        </span>
-      </li>
-    {/each}
-  </ol>
+    <ol class="stepper" aria-label="Steps">
+      {#each steps as s, i (s)}
+        {#if i > 0}
+          <li class="ln" aria-hidden="true"></li>
+        {/if}
+        <li
+          class="st"
+          class:done={i < current}
+          class:cur={i === current}
+          aria-current={i === current ? 'step' : undefined}
+        >
+          <span class="n">
+            {#if i < current}
+              <Check size={14} aria-hidden="true" />
+            {:else}
+              {i + 1}
+            {/if}
+          </span>
+          <span class="lbl"
+            >{s}
+            {#if i < current}
+              <span class="sr-only"> (done)</span>
+            {/if}
+          </span>
+        </li>
+      {/each}
+    </ol>
   {/if}
   <span class="end">
     {#if mic && onmic}

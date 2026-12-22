@@ -420,7 +420,13 @@ jobs:
       - uses: actions/checkout@v4
         with: { lfs: false }
       - uses: actions/download-artifact@v4
-        with: { name: relabel-human, path: h, run-id: "${{ inputs.model_run || github.run_id }}", github-token: "${{ github.token }}" }
+        with:
+          {
+            name: relabel-human,
+            path: h,
+            run-id: "${{ inputs.model_run || github.run_id }}",
+            github-token: "${{ github.token }}"
+          }
       - uses: actions/download-artifact@v4
         with: { name: relabel-gate, path: g }
       - run: |

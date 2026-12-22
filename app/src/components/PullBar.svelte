@@ -10,7 +10,12 @@
   {#if mag === 0}
     <span class="dot"></span>
   {:else}
-    <span class="f" class:r={dir > 0} class:l={dir < 0} style="width:{mag * 15}%"></span>
+    <span
+      class="f"
+      class:r={dir > 0}
+      class:l={dir < 0}
+      style="width:{mag * 15}%"
+    ></span>
   {/if}
 </span>
 
@@ -22,7 +27,7 @@
     min-width: 72px;
   }
   .div::before {
-    content: '';
+    content: "";
     position: absolute;
     left: 0;
     right: 0;
@@ -32,7 +37,7 @@
     background: var(--grid);
   }
   .div::after {
-    content: '';
+    content: "";
     position: absolute;
     left: 50%;
     top: 1px;

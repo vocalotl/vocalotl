@@ -46,7 +46,12 @@ export class BreathFeed {
     if (this.now() - this.#last >= BREATH_EVERY_MS) {
       this.#last = this.now();
       const reading: BreathReading | null = this.d.breathPush(NONE);
-      this.post({ type: 'breath', reading, session: this.#session, upto: this.#upto });
+      this.post({
+        type: 'breath',
+        reading,
+        session: this.#session,
+        upto: this.#upto,
+      });
     }
   }
 }

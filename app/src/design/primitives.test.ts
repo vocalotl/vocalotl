@@ -258,7 +258,11 @@ describe('GroupMark, ValuePill, Badge and IconBadge', () => {
     expect(container.querySelector('svg')).toBeNull();
   });
   it('an icon badge is decoration', () => {
-    const { container } = render(IconBadge, { icon: Star, name: 'star', pulse: true });
+    const { container } = render(IconBadge, {
+      icon: Star,
+      name: 'star',
+      pulse: true,
+    });
     const b = container.querySelector('[data-icon="star"]');
     expect(b).toHaveAttribute('aria-hidden', 'true');
     expect(b).toHaveClass('pulse');

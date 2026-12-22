@@ -1,4 +1,5 @@
 """Synthetic band-check lines for score.py (no corpus). python3 -I -m pytest bench/bandlimit/test_score.py -q"""
+
 import json, os, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -7,7 +8,15 @@ import score  # noqa: E402
 
 def line(group, spk, variant, after, before=("suspect", 3000)):
     f = lambda s: {"status": s[0], "value": s[1]}
-    return {"id": f"{group}{spk}", "group": group, "speaker": f"{spk}", "variant": variant, "rate": 16000, "before": f(before), "after": f(after)}
+    return {
+        "id": f"{group}{spk}",
+        "group": group,
+        "speaker": f"{spk}",
+        "variant": variant,
+        "rate": 16000,
+        "before": f(before),
+        "after": f(after),
+    }
 
 
 def run(rows):
@@ -27,7 +36,9 @@ def good(group, n=40):
         rows.append(line(group, i, "lp4_16", ("suspect", 3500)))
         rows.append(line(group, i, "lp5_16", ("suspect", 5000)))
         rows.append(line(group, i, "lp7_48", ("suspect", 7000)))
-        rows.append(line(group, i, "link16_48", ("suspect", 8000)))  # reported, no criterion
+        rows.append(
+            line(group, i, "link16_48", ("suspect", 8000))
+        )  # reported, no criterion
     return rows
 
 
@@ -60,8 +71,15 @@ def test_pass_and_each_way_to_fail():
 
 def test_versions_where_the_check_did_not_run_are_left_out_and_small_classes_are_not_scored():
     rows = good("libri_dev-clean")
-    rows += [line("libri_dev-clean", 100 + i, "lp4_16", ("none", None)) for i in range(10)]
-    rows += [line("libri_dev-other", i, "clean16", ("suspect", 3000)) for i in range(19)]  # under 20: reported, not scored
+    rows += [
+        line("libri_dev-clean", 100 + i, "lp4_16", ("none", None)) for i in range(10)
+    ]
+    rows += [
+        line("libri_dev-other", i, "clean16", ("suspect", 3000)) for i in range(19)
+    ]  # under 20: reported, not scored
     res = run(rows)
     assert res["pass"]
-    assert res["cells"]["lp4_16|libri_dev-clean"]["n"] == 50 and res["cells"]["lp4_16|libri_dev-clean"]["n_ran"] == 40
+    assert (
+        res["cells"]["lp4_16|libri_dev-clean"]["n"] == 50
+        and res["cells"]["lp4_16|libri_dev-clean"]["n_ran"] == 40
+    )

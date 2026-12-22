@@ -18,7 +18,10 @@ const TEXTS = {
 type Id = keyof typeof TEXTS;
 
 /** Sessions oldest first: [days ago, passage, pitch Hz, resonance]. Same device for all (the text is the only difference). */
-async function seed(page: Page, rows: [number, Id | undefined, number, number][]) {
+async function seed(
+  page: Page,
+  rows: [number, Id | undefined, number, number][],
+) {
   await page.goto('./');
   await expect(page.getByTestId('start-mic')).toBeVisible();
   await page.evaluate(
@@ -50,7 +53,18 @@ async function seed(page: Page, rows: [number, Id | undefined, number, number][]
               ceilingHz: 5000,
               vowelTokens: 50,
             },
-            passage: { durationS: 60, wordsInScript: 100, wordsFound: 100, garbageFrac: 0, creakFrac: 0, vowelConfMean: 0.9, vowelIntervals: 60, vowelTokens: 50, snrDb: 30, clipFrac: 0 },
+            passage: {
+              durationS: 60,
+              wordsInScript: 100,
+              wordsFound: 100,
+              garbageFrac: 0,
+              creakFrac: 0,
+              vowelConfMean: 0.9,
+              vowelIntervals: 60,
+              vowelTokens: 50,
+              snrDb: 30,
+              clipFrac: 0,
+            },
             checks: { findings: [] },
             flags: [],
           },
@@ -85,13 +99,25 @@ async function toRead(page: Page) {
 }
 /** PASSAGE_SHOTS=dir: also write screenshots of the three screens (for the build report). */
 const shot = (page: Page, name: string) =>
-  process.env.PASSAGE_SHOTS ? page.screenshot({ path: join(process.env.PASSAGE_SHOTS, `${name}.png`) }) : undefined;
+  process.env.PASSAGE_SHOTS
+    ? page.screenshot({ path: join(process.env.PASSAGE_SHOTS, `${name}.png`) })
+    : undefined;
 const tile = (page: Page, id: Id) => page.getByTestId(`pick-${id}`);
 
 async function clean(page: Page, where: string) {
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
-  expect(r.violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const r = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    .analyze();
+  expect(
+    r.violations.map(
+      (v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`,
+    ),
+  ).toEqual([]);
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
   expect(overflow, `${where} overflow`).toBeLessThanOrEqual(0);
 }
 
@@ -125,26 +151,40 @@ test.describe('the picker on the Read step', () => {
     await toRead(page);
     // the usual text is the one of the last session: North Wind
     await expect(tile(page, 'wind')).toHaveAttribute('aria-checked', 'true');
-    await expect(tile(page, 'rainbow')).toHaveAccessibleName('Rainbow, 7 sessions');
-    await expect(tile(page, 'wind')).toHaveAccessibleName('North Wind, 2 sessions');
-    await expect(tile(page, 'bakery')).toHaveAccessibleName('Bakery, 0 sessions');
+    await expect(tile(page, 'rainbow')).toHaveAccessibleName(
+      'Rainbow, 7 sessions',
+    );
+    await expect(tile(page, 'wind')).toHaveAccessibleName(
+      'North Wind, 2 sessions',
+    );
+    await expect(tile(page, 'bakery')).toHaveAccessibleName(
+      'Bakery, 0 sessions',
+    );
     await expect(page.getByTestId('compared-only')).toHaveCount(0);
     await tile(page, 'bakery').click();
-    await expect(page.getByTestId('compared-only')).toHaveText(/Compared only with Bakery/);
+    await expect(page.getByTestId('compared-only')).toHaveText(
+      /Compared only with Bakery/,
+    );
     await tile(page, 'wind').click();
     await expect(page.getByTestId('compared-only')).toHaveCount(0);
   });
 
   test('the next recording starts on the text you used last, and there is no setting for it', async ({ page }) => {
     await page.goto('./');
-    await page.evaluate(() => localStorage.setItem('vocalotl-passage', 'storm'));
+    await page.evaluate(() =>
+      localStorage.setItem('vocalotl-passage', 'storm'),
+    );
     await page.reload();
     await toRead(page);
     await expect(tile(page, 'storm')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('passage')).toContainText(TEXTS.storm[1]);
     await page.goto('./#/settings');
-    await expect(page.getByRole('heading', { name: 'Settings' }).first()).toBeVisible();
-    await expect(page.getByText(/Which text|Reading text|Passage/i)).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Settings' }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Which text|Reading text|Passage/i),
+    ).toHaveCount(0);
   });
 });
 
@@ -152,7 +192,9 @@ test.describe('the result', () => {
   test('the session names its text; a change between two texts is "Not compared · Different text"', async ({ page }) => {
     await seed(page, MIXED);
     await page.goto('./#/session/p8');
-    await expect(page.getByTestId('session-passage')).toContainText('North Wind');
+    await expect(page.getByTestId('session-passage')).toContainText(
+      'North Wind',
+    );
     const cmp = page.getByTestId('compare');
     await expect(page.getByTestId('compare-nocomp')).toBeVisible(); // the session before it was Rainbow
     await expect(cmp).toContainText('Not compared');
@@ -179,8 +221,12 @@ test.describe('the result', () => {
       [1, 'wind', 191, 0.91],
     ]);
     await page.goto('./');
-    await expect(page.getByTestId('change-nocomp')).toContainText('Not compared');
-    await expect(page.getByTestId('change-nocomp')).toContainText('Different text');
+    await expect(page.getByTestId('change-nocomp')).toContainText(
+      'Not compared',
+    );
+    await expect(page.getByTestId('change-nocomp')).toContainText(
+      'Different text',
+    );
   });
 
   test('two sessions of the same text are compared as before', async ({ page }) => {
@@ -200,16 +246,24 @@ test.describe('Progress, one text at a time', () => {
     await page.goto('./#/progress');
     const filter = page.getByTestId('passage-filter');
     await expect(filter.getByRole('button')).toHaveCount(2);
-    await expect(page.getByTestId('filter-wind')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('filter-wind')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('filter-rainbow')).toContainText('7');
     await expect(page.getByTestId('filter-wind')).toContainText('2');
     // North Wind: its 2 sessions are the points, the 7 Rainbow sessions are faint squares, never joined or opened
     await expect(page.getByTestId('pt-pitch')).toHaveCount(2);
     await expect(page.getByTestId('faint-pitch')).toHaveCount(7);
     await expect(page.getByTestId('legend-faint')).toContainText('Rainbow');
-    await expect(page.getByTestId('legend-faint')).toContainText('not compared');
+    await expect(page.getByTestId('legend-faint')).toContainText(
+      'not compared',
+    );
     await page.getByTestId('filter-rainbow').click();
-    await expect(page.getByTestId('filter-rainbow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('filter-rainbow')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('pt-pitch')).toHaveCount(7);
     await expect(page.getByTestId('faint-pitch')).toHaveCount(2);
     await expect(page.getByTestId('legend-faint')).toContainText('North Wind');
@@ -224,11 +278,20 @@ test.describe('Progress, one text at a time', () => {
     await expect(page.getByRole('group', { name: 'Text' })).toBeVisible();
     await page.getByTestId('filter-rainbow').focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('filter-rainbow')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('filter-wind')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('filter-rainbow')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByTestId('filter-wind')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     await page.getByTestId('filter-wind').focus();
     await page.keyboard.press('Space');
-    await expect(page.getByTestId('filter-wind')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('filter-wind')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   test('with one text there is no control and no faint squares', async ({ page }) => {
@@ -250,11 +313,19 @@ test.describe('Progress, one text at a time', () => {
     ]);
     await page.goto('./#/progress');
     // opens on the text with the sessions to draw (the latest text has one); picking Storm asks for its second
-    await expect(page.getByTestId('filter-rainbow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('filter-rainbow')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('pt-pitch')).toHaveCount(2);
     await page.getByTestId('filter-storm').click();
-    await expect(page.getByTestId('filter-storm')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('one-session')).toContainText('One session of this text');
+    await expect(page.getByTestId('filter-storm')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByTestId('one-session')).toContainText(
+      'One session of this text',
+    );
   });
 });
 
@@ -288,7 +359,10 @@ const espeak = spawnSync('espeak-ng', ['--version']).status === 0;
 test('after the preload, offline: a Bakery reading is analysed on the Bakery graph, no request, and the session is Bakery', async ({ page, context }) => {
   test.skip(!espeak, 'espeak-ng is not installed');
   test.setTimeout(240_000);
-  const text = readFileSync(resolve(import.meta.dirname, '../../crates/align/data/bakery.txt'), 'utf8');
+  const text = readFileSync(
+    resolve(import.meta.dirname, '../../crates/align/data/bakery.txt'),
+    'utf8',
+  );
   const wav = speakPadded(text); // padded with silence: see speakPadded
   const seen: string[] = [];
   context.on('request', (r) => {
@@ -298,18 +372,36 @@ test('after the preload, offline: a Bakery reading is analysed on the Bakery gra
   await page.evaluate(() => localStorage.setItem('vocalotl-passage', 'bakery'));
   await page.reload();
   await expect(page.getByTestId('start-mic')).toBeVisible();
-  await page.waitForFunction(() => (window as unknown as { __preload?: unknown }).__preload, null, { timeout: 30_000 });
-  const pre = await page.evaluate(() => (window as unknown as { __preload: { bytes: number; ready: boolean } }).__preload);
+  await page.waitForFunction(
+    () => (window as unknown as { __preload?: unknown }).__preload,
+    null,
+    { timeout: 30_000 },
+  );
+  const pre = await page.evaluate(
+    () =>
+      (window as unknown as { __preload: { bytes: number; ready: boolean } })
+        .__preload,
+  );
   expect(pre.ready).toBe(true);
   // every passage's text and graph was fetched by the preload
-  const files = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname));
+  const files = await page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .map((r) => new URL(r.name).pathname),
+  );
   for (const f of ['rainbow', 'wind', 'bakery', 'storm']) {
-    expect(files.some((p) => p.endsWith(`/data/${f}.txt`)), `${f}.txt`).toBe(true);
+    expect(
+      files.some((p) => p.endsWith(`/data/${f}.txt`)),
+      `${f}.txt`,
+    ).toBe(true);
   }
   await context.setOffline(true);
   const mark = seen.length;
   await page.getByTestId('file-input').setInputFiles(wav);
-  await expect(page.getByTestId('session-title')).toHaveText('Your result today', { timeout: 90_000 });
+  await expect(page.getByTestId('session-title')).toHaveText(
+    'Your result today',
+    { timeout: 90_000 },
+  );
   await expect(page.getByTestId('pitch')).toBeVisible();
   await expect(page.getByTestId('session-passage')).toContainText('Bakery');
   expect(seen.slice(mark)).toEqual([]);
@@ -318,8 +410,12 @@ test('after the preload, offline: a Bakery reading is analysed on the Bakery gra
       new Promise<string[]>((ok) => {
         const o = indexedDB.open('vocalotl');
         o.onsuccess = () => {
-          const g = o.result.transaction('sessions').objectStore('sessions').getAll();
-          g.onsuccess = () => ok(g.result.map((s: { passage?: string }) => s.passage ?? ''));
+          const g = o.result
+            .transaction('sessions')
+            .objectStore('sessions')
+            .getAll();
+          g.onsuccess = () =>
+            ok(g.result.map((s: { passage?: string }) => s.passage ?? ''));
         };
       }),
   );
@@ -335,8 +431,12 @@ const storedPassages = (page: Page) =>
       new Promise<string[]>((ok) => {
         const o = indexedDB.open('vocalotl');
         o.onsuccess = () => {
-          const g = o.result.transaction('sessions').objectStore('sessions').getAll();
-          g.onsuccess = () => ok(g.result.map((s: { passage?: string }) => s.passage ?? ''));
+          const g = o.result
+            .transaction('sessions')
+            .objectStore('sessions')
+            .getAll();
+          g.onsuccess = () =>
+            ok(g.result.map((s: { passage?: string }) => s.passage ?? ''));
         };
       }),
   );
@@ -344,18 +444,31 @@ for (const id of Object.keys(TEXTS) as Id[])
   test(`a file of ${id} is stored as ${id} whichever text was used last`, async ({ page }) => {
     test.skip(!espeak, 'espeak-ng is not installed');
     test.setTimeout(240_000);
-    const text = readFileSync(resolve(import.meta.dirname, `../../crates/align/data/${id}.txt`), 'utf8');
+    const text = readFileSync(
+      resolve(import.meta.dirname, `../../crates/align/data/${id}.txt`),
+      'utf8',
+    );
     const wav = speak(text);
     const last = id === 'storm' ? 'rainbow' : 'storm';
     await page.goto('./');
-    await page.evaluate((l) => localStorage.setItem('vocalotl-passage', l), last);
+    await page.evaluate(
+      (l) => localStorage.setItem('vocalotl-passage', l),
+      last,
+    );
     await page.reload();
     await expect(page.getByTestId('start-mic')).toBeVisible();
     const t0 = Date.now();
     await page.getByTestId('file-input').setInputFiles(wav);
-    await expect(page.getByTestId('session-title')).toHaveText('Your result today', { timeout: 90_000 });
-    console.log(`${id} file, last used ${last}: ${Date.now() - t0} ms to the result`);
-    await expect(page.getByTestId('session-passage')).toContainText(TEXTS[id][0]);
+    await expect(page.getByTestId('session-title')).toHaveText(
+      'Your result today',
+      { timeout: 90_000 },
+    );
+    console.log(
+      `${id} file, last used ${last}: ${Date.now() - t0} ms to the result`,
+    );
+    await expect(page.getByTestId('session-passage')).toContainText(
+      TEXTS[id][0],
+    );
     expect(await storedPassages(page)).toEqual([id]);
   });
 
@@ -370,7 +483,14 @@ test('a reading of no passage is not saved (the words are not found: "Didn’t m
   await page.getByTestId('file-input').setInputFiles(wav);
   // analysed as the last text used; it fails the passage gate, so the take is not saved and nothing is stored
   // which of the two words depends on the share of unmatched audio (over 25%: not the text); both come from the passage gate
-  await expect(page.getByTestId('not-saved')).toHaveAttribute('data-reason', /^(text|short)$/, { timeout: 90_000 });
-  await expect(page.getByTestId('not-saved-meter')).toHaveAttribute('aria-label', /of \d+ words heard/);
+  await expect(page.getByTestId('not-saved')).toHaveAttribute(
+    'data-reason',
+    /^(text|short)$/,
+    { timeout: 90_000 },
+  );
+  await expect(page.getByTestId('not-saved-meter')).toHaveAttribute(
+    'aria-label',
+    /of \d+ words heard/,
+  );
   expect(await storedPassages(page)).toEqual([]);
 });

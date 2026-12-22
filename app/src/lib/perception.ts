@@ -168,7 +168,9 @@ function erf(x: number) {
   const t = 1 / (1 + 0.3275911 * x);
   const y =
     1 -
-    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) *
+      t +
+      0.254829592) *
       t *
       Math.exp(-x * x);
   return s * y;
@@ -176,7 +178,10 @@ function erf(x: number) {
 
 /// The middle 90 % (5th to 95th percentile) of the model's reference voices for one cue: the female and male class Gaussians
 /// of the frozen model, weighted equally, in the unit shown. Not a histogram of any dataset.
-export function likelyRange(m: M3Model, id: M3Cue): { lo: number; hi: number; min: number; max: number } {
+export function likelyRange(
+  m: M3Model,
+  id: M3Cue,
+): { lo: number; hi: number; min: number; max: number } {
   const i = (m.cues as M3Cue[]).indexOf(id);
   const { center, scale } = m.standardisation;
   const mu = [0, 1].map((k) => m.classes.mu[k][i]);
@@ -186,7 +191,8 @@ export function likelyRange(m: M3Model, id: M3Cue): { lo: number; hi: number; mi
     let hi = 30;
     for (let n = 0; n < 80; n++) {
       const mid = (lo + hi) / 2;
-      const cdf = 0.5 * Phi((mid - mu[0]) / sd[0]) + 0.5 * Phi((mid - mu[1]) / sd[1]);
+      const cdf =
+        0.5 * Phi((mid - mu[0]) / sd[0]) + 0.5 * Phi((mid - mu[1]) / sd[1]);
       if (cdf < p) lo = mid;
       else hi = mid;
     }
@@ -201,7 +207,10 @@ export function likelyRange(m: M3Model, id: M3Cue): { lo: number; hi: number; mi
 // ---------- effect of a cue in one recording ----------
 /// Leave-one-out log-likelihood ratio (nats, F over M) thresholds for the words: under 0.5 little or no effect, then
 /// a little (< 2), some (< 5), a lot.
-export function effectOf(llr: number | undefined): { dir: -1 | 0 | 1; mag: 0 | 1 | 2 | 3 } {
+export function effectOf(llr: number | undefined): {
+  dir: -1 | 0 | 1;
+  mag: 0 | 1 | 2 | 3;
+} {
   if (llr === undefined || !Number.isFinite(llr)) return { dir: 0, mag: 0 };
   const a = Math.abs(llr);
   const mag = a < 0.5 ? 0 : a < 2 ? 1 : a < 5 ? 2 : 3;
@@ -209,7 +218,9 @@ export function effectOf(llr: number | undefined): { dir: -1 | 0 | 1; mag: 0 | 1
 }
 const MAG_WORD = { 1: 'a little', 2: 'some', 3: 'a lot' } as const;
 export function effectWords(e: { dir: number; mag: number }): string {
-  return e.mag === 0 ? 'Little or no effect' : `${MAG_WORD[e.mag as 1 | 2 | 3]} toward ${e.dir > 0 ? 'feminine' : 'masculine'}`;
+  return e.mag === 0
+    ? 'Little or no effect'
+    : `${MAG_WORD[e.mag as 1 | 2 | 3]} toward ${e.dir > 0 ? 'feminine' : 'masculine'}`;
 }
 export const PULL_WORDS = {
   1: 'Higher pulls feminine',
@@ -231,15 +242,33 @@ export interface CueView {
 }
 
 export type PerceptionView =
-  | { kind: 'estimate'; band: Band; span: Span | null; title: string; cues: CueView[]; top: CueView[]; missing: CueView[]; modelSha: string }
-  | { kind: 'less'; unusual: { name: string; icon: IconKey; text: string; tag: string }[]; cues: CueView[]; modelSha: string }
+  | {
+      kind: 'estimate';
+      band: Band;
+      span: Span | null;
+      title: string;
+      cues: CueView[];
+      top: CueView[];
+      missing: CueView[];
+      modelSha: string;
+    }
+  | {
+      kind: 'less';
+      unusual: { name: string; icon: IconKey; text: string; tag: string }[];
+      cues: CueView[];
+      modelSha: string;
+    }
   | { kind: 'short' | 'noisy'; voicedS: number; modelSha: string };
 
 export function toInput(c: Cues): M3Input {
   return c;
 }
 
-function view(m: M3Model, r: M3Result & { status: 'ok' }, values: Record<M3Cue, number>): CueView[] {
+function view(
+  m: M3Model,
+  r: M3Result & { status: 'ok' },
+  values: Record<M3Cue, number>,
+): CueView[] {
   return CUES.map((meta) => {
     const raw = values[meta.id];
     const missing = !Number.isFinite(raw);
@@ -252,7 +281,9 @@ function view(m: M3Model, r: M3Result & { status: 'ok' }, values: Record<M3Cue, 
       text: missing ? '' : fmtCue(meta.id, value),
       range,
       rangeText: [fmtCue(meta.id, range.lo), fmtCue(meta.id, range.hi)],
-      effect: missing ? { dir: 0, mag: 0 } : effectOf(r.cueContributions[meta.id]),
+      effect: missing
+        ? { dir: 0, mag: 0 }
+        : effectOf(r.cueContributions[meta.id]),
       noise: NOISE_BAND[meta.id].text,
       experimental: NOISE_BAND[meta.id].experimental,
     };
@@ -267,7 +298,11 @@ export function perceptionView(m: M3Model, cues: Cues): PerceptionView {
   const modelSha = m.provenance.params_sha256;
   if (r.status === 'unusable') {
     const short = !(cues.f0VoicedSeconds >= m.f0_min_voiced_s);
-    return { kind: short ? 'short' : 'noisy', voicedS: cues.f0VoicedSeconds, modelSha };
+    return {
+      kind: short ? 'short' : 'noisy',
+      voicedS: cues.f0VoicedSeconds,
+      modelSha,
+    };
   }
   const cv = view(m, r, values);
   if (r.lessCertain) {
@@ -279,7 +314,11 @@ export function perceptionView(m: M3Model, cues: Cues): PerceptionView {
         const i = (m.cues as M3Cue[]).indexOf(c.meta.id);
         const x = (values[c.meta.id] - center[i]) / scale[i];
         const z = Math.min(
-          ...[0, 1].map((k) => Math.abs(x - m.classes.mu[k][i]) / Math.sqrt(m.classes.sigma[k][i][i])),
+          ...[0, 1].map(
+            (k) =>
+              Math.abs(x - m.classes.mu[k][i]) /
+              Math.sqrt(m.classes.sigma[k][i][i]),
+          ),
         );
         return { c, z, x, i };
       })
@@ -290,11 +329,16 @@ export function perceptionView(m: M3Model, cues: Cues): PerceptionView {
         name: u.c.meta.name,
         icon: u.c.meta.icon,
         text: u.c.text,
-        tag: u.x > Math.max(m.classes.mu[0][u.i], m.classes.mu[1][u.i]) ? 'Above most' : 'Below most',
+        tag:
+          u.x > Math.max(m.classes.mu[0][u.i], m.classes.mu[1][u.i])
+            ? 'Above most'
+            : 'Below most',
       }));
     return { kind: 'less', unusual, cues: cv, modelSha };
   }
-  const sorted = cv.filter((c) => !c.missing).sort((a, b) => b.effect.mag - a.effect.mag);
+  const sorted = cv
+    .filter((c) => !c.missing)
+    .sort((a, b) => b.effect.mag - a.effect.mag);
   return {
     kind: 'estimate',
     band: r.band,

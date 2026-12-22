@@ -4,13 +4,13 @@ Owner, 2026-12-21 (on QA2 O1): "No we should detect bad recordings in general." 
 
 ## Mockups
 
-| State | 390 px | 1440 px | Dark |
-|---|---|---|---|
-| Not counted: didn't match the text (38 / 100 words) | `png/badrec-text-390.png` | `png/badrec-text-1440.png` | `png/badrec-text-dark-*.png` |
-| Not counted: too short | `png/badrec-short-390.png` | `png/badrec-short-1440.png` | `png/badrec-short-dark-*.png` |
-| Not counted: too quiet | `png/badrec-quiet-390.png` | `png/badrec-quiet-1440.png` | `png/badrec-quiet-dark-*.png` |
-| Not counted: too noisy | `png/badrec-noise-390.png` | `png/badrec-noise-1440.png` | `png/badrec-noise-dark-*.png` |
-| Caveat on a saved result (too loud) | `png/badrec-caveat-390.png` (`-full`) | `png/badrec-caveat-1440.png` | `png/badrec-caveat-dark-*.png` |
+| State                                               | 390 px                                | 1440 px                      | Dark                           |
+| --------------------------------------------------- | ------------------------------------- | ---------------------------- | ------------------------------ |
+| Not counted: didn't match the text (38 / 100 words) | `png/badrec-text-390.png`             | `png/badrec-text-1440.png`   | `png/badrec-text-dark-*.png`   |
+| Not counted: too short                              | `png/badrec-short-390.png`            | `png/badrec-short-1440.png`  | `png/badrec-short-dark-*.png`  |
+| Not counted: too quiet                              | `png/badrec-quiet-390.png`            | `png/badrec-quiet-1440.png`  | `png/badrec-quiet-dark-*.png`  |
+| Not counted: too noisy                              | `png/badrec-noise-390.png`            | `png/badrec-noise-1440.png`  | `png/badrec-noise-dark-*.png`  |
+| Caveat on a saved result (too loud)                 | `png/badrec-caveat-390.png` (`-full`) | `png/badrec-caveat-1440.png` | `png/badrec-caveat-dark-*.png` |
 
 The rows below say "Not counted", the tag as first drawn; the owner renamed it "Not saved" (Owner answers) and `badrec.html` and the PNGs now show the new tag.
 
@@ -58,6 +58,7 @@ Earlier answers the build relies on: "No we should detect bad recordings in gene
 Reviewer did not author the rule or mockups. Checked against `guidelines.md`, the shipped result screens, `qa2-mic.html`, and every cited document.
 
 **Evidence check.** Confirmed from the cited files: passage gate 104/104, 105/105, 105/105, 0/314, 24/24 + 16/16 and 0/120 + 0/48 (`mfa-labels-results.md` B), words found min 88.0% and garbage max 4.6% (`passage-shift-results.md`), RMSE 0.0158 / slope 0.899 clean and 0.0425 / 0.661 stress (`bench/RESULTS_v3.md`), clean arm SNR 15–40 dB white noise (`gen.py`), aligner 97.8 / 97.2 / 98.0 / 97.5% (`crates/align/README.md`; clipping is 25% of peak, `evalsets.py`), hum 3.32 vs 3.32 st, 6.70 vs 6.88% and 86 of 117 (`pitch-sdc-dev-results.md`, `f0-gating-hum.md`), 7.6% (`change.ts`), 3.8 vs 3 dB AGC. Problems found and fixed in `bad-recordings.md`:
+
 - The "Too noisy" evidence blames noise for the stress-arm loss, but that arm also has a phone channel, µ-law, glottis and nasality changes, and is synthetic; the same arm is quoted again for the band limit. Now stated as confounded; the rule is provisional below 15 dB.
 - "Too quiet": the doc said "peak −41 dBFS" against a p95 RMS limit. It is the same statistic (`peakDb` = p95 of 20 ms RMS); the iPhone margin to −60 is about 19 dB. Now stated with the device numbers.
 - `unsure-alignment`: the 0.52 is word confidence; the check uses vowel confidence. Wording corrected, no figure claimed for vowels.

@@ -21,33 +21,33 @@ New files: `mockups/goal-start.html`, `goal-edit.html`, `goal-mix.html`, `map-fr
 
 ## Pass 1: design critique
 
-| Finding | Severity | Change made |
-|---|---|---|
-| Compare: the "What changed" table broke into the wrong columns (a CSS rule sized every SVG, icons included, to 100% width) | red | Rule scoped to chart SVGs; all rows checked again at 1440 and 390 |
-| Compare: "Against your goal" used difference bars around zero, so the target sat left of zero and read as nonsense | red | Replaced by one axis per part with the target band and both takes (A filled, B hollow) with their ranges |
-| Home and goal editor: strip labels rendered at 9 px because the SVG was scaled down | yellow | Strips drawn at the width they are shown at (300 to 480 px), labels 12 px |
-| Map: the rotated "darker / brighter" labels overlapped the axis title in small maps | yellow | Direction words moved inside the plot corners with a surface halo; axis title stays rotated |
-| Mix page: favourite summary drew two dots on zero with no meaning | yellow | Replaced by an axis per part with C and G marked and the derived range |
-| Goal lines were long ("your 95% range 183–204 overlaps it") | yellow | Shortened to "8 Hz above · 95% range 183–204 reaches it"; the pitch-check sentence only on Progress and Session |
-| Compare pickers wrapped to two lines on phone | green | Short dates on phone ("A · 2 Dec") |
-| Map toolbar wrapped on phone | green | Voice count hidden below 640 px |
-| Map list: values printed "−0.00" and "−0.0" | green | Zero shown as 0.00 / 0.0 |
-| Map list never showed a voice without a clip | green | One row shows "No clip" so the state is drawn |
-| Progress resonance chart still drew female and male margins on a label-free screen | yellow | `series()` `noGroups` flag; goal pages use it |
-| Hierarchy | ok | Each page has one filled button at most (Continue / Save goal in focus mode; Record elsewhere). Home keeps "New recording" secondary |
+| Finding                                                                                                                    | Severity | Change made                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Compare: the "What changed" table broke into the wrong columns (a CSS rule sized every SVG, icons included, to 100% width) | red      | Rule scoped to chart SVGs; all rows checked again at 1440 and 390                                                                    |
+| Compare: "Against your goal" used difference bars around zero, so the target sat left of zero and read as nonsense         | red      | Replaced by one axis per part with the target band and both takes (A filled, B hollow) with their ranges                             |
+| Home and goal editor: strip labels rendered at 9 px because the SVG was scaled down                                        | yellow   | Strips drawn at the width they are shown at (300 to 480 px), labels 12 px                                                            |
+| Map: the rotated "darker / brighter" labels overlapped the axis title in small maps                                        | yellow   | Direction words moved inside the plot corners with a surface halo; axis title stays rotated                                          |
+| Mix page: favourite summary drew two dots on zero with no meaning                                                          | yellow   | Replaced by an axis per part with C and G marked and the derived range                                                               |
+| Goal lines were long ("your 95% range 183–204 overlaps it")                                                                | yellow   | Shortened to "8 Hz above · 95% range 183–204 reaches it"; the pitch-check sentence only on Progress and Session                      |
+| Compare pickers wrapped to two lines on phone                                                                              | green    | Short dates on phone ("A · 2 Dec")                                                                                                   |
+| Map toolbar wrapped on phone                                                                                               | green    | Voice count hidden below 640 px                                                                                                      |
+| Map list: values printed "−0.00" and "−0.0"                                                                                | green    | Zero shown as 0.00 / 0.0                                                                                                             |
+| Map list never showed a voice without a clip                                                                               | green    | One row shows "No clip" so the state is drawn                                                                                        |
+| Progress resonance chart still drew female and male margins on a label-free screen                                         | yellow   | `series()` `noGroups` flag; goal pages use it                                                                                        |
+| Hierarchy                                                                                                                  | ok       | Each page has one filled button at most (Continue / Save goal in focus mode; Record elsewhere). Home keeps "New recording" secondary |
 
 ## Pass 2: accessibility review (WCAG 2.1 AA)
 
 Automated: axe-core (wcag2a, wcag2aa, wcag21aa, best-practice) over all 8 pages and 11 states, light and dark, 1440 and 390. First run: `aria-required-children` x2 on `goal-mix` (lists without list items). Fixed. Final run: 0 violations everywhere.
 
-| Check | Result |
-|---|---|
-| Contrast | Only existing tokens. Objective tags: accent on accent-soft 4.7:1 (light), link step on soft 6.9:1 (dark). Chart text `--text-muted` 6.9:1 / 8.0:1. "Doesn't count" note: text on `--warn-soft` 15:1, icon `--warn` 5.0:1 |
-| Colour alone | Never: target = dashed outline plus the word; status = icon plus word; take A filled vs B hollow plus letters; labels on = circle vs triangle plus "(self-reported)" |
-| Keyboard | Objectives are radio groups (one tab stop, arrows move); the range thumbs are `role=slider` with `aria-valuetext` ("185 Hz") and number fields next to them; map: arrow keys move to the next voice that way, Enter selects, F favourites, L opens the list; the list rows are one tab stop with arrow keys (focus state drawn in `map-free-list-1440` and `goal-edit-focus-1440`) |
-| Targets | Buttons, chips, radios 36 px under a fine pointer and 44 px under `pointer: coarse`; thumbs 22 px with a 44 px hit area; play rings 44 / 64 px |
-| Screen-reader names | Every chart `role=img` with a sentence (start, now, target); favourite toggles `aria-pressed` with "Add voice C to favourites"; picker buttons "Take A: Wed 2 Dec. Change"; the compare table uses table roles with row headers; no-clip rows say "No clip" |
-| Motion | No new animation; existing motion tokens apply |
+| Check               | Result                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contrast            | Only existing tokens. Objective tags: accent on accent-soft 4.7:1 (light), link step on soft 6.9:1 (dark). Chart text `--text-muted` 6.9:1 / 8.0:1. "Doesn't count" note: text on `--warn-soft` 15:1, icon `--warn` 5.0:1                                                                                                                                                          |
+| Colour alone        | Never: target = dashed outline plus the word; status = icon plus word; take A filled vs B hollow plus letters; labels on = circle vs triangle plus "(self-reported)"                                                                                                                                                                                                               |
+| Keyboard            | Objectives are radio groups (one tab stop, arrows move); the range thumbs are `role=slider` with `aria-valuetext` ("185 Hz") and number fields next to them; map: arrow keys move to the next voice that way, Enter selects, F favourites, L opens the list; the list rows are one tab stop with arrow keys (focus state drawn in `map-free-list-1440` and `goal-edit-focus-1440`) |
+| Targets             | Buttons, chips, radios 36 px under a fine pointer and 44 px under `pointer: coarse`; thumbs 22 px with a 44 px hit area; play rings 44 / 64 px                                                                                                                                                                                                                                     |
+| Screen-reader names | Every chart `role=img` with a sentence (start, now, target); favourite toggles `aria-pressed` with "Add voice C to favourites"; picker buttons "Take A: Wed 2 Dec. Change"; the compare table uses table roles with row headers; no-clip rows say "No clip"                                                                                                                        |
+| Motion              | No new animation; existing motion tokens apply                                                                                                                                                                                                                                                                                                                                     |
 
 ## Not fixed
 

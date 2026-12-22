@@ -28,7 +28,9 @@
       {#each RATES as r (r.label)}
         <li>
           <span>{r.label}</span>
-          <span class="bar" aria-hidden="true"><i style:width="{r.pct}%"></i></span>
+          <span class="bar" aria-hidden="true"
+            ><i style:width="{r.pct}%"></i
+          ></span>
           <b>{r.pct}%</b>
         </li>
       {/each}

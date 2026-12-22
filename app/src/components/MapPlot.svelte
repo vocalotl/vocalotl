@@ -241,8 +241,7 @@
   /** The trail point under the pointer or focus (its card shows). */
   let hoverPast = $state<number | null>(null);
 
-  const onTrail = (e: Event) =>
-    !!(e.target as Element).closest?.('.pastlink');
+  const onTrail = (e: Event) => !!(e.target as Element).closest?.('.pastlink');
   function pickAt(e: MouseEvent, radius: number): Hit | null {
     const r = svg!.getBoundingClientRect();
     const x = e.clientX - r.left;
@@ -348,10 +347,7 @@
       shape: g?.shape ?? 'circle',
       color: g?.color ?? 'var(--ref-dot)',
       corpus: reference.corpus?.[i] ?? '',
-      numbers: [
-        reference.f0[i].toFixed(0),
-        String(resPct(reference.scale[i])),
-      ],
+      numbers: [reference.f0[i].toFixed(0), String(resPct(reference.scale[i]))],
       clip: !reference.clip?.[i]
         ? ''
         : d > 0
@@ -371,12 +367,7 @@
   });
 </script>
 
-<div
-  class="plot"
-  class:preview
-  bind:clientWidth={cw}
-  style:height="{box.h}px"
->
+<div class="plot" class:preview bind:clientWidth={cw} style:height="{box.h}px">
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <svg
     bind:this={svg}
@@ -505,7 +496,9 @@
       {#if !preview}
         <!-- over the dots and your range, under you, your sessions and the selected voice -->
         <text x={box.l + 6} y={box.t + 14} class="dir halo">↑ brighter</text>
-        <text x={box.l + 6} y={box.h - box.b - 8} class="dir halo">↓ darker</text>
+        <text x={box.l + 6} y={box.h - box.b - 8} class="dir halo"
+          >↓ darker</text
+        >
       {/if}
       {#if trail.length}
         <MapTrail
@@ -517,11 +510,16 @@
           onenter={() => (hover = null)}
         />
       {/if}
-      {#if start && !preview && Number.isFinite(start.f0) && Number.isFinite(start.scale)}
+      {#if start &&
+      !preview &&
+      Number.isFinite(start.f0) &&
+      Number.isFinite(start.scale)}
         {@const [sx, sy] = toScreen(view, base.x(start.f0), base.y(start.scale))}
         <g aria-hidden="true" data-testid="map-start">
           <path d="M{sx} {sy - 7}l7 7l-7 7l-7 -7z" class="startmark" />
-          <text x={sx - 18} y={sy + 4} text-anchor="end" class="startlab">Start</text>
+          <text x={sx - 18} y={sy + 4} text-anchor="end" class="startlab"
+            >Start</text
+          >
         </g>
       {/if}
       {#if you}
@@ -542,7 +540,11 @@
       <!-- favourites are drawn last, so a selected voice or you never hides a star -->
       {#each favs as fi (fi)}
         {@const [fx, fy] = toScreen(view, bx[fi], by[fi])}
-        <g transform="translate({fx - 8} {fy - 8}) scale(.6667)" aria-hidden="true" data-testid="map-fav">
+        <g
+          transform="translate({fx - 8} {fy - 8}) scale(.6667)"
+          aria-hidden="true"
+          data-testid="map-fav"
+        >
           <path d={STAR} class="favstar" />
         </g>
       {/each}
@@ -576,13 +578,15 @@
         day: p.date ? trailDay(p.date) : '',
         numbers: [p.f0.toFixed(0), fmtRes(p.scale)],
       }}
-      place={tipPlace(x, y, box, {
-        width: 240,
-        gap: 24,
-        low: 0.7,
-        up: 20,
-        down: 20,
-      })}
+      place={
+        tipPlace(x, y, box, {
+          width: 240,
+          gap: 24,
+          low: 0.7,
+          up: 20,
+          down: 20,
+        })
+      }
       data-testid="pastcard"
     />
   {/if}
@@ -606,7 +610,9 @@
     />
   {/if}
 
-  {#if !preview}<span class="sr-only" data-testid="domain">Showing {ranges}</span>{/if}
+  {#if !preview}
+    <span class="sr-only" data-testid="domain">Showing {ranges}</span>
+  {/if}
 </div>
 
 <style>

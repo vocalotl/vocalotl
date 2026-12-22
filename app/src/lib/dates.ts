@@ -7,7 +7,9 @@ export function dateText(
 ): string {
   const d = new Date(t);
   const year =
-    o.year === 'always' || (o.year === 'if-not-this-year' && d.getFullYear() !== new Date().getFullYear());
+    o.year === 'always' ||
+    (o.year === 'if-not-this-year' &&
+      d.getFullYear() !== new Date().getFullYear());
   return d.toLocaleDateString(undefined, {
     ...(o.weekday ? { weekday: 'short' } : {}),
     day: 'numeric',
@@ -17,10 +19,14 @@ export function dateText(
 }
 
 /// "Mon 3 Nov", and the year when it is not this year: the date of a session in lists and cards.
-export const sessionDay = (t: When) => dateText(t, { weekday: true, year: 'if-not-this-year' });
+export const sessionDay = (t: When) =>
+  dateText(t, { weekday: true, year: 'if-not-this-year' });
 
 export const timeOfDay = (t: When) =>
-  new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  new Date(t).toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
 /// How many calendar days before `now` a moment was, in words: "today", "yesterday", "5 days ago".
 export function agoText(t: When, now = new Date()): string {

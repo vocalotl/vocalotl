@@ -33,6 +33,7 @@ export class LiveFeed {
     // blocks still on their way after a reset are dropped: nothing would ever read them
     if (!this.#stream || m.session !== this.#session) return;
     const u = this.#stream.push(m.audio);
-    if (u) this.post({ type: 'frames', ...u, sent: m.sent, session: this.#session });
+    if (u)
+      this.post({ type: 'frames', ...u, sent: m.sent, session: this.#session });
   }
 }

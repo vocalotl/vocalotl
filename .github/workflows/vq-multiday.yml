@@ -12,20 +12,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {subset: train-clean-360, shard: 0, shards: 6}
-          - {subset: train-clean-360, shard: 1, shards: 6}
-          - {subset: train-clean-360, shard: 2, shards: 6}
-          - {subset: train-clean-360, shard: 3, shards: 6}
-          - {subset: train-clean-360, shard: 4, shards: 6}
-          - {subset: train-clean-360, shard: 5, shards: 6}
-          - {subset: train-other-500, shard: 0, shards: 8}
-          - {subset: train-other-500, shard: 1, shards: 8}
-          - {subset: train-other-500, shard: 2, shards: 8}
-          - {subset: train-other-500, shard: 3, shards: 8}
-          - {subset: train-other-500, shard: 4, shards: 8}
-          - {subset: train-other-500, shard: 5, shards: 8}
-          - {subset: train-other-500, shard: 6, shards: 8}
-          - {subset: train-other-500, shard: 7, shards: 8}
+          - { subset: train-clean-360, shard: 0, shards: 6 }
+          - { subset: train-clean-360, shard: 1, shards: 6 }
+          - { subset: train-clean-360, shard: 2, shards: 6 }
+          - { subset: train-clean-360, shard: 3, shards: 6 }
+          - { subset: train-clean-360, shard: 4, shards: 6 }
+          - { subset: train-clean-360, shard: 5, shards: 6 }
+          - { subset: train-other-500, shard: 0, shards: 8 }
+          - { subset: train-other-500, shard: 1, shards: 8 }
+          - { subset: train-other-500, shard: 2, shards: 8 }
+          - { subset: train-other-500, shard: 3, shards: 8 }
+          - { subset: train-other-500, shard: 4, shards: 8 }
+          - { subset: train-other-500, shard: 5, shards: 8 }
+          - { subset: train-other-500, shard: 6, shards: 8 }
+          - { subset: train-other-500, shard: 7, shards: 8 }
     steps:
       - uses: actions/checkout@v4
         with:

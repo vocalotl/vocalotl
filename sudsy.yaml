@@ -70,7 +70,8 @@ overrides:
         rules:
           no-self-compare: "off"
   # TEMPORARY: sudsy 0.0.4 reads `a.list[...]` / `a.set[...]` as a subscript of the builtin type; drop when fixed upstream.
-  - files: ["bench/m3/resynth/fetch_base_locked.py", "crates/align/train/stage_a.py"]
+  - files:
+      ["bench/m3/resynth/fetch_base_locked.py", "crates/align/train/stage_a.py"]
     python:
       lint:
         rules:

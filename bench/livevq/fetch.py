@@ -45,7 +45,9 @@ def main():
                     os.makedirs(f"{raw}/{spk}/{ch}", exist_ok=True)
                     with open(f"{raw}/{spk}/{ch}/{row['id']}.flac", "wb") as f:
                         f.write(row["audio"]["bytes"])
-                    trans.setdefault(spk, {}).setdefault(ch, {})[row["id"]] = row["text"]
+                    trans.setdefault(spk, {}).setdefault(ch, {})[row["id"]] = row[
+                        "text"
+                    ]
         pf.close()
         os.remove(dest)
         print("file", path, sorted(ids & want), flush=True)
@@ -61,7 +63,11 @@ def main():
         ids = sorted(random.Random(f"{SEED}:{s}:{ch}").sample(ids, N_UTT))
         for j, u in enumerate(ids):
             rel = f"wav/{clean(s)}_{clean(u)}.wav"
-            if not to_wav(open(f"{raw}/{s}/{ch}/{u}.flac", "rb").read(), "flac", os.path.join(work, rel)):
+            if not to_wav(
+                open(f"{raw}/{s}/{ch}/{u}.flac", "rb").read(),
+                "flac",
+                os.path.join(work, rel),
+            ):
                 print("ffmpeg failed", u, flush=True)
                 continue
             text = clean(trans[s][ch][u])
@@ -73,10 +79,14 @@ def main():
                 for var, y in copies(x).items():
                     vrel = f"wav/{clean(s)}~{var}_{clean(u)}.wav"
                     sf.write(os.path.join(work, vrel), y, fs, subtype="PCM_16")
-                    world.append(("world", f"{clean(s)}~{var}", clean(u), vrel, text, meta))
+                    world.append(
+                        ("world", f"{clean(s)}~{var}", clean(u), vrel, text, meta)
+                    )
         print("speaker", s, ch, flush=True)
     # base speakers first (A then B in utterance order), then the copies grouped by unit in VARIANTS order
-    world.sort(key=lambda r: (r[1].split("~")[0], VARIANTS.index(r[1].split("~")[1]), r[2]))
+    world.sort(
+        key=lambda r: (r[1].split("~")[0], VARIANTS.index(r[1].split("~")[1]), r[2])
+    )
     with open(f"{work}/manifest.tsv", "w") as f:
         for r in rows + world:
             f.write("\t".join(r) + "\n")

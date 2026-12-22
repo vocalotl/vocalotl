@@ -121,7 +121,12 @@ function parse(f: {
   const p = f.appProperties;
   if (!f.id || !p) return null;
   const kind = p.kind;
-  if (kind !== 'progress' && kind !== 'recording' && kind !== 'store' && kind !== 'goal')
+  if (
+    kind !== 'progress' &&
+    kind !== 'recording' &&
+    kind !== 'store' &&
+    kind !== 'goal'
+  )
     return null;
   if (!p.id || !ID_RE.test(p.id)) return null;
   const rev = Number(p.rev);
@@ -202,13 +207,19 @@ export interface FileProps {
   storeId?: string;
 }
 /// On an update a property is removed by sending null: a file that comes back to life must lose its "deleted" mark.
-const props = (p: FileProps, create: boolean): Record<string, string | null> => ({
+const props = (
+  p: FileProps,
+  create: boolean,
+): Record<string, string | null> => ({
   kind: p.kind,
   id: p.id,
   rev: String(p.rev),
   v: '1',
   ...(p.deleted
-    ? { deleted: '1', ...(p.keep ? { keep: '1' } : create ? {} : { keep: null }) }
+    ? {
+        deleted: '1',
+        ...(p.keep ? { keep: '1' } : create ? {} : { keep: null }),
+      }
     : create
       ? {}
       : { deleted: null, keep: null }),

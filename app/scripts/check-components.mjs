@@ -25,7 +25,9 @@ function strings(node, out = []) {
     if (node.type === 'Text') out.push(node.data);
     else if (node.type === 'Literal') out.push(String(node.value));
     else if (node.type === 'TemplateElement') out.push(node.value.raw);
-    else for (const [k, v] of Object.entries(node)) if (k !== 'metadata') strings(v, out);
+    else
+      for (const [k, v] of Object.entries(node))
+        if (k !== 'metadata') strings(v, out);
   }
   return out;
 }
@@ -40,8 +42,7 @@ function classTokens(element) {
   return out;
 }
 
-const isGlobal = (s) =>
-  s.type === 'PseudoClassSelector' && s.name === 'global';
+const isGlobal = (s) => s.type === 'PseudoClassSelector' && s.name === 'global';
 /// A selector with a compound that Svelte scopes, such as the `.own` of `.own > :global(.other)`.
 const isScoped = (selector) =>
   selector.children.some(
@@ -162,10 +163,14 @@ function classNames(e, out = []) {
       words(t, i > 0 && /^\S/.test(t), i < list.length - 1 && /\S$/.test(t));
     });
   if (Array.isArray(e))
-    parts(e, (p) => p.type === 'Text', (p) => p.data, (p) => p.expression);
+    parts(
+      e,
+      (p) => p.type === 'Text',
+      (p) => p.data,
+      (p) => p.expression,
+    );
   else if (e.type === 'ExpressionTag') classNames(e.expression, out);
-  else if (e.type === 'Literal' && typeof e.value === 'string')
-    words(e.value);
+  else if (e.type === 'Literal' && typeof e.value === 'string') words(e.value);
   else if (e.type === 'TemplateLiteral')
     parts(
       e.quasis.flatMap((q, i) => [q, ...e.expressions.slice(i, i + 1)]),
@@ -267,7 +272,8 @@ export function compareClasses(found, allow) {
   const problems = found
     .filter((f) => !allow[f.file]?.[f.name])
     .map(
-      (f) => `${f.file}: line ${f.line}: class "${f.name}" has no style that reaches it`,
+      (f) =>
+        `${f.file}: line ${f.line}: class "${f.name}" has no style that reaches it`,
     );
   for (const [file, names] of Object.entries(allow))
     for (const name of Object.keys(names))
@@ -296,7 +302,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const byFile = checkFolder(join(app, 'src'));
   if (process.argv.includes('--list')) {
     for (const [file, found] of Object.entries(byFile))
-      for (const f of found) console.log(`${file}:${f.line} ${f.rule} ${f.what}`);
+      for (const f of found)
+        console.log(`${file}:${f.line} ${f.rule} ${f.what}`);
     for (const f of checkClasses(join(app, 'src')))
       console.log(`${f.file}:${f.line} unstyled-class ${f.name}`);
   } else {

@@ -72,7 +72,9 @@ def main(paths):
     units = load(paths)
     figs = {c: cond_figures(units, c) for c in CONDS}
     print(f"speakers: {len(units)}")
-    print("| condition | speakers read | E1 mean of speaker means (dB) | speaker means, range | pooled mean | pooled mean abs | updates read by both | read by one only (app / study) | voice over noise app / study, median | E2 | reading without voice over noise |")
+    print(
+        "| condition | speakers read | E1 mean of speaker means (dB) | speaker means, range | pooled mean | pooled mean abs | updates read by both | read by one only (app / study) | voice over noise app / study, median | E2 | reading without voice over noise |"
+    )
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     for c in CONDS:
         f = figs[c]
@@ -83,7 +85,15 @@ def main(paths):
             f"{fmt(f['von_app_median'], 2, False)} / {fmt(f['von_study_median'], 2, False)} | {fmt(f['e2'], 2)} | {fmt(f['value_no_von_share'], 4, False)} |"
         )
     ok, bad = verdict(figs)
-    print("decision: " + ("PASS (E1 within %.2f dB in every condition, E2 within %.1f dB at 30, 20 and 15 dB)" % (TOL_MEAN_DB, TOL_VON_DB) if ok else "FAIL: " + "; ".join(bad)))
+    print(
+        "decision: "
+        + (
+            "PASS (E1 within %.2f dB in every condition, E2 within %.1f dB at 30, 20 and 15 dB)"
+            % (TOL_MEAN_DB, TOL_VON_DB)
+            if ok
+            else "FAIL: " + "; ".join(bad)
+        )
+    )
     return figs
 
 

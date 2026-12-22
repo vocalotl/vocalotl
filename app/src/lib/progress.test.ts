@@ -156,4 +156,3 @@ describe('time range and axes', () => {
     expect(short.every((t) => !t.line)).toBe(true);
   });
 });
-

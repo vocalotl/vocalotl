@@ -39,17 +39,31 @@ describe('summarize', () => {
       ({
         ...s(day, scale),
         source: 'microphone',
-        device: { userAgent: 'u', settings: { deviceId: id }, sampleRate: 48000 },
+        device: {
+          userAgent: 'u',
+          settings: { deviceId: id },
+          sampleRate: 48000,
+        },
       }) as unknown as Session;
     const r = summarize([mic(9, 1.3, 'b'), mic(1, 1.0, 'a')])!;
     expect(r.change!.comparable).toBe(false);
     expect(r.change!.reliable).toBe(false);
-    expect(summarize([mic(9, 1.3, 'a'), mic(1, 1.0, 'a')])!.change!.reliable).toBe(true);
+    expect(
+      summarize([mic(9, 1.3, 'a'), mic(1, 1.0, 'a')])!.change!.reliable,
+    ).toBe(true);
   });
   it('compares with the first earlier session of the same text, not the first overall', () => {
     const t = (day: number, scale: number, passage?: 'bakery') =>
-      ({ ...s(day, scale), ...(passage ? { passage } : {}) }) as unknown as Session;
-    const r = summarize([t(9, 1.3), t(5, 1.2), t(3, 1.0, 'bakery'), t(1, 1.0)])!;
+      ({
+        ...s(day, scale),
+        ...(passage ? { passage } : {}),
+      }) as unknown as Session;
+    const r = summarize([
+      t(9, 1.3),
+      t(5, 1.2),
+      t(3, 1.0, 'bakery'),
+      t(1, 1.0),
+    ])!;
     expect(r.first.id).toBe('1');
     const r2 = summarize([t(9, 1.3), t(5, 1.2), t(1, 1.0, 'bakery')])!;
     expect(r2.first.id).toBe('5');

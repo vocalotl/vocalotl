@@ -23,7 +23,9 @@ def version_files(daps, seg=None):
     unpacked inside daps) and names that are not version files are skipped; two files for one speaker and version are an error."""
     skip = os.path.realpath(seg) + os.sep if seg else None
     by = {}
-    for f in sorted(glob.glob(os.path.join(daps, "**", "*_script1_*.wav"), recursive=True)):
+    for f in sorted(
+        glob.glob(os.path.join(daps, "**", "*_script1_*.wav"), recursive=True)
+    ):
         if skip and os.path.realpath(f).startswith(skip):
             continue
         m = VERSION_FILE.match(os.path.basename(f))
@@ -37,8 +39,24 @@ def version_files(daps, seg=None):
 
 
 def load(path):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(FS), "-f", "f32le", "pipe:1"],
-                       capture_output=True, check=True)
+    r = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            path,
+            "-ac",
+            "1",
+            "-ar",
+            str(FS),
+            "-f",
+            "f32le",
+            "pipe:1",
+        ],
+        capture_output=True,
+        check=True,
+    )
     return np.frombuffer(r.stdout, dtype=np.float32).astype(np.float64)
 
 
@@ -59,13 +77,13 @@ def lag_of(ref, dev, max_lag_s=5.0, hop=16):
     coarse = lags[int(np.argmax(cand))] * hop
     # refine at the sample level on the raw signals around the coarse lag
     best, arg = -np.inf, coarse
-    seg = ref[FS * 10: FS * 40] if len(ref) > FS * 40 else ref
+    seg = ref[FS * 10 : FS * 40] if len(ref) > FS * 40 else ref
     off = FS * 10 if len(ref) > FS * 40 else 0
     for d in range(coarse - hop, coarse + hop + 1):
         s = off + d
         if s < 0 or s + len(seg) > len(dev):
             continue
-        v = float(np.dot(seg, dev[s: s + len(seg)]))
+        v = float(np.dot(seg, dev[s : s + len(seg)]))
         if v > best:
             best, arg = v, d
     return arg / FS
@@ -89,7 +107,11 @@ def main():
     a = ap.parse_args()
     os.makedirs(os.path.join(a.work, "wav"), exist_ok=True)
     by = version_files(a.daps, a.seg)
-    versions = a.versions.split(",") if a.versions else sorted({v for d in by.values() for v in d})
+    versions = (
+        a.versions.split(",")
+        if a.versions
+        else sorted({v for d in by.values() for v in d})
+    )
     man = open(os.path.join(a.work, "manifest.tsv"), "w", encoding="utf-8")
     counts = {"speakers": 0, "takes": 0, "sentences": 0, "missing": []}
     lags = {}
@@ -103,7 +125,14 @@ def main():
         for j in sorted(glob.glob(os.path.join(sdir, "*.json"))):
             d = json.load(open(j))
             text = " ".join(open(j[:-5] + ".txt", encoding="utf-8").read().split())
-            sents.append((os.path.basename(j)[:-5], d["context"]["t_begin"], d["context"]["t_end"], text))
+            sents.append(
+                (
+                    os.path.basename(j)[:-5],
+                    d["context"]["t_begin"],
+                    d["context"]["t_end"],
+                    text,
+                )
+            )
         ref = load(by[spk]["clean"])
         counts["speakers"] += 1
         sex = "F" if spk.startswith("f") else "M"
@@ -121,7 +150,19 @@ def main():
                     continue
                 rel = os.path.join("wav", f"{spk}_{ver}_{name}.wav")
                 write(os.path.join(a.work, rel), dev[s0:s1])
-                man.write("\t".join(["daps", f"{spk}~{ver}", f"{name}~{ver}", rel, text, f"sex={sex};version={ver}"]) + "\n")
+                man.write(
+                    "\t".join(
+                        [
+                            "daps",
+                            f"{spk}~{ver}",
+                            f"{name}~{ver}",
+                            rel,
+                            text,
+                            f"sex={sex};version={ver}",
+                        ]
+                    )
+                    + "\n"
+                )
                 counts["sentences"] += 1
     man.close()
     counts["lags_s"] = {v: [min(l), max(l)] for v, l in lags.items()}

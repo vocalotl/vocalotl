@@ -242,7 +242,9 @@ test.describe('desktop', () => {
     await expect(cmp.getByTestId('cmp-pitch')).toHaveText(
       /^[+−0][\d.]* st$|^0 st$/,
     );
-    await expect(cmp.getByTestId('cmp-res')).toHaveText(/^[+−]?\d+ pts$|^0 pts$/);
+    await expect(cmp.getByTestId('cmp-res')).toHaveText(
+      /^[+−]?\d+ pts$|^0 pts$/,
+    );
   });
 
   test('axe: no violations with a selection, the chooser open and the list', async ({ page }) => {

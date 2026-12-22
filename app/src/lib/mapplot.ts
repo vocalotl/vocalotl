@@ -111,7 +111,13 @@ export function dotPath(
   bx: ArrayLike<number>,
   by: ArrayLike<number>,
   shape: MapGroup['shape'],
-  { k, cx, cy, r, box }: { k: number; cx: number; cy: number; r: number; box: Box },
+  {
+    k,
+    cx,
+    cy,
+    r,
+    box,
+  }: { k: number; cx: number; cy: number; r: number; box: Box },
 ): string {
   const x0 = box.l - 6 - (cx + 1) * WIN;
   const x1 = box.w - box.r + 6 - cx * WIN;

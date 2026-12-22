@@ -59,14 +59,23 @@ describe('baseline', () => {
 
   it('says which band is provisional, once', () => {
     expect(provisionalNote()).toBe('');
-    expect(provisionalNote({ weight: true, breath: false })).toBe('The weight size is provisional. ');
-    expect(provisionalNote({ weight: true, breath: true })).toBe('The sizes are provisional. ');
-    expect(provisionalNote({ weight: false, breath: true })).toBe('The breathiness size is provisional. ');
+    expect(provisionalNote({ weight: true, breath: false })).toBe(
+      'The weight size is provisional. ',
+    );
+    expect(provisionalNote({ weight: true, breath: true })).toBe(
+      'The sizes are provisional. ',
+    );
+    expect(provisionalNote({ weight: false, breath: true })).toBe(
+      'The breathiness size is provisional. ',
+    );
     expect(provisionalNote({ weight: false, breath: false })).toBe('');
   });
 
   it('first recordings show only the plain value, with how many are on this setup', () => {
-    const m = W([{ id: 'a', w: 4 }, { id: 'b', w: 6 }]);
+    const m = W([
+      { id: 'a', w: 4 },
+      { id: 'b', w: 6 },
+    ]);
     expect(m.baseline).toBeNull();
     expect(m.points.map((p) => p.state)).toEqual(['nobase', 'nobase']);
     expect(m.points[1]).toMatchObject({ value: 6, change: null, nOnSetup: 2 });
@@ -82,7 +91,14 @@ describe('baseline', () => {
       { id: 'e', w: 7 },
     ]);
     expect(m.baseline?.mean).toBe(6);
-    expect(m.points.map((p) => p.inBaseline)).toEqual([true, false, true, true, false, false]);
+    expect(m.points.map((p) => p.inBaseline)).toEqual([
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+    ]);
     expect(m.points[1].state).toBe('quiet');
     const d = m.points[4];
     expect(d).toMatchObject({ state: 'compared', change: 14, out: true });
@@ -130,7 +146,11 @@ describe('baseline', () => {
       { id: 'e', w: 2, f0: 190 * 2 ** (3.9 / 12) },
       { id: 'g', w: 2, f0: null },
     ]);
-    expect(m.points.map((p) => p.state).slice(3)).toEqual(['compared', 'f0', 'compared']);
+    expect(m.points.map((p) => p.state).slice(3)).toEqual([
+      'compared',
+      'f0',
+      'compared',
+    ]);
   });
 
   it('a session stored without voice measures is not measured', () => {

@@ -60,7 +60,9 @@ def main():
             base.append((s, sex, p, rel))
             for var, y in world(x, FS).items():
                 rel = f"wav/{s}~{var}_{p}.wav"
-                sf.write(os.path.join(work, rel), np.clip(y, -1, 1), FS, subtype="PCM_16")
+                sf.write(
+                    os.path.join(work, rel), np.clip(y, -1, 1), FS, subtype="PCM_16"
+                )
                 copies.append((f"{s}~{var}", sex, p, rel))
         print("speaker", s, sess, sex, flush=True)
     copies.sort()

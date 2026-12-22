@@ -20,9 +20,19 @@
     state: st = 'none',
     pos = null,
     verdict = null,
-  }: { id: Exclude<MeasureId, 'pitch'>; value?: number | null; state?: OwnState; pos?: number | null; verdict?: Verdict | null } = $props();
+  }: {
+    id: Exclude<MeasureId, 'pitch'>;
+    value?: number | null;
+    state?: OwnState;
+    pos?: number | null;
+    verdict?: Verdict | null;
+  } = $props();
   const m = $derived(MEASURES[id]);
-  const Icon = $derived({ pitch: AudioLines, resonance: Waves, weight: Scale, breathiness: Wind }[id]);
+  const Icon = $derived(
+    { pitch: AudioLines, resonance: Waves, weight: Scale, breathiness: Wind }[
+      id
+    ],
+  );
   const USUAL: [number, number] = [0.35, 0.65];
   // Drawn at its own width in px (viewBox = box), 36 px tall with a 24 px strip and 12 px text, as the mockup's strip; a fixed
   // viewBox would scale the strip and its text with the card's width.
@@ -34,8 +44,24 @@
     lower: { Ic: ArrowDown, t: 'Lower' },
     usual: { Ic: Equal, t: 'Usual' },
   };
-  const pill = $derived(!m.own ? null : st === 'noisy' ? { Ic: Gauge, t: 'Too noisy' } : st === 'reading' && verdict ? VERDICT[verdict] : null);
-  const at = $derived(m.own ? (st === 'reading' ? pos : null) : value === null ? null : (value - 80) / 42);
+  const pill = $derived(
+    !m.own
+      ? null
+      : st === 'noisy'
+        ? { Ic: Gauge, t: 'Too noisy' }
+        : st === 'reading' && verdict
+          ? VERDICT[verdict]
+          : null,
+  );
+  const at = $derived(
+    m.own
+      ? st === 'reading'
+        ? pos
+        : null
+      : value === null
+        ? null
+        : (value - 80) / 42,
+  );
   const label = $derived(
     m.own
       ? st === 'needbase'
@@ -51,25 +77,71 @@
   );
 </script>
 
-<div class="lane" data-testid="lane-{id}" data-state={m.own ? st : value === null ? 'none' : 'reading'}>
+<div
+  class="lane"
+  data-testid="lane-{id}"
+  data-state={m.own ? st : value === null ? 'none' : 'reading'}
+>
   <div class="hd">
-    <span class="ico"><Icon size={20} aria-hidden="true" /></span><b>{m.name}</b>
-    {#if m.own}<span class="own"><UserRound size={14} aria-hidden="true" /><span class="t">vs you</span></span>{/if}
+    <span class="ico"><Icon size={20} aria-hidden="true" /></span
+    ><b>{m.name}</b>
+    {#if m.own}
+      <span class="own"
+        ><UserRound size={14} aria-hidden="true" /><span class="t"
+          >vs you</span
+        ></span
+      >
+    {/if}
     <span class="slot" aria-hidden="true">
-      {#if pill}<span class="pillx neu" data-testid="lane-pill-{id}"><pill.Ic size={16} aria-hidden="true" />{pill.t}</span>
-      {:else if m.own && st === 'needbase'}<span class="pillx neu" data-testid="lane-pill-{id}">Needs {BASELINE_N} takes</span>
-      {:else}<span class="pillx ph" aria-hidden="true"></span>{/if}
+      {#if pill}
+        <span class="pillx neu" data-testid="lane-pill-{id}"
+          ><pill.Ic size={16} aria-hidden="true" />{pill.t}</span
+        >
+      {:else if m.own && st === 'needbase'}
+        <span class="pillx neu" data-testid="lane-pill-{id}"
+          >Needs {BASELINE_N} takes</span
+        >
+      {:else}
+        <span class="pillx ph" aria-hidden="true"></span>
+      {/if}
     </span>
   </div>
   <div class="strip" bind:clientWidth={w}>
-    <svg viewBox="0 0 {W} 36" width={W} height="36" role="img" aria-label={label}>
-      <rect x="4" y="4" width={W - 8} height="24" rx="4" fill="var(--surface-2)" />
+    <svg
+      viewBox="0 0 {W} 36"
+      width={W}
+      height="36"
+      role="img"
+      aria-label={label}
+    >
+      <rect
+        x="4"
+        y="4"
+        width={W - 8}
+        height="24"
+        rx="4"
+        fill="var(--surface-2)"
+      />
       {#if m.own && st !== 'needbase'}
-        <rect x={x(USUAL[0])} y="4" width={x(USUAL[1]) - x(USUAL[0])} height="24" fill="var(--accent-soft)" stroke="var(--accent-data)" stroke-width="2" />
+        <rect
+          x={x(USUAL[0])}
+          y="4"
+          width={x(USUAL[1]) - x(USUAL[0])}
+          height="24"
+          fill="var(--accent-soft)"
+          stroke="var(--accent-data)"
+          stroke-width="2"
+        />
         <text x={x(USUAL[0]) + 6} y="20">Usual</text>
       {/if}
       {#if at !== null}
-        <path d="M{x(at)} 3l6 13l-6 13l-6 -13z" fill="var(--you)" stroke="var(--you-ring)" stroke-width="2" stroke-linejoin="round" />
+        <path
+          d="M{x(at)} 3l6 13l-6 13l-6 -13z"
+          fill="var(--you)"
+          stroke="var(--you-ring)"
+          stroke-width="2"
+          stroke-linejoin="round"
+        />
       {/if}
     </svg>
   </div>

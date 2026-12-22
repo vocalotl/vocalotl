@@ -5,7 +5,11 @@ vi.mock('./dsp', () => ({ loadDsp: vi.fn(async () => ({})) }));
 
 const scope = () => {
   const out: { type: string }[] = [];
-  const s: WorkerScope = { location: { href: 'http://x/assets/w.js' }, postMessage: (m) => out.push(m as { type: string }), onmessage: null };
+  const s: WorkerScope = {
+    location: { href: 'http://x/assets/w.js' },
+    postMessage: (m) => out.push(m as { type: string }),
+    onmessage: null,
+  };
   return { s, out };
 };
 const settle = () => new Promise((ok) => setTimeout(ok, 0));
@@ -15,7 +19,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('a live worker', () => {
   it('says loaded, and hands messages to its feed', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ArrayBuffer(8))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new ArrayBuffer(8))),
+    );
     const { s, out } = scope();
     const handle = vi.fn();
     liveWorker(s, () => ({ handle }));
@@ -26,7 +33,10 @@ describe('a live worker', () => {
   });
 
   it.each([
-    ['the wasm cannot be fetched', async () => Promise.reject(new TypeError('offline'))],
+    [
+      'the wasm cannot be fetched',
+      async () => Promise.reject(new TypeError('offline')),
+    ],
     ['the wasm is not there', async () => new Response('no', { status: 404 })],
   ])('posts an error when %s', async (_, fetch) => {
     vi.stubGlobal('fetch', vi.fn(fetch));
@@ -38,7 +48,10 @@ describe('a live worker', () => {
   });
 
   it('posts an error when the feed throws (a wasm trap)', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ArrayBuffer(8))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new ArrayBuffer(8))),
+    );
     const { s, out } = scope();
     liveWorker(s, () => ({
       handle: () => {

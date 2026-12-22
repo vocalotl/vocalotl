@@ -2,4 +2,6 @@
 // memory only, so it lasts until the page is closed. Choosing here never changes the saved goal.
 import type { TargetChoice } from './livetarget';
 
-export const liveTarget = $state<{ choice: TargetChoice | null }>({ choice: null });
+export const liveTarget = $state<{ choice: TargetChoice | null }>({
+  choice: null,
+});

@@ -9,8 +9,18 @@
   let { older, newer }: { older: Session | null; newer: Session | null } =
     $props();
   const steps = $derived([
-    { s: older, name: 'Previous session', icon: ChevronLeft, testid: 'prev-session' },
-    { s: newer, name: 'Next session', icon: ChevronRight, testid: 'next-session' },
+    {
+      s: older,
+      name: 'Previous session',
+      icon: ChevronLeft,
+      testid: 'prev-session',
+    },
+    {
+      s: newer,
+      name: 'Next session',
+      icon: ChevronRight,
+      testid: 'next-session',
+    },
   ]);
 </script>
 

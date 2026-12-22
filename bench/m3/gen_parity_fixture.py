@@ -6,6 +6,7 @@ Cases: vectors drawn from each class and from a wide Gaussian (atypical ones), w
 cues missing (pairs, singles), F0 missing, only the minimum of cues, and the all-cues case. Expected values: p_true, log likelihood ratio,
 typicality of each class, the less-certain flag, and the leave-one-out contribution of every observed cue.
 """
+
 import json
 import math
 import os
@@ -26,7 +27,9 @@ N = 240
 
 def main():
     cfg = json.load(open(os.path.join(HERE, "config.json")))
-    mdl = model.Model.from_dict(cfg, json.load(open(os.path.join(HERE, "frozen_params.json"))))
+    mdl = model.Model.from_dict(
+        cfg, json.load(open(os.path.join(HERE, "frozen_params.json")))
+    )
     fit = mdl.fit
     cues = fit.cues
     d = len(cues)
@@ -39,9 +42,14 @@ def main():
             if i % 7 == 0:
                 z = fit.mu[k] + 2.5 * (z - fit.mu[k])  # atypical for its class
         else:
-            z = rng.multivariate_normal(0.5 * (fit.mu[0] + fit.mu[1]), 6 * fit.sigma[0])  # wide: often atypical for both
+            z = rng.multivariate_normal(
+                0.5 * (fit.mu[0] + fit.mu[1]), 6 * fit.sigma[0]
+            )  # wide: often atypical for both
         X[i] = z * fit.scale + fit.center
-    vq = [cues.index("f2n"), cues.index("vdisp")]  # two cues dropped together (the former voice-quality slot)
+    vq = [
+        cues.index("f2n"),
+        cues.index("vdisp"),
+    ]  # two cues dropped together (the former voice-quality slot)
     f0 = [cues.index(c) for c in ("f0_med", "f0_p90", "f0_sd")]
     mask = np.zeros((N, d), bool)
     for i in range(N):
@@ -61,7 +69,9 @@ def main():
             mask[i] = rng.random(d) < 0.3
         # p in (0, 7): all cues present
     X[mask] = np.nan
-    v = 10 ** rng.uniform(-4, -2, N)  # variance of ln s (the model's own range is about 1e-4 to 1e-2)
+    v = 10 ** rng.uniform(
+        -4, -2, N
+    )  # variance of ln s (the model's own range is about 1e-4 to 1e-2)
     df = pd.DataFrame(X, columns=cues)
     df["v_ln_s"] = v
     df["corpus"] = "newdevice"
@@ -82,7 +92,10 @@ def main():
     for i in range(N):
         cases.append(
             dict(
-                values={c: (None if math.isnan(X[i, j]) else float(X[i, j])) for j, c in enumerate(cues)},
+                values={
+                    c: (None if math.isnan(X[i, j]) else float(X[i, j]))
+                    for j, c in enumerate(cues)
+                },
                 v_ln_s=float(v[i]),
                 p_true=float(pr["p_true"].iloc[i]),
                 llr=float(llr[i]),
@@ -92,11 +105,26 @@ def main():
                 contributions=contrib[i],
             )
         )
-    out = dict(seed=SEED, params_sha256=json.load(open(os.path.join(HERE, "FROZEN.json")))["params_sha256"], cues=cues, cases=cases)
+    out = dict(
+        seed=SEED,
+        params_sha256=json.load(open(os.path.join(HERE, "FROZEN.json")))[
+            "params_sha256"
+        ],
+        cues=cues,
+        cases=cases,
+    )
     with open(OUT, "w") as f:
         json.dump(out, f, separators=(",", ":"))
-    print("wrote", os.path.abspath(OUT), len(cases), "cases;", "less_certain:", int(pr["less_certain"].sum()),
-          "p_true in (0.01,0.99):", int(((pr["p_true"] > 0.01) & (pr["p_true"] < 0.99)).sum()))
+    print(
+        "wrote",
+        os.path.abspath(OUT),
+        len(cases),
+        "cases;",
+        "less_certain:",
+        int(pr["less_certain"].sum()),
+        "p_true in (0.01,0.99):",
+        int(((pr["p_true"] > 0.01) & (pr["p_true"] < 0.99)).sum()),
+    )
 
 
 if __name__ == "__main__":

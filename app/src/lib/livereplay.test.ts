@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { STORE_RATE } from './pcm';
 import { REPLAY_S, ReplayBuffer } from './livereplay';
 
-const sine = (hz: number, seconds: number, rate: number) => Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
+const sine = (hz: number, seconds: number, rate: number) =>
+  Float32Array.from(
+    { length: Math.round(seconds * rate) },
+    (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate),
+  );
 
 describe('replay buffer', () => {
   it('keeps everything up to the cap, at 16 kHz', () => {
@@ -54,16 +58,20 @@ describe('replay in blocks of 128 samples, as the microphone delivers them', () 
     it(`a 200 Hz tone at ${rate} Hz keeps its length and pitch`, () => {
       const b = new ReplayBuffer(rate);
       const all = sine(200, 4, rate);
-      for (let i = 0; i + 128 <= all.length; i += 128) b.push(all.slice(i, i + 128));
+      for (let i = 0; i + 128 <= all.length; i += 128)
+        b.push(all.slice(i, i + 128));
       const t = b.take();
       expect(Math.abs(t.length / STORE_RATE - 4)).toBeLessThan(0.02);
-      expect(Math.abs(cents(pitch(t.slice(200), STORE_RATE), 200))).toBeLessThan(2);
+      expect(
+        Math.abs(cents(pitch(t.slice(200), STORE_RATE), 200)),
+      ).toBeLessThan(2);
     });
   }
   it('a tone above the new Nyquist does not fold into the replay', () => {
     const b = new ReplayBuffer(48000);
     const all = sine(11000, 1, 48000);
-    for (let i = 0; i + 128 <= all.length; i += 128) b.push(all.slice(i, i + 128));
+    for (let i = 0; i + 128 <= all.length; i += 128)
+      b.push(all.slice(i, i + 128));
     const t = b.take();
     const peak = t.slice(200).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
     expect(peak / 32768).toBeLessThan(0.05);
@@ -77,6 +85,7 @@ describe('replay in blocks of 128 samples, as the microphone delivers them', () 
     const a = one.take();
     const c = many.take();
     expect(c.length).toBe(a.length);
-    for (let i = 0; i < a.length; i++) expect(Math.abs(a[i] - c[i])).toBeLessThanOrEqual(1);
+    for (let i = 0; i < a.length; i++)
+      expect(Math.abs(a[i] - c[i])).toBeLessThanOrEqual(1);
   });
 });

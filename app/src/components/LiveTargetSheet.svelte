@@ -34,15 +34,31 @@
     startHz,
     axis,
     ontarget,
-  }: { choice: TargetChoice; goal: Goal | null; startHz: number | null; axis: [number, number]; ontarget: (c: TargetChoice) => void } = $props();
+  }: {
+    choice: TargetChoice;
+    goal: Goal | null;
+    startHz: number | null;
+    axis: [number, number];
+    ontarget: (c: TargetChoice) => void;
+  } = $props();
 
   type Key = 'goal' | 'masc' | 'andro' | 'fem' | 'none' | 'custom';
   const keyOf = (c: TargetChoice): Key => (c.kind === 'preset' ? c.id : c.kind);
-  let custom = $state<CustomPitch>(untrack(() => (choice.kind === 'custom' ? { ...choice.pitch } : { ...DEFAULT_CUSTOM })));
+  let custom = $state<CustomPitch>(
+    untrack(() =>
+      choice.kind === 'custom' ? { ...choice.pitch } : { ...DEFAULT_CUSTOM },
+    ),
+  );
   const key = $derived(keyOf(choice));
   const hasGoal = $derived(goalTarget(goal, startHz) !== null);
   const target = $derived(resolvePitch(choice, goal, startHz));
-  const goalIcon = $derived(goal?.obj?.f0.o === 'raise' ? ArrowUp : goal?.obj?.f0.o === 'lower' ? ArrowDown : Target);
+  const goalIcon = $derived(
+    goal?.obj?.f0.o === 'raise'
+      ? ArrowUp
+      : goal?.obj?.f0.o === 'lower'
+        ? ArrowDown
+        : Target,
+  );
 
   const pick = (k: Key) => {
     if (k === 'goal') ontarget({ kind: 'goal' });
@@ -54,15 +70,36 @@
     custom = { ...custom, ...p };
     ontarget({ kind: 'custom', pitch: custom });
   };
-  const keys = $derived<Key[]>([...(hasGoal ? (['goal'] as const) : []), 'masc', 'andro', 'fem', 'none', 'custom']);
-  function arrows(e: KeyboardEvent, list: string[], cur: string, set: (k: never) => void) {
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+  const keys = $derived<Key[]>([
+    ...(hasGoal ? (['goal'] as const) : []),
+    'masc',
+    'andro',
+    'fem',
+    'none',
+    'custom',
+  ]);
+  function arrows(
+    e: KeyboardEvent,
+    list: string[],
+    cur: string,
+    set: (k: never) => void,
+  ) {
+    const d =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? 1
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? -1
+          : 0;
     if (!d) return;
     e.preventDefault();
     const next = list[(list.indexOf(cur) + d + list.length) % list.length];
-    const group = (e.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    const group = (e.currentTarget as HTMLElement).closest(
+      '[role="radiogroup"]',
+    );
     set(next as never);
-    void tick().then(() => group?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+    void tick().then(() =>
+      group?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(),
+    );
   }
 
   const AIMS: { id: CustomAim; label: string }[] = [
@@ -75,8 +112,17 @@
 
   let W = $state(320);
   const lg = Math.log;
-  const sx = (v: number) => 4 + ((lg(Math.min(axis[1], Math.max(axis[0], v))) - lg(axis[0])) / (lg(axis[1]) - lg(axis[0]))) * (W - 8);
-  const fromX = (px: number) => Math.round(Math.exp(lg(axis[0]) + ((px - 4) / (W - 8)) * (lg(axis[1]) - lg(axis[0]))));
+  const sx = (v: number) =>
+    4 +
+    ((lg(Math.min(axis[1], Math.max(axis[0], v))) - lg(axis[0])) /
+      (lg(axis[1]) - lg(axis[0]))) *
+      (W - 8);
+  const fromX = (px: number) =>
+    Math.round(
+      Math.exp(
+        lg(axis[0]) + ((px - 4) / (W - 8)) * (lg(axis[1]) - lg(axis[0])),
+      ),
+    );
   const clampLo = (v: number) => Math.max(axis[0], Math.min(v, custom.hi - 1));
   const clampHi = (v: number) => Math.min(axis[1], Math.max(v, custom.lo + 1));
   let strip: HTMLDivElement | undefined = $state();
@@ -97,21 +143,37 @@
     el.addEventListener('pointercancel', up);
   }
   function step(end: 'lo' | 'hi', e: KeyboardEvent) {
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+    const d =
+      e.key === 'ArrowRight' || e.key === 'ArrowUp'
+        ? 1
+        : e.key === 'ArrowLeft' || e.key === 'ArrowDown'
+          ? -1
+          : 0;
     if (!d) return;
     e.preventDefault();
     const k = e.shiftKey ? 5 : 1;
-    setCustom(end === 'lo' ? { lo: clampLo(custom.lo + d * k) } : { hi: clampHi(custom.hi + d * k) });
+    setCustom(
+      end === 'lo'
+        ? { lo: clampLo(custom.lo + d * k) }
+        : { hi: clampHi(custom.hi + d * k) },
+    );
   }
   const typed = (end: 'lo' | 'hi', e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
     const v = Number(input.value);
-    const ok = Number.isFinite(v) && v >= axis[0] && v <= axis[1] && (end === 'lo' ? v < custom.hi : v > custom.lo);
-    if (ok) setCustom(end === 'lo' ? { lo: Math.round(v) } : { hi: Math.round(v) });
+    const ok =
+      Number.isFinite(v) &&
+      v >= axis[0] &&
+      v <= axis[1] &&
+      (end === 'lo' ? v < custom.hi : v > custom.lo);
+    if (ok)
+      setCustom(end === 'lo' ? { lo: Math.round(v) } : { hi: Math.round(v) });
     else input.value = String(end === 'lo' ? custom.lo : custom.hi);
   };
   const showRange = $derived(key === 'custom' && custom.aim === 'range');
-  const ticks = $derived([95, 145, 170, 230].filter((v) => v >= axis[0] && v <= axis[1]));
+  const ticks = $derived(
+    [95, 145, 170, 230].filter((v) => v >= axis[0] && v <= axis[1]),
+  );
   const labelW = (k: PresetId) => PRESET_SHORT[k].length * 8 + 6;
   const labelHidden = (k: PresetId) => {
     const [lo] = PITCH_PRESETS[k];
@@ -120,12 +182,23 @@
     if (target.kind !== 'band' || target.preset) return false;
     return from < sx(target.hi) && to > sx(target.lo);
   };
-  const startX = $derived(target.kind === 'above' || target.kind === 'below' ? sx(target.start) : 0);
+  const startX = $derived(
+    target.kind === 'above' || target.kind === 'below' ? sx(target.start) : 0,
+  );
 </script>
 
 <div class="opts" role="radiogroup" aria-label="Target">
   {#each keys as k (k)}
-    <button type="button" class="pk" role="radio" aria-checked={key === k} tabindex={key === k ? 0 : -1} data-testid="target-{k}" onclick={() => pick(k)} onkeydown={(e) => arrows(e, keys, key, pick)}>
+    <button
+      type="button"
+      class="pk"
+      role="radio"
+      aria-checked={key === k}
+      tabindex={key === k ? 0 : -1}
+      data-testid="target-{k}"
+      onclick={() => pick(k)}
+      onkeydown={(e) => arrows(e, keys, key, pick)}
+    >
       {#if k === 'goal'}
         <LiveSwatch kind="goal" block />
       {:else if k === 'none'}
@@ -135,29 +208,79 @@
       {:else}
         <LiveSwatch kind={k} block />
       {/if}
-      <span class="t">{k === 'goal' ? 'Your goal' : k === 'none' ? 'No target' : k === 'custom' ? 'Custom' : PRESET_NAME[k]}<span class="ck" aria-hidden="true"><CircleCheck size={18} /></span></span>
+      <span class="t"
+        >{
+          k === 'goal'
+            ? 'Your goal'
+            : k === 'none'
+              ? 'No target'
+              : k === 'custom'
+                ? 'Custom'
+                : PRESET_NAME[k]
+
+        }<span class="ck" aria-hidden="true"><CircleCheck size={18} /></span
+      ></span>
     </button>
   {/each}
 </div>
 
 {#if key === 'goal' && goal}
   {@const GI = goalIcon}
-  <div class="goalname"><span class="muted"><GI size={18} aria-hidden="true" /></span><span class="sm">{goal.name}</span></div>
+  <div class="goalname">
+    <span class="muted"><GI size={18} aria-hidden="true" /></span
+    ><span class="sm">{goal.name}</span>
+  </div>
 {/if}
 
 <section class="card" aria-label="Ranges">
-  <div class="hd"><span class="ico"><AudioLines size={20} aria-hidden="true" /></span>Pitch</div>
+  <div class="hd">
+    <span class="ico"><AudioLines size={20} aria-hidden="true" /></span>Pitch
+  </div>
   {#if key === 'custom'}
     <div class="obj" role="radiogroup" aria-label="Pitch: what to aim for">
       {#each AIMS as a (a.id)}
-        <button type="button" role="radio" aria-checked={custom.aim === a.id} tabindex={custom.aim === a.id ? 0 : -1} data-testid="aim-{a.id}" onclick={() => setCustom({ aim: a.id })} onkeydown={(e) => arrows(e, AIMS.map((x) => x.id), custom.aim, (v) => setCustom({ aim: v as CustomAim }))}>{a.label}</button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={custom.aim === a.id}
+          tabindex={custom.aim === a.id ? 0 : -1}
+          data-testid="aim-{a.id}"
+          onclick={() => setCustom({ aim: a.id })}
+          onkeydown={
+            (e) =>
+              arrows(
+                e,
+                AIMS.map((x) => x.id),
+                custom.aim,
+                (v) => setCustom({ aim: v as CustomAim }),
+              )
+          }
+        >
+          {a.label}
+        </button>
       {/each}
     </div>
   {/if}
-  <div class="strip" bind:this={strip} bind:clientWidth={W} data-testid="target-strip">
-    <svg viewBox="0 0 {W} 52" role="img" aria-label="Pitch ranges, {target.kind === 'band' ? `target ${target.lo} to ${target.hi} hertz` : target.kind === 'none' ? 'no target' : `start ${target.start} hertz`}">
+  <div
+    class="strip"
+    bind:this={strip}
+    bind:clientWidth={W}
+    data-testid="target-strip"
+  >
+    <svg
+      viewBox="0 0 {W} 52"
+      role="img"
+      aria-label="Pitch ranges, {target.kind === 'band' ? `target ${target.lo} to ${target.hi} hertz` : target.kind === 'none' ? 'no target' : `start ${target.start} hertz`}"
+    >
       <LiveBandDefs prefix="ts" />
-      <rect x="4" y="4" width={W - 8} height="24" rx="4" fill="var(--surface-2)" />
+      <rect
+        x="4"
+        y="4"
+        width={W - 8}
+        height="24"
+        rx="4"
+        fill="var(--surface-2)"
+      />
       {#each PRESET_IDS as k (k)}
         {@const [lo, hi] = PITCH_PRESETS[k]}
         {@const sel = key === k}
@@ -174,16 +297,48 @@
         />
       {/each}
       {#if target.kind === 'above' || target.kind === 'below'}
-        <rect x={target.kind === 'above' ? startX : 4} y="4" width={target.kind === 'above' ? W - 4 - startX : startX - 4} height="24" fill="var(--accent-soft)" fill-opacity=".75" />
-        <line x1={startX} x2={startX} y1="2" y2="30" stroke="var(--accent-data)" stroke-width="2" stroke-dasharray="4 3" />
+        <rect
+          x={target.kind === 'above' ? startX : 4}
+          y="4"
+          width={target.kind === 'above' ? W - 4 - startX : startX - 4}
+          height="24"
+          fill="var(--accent-soft)"
+          fill-opacity=".75"
+        />
+        <line
+          x1={startX}
+          x2={startX}
+          y1="2"
+          y2="30"
+          stroke="var(--accent-data)"
+          stroke-width="2"
+          stroke-dasharray="4 3"
+        />
       {:else if target.kind === 'band' && !target.preset}
-        <rect x={sx(target.lo)} y="2" width={sx(target.hi) - sx(target.lo)} height="28" rx="3" fill="var(--accent-soft)" fill-opacity=".7" stroke="var(--accent-data)" stroke-width="2" stroke-dasharray={showRange ? '5 3' : undefined} />
+        <rect
+          x={sx(target.lo)}
+          y="2"
+          width={sx(target.hi) - sx(target.lo)}
+          height="28"
+          rx="3"
+          fill="var(--accent-soft)"
+          fill-opacity=".7"
+          stroke="var(--accent-data)"
+          stroke-width="2"
+          stroke-dasharray={showRange ? '5 3' : undefined}
+        />
       {/if}
       {#each PRESET_IDS as k (k)}
         {@const [lo, hi] = PITCH_PRESETS[k]}
-        {#if sx(hi) - sx(lo) >= 46 && !labelHidden(k)}<text data-label={k} x={sx(lo) + 6} y="20" class="bl">{PRESET_SHORT[k]}</text>{/if}
+        {#if sx(hi) - sx(lo) >= 46 && !labelHidden(k)}
+          <text data-label={k} x={sx(lo) + 6} y="20" class="bl"
+            >{PRESET_SHORT[k]}</text
+          >
+        {/if}
       {/each}
-      {#each ticks as t (t)}<text x={sx(t)} y="44" text-anchor="middle">{t}</text>{/each}
+      {#each ticks as t (t)}
+        <text x={sx(t)} y="44" text-anchor="middle">{t}</text>
+      {/each}
     </svg>
     {#if showRange}
       {#each [['lo', 'Lowest pitch', custom.lo], ['hi', 'Highest pitch', custom.hi]] as [end, name, v] (end)}
@@ -200,27 +355,69 @@
           data-testid="handle-{end}"
           onpointerdown={(e) => drag(end as 'lo' | 'hi', e)}
           onkeydown={(e) => step(end as 'lo' | 'hi', e)}
-        ><span></span></button>
+        >
+          <span></span>
+        </button>
       {/each}
     {/if}
   </div>
   {#if key === 'custom' && custom.aim === 'keep'}
-    <div class="sm muted">{startHz ? `Near your usual, ${Math.round(startHz)} Hz ±1 semitone` : 'Needs a first recording'}</div>
+    <div class="sm muted">
+      {
+        startHz
+          ? `Near your usual, ${Math.round(startHz)} Hz ±1 semitone`
+          : 'Needs a first recording'
+      }
+    </div>
   {:else if key === 'custom' && (custom.aim === 'raise' || custom.aim === 'lower')}
-    <div class="sm muted">{startHz ? `${custom.aim === 'raise' ? 'Above' : 'Below'} your usual, ${Math.round(startHz)} Hz` : 'Needs a first recording'}</div>
+    <div class="sm muted">
+      {
+        startHz
+          ? `${custom.aim === 'raise' ? 'Above' : 'Below'} your usual, ${Math.round(startHz)} Hz`
+          : 'Needs a first recording'
+      }
+    </div>
   {/if}
   {#if showRange}
     <div class="vals">
-      <label class="numin"><span class="sr-only">Lowest pitch</span><input type="number" inputmode="numeric" min={axis[0]} max={axis[1]} data-testid="input-lo" value={custom.lo} onchange={(e) => typed('lo', e)} /><span class="u">Hz</span></label>
+      <label class="numin"
+        ><span class="sr-only">Lowest pitch</span
+        ><input
+          type="number"
+          inputmode="numeric"
+          min={axis[0]}
+          max={axis[1]}
+          data-testid="input-lo"
+          value={custom.lo}
+          onchange={(e) => typed('lo', e)}
+        /><span class="u">Hz</span></label
+      >
       <span class="muted">to</span>
-      <label class="numin"><span class="sr-only">Highest pitch</span><input type="number" inputmode="numeric" min={axis[0]} max={axis[1]} data-testid="input-hi" value={custom.hi} onchange={(e) => typed('hi', e)} /><span class="u">Hz</span></label>
+      <label class="numin"
+        ><span class="sr-only">Highest pitch</span
+        ><input
+          type="number"
+          inputmode="numeric"
+          min={axis[0]}
+          max={axis[1]}
+          data-testid="input-hi"
+          value={custom.hi}
+          onchange={(e) => typed('hi', e)}
+        /><span class="u">Hz</span></label
+      >
     </div>
   {/if}
 </section>
 
 <details class="how">
-  <summary>How ranges are set<ChevronDown size={18} aria-hidden="true" /></summary>
-  <p class="muted">Masculine and Feminine: the middle 80% of male- and female-labelled reference voices. Androgynous: the gap between them. They describe measures, not how you sound.</p>
+  <summary>
+    How ranges are set<ChevronDown size={18} aria-hidden="true" />
+  </summary>
+  <p class="muted">
+    Masculine and Feminine: the middle 80% of male- and female-labelled
+    reference voices. Androgynous: the gap between them. They describe measures,
+    not how you sound.
+  </p>
 </details>
 
 <style>
@@ -256,7 +453,7 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
-  .pk[aria-checked='true'] {
+  .pk[aria-checked="true"] {
     border: 2px solid var(--accent);
     background: var(--accent-soft);
     padding: calc(var(--sp-3) - 1px);
@@ -276,7 +473,7 @@
     display: none;
     color: var(--accent-link, var(--accent));
   }
-  .pk[aria-checked='true'] .ck {
+  .pk[aria-checked="true"] .ck {
     display: grid;
   }
   .goalname {
@@ -326,7 +523,7 @@
     font-weight: var(--fw-medium);
     cursor: pointer;
   }
-  .obj button[aria-checked='true'] {
+  .obj button[aria-checked="true"] {
     background: var(--surface);
     color: var(--text);
     box-shadow: var(--elev-1);

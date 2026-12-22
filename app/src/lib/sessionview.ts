@@ -1,7 +1,13 @@
 // What a session's details page says about one session and about two sessions. Pure.
 import type { AnalysisResult } from './analysis';
 import type { Bands } from './bands';
-import { reliableChange, SDC_F0_REL, SDC_SCALE_REL, setupOf, type Change } from './change';
+import {
+  reliableChange,
+  SDC_F0_REL,
+  SDC_SCALE_REL,
+  setupOf,
+  type Change,
+} from './change';
 import { semitones } from './units';
 import { shownStatus } from './quality';
 import type { Session } from './storage';
@@ -131,7 +137,10 @@ export interface SessionPlace {
 }
 
 /// Where session `id` stands in the saved list, or null when it is not there.
-export function placeOf(newestFirst: Session[], id: string): SessionPlace | null {
+export function placeOf(
+  newestFirst: Session[],
+  id: string,
+): SessionPlace | null {
   const i = newestFirst.findIndex((s) => s.id === id);
   if (i < 0) return null;
   return {

@@ -17,12 +17,21 @@ const here = dirname(fileURLToPath(import.meta.url));
 const cwd = process.cwd();
 const app = resolve(here, '../../app');
 process.chdir(app);
-const { createServer } = await import(resolve(app, 'node_modules/vite/dist/node/index.js'));
-const server = await createServer({ root: app, server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' });
+const { createServer } = await import(
+  resolve(app, 'node_modules/vite/dist/node/index.js')
+);
+const server = await createServer({
+  root: app,
+  server: { middlewareMode: true, hmr: false },
+  appType: 'custom',
+  logLevel: 'error',
+});
 const A = await server.ssrLoadModule('/src/lib/analysis.ts');
 const { parseWav } = await server.ssrLoadModule('/src/lib/audio.ts');
 const { PASSAGES } = await server.ssrLoadModule('/src/lib/passages.ts');
-const { stoppedEarly, assessRecording } = await server.ssrLoadModule('/src/lib/quality.ts');
+const { stoppedEarly, assessRecording } = await server.ssrLoadModule(
+  '/src/lib/quality.ts',
+);
 
 const data = (f) => resolve(app, 'public/data', f);
 globalThis.fetch = async (u) => new Response(readFileSync(u));
@@ -34,17 +43,22 @@ const eng = await A.createEngines({
 });
 
 const [manifest, outPath] = process.argv.slice(2).map((p) => resolve(cwd, p));
-const lines = readFileSync(manifest, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const lines = readFileSync(manifest, 'utf8')
+  .split('\n')
+  .filter(Boolean)
+  .map((l) => JSON.parse(l));
 const out = [];
 const t0 = Date.now();
 
-
 function run(take, passageId) {
   const b = readFileSync(take.wav);
-  const rec = parseWav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const rec = parseWav(
+    b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength),
+  );
   if (!rec) return { error: 'unreadable' };
   const t = A.analyzeTake(eng, rec.samples, rec.rate, passageId, {});
-  if (t.fatal) return { fatal: t.fatal.reason, seconds: rec.samples.length / rec.rate };
+  if (t.fatal)
+    return { fatal: t.fatal.reason, seconds: rec.samples.length / rec.rate };
   const r = t.result;
   const lvl = r.checks.findings.find((f) => f.id === 'level');
   return {
@@ -65,13 +79,21 @@ function run(take, passageId) {
 /// alignment the rule saw, so the scoring can recount the outcome under another voice-over-noise limit.
 function fatalStats(take, passageId, first) {
   const b = readFileSync(take.wav);
-  const rec = parseWav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const rec = parseWav(
+    b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength),
+  );
   const checks = eng.dsp.check(rec.samples, rec.rate);
   const lvl = checks.findings.find((f) => f.id === 'level');
   try {
-    const pcm = rec.rate === A.RATE ? rec.samples : eng.dsp.resample(rec.samples, rec.rate, A.RATE);
+    const pcm =
+      rec.rate === A.RATE
+        ? rec.samples
+        : eng.dsp.resample(rec.samples, rec.rate, A.RATE);
     const { al, iv, graph } = A.alignPassage(eng, pcm, passageId);
-    const q = eng.dsp.quality(pcm, A.RATE, { speech: iv.speech, noise: iv.noise });
+    const q = eng.dsp.quality(pcm, A.RATE, {
+      speech: iv.speech,
+      noise: iv.noise,
+    });
     const wordsAt = A.wordsAt(al.visits);
     const passage = {
       wordsInScript: graph.length,
@@ -94,7 +116,12 @@ function fatalStats(take, passageId, first) {
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     const { fatals } = assessRecording({ checks, passage: null, error: m });
-    return { fatals: [...new Set([first, ...fatals])], levelDbfs: lvl?.value ?? null, snrDb: null, pipeline: m };
+    return {
+      fatals: [...new Set([first, ...fatals])],
+      levelDbfs: lvl?.value ?? null,
+      snrDb: null,
+      pipeline: m,
+    };
   }
 }
 
@@ -111,7 +138,13 @@ for (const [k, take] of lines.entries()) {
   } catch (e) {
     res = { error: e instanceof Error ? e.message : String(e) };
   }
-  out.push({ id: take.id, group: take.group, speaker: take.speaker, text: take.passage ?? 'own', ...res });
+  out.push({
+    id: take.id,
+    group: take.group,
+    speaker: take.speaker,
+    text: take.passage ?? 'own',
+    ...res,
+  });
   for (const c of take.cross ?? []) {
     let r;
     try {
@@ -121,11 +154,27 @@ for (const [k, take] of lines.entries()) {
     }
     // every fatal reason, as for the take's own text: a wrong-text run that stops at "noise" first may still be stopped by the gate
     if (r.fatal) Object.assign(r, fatalStats(take, c, r.fatal));
-    out.push({ id: take.id, group: take.group, speaker: take.speaker, text: take.passage, cross: c, fatal: r.fatal ?? null, error: r.error, fatals: r.fatals, snrDb: r.snrDb, words: r.words });
+    out.push({
+      id: take.id,
+      group: take.group,
+      speaker: take.speaker,
+      text: take.passage,
+      cross: c,
+      fatal: r.fatal ?? null,
+      error: r.error,
+      fatals: r.fatals,
+      snrDb: r.snrDb,
+      words: r.words,
+    });
   }
   if (!take.passage) delete eng.graphs[pid];
-  if ((k + 1) % 20 === 0) console.log(`${k + 1} of ${lines.length} takes, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  if ((k + 1) % 20 === 0)
+    console.log(
+      `${k + 1} of ${lines.length} takes, ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+    );
 }
 writeFileSync(outPath, out.map((o) => JSON.stringify(o)).join('\n') + '\n');
-console.log(`${lines.length} takes, ${out.length} lines, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+console.log(
+  `${lines.length} takes, ${out.length} lines, ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+);
 await server.close();

@@ -55,7 +55,9 @@ export async function mockGoogle(
         return route.fulfill({
           status: res.status,
           headers: { ...CORS, ...(res.headers ?? {}) },
-          body: res.body ? Buffer.from(res.body as Uint8Array | string) : undefined,
+          body: res.body
+            ? Buffer.from(res.body as Uint8Array | string)
+            : undefined,
         });
       }
       m.stray.push(`${req.method()} ${url.href}`);

@@ -7,8 +7,18 @@ import equiv_score as E  # noqa: E402
 
 
 def cond(d, n=100, von_app=30.0, von_study=30.0, app=0, study=0):
-    return {"n_both": n, "sum_d": d * n, "sum_ad": abs(d) * n, "n_app_only": app, "n_study_only": study, "n_none": 0,
-            "von_study": von_study, "von_app": von_app, "n_von": n, "n_value_no_von": 0}
+    return {
+        "n_both": n,
+        "sum_d": d * n,
+        "sum_ad": abs(d) * n,
+        "n_app_only": app,
+        "n_study_only": study,
+        "n_none": 0,
+        "von_study": von_study,
+        "von_app": von_app,
+        "n_von": n,
+        "n_value_no_von": 0,
+    }
 
 
 def unit(d, **k):
@@ -22,7 +32,9 @@ class Score(unittest.TestCase):
         self.assertTrue(E.verdict(figs)[0])
 
     def test_e1_is_the_mean_of_speaker_means_not_of_updates(self):
-        figs = {c: E.cond_figures([unit(0.0, n=1000), unit(0.12, n=10)], c) for c in E.CONDS}
+        figs = {
+            c: E.cond_figures([unit(0.0, n=1000), unit(0.12, n=10)], c) for c in E.CONDS
+        }
         self.assertAlmostEqual(figs["clean"]["e1"], 0.06)
         self.assertLess(figs["clean"]["pooled_mean"], 0.002)
         ok, bad = E.verdict(figs)
@@ -34,7 +46,9 @@ class Score(unittest.TestCase):
         figs = {c: E.cond_figures(units, c) for c in E.CONDS}
         ok, bad = E.verdict(figs)
         self.assertFalse(ok)
-        self.assertEqual(sorted(b.split(":")[0] for b in bad), ["E2 15", "E2 20", "E2 30"])
+        self.assertEqual(
+            sorted(b.split(":")[0] for b in bad), ["E2 15", "E2 20", "E2 30"]
+        )
 
     def test_no_speaker_read_fails(self):
         figs = {c: E.cond_figures([unit(0.0, n=0)], c) for c in E.CONDS}

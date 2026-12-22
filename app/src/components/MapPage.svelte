@@ -87,7 +87,15 @@
 </script>
 
 {#if reference && sessionsRead}
-  <VoiceMap {reference} {user} {past} {hasAudio} {focusVoice} {start} {youBand} />
+  <VoiceMap
+    {reference}
+    {user}
+    {past}
+    {hasAudio}
+    {focusVoice}
+    {start}
+    {youBand}
+  />
 {:else}
   <div class="loading" data-testid="map-loading">
     <h1>Map</h1>

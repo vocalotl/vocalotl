@@ -7,7 +7,6 @@ import { fixture, untilFixtureEnds } from './support/fixture';
 // These specs start from an empty browser, not the seeded settings of playwright.config.ts.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-
 async function axe(page: Page, where: string) {
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
@@ -64,9 +63,7 @@ async function openFirstUse(page: Page) {
 async function takeAndAnalyse(page: Page, passed?: { t0: number }) {
   const t0 = passed?.t0 ?? Date.now();
   if (!passed) {
-    await expect(
-      page.getByTestId('check-result'),
-    ).toBeVisible({
+    await expect(page.getByTestId('check-result')).toBeVisible({
       timeout: 30_000,
     });
     await page.getByTestId('continue').click();

@@ -35,11 +35,19 @@ export function checkClips(clipsDir, reference, { prune = false } = {}) {
   const report = {};
   for (const [dir, ext] of Object.entries(CLIP_FORMATS)) {
     const folder = path.join(clipsDir, dir);
-    let { unreferenced, missing } = compareClips(referenced, listClips(folder, ext));
+    let { unreferenced, missing } = compareClips(
+      referenced,
+      listClips(folder, ext),
+    );
     const removed = prune ? unreferenced : [];
     for (const n of removed) fs.rmSync(path.join(folder, `${n}.${ext}`));
     if (prune) unreferenced = [];
-    report[dir] = { referenced: referenced.size, removed: removed.length, unreferenced, missing };
+    report[dir] = {
+      referenced: referenced.size,
+      removed: removed.length,
+      unreferenced,
+      missing,
+    };
   }
   return report;
 }
@@ -50,16 +58,22 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const [mode = 'check', dir] = process.argv.slice(2);
   const root = path.resolve(import.meta.dirname, '..');
   const clipsDir = path.resolve(dir ?? path.join(root, 'public/clips'));
-  const reference = JSON.parse(fs.readFileSync(path.join(root, 'public/data/reference.json'), 'utf8'));
+  const reference = JSON.parse(
+    fs.readFileSync(path.join(root, 'public/data/reference.json'), 'utf8'),
+  );
   const report = checkClips(clipsDir, reference, { prune: mode === 'prune' });
   let bad = false;
   for (const [fmt, r] of Object.entries(report)) {
-    console.log(`clips/${fmt}: ${r.referenced} referenced, ${r.removed} unreferenced removed, ${r.unreferenced.length} unreferenced left, ${r.missing.length} missing`);
+    console.log(
+      `clips/${fmt}: ${r.referenced} referenced, ${r.removed} unreferenced removed, ${r.unreferenced.length} unreferenced left, ${r.missing.length} missing`,
+    );
     if (r.unreferenced.length || r.missing.length) bad = true;
   }
   if (bad) {
     for (const [fmt, r] of Object.entries(report))
-      console.error(`clips/${fmt}: unreferenced ${r.unreferenced.slice(0, 5).join(', ')}; missing ${r.missing.slice(0, 5).join(', ')}`);
+      console.error(
+        `clips/${fmt}: unreferenced ${r.unreferenced.slice(0, 5).join(', ')}; missing ${r.missing.slice(0, 5).join(', ')}`,
+      );
     console.error('clips: deployed clips and reference.json differ');
     process.exit(1);
   }

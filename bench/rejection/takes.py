@@ -17,6 +17,7 @@ Every take is one reading of one text by one speaker on one device, at 16 kHz (V
   skipping clips with a word outside CMUdict or another sample rate, until at least 34 s; joined end to end (each clip keeps its
   own lead-in and tail). Speakers whose session gives less are counted and skipped.
 Writes OUT/wav/<id>.wav, OUT/graph/<id>.graph, OUT/manifest.jsonl and OUT/build.json (counts only)."""
+
 import json, os, re, subprocess, sys, tarfile, urllib.request, wave
 
 import numpy as np
@@ -56,7 +57,11 @@ def graph_of(text):
 def read_wav(p):
     with wave.open(p) as w:
         assert w.getnchannels() == 1 and w.getsampwidth() == 2, p
-        return w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768.0
+        return (
+            w.getframerate(),
+            np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32)
+            / 32768.0,
+        )
 
 
 def write_wav(p, x, rate):
@@ -80,7 +85,12 @@ class Out:
     def take(self, tid, group, speaker, x, rate, text=None, passage=None, cross=None):
         wav = os.path.join(self.out, "wav", tid + ".wav")
         write_wav(wav, x, rate)
-        row = {"id": tid, "group": group, "speaker": speaker, "wav": os.path.abspath(wav)}
+        row = {
+            "id": tid,
+            "group": group,
+            "speaker": speaker,
+            "wav": os.path.abspath(wav),
+        }
         if passage:
             row["passage"] = passage
         else:
@@ -110,7 +120,9 @@ def vctk(work, o):
     for f in os.listdir(os.path.join(work, "wav")):
         m = re.fullmatch(r"(p\d+)_(\d{3})_(mic[12])\.wav", f)
         if m:
-            have.setdefault((m.group(1), m.group(3)), {})[int(m.group(2))] = os.path.join(work, "wav", f)
+            have.setdefault((m.group(1), m.group(3)), {})[int(m.group(2))] = (
+                os.path.join(work, "wav", f)
+            )
     for (spk, mic), files in sorted(have.items()):
         if any(n not in files for n in RAINBOW):
             o.count(f"skipped vctk_{mic}: not all six Rainbow sentences")
@@ -121,13 +133,37 @@ def vctk(work, o):
             rates.add(rate)
             parts.append(x)
         assert len(rates) == 1, (spk, mic, rates)
-        o.take(f"vctk_{mic}_{spk}", f"vctk_{mic}", spk, np.concatenate(parts), rates.pop(), passage="rainbow",
-               cross=CROSS if mic == "mic1" else None)
+        o.take(
+            f"vctk_{mic}_{spk}",
+            f"vctk_{mic}",
+            spk,
+            np.concatenate(parts),
+            rates.pop(),
+            passage="rainbow",
+            cross=CROSS if mic == "mic1" else None,
+        )
 
 
 def flac16(b):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-ac", "1", "-ar", str(FS), "-f", "s16le", "pipe:1"],
-                       input=b, capture_output=True, check=True)
+    r = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            "pipe:0",
+            "-ac",
+            "1",
+            "-ar",
+            str(FS),
+            "-f",
+            "s16le",
+            "pipe:1",
+        ],
+        input=b,
+        capture_output=True,
+        check=True,
+    )
     return np.frombuffer(r.stdout, "<i2").astype(np.float32) / 32768.0
 
 
@@ -144,14 +180,24 @@ def libri(lst, o):
                     continue
                 data = tf.extractfile(m).read()
                 if p[4].endswith(".trans.txt"):
-                    trans.update(dict(l.split(" ", 1) for l in data.decode("utf-8").splitlines() if " " in l))
+                    trans.update(
+                        dict(
+                            l.split(" ", 1)
+                            for l in data.decode("utf-8").splitlines()
+                            if " " in l
+                        )
+                    )
                 elif p[4].endswith(".flac"):
-                    audio.setdefault(p[2], {}).setdefault(p[3], []).append((p[4][:-5], data))
+                    audio.setdefault(p[2], {}).setdefault(p[3], []).append(
+                        (p[4][:-5], data)
+                    )
         for spk in sorted(audio, key=int):
             k = 0
             for ch in sorted(audio[spk], key=int):
                 parts, words, t = [], [], 0.0
-                for u, b in sorted(audio[spk][ch], key=lambda x: int(x[0].split("-")[-1])):
+                for u, b in sorted(
+                    audio[spk][ch], key=lambda x: int(x[0].split("-")[-1])
+                ):
                     if k >= PER_SPEAKER:
                         break
                     text = trans.get(u, "").strip().lower()
@@ -163,7 +209,14 @@ def libri(lst, o):
                     words.append(text)
                     t += len(x) / FS
                     if t >= MIN_S:
-                        o.take(f"libri_{subset}_{spk}_{k}", f"libri_{subset}", spk, np.concatenate(parts), FS, text=" ".join(words))
+                        o.take(
+                            f"libri_{subset}_{spk}_{k}",
+                            f"libri_{subset}",
+                            spk,
+                            np.concatenate(parts),
+                            FS,
+                            text=" ".join(words),
+                        )
                         k += 1
                         parts, words, t = [], [], 0.0
                 # a chapter's remainder under 34 s is dropped (a take never spans two chapters: two sittings)
@@ -186,8 +239,9 @@ def cv(work, o):
         m = CLIP.fullmatch(f[2])
         if not m:
             raise SystemExit("unexpected clip name in the manifest")
-        by.setdefault(f[1], {}).setdefault(int(meta["session"]), {"n": int(meta["session_clips"]), "clips": []})["clips"].append(
-            (int(m.group(1)), os.path.join(work, f[3]), f[4]))
+        by.setdefault(f[1], {}).setdefault(
+            int(meta["session"]), {"n": int(meta["session_clips"]), "clips": []}
+        )["clips"].append((int(m.group(1)), os.path.join(work, f[3]), f[4]))
     for spk in sorted(by):
         k = sorted(by[spk], key=lambda s: (-by[spk][s]["n"], s))[0]
         parts, words, t, rate = [], [], 0.0, None
@@ -210,7 +264,9 @@ def cv(work, o):
         if t < MIN_S:
             o.count("speakers skipped cv: under 34 s of in-vocabulary clips")
             continue
-        o.take(f"cv_{spk}", "cv", spk, np.concatenate(parts), rate, text=" ".join(words))
+        o.take(
+            f"cv_{spk}", "cv", spk, np.concatenate(parts), rate, text=" ".join(words)
+        )
 
 
 def main():

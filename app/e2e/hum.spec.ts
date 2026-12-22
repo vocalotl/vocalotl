@@ -62,9 +62,9 @@ test.use({
 test('sound check in a room with a 60 Hz hum: finding with the plain-word fix', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('start-mic').click();
-  await expect(
-    page.getByTestId('check-result'),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
   const problems = page.getByTestId('problems');
   await expect(problems).toContainText(
     'There is a steady hum in the background.',

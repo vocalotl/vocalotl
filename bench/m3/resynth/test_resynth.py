@@ -13,7 +13,11 @@ def test_recipes_directions():
     assert rc["hc_both"][0] > 110 and rc["hc_both"][1] > 1  # man shifted up
     rc = R.recipes("F", 200.0, 0.09, REF)
     assert rc["hc_both"][0] < 200 and rc["hc_both"][1] < 1  # woman shifted down
-    assert rc["control"] == (None, 1.0) and rc["hc_f0"][1] == 1.0 and rc["hc_ff"][0] is None
+    assert (
+        rc["control"] == (None, 1.0)
+        and rc["hc_f0"][1] == 1.0
+        and rc["hc_ff"][0] is None
+    )
     assert [rc[f"gb_{t}"][0] for t in R.GB_TARGETS] == [116, 145, 155, 165, 207]
     assert all(rc[f"gb_{t}"][1] == 1.0 for t in R.GB_TARGETS)
     r = [rc[f"ss_ff_{l}"][1] for l in R.SS_LEVELS]

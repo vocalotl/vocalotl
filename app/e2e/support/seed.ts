@@ -2,7 +2,13 @@
 import { expect, type Page } from '@playwright/test';
 
 const DAY = 86_400_000;
-const CUES = { f0P90Hz: 260, f0SdSt: 3, f0VoicedSeconds: 25, ceilingHz: 5000, vowelTokens: 50 };
+const CUES = {
+  f0P90Hz: 260,
+  f0SdSt: 3,
+  f0VoicedSeconds: 25,
+  ceilingHz: 5000,
+  vowelTokens: 50,
+};
 
 export interface Seed {
   id: string;
@@ -20,8 +26,25 @@ export const session = (s: Seed) => ({
   appVersion: '0.1.0',
   methodVersion: 2,
   result: {
-    cues: { ...CUES, f0MedianHz: s.f0, f0MedianCi: [s.f0 * 0.97, s.f0 * 1.03], scale: s.scale, scaleCi: [s.scale - 0.025, s.scale + 0.025] },
-    passage: { durationS: 60, wordsInScript: 100, wordsFound: 100, garbageFrac: 0, creakFrac: 0, vowelConfMean: 0.9, vowelIntervals: 60, vowelTokens: 50, snrDb: 30, clipFrac: 0 },
+    cues: {
+      ...CUES,
+      f0MedianHz: s.f0,
+      f0MedianCi: [s.f0 * 0.97, s.f0 * 1.03],
+      scale: s.scale,
+      scaleCi: [s.scale - 0.025, s.scale + 0.025],
+    },
+    passage: {
+      durationS: 60,
+      wordsInScript: 100,
+      wordsFound: 100,
+      garbageFrac: 0,
+      creakFrac: 0,
+      vowelConfMean: 0.9,
+      vowelIntervals: 60,
+      vowelTokens: 50,
+      snrDb: 30,
+      clipFrac: 0,
+    },
     checks: { findings: [] },
     flags: [],
     ...(s.breath === undefined
@@ -29,7 +52,17 @@ export const session = (s: Seed) => ({
       : {
           voice: {
             weight: {},
-            cpps: { vowels: { value: s.breath, unit: 'dB', usable: 3000, tier: 'measured', suppressed: null }, method: 'praat-6.4-compatible', fit: 'robust' },
+            cpps: {
+              vowels: {
+                value: s.breath,
+                unit: 'dB',
+                usable: 3000,
+                tier: 'measured',
+                suppressed: null,
+              },
+              method: 'praat-6.4-compatible',
+              fit: 'robust',
+            },
             conditions: { f0MedianHz: s.f0, problemFlags: [] },
           },
         }),
@@ -66,9 +99,16 @@ export async function seed(page: Page, list: Seed[] = SIX) {
   }, list.map(session));
 }
 
-export type Obj = { o: 'ignore' | 'keep' | 'raise' | 'lower' } | { o: 'target'; lo: number; hi: number };
+export type Obj =
+  | { o: 'ignore' | 'keep' | 'raise' | 'lower' }
+  | { o: 'target'; lo: number; hi: number };
 export const IGN: Obj = { o: 'ignore' };
-export function goalOf(start: string, obj: Record<string, Obj> | null, favs: string[] = [], baseId: string | null = null) {
+export function goalOf(
+  start: string,
+  obj: Record<string, Obj> | null,
+  favs: string[] = [],
+  baseId: string | null = null,
+) {
   return {
     v: 1,
     id: 'g1',
@@ -82,6 +122,9 @@ export function goalOf(start: string, obj: Record<string, Obj> | null, favs: str
 }
 
 export async function setGoal(page: Page, g: unknown) {
-  await page.evaluate((x) => localStorage.setItem('vocalotl-goal', JSON.stringify(x)), g);
+  await page.evaluate(
+    (x) => localStorage.setItem('vocalotl-goal', JSON.stringify(x)),
+    g,
+  );
   await page.reload(); // the app reads the stored goal when it starts
 }

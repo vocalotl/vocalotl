@@ -134,7 +134,11 @@
     if (Math.abs(mid - s) >= LAB_GAP) return mid;
     // too close: the Target label steps away from Start, to the other side when there is no room
     const away = mid <= s ? s - LAB_GAP : s + LAB_GAP;
-    return away < 6 || away > PH - 6 ? (mid <= s ? s + LAB_GAP : s - LAB_GAP) : away;
+    return away < 6 || away > PH - 6
+      ? mid <= s
+        ? s + LAB_GAP
+        : s - LAB_GAP
+      : away;
   });
   const startLabY = $derived(labInside(startY));
   const mx = $derived(pw + 14);
@@ -337,10 +341,22 @@
           {/if}
         {/each}
         {#if baseline}
-          <text class="mlab" x={mx + 24} y={startLabY} dy="0.32em" data-testid="lab-start-{kind}">Start</text>
+          <text
+            class="mlab"
+            x={mx + 24}
+            y={startLabY}
+            dy="0.32em"
+            data-testid="lab-start-{kind}"
+            >Start</text
+          >
         {/if}
         {#if tband}
-          <text class="mlab tl" x={mx + 24} y={targetLabY} dy="0.32em" data-testid="lab-target-{kind}"
+          <text
+            class="mlab tl"
+            x={mx + 24}
+            y={targetLabY}
+            dy="0.32em"
+            data-testid="lab-target-{kind}"
             >Target</text
           >
         {/if}
@@ -362,11 +378,7 @@
         <path class="trend" d={line} pathLength="1" />
         {#each pts as p, i (p.id)}
           {@const top = ys(p.hi ?? p.v)}
-          <g
-            class="pt"
-            style:--i={Math.min(i, 12)}
-            data-testid="pt-{kind}"
-          >
+          <g class="pt" style:--i={Math.min(i, 12)} data-testid="pt-{kind}">
             {#if p.lo !== null && p.hi !== null}
               <rect
                 class="bar"
@@ -407,7 +419,8 @@
                 y={ys(p.v) < 22 ? ys(p.v) + 24 : ys(p.v) - 14}
                 text-anchor={x(p.t) > pw - 40 ? 'end' : 'middle'}
                 aria-hidden="true"
-                data-testid="hollow-label-{kind}">{REASON_TEXT[p.why]}</text
+                data-testid="hollow-label-{kind}"
+                >{REASON_TEXT[p.why]}</text
               >
             {/if}
           </g>

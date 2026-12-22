@@ -102,7 +102,12 @@
       let v: Verdict = verdict(GROUPS[key]);
       if (key === 'mic' && flags.some((f) => f.id === 'settings-ignored'))
         v = 'bad';
-      return { key, verdict: v, text: key === 'voice' && v === 'bad' ? 'No voice' : TEXT[key], state: STATE[v] };
+      return {
+        key,
+        verdict: v,
+        text: key === 'voice' && v === 'bad' ? 'No voice' : TEXT[key],
+        state: STATE[v],
+      };
     }),
   );
   // Any chip with a problem, or a blocking one, is "Needs a look".
@@ -143,11 +148,7 @@
       aria-valuetext="{Math.round(elapsed)} of {CHECK_S} seconds"
     >
       {#each PHASES as p, i (i)}
-        <div
-          class="ph"
-          class:done={i < phase}
-          class:now={i === phase}
-        >
+        <div class="ph" class:done={i < phase} class:now={i === phase}>
           {#if i === phase}
             <span class="fill" style:width="{phaseFrac(elapsed) * 100}%"></span>
           {/if}
@@ -183,7 +184,8 @@
         variant="ghost"
         icon={SkipForward}
         onclick={onskip}
-        data-testid="skip-check">Skip</Button
+        data-testid="skip-check"
+        >Skip</Button
       >
     </div>
   {:else}
@@ -198,7 +200,9 @@
       </h1>
     </div>
     {@render chiplist()}
-    {#if flags.length}<Findings {flags} caveat />{/if}
+    {#if flags.length}
+      <Findings {flags} caveat />
+    {/if}
     <div class="cta">
       <Button icon={RotateCcw} variant="secondary" onclick={onagain}
         >Again</Button
@@ -207,7 +211,8 @@
         icon={ArrowRight}
         variant="primary"
         onclick={oncontinue}
-        data-testid="continue">Continue</Button
+        data-testid="continue"
+        >Continue</Button
       >
     </div>
   {/if}

@@ -39,8 +39,8 @@
   <CardHead icon={MapIcon} {title} {id}>
     {#snippet end()}
       <a class="explore" {href} data-testid="explore-map"
-        >Explore map<ArrowUpRight size={16} aria-hidden="true" /></a
-      >
+        >Explore map<ArrowUpRight size={16} aria-hidden="true"
+      /></a>
     {/snippet}
   </CardHead>
   <VoiceMap

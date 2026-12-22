@@ -4,7 +4,13 @@
   // Mockups: docs/design/mockups/goal-edit.html (bandEditor, dirStrip), home-goal.html.
   import { scaleLinear } from 'd3-scale';
   import { hzTicks } from '../lib/progress';
-  import { PARTS, fmtPart, unitOf, type Objective, type PartId } from '../lib/goal';
+  import {
+    PARTS,
+    fmtPart,
+    unitOf,
+    type Objective,
+    type PartId,
+  } from '../lib/goal';
   import './goals.css';
 
   let {
@@ -40,13 +46,25 @@
   const H = $derived(labels ? 78 : 56);
   const Y = $derived(labels ? 38 : 26);
 
-  const band = $derived(obj !== 'explore' && obj.o === 'target' ? { lo: obj.lo, hi: obj.hi } : null);
+  const band = $derived(
+    obj !== 'explore' && obj.o === 'target' ? { lo: obj.lo, hi: obj.hi } : null,
+  );
   let frozen = $state<[number, number] | null>(null);
   const dom = $derived.by((): [number, number] => {
     if (frozen) return frozen;
     const vs = [meta.dom[0], meta.dom[1]];
-    for (const v of [base, now, ci?.[0], ci?.[1], band?.lo, band?.hi, baseCi?.[0], baseCi?.[1]])
-      if (v !== null && v !== undefined && Number.isFinite(v) && v > 0) vs.push(v);
+    for (const v of [
+      base,
+      now,
+      ci?.[0],
+      ci?.[1],
+      band?.lo,
+      band?.hi,
+      baseCi?.[0],
+      baseCi?.[1],
+    ])
+      if (v !== null && v !== undefined && Number.isFinite(v) && v > 0)
+        vs.push(v);
     let lo = Math.min(...vs);
     let hi = Math.max(...vs);
     // a little room beyond the outermost value, on the axis's own scale
@@ -65,16 +83,27 @@
     const [a, b] = dom;
     const span = W - 2 * PAD;
     return meta.log
-      ? (v: number) => PAD + ((Math.log(Math.min(b, Math.max(a, v))) - Math.log(a)) / (Math.log(b) - Math.log(a))) * span
-      : (v: number) => PAD + ((Math.min(b, Math.max(a, v)) - a) / (b - a)) * span;
+      ? (v: number) =>
+          PAD +
+          ((Math.log(Math.min(b, Math.max(a, v))) - Math.log(a)) /
+            (Math.log(b) - Math.log(a))) *
+            span
+      : (v: number) =>
+          PAD + ((Math.min(b, Math.max(a, v)) - a) / (b - a)) * span;
   });
   const inv = (px: number) => {
     const [a, b] = dom;
     const f = Math.min(1, Math.max(0, (px - PAD) / (W - 2 * PAD)));
-    return meta.log ? Math.exp(Math.log(a) + f * (Math.log(b) - Math.log(a))) : a + f * (b - a);
+    return meta.log
+      ? Math.exp(Math.log(a) + f * (Math.log(b) - Math.log(a)))
+      : a + f * (b - a);
   };
   const ticks = $derived(
-    meta.log ? hzTicks(dom[0], dom[1]) : scaleLinear().domain(dom).ticks(W < 380 ? 4 : 5),
+    meta.log
+      ? hzTicks(dom[0], dom[1])
+      : scaleLinear()
+          .domain(dom)
+          .ticks(W < 380 ? 4 : 5),
   );
   const tickText = (t: number) => fmtPart(meta, t);
 
@@ -83,19 +112,34 @@
   // Start and Now labels: centred over their marks; when the marks are close each label leans away from the other so they
   // never overlap, and both stay clear of the target ends (which sit on the axis line, below the labels).
   const close = $derived(xs !== null && xn !== null && Math.abs(xs - xn) < 52);
-  const startAnchor = $derived(close && xs !== null && xn !== null ? (xs <= xn ? 'end' : 'start') : 'middle');
-  const nowAnchor = $derived(close ? (startAnchor === 'end' ? 'start' : 'end') : 'middle');
-  const startDx = $derived(startAnchor === 'end' ? -4 : startAnchor === 'start' ? 4 : 0);
-  const nowDx = $derived(nowAnchor === 'end' ? -4 : nowAnchor === 'start' ? 4 : 0);
+  const startAnchor = $derived(
+    close && xs !== null && xn !== null
+      ? xs <= xn
+        ? 'end'
+        : 'start'
+      : 'middle',
+  );
+  const nowAnchor = $derived(
+    close ? (startAnchor === 'end' ? 'start' : 'end') : 'middle',
+  );
+  const startDx = $derived(
+    startAnchor === 'end' ? -4 : startAnchor === 'start' ? 4 : 0,
+  );
+  const nowDx = $derived(
+    nowAnchor === 'end' ? -4 : nowAnchor === 'start' ? 4 : 0,
+  );
 
   const label = $derived.by(() => {
     const u = unitOf(meta);
     const f = (v: number) => `${fmtPart(meta, v)}${u ? ' ' + u : ''}`;
     const bits = [meta.name];
     if (band) bits.push(`target ${f(band.lo)} to ${f(band.hi)}`);
-    else if (obj !== 'explore' && obj.o === 'raise') bits.push('aim higher than the start');
-    else if (obj !== 'explore' && obj.o === 'lower') bits.push('aim lower than the start');
-    else if (obj !== 'explore' && obj.o === 'keep') bits.push('stay near the start');
+    else if (obj !== 'explore' && obj.o === 'raise')
+      bits.push('aim higher than the start');
+    else if (obj !== 'explore' && obj.o === 'lower')
+      bits.push('aim lower than the start');
+    else if (obj !== 'explore' && obj.o === 'keep')
+      bits.push('stay near the start');
     if (base !== null) bits.push(`start ${f(base)}`);
     if (now !== null) bits.push(`now ${f(now)}`);
     return bits.join(', ');
@@ -103,7 +147,8 @@
 
   // ---- target ends
   const GAP = 2; // steps between the ends
-  const round = (v: number) => Number((Math.round(v / meta.step) * meta.step).toFixed(meta.sdec + 1));
+  const round = (v: number) =>
+    Number((Math.round(v / meta.step) * meta.step).toFixed(meta.sdec + 1));
   let host: HTMLDivElement | undefined = $state();
   function setEnd(which: 'lo' | 'hi', v: number) {
     if (!band) return;
@@ -143,7 +188,15 @@
     const cur = which === 'lo' ? band.lo : band.hi;
     const s = meta.step;
     const d =
-      e.key === 'ArrowRight' || e.key === 'ArrowUp' ? s : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -s : e.key === 'PageUp' ? 10 * s : e.key === 'PageDown' ? -10 * s : 0;
+      e.key === 'ArrowRight' || e.key === 'ArrowUp'
+        ? s
+        : e.key === 'ArrowLeft' || e.key === 'ArrowDown'
+          ? -s
+          : e.key === 'PageUp'
+            ? 10 * s
+            : e.key === 'PageDown'
+              ? -10 * s
+              : 0;
     if (e.key === 'Home') setEnd(which, dom[0]);
     else if (e.key === 'End') setEnd(which, dom[1]);
     else if (d) setEnd(which, cur + d);
@@ -160,15 +213,34 @@
   });
 </script>
 
-<div class="g-band" bind:this={host} bind:clientWidth={cw} data-testid="strip-{part}">
+<div
+  class="g-band"
+  bind:this={host}
+  bind:clientWidth={cw}
+  data-testid="strip-{part}"
+>
   <svg viewBox="0 0 {W} {H}" role="img" aria-label={label} style="height:{H}px">
     {#each ticks as t (t)}
       {#if editable}
-        <line x1={x(t)} x2={x(t)} y1={Y - 14} y2={Y + 14} stroke="var(--grid)" />
+        <line
+          x1={x(t)}
+          x2={x(t)}
+          y1={Y - 14}
+          y2={Y + 14}
+          stroke="var(--grid)"
+        />
       {/if}
       <text x={x(t)} y={H - 2} text-anchor="middle">{tickText(t)}</text>
     {/each}
-    <line x1={PAD} x2={W - PAD} y1={Y} y2={Y} stroke="var(--axis)" stroke-width="4" stroke-linecap="round" />
+    <line
+      x1={PAD}
+      x2={W - PAD}
+      y1={Y}
+      y2={Y}
+      stroke="var(--axis)"
+      stroke-width="4"
+      stroke-linecap="round"
+    />
     {#if band}
       <rect
         x={x(band.lo)}
@@ -182,10 +254,19 @@
         data-testid="strip-band"
       />
     {/if}
-    {#if obj !== 'explore' && (obj.o === 'raise' || obj.o === 'lower') && xs !== null}
+    {#if obj !== 'explore' &&
+    (obj.o === 'raise' || obj.o === 'lower') &&
+    xs !== null}
       {@const d = obj.o === 'raise' ? 1 : -1}
       {@const ex = Math.min(W - PAD - 2, Math.max(PAD + 2, xs + d * W * 0.22))}
-      <line x1={xs} x2={ex} y1={Y} y2={Y} stroke="var(--accent-data)" stroke-width="4" />
+      <line
+        x1={xs}
+        x2={ex}
+        y1={Y}
+        y2={Y}
+        stroke="var(--accent-data)"
+        stroke-width="4"
+      />
       <path
         d="M{ex - d * 10} {Y - 8}L{ex} {Y}L{ex - d * 10} {Y + 8}"
         fill="none"
@@ -198,21 +279,66 @@
     {#if obj !== 'explore' && obj.o === 'keep' && xs !== null}
       {@const lo = baseCi ? x(baseCi[0]) - 6 : xs - 10}
       {@const hi = baseCi ? x(baseCi[1]) + 6 : xs + 10}
-      <rect x={lo} y={Y - 10} width={Math.max(8, hi - lo)} height="20" rx="6" fill="var(--accent-soft)" stroke="var(--accent-data)" stroke-dasharray="3 3" />
+      <rect
+        x={lo}
+        y={Y - 10}
+        width={Math.max(8, hi - lo)}
+        height="20"
+        rx="6"
+        fill="var(--accent-soft)"
+        stroke="var(--accent-data)"
+        stroke-dasharray="3 3"
+      />
     {/if}
     {#if xs !== null}
-      <line x1={xs} x2={xs} y1={Y - 16} y2={Y + 16} stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="4 3" data-testid="strip-start" />
+      <line
+        x1={xs}
+        x2={xs}
+        y1={Y - 16}
+        y2={Y + 16}
+        stroke="var(--text-muted)"
+        stroke-width="1.5"
+        stroke-dasharray="4 3"
+        data-testid="strip-start"
+      />
       {#if labels}
-        <text x={xs + startDx} y={Y - 24} text-anchor={startAnchor} style="font-weight:600" data-testid="strip-start-label">Start</text>
+        <text
+          x={xs + startDx}
+          y={Y - 24}
+          text-anchor={startAnchor}
+          style="font-weight: 600"
+          data-testid="strip-start-label"
+          >Start</text
+        >
       {/if}
     {/if}
     {#if xn !== null && now !== null}
       {#if ci}
-        <line x1={x(ci[0])} x2={x(ci[1])} y1={Y} y2={Y} stroke="var(--you)" stroke-width="2" />
+        <line
+          x1={x(ci[0])}
+          x2={x(ci[1])}
+          y1={Y}
+          y2={Y}
+          stroke="var(--you)"
+          stroke-width="2"
+        />
       {/if}
-      <path d="M{xn} {Y - 7}L{xn + 7} {Y}L{xn} {Y + 7}L{xn - 7} {Y}Z" fill="var(--you)" stroke="var(--you-ring)" stroke-width="2" data-testid="strip-now" />
+      <path
+        d="M{xn} {Y - 7}L{xn + 7} {Y}L{xn} {Y + 7}L{xn - 7} {Y}Z"
+        fill="var(--you)"
+        stroke="var(--you-ring)"
+        stroke-width="2"
+        data-testid="strip-now"
+      />
       {#if labels}
-        <text x={xn + nowDx} y={Y - 24} text-anchor={nowAnchor} style="font-weight:600;fill:var(--text)" data-testid="strip-now-label">Now</text>
+        <text
+          x={xn + nowDx}
+          y={Y - 24}
+          text-anchor={nowAnchor}
+          style="font-weight: 600; fill: var(--text)"
+          data-testid="strip-now-label"
+          >Now</text
+        >
       {/if}
     {/if}
   </svg>

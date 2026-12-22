@@ -65,9 +65,9 @@ describe('the component check', () => {
     expect(compare(one, { 'A.svelte': { 'raw-button': 1, why: 'x' } })).toEqual(
       [],
     );
-    expect(compare(one, { 'A.svelte': { 'raw-button': 2, why: 'x' } })).toEqual([
-      expect.stringContaining('lower it'),
-    ]);
+    expect(compare(one, { 'A.svelte': { 'raw-button': 2, why: 'x' } })).toEqual(
+      [expect.stringContaining('lower it')],
+    );
     expect(compare(one, { 'A.svelte': { 'raw-button': 1 } })).toEqual([
       'A.svelte: no reason given',
     ]);
@@ -116,7 +116,8 @@ describe('the unstyled class check', () => {
     expect(names({ 'A.svelte': src })).toEqual(['A.svelte own']);
     expect(
       names({
-        'A.svelte': '<div><Card class="own">x</Card></div><style>div > :global(.own) { color: red }</style>',
+        'A.svelte':
+          '<div><Card class="own">x</Card></div><style>div > :global(.own) { color: red }</style>',
       }),
     ).toEqual([]);
   });
@@ -125,7 +126,7 @@ describe('the unstyled class check', () => {
       names(
         {
           'A.svelte':
-            '<p class="a b-{k} {k === \'z\' ? \'c\' : \'\'}" class:d={k}>x</p><p class={[\'e\', k && \'f\', { g: k }]}>x</p>',
+            "<p class=\"a b-{k} {k === 'z' ? 'c' : ''}\" class:d={k}>x</p><p class={['e', k && 'f', { g: k }]}>x</p>",
         },
         ['@media (width < 1px) { .a, .c { color: red } }'],
       ),
@@ -156,8 +157,8 @@ describe('the unstyled class check', () => {
         'utf8',
       ),
     );
-    expect(
-      compareClasses(checkClasses(import.meta.dirname), allow),
-    ).toEqual([]);
+    expect(compareClasses(checkClasses(import.meta.dirname), allow)).toEqual(
+      [],
+    );
   });
 });

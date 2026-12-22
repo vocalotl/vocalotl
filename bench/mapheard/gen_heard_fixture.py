@@ -19,7 +19,10 @@ import map_heard as H
 OUT = H.REPO / "app" / "src" / "lib" / "heard_range.fixture.json"
 DRAWS = 100_000
 SEED = 20261223
-MARGIN, NEAR = 0.017, 0.028  # 3.5 and 5.7 standard errors of the 5th percentile's share at the app's 2000 draws
+MARGIN, NEAR = (
+    0.017,
+    0.028,
+)  # 3.5 and 5.7 standard errors of the 5th percentile's share at the app's 2000 draws
 WANT = {"edge": 24, "correlated": 8, "less": 8}
 
 
@@ -28,7 +31,9 @@ def recording(model, rng):
     m, f = (np.array(model["classes"]["mu"][k]) for k in (1, 0))
     u = rng.uniform(-0.3, 1.3)
     x = m + u * (f - m) + rng.standard_normal(len(m)) * rng.uniform(0.3, 1.6)
-    values = np.array(model["standardisation"]["center"]) + x * np.array(model["standardisation"]["scale"])
+    values = np.array(model["standardisation"]["center"]) + x * np.array(
+        model["standardisation"]["scale"]
+    )
     if rng.uniform() < 0.2:
         values[rng.choice([4, 5, 6])] = math.nan  # f2n, ln_speak or vdisp missing
     return values, float(rng.uniform(0, 4e-4))
@@ -45,13 +50,21 @@ def shares(fit, thr, values, v, noise, keep_less=False):
     below = np.cumsum(np.bincount(kept, minlength=5))[:4] / len(kept)
     margin = min(np.abs(below - 0.05).min(), np.abs(below - 0.95).min())
     lo = int(np.percentile(kept, 5, method="lower"))
-    return lo, int(np.percentile(kept, 95, method="higher")), float(margin * math.sqrt(len(kept) / n))
+    return (
+        lo,
+        int(np.percentile(kept, 95, method="higher")),
+        float(margin * math.sqrt(len(kept) / n)),
+    )
 
 
 def main():
     model = json.loads((H.REPO / "bench" / "m3" / "m3_model.json").read_text())
     fit, thr = H.shipped_model(H.REPO / "bench" / "m3" / "m3_model.json")
-    cov = np.array(json.loads((H.REPO / "bench" / "map_dimensions_frozen.json").read_text())["sigma_e"])
+    cov = np.array(
+        json.loads((H.REPO / "bench" / "map_dimensions_frozen.json").read_text())[
+            "sigma_e"
+        ]
+    )
     full = H.take_noise(cov, fit.scale, 1, draws=DRAWS)[0]
     apart = H.take_noise(np.diag(np.diag(cov)), fit.scale, 1, draws=DRAWS)[0]
     rng = np.random.default_rng(SEED)
@@ -61,7 +74,9 @@ def main():
         if not any(want.values()):
             break
         values, v = recording(model, rng)
-        lo, hi, margin = shares(fit, thr, values, v, full[:4000])  # a cheap screen before the full count
+        lo, hi, margin = shares(
+            fit, thr, values, v, full[:4000]
+        )  # a cheap screen before the full count
         if lo < 0 or margin < MARGIN / 2:
             continue
         lo, hi, margin = shares(fit, thr, values, v, full)
@@ -80,13 +95,30 @@ def main():
             continue
         want[kind] -= 1
         cases.append(
-            dict(kind=kind, values={c: None if math.isnan(x) else round(float(x), 10) for c, x in zip(fit.cues, values)},
-                 v_ln_s=v, lo=lo, hi=hi)
+            dict(
+                kind=kind,
+                values={
+                    c: None if math.isnan(x) else round(float(x), 10)
+                    for c, x in zip(fit.cues, values)
+                },
+                v_ln_s=v,
+                lo=lo,
+                hi=hi,
+            )
         )
         print(len(cases), "after", tries + 1, "tries:", kind, lo, hi)
     assert not any(want.values()), want
-    OUT.write_text(json.dumps({"source": "bench/mapheard/gen_heard_fixture.py", "draws": DRAWS, "cases": cases},
-                              separators=(",", ":")) + "\n")
+    OUT.write_text(
+        json.dumps(
+            {
+                "source": "bench/mapheard/gen_heard_fixture.py",
+                "draws": DRAWS,
+                "cases": cases,
+            },
+            separators=(",", ":"),
+        )
+        + "\n"
+    )
     print("wrote", OUT, len(cases))
 
 

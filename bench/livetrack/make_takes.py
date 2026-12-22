@@ -6,6 +6,7 @@ usage: python3 -I make_takes.py vctk WORK SPEAKERS.json SET     (WORK from fetch
        python3 -I make_takes.py espeak WORK                       (espeak-ng readings of the four app passages, faithful, clean)
 Writes WORK/sent/<spk>_<text>_<i>.f32 (sentence files, 16 kHz f32), WORK/refs.tsv (strict word times, align_cli output),
 WORK/takes/<id>.f32, WORK/takes.tsv (live_eval input) and WORK/truth.json. Take id: <speaker>|<text>|<scenario>|<condition>."""
+
 import hashlib, json, os, random, re, subprocess, sys
 
 import numpy as np
@@ -33,7 +34,11 @@ def sentences(text):
 def app_passage(pid):
     """(graph words, sentence texts) of an app passage; the committed graph, sentences of the committed text."""
     txt = open(f"{DATA}/{pid}.txt").read()
-    words = [[list(map(int, v.split(","))) for v in w.split("|")] for w in open(f"{DATA}/{pid}.graph").read().strip().split(";") if w.strip()]
+    words = [
+        [list(map(int, v.split(","))) for v in w.split("|")]
+        for w in open(f"{DATA}/{pid}.graph").read().strip().split(";")
+        if w.strip()
+    ]
     sents = sentences(txt)
     assert sum(len(common.words_of(s)) for s in sents) == len(words), pid
     return words, sents
@@ -44,7 +49,9 @@ def gtext(words):
 
 
 def rng_for(*k):
-    return random.Random(int(hashlib.sha256(":".join(map(str, k)).encode()).hexdigest()[:16], 16))
+    return random.Random(
+        int(hashlib.sha256(":".join(map(str, k)).encode()).hexdigest()[:16], 16)
+    )
 
 
 def f32(path):
@@ -59,7 +66,9 @@ def strict_refs(work, items):
     """items: (key, f32 path, graph words) -> {key: [(start_s, end_s) per word]} from the strict alignment (align_cli)."""
     rows = [f"{k}\t{p}\t{gtext(w)}\tstrict" for k, p, w in items]
     open(f"{work}/refs_batch.tsv", "w").write("\n".join(rows) + "\n")
-    subprocess.run([CLI, MODEL, f"{work}/refs_batch.tsv", f"{work}/refs.tsv"], check=True)
+    subprocess.run(
+        [CLI, MODEL, f"{work}/refs_batch.tsv", f"{work}/refs.tsv"], check=True
+    )
     out = {}
     for l in open(f"{work}/refs.tsv"):
         f = l.rstrip("\n").split("\t")
@@ -69,7 +78,9 @@ def strict_refs(work, items):
     for k, _, w in items:
         d = out.get(k, {})
         if len(d) != len(w):
-            print("strict alignment incomplete, dropped:", k, len(d), len(w), flush=True)
+            print(
+                "strict alignment incomplete, dropped:", k, len(d), len(w), flush=True
+            )
             continue
         res[k] = [d[i] for i in range(len(w))]
     return res
@@ -100,7 +111,15 @@ def build(work, units, conds, scens):
 
             def read_all(order, follows0):
                 for q, i in enumerate(order):
-                    plan.append(("read", i, 0, len(u["sents"][i][1]), follows0 if q == 0 else "order"))
+                    plan.append(
+                        (
+                            "read",
+                            i,
+                            0,
+                            len(u["sents"][i][1]),
+                            follows0 if q == 0 else "order",
+                        )
+                    )
                     plan.append(("gap", gap()))
 
             if sc == "faithful":
@@ -113,7 +132,11 @@ def build(work, units, conds, scens):
                 for i in range(n):
                     fol = "first" if i == 0 else "order"
                     if i == m and nw >= 2:
-                        plan += [("read", i, 0, cut, fol), ("gap", r.uniform(3, 8)), ("read", i, cut, nw, "cont")]
+                        plan += [
+                            ("read", i, 0, cut, fol),
+                            ("gap", r.uniform(3, 8)),
+                            ("read", i, cut, nw, "cont"),
+                        ]
                     else:
                         plan.append(("read", i, 0, len(u["sents"][i][1]), fol))
                     plan.append(("gap", r.uniform(3, 8) if i == b else gap()))
@@ -121,7 +144,15 @@ def build(work, units, conds, scens):
                 k = r.randrange(1, n - 1)
                 order = [i for i in range(n) if i != k]
                 for q, i in enumerate(order):
-                    plan.append(("read", i, 0, len(u["sents"][i][1]), "first" if q == 0 else ("skip" if i == k + 1 else "order")))
+                    plan.append(
+                        (
+                            "read",
+                            i,
+                            0,
+                            len(u["sents"][i][1]),
+                            "first" if q == 0 else ("skip" if i == k + 1 else "order"),
+                        )
+                    )
                     plan.append(("gap", gap()))
             elif sc == "false_start":
                 k = r.randrange(1, n)
@@ -129,19 +160,47 @@ def build(work, units, conds, scens):
                 cut = max(1, min(nw - 1, int(r.uniform(0.3, 0.7) * nw)))
                 for i in range(n):
                     if i == k:
-                        plan += [("read", i, 0, cut, "order"), ("gap", r.uniform(0.4, 1.0)), ("read", i, 0, nw, "restart")]
+                        plan += [
+                            ("read", i, 0, cut, "order"),
+                            ("gap", r.uniform(0.4, 1.0)),
+                            ("read", i, 0, nw, "restart"),
+                        ]
                     else:
-                        plan.append(("read", i, 0, len(u["sents"][i][1]), "first" if i == 0 else "order"))
+                        plan.append(
+                            (
+                                "read",
+                                i,
+                                0,
+                                len(u["sents"][i][1]),
+                                "first" if i == 0 else "order",
+                            )
+                        )
                     plan.append(("gap", gap()))
             elif sc == "go_back":
                 k = r.randrange(2, n)
                 j = 0 if (r.random() < 0.5 or k - 2 < 1) else r.randrange(1, k - 1)
                 for i in range(k + 1):
-                    plan.append(("read", i, 0, len(u["sents"][i][1]), "first" if i == 0 else "order"))
+                    plan.append(
+                        (
+                            "read",
+                            i,
+                            0,
+                            len(u["sents"][i][1]),
+                            "first" if i == 0 else "order",
+                        )
+                    )
                     plan.append(("gap", gap()))
                 plan[-1] = ("gap", r.uniform(0.4, 1.0))
                 for q, i in enumerate(range(j, n)):
-                    plan.append(("read", i, 0, len(u["sents"][i][1]), "back" if q == 0 else "order"))
+                    plan.append(
+                        (
+                            "read",
+                            i,
+                            0,
+                            len(u["sents"][i][1]),
+                            "back" if q == 0 else "order",
+                        )
+                    )
                     plan.append(("gap", gap()))
             plan[-1] = ("gap", 1.0)
             # render
@@ -156,17 +215,37 @@ def build(work, units, conds, scens):
                 wt = u["sents"][i][1]
                 x = aud[i]
                 a = 0 if w0 == 0 else int(round(0.5 * (wt[w0 - 1][1] + wt[w0][0]) * SR))
-                b = len(x) if w1 == len(wt) else int(round(0.5 * (wt[w1 - 1][1] + wt[w1][0]) * SR))
+                b = (
+                    len(x)
+                    if w1 == len(wt)
+                    else int(round(0.5 * (wt[w1 - 1][1] + wt[w1][0]) * SR))
+                )
                 seg = x[a:b].astype(np.float64)
-                words = [(u["starts"][i] + w, max(t, t + int(round(wt[w][0] * SR)) - a), min(t + len(seg), t + int(round(wt[w][1] * SR)) - a)) for w in range(w0, w1)]
-                readings.append(dict(s=i, a=t, b=t + len(seg), follows=fol, words=words))
+                words = [
+                    (
+                        u["starts"][i] + w,
+                        max(t, t + int(round(wt[w][0] * SR)) - a),
+                        min(t + len(seg), t + int(round(wt[w][1] * SR)) - a),
+                    )
+                    for w in range(w0, w1)
+                ]
+                readings.append(
+                    dict(s=i, a=t, b=t + len(seg), follows=fol, words=words)
+                )
                 pieces.append(seg)
                 t += len(seg)
             take = np.concatenate(pieces)
-            speech = np.concatenate([take[x["a"]:x["b"]] for x in readings])
-            lvl = np.sqrt(np.mean(speech ** 2)) + 1e-9
+            speech = np.concatenate([take[x["a"] : x["b"]] for x in readings])
+            lvl = np.sqrt(np.mean(speech**2)) + 1e-9
             for cond in conds:
-                rs = np.random.default_rng(int(hashlib.sha256(f"20261221:{u['spk']}:{u['text']}:{sc}:{cond}".encode()).hexdigest()[:8], 16))
+                rs = np.random.default_rng(
+                    int(
+                        hashlib.sha256(
+                            f"20261221:{u['spk']}:{u['text']}:{sc}:{cond}".encode()
+                        ).hexdigest()[:8],
+                        16,
+                    )
+                )
                 y = take + rs.standard_normal(len(take)) * 10 ** (-60 / 20)
                 if cond == "phone":
                     y = sosfilt(sos, y)
@@ -175,7 +254,9 @@ def build(work, units, conds, scens):
                 tid = f"{u['spk']}|{u['text']}|{sc}|{cond}"
                 fn = f"{work}/takes/{tid.replace('|', '_')}.f32"
                 y.tofile(fn)
-                takes.append(f"{tid}\t{fn}\t{gtext(u['words'])}\t{','.join(map(str, u['starts']))}")
+                takes.append(
+                    f"{tid}\t{fn}\t{gtext(u['words'])}\t{','.join(map(str, u['starts']))}"
+                )
                 truth[tid] = dict(n=len(y), n_sent=n, readings=readings)
     open(f"{work}/takes.tsv", "w").write("\n".join(takes) + "\n")
     json.dump(truth, open(f"{work}/truth.json", "w"))
@@ -185,29 +266,57 @@ def build(work, units, conds, scens):
 def vctk(work, speakers, sel):
     cmu = common.load_cmudict(os.environ["CMUDICT"])
     texts = json.load(open(f"{work}/texts.json"))
-    spk = json.load(open(speakers))[sel] if sel in ("explore", "confirm") else sel.split(",")
+    spk = (
+        json.load(open(speakers))[sel]
+        if sel in ("explore", "confirm")
+        else sel.split(",")
+    )
     rw, rs = app_passage("rainbow")
     os.makedirs(f"{work}/sent", exist_ok=True)
     pre, items = [], []
     for s in spk:
         for g, rng in GROUPS.items():
             keys = [f"{s}_{n:03d}" for n in rng]
-            if not all(k in texts and os.path.exists(f"{work}/wav/{k}.wav") for k in keys):
+            if not all(
+                k in texts and os.path.exists(f"{work}/wav/{k}.wav") for k in keys
+            ):
                 print("incomplete, dropped:", s, g, flush=True)
                 continue
             if g == "rainbow":
                 words, starts, per = rw, [], []
                 for st in rs:
                     starts.append(sum(len(x) for x in per))
-                    per.append(rw[starts[-1]:starts[-1] + len(common.words_of(st))])
+                    per.append(rw[starts[-1] : starts[-1] + len(common.words_of(st))])
             else:
-                per = [[cmu[w] for w in common.words_of(texts[k]) if w in cmu] for k in keys]
-                words, starts = [w for p in per for w in p], [sum(len(x) for x in per[:i]) for i in range(len(per))]
+                per = [
+                    [cmu[w] for w in common.words_of(texts[k]) if w in cmu]
+                    for k in keys
+                ]
+                words, starts = [w for p in per for w in p], [
+                    sum(len(x) for x in per[:i]) for i in range(len(per))
+                ]
             paths = []
             for i, k in enumerate(keys):
                 p = f"{work}/sent/{s}_{g}_{i}.f32"
                 if not os.path.exists(p):
-                    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{work}/wav/{k}.wav", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+                    pcm = subprocess.run(
+                        [
+                            "ffmpeg",
+                            "-v",
+                            "error",
+                            "-i",
+                            f"{work}/wav/{k}.wav",
+                            "-ar",
+                            "16000",
+                            "-ac",
+                            "1",
+                            "-f",
+                            "f32le",
+                            "-",
+                        ],
+                        capture_output=True,
+                        check=True,
+                    ).stdout
                     open(p, "wb").write(pcm)
                 paths.append(p)
                 items.append((f"{s}|{g}|{i}", p, per[i]))
@@ -219,18 +328,47 @@ def vctk(work, speakers, sel):
         if not all(k in refs for k in ks):
             print("reference incomplete, dropped:", u["spk"], u["text"])
             continue
-        units.append(dict(spk=u["spk"], text=u["text"], words=u["words"], starts=u["starts"], sents=[(p, refs[k]) for p, k in zip(u["paths"], ks)]))
+        units.append(
+            dict(
+                spk=u["spk"],
+                text=u["text"],
+                words=u["words"],
+                starts=u["starts"],
+                sents=[(p, refs[k]) for p, k in zip(u["paths"], ks)],
+            )
+        )
     build(work, units, ["clean", "phone"], SCEN)
 
 
 def graph_of(cmu, sents):
     per = [[cmu[w] for w in common.words_of(t)] for t in sents]
-    return [w for p in per for w in p], [sum(len(x) for x in per[:i]) for i in range(len(per))], per
+    return (
+        [w for p in per for w in p],
+        [sum(len(x) for x in per[:i]) for i in range(len(per))],
+        per,
+    )
 
 
 def pcm16k(wav, out):
     if not os.path.exists(out):
-        pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", wav, "-ar", "16000", "-ac", "1", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+        pcm = subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                wav,
+                "-ar",
+                "16000",
+                "-ac",
+                "1",
+                "-f",
+                "f32le",
+                "-",
+            ],
+            capture_output=True,
+            check=True,
+        ).stdout
         open(out, "wb").write(pcm)
     return out
 
@@ -243,7 +381,9 @@ def whole_alignments(work, items):
         batch.append(f"{k}|strict\t{p}\t{gtext(w)}\tstrict")
         batch.append(f"{k}|robust\t{p}\t{gtext(w)}\trobust")
     open(f"{work}/whole_batch.tsv", "w").write("\n".join(batch) + "\n")
-    subprocess.run([CLI, MODEL, f"{work}/whole_batch.tsv", f"{work}/whole.tsv"], check=True)
+    subprocess.run(
+        [CLI, MODEL, f"{work}/whole_batch.tsv", f"{work}/whole.tsv"], check=True
+    )
     st, vis, seg = {}, {}, {}
     for l in open(f"{work}/whole.tsv"):
         f = l.rstrip("\n").split("\t")
@@ -259,8 +399,15 @@ def whole_alignments(work, items):
     for k, _, w in items:
         v = vis.get(k, [])
         a, b = (v[0][1], v[-1][2]) if v else (0, 0)
-        garb = sum(max(0, min(e, b) - max(s, a)) for kind, s, e in seg.get(k, []) if kind == 1)
-        out[k] = dict(strict=[st.get(k, {}).get(i) for i in range(len(w))], visits=[x[0] for x in v], garb=garb, span=max(1, b - a))
+        garb = sum(
+            max(0, min(e, b) - max(s, a)) for kind, s, e in seg.get(k, []) if kind == 1
+        )
+        out[k] = dict(
+            strict=[st.get(k, {}).get(i) for i in range(len(w))],
+            visits=[x[0] for x in v],
+            garb=garb,
+            span=max(1, b - a),
+        )
     return out
 
 
@@ -269,24 +416,52 @@ def round2(work):
     cmu = common.load_cmudict(os.environ["CMUDICT"])
     os.makedirs(f"{work}/sent", exist_ok=True)
     pre, items, units = [], [], []
-    lt = json.load(open(f"{work}/units_libritts.json")) if os.path.exists(f"{work}/units_libritts.json") else {}
+    lt = (
+        json.load(open(f"{work}/units_libritts.json"))
+        if os.path.exists(f"{work}/units_libritts.json")
+        else {}
+    )
     for u, v in sorted(lt.items()):
         words, starts, per = graph_of(cmu, v["sents"])
-        paths = [pcm16k(f"{work}/wav/{k}.wav", f"{work}/sent/{u}_{i}.f32") for i, k in enumerate(v["keys"])]
+        paths = [
+            pcm16k(f"{work}/wav/{k}.wav", f"{work}/sent/{u}_{i}.f32")
+            for i, k in enumerate(v["keys"])
+        ]
         items += [(f"{u}|libritts|{i}", p, per[i]) for i, p in enumerate(paths)]
-        pre.append(dict(spk=u, text="libritts", words=words, starts=starts, paths=paths))
+        pre.append(
+            dict(spk=u, text="libritts", words=words, starts=starts, paths=paths)
+        )
     refs = strict_refs(work, items) if items else {}
     for q in pre:
         ks = [f"{q['spk']}|{q['text']}|{i}" for i in range(len(q["paths"]))]
         if not all(k in refs for k in ks):
             print("reference incomplete, dropped:", q["spk"], q["text"])
             continue
-        units.append(dict(spk=q["spk"], text=q["text"], words=q["words"], starts=q["starts"], sents=[(p, refs[k]) for p, k in zip(q["paths"], ks)]))
-    sa = json.load(open(f"{work}/units_saa.json")) if os.path.exists(f"{work}/units_saa.json") else {}
+        units.append(
+            dict(
+                spk=q["spk"],
+                text=q["text"],
+                words=q["words"],
+                starts=q["starts"],
+                sents=[(p, refs[k]) for p, k in zip(q["paths"], ks)],
+            )
+        )
+    sa = (
+        json.load(open(f"{work}/units_saa.json"))
+        if os.path.exists(f"{work}/units_saa.json")
+        else {}
+    )
     whole = []
     for u, v in sorted(sa.items()):
         words, starts, per = graph_of(cmu, v["sents"])
-        whole.append((u, pcm16k(f"{work}/wav/{v['keys'][0]}.wav", f"{work}/sent/{u}_whole.f32"), words, starts))
+        whole.append(
+            (
+                u,
+                pcm16k(f"{work}/wav/{v['keys'][0]}.wav", f"{work}/sent/{u}_whole.f32"),
+                words,
+                starts,
+            )
+        )
     al = whole_alignments(work, [(u, p, w) for u, p, w, _ in whole]) if whole else {}
     drop = dict(order=0, garbage=0)
     for u, p, words, starts in whole:
@@ -294,7 +469,11 @@ def round2(work):
         # a reading of the text without restarts: the robust alignment's word visits only go forward (no repeat, no going back) and
         # cover at least 90 % of the words, with at most 5 % garbage frames between its first and last word
         v = a["visits"]
-        if any(y <= x for x, y in zip(v, v[1:])) or len(set(v)) < 0.9 * len(words) or any(x is None for x in a["strict"]):
+        if (
+            any(y <= x for x, y in zip(v, v[1:]))
+            or len(set(v)) < 0.9 * len(words)
+            or any(x is None for x in a["strict"])
+        ):
             drop["order"] += 1
             continue
         if a["garb"] > 0.05 * a["span"]:
@@ -303,17 +482,39 @@ def round2(work):
         x = f32(p)
         wt = a["strict"]
         ends = [starts[i + 1] for i in range(len(starts) - 1)]
-        cuts = [0] + [int(round(0.5 * (wt[e - 1][1] + wt[e][0]) * SR)) for e in ends] + [len(x)]
+        cuts = (
+            [0]
+            + [int(round(0.5 * (wt[e - 1][1] + wt[e][0]) * SR)) for e in ends]
+            + [len(x)]
+        )
         sents = []
         for i in range(len(starts)):
             sp = f"{work}/sent/{u}_{i}.f32"
-            x[cuts[i]:cuts[i + 1]].astype("<f4").tofile(sp)
+            x[cuts[i] : cuts[i + 1]].astype("<f4").tofile(sp)
             w1 = starts[i + 1] if i + 1 < len(starts) else len(words)
             off = cuts[i] / SR
-            sents.append((sp, [(wt[w][0] - off, wt[w][1] - off) for w in range(starts[i], w1)]))
-        units.append(dict(spk=u, text="stella_saa", words=words, starts=starts, sents=sents))
-    print("saa readings", len(whole), "dropped (not a clean reading of the text):", drop, flush=True)
-    json.dump(dict(saa_readings=len(whole), saa_dropped=drop, libritts_units=len(lt), units=len(units)), open(f"{work}/units_used.json", "w"))
+            sents.append(
+                (sp, [(wt[w][0] - off, wt[w][1] - off) for w in range(starts[i], w1)])
+            )
+        units.append(
+            dict(spk=u, text="stella_saa", words=words, starts=starts, sents=sents)
+        )
+    print(
+        "saa readings",
+        len(whole),
+        "dropped (not a clean reading of the text):",
+        drop,
+        flush=True,
+    )
+    json.dump(
+        dict(
+            saa_readings=len(whole),
+            saa_dropped=drop,
+            libritts_units=len(lt),
+            units=len(units),
+        ),
+        open(f"{work}/units_used.json", "w"),
+    )
     build(work, units, ["clean", "phone"], SCEN)
 
 
@@ -325,20 +526,56 @@ def espeak(work, scens=("faithful",)):
         starts, per = [], []
         for st in sents:
             starts.append(sum(len(x) for x in per))
-            per.append(words[starts[-1]:starts[-1] + len(common.words_of(st))])
+            per.append(words[starts[-1] : starts[-1] + len(common.words_of(st))])
         for v in VOICES:
             paths = []
             for i, st in enumerate(sents):
                 p = f"{work}/sent/es-{v}_{pid}_{i}.f32"
                 if not os.path.exists(p):
-                    wav = subprocess.run(["espeak-ng", "-v", v, "-s", "160", "--stdout", st], capture_output=True, check=True).stdout
-                    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"], input=wav, capture_output=True, check=True).stdout
+                    wav = subprocess.run(
+                        ["espeak-ng", "-v", v, "-s", "160", "--stdout", st],
+                        capture_output=True,
+                        check=True,
+                    ).stdout
+                    pcm = subprocess.run(
+                        [
+                            "ffmpeg",
+                            "-v",
+                            "error",
+                            "-i",
+                            "pipe:0",
+                            "-ar",
+                            "16000",
+                            "-ac",
+                            "1",
+                            "-f",
+                            "f32le",
+                            "-",
+                        ],
+                        input=wav,
+                        capture_output=True,
+                        check=True,
+                    ).stdout
                     open(p, "wb").write(pcm)
                 paths.append(p)
                 items.append((f"es-{v}|{pid}|{i}", p, per[i]))
-            pre.append(dict(spk=f"es-{v}", text=pid, words=words, starts=starts, paths=paths))
+            pre.append(
+                dict(spk=f"es-{v}", text=pid, words=words, starts=starts, paths=paths)
+            )
     refs = strict_refs(work, items)
-    units = [dict(spk=u["spk"], text=u["text"], words=u["words"], starts=u["starts"], sents=[(p, refs[f"{u['spk']}|{u['text']}|{i}"]) for i, p in enumerate(u["paths"])]) for u in pre]
+    units = [
+        dict(
+            spk=u["spk"],
+            text=u["text"],
+            words=u["words"],
+            starts=u["starts"],
+            sents=[
+                (p, refs[f"{u['spk']}|{u['text']}|{i}"])
+                for i, p in enumerate(u["paths"])
+            ],
+        )
+        for u in pre
+    ]
     build(work, units, ["clean"], list(scens))
 
 

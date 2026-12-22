@@ -28,24 +28,13 @@ export interface M3Model {
 
 /** Model cue names, in the model's order (features.py). */
 export type M3Cue =
-  | 'f0_med'
-  | 'f0_p90'
-  | 'f0_sd'
-  | 'ln_s'
-  | 'f2n'
-  | 'ln_speak'
-  | 'vdisp';
+  'f0_med' | 'f0_p90' | 'f0_sd' | 'ln_s' | 'f2n' | 'ln_speak' | 'vdisp';
 
 /** What the model reads from `Cues` (analysis.ts fills them; a missing/undefined/NaN field is a missing cue). H1*-H2* and CPPS
  *  (`h1h2StarDb`, `cppsDb`) stay on `Cues` for storage but are not model inputs. */
 export type M3Input = Pick<
   Cues,
-  | 'f0MedianHz'
-  | 'f0P90Hz'
-  | 'f0SdSt'
-  | 'f0VoicedSeconds'
-  | 'scale'
-  | 'scaleCi'
+  'f0MedianHz' | 'f0P90Hz' | 'f0SdSt' | 'f0VoicedSeconds' | 'scale' | 'scaleCi'
 > & {
   /** `f2_norm_median` (dimensionless, as the dsp reports it). */
   f2NormMedian?: number | null;
@@ -241,7 +230,9 @@ function logLikelihoods(
   const cues = m.cues as M3Cue[];
   const { center, scale } = m.standardisation;
   const x = cues.map((c, i) => (values[c] - center[i]) / scale[i]);
-  const obs = cues.flatMap((c, i) => (c !== skip && Number.isFinite(x[i]) ? [i] : []));
+  const obs = cues.flatMap((c, i) =>
+    c !== skip && Number.isFinite(x[i]) ? [i] : [],
+  );
   const nv = vLnS / scale[m.ln_s_index] ** 2;
   const F = classStats(m, 0, x, nv, obs);
   const M = classStats(m, 1, x, nv, obs);
@@ -291,25 +282,31 @@ export function bandScorer(
   values: Record<M3Cue, number>,
   vLnS: number,
 ): (x: ArrayLike<number>) => number {
-  const obs = (m.cues as M3Cue[]).flatMap((c, i) => (Number.isFinite(values[c]) ? [i] : []));
+  const obs = (m.cues as M3Cue[]).flatMap((c, i) =>
+    Number.isFinite(values[c]) ? [i] : [],
+  );
   const o = obs.length;
   const nv = vLnS / m.standardisation.scale[m.ln_s_index] ** 2;
-  const [F, M] = [m.typicality.thresholds.F, m.typicality.thresholds.M].map((threshold, k) => {
-    const K = obs.map((i, a) =>
-      obs.map((j, b) =>
-        a === b
-          ? m.classes.sigma[k][i][j] + m.new_device_extra_var[i] + (i === m.ln_s_index ? nv : 0)
-          : m.classes.sigma[k][i][j],
-      ),
-    );
-    const L = cholesky(K);
-    return {
-      L: Float64Array.from(L.flat()),
-      mu: Float64Array.from(obs, (i) => m.classes.mu[k][i]),
-      logdet: L.reduce((s, r, i) => s + 2 * Math.log(r[i]), 0),
-      far: chi2Isf(threshold, Math.max(o, 1)),
-    };
-  });
+  const [F, M] = [m.typicality.thresholds.F, m.typicality.thresholds.M].map(
+    (threshold, k) => {
+      const K = obs.map((i, a) =>
+        obs.map((j, b) =>
+          a === b
+            ? m.classes.sigma[k][i][j] +
+              m.new_device_extra_var[i] +
+              (i === m.ln_s_index ? nv : 0)
+            : m.classes.sigma[k][i][j],
+        ),
+      );
+      const L = cholesky(K);
+      return {
+        L: Float64Array.from(L.flat()),
+        mu: Float64Array.from(obs, (i) => m.classes.mu[k][i]),
+        logdet: L.reduce((s, r, i) => s + 2 * Math.log(r[i]), 0),
+        far: chi2Isf(threshold, Math.max(o, 1)),
+      };
+    },
+  );
   const z = new Float64Array(o);
   const maha = (c: typeof F, x: ArrayLike<number>) => {
     let sum = 0;
@@ -349,7 +346,13 @@ export function estimateM3(m: M3Model, input: M3Input): M3Result {
   const modelSha = m.provenance.params_sha256;
   const coreSeen = observed.filter((c) => m.core_cues.includes(c)).length;
   if (coreSeen < m.min_core_cues)
-    return { status: 'unusable', reason: 'too_few_cues', observed, missingCues, modelSha };
+    return {
+      status: 'unusable',
+      reason: 'too_few_cues',
+      observed,
+      missingCues,
+      modelSha,
+    };
   const r = scoreVector(m, values, vLnS);
   const cueContributions: Partial<Record<M3Cue, number>> = {};
   for (const c of observed) {

@@ -10,8 +10,14 @@ export interface WorkerScope {
   onmessage: ((e: MessageEvent<LiveIn>) => void) | null;
 }
 
-export function liveWorker(scope: WorkerScope, make: (d: Dsp, post: (m: object) => void) => { handle(m: LiveIn): void }) {
-  const base = new URL('data/', scope.location.href.replace(/assets\/[^/]*$/, ''));
+export function liveWorker(
+  scope: WorkerScope,
+  make: (d: Dsp, post: (m: object) => void) => { handle(m: LiveIn): void },
+) {
+  const base = new URL(
+    'data/',
+    scope.location.href.replace(/assets\/[^/]*$/, ''),
+  );
   const post = (m: object) => scope.postMessage(m);
   const fail = (e: unknown) => post({ type: 'error', message: String(e) });
   const dsp = fetch(new URL('dsp.wasm', base).href)
@@ -28,7 +34,10 @@ export function liveWorker(scope: WorkerScope, make: (d: Dsp, post: (m: object) 
         bytes: performance
           .getEntriesByType('resource')
           .filter((r) => /\/data\//.test(r.name))
-          .reduce((a, r) => a + (r as PerformanceResourceTiming).decodedBodySize, 0),
+          .reduce(
+            (a, r) => a + (r as PerformanceResourceTiming).decodedBodySize,
+            0,
+          ),
       }),
     fail,
   );

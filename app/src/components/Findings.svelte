@@ -29,7 +29,9 @@
     {/each}
   </ul>
 {/if}
-{#if caveat}<p class="small muted">These checks are still being tested and may change.</p>{/if}
+{#if caveat}
+  <p class="small muted">These checks are still being tested and may change.</p>
+{/if}
 
 <style>
   .flags {

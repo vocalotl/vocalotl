@@ -10,13 +10,24 @@ const GOAL = {
   name: 'Warm, relaxed everyday voice for long work calls',
   start: 'mix',
   baseId: null,
-  obj: { f0: { o: 'target', lo: 185, hi: 215 }, p90: { o: 'ignore' }, var: { o: 'keep' }, sc: { o: 'target', lo: 1.1, hi: 1.2 } },
+  obj: {
+    f0: { o: 'target', lo: 185, hi: 215 },
+    p90: { o: 'ignore' },
+    var: { o: 'keep' },
+    sc: { o: 'target', lo: 1.1, hi: 1.2 },
+  },
   favs: [],
   updatedAt: 1,
 };
 
 function sessions(n: number) {
-  const reading = (v: number) => ({ value: v, unit: 'dB', usable: 500, tier: 'measured', suppressed: null });
+  const reading = (v: number) => ({
+    value: v,
+    unit: 'dB',
+    usable: 500,
+    tier: 'measured',
+    suppressed: null,
+  });
   const ps = ['rainbow', 'wind', 'bakery'];
   return Array.from({ length: n }, (_, i) => {
     const f0 = 165 + i * 4;
@@ -24,26 +35,71 @@ function sessions(n: number) {
     const noisy = i === 6;
     return {
       id: `s${i}`,
-      createdAt: new Date(Date.now() - (n - i) * 4 * DAY - 5 * 3600e3).toISOString(),
+      createdAt: new Date(
+        Date.now() - (n - i) * 4 * DAY - 5 * 3600e3,
+      ).toISOString(),
       source: i % 2 ? 'file' : 'microphone',
-      fileName: i % 2 ? 'Voice memo recorded in the kitchen on a rainy Tuesday afternoon.wav' : undefined,
+      fileName:
+        i % 2
+          ? 'Voice memo recorded in the kitchen on a rainy Tuesday afternoon.wav'
+          : undefined,
       passage: i === n - 1 ? 'storm' : ps[i % 3],
-      device: { userAgent: i === 3 ? 'othermic' : 'seed', label: i === 3 ? 'USB Condenser Microphone (2-channel)' : 'Built-in Microphone', sampleRate: 16000 },
+      device: {
+        userAgent: i === 3 ? 'othermic' : 'seed',
+        label:
+          i === 3
+            ? 'USB Condenser Microphone (2-channel)'
+            : 'Built-in Microphone',
+        sampleRate: 16000,
+      },
       appVersion: '0.1.0',
       methodVersion: 2,
       result: {
-        cues: { f0MedianHz: f0, f0MedianCi: [f0 - 4, f0 + 4], f0P90Hz: f0 * 1.3, f0SdSt: 3 + (i % 3) * 0.4, f0VoicedSeconds: 25, scale: sc, scaleCi: [sc - 0.02, sc + 0.02], ceilingHz: 5000, vowelTokens: 50 },
-        passage: { durationS: 60, wordsInScript: 100, wordsFound: 100, garbageFrac: 0, creakFrac: 0, vowelConfMean: 0.9, vowelIntervals: 60, vowelTokens: 50, snrDb: noisy ? 17 : 30, clipFrac: 0 },
+        cues: {
+          f0MedianHz: f0,
+          f0MedianCi: [f0 - 4, f0 + 4],
+          f0P90Hz: f0 * 1.3,
+          f0SdSt: 3 + (i % 3) * 0.4,
+          f0VoicedSeconds: 25,
+          scale: sc,
+          scaleCi: [sc - 0.02, sc + 0.02],
+          ceilingHz: 5000,
+          vowelTokens: 50,
+        },
+        passage: {
+          durationS: 60,
+          wordsInScript: 100,
+          wordsFound: 100,
+          garbageFrac: 0,
+          creakFrac: 0,
+          vowelConfMean: 0.9,
+          vowelIntervals: 60,
+          vowelTokens: 50,
+          snrDb: noisy ? 17 : 30,
+          clipFrac: 0,
+        },
         checks: { findings: [] },
         flags: [],
-        quality: noisy ? { excluded: { scale: 'noise', breath: 'noise' }, notes: [] } : { excluded: {}, notes: [] },
-        voice: { weight: { h1h2Star: reading(5 + (i % 2)) }, cpps: { vowels: reading(10 + (i % 3)) }, conditions: { f0MedianHz: f0, problemFlags: [] } },
+        quality: noisy
+          ? { excluded: { scale: 'noise', breath: 'noise' }, notes: [] }
+          : { excluded: {}, notes: [] },
+        voice: {
+          weight: { h1h2Star: reading(5 + (i % 2)) },
+          cpps: { vowels: reading(10 + (i % 3)) },
+          conditions: { f0MedianHz: f0, problemFlags: [] },
+        },
       },
     };
   });
 }
 
-async function seed(page: Page, w: number, h: number, scheme: 'light' | 'dark', n = 10) {
+async function seed(
+  page: Page,
+  w: number,
+  h: number,
+  scheme: 'light' | 'dark',
+  n = 10,
+) {
   await page.setViewportSize({ width: w, height: h });
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto('./');
@@ -76,18 +132,25 @@ const lines = (page: Page, sel: string) =>
   page.locator(sel).evaluateAll((els) =>
     els.map((e) => {
       const lh = parseFloat(getComputedStyle(e).lineHeight);
-      return { text: e.textContent!.trim(), lines: Math.round(e.getBoundingClientRect().height / lh) };
+      return {
+        text: e.textContent!.trim(),
+        lines: Math.round(e.getBoundingClientRect().height / lh),
+      };
     }),
   );
 
-const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
+const box = async (page: Page, sel: string) =>
+  (await page.locator(sel).first().boundingBox())!;
 const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`Settings, 390 px, ${scheme}: the perception switch stays at the end of its label's row`, async ({ page }) => {
     await seed(page, 390, 844, scheme, 1);
     await go(page, '#/settings');
-    const t = await box(page, '[data-testid=perception-settings] .srow:has([data-testid=perception-switch]) .t');
+    const t = await box(
+      page,
+      '[data-testid=perception-settings] .srow:has([data-testid=perception-switch]) .t',
+    );
     const sw = await box(page, '[data-testid=perception-switch]');
     expect(sw.x).toBeGreaterThanOrEqual(t.x + t.width - 1);
     expect(Math.abs(mid(sw) - mid(t))).toBeLessThanOrEqual(2);
@@ -116,7 +179,9 @@ for (const scheme of ['light', 'dark'] as const) {
           bodyW: body.getBoundingClientRect().width,
           rowW: r.getBoundingClientRect().width,
           // "199 Hz · 108 %" and each 95 % range hold together; where a line breaks depends on the system font
-          lines: Array.from(body.querySelectorAll('.nw')).map((c) => c.getClientRects().length),
+          lines: Array.from(body.querySelectorAll('.nw')).map(
+            (c) => c.getClientRects().length,
+          ),
         };
       }),
     );
@@ -124,7 +189,10 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(r.text).toMatch(/% (female|male)/);
       expect(r.bodyW / r.rowW).toBeGreaterThan(0.6);
       expect(r.lines.length).toBe(3);
-      expect(r.lines.every((n) => n === 1), r.text + ' ' + r.lines.join(',')).toBe(true);
+      expect(
+        r.lines.every((n) => n === 1),
+        r.text + ' ' + r.lines.join(','),
+      ).toBe(true);
     }
   });
 
@@ -140,12 +208,20 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: /^List/ }).first().click();
       await expect(page.getByTestId('list-row').first()).toBeVisible();
       const card = await box(page, '[data-testid=map-list]');
-      const btns = await page.getByRole('button', { name: /on the map$/ }).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+      const btns = await page
+        .getByRole('button', { name: /on the map$/ })
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
       expect(btns.length).toBeGreaterThan(0);
-      for (const r of btns) expect(r).toBeLessThanOrEqual(card.x + card.width + 0.5);
-      const over = await page.getByTestId('map-list').evaluate((s) => s.scrollWidth - s.clientWidth);
+      for (const r of btns)
+        expect(r).toBeLessThanOrEqual(card.x + card.width + 0.5);
+      const over = await page
+        .getByTestId('map-list')
+        .evaluate((s) => s.scrollWidth - s.clientWidth);
       expect(over).toBeLessThanOrEqual(0);
-      if (w === 1920) await expect(page.locator('[data-testid=map-list] table')).toBeVisible();
+      if (w === 1920)
+        await expect(
+          page.locator('[data-testid=map-list] table'),
+        ).toBeVisible();
     });
 
   test(`Rail, 768 px, ${scheme}: Record is the mic icon alone, nothing clipped`, async ({ page }) => {
@@ -156,7 +232,16 @@ for (const scheme of ['light', 'dark'] as const) {
     const r = await rec.evaluate((b) => ({
       over: b.scrollWidth - b.clientWidth,
       icon: b.querySelector('svg')?.getBoundingClientRect().width ?? 0,
-      text: Array.from(b.querySelectorAll('*')).some((e) => e.children.length === 0 && e.tagName !== 'svg' && !e.closest('svg') && e.textContent!.trim() && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0 && !e.classList.contains('sr-only')),
+      text: Array.from(b.querySelectorAll('*')).some(
+        (e) =>
+          e.children.length === 0 &&
+          e.tagName !== 'svg' &&
+          !e.closest('svg') &&
+          e.textContent!.trim() &&
+          getComputedStyle(e).display !== 'none' &&
+          e.getBoundingClientRect().width > 0 &&
+          !e.classList.contains('sr-only'),
+      ),
     }));
     expect(r.over).toBeLessThanOrEqual(0);
     expect(r.icon).toBeGreaterThan(0);
@@ -172,13 +257,22 @@ for (const scheme of ['light', 'dark'] as const) {
       const ic = p.querySelector('svg')!.getBoundingClientRect();
       const t = p.querySelector('span') ?? p;
       const lh = parseFloat(getComputedStyle(t).lineHeight);
-      return { ic: ic.top + ic.height / 2, first: t.getBoundingClientRect().top + lh / 2, lines: Math.round(t.getBoundingClientRect().height / lh) };
+      return {
+        ic: ic.top + ic.height / 2,
+        first: t.getBoundingClientRect().top + lh / 2,
+        lines: Math.round(t.getBoundingClientRect().height / lh),
+      };
     });
     expect(Math.abs(m.ic - m.first), JSON.stringify(m)).toBeLessThanOrEqual(2);
     // the reason's text (inside its padding) starts where "Not compared" starts
     const x = await page.getByTestId('compare-nocomp').evaluate((m) => {
       const why = m.querySelector('.muted')!;
-      return { b: m.querySelector('b')!.getBoundingClientRect().left, why: why.getBoundingClientRect().left + parseFloat(getComputedStyle(why).paddingLeft) };
+      return {
+        b: m.querySelector('b')!.getBoundingClientRect().left,
+        why:
+          why.getBoundingClientRect().left +
+          parseFloat(getComputedStyle(why).paddingLeft),
+      };
     });
     expect(Math.abs(x.why - x.b), JSON.stringify(x)).toBeLessThanOrEqual(2);
   });
@@ -227,9 +321,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await seed(page, 390, 844, scheme, 1);
     await go(page, '#/perception/evidence');
     await expect(page.locator('table.stk').first()).toBeVisible();
-    const cells = await page.locator('table.stk td.r').evaluateAll((els) =>
-      els.map((e) => ({ align: getComputedStyle(e).textAlign, blank: e.textContent!.trim() === '', shown: (e as HTMLElement).offsetHeight > 0 })),
-    );
+    const cells = await page
+      .locator('table.stk td.r')
+      .evaluateAll((els) =>
+        els.map((e) => ({
+          align: getComputedStyle(e).textAlign,
+          blank: e.textContent!.trim() === '',
+          shown: (e as HTMLElement).offsetHeight > 0,
+        })),
+      );
     expect(cells.some((c) => c.blank)).toBe(true);
     for (const c of cells) {
       expect(c.align).toBe('left');

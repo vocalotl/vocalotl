@@ -11,7 +11,12 @@ import {
   type DestinationStatus,
   type StorageDestination,
 } from '../destinationBase';
-import { setRemoteAudio, db, type AudioRecord, type StoredRow } from '../storage';
+import {
+  setRemoteAudio,
+  db,
+  type AudioRecord,
+  type StoredRow,
+} from '../storage';
 import { storageSettings } from '../settingsStore.svelte';
 import { DriveError, isDriveError } from './errors';
 import { hasToken, loadGis, requestToken, revokeToken } from './gis';
@@ -68,9 +73,9 @@ let again = false;
 /// Sync now. `interactive`: the call comes from a click, so a missing token may be requested. A sync that is already
 /// running finishes first (this one then starts, so changes made before the call are included). Errors are recorded in
 /// the state the Settings row shows; this never throws.
-export async function syncNow(
-  opts: { interactive?: boolean } = {},
-): Promise<SyncOutcome> {
+export async function syncNow(opts: {
+  interactive?: boolean;
+} = {}): Promise<SyncOutcome> {
   while (inflight) await inflight.catch(() => {});
   const run = syncOnce(opts);
   inflight = run;
@@ -197,8 +202,12 @@ export { fetchRemote, deleteRemoteRecordings };
 /// the link. Needs a token (the caller signs in first, from the click). Nothing is revoked if any file stays.
 export async function deleteDriveData(): Promise<number> {
   if (!navigator.onLine)
-    throw new DriveError('offline', 'You are offline. Google Drive was not touched.');
-  if (!hasToken()) throw new DriveError('auth', 'Sign in with Google to continue.');
+    throw new DriveError(
+      'offline',
+      'You are offline. Google Drive was not touched.',
+    );
+  if (!hasToken())
+    throw new DriveError('auth', 'Sign in with Google to continue.');
   const n = await deleteEverythingInDrive();
   await revokeToken();
   clearDriveState();
@@ -222,8 +231,12 @@ export async function keepHere() {
 /// Delete one item of Drive from the "View" list: only the Drive copy goes; sessions and recordings on this device stay.
 export async function deleteItem(kind: 'progress' | 'recording', id: string) {
   if (!navigator.onLine)
-    throw new DriveError('offline', 'You are offline. Google Drive was not touched.');
-  if (!hasToken()) throw new DriveError('auth', 'Sign in with Google to continue.');
+    throw new DriveError(
+      'offline',
+      'You are offline. Google Drive was not touched.',
+    );
+  if (!hasToken())
+    throw new DriveError('auth', 'Sign in with Google to continue.');
   await deleteRemoteItem(kind, id);
 }
 export { recordingOnlyInDrive };

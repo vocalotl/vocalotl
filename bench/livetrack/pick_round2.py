@@ -15,6 +15,7 @@ usage: CMUDICT=cmudict.dict python3 -I pick_round2.py > round2.json     (reads t
   English L1 ("l1_english" yes), per sex ordered by sha256("20261221:livetrack2:saa:<id>"): the first 10 explore, the next 40 confirm.
   Other L1, per sex in the same order: the first 20 "confirm_l2" (confirm, reported separately, not part of the decision).
   The text is the "Please call Stella" paragraph in VCTK's five sentences."""
+
 import hashlib, json, os, sys
 import urllib.request
 
@@ -27,18 +28,32 @@ from fetch_vctk import RangeFile, get  # noqa: E402
 import pyarrow.parquet as pq  # noqa: E402
 
 LT_REPO = "https://huggingface.co/datasets/mythicinfinity/libritts"
-SUBSETS = {"dev-clean": "dev.clean", "dev-other": "dev.other", "test-clean": "test.clean", "test-other": "test.other"}
+SUBSETS = {
+    "dev-clean": "dev.clean",
+    "dev-other": "dev.other",
+    "test-clean": "test.clean",
+    "test-other": "test.other",
+}
 NWIN, WMIN, WMAX = 6, 5, 40
-STELLA = ["Please call Stella.", "Ask her to bring these things with her from the store.",
-          "Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob.",
-          "We also need a small plastic snake and a big toy frog for the kids.",
-          "She can scoop these things into three red bags, and we will go meet her Wednesday at the train station."]
+STELLA = [
+    "Please call Stella.",
+    "Ask her to bring these things with her from the store.",
+    "Six spoons of fresh snow peas, five thick slabs of blue cheese, and maybe a snack for her brother Bob.",
+    "We also need a small plastic snake and a big toy frog for the kids.",
+    "She can scoop these things into three red bags, and we will go meet her Wednesday at the train station.",
+]
 H = lambda s: hashlib.sha256(s.encode()).hexdigest()
 
 
 def libritts_files(subset):
-    tree = json.loads(get(f"https://huggingface.co/api/datasets/mythicinfinity/libritts/tree/main/data/{SUBSETS[subset]}"))
-    return sorted((f["path"], f["size"]) for f in tree if f["path"].endswith(".parquet"))
+    tree = json.loads(
+        get(
+            f"https://huggingface.co/api/datasets/mythicinfinity/libritts/tree/main/data/{SUBSETS[subset]}"
+        )
+    )
+    return sorted(
+        (f["path"], f["size"]) for f in tree if f["path"].endswith(".parquet")
+    )
 
 
 def libritts_texts(subset, want):
@@ -58,11 +73,13 @@ def windows(ids, texts, cmu):
     by = {}
     for i in sorted(ids):
         by.setdefault(i.split("_")[1], []).append(i)
-    ok = lambda i: WMIN <= len(common.words_of(texts[i])) <= WMAX and all(w in cmu for w in common.words_of(texts[i]))
+    ok = lambda i: WMIN <= len(common.words_of(texts[i])) <= WMAX and all(
+        w in cmu for w in common.words_of(texts[i])
+    )
     out = []
     for ch, us in sorted(by.items()):
         for k in range(len(us) - NWIN + 1):
-            w = us[k:k + NWIN]
+            w = us[k : k + NWIN]
             if all(ok(i) for i in w):
                 out.append(w)
     return out
@@ -77,7 +94,11 @@ def choose(ws):
                 break
             if any(set(w) & set(t) for t in taken):
                 continue
-            if taken and not second_same_chapter and w[0].split("_")[1] == taken[0][0].split("_")[1]:
+            if (
+                taken
+                and not second_same_chapter
+                and w[0].split("_")[1] == taken[0][0].split("_")[1]
+            ):
                 continue
             taken.append(w)
     return taken
@@ -90,14 +111,31 @@ def main():
     out["vctk_dev"] = sorted(r1["explore"] + r1["confirm"])
     # LibriTTS
     sp = json.load(open(f"{R}/data/splits/m3_speakers.json"))["speakers"]
-    lib = {s["speaker"]: s for s in sp if s["corpus"] == "librispeech" and s["subset"] in SUBSETS}
+    lib = {
+        s["speaker"]: s
+        for s in sp
+        if s["corpus"] == "librispeech" and s["subset"] in SUBSETS
+    }
     locked = set()
-    for f, k in [("test_list.json", "libri_dev_clean"), ("test_list_v2.json", "libri_test_other"), ("test_list_v3.json", "librispeech"),
-                 ("m3b_test_list_v3.json", "libri")]:
+    for f, k in [
+        ("test_list.json", "libri_dev_clean"),
+        ("test_list_v2.json", "libri_test_other"),
+        ("test_list_v3.json", "librispeech"),
+        ("m3b_test_list_v3.json", "libri"),
+    ]:
         v = json.load(open(f"{R}/bench/real/{f}"))[k]
         locked |= {str(x) for x in (v if isinstance(v, list) else v.keys())}
-    m0 = {u["spk"] for u in json.load(open(f"{R}/crates/align/data/eval_utterances_m0.json"))["test"]}
-    free = {s: v for s, v in lib.items() if v["fold"] not in ("test", "excluded") and s not in locked and s not in m0}
+    m0 = {
+        u["spk"]
+        for u in json.load(open(f"{R}/crates/align/data/eval_utterances_m0.json"))[
+            "test"
+        ]
+    }
+    free = {
+        s: v
+        for s, v in lib.items()
+        if v["fold"] not in ("test", "excluded") and s not in locked and s not in m0
+    }
     texts = {}
     for sub in SUBSETS:
         want = {s for s, v in free.items() if v["subset"] == sub}
@@ -109,12 +147,30 @@ def main():
         ws = windows(ids, texts, cmu)
         nwin[s] = len(ws)
         for k, w in enumerate(choose(ws)):
-            units[f"{s}-{k}"] = {"speaker": s, "subset": free[s]["subset"], "sex": free[s]["label"], "utts": w, "texts": [texts[i] for i in w]}
-    lt = {"eligible": len(free), "with_text": sum(1 for s in free if nwin[s]), "explore": [], "confirm": []}
+            units[f"{s}-{k}"] = {
+                "speaker": s,
+                "subset": free[s]["subset"],
+                "sex": free[s]["label"],
+                "utts": w,
+                "texts": [texts[i] for i in w],
+            }
+    lt = {
+        "eligible": len(free),
+        "with_text": sum(1 for s in free if nwin[s]),
+        "explore": [],
+        "confirm": [],
+    }
     for sex in ("F", "M"):
-        ss = sorted((s for s in free if free[s]["label"] == sex and nwin[s]), key=lambda s: H(f"20261221:livetrack2:libritts:{s}"))
-        lt["explore"] += [u for s in ss[:4] for u in sorted(units) if units[u]["speaker"] == s]
-        lt["confirm"] += [u for s in ss[4:] for u in sorted(units) if units[u]["speaker"] == s]
+        ss = sorted(
+            (s for s in free if free[s]["label"] == sex and nwin[s]),
+            key=lambda s: H(f"20261221:livetrack2:libritts:{s}"),
+        )
+        lt["explore"] += [
+            u for s in ss[:4] for u in sorted(units) if units[u]["speaker"] == s
+        ]
+        lt["confirm"] += [
+            u for s in ss[4:] for u in sorted(units) if units[u]["speaker"] == s
+        ]
     lt["explore"].sort()
     lt["confirm"].sort()
     lt["units"] = dict(sorted(units.items()))
@@ -124,8 +180,14 @@ def main():
     sa = {"text": STELLA, "explore": [], "confirm": [], "confirm_l2": [], "sex": {}}
     for sex in ("F", "M"):
         key = lambda i: H(f"20261221:livetrack2:saa:{i}")
-        en = sorted((i for i, v in saa.items() if v["sex"] == sex and v["l1_english"] == "yes"), key=key)
-        l2 = sorted((i for i, v in saa.items() if v["sex"] == sex and v["l1_english"] == "no"), key=key)
+        en = sorted(
+            (i for i, v in saa.items() if v["sex"] == sex and v["l1_english"] == "yes"),
+            key=key,
+        )
+        l2 = sorted(
+            (i for i, v in saa.items() if v["sex"] == sex and v["l1_english"] == "no"),
+            key=key,
+        )
         sa["explore"] += en[:10]
         sa["confirm"] += en[10:50]
         sa["confirm_l2"] += l2[:20]

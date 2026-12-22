@@ -56,7 +56,14 @@ function session(s: Seed) {
         peak_db: -18,
         clip_frac: 0,
         snr_db: 31,
-        findings: ['level', 'clipping', 'noise', 'gate', 'agc-release', 'bandlimit'].map(find),
+        findings: [
+          'level',
+          'clipping',
+          'noise',
+          'gate',
+          'agc-release',
+          'bandlimit',
+        ].map(find),
       },
       flags: [],
       voice: {
@@ -79,20 +86,17 @@ function session(s: Seed) {
 async function seed(page: Page, list: Seed[]) {
   await page.goto('./');
   await expect(page.getByTestId('start-mic')).toBeVisible();
-  await page.evaluate(
-    async (sessions) => {
-      const open = indexedDB.open('vocalotl');
-      const db = await new Promise<IDBDatabase>((ok, fail) => {
-        open.onsuccess = () => ok(open.result);
-        open.onerror = () => fail(open.error);
-      });
-      const tx = db.transaction(['sessions'], 'readwrite');
-      for (const s of sessions) tx.objectStore('sessions').put(s);
-      await new Promise((ok) => (tx.oncomplete = ok));
-      db.close();
-    },
-    list.map(session),
-  );
+  await page.evaluate(async (sessions) => {
+    const open = indexedDB.open('vocalotl');
+    const db = await new Promise<IDBDatabase>((ok, fail) => {
+      open.onsuccess = () => ok(open.result);
+      open.onerror = () => fail(open.error);
+    });
+    const tx = db.transaction(['sessions'], 'readwrite');
+    for (const s of sessions) tx.objectStore('sessions').put(s);
+    await new Promise((ok) => (tx.oncomplete = ok));
+    db.close();
+  }, list.map(session));
 }
 
 const base = (n: number, w = 5, c = 14): Seed[] =>
@@ -142,16 +146,22 @@ test('session card, within noise: the dot, "Within noise", the values and no dir
   await expect(card).toContainText('Experimental');
   await expect(row(page, 'weight')).toHaveAttribute('data-state', 'compared');
   // weight baseline mean 5 (4.5, 5, 5.5), reading 8.4: +3.4, inside the 5.0 dB band
-  await expect(page.getByTestId('vq-weight-verdict')).toHaveText('Within noise');
+  await expect(page.getByTestId('vq-weight-verdict')).toHaveText(
+    'Within noise',
+  );
   await expect(row(page, 'weight')).toContainText('+3.4 dB');
   // breathiness baseline 14, reading 14.5: +0.5 inside 2.6 dB
-  await expect(page.getByTestId('vq-breath-verdict')).toHaveText('Within noise');
+  await expect(page.getByTestId('vq-breath-verdict')).toHaveText(
+    'Within noise',
+  );
   // direction wording only inside the disclosure
   await expect(card).not.toContainText(/lighter|airier|clearer/);
   await page.getByTestId('how-measured').locator('summary').click();
   const how = page.getByTestId('vq-how');
   await expect(how).toContainText('usually goes with a lighter, airier sound');
-  await expect(how).toContainText('cannot tell a light voice from a breathy one');
+  await expect(how).toContainText(
+    'cannot tell a light voice from a breathy one',
+  );
   await expect(how).toContainText('never compared with other voices');
   await expect(how).toContainText('about 5.0 dB for weight and 2.6');
   await expect(how).not.toContainText('provisional');
@@ -160,12 +170,22 @@ test('session card, within noise: the dot, "Within noise", the values and no dir
 });
 
 test('session card stays short: no more than 40 words in any state', async ({ page }) => {
-  for (const [list, sid] of [[NOISE, 'n6'], [SHIFT, 'n6'], [NOBASE, 'a2'], [GAPS, 'n6'], [DEVICE, 'n6']] as const) {
-    await page.evaluate(() => indexedDB.deleteDatabase('vocalotl')).catch(() => {});
+  for (const [list, sid] of [
+    [NOISE, 'n6'],
+    [SHIFT, 'n6'],
+    [NOBASE, 'a2'],
+    [GAPS, 'n6'],
+    [DEVICE, 'n6'],
+  ] as const) {
+    await page
+      .evaluate(() => indexedDB.deleteDatabase('vocalotl'))
+      .catch(() => {});
     await seed(page, list);
     await page.goto(`./#/session/${sid}`);
     const text = await page.getByTestId('vq-card').innerText();
-    expect(text.split(/\s+/).filter(Boolean).length, text).toBeLessThanOrEqual(40);
+    expect(text.split(/\s+/).filter(Boolean).length, text).toBeLessThanOrEqual(
+      40,
+    );
   }
 });
 
@@ -173,7 +193,9 @@ test('session card, shift: outside the band reads Higher (breathiness)', async (
   await seed(page, SHIFT);
   await page.goto('./#/session/n6');
   await expect(page.getByTestId('vq-breath-verdict')).toHaveText('Higher');
-  await expect(page.getByTestId('vq-weight-verdict')).toHaveText('Within noise');
+  await expect(page.getByTestId('vq-weight-verdict')).toHaveText(
+    'Within noise',
+  );
   await expect(row(page, 'breath')).toContainText('+3.1 dB');
 });
 
@@ -183,9 +205,18 @@ test('session card, not enough recordings: the plain value and its limit, how ma
   await expect(row(page, 'weight')).toHaveAttribute('data-state', 'nobase');
   await expect(row(page, 'weight')).toContainText('6.2 dB');
   // the limit is the shaded band on the bar (its numbers are in the bar's label), not a "±" line beside the value
-  await expect(page.getByTestId('vq-weight-limit')).toHaveAttribute('aria-label', /±5\.0 dB error/);
-  await expect(page.getByTestId('vq-weight-limit')).toHaveAttribute('aria-label', /±5\.0 dB by chance/);
-  await expect(page.getByTestId('vq-breath-limit')).toHaveAttribute('aria-label', /±2\.6 dB by chance/);
+  await expect(page.getByTestId('vq-weight-limit')).toHaveAttribute(
+    'aria-label',
+    /±5\.0 dB error/,
+  );
+  await expect(page.getByTestId('vq-weight-limit')).toHaveAttribute(
+    'aria-label',
+    /±5\.0 dB by chance/,
+  );
+  await expect(page.getByTestId('vq-breath-limit')).toHaveAttribute(
+    'aria-label',
+    /±2\.6 dB by chance/,
+  );
   await expect(page.getByTestId('vq-card')).not.toContainText('±');
   await expect(row(page, 'weight')).toContainText('No baseline 2/3');
   await expect(page.getByTestId('vq-weight-verdict')).toHaveCount(0);
@@ -214,20 +245,26 @@ test('progress: one chart per measure with the caption; one setup change is mark
   const charts = page.getByTestId('vq-progress');
   await expect(charts).toContainText('Weight and breathiness');
   await expect(page.getByTestId('vq-chart-weight')).toBeVisible();
-  await expect(page.getByTestId('vq-caption-weight')).toHaveText('All within noise');
+  await expect(page.getByTestId('vq-caption-weight')).toHaveText(
+    'All within noise',
+  );
   await expect(page.getByTestId('vq-caption-breath')).toContainText(
     'Last 2 above the band',
   );
   // the existing verdict cards do not mention voice quality
   await expect(page.getByTestId('trend')).not.toContainText(/weight|breath/i);
   await page.goto('./#/');
-  await expect(page.locator('body')).not.toContainText(/weight and breathiness/i);
+  await expect(page.locator('body')).not.toContainText(
+    /weight and breathiness/i,
+  );
 });
 
 test('progress: before 3 recordings a grey card; other microphones are marked, not plotted', async ({ page }) => {
   await seed(page, NOBASE);
   await page.goto('./#/progress');
-  await expect(page.getByTestId('vq-progress-nobase')).toContainText('No baseline 2/3');
+  await expect(page.getByTestId('vq-progress-nobase')).toContainText(
+    'No baseline 2/3',
+  );
   await seed(page, DEVICE);
   await page.goto('./#/progress');
   await expect(page.getByTestId('vq-progress')).toContainText('Other mic');
@@ -243,10 +280,15 @@ for (const width of [390, 1440]) {
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze();
         expect(
-          r.violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`),
+          r.violations.map(
+            (v) =>
+              `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`,
+          ),
         ).toEqual([]);
         const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
         );
         expect(overflow, `${where} overflow`).toBeLessThanOrEqual(0);
       };
@@ -256,7 +298,9 @@ for (const width of [390, 1440]) {
         ['device', DEVICE, 'n6'],
         ['nobase', NOBASE, 'a2'],
       ] as const) {
-        await page.evaluate(() => indexedDB.deleteDatabase('vocalotl')).catch(() => {});
+        await page
+          .evaluate(() => indexedDB.deleteDatabase('vocalotl'))
+          .catch(() => {});
         await seed(page, list);
         await page.goto(`./#/session/${sid}`);
         await expect(page.getByTestId('vq-card')).toBeVisible();
@@ -264,7 +308,9 @@ for (const width of [390, 1440]) {
         await page.getByTestId('how-measured').locator('summary').click();
         await scan(`session ${name} disclosure`);
         await page.goto('./#/progress');
-        await expect(page.getByTestId('trend')).toBeVisible().catch(() => {});
+        await expect(page.getByTestId('trend'))
+          .toBeVisible()
+          .catch(() => {});
         await scan(`progress ${name}`);
       }
     });

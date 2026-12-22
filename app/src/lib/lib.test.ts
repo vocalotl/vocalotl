@@ -301,7 +301,10 @@ describe('storage', () => {
   });
   it('rejects an export whose sessions lack methodVersion, before any write', async () => {
     await saveSession(session('a', '2026-01-01T00:00:00Z'));
-    const { methodVersion: _drop, ...old } = session('b', '2026-02-01T00:00:00Z');
+    const { methodVersion: _drop, ...old } = session(
+      'b',
+      '2026-02-01T00:00:00Z',
+    );
     const text = JSON.stringify({
       format: 'vocalotl-sessions/1',
       sessions: [session('c', '2026-03-01T00:00:00Z'), old],

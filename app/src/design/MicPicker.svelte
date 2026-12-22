@@ -49,7 +49,8 @@
     >
       <Mic size={14} aria-hidden="true" />
       <span class="name"
-        ><span class="sr-only">Microphone: </span>{label ? shortMicLabel(label) : 'Microphone'}</span
+        ><span class="sr-only">Microphone: </span
+        >{label ? shortMicLabel(label) : 'Microphone'}</span
       >
       <ChevronDown size={12} aria-hidden="true" />
     </button>

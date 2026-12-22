@@ -11,12 +11,7 @@
 //   - Every upload is read back and compared before the local recording is released.
 //   - Recordings upload only when allowed (Keep recordings on, or chosen by Move); after a verified upload the local
 //     copy is removed, the recording lives in Drive and is fetched when played.
-import {
-  db,
-  deleteSession,
-  isRecordingOnly,
-  type StoredRow,
-} from '../storage';
+import { db, deleteSession, isRecordingOnly, type StoredRow } from '../storage';
 import * as api from './api';
 import { DriveError } from './errors';
 import { hasToken } from './gis';
@@ -42,12 +37,7 @@ export interface SyncSummary {
 }
 
 export type Action =
-  | 'none'
-  | 'push'
-  | 'push-delete'
-  | 'pull'
-  | 'pull-delete'
-  | 'drop';
+  'none' | 'push' | 'push-delete' | 'pull' | 'pull-delete' | 'drop';
 
 export interface Decision {
   action: Action;
@@ -345,7 +335,9 @@ async function syncGoal(
   const readRemote = async () => {
     if (!R) return null;
     try {
-      remote = parseGoal(JSON.parse(new TextDecoder().decode(await api.download(R.fileId))));
+      remote = parseGoal(
+        JSON.parse(new TextDecoder().decode(await api.download(R.fileId))),
+      );
     } catch {
       remote = null;
     }
@@ -354,14 +346,22 @@ async function syncGoal(
   try {
     if (d.action === 'pull' && d.conflict && g && R && !R.deleted) {
       const r = await readRemote();
-      if (r && g.updatedAt > r.updatedAt) d = { action: 'push', conflict: true };
+      if (r && g.updatedAt > r.updatedAt)
+        d = { action: 'push', conflict: true };
       else if (!r) d = { action: 'push', conflict: true }; // the Drive copy is unreadable: the one here is the one
     }
     if (d.conflict) sum.conflicts++;
     if (d.action === 'drop' || (d.action === 'none' && !B && !g)) {
       dropEntry(GOAL_ITEM);
     } else if (d.action === 'push' && g) {
-      const rev = await put(GOAL_ITEM, 'goal', 'goal', enc.encode(goalText(g)), R, B);
+      const rev = await put(
+        GOAL_ITEM,
+        'goal',
+        'goal',
+        enc.encode(goalText(g)),
+        R,
+        B,
+      );
       setEntry(GOAL_ITEM, {
         ...(B ?? { kind: 'goal', id: 'goal' }),
         kind: 'goal',
@@ -372,7 +372,12 @@ async function syncGoal(
       });
       sum.pushed++;
     } else if (d.action === 'push-delete' && R) {
-      await api.upload(R.fileId, { kind: 'goal', id: 'goal', rev: R.rev + 1, deleted: true }, api.TOMBSTONE, false);
+      await api.upload(
+        R.fileId,
+        { kind: 'goal', id: 'goal', rev: R.rev + 1, deleted: true },
+        api.TOMBSTONE,
+        false,
+      );
       dropEntry(GOAL_ITEM);
       sum.removed++;
     } else if (d.action === 'pull' && R) {
@@ -408,7 +413,8 @@ async function syncGoal(
 function goalPending(): number {
   const e = loadDriveState().items[GOAL_ITEM];
   const g = loadGoal();
-  if (g) return !e || e.rev === 0 || e.hash !== fingerprint(goalText(g)) ? 1 : 0;
+  if (g)
+    return !e || e.rev === 0 || e.hash !== fingerprint(goalText(g)) ? 1 : 0;
   return e && e.rev > 0 ? 1 : 0;
 }
 
@@ -515,7 +521,10 @@ export function enroll(
 }
 
 /// Local rows that are not on the sync list (data from before Drive was chosen).
-export async function unenrolled(): Promise<{ sessions: number; recordings: number }> {
+export async function unenrolled(): Promise<{
+  sessions: number;
+  recordings: number;
+}> {
   const st = loadDriveState();
   const d = await db();
   let sessions = 0;
@@ -540,7 +549,13 @@ export async function enrollAllLocal() {
   for (const r of (await d.getAll('sessions')) as StoredRow[]) {
     add.push({ kind: 'progress', id: r.id, rev: 0, hash: '' });
     if (r.audio && (await d.get('audio', r.id)))
-      add.push({ kind: 'recording', id: r.id, rev: 0, hash: '', explicit: true });
+      add.push({
+        kind: 'recording',
+        id: r.id,
+        rev: 0,
+        hash: '',
+        explicit: true,
+      });
   }
   updateDriveState((st) => {
     for (const e of add) {
@@ -611,7 +626,8 @@ export async function fetchRemote(
   id: string,
 ): Promise<Uint8Array> {
   const f = (await api.listAll()).find((r) => r.kind === kind && r.id === id);
-  if (!f || f.deleted) throw new DriveError('notfound', 'Not found in Google Drive.');
+  if (!f || f.deleted)
+    throw new DriveError('notfound', 'Not found in Google Drive.');
   const bytes = await api.download(f.fileId);
   if (kind === 'recording') checkRecordingBytes(bytes);
   else parseRow(bytes, id);
@@ -654,13 +670,19 @@ export async function deleteEverythingInDrive(): Promise<number> {
       await api.remove(id);
       n++;
     } catch (e) {
-      if (e instanceof DriveError && (e.kind === 'auth' || e.kind === 'offline'))
+      if (
+        e instanceof DriveError &&
+        (e.kind === 'auth' || e.kind === 'offline')
+      )
         throw e;
       failed++;
     }
   }
   const left = await api.countAll();
   if (failed || left)
-    throw new DriveError('other', `Some files were not deleted (${left} left).`);
+    throw new DriveError(
+      'other',
+      `Some files were not deleted (${left} left).`,
+    );
   return n;
 }

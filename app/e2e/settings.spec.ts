@@ -256,7 +256,16 @@ test("delete everything is a full reset: goal, theme, microphone, listening rati
   await page.evaluate(async () => {
     localStorage.setItem(
       'vocalotl-goal',
-      JSON.stringify({ v: 1, id: 'g', name: 'Goal', start: 'higher', baseId: null, obj: null, favs: [], updatedAt: 1 }),
+      JSON.stringify({
+        v: 1,
+        id: 'g',
+        name: 'Goal',
+        start: 'higher',
+        baseId: null,
+        obj: null,
+        favs: [],
+        updatedAt: 1,
+      }),
     );
     localStorage.setItem('vocalotl-theme', 'dark');
     localStorage.setItem('vocalotl-mic', 'some-device');

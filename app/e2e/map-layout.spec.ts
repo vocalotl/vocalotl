@@ -7,7 +7,14 @@ import { openMap, SESSION, start, voice } from './support/heardSeed';
 test.use({ deviceScaleFactor: 2 });
 
 const WIDTHS = [320, 360, 390, 768, 1280, 1920];
-const HEIGHT: Record<number, number> = { 320: 780, 360: 780, 390: 780, 768: 1024, 1280: 800, 1920: 1080 };
+const HEIGHT: Record<number, number> = {
+  320: 780,
+  360: 780,
+  390: 780,
+  768: 1024,
+  1280: 800,
+  1920: 1080,
+};
 const soft = !!process.env.LAYOUT_SOFT; // screenshots of an unfixed build: report, do not stop
 
 async function check(page: Page, name: string, roots: Locator[]) {
@@ -15,7 +22,9 @@ async function check(page: Page, name: string, roots: Locator[]) {
   if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
   const found: string[] = [];
   for (const r of roots) found.push(...(await overlaps(r, '.favstar'))); // favourites are drawn last by design
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const over = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
   if (over > 0) found.push(`page scrolls sideways by ${over} px`);
   if (soft) found.forEach((f) => console.log(`${name}: ${f}`));
   else expect(found, name).toEqual([]);
@@ -23,7 +32,12 @@ async function check(page: Page, name: string, roots: Locator[]) {
 
 /** How many lines of text an element takes. */
 const lines = (l: Locator) =>
-  l.evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+  l.evaluate((e) =>
+    Math.round(
+      e.getBoundingClientRect().height /
+        parseFloat(getComputedStyle(e).lineHeight),
+    ),
+  );
 
 for (const width of WIDTHS)
   for (const scheme of ['light', 'dark'] as const)
@@ -44,15 +58,33 @@ for (const width of WIDTHS)
       await openMap(page, `?voice=${ranged}`);
       await expect(page.getByTestId('heard')).toBeVisible();
       await check(page, `inspector-${tag}`, [map, inspector]);
-      const close = (await inspector.getByRole('button', { name: 'Close' }).boundingBox())!;
-      const head = (await inspector.locator('.top .name, .top h2').boundingBox())!;
+      const close = (await inspector
+        .getByRole('button', { name: 'Close' })
+        .boundingBox())!;
+      const head = (await inspector
+        .locator('.top .name, .top h2')
+        .boundingBox())!;
       if (!soft) {
-        expect(close.x, 'close is right of the title').toBeGreaterThan(head.x + head.width - 1);
-        expect(close.y, 'close is on the title row').toBeLessThan(head.y + head.height);
-        expect(close.y + close.height).toBeGreaterThan(head.y);
-        const gaps = await page.getByRole('group', { name: 'Zoom' }).getByRole('button').evaluateAll((b) =>
-          b.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().left - b[i].getBoundingClientRect().right)),
+        expect(close.x, 'close is right of the title').toBeGreaterThan(
+          head.x + head.width - 1,
         );
+        expect(close.y, 'close is on the title row').toBeLessThan(
+          head.y + head.height,
+        );
+        expect(close.y + close.height).toBeGreaterThan(head.y);
+        const gaps = await page
+          .getByRole('group', { name: 'Zoom' })
+          .getByRole('button')
+          .evaluateAll((b) =>
+            b
+              .slice(1)
+              .map((e, i) =>
+                Math.round(
+                  e.getBoundingClientRect().left -
+                    b[i].getBoundingClientRect().right,
+                ),
+              ),
+          );
         expect(gaps, 'zoom buttons are 4 px apart').toEqual([4, 4, 4]);
       }
       if (width >= 640) {
@@ -65,16 +97,43 @@ for (const width of WIDTHS)
       await check(page, `less-${tag}`, [map, inspector]);
 
       // a goal with a favourite: the widest legend, a star on the sheet, "Compared with your target"
-      await page.evaluate((clip) =>
-        localStorage.setItem('vocalotl-goal', JSON.stringify({ v: 1, id: 'g1', name: 'A goal with a rather long name for the chips and legend', start: 'mix', baseId: null, obj: { f0: { o: 'target', lo: 175, hi: 215 }, p90: { o: 'ignore' }, var: { o: 'keep' }, sc: { o: 'target', lo: 1.05, hi: 1.15 } }, favs: [clip], updatedAt: 1 })),
-      ranged);
+      await page.evaluate(
+        (clip) =>
+          localStorage.setItem(
+            'vocalotl-goal',
+            JSON.stringify({
+              v: 1,
+              id: 'g1',
+              name: 'A goal with a rather long name for the chips and legend',
+              start: 'mix',
+              baseId: null,
+              obj: {
+                f0: { o: 'target', lo: 175, hi: 215 },
+                p90: { o: 'ignore' },
+                var: { o: 'keep' },
+                sc: { o: 'target', lo: 1.05, hi: 1.15 },
+              },
+              favs: [clip],
+              updatedAt: 1,
+            }),
+          ),
+        ranged,
+      );
       await openMap(page, `?voice=${ranged}`);
       await expect(inspector.getByTestId('inspector-fav')).toBeVisible();
       await check(page, `goal-${tag}`, [map, inspector]);
       // the star shares the title row with the close button
-      const star = (await inspector.getByTestId('inspector-fav').boundingBox())!;
-      const x = (await inspector.getByRole('button', { name: 'Close' }).boundingBox())!;
-      if (!soft) expect(Math.abs(star.y - x.y), 'star and close on one row').toBeLessThan(2);
+      const star = (await inspector
+        .getByTestId('inspector-fav')
+        .boundingBox())!;
+      const x = (await inspector
+        .getByRole('button', { name: 'Close' })
+        .boundingBox())!;
+      if (!soft)
+        expect(
+          Math.abs(star.y - x.y),
+          'star and close on one row',
+        ).toBeLessThan(2);
 
       await openMap(page);
       await page.getByRole('button', { name: 'Gender labels' }).click();
@@ -82,7 +141,9 @@ for (const width of WIDTHS)
       await check(page, `between-${tag}`, [map]);
       // label-free: the longest title the sheet and the panel have, with the star
       await openMap(page, `?voice=${ranged}`);
-      await page.getByRole('button', { name: 'Gender labels' }).dispatchEvent('click'); // at 768 px the panel lies over the chips
+      await page
+        .getByRole('button', { name: 'Gender labels' })
+        .dispatchEvent('click'); // at 768 px the panel lies over the chips
       await expect(inspector).toContainText('Comparison voice');
       await check(page, `unlabelled-${tag}`, [map, inspector]);
       await inspector.getByRole('button', { name: 'Close' }).click();
@@ -98,7 +159,11 @@ for (const width of WIDTHS)
       const dir = process.env.LAYOUT_SHOTS;
       if (dir) await card.screenshot({ path: `${dir}/card-${tag}.png` });
       await check(page, `session-${tag}`, [card]);
-      if (!soft) expect(await lines(card.getByRole('heading', { name: 'Heard as' })), '"Heard as" on one line').toBe(1);
+      if (!soft)
+        expect(
+          await lines(card.getByRole('heading', { name: 'Heard as' })),
+          '"Heard as" on one line',
+        ).toBe(1);
     });
 
 test('a disabled map button does not answer the pointer', async ({ page }) => {
@@ -108,7 +173,11 @@ test('a disabled map button does not answer the pointer', async ({ page }) => {
   const reset = page.getByRole('button', { name: 'Reset view' });
   await expect(reset).toBeDisabled();
   const look = () =>
-    reset.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e).cursor]);
+    reset.evaluate((e) => [
+      getComputedStyle(e).backgroundColor,
+      getComputedStyle(e).color,
+      getComputedStyle(e).cursor,
+    ]);
   const still = await look();
   expect(still[2]).toBe('default');
   await reset.hover({ force: true });

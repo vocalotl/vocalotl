@@ -12,6 +12,11 @@ describe('shortMicLabel', () => {
     expect(shortMicLabel('Default - ')).not.toBe('');
   });
   it('is never longer than the limit', () => {
-    expect(shortMicLabel('A very long name of an audio input device that goes on', 20).length).toBeLessThanOrEqual(20);
+    expect(
+      shortMicLabel(
+        'A very long name of an audio input device that goes on',
+        20,
+      ).length,
+    ).toBeLessThanOrEqual(20);
   });
 });

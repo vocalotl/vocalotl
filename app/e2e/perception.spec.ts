@@ -5,13 +5,25 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const fixture = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../src/lib/m3_parity.fixture.json'), 'utf8'),
-) as { cases: { values: Record<string, number | null>; v_ln_s: number; p_true: number; less_certain: boolean }[] };
+  readFileSync(
+    resolve(import.meta.dirname, '../src/lib/m3_parity.fixture.json'),
+    'utf8',
+  ),
+) as {
+  cases: {
+    values: Record<string, number | null>;
+    v_ln_s: number;
+    p_true: number;
+    less_certain: boolean;
+  }[];
+};
 
 type Case = (typeof fixture.cases)[number];
 const complete = (c: Case) => Object.values(c.values).every((v) => v !== null);
 const pick = (lo: number, hi: number) =>
-  fixture.cases.find((c) => complete(c) && !c.less_certain && c.p_true >= lo && c.p_true < hi)!;
+  fixture.cases.find(
+    (c) => complete(c) && !c.less_certain && c.p_true >= lo && c.p_true < hi,
+  )!;
 const lessCertain = fixture.cases.find((c) => complete(c) && c.less_certain)!;
 
 function cuesOf(c: Case, drop: string[] = []) {
@@ -30,13 +42,25 @@ function cuesOf(c: Case, drop: string[] = []) {
     ceilingHz: 5000,
     vowelTokens: 50,
     f2NormMedian: drop.includes('f2n') ? null : v.f2n,
-    sPeakHzMedian: drop.includes('ln_speak') ? null : Math.exp(v.ln_speak as number),
+    sPeakHzMedian: drop.includes('ln_speak')
+      ? null
+      : Math.exp(v.ln_speak as number),
     vowelDispersion: drop.includes('vdisp') ? null : v.vdisp,
   };
 }
 
-const find = (id: string, status = 'pass', value = 0) => ({ id, status, value, detail: '' });
-function session(id: string, daysAgo: number, cues: Record<string, unknown>, noisy = false) {
+const find = (id: string, status = 'pass', value = 0) => ({
+  id,
+  status,
+  value,
+  detail: '',
+});
+function session(
+  id: string,
+  daysAgo: number,
+  cues: Record<string, unknown>,
+  noisy = false,
+) {
   return {
     id,
     createdAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
@@ -130,11 +154,21 @@ async function seed(page: Page, setting: 'on' | 'off' | null) {
 async function checkPage(page: Page, where: string) {
   await page.waitForTimeout(450); // dialogs and menus finish their fade
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
   );
   expect(overflow, `${where} overflow`).toBeLessThanOrEqual(0);
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
-  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '')).join(' | ')}`), `${where} axe`).toEqual([]);
+  const r = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze();
+  expect(
+    r.violations.map(
+      (v) =>
+        `${v.id}: ${v.nodes.map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '')).join(' | ')}`,
+    ),
+    `${where} axe`,
+  ).toEqual([]);
 }
 
 const ORIGIN = new URL(process.env.E2E_PROD_URL!).origin;
@@ -143,8 +177,10 @@ const outside = (page: Page) => {
   const bad: string[] = [];
   page.on('request', (rq) => {
     const u = new URL(rq.url());
-    const local = u.origin === ORIGIN || u.protocol === 'data:' || u.protocol === 'blob:';
-    if (!local || (rq.method() !== 'GET' && rq.method() !== 'HEAD')) bad.push(`${rq.method()} ${rq.url()}`);
+    const local =
+      u.origin === ORIGIN || u.protocol === 'data:' || u.protocol === 'blob:';
+    if (!local || (rq.method() !== 'GET' && rq.method() !== 'HEAD'))
+      bad.push(`${rq.method()} ${rq.url()}`);
   });
   return bad;
 };
@@ -162,29 +198,48 @@ for (const vp of sizes)
       await page.emulateMedia({ colorScheme: scheme });
       const bad = outside(page);
       await seed(page, 'on');
-      for (const [id, band] of [['b1', 1], ['b2', 2], ['b3', 3], ['b4', 4], ['b5', 5]] as const) {
+      for (const [id, band] of [
+        ['b1', 1],
+        ['b2', 2],
+        ['b3', 3],
+        ['b4', 4],
+        ['b5', 5],
+      ] as const) {
         await page.goto(`./#/session/${id}`);
         const a = page.getByTestId('perception-answer');
         await expect(a).toHaveAttribute('data-band', String(band));
         await expect(a).toContainText(/masculine|feminine|either/);
         await expect(page.getByTestId('perception-cue')).toHaveCount(3);
-        await expect(page.getByRole('list', { name: 'Cues that moved it most' })).toBeVisible();
+        await expect(
+          page.getByRole('list', { name: 'Cues that moved it most' }),
+        ).toBeVisible();
         await expect(a).not.toContainText(/\d/);
         await checkPage(page, `${id} ${vp.name} ${scheme}`);
       }
       await page.goto('./#/session/less');
-      await expect(page.getByTestId('perception-answer')).toHaveText('Less certain');
+      await expect(page.getByTestId('perception-answer')).toHaveText(
+        'Less certain',
+      );
       await checkPage(page, `less ${vp.name} ${scheme}`);
       await page.goto('./#/session/missing');
-      await expect(page.getByTestId('perception-missing')).toContainText('Vowel spread');
-      await expect(page.getByTestId('perception-answer')).toHaveAttribute('data-band', '5');
+      await expect(page.getByTestId('perception-missing')).toContainText(
+        'Vowel spread',
+      );
+      await expect(page.getByTestId('perception-answer')).toHaveAttribute(
+        'data-band',
+        '5',
+      );
       await checkPage(page, `missing ${vp.name} ${scheme}`);
       await page.goto('./#/session/short');
-      await expect(page.getByTestId('perception-answer')).toHaveText('Too little speech');
+      await expect(page.getByTestId('perception-answer')).toHaveText(
+        'Too little speech',
+      );
       await expect(page.getByTestId('perception-new')).toBeVisible();
       await checkPage(page, `short ${vp.name} ${scheme}`);
       await page.goto('./#/session/noisy');
-      await expect(page.getByTestId('perception-answer')).toHaveText('Too noisy');
+      await expect(page.getByTestId('perception-answer')).toHaveText(
+        'Too noisy',
+      );
       await checkPage(page, `noisy ${vp.name} ${scheme}`);
       expect(bad, 'nothing leaves the app').toEqual([]);
     });
@@ -208,8 +263,13 @@ for (const vp of sizes)
       await expect(page.getByTestId('perception-invite')).toBeVisible();
       // Show
       await page.getByTestId('perception-show').click();
-      await expect(page.getByTestId('perception-answer')).toHaveAttribute('data-band', '4');
-      expect(await page.evaluate(() => localStorage.getItem('vocalotl-perception'))).toBe('on');
+      await expect(page.getByTestId('perception-answer')).toHaveAttribute(
+        'data-band',
+        '4',
+      );
+      expect(
+        await page.evaluate(() => localStorage.getItem('vocalotl-perception')),
+      ).toBe('on');
       // menu
       await page.getByTestId('perception-menu').click();
       await expect(page.getByTestId('perception-menu-why')).toBeVisible();
@@ -227,29 +287,46 @@ for (const vp of sizes)
       await expect(page).toHaveURL(/#\/perception\?session=b4$/);
       const cues = page.getByTestId('perception-cues');
       await expect(cues.locator('> li')).toHaveCount(7);
-      await expect(cues.locator('.badge', { hasText: 'Experimental' })).toHaveCount(5);
+      await expect(
+        cues.locator('.badge', { hasText: 'Experimental' }),
+      ).toHaveCount(5);
       for (const id of ['f0_med', 'ln_s'])
-        await expect(page.getByTestId(`perception-cue-${id}`).locator('.badge')).toHaveCount(0);
+        await expect(
+          page.getByTestId(`perception-cue-${id}`).locator('.badge'),
+        ).toHaveCount(0);
       await expect(page.getByTestId('perception-cue-ln_s')).toContainText('%');
-      await expect(page.getByTestId('perception-limit')).toContainText('can’t determine your gender');
+      await expect(page.getByTestId('perception-limit')).toContainText(
+        'can’t determine your gender',
+      );
       await checkPage(page, `why ${vp.name} ${scheme}`);
       // a tap opens the details of one cue
-      await page.getByTestId('perception-cue-f0_sd').getByText('Details').click();
-      await expect(page.getByTestId('perception-cue-f0_sd')).toContainText('2.6 st');
+      await page
+        .getByTestId('perception-cue-f0_sd')
+        .getByText('Details')
+        .click();
+      await expect(page.getByTestId('perception-cue-f0_sd')).toContainText(
+        '2.6 st',
+      );
       await checkPage(page, `why open ${vp.name} ${scheme}`);
       // not measured
       await page.goto('./#/perception?session=missing');
-      await expect(page.getByTestId('perception-cue-vdisp')).toContainText('Not measured');
+      await expect(page.getByTestId('perception-cue-vdisp')).toContainText(
+        'Not measured',
+      );
       await checkPage(page, `why missing ${vp.name} ${scheme}`);
       // the unusual recording
       await page.goto('./#/perception?session=less');
-      await expect(page.getByRole('heading', { name: 'No estimate: unusual recording' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'No estimate: unusual recording' }),
+      ).toBeVisible();
       await checkPage(page, `why less ${vp.name} ${scheme}`);
       // evidence: in-app tables, no links out
       await page.goto('./#/perception?session=b4');
       await page.getByTestId('perception-evidence-link').click();
       await expect(page).toHaveURL(/#\/perception\/evidence$/);
-      await expect(page.getByRole('heading', { name: '1,254 held-out voices' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: '1,254 held-out voices' }),
+      ).toBeVisible();
       await expect(page.locator('a[href^="http"]')).toHaveCount(0);
       await checkPage(page, `evidence ${vp.name} ${scheme}`);
       // settings
@@ -260,7 +337,10 @@ for (const vp of sizes)
       // hide for good from the cues page; hidden everywhere, also on earlier results
       await page.goto('./#/perception?session=b4');
       await page.getByTestId('perception-hide').click();
-      await page.getByTestId('perception-hide-dialog').getByRole('button', { name: 'Hide for good' }).click();
+      await page
+        .getByTestId('perception-hide-dialog')
+        .getByRole('button', { name: 'Hide for good' })
+        .click();
       await page.goto('./#/session/b1');
       await expect(page.getByTestId('perception-card')).toHaveCount(0);
       await expect(page.getByTestId('perception-invite')).toHaveCount(0);
@@ -270,7 +350,10 @@ for (const vp of sizes)
       await checkPage(page, `settings off ${vp.name} ${scheme}`);
       await sw.click();
       await page.goto('./#/session/b1');
-      await expect(page.getByTestId('perception-answer')).toHaveAttribute('data-band', '1');
+      await expect(page.getByTestId('perception-answer')).toHaveAttribute(
+        'data-band',
+        '1',
+      );
       expect(bad, 'nothing leaves the app').toEqual([]);
     });
 
@@ -300,7 +383,12 @@ test('the estimate never reaches Home, Progress verdicts or the goal text', asyn
     await page.goto(h);
     await page.waitForTimeout(300);
     const text = (await page.locator('body').innerText()).toLowerCase();
-    const m = text.match(/may sound|may lean|could be either|less certain|heard as/);
-    expect(m ? text.slice(Math.max(0, m.index! - 60), m.index! + 60) : null, h).toBeNull();
+    const m = text.match(
+      /may sound|may lean|could be either|less certain|heard as/,
+    );
+    expect(
+      m ? text.slice(Math.max(0, m.index! - 60), m.index! + 60) : null,
+      h,
+    ).toBeNull();
   }
 });

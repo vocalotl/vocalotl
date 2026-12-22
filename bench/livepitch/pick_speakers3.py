@@ -6,6 +6,7 @@ train-clean-360 are in no list), M3 dev folds 0-4 of data/splits/m3_speakers.jso
 speaker list of every study, every locked test list under bench/real/, every result file) or data/validation/exclusions*.json: any
 number in those files counts as a speaker id (conservative). Per sex, ordered by sha256("20261222:liveoctref:<speaker>"): the first 6
 explore (part A candidate choice), the next 12 confirm (part A, scored once), the next 12 confirmC (part C, scored once)."""
+
 import glob, hashlib, json, os, re
 
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
@@ -16,7 +17,15 @@ used = set()
 for f in files:
     used |= set(re.findall(r"\b(\d+)\b", open(f, encoding="utf-8").read()))
 spk = json.load(open(os.path.join(REPO, "data/splits/m3_speakers.json")))["speakers"]
-out = {"rule": __doc__.split("\n", 2)[2].strip(), "subsets": {}, "excludedFiles": len(files), "explore": {}, "confirm": {}, "confirmC": {}, "sex": {}}
+out = {
+    "rule": __doc__.split("\n", 2)[2].strip(),
+    "subsets": {},
+    "excludedFiles": len(files),
+    "explore": {},
+    "confirm": {},
+    "confirmC": {},
+    "sex": {},
+}
 for sex in ("F", "M"):
     el = [
         r["speaker"]
@@ -29,7 +38,9 @@ for sex in ("F", "M"):
         and not r.get("disputed")
         and r["speaker"] not in used
     ]
-    el.sort(key=lambda s: hashlib.sha256(f"20261222:liveoctref:{s}".encode()).hexdigest())
+    el.sort(
+        key=lambda s: hashlib.sha256(f"20261222:liveoctref:{s}".encode()).hexdigest()
+    )
     out["eligible_" + sex] = len(el)
     out["explore"][sex] = el[:6]
     out["confirm"][sex] = el[6:18]
@@ -40,5 +51,7 @@ for sex in ("F", "M"):
         out["subsets"][s] = sub[s]
 # check: no chosen speaker is named in any of the files above
 for f in files:
-    assert not set(out["sex"]) & set(re.findall(r"\b(\d+)\b", open(f, encoding="utf-8").read())), f
+    assert not set(out["sex"]) & set(
+        re.findall(r"\b(\d+)\b", open(f, encoding="utf-8").read())
+    ), f
 print(json.dumps(out, indent=1))

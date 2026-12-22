@@ -31,15 +31,24 @@ beforeAll(async () => {
   });
   dsp = await loadDsp(readFileSync(data('dsp.wasm')));
   const b = readFileSync(fixture);
-  rec = parseWav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)!;
+  rec = parseWav(
+    b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer,
+  )!;
 });
 
 /** The fixture's raw F0 frames from the app's PitchStream (sliding-window pYIN), fed one worklet block at a time as the live worker
  *  (livepitch.worker.ts) receives them; `after(end, frames)` gets the frames finished by each block, `end` the samples heard so far. */
-function stream(after: (end: number, frames: number[]) => void = () => {}): Float32Array {
+function stream(
+  after: (end: number, frames: number[]) => void = () => {},
+): Float32Array {
   const all: number[] = [];
   let pending: number[] = [];
-  const pitch = new PitchStream((p, r) => dsp.f0TrackVp(p, r), RATE, {}, (f) => pending.push(f));
+  const pitch = new PitchStream(
+    (p, r) => dsp.f0TrackVp(p, r),
+    RATE,
+    {},
+    (f) => pending.push(f),
+  );
   for (let i = 0; i < rec.samples.length; i += QUANTUM) {
     const block = rec.samples.subarray(i, i + QUANTUM);
     pitch.push(block);
@@ -104,7 +113,9 @@ describe('live vowel labels', () => {
     expect(rec.rate).toBe(RATE);
     const saved = analyzeRecording(eng, rec.samples, rec.rate).cues.scale;
     const live = await session();
-    const values = live.map((r) => r.scale).filter((v): v is number => v !== null);
+    const values = live
+      .map((r) => r.scale)
+      .filter((v): v is number => v !== null);
     expect(values.length).toBeGreaterThan(50);
     const lnMean = values.reduce((a, v) => a + Math.log(v), 0) / values.length;
     expect(Math.abs(lnMean - Math.log(saved))).toBeLessThan(Math.log(1.076));
@@ -118,7 +129,9 @@ describe('live vowel labels', () => {
     expect(f0.length).toBeLessThanOrEqual(due);
     if (process.env.WRITE_APP_F0) writeFileSync(golden, Buffer.from(f0.buffer));
     const b = readFileSync(golden);
-    const want = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    const want = new Float32Array(
+      b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength),
+    );
     expect(f0.length).toBe(want.length);
     expect(Array.from(f0)).toEqual(Array.from(want));
   });
@@ -127,8 +140,13 @@ describe('live vowel labels', () => {
     const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
     const live = new LiveResonance(lab, dsp);
     const silence = new Float32Array(1600);
-    expect(live.push(silence, new Float32Array(10))).toEqual({ scale: null, chunks: 0 });
+    expect(live.push(silence, new Float32Array(10))).toEqual({
+      scale: null,
+      chunks: 0,
+    });
     live.close();
-    expect(dsp.resoPush(silence, new Float32Array(10), new Int32Array(10))).toBeNull();
+    expect(
+      dsp.resoPush(silence, new Float32Array(10), new Int32Array(10)),
+    ).toBeNull();
   });
 });

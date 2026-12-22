@@ -1,5 +1,6 @@
 """Synthetic check of bench/voice_quality_compare.py: known ICC is recovered, the criterion decides as registered, the split is
 deterministic, locked files and a second confirm run are refused. No real data."""
+
 import json
 import subprocess
 import sys
@@ -20,25 +21,62 @@ def make(n_per_sex, sb, sw, n_frames=500, seed=1):
         for i in range(n_per_sex):
             mu = rng.normal(0, sb)
             for sess in range(3):
+
                 def val():
                     return float(10 + mu + rng.normal(0, sw))
-                w = {"h1h2_star_db": val(), "h2h4_star_db": val(), "h1a3_star_db": val(), "cpps_praat_vowels_db": val(),
-                     "n_frames_corrected": n_frames, "n_frames_h2h4_star": n_frames, "n_frames_h1a3_star": n_frames,
-                     "cpps_praat_vowels_frames": n_frames * 10}
-                lines.append(json.dumps({"speaker": f"id{sex}x{i}z", "meta": {"sex": sex}, "session": sess, "status": "ok", "complete": True,
-                                         "n_clips_table": 20 - sess, "native_rate_min": 48000, "native_rate_max": 48000,
-                                         "cues": {"f0g_median_st_re100": float(rng.normal(5, 3))},
-                                         "dsp": {"weight": w, "f0": {"median_hz": 120.0}}}))
+
+                w = {
+                    "h1h2_star_db": val(),
+                    "h2h4_star_db": val(),
+                    "h1a3_star_db": val(),
+                    "cpps_praat_vowels_db": val(),
+                    "n_frames_corrected": n_frames,
+                    "n_frames_h2h4_star": n_frames,
+                    "n_frames_h1a3_star": n_frames,
+                    "cpps_praat_vowels_frames": n_frames * 10,
+                }
+                lines.append(
+                    json.dumps(
+                        {
+                            "speaker": f"id{sex}x{i}z",
+                            "meta": {"sex": sex},
+                            "session": sess,
+                            "status": "ok",
+                            "complete": True,
+                            "n_clips_table": 20 - sess,
+                            "native_rate_min": 48000,
+                            "native_rate_max": 48000,
+                            "cues": {"f0g_median_st_re100": float(rng.normal(5, 3))},
+                            "dsp": {"weight": w, "f0": {"median_hz": 120.0}},
+                        }
+                    )
+                )
     return lines
 
 
 def run(lines, phase="explore", extra=()):
     d = Path(tempfile.mkdtemp())
     (d / "sessions_dev_x_0of1.jsonl").write_text("\n".join(lines) + "\n")
-    (d / "limits.json").write_text(json.dumps({"min_weight_frames": 150, "min_cpps_frames": 1000}))
+    (d / "limits.json").write_text(
+        json.dumps({"min_weight_frames": 150, "min_cpps_frames": 1000})
+    )
     out = d / "out.md"
-    r = subprocess.run([sys.executable, str(HERE / "voice_quality_compare.py"), "--phase", phase, "--limits", str(d / "limits.json"),
-                        "--out", str(out), str(d / "sessions_dev_x_0of1.jsonl"), *extra], capture_output=True, text=True)
+    r = subprocess.run(
+        [
+            sys.executable,
+            str(HERE / "voice_quality_compare.py"),
+            "--phase",
+            phase,
+            "--limits",
+            str(d / "limits.json"),
+            "--out",
+            str(out),
+            str(d / "sessions_dev_x_0of1.jsonl"),
+            *extra,
+        ],
+        capture_output=True,
+        text=True,
+    )
     return r, out
 
 
@@ -66,7 +104,9 @@ def test_anova_matches_known_values():
 
 
 def test_split_is_deterministic_and_20_percent():
-    spk = {f"F{i}": {"sex": "F"} for i in range(100)} | {f"M{i}": {"sex": "M"} for i in range(50)}
+    spk = {f"F{i}": {"sex": "F"} for i in range(100)} | {
+        f"M{i}": {"sex": "M"} for i in range(50)
+    }
     a, b = V.split_speakers(spk), V.split_speakers(spk)
     assert a == b
     assert sum(v == "explore" for k, v in a.items() if k[0] == "F") == 20
@@ -74,7 +114,9 @@ def test_split_is_deterministic_and_20_percent():
 
 
 def test_suppressed_sessions_are_dropped_and_counted():
-    lines = [json.loads(x) for x in make(30, 2.0, 1.0, n_frames=100)]  # under the 150-frame limit
+    lines = [
+        json.loads(x) for x in make(30, 2.0, 1.0, n_frames=100)
+    ]  # under the 150-frame limit
     r, out = run([json.dumps(x) for x in lines])
     assert "not scorable" in out.read_text()
 
@@ -88,14 +130,40 @@ def test_refuses_locked_inputs_and_second_confirm():
     d = Path(tempfile.mkdtemp())
     (d / "sessions_x.locked.jsonl").write_text("\n".join(make(5, 1, 1)))
     (d / "l.json").write_text("{}")
-    r = subprocess.run([sys.executable, str(HERE / "voice_quality_compare.py"), "--phase", "explore", "--limits", str(d / "l.json"),
-                        "--out", str(d / "o.md"), str(d / "sessions_x.locked.jsonl")], capture_output=True, text=True)
+    r = subprocess.run(
+        [
+            sys.executable,
+            str(HERE / "voice_quality_compare.py"),
+            "--phase",
+            "explore",
+            "--limits",
+            str(d / "l.json"),
+            "--out",
+            str(d / "o.md"),
+            str(d / "sessions_x.locked.jsonl"),
+        ],
+        capture_output=True,
+        text=True,
+    )
     assert r.returncode != 0 and "locked" in r.stderr
     r, out = run(make(400, 2, 1), phase="confirm")
     assert r.returncode == 0
     d2 = out.parent
-    r2 = subprocess.run([sys.executable, str(HERE / "voice_quality_compare.py"), "--phase", "confirm", "--limits", str(d2 / "limits.json"),
-                         "--out", str(out), str(d2 / "sessions_dev_x_0of1.jsonl")], capture_output=True, text=True)
+    r2 = subprocess.run(
+        [
+            sys.executable,
+            str(HERE / "voice_quality_compare.py"),
+            "--phase",
+            "confirm",
+            "--limits",
+            str(d2 / "limits.json"),
+            "--out",
+            str(out),
+            str(d2 / "sessions_dev_x_0of1.jsonl"),
+        ],
+        capture_output=True,
+        text=True,
+    )
     assert r2.returncode != 0 and "once" in r2.stderr
 
 

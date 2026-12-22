@@ -28,11 +28,17 @@ def main():
     dev = {
         s["speaker"]: s["label"]
         for s in json.load(open(SPLITS))["speakers"]
-        if s["corpus"] == "librispeech" and str(s["fold"]) in "01234" and s["fold"] not in ("test", "excluded")
+        if s["corpus"] == "librispeech"
+        and str(s["fold"]) in "01234"
+        and s["fold"] not in ("test", "excluded")
         and s["speaker"] not in locked
     }
     # candidate speakers come from the subset's rows below; choose after reading the speaker ids of the subset
-    rows = list(librispeech.iter_hf(argparse.Namespace(subset=a.subset, shard=0, shards=1, work=a.work)))
+    rows = list(
+        librispeech.iter_hf(
+            argparse.Namespace(subset=a.subset, shard=0, shards=1, work=a.work)
+        )
+    )
     spk_all = sorted({str(r["speaker_id"]) for r in rows})
     pick = []
     for sex in "FM":
@@ -42,12 +48,29 @@ def main():
     man = common.Manifest(a.work)
     n = 0
     for s in pick:
-        us = sorted((r for r in rows if str(r["speaker_id"]) == s and len(r["text"].split()) >= 25), key=lambda r: H("utt", r["id"]))
+        us = sorted(
+            (
+                r
+                for r in rows
+                if str(r["speaker_id"]) == s and len(r["text"].split()) >= 25
+            ),
+            key=lambda r: H("utt", r["id"]),
+        )
         for r in us[: a.utts]:
-            man.add("librispeech", s, r["id"], r["audio"]["bytes"], "flac", r["text"], {"sex": dev[s]})
+            man.add(
+                "librispeech",
+                s,
+                r["id"],
+                r["audio"]["bytes"],
+                "flac",
+                r["text"],
+                {"sex": dev[s]},
+            )
             n += 1
     man.close()
-    print(f"{len(pick)} speakers ({sum(dev[s] == 'F' for s in pick)} F, {sum(dev[s] == 'M' for s in pick)} M), {n} utterances")
+    print(
+        f"{len(pick)} speakers ({sum(dev[s] == 'F' for s in pick)} F, {sum(dev[s] == 'M' for s in pick)} M), {n} utterances"
+    )
 
 
 if __name__ == "__main__":

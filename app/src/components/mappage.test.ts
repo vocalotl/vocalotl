@@ -14,11 +14,25 @@ vi.mock('../lib/perception', async (original) => {
 vi.mock('../lib/storage', async (original) => ({
   ...(await original<typeof import('../lib/storage')>()),
   listSessions: async () => [
-    { id: 's1', createdAt: '2026-12-01T10:00:00Z', result: { cues: { f0MedianHz: 180, f0MedianCi: [175, 185], scale: 1, scaleCi: [0.97, 1.03], f0VoicedSeconds: 25 } } },
+    {
+      id: 's1',
+      createdAt: '2026-12-01T10:00:00Z',
+      result: {
+        cues: {
+          f0MedianHz: 180,
+          f0MedianCi: [175, 185],
+          scale: 1,
+          scaleCi: [0.97, 1.03],
+          f0VoicedSeconds: 25,
+        },
+      },
+    },
   ],
 }));
 
-const model = JSON.parse(readFileSync(resolve(process.cwd(), '..', 'bench/m3/m3_model.json'), 'utf8'));
+const model = JSON.parse(
+  readFileSync(resolve(process.cwd(), '..', 'bench/m3/m3_model.json'), 'utf8'),
+);
 const reference = {
   n: 2,
   f0: [200, 110],
@@ -41,7 +55,9 @@ describe('◆ (your estimate) on the Map page', () => {
     vi.stubGlobal('fetch', fetched);
     setPerception('ask');
     render(MapPage, { reference });
-    await waitFor(() => expect(screen.getByRole('application')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('application')).toBeInTheDocument(),
+    );
     await new Promise((r) => setTimeout(r, 50));
     expect(fetched).not.toHaveBeenCalled();
     expect(perceptionView).not.toHaveBeenCalled();

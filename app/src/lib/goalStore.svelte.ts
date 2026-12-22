@@ -27,10 +27,17 @@ export function reloadGoal() {
 
 /// The goal being edited between screens (starting point, details, compare voices). Not saved until "Save goal".
 /// `isNew`: it comes from the first set-up (step 2 shows a step header and Back). `back`: the editor sent it to Compare voices and takes it back.
-export const goalDraft = $state<{ goal: Goal | null; isNew: boolean; back: boolean }>({ goal: null, isNew: false, back: false });
+export const goalDraft = $state<{
+  goal: Goal | null;
+  isNew: boolean;
+  back: boolean;
+}>({ goal: null, isNew: false, back: false });
 
 /// Stars one voice on whichever goal is being edited: the draft, else the saved goal. False when there is no goal.
-export function starVoice(clip: string, toggle: (g: Goal, clip: string) => Goal): boolean {
+export function starVoice(
+  clip: string,
+  toggle: (g: Goal, clip: string) => Goal,
+): boolean {
   if (goalDraft.goal) goalDraft.goal = toggle(goalDraft.goal, clip);
   else if (goalState.goal) setGoal(toggle(goalState.goal, clip));
   else return false;

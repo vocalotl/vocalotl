@@ -15,6 +15,7 @@ Decisions:
   (unknown corpus uses zero), any per-speaker value.
 This file is not in freeze.CODE_FILES and changes no frozen file.
 """
+
 import hashlib
 import json
 import os
@@ -25,7 +26,9 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 CANON = os.path.join(HERE, "m3_model.json")
 PUBLIC = os.path.join(ROOT, "app", "public", "data", "m3_model.json")
 BANDS = [0.10, 0.35, 0.65, 0.90]  # Amendment 2 item 7
-MIN_CORE_CUES = 3  # app-level guard (not a model rule): fewer observed core cues than this gives a retake reason; owner decision
+MIN_CORE_CUES = (
+    3
+)  # app-level guard (not a model rule): fewer observed core cues than this gives a retake reason; owner decision
 
 
 def sha(path):
@@ -62,13 +65,29 @@ def build():
         "ln_s_index": cues.index("ln_s"),
         "standardisation": {"center": fit["center"], "scale": fit["scale"]},
         # class 0 = F, class 1 = M (model.F, model.M); standardised units
-        "classes": {"order": ["F", "M"], "mu": [m for m in fit["mu"]], "sigma": [s for s in fit["sigma"]]},
+        "classes": {
+            "order": ["F", "M"],
+            "mu": [m for m in fit["mu"]],
+            "sigma": [s for s in fit["sigma"]],
+        },
         # new device: corpus offset 0, extra variance tau2 on the corpus-effect cues (standardised units)
-        "new_device_extra_var": [t * (1.0 if e else 0.0) for t, e in zip(fit["tau2"], effect)],
+        "new_device_extra_var": [
+            t * (1.0 if e else 0.0) for t, e in zip(fit["tau2"], effect)
+        ],
         "prior_female": 0.5,
-        "typicality": {"thresholds": {"F": d["thr"][0], "M": d["thr"][1]}, "rule": "less certain = typ_F < thr_F and typ_M < thr_M; typ = chi-square tail of the Mahalanobis distance on the observed dims"},
-        "eps": {"new_corpus": cfg["eps_default"], "reported": "p_true", "note": "p_true is shown; eps would only convert to the probability of a corpus label"},
-        "bands": {"cut_points": BANDS, "rule": "band i: p in [cut[i-1], cut[i]); 5 bands, 0 lowest"},
+        "typicality": {
+            "thresholds": {"F": d["thr"][0], "M": d["thr"][1]},
+            "rule": "less certain = typ_F < thr_F and typ_M < thr_M; typ = chi-square tail of the Mahalanobis distance on the observed dims",
+        },
+        "eps": {
+            "new_corpus": cfg["eps_default"],
+            "reported": "p_true",
+            "note": "p_true is shown; eps would only convert to the probability of a corpus label",
+        },
+        "bands": {
+            "cut_points": BANDS,
+            "rule": "band i: p in [cut[i-1], cut[i]); 5 bands, 0 lowest",
+        },
         "f0_min_voiced_s": cfg["min_uncensored_voiced_s"],
         "min_core_cues": MIN_CORE_CUES,
     }

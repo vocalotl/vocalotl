@@ -8,11 +8,11 @@ Render with `node docs/design/mockups/render.cjs --axe <axe.min.js> --only setti
 
 ## How to open each state
 
-| Part | Page and query | States |
-|---|---|---|
-| 1 Claims | `progress.html`, `home-returning.html`, `session.html` with `?v=` | `none` (sample data, +2.4 st), `up`, `down`, `nocomp`. Without `v` the approved page is unchanged. |
-| 2 Drive | `settings-drive.html?s=` | (none) up to date, `list`, `list-empty`, `list-loading`, `list-error`, `list-confirm`, `conflict`, `pending`, `signout`, `signout-offline`, `signout-clean`, `signedout` |
-| 3 Voice quality | `session.html?v=none&q=` and `progress.html?v=none&q=` | `noise`, `shift`, `nobase`, `gaps` (session only), `device` |
+| Part            | Page and query                                                    | States                                                                                                                                                                   |
+| --------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1 Claims        | `progress.html`, `home-returning.html`, `session.html` with `?v=` | `none` (sample data, +2.4 st), `up`, `down`, `nocomp`. Without `v` the approved page is unchanged.                                                                       |
+| 2 Drive         | `settings-drive.html?s=`                                          | (none) up to date, `list`, `list-empty`, `list-loading`, `list-error`, `list-confirm`, `conflict`, `pending`, `signout`, `signout-offline`, `signout-clean`, `signedout` |
+| 3 Voice quality | `session.html?v=none&q=` and `progress.html?v=none&q=`            | `noise`, `shift`, `nobase`, `gaps` (session only), `device`                                                                                                              |
 
 Every state is rendered at 1440 and 390 px; the main ones also in dark. Names: `<page>-claim-<v>`, `settings-drive-<s>`, `session-vq-<q>`, `progress-vq-<q>`. Sample numbers are invented, except thresholds and hit rates.
 

@@ -5,9 +5,11 @@
     $props();
 </script>
 
-<span class="mk {group}" aria-hidden={label ? undefined : 'true'}
-  >{#if label}<span class="sr-only">{label}</span>{/if}</span
->
+<span class="mk {group}" aria-hidden={label ? undefined : 'true'}>
+  {#if label}
+    <span class="sr-only">{label}</span>
+  {/if}
+</span>
 
 <style>
   .mk {

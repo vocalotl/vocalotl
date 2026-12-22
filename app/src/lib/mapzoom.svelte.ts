@@ -2,12 +2,7 @@
 // position a move is heading to, so repeated presses add up.
 import { flushSync } from 'svelte';
 import { select } from 'd3-selection';
-import {
-  zoom,
-  zoomIdentity,
-  zoomTransform,
-  type ZoomTransform,
-} from 'd3-zoom';
+import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from 'd3-zoom';
 import 'd3-transition';
 import { IDENTITY, type Box, type View } from './mapgeom';
 import { ease, parseMs } from './mapmotion';

@@ -12,12 +12,37 @@ UPDATE_S = 0.1
 CHUNK_MS = 150.0
 # per measure: band (the app's VQ_BAND_DB), bias, sex difference, repeat SD, F0 bounds (dB); saved-take key; app minimum frames
 LIM = {
-    "weight": dict(band=5.0, bias=1.3, sex=2.0, rep=2.0, f0=2.0, key="h1h2_star", nkey="n_frames_corrected", nmin=150, delay_ms=45.0),
-    "breath": dict(band=2.6, bias=0.7, sex=1.0, rep=1.0, f0=1.0, key="cpps_vowels", nkey="cpps_frames", nmin=1000, delay_ms=80.0),
+    "weight": dict(
+        band=5.0,
+        bias=1.3,
+        sex=2.0,
+        rep=2.0,
+        f0=2.0,
+        key="h1h2_star",
+        nkey="n_frames_corrected",
+        nmin=150,
+        delay_ms=45.0,
+    ),
+    "breath": dict(
+        band=2.6,
+        bias=0.7,
+        sex=1.0,
+        rep=1.0,
+        f0=1.0,
+        key="cpps_vowels",
+        nkey="cpps_frames",
+        nmin=1000,
+        delay_ms=80.0,
+    ),
 }
-CHANGE = {"weight": {"h1m6": -6.0, "h1m3": -3.0, "h1p3": 3.0, "h1p6": 6.0}, "breath": {"apm6": -6.0, "app6": 6.0, "app12": 12.0}}
+CHANGE = {
+    "weight": {"h1m6": -6.0, "h1m3": -3.0, "h1p3": 3.0, "h1p6": 6.0},
+    "breath": {"apm6": -6.0, "app6": 6.0, "app12": 12.0},
+}
 F0X = ["f0x0.70", "f0x1.40"]
-START_S = 20.0  # relative option: the start reference is the mean of the readings in the first 20 s of the session
+START_S = (
+    20.0
+)  # relative option: the start reference is the mean of the readings in the first 20 s of the session
 R_MIN = 0.80
 COST_P95_MS, LATENCY_MS = 25.0, 250.0
 
@@ -70,7 +95,11 @@ def pearson(a, b):
     ma, mb = st.fmean(a), st.fmean(b)
     sa = math.sqrt(sum((x - ma) ** 2 for x in a))
     sb = math.sqrt(sum((y - mb) ** 2 for y in b))
-    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (sa * sb) if sa > 0 and sb > 0 else float("nan")
+    return (
+        sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (sa * sb)
+        if sa > 0 and sb > 0
+        else float("nan")
+    )
 
 
 def ref(u, m, which="saved_b", gate=True):
@@ -116,7 +145,11 @@ def metrics(spk, base, var, cand, w, K, cost):
                 elig += 1
                 got += v is not None
         # relative option (no calibration, no saved take)
-        first = [v for i, v in enumerate(r["value"][key(w)]) if v is not None and UPDATE_S * (i + 1) <= START_S]
+        first = [
+            v
+            for i, v in enumerate(r["value"][key(w)])
+            if v is not None and UPDATE_S * (i + 1) <= START_S
+        ]
         later = nonoverlap(r, w, START_S + w)
         if len(first) >= 5 and len(later) >= 3:
             r0 = st.fmean(first)
@@ -129,8 +162,22 @@ def metrics(spk, base, var, cand, w, K, cost):
         if not x:
             continue
         no = [v - K for v in nonoverlap(r, w)]
-        rows.append((s, sex, R, st.fmean(x), [v - R for v in x], st.stdev(no) if len(no) >= 3 else None, ref(u, m, "saved_a")))
-    out = {"n_speakers": len(rows), "n_ref_missing": n_ref_missing, "coverage": got / elig if elig else float("nan")}
+        rows.append(
+            (
+                s,
+                sex,
+                R,
+                st.fmean(x),
+                [v - R for v in x],
+                st.stdev(no) if len(no) >= 3 else None,
+                ref(u, m, "saved_a"),
+            )
+        )
+    out = {
+        "n_speakers": len(rows),
+        "n_ref_missing": n_ref_missing,
+        "coverage": got / elig if elig else float("nan"),
+    }
     out["rel_noise"] = math.sqrt(st.fmean(rel)) if len(rel) >= 6 else float("nan")
     out["rel_band"] = 1.96 * out["rel_noise"]
     out["n_rel"] = len(rel)
@@ -188,7 +235,10 @@ def metrics(spk, base, var, cand, w, K, cost):
     means = [st.fmean(r[4]) for r in rows]
     within = [st.pvariance(r[4]) for r in rows]
     sd = math.sqrt(st.pvariance(means) + st.fmean(within))
-    out["loa_lo"], out["loa_hi"] = st.fmean(means) - 1.96 * sd, st.fmean(means) + 1.96 * sd
+    out["loa_lo"], out["loa_hi"] = (
+        st.fmean(means) - 1.96 * sd,
+        st.fmean(means) + 1.96 * sd,
+    )
     sds = [r[5] for r in rows if r[5] is not None]
     out["repeat_sd_median"] = st.median(sds) if sds else float("nan")
     out["n_repeat"] = len(sds)
@@ -207,12 +257,16 @@ def verdict(m, cand):
         "1 bias": ok(m.get("bias"), lambda v: abs(v) <= L["bias"]),
         "2 sex": ok(m.get("sex_bias_diff"), lambda v: abs(v) <= L["sex"]),
         "3 r": ok(m.get("r_within_sex"), lambda v: v >= R_MIN),
-        "4 loa": ok(m.get("loa_lo"), lambda v: v >= -L["band"]) and ok(m.get("loa_hi"), lambda v: v <= L["band"]),
+        "4 loa": ok(m.get("loa_lo"), lambda v: v >= -L["band"])
+        and ok(m.get("loa_hi"), lambda v: v <= L["band"]),
         "5 repeat": ok(m.get("repeat_sd_median"), lambda v: v <= L["rep"]),
         "6 coverage": ok(m.get("coverage"), lambda v: v >= 0.90),
         "7 slope": ok(m.get("slope"), lambda v: 0.80 <= v <= 1.20),
-        "8 f0": all(ok(m.get(f"{v}_minus_saved"), lambda x: abs(x) <= L["f0"]) for v in F0X),
-        "9 cost": ok(m.get("cost_p95_ms"), lambda v: v <= COST_P95_MS) and ok(m.get("latency_ms"), lambda v: v <= LATENCY_MS),
+        "8 f0": all(
+            ok(m.get(f"{v}_minus_saved"), lambda x: abs(x) <= L["f0"]) for v in F0X
+        ),
+        "9 cost": ok(m.get("cost_p95_ms"), lambda v: v <= COST_P95_MS)
+        and ok(m.get("latency_ms"), lambda v: v <= LATENCY_MS),
     }
 
 
@@ -254,9 +308,13 @@ def main():
     var = {(u["id"], u["variant"]): u for u in units if u["variant"]}
     spk_e = {s: sx for sx, ss in lst["explore"].items() for s in ss}
     spk_c = {s: sx for sx, ss in lst["confirm"].items() for s in ss}
-    print(f"units {len(units)}; base speakers {len(base)} of {len(lst['sex'])} listed; copies {len(var)}")
+    print(
+        f"units {len(units)}; base speakers {len(base)} of {len(lst['sex'])} listed; copies {len(var)}"
+    )
     for m in LIM:
-        print(f"  saved take B shown by the app ({m}): {sum(1 for u in base.values() if ref(u, m) is not None)}")
+        print(
+            f"  saved take B shown by the app ({m}): {sum(1 for u in base.values() if ref(u, m) is not None)}"
+        )
     K = {}
     for c in CANDS:
         for w in WINDOWS:
@@ -268,14 +326,21 @@ def main():
                 if R is not None and x:
                     d.append(st.fmean(x) - R)
             K[(c, w)] = st.median(d) if d else 0.0
-    print("calibration constants (explore, dB):", {f"{c}@{w:g}": round(v, 2) for (c, w), v in K.items()})
+    print(
+        "calibration constants (explore, dB):",
+        {f"{c}@{w:g}": round(v, 2) for (c, w), v in K.items()},
+    )
     spk = spk_e if which == "explore" else spk_c
     print(f"\n{which}: {len(spk)} listed speakers")
     res = {}
     for meas in LIM:
         L = LIM[meas]
-        print(f"\n## {meas} (band {L['band']} dB; bias <= {L['bias']}, sex <= {L['sex']}, r >= {R_MIN}, repeat SD <= {L['rep']}, F0 <= {L['f0']})")
-        print("cand n cover bias biasF biasM r_ws LoA repSD slope(live~saved) [live~design saved~design] f0x0.7 f0x1.4 p95ms latency | pass ; relative: noise band | pass")
+        print(
+            f"\n## {meas} (band {L['band']} dB; bias <= {L['bias']}, sex <= {L['sex']}, r >= {R_MIN}, repeat SD <= {L['rep']}, F0 <= {L['f0']})"
+        )
+        print(
+            "cand n cover bias biasF biasM r_ws LoA repSD slope(live~saved) [live~design saved~design] f0x0.7 f0x1.4 p95ms latency | pass ; relative: noise band | pass"
+        )
         for c in [c for c in CANDS if measure_of(c) == meas]:
             for w in WINDOWS:
                 m = metrics(spk, base, var, c, w, K[(c, w)], cost)
@@ -286,9 +351,18 @@ def main():
                     f"{fmt(m, 'r_within_sex', '{:.2f}')} [{fmt(m, 'loa_lo')},{fmt(m, 'loa_hi')}] {fmt(m, 'repeat_sd_median', '{:.2f}')} "
                     f"{fmt(m, 'slope', '{:.2f}')} [{fmt(m, 'slope_live_vs_design', '{:.2f}')} {fmt(m, 'slope_saved_vs_design', '{:.2f}')}] "
                     f"{fmt(m, 'f0x0.70_minus_saved')} {fmt(m, 'f0x1.40_minus_saved')} {fmt(m, 'cost_p95_ms', '{:.1f}')} {fmt(m, 'latency_ms', '{:.0f}')} | "
-                    + ("ALL" if all(v.values()) else "fail " + ",".join(k.split()[0] for k, x in v.items() if not x))
-                    + f" ; rel {fmt(m, 'rel_band', '{:.2f}')} (n {m['n_rel']}) | "
-                    + ("ALL" if all(vr.values()) else "fail " + ",".join(k.split()[0] for k, x in vr.items() if not x))
+                    + (
+                        "ALL"
+                        if all(v.values())
+                        else "fail "
+                        + ",".join(k.split()[0] for k, x in v.items() if not x)
+                    ) + f" ; rel {fmt(m, 'rel_band', '{:.2f}')} (n {m['n_rel']}) | "
+                    + (
+                        "ALL"
+                        if all(vr.values())
+                        else "fail "
+                        + ",".join(k.split()[0] for k, x in vr.items() if not x)
+                    )
                 )
                 rows = m.get("_rows")
                 if rows and len(rows) >= 6:
@@ -304,16 +378,28 @@ def main():
         full = [cw for cw in cs if all(verdict(res[cw], cw[0]).values())]
         relp = [cw for cw in cs if all(verdict_rel(res[cw], cw[0]).values())]
         if full:
-            best = min(full, key=lambda cw: (cw[1], res[cw]["loa_hi"] - res[cw]["loa_lo"]))
-            print(f"  {meas}: SHOW LIVE ON THE CHECK-IN SCALE: {best[0]} with a {best[1]:g} s window")
+            best = min(
+                full, key=lambda cw: (cw[1], res[cw]["loa_hi"] - res[cw]["loa_lo"])
+            )
+            print(
+                f"  {meas}: SHOW LIVE ON THE CHECK-IN SCALE: {best[0]} with a {best[1]:g} s window"
+            )
         elif relp:
             best = min(relp, key=lambda cw: (cw[1], res[cw]["rel_noise"]))
-            print(f"  {meas}: SHOW LIVE AS CHANGE FROM THE START ONLY: {best[0]} with a {best[1]:g} s window")
+            print(
+                f"  {meas}: SHOW LIVE AS CHANGE FROM THE START ONLY: {best[0]} with a {best[1]:g} s window"
+            )
         else:
             print(f"  {meas}: DON'T SHOW LIVE")
-        only9 = [cw for cw in cs if [k for k, x in verdict(res[cw], cw[0]).items() if not x] == ["9 cost"]]
+        only9 = [
+            cw
+            for cw in cs
+            if [k for k, x in verdict(res[cw], cw[0]).items() if not x] == ["9 cost"]
+        ]
         if only9 and not full:
-            print(f"    (pass all but cost: {', '.join(f'{c}@{w:g}' for c, w in only9)})")
+            print(
+                f"    (pass all but cost: {', '.join(f'{c}@{w:g}' for c, w in only9)})"
+            )
 
 
 if __name__ == "__main__":

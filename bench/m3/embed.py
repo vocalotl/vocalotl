@@ -15,10 +15,16 @@ import argparse, hashlib, json, os, sys, wave
 
 DIM = 192
 MODEL = "speechbrain/spkrec-ecapa-voxceleb"
-MODEL_REVISION = "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286"  # Hugging Face commit of the model repository (2025-02-18)
+MODEL_REVISION = (
+    "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286"
+)  # Hugging Face commit of the model repository (2025-02-18)
 SR = 16000
-MIN_S = 1.0  # shorter utterances are skipped (the next one in hash order takes the place)
-MAX_S = 30.0  # longer ones are cut to their first 30 s (CPU time; LibriSpeech utterances reach 35 s)
+MIN_S = (
+    1.0
+)  # shorter utterances are skipped (the next one in hash order takes the place)
+MAX_S = (
+    30.0
+)  # longer ones are cut to their first 30 s (CPU time; LibriSpeech utterances reach 35 s)
 
 
 def utt_key(utt):
@@ -71,7 +77,12 @@ def make_line(corpus, speaker, n_utts, emb):
     if len(emb) != DIM:
         raise ValueError("embedding has %d values, expected %d" % (len(emb), DIM))
     return json.dumps(
-        {"corpus": corpus, "speaker": speaker, "n_utts": n_utts, "embedding": [round(float(x), 5) for x in emb]},
+        {
+            "corpus": corpus,
+            "speaker": speaker,
+            "n_utts": n_utts,
+            "embedding": [round(float(x), 5) for x in emb],
+        },
         separators=(",", ":"),
     )
 
@@ -84,7 +95,11 @@ def load_model(model_dir=None):
 
     torch.set_num_threads(os.cpu_count() or 1)
     src = snapshot_download(MODEL, revision=MODEL_REVISION, local_dir=model_dir)
-    return EncoderClassifier.from_hparams(source=src, savedir=os.path.join(model_dir or src, "sb"), run_opts={"device": "cpu"})
+    return EncoderClassifier.from_hparams(
+        source=src,
+        savedir=os.path.join(model_dir or src, "sb"),
+        run_opts={"device": "cpu"},
+    )
 
 
 def embed_file(clf, path):
@@ -114,7 +129,7 @@ def run(manifest, out, max_utts=20, embed=None, model_dir=None):
         embed = lambda p: embed_file(clf, p)  # noqa: E731
     spk = read_manifest(manifest)
     lines, skipped, utts = [], 0, 0
-    for (corpus, speaker) in sorted(spk, key=lambda k: (k[1], k[0])):
+    for corpus, speaker in sorted(spk, key=lambda k: (k[1], k[0])):
         paths = dict(spk[(corpus, speaker)])
         vecs = []
         for u in select_utts(paths, 0):  # all, in selection order; stop at N readable ones
@@ -132,12 +147,25 @@ def run(manifest, out, max_utts=20, embed=None, model_dir=None):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write("".join(l + "\n" for l in lines))
-    meta = {"model": MODEL, "model_revision": MODEL_REVISION, "max_utts": max_utts, "min_s": MIN_S, "max_s": MAX_S, "sr": SR,
-            "speakers": len(lines), "speakers_without_embedding": skipped, "utterances_embedded": utts}
+    meta = {
+        "model": MODEL,
+        "model_revision": MODEL_REVISION,
+        "max_utts": max_utts,
+        "min_s": MIN_S,
+        "max_s": MAX_S,
+        "sr": SR,
+        "speakers": len(lines),
+        "speakers_without_embedding": skipped,
+        "utterances_embedded": utts,
+    }
     try:
         import speechbrain, torch, torchaudio
 
-        meta.update(speechbrain=speechbrain.__version__, torch=torch.__version__, torchaudio=torchaudio.__version__)
+        meta.update(
+            speechbrain=speechbrain.__version__,
+            torch=torch.__version__,
+            torchaudio=torchaudio.__version__,
+        )
     except ImportError:
         pass
     with open(out + ".meta.json", "w") as f:
@@ -151,7 +179,11 @@ def main():
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-utts", type=int, default=20)
-    ap.add_argument("--model-dir", default=None, help="where the model files are stored (default: Hugging Face cache)")
+    ap.add_argument(
+        "--model-dir",
+        default=None,
+        help="where the model files are stored (default: Hugging Face cache)",
+    )
     a = ap.parse_args()
     run(a.manifest, a.out, a.max_utts, model_dir=a.model_dir)
 

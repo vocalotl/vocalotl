@@ -61,7 +61,9 @@
   <div class="decrow">
     <div class="t">
       <h2 id="{idPrefix}-rec">Keep recordings</h2>
-      {#if !compact}<p>Save your recordings to play them later.</p>{/if}
+      {#if !compact}
+        <p>Save your recordings to play them later.</p>
+      {/if}
     </div>
     <Switch bind:checked={keepRecordings} labelledby="{idPrefix}-rec" />
   </div>
@@ -71,7 +73,9 @@
   <div class="decrow">
     <div class="t">
       <h2 id="{idPrefix}-prog">Keep progress</h2>
-      {#if !compact}<p>Save your results to track changes over time.</p>{/if}
+      {#if !compact}
+        <p>Save your results to track changes over time.</p>
+      {/if}
     </div>
     <Switch bind:checked={keepProgress} labelledby="{idPrefix}-prog" />
   </div>
@@ -100,36 +104,47 @@
           <span class="rd" aria-hidden="true"></span>
           <span class="body">
             <b><HardDrive size={18} aria-hidden="true" />{d.displayName}</b>
-            {#if !compact}<span class="d">{BLURB[d.id] ?? ''}</span>{/if}
+            {#if !compact}
+              <span class="d">{BLURB[d.id] ?? ''}</span>
+            {/if}
           </span>
         </RadioGroup.Item>
       </div>
     {/each}
     {#if cloud.length}
-      {#if !compact}<div class="grouplabel">Cloud storage</div>{/if}
+      {#if !compact}
+        <div class="grouplabel">Cloud storage</div>
+      {/if}
       {#each cloud as d (d.id)}
         <div class="cbox" class:sel={destinationId === d.id}>
           <RadioGroup.Item value={d.id} class="choice" disabled={none}>
             <span class="rd" aria-hidden="true"></span>
             <span class="body">
               <b><Cloud size={18} aria-hidden="true" />{d.displayName}</b>
-              {#if !compact}<span class="d">{BLURB[d.id] ?? ''}</span>{/if}
+              {#if !compact}
+                <span class="d">{BLURB[d.id] ?? ''}</span>
+              {/if}
             </span>
           </RadioGroup.Item>
           {#if d.needsConnection}
             <div class="extra">
               {#if signedIn(d)}
                 <!-- Settings (compact): the Drive group right below says it; the badge would repeat it. -->
-                {#if !compact}<Badge kind="ok">Signed in</Badge>{/if}
+                {#if !compact}
+                  <Badge kind="ok">Signed in</Badge>
+                {/if}
               {:else}
                 <Button
-                  variant={destinationId === d.id && !none
-                    ? 'primary'
-                    : 'secondary'}
+                  variant={
+                    destinationId === d.id && !none
+                      ? 'primary'
+                      : 'secondary'
+                  }
                   disabled={none || framed || signing}
                   onclick={() => signIn(d)}
                   aria-label="Sign in with Google"
-                  data-testid="sign-in-{d.id}">{compact ? 'Sign in' : 'Sign in with Google'}</Button
+                  data-testid="sign-in-{d.id}"
+                  >{compact ? 'Sign in' : 'Sign in with Google'}</Button
                 >
                 {#if destinationId === d.id && !none && !compact}
                   <span class="d"

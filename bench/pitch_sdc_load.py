@@ -1,5 +1,6 @@
 """Loader for the per-session Common Voice pass (docs/research/prereg-pitch-sdc-alerts-DRAFT.md).
 Reads private files given on the command line; never writes per-speaker values."""
+
 import json
 import math
 from collections import defaultdict
@@ -8,12 +9,23 @@ from collections import defaultdict
 def load(splits_path, jsonl_paths):
     """Return {speaker: {'sex','fold','sessions':[dict ordered by session index]}}; one dict per session line.
     Folds come from the public split file (data/splits/m3_speakers_commonvoice.json)."""
-    fold = {s["speaker"]: str(s["fold"]) for s in json.load(open(splits_path))["speakers"] if s["corpus"] == "commonvoice"}
+    fold = {
+        s["speaker"]: str(s["fold"])
+        for s in json.load(open(splits_path))["speakers"]
+        if s["corpus"] == "commonvoice"
+    }
     spk = {}
     for p in jsonl_paths:
         for line in open(p):
             j = json.loads(line)
-            s = spk.setdefault(j["speaker"], {"sex": j["meta"]["sex"], "fold": fold.get(j["speaker"]), "sessions": {}})
+            s = spk.setdefault(
+                j["speaker"],
+                {
+                    "sex": j["meta"]["sex"],
+                    "fold": fold.get(j["speaker"]),
+                    "sessions": {},
+                },
+            )
             s["sessions"][int(j["session"])] = j
     for s in spk.values():
         s["sessions"] = [s["sessions"][k] for k in sorted(s["sessions"])]

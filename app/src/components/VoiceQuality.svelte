@@ -67,25 +67,46 @@
     {@const verdict = verdictOf(p)}
     <div class="vqrow" data-testid={id} data-state={p.state}>
       <div class="vqhead">
-        <span class="nm" id={id}>{r.name}</span>
+        <span class="nm" {id}>{r.name}</span>
         {#if verdict}
-          <span class="chip" class:out={verdict !== 'within'} data-testid="{id}-verdict">
-            {#if verdict === 'higher'}<MoveUpRight size={16} aria-hidden="true" />Higher
-            {:else if verdict === 'lower'}<MoveDownRight size={16} aria-hidden="true" />Lower
-            {:else}<Equal size={16} aria-hidden="true" />Within noise{/if}
+          <span
+            class="chip"
+            class:out={verdict !== 'within'}
+            data-testid="{id}-verdict"
+          >
+            {#if verdict === 'higher'}
+              <MoveUpRight size={16} aria-hidden="true" />Higher
+            {:else if verdict === 'lower'}
+              <MoveDownRight size={16} aria-hidden="true" />Lower
+            {:else}
+              <Equal size={16} aria-hidden="true" />Within noise
+            {/if}
           </span>
         {:else if p.state === 'excluded' && !p.why}
-          <span class="chip"><EqualNot size={16} aria-hidden="true" />Not compared</span>
+          <span class="chip"
+            ><EqualNot size={16} aria-hidden="true" />Not compared</span
+          >
         {:else if p.state === 'quiet'}
-          <span class="chip"><AudioLines size={16} aria-hidden="true" />Not measured</span>
+          <span class="chip"
+            ><AudioLines size={16} aria-hidden="true" />Not measured</span
+          >
         {:else if p.state === 'device'}
-          <span class="chip"><Mic size={16} aria-hidden="true" />Other mic</span>
+          <span class="chip"
+            ><Mic size={16} aria-hidden="true" />Other mic</span
+          >
         {:else if p.state === 'f0'}
-          <span class="chip"><AudioLines size={16} aria-hidden="true" />Pitch out of range</span>
+          <span class="chip"
+            ><AudioLines size={16} aria-hidden="true" />Pitch out of range</span
+          >
         {:else if p.state === 'nobase'}
-          <span class="chip"><Hourglass size={16} aria-hidden="true" />No baseline {p.nOnSetup}/{BASELINE_N}</span>
+          <span class="chip"
+            ><Hourglass size={16} aria-hidden="true" />No baseline
+            {p.nOnSetup}/{BASELINE_N}</span
+          >
         {:else}
-          <span class="chip"><Equal size={16} aria-hidden="true" />Baseline</span>
+          <span class="chip"
+            ><Equal size={16} aria-hidden="true" />Baseline</span
+          >
         {/if}
       </div>
       {#if p.state === 'compared' && !p.inBaseline}
@@ -107,7 +128,11 @@
                 style="left:{pct(-m.bandDb, span)}%;width:{pct(m.bandDb, span) - pct(-m.bandDb, span)}%"
               ></div>
               <div class="zero"></div>
-              <div class="dot" class:in={!p.out} style="left:{pct(d, span)}%"></div>
+              <div
+                class="dot"
+                class:in={!p.out}
+                style="left:{pct(d, span)}%"
+              ></div>
             </div>
             <div class="vqaxis" aria-hidden="true">
               <span>−{span}</span><span class="mid">0</span><span>+{span}</span>
@@ -117,7 +142,9 @@
       {:else if p.state === 'excluded' && p.why}
         <div class="meas">
           <span class="val num">{v1(p.value as number)} dB</span>
-          <span class="muted" data-testid="{id}-excluded"><b>Not compared</b> · {REASON_TEXT[p.why]}</span>
+          <span class="muted" data-testid="{id}-excluded"
+            ><b>Not compared</b> · {REASON_TEXT[p.why]}</span
+          >
         </div>
       {:else if p.state === 'nobase' || p.inBaseline}
         {@const bandW = BAND_W[r.kind]}
@@ -132,8 +159,11 @@
             >
               <div class="vqtrack" aria-hidden="true">
                 <div class="rail"></div>
-                <div class="band" style="left:{50 - bandW}%;width:{bandW * 2}%"></div>
-                <div class="dot in" style="left:50%"></div>
+                <div
+                  class="band"
+                  style="left:{50 - bandW}%;width:{bandW * 2}%"
+                ></div>
+                <div class="dot in" style="left: 50%"></div>
               </div>
             </div>
           {/if}

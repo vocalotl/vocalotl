@@ -160,7 +160,9 @@ export async function createEngines(urls: {
   return {
     dsp: await loadDsp(dspBytes),
     aligner,
-    graphs: Object.fromEntries(ids.map((id, i) => [id, parseGraph(graphTexts[i])])),
+    graphs: Object.fromEntries(
+      ids.map((id, i) => [id, parseGraph(graphTexts[i])]),
+    ),
   };
 }
 
@@ -346,13 +348,24 @@ export function analyzeRecording(
     passage,
     browserProcessing: opts.browserProcessing,
   });
-  return { cues, passage, checks, flags, quality, voice: voiceMeasures(an, flags) };
+  return {
+    cues,
+    passage,
+    checks,
+    flags,
+    quality,
+    voice: voiceMeasures(an, flags),
+  };
 }
 
 /// What an analysis comes to: a result to save, or the reason the take is not saved (`assessRecording`).
 export type Take = { fatal: Fatal } | { fatal: null; result: AnalysisResult };
 
-const PIPELINE_ERRORS: string[] = ['too-short', 'no-alignment', 'no-vowels'] satisfies PipelineError[];
+const PIPELINE_ERRORS: string[] = [
+  'too-short',
+  'no-alignment',
+  'no-vowels',
+] satisfies PipelineError[];
 
 /// `analyzeRecording` with the outcome rule applied: a take that fails a hard check (too quiet, too noisy, wrong text, too few
 /// words, too short, no speech) comes back as `fatal` and nothing else. The pipeline's own plain errors are fatal too, but a
@@ -371,7 +384,11 @@ export function analyzeTake(
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     if (!PIPELINE_ERRORS.includes(m)) throw e;
-    const { fatal } = assessRecording({ checks, passage: null, error: m as PipelineError });
+    const { fatal } = assessRecording({
+      checks,
+      passage: null,
+      error: m as PipelineError,
+    });
     return { fatal: fatal! };
   }
   const { fatal } = assessRecording({

@@ -8,10 +8,8 @@
   import EqualNot from '@lucide/svelte/icons/equal-not';
   import type { Verdict } from '../lib/claims';
 
-  let {
-    verdict,
-    size = 40,
-  }: { verdict: Verdict | 'nocomp'; size?: number } = $props();
+  let { verdict, size = 40 }: { verdict: Verdict | 'nocomp'; size?: number } =
+    $props();
 </script>
 
 <span

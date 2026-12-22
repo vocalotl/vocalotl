@@ -20,7 +20,7 @@ interface StorageDestination {
   status(): DestinationStatus;
   connect(): Promise<void>; // sign in to the provider; the sign-in screen is part of the module
   disconnect(): Promise<void>; // signs this browser out only
-  put(blobId: string, bytes: Uint8Array, meta: BlobMeta): Promise<void>;  // meta.kind: 'recording' or 'progress'
+  put(blobId: string, bytes: Uint8Array, meta: BlobMeta): Promise<void>; // meta.kind: 'recording' or 'progress'
   get(blobId: string): Promise<Uint8Array>;
   delete(blobId: string): Promise<void>;
   list(): Promise<BlobMeta[]>;

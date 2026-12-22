@@ -84,12 +84,18 @@ describe('registered thresholds (docs/research/pitch-sdc-locked-results.md)', ()
   });
   it('a 5% resonance change is no longer reliable, a 10% one is', () => {
     const a = rd(1, 0.99, 1.01);
-    expect(reliableChange(a, rd(1.05, 1.04, 1.06), SDC_SCALE_REL)!.reliable).toBe(false);
-    expect(reliableChange(a, rd(1.1, 1.09, 1.11), SDC_SCALE_REL)!.reliable).toBe(true);
+    expect(
+      reliableChange(a, rd(1.05, 1.04, 1.06), SDC_SCALE_REL)!.reliable,
+    ).toBe(false);
+    expect(
+      reliableChange(a, rd(1.1, 1.09, 1.11), SDC_SCALE_REL)!.reliable,
+    ).toBe(true);
   });
   it('pitch: 2 st is not reliable, 5 st is (tight ranges)', () => {
     const f = (hz: number) => rd(hz, hz * 0.99, hz * 1.01);
-    expect(reliableChange(f(200), f(200 * 2 ** (2 / 12)), SDC_F0_REL)!.reliable).toBe(false);
+    expect(
+      reliableChange(f(200), f(200 * 2 ** (2 / 12)), SDC_F0_REL)!.reliable,
+    ).toBe(false);
     const up = reliableChange(f(200), f(200 * 2 ** (5 / 12)), SDC_F0_REL)!;
     expect(up.reliable).toBe(true);
     expect(direction(up)).toBe('up');
@@ -116,9 +122,15 @@ describe('different microphone or setup', () => {
   });
   it('the label is used when there is no device id; a file is never a microphone session', () => {
     const lab = (l: string) =>
-      setupOf({ source: 'microphone', device: { userAgent: 'u', label: l, sampleRate: 48000 } });
+      setupOf({
+        source: 'microphone',
+        device: { userAgent: 'u', label: l, sampleRate: 48000 },
+      });
     expect(lab('USB')).not.toBe(lab('Built-in'));
-    const file = setupOf({ source: 'file', device: { userAgent: 'u', sampleRate: 48000 } });
+    const file = setupOf({
+      source: 'file',
+      device: { userAgent: 'u', sampleRate: 48000 },
+    });
     expect(file).not.toBe(lab(''));
   });
   it('a large change across two setups is not comparable and makes no claim, for resonance and pitch', () => {
@@ -135,7 +147,11 @@ describe('different microphone or setup', () => {
     )!;
     expect(p.comparable).toBe(false);
     expect(p.reliable).toBe(false);
-    const same = reliableChange({ ...a }, { ...b, setup: mic('a') }, SDC_SCALE_REL)!;
+    const same = reliableChange(
+      { ...a },
+      { ...b, setup: mic('a') },
+      SDC_SCALE_REL,
+    )!;
     expect(same.comparable).toBe(true);
     expect(same.reliable).toBe(true);
   });
@@ -146,7 +162,11 @@ describe('different text', () => {
     setupOf({
       passage,
       source: 'microphone',
-      device: { userAgent: 'ua', settings: { deviceId: id }, sampleRate: 48000 },
+      device: {
+        userAgent: 'ua',
+        settings: { deviceId: id },
+        sampleRate: 48000,
+      },
     });
   it('the passage is part of the key; a session without one is Rainbow', () => {
     expect(read(undefined)).toBe(read('rainbow'));
@@ -157,17 +177,31 @@ describe('different text', () => {
   it('the reason is the text when only the passage differs, the mic when the setup differs', () => {
     expect(whyNotComparable(read('wind'), read('wind'))).toBeNull();
     expect(whyNotComparable(read('rainbow'), read('wind'))).toBe('text');
-    expect(whyNotComparable(read('rainbow', 'a'), read('rainbow', 'b'))).toBe('mic');
-    expect(whyNotComparable(read('rainbow', 'a'), read('wind', 'b'))).toBe('mic');
+    expect(whyNotComparable(read('rainbow', 'a'), read('rainbow', 'b'))).toBe(
+      'mic',
+    );
+    expect(whyNotComparable(read('rainbow', 'a'), read('wind', 'b'))).toBe(
+      'mic',
+    );
   });
   it('a large change between two texts makes no claim and says why', () => {
-    const a = { value: 1.0, ci: [0.99, 1.01] as [number, number], setup: read('rainbow') };
-    const b = { value: 1.3, ci: [1.29, 1.31] as [number, number], setup: read('wind') };
+    const a = {
+      value: 1.0,
+      ci: [0.99, 1.01] as [number, number],
+      setup: read('rainbow'),
+    };
+    const b = {
+      value: 1.3,
+      ci: [1.29, 1.31] as [number, number],
+      setup: read('wind'),
+    };
     const c = reliableChange(a, b, SDC_SCALE_REL)!;
     expect(c.comparable).toBe(false);
     expect(c.why).toBe('text');
     expect(c.reliable).toBe(false);
     expect(direction(c)).toBe('none');
-    expect(reliableChange(a, { ...b, setup: read('rainbow') }, SDC_SCALE_REL)!.why).toBeNull();
+    expect(
+      reliableChange(a, { ...b, setup: read('rainbow') }, SDC_SCALE_REL)!.why,
+    ).toBeNull();
   });
 });

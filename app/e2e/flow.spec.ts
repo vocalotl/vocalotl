@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { fixture, untilFixtureEnds } from './support/fixture';
 
-
 async function expectResults(page: import('@playwright/test').Page) {
   // the recording is saved and its page is the result: "Your result today" with its storage status line
   await expect(page.getByTestId('pitch')).toBeVisible({ timeout: 90_000 });
@@ -18,9 +17,7 @@ async function expectResults(page: import('@playwright/test').Page) {
   );
   expect(hz).toBeGreaterThan(100);
   expect(hz).toBeLessThan(300);
-  await expect(page.getByTestId('resonance')).toContainText(
-    /\d+–\d+ %/,
-  );
+  await expect(page.getByTestId('resonance')).toContainText(/\d+–\d+ %/);
   await expect(page.getByTestId('prediction')).toHaveCount(0);
 }
 
@@ -42,7 +39,9 @@ test('uploading a recording gives results, a map and a saved session', async ({ 
     page.getByRole('application', { name: /Pitch and resonance map/ }),
   ).toBeVisible();
   await expect(page.getByTestId('you')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: /^LibriSpeech \d/ })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^LibriSpeech \d/ }),
+  ).toBeVisible();
   await page.getByRole('application').focus();
   await page.keyboard.press('Home');
   await expect(
@@ -153,9 +152,9 @@ test('microphone flow: sound check, reading, results (fake device plays the fixt
   await page.getByTestId('start-mic').click();
   const t0 = Date.now(); // the fake device starts the file when the microphone opens
   await expect(page.getByTestId('phase')).toBeVisible();
-  await expect(
-    page.getByTestId('check-result'),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
   // The fixture is 16 kHz: above 8 kHz the capture is empty. The check reports its edge at 7.5 kHz, which is 5 kHz or above: nothing is shown. The under-5 kHz path is in band.spec.ts.
   await expect(page.getByTestId('problems')).toHaveCount(0);
   await page.getByTestId('continue').click();

@@ -39,8 +39,10 @@ def eligible(splits, subsets, locked=None):
     return {
         s["speaker"]: (s["label"], s["subset"])
         for s in splits["speakers"]
-        if s["corpus"] == "librispeech" and s["subset"] in subsets
-        and str(s["fold"]) not in ("test", "excluded") and s["speaker"] not in locked
+        if s["corpus"] == "librispeech"
+        and s["subset"] in subsets
+        and str(s["fold"]) not in ("test", "excluded")
+        and s["speaker"] not in locked
     }
 
 
@@ -66,7 +68,12 @@ def main():
         subsets = sys.argv[sys.argv.index("--subsets") + 1].split(",")
     el = eligible(splits, set(subsets))
     man = common.Manifest(work)
-    counts = {"eligible": len(el), "written": {"F": 0, "M": 0}, "too_short": 0, "missing": 0}
+    counts = {
+        "eligible": len(el),
+        "written": {"F": 0, "M": 0},
+        "too_short": 0,
+        "missing": 0,
+    }
     seen = set()
     for subset in subsets:
         audio, trans = {}, {}
@@ -74,13 +81,26 @@ def main():
         with tarfile.open(fileobj=resp, mode="r|gz") as tf:
             for m in tf:
                 p = m.name.split("/")  # LibriSpeech/<subset>/<spk>/<chapter>/<file>
-                if not m.isfile() or len(p) != 5 or p[2] not in el or el[p[2]][1] != subset:
+                if (
+                    not m.isfile()
+                    or len(p) != 5
+                    or p[2] not in el
+                    or el[p[2]][1] != subset
+                ):
                     continue
                 data = tf.extractfile(m).read()
                 if p[4].endswith(".trans.txt"):
-                    trans.update(dict(l.split(" ", 1) for l in data.decode("utf-8").splitlines() if " " in l))
+                    trans.update(
+                        dict(
+                            l.split(" ", 1)
+                            for l in data.decode("utf-8").splitlines()
+                            if " " in l
+                        )
+                    )
                 elif p[4].endswith(".flac"):
-                    audio.setdefault(p[2], {}).setdefault(p[3], []).append((p[4][:-5], data))
+                    audio.setdefault(p[2], {}).setdefault(p[3], []).append(
+                        (p[4][:-5], data)
+                    )
         for spk in sorted(audio, key=int):
             seen.add(spk)
             chs = {ch: sorted(v) for ch, v in audio[spk].items()}
@@ -96,8 +116,15 @@ def main():
             sex = el[spk][0]
             for take, ids in zip("ab", h):
                 for u in ids:
-                    man.add("librispeech", f"{spk}-{take}", u, by[u], "flac", trans[u],
-                            {"sex": sex, "chapter": ch, "subset": subset, "take": take})
+                    man.add(
+                        "librispeech",
+                        f"{spk}-{take}",
+                        u,
+                        by[u],
+                        "flac",
+                        trans[u],
+                        {"sex": sex, "chapter": ch, "subset": subset, "take": take},
+                    )
             counts["written"][sex] += 1
     man.close()
     counts["missing"] = len(set(el) - seen)

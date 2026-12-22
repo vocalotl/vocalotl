@@ -21,7 +21,10 @@ export interface HeardTable {
 }
 
 /** A voice of the table: its result, null when less certain, undefined when the table has none. */
-export function heardOf(t: HeardTable | undefined, i: number): Heard | null | undefined {
+export function heardOf(
+  t: HeardTable | undefined,
+  i: number,
+): Heard | null | undefined {
   if (!t || !(i >= 0 && i < t.band.length)) return undefined;
   if (t.less[i] || t.band[i] < 0 || t.lo[i] < 0) return null;
   return { band: t.band[i] as Band, lo: t.lo[i] as Band, hi: t.hi[i] as Band };
@@ -36,11 +39,13 @@ export function inBetween(t: HeardTable | undefined, i: number): boolean {
 const low = (b: Band) => BAND_SHORT[b].toLowerCase();
 
 export function spanText(h: Heard): string {
-  if (h.lo === h.hi) return h.lo === h.band ? 'one take: same' : `one take: ${low(h.lo)}`;
+  if (h.lo === h.hi)
+    return h.lo === h.band ? 'one take: same' : `one take: ${low(h.lo)}`;
   return `one take: ${low(h.lo)} to ${low(h.hi)}`;
 }
 /** The whole result in words, for the places that draw it as mini steps. */
-export const heardText = (h: Heard | null) => (h ? `${BAND_SHORT[h.band]}, ${spanText(h)}` : 'Less certain');
+export const heardText = (h: Heard | null) =>
+  h ? `${BAND_SHORT[h.band]}, ${spanText(h)}` : 'Less certain';
 
 // ---------- your own recording ----------
 const DRAWS = 2000;
@@ -113,5 +118,8 @@ export function takeSpan(
     for (let seen = count[0]; seen <= rank; seen += count[b]) b++;
     return b as Band;
   };
-  return { lo: ranked(Math.floor(0.05 * (kept - 1))), hi: ranked(Math.ceil(0.95 * (kept - 1))) };
+  return {
+    lo: ranked(Math.floor(0.05 * (kept - 1))),
+    hi: ranked(Math.ceil(0.95 * (kept - 1))),
+  };
 }

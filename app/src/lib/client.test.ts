@@ -22,8 +22,12 @@ describe('analysis client', () => {
   it('rejects instead of hanging when the worker cannot start, and tries a new worker next time', async () => {
     vi.stubGlobal('Worker', DeadWorker);
     const { checkAudio } = await import('./client');
-    await expect(checkAudio(new Float32Array(10), 16000)).rejects.toThrow('worker-failed');
-    await expect(checkAudio(new Float32Array(10), 16000)).rejects.toThrow('worker-failed');
+    await expect(checkAudio(new Float32Array(10), 16000)).rejects.toThrow(
+      'worker-failed',
+    );
+    await expect(checkAudio(new Float32Array(10), 16000)).rejects.toThrow(
+      'worker-failed',
+    );
     expect(DeadWorker.all.length).toBe(2);
   });
 });

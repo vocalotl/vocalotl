@@ -76,7 +76,8 @@ export function claimsFor(a: Session, b: Session): Claims {
   const v = (c: Change | null): Verdict => (c ? direction(c) : 'none');
   const pv: Verdict = pitchOk ? v(pc) : 'missing';
   // a recording whose resonance is left out (recording problems, `assessRecording`) makes no resonance claim, whatever the size
-  const why = excludedReason(b.result, 'scale') ?? excludedReason(a.result, 'scale');
+  const why =
+    excludedReason(b.result, 'scale') ?? excludedReason(a.result, 'scale');
   const sv: Verdict = why ? 'excluded' : v(sc);
   return {
     comparable: (sc?.comparable ?? true) && (pc?.comparable ?? true),
@@ -95,7 +96,9 @@ export function claimsFor(a: Session, b: Session): Claims {
       verdict: sv,
       name: 'Resonance',
       words: WORDS[sv],
-      nums: why ? REASON_TEXT[why] : `${resPct(ca.scale)} → ${fmtRes(cb.scale)}`,
+      nums: why
+        ? REASON_TEXT[why]
+        : `${resPct(ca.scale)} → ${fmtRes(cb.scale)}`,
     },
   };
 }

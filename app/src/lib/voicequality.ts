@@ -32,7 +32,9 @@ export const VQ_BAND_PROVISIONAL: Record<VqKind, boolean> = {
 };
 
 /// The "provisional" sentence of the "How this is measured" text (with a trailing space), empty when no band is provisional.
-export function provisionalNote(p: Record<VqKind, boolean> = VQ_BAND_PROVISIONAL): string {
+export function provisionalNote(
+  p: Record<VqKind, boolean> = VQ_BAND_PROVISIONAL,
+): string {
   if (p.weight && p.breath) return 'The sizes are provisional. ';
   if (p.weight) return 'The weight size is provisional. ';
   if (p.breath) return 'The breathiness size is provisional. ';
@@ -90,7 +92,10 @@ const fin = (x: unknown): x is number =>
   typeof x === 'number' && Number.isFinite(x);
 
 type Vq = Pick<Session, 'id' | 'createdAt' | 'source' | 'device'> & {
-  result: { voice?: Session['result']['voice']; quality?: Session['result']['quality'] };
+  result: {
+    voice?: Session['result']['voice'];
+    quality?: Session['result']['quality'];
+  };
 };
 
 /// The reading of one session: value and pitch. A session stored without voice measures counts as not measured.
@@ -134,9 +139,7 @@ export function voiceQualityMeasure(
     base && owner
       ? {
           mean: mean(base.map((r) => r.value as number)),
-          f0Hz: f0s.length
-            ? 2 ** mean(f0s.map((f) => Math.log2(f)))
-            : null,
+          f0Hz: f0s.length ? 2 ** mean(f0s.map((f) => Math.log2(f))) : null,
           setup: owner,
         }
       : null;
@@ -155,7 +158,8 @@ export function voiceQualityMeasure(
     if (r.value === null) return { ...p, state: 'quiet', nOnSetup: n };
     if (r.why) {
       // shown against the baseline when there is one on the same setup (a hollow point), never compared
-      const change = baseline && r.setup === baseline.setup ? r.value - baseline.mean : null;
+      const change =
+        baseline && r.setup === baseline.setup ? r.value - baseline.mean : null;
       return { ...p, state: 'excluded', why: r.why, change, nOnSetup: n };
     }
     if (!baseline || p.inBaseline) {
@@ -169,7 +173,8 @@ export function voiceQualityMeasure(
         nOnSetup: n,
       };
     }
-    if (r.setup !== baseline.setup) return { ...p, state: 'device', nOnSetup: n };
+    if (r.setup !== baseline.setup)
+      return { ...p, state: 'device', nOnSetup: n };
     if (
       baseline.f0Hz !== null &&
       r.f0Hz !== null &&
@@ -236,7 +241,9 @@ export function spanFor(bandDb: number, changes: number[]): number {
 export function limitText(kind: VqKind, f0Hz: number | null): string {
   const chance = `\u00b1${VQ_BAND_DB[kind].toFixed(1)} dB by chance`;
   const e = kind === 'weight' ? trackerWorstErrorDb(f0Hz) : null;
-  return e === null ? chance : `${chance} \u00b7 \u00b1${e.toFixed(1)} dB error`;
+  return e === null
+    ? chance
+    : `${chance} \u00b7 \u00b1${e.toFixed(1)} dB error`;
 }
 
 export const signedDb = (x: number) =>

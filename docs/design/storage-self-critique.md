@@ -6,17 +6,17 @@ Design round 4, 2026-12-15. Phase 1 (design only, no app code). For owner review
 
 Screens (all at 1440 and 390 px; dark where marked; `png/`, sources `mockups/`):
 
-| # | Screen | Mockup | PNGs |
-|---|---|---|---|
-| 1 | Before the first recording | `first-use.html` | `first-use-{1440,390}`, `-dark-` |
-| 2 | Result: temporary, saved, offline, private | `result-save.html?s=temp\|saved\|offline\|private[&c=0]` | `result-save-temp`, `-temp-nocloud`, `-saved`, `-offline`, `-private` (temp, saved, offline also dark) |
-| 3 | Settings, Your data (connected; not connected) | `settings-data.html[?c=off]` | `settings-data`, `settings-data-off` (+ dark) |
-| 3 | All sync states | `settings-sync.html` | `settings-sync` (+ dark) |
-| 3 | Recovery secret setup and loss warning | `settings-recovery.html` | `settings-recovery` (+ dark) |
-| 3 | Delete everywhere confirmation | `settings-delete.html` | `settings-delete` (+ dark) |
-| 4 | Upgrade notice | `upgrade-notice.html` | `upgrade-notice` (+ dark) |
-| 5 | Session without audio (never saved; cloud only) | `session-audio.html?s=none\|cloud` | `session-audio-none` (+ dark), `-cloud` |
-| 5 | Progress rows with recording status, row menu | `progress-audio.html[?menu=1]` | `progress-audio` (+ dark), `progress-audio-menu-1440` |
+| #   | Screen                                          | Mockup                                                   | PNGs                                                                                                   |
+| --- | ----------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 1   | Before the first recording                      | `first-use.html`                                         | `first-use-{1440,390}`, `-dark-`                                                                       |
+| 2   | Result: temporary, saved, offline, private      | `result-save.html?s=temp\|saved\|offline\|private[&c=0]` | `result-save-temp`, `-temp-nocloud`, `-saved`, `-offline`, `-private` (temp, saved, offline also dark) |
+| 3   | Settings, Your data (connected; not connected)  | `settings-data.html[?c=off]`                             | `settings-data`, `settings-data-off` (+ dark)                                                          |
+| 3   | All sync states                                 | `settings-sync.html`                                     | `settings-sync` (+ dark)                                                                               |
+| 3   | Recovery secret setup and loss warning          | `settings-recovery.html`                                 | `settings-recovery` (+ dark)                                                                           |
+| 3   | Delete everywhere confirmation                  | `settings-delete.html`                                   | `settings-delete` (+ dark)                                                                             |
+| 4   | Upgrade notice                                  | `upgrade-notice.html`                                    | `upgrade-notice` (+ dark)                                                                              |
+| 5   | Session without audio (never saved; cloud only) | `session-audio.html?s=none\|cloud`                       | `session-audio-none` (+ dark), `-cloud`                                                                |
+| 5   | Progress rows with recording status, row menu   | `progress-audio.html[?menu=1]`                           | `progress-audio` (+ dark), `progress-audio-menu-1440`                                                  |
 
 New files: `mockups/assets/storage.css`, `storage.js`, six new Lucide icons in `icons.js`; `render.cjs` gained `--only <prefix,...>` and a themes field for variants. No new tokens, no illustrations (icons, type and colour only).
 
@@ -35,14 +35,14 @@ New files: `mockups/assets/storage.css`, `storage.js`, six new Lucide icons in `
 
 ## Pass 1: design critique
 
-| Finding | Severity | Change made |
-|---|---|---|
-| First render of the icons: pages that call `icon()` in script threw; the rest showed no icons | red | Icons file repaired (missing quote), every page re-rendered and viewed |
-| Progress menu screenshot showed the top of the page, not the sessions, and a stale calendar tooltip | yellow | Menu variant scrolls to the list, anchors the menu to the no-recording row, tooltip removed |
-| Menu items for a session without audio read "(none)" | yellow | Muted label plus "no recording" on the right |
-| Legend line on phone wrapped to three lines | green | Shortened to "No recording" |
-| Disabled rows in Settings were dimmed to 55% opacity | yellow | Kept at full contrast, only the title muted; the button carries the disabled state |
-| Hierarchy | ok | Result: numbers lead, the save panel is the second card; first-use has one primary button |
+| Finding                                                                                             | Severity | Change made                                                                                 |
+| --------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| First render of the icons: pages that call `icon()` in script threw; the rest showed no icons       | red      | Icons file repaired (missing quote), every page re-rendered and viewed                      |
+| Progress menu screenshot showed the top of the page, not the sessions, and a stale calendar tooltip | yellow   | Menu variant scrolls to the list, anchors the menu to the no-recording row, tooltip removed |
+| Menu items for a session without audio read "(none)"                                                | yellow   | Muted label plus "no recording" on the right                                                |
+| Legend line on phone wrapped to three lines                                                         | green    | Shortened to "No recording"                                                                 |
+| Disabled rows in Settings were dimmed to 55% opacity                                                | yellow   | Kept at full contrast, only the title muted; the button carries the disabled state          |
+| Hierarchy                                                                                           | ok       | Result: numbers lead, the save panel is the second card; first-use has one primary button   |
 
 Open for the owner: the Settings connected mockup shows "save every new recording in this browser" turned on so that "Stop saving" is meaningful, while the result mockups show the default (off). They are different users, not a contradiction.
 
@@ -50,16 +50,16 @@ Open for the owner: the Settings connected mockup shows "save every new recordin
 
 Automated: axe-core 4.14.1, wcag2a/aa, wcag21aa and best-practice, over every new page and state at 1440 and 390, light and dark. First run: 1 nested-interactive (a link inside a disabled radio card, 2 scans) and 7 to 10 contrast hits (dimmed rows, 4 scans). Both fixed (link text made plain; dimming removed). Final run: 0 violations on every new page and state.
 
-| Check | Result |
-|---|---|
-| Colour is never the only signal | Destination, sync state and recording status each carry an icon and words |
-| Contrast | Tokens unchanged; `--warn`, `--ok`, `--danger` pairs as audited in `self-critique.md` |
-| Dialogs | `role="dialog"` or `alertdialog`, `aria-modal`, labelled by the heading; the page behind is inert in the mockup; on phone they become a bottom sheet with full-width buttons |
-| Radio cards | `role="radiogroup"` with `role="radio"` and `aria-checked`; disabled ones `aria-disabled` |
-| Switches | `role="switch"`, `aria-checked`, named by visible text |
-| Reasons for disabled controls | Programmatic (`aria-describedby` or label), not only visible |
-| Status changes | Sync status and the result badge are `role="status"` |
-| Touch targets | Buttons, choice cards, rows 44 px or more; switches are 44 x 26 as in the existing Settings |
+| Check                           | Result                                                                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colour is never the only signal | Destination, sync state and recording status each carry an icon and words                                                                                                    |
+| Contrast                        | Tokens unchanged; `--warn`, `--ok`, `--danger` pairs as audited in `self-critique.md`                                                                                        |
+| Dialogs                         | `role="dialog"` or `alertdialog`, `aria-modal`, labelled by the heading; the page behind is inert in the mockup; on phone they become a bottom sheet with full-width buttons |
+| Radio cards                     | `role="radiogroup"` with `role="radio"` and `aria-checked`; disabled ones `aria-disabled`                                                                                    |
+| Switches                        | `role="switch"`, `aria-checked`, named by visible text                                                                                                                       |
+| Reasons for disabled controls   | Programmatic (`aria-describedby` or label), not only visible                                                                                                                 |
+| Status changes                  | Sync status and the result badge are `role="status"`                                                                                                                         |
+| Touch targets                   | Buttons, choice cards, rows 44 px or more; switches are 44 x 26 as in the existing Settings                                                                                  |
 
 Keyboard order to build: first-use (back, private switch, continue); result (radio group with arrows, save, discard, always-save switch); Settings top to bottom; dialogs trap focus, Escape cancels, focus returns to the opener; the delete dialog's confirm button stays disabled until DELETE is typed.
 

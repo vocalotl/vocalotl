@@ -17,12 +17,21 @@ beforeEach(() => {
 describe('goal in export and import', () => {
   it('the goal travels in the export file and comes back checked', () => {
     const g = setAim(newGoal('custom'), 'f0', 'raise');
-    const p = parseExportFull(exportJson([mkSession('a', '2026-01-01T00:00:00Z')], undefined, [], g));
+    const p = parseExportFull(
+      exportJson([mkSession('a', '2026-01-01T00:00:00Z')], undefined, [], g),
+    );
     expect(p.goal).toEqual(g);
   });
   it('a file without a goal, or with a broken one, has none', () => {
-    expect(parseExportFull(exportJson([mkSession('a', '2026-01-01T00:00:00Z')])).goal).toBeNull();
-    const text = JSON.stringify({ format: 'vocalotl-sessions/1', sessions: [], goal: { v: 1, id: 'x' } });
+    expect(
+      parseExportFull(exportJson([mkSession('a', '2026-01-01T00:00:00Z')]))
+        .goal,
+    ).toBeNull();
+    const text = JSON.stringify({
+      format: 'vocalotl-sessions/1',
+      sessions: [],
+      goal: { v: 1, id: 'x' },
+    });
     expect(parseExportFull(text).goal).toBeNull();
   });
   it('importing applies a goal when there is none, or a newer one; never an older one', () => {
@@ -49,7 +58,16 @@ describe('goal in export and import', () => {
 });
 
 function grid(): Reference {
-  const r: Reference = { n: 0, f0: [], scale: [], lo: [], hi: [], label: [], corpus: [], clip: [] };
+  const r: Reference = {
+    n: 0,
+    f0: [],
+    scale: [],
+    lo: [],
+    hi: [],
+    label: [],
+    corpus: [],
+    clip: [],
+  };
   let k = 0;
   for (let f = 100; f <= 300; f += 10)
     for (let s = 0.8; s <= 1.3; s += 0.02) {
@@ -68,8 +86,11 @@ describe('Compare voices', () => {
   it('same pitch: four voices near the pitch, darker to brighter, with distinct clips', () => {
     const v = samePitch(ref, 180, 1.0);
     expect(v).toHaveLength(4);
-    for (const x of v) expect(Math.abs(Math.log(x.f0 / 180))).toBeLessThan(0.06);
-    expect(v.map((x) => x.sc)).toEqual([...v.map((x) => x.sc)].sort((a, b) => a - b));
+    for (const x of v)
+      expect(Math.abs(Math.log(x.f0 / 180))).toBeLessThan(0.06);
+    expect(v.map((x) => x.sc)).toEqual(
+      [...v.map((x) => x.sc)].sort((a, b) => a - b),
+    );
     expect(new Set(v.map((x) => x.clip)).size).toBe(4);
   });
   it('same resonance: four voices near the resonance, lower to higher; the second set avoids the first', () => {
@@ -78,7 +99,9 @@ describe('Compare voices', () => {
     const b = sameResonance(ref, 180, 1.0, used);
     expect(b).toHaveLength(4);
     for (const x of b) expect(Math.abs(x.sc - 1.0)).toBeLessThan(0.03);
-    expect(b.map((x) => x.f0)).toEqual([...b.map((x) => x.f0)].sort((p, q) => p - q));
+    expect(b.map((x) => x.f0)).toEqual(
+      [...b.map((x) => x.f0)].sort((p, q) => p - q),
+    );
     for (const x of b) expect(a.some((y) => y.i === x.i)).toBe(false);
   });
   it('a reference without clips gives no voices', () => {
@@ -88,9 +111,19 @@ describe('Compare voices', () => {
 
 describe('Map list', () => {
   const ref = grid();
-  const you = { f0: 180, scale: 1.0, f0Ci: [175, 186] as [number, number], ci: [0.98, 1.02] as [number, number] };
+  const you = {
+    f0: 180,
+    scale: 1.0,
+    f0Ci: [175, 186] as [number, number],
+    ci: [0.98, 1.02] as [number, number],
+  };
   it('lists the closest voices first, with the difference and its range', () => {
-    const rows = closestList(ref, ref.f0.map(() => true), you, 5);
+    const rows = closestList(
+      ref,
+      ref.f0.map(() => true),
+      you,
+      5,
+    );
     expect(rows).toHaveLength(5);
     expect(rows[0].f0).toBe(180);
     expect(rows[0].scale).toBe(1);

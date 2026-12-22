@@ -45,12 +45,15 @@ export function summarize(sessionsNewestFirst: Session[]): HomeSummary | null {
         ? null
         : reliableChange(rd(first), rd(latest), SDC_SCALE_REL),
     // a recording whose resonance is left out of comparisons is not on the sparkline either
-    points: [...sessionsNewestFirst].reverse().filter((s) => !excludedReason(s.result, 'scale')).map((s) => ({
-      t: Date.parse(s.createdAt),
-      v: s.result.cues.scale,
-      lo: s.result.cues.scaleCi[0],
-      hi: s.result.cues.scaleCi[1],
-    })),
+    points: [...sessionsNewestFirst]
+      .reverse()
+      .filter((s) => !excludedReason(s.result, 'scale'))
+      .map((s) => ({
+        t: Date.parse(s.createdAt),
+        v: s.result.cues.scale,
+        lo: s.result.cues.scaleCi[0],
+        hi: s.result.cues.scaleCi[1],
+      })),
   };
 }
 

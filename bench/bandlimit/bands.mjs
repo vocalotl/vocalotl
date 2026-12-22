@@ -13,26 +13,51 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cwd = process.cwd();
-const [beforeWasm, afterWasm, manifest, outPath] = process.argv.slice(2).map((p) => resolve(cwd, p));
+const [beforeWasm, afterWasm, manifest, outPath] = process.argv
+  .slice(2)
+  .map((p) => resolve(cwd, p));
 const app = resolve(here, '../../app');
 process.chdir(app);
-const { createServer } = await import(resolve(app, 'node_modules/vite/dist/node/index.js'));
-const server = await createServer({ root: app, server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' });
+const { createServer } = await import(
+  resolve(app, 'node_modules/vite/dist/node/index.js')
+);
+const server = await createServer({
+  root: app,
+  server: { middlewareMode: true, hmr: false },
+  appType: 'custom',
+  logLevel: 'error',
+});
 const { loadDsp } = await server.ssrLoadModule('/src/lib/dsp.ts');
 const { parseWav } = await server.ssrLoadModule('/src/lib/audio.ts');
-const dsp = { before: await loadDsp(readFileSync(beforeWasm)), after: await loadDsp(readFileSync(afterWasm)) };
+const dsp = {
+  before: await loadDsp(readFileSync(beforeWasm)),
+  after: await loadDsp(readFileSync(afterWasm)),
+};
 
 const band = (d, x, rate) => {
   const f = d.check(x, rate).findings.find((f) => f.id === 'bandlimit');
-  return f ? { status: f.status, value: f.value } : { status: 'none', value: null };
+  return f
+    ? { status: f.status, value: f.value }
+    : { status: 'none', value: null };
 };
-const lines = readFileSync(manifest, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const lines = readFileSync(manifest, 'utf8')
+  .split('\n')
+  .filter(Boolean)
+  .map((l) => JSON.parse(l));
 const out = [];
 const t0 = Date.now();
 for (const [k, t] of lines.entries()) {
   const b = readFileSync(t.wav);
-  const rec = parseWav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
-  const row = { id: t.id, group: t.group, speaker: t.speaker, variant: t.variant, rate: rec.rate };
+  const rec = parseWav(
+    b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength),
+  );
+  const row = {
+    id: t.id,
+    group: t.group,
+    speaker: t.speaker,
+    variant: t.variant,
+    rate: rec.rate,
+  };
   for (const w of ['before', 'after']) {
     try {
       row[w] = band(dsp[w], rec.samples, rec.rate);
@@ -41,8 +66,13 @@ for (const [k, t] of lines.entries()) {
     }
   }
   out.push(row);
-  if ((k + 1) % 200 === 0) console.log(`${k + 1} of ${lines.length}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  if ((k + 1) % 200 === 0)
+    console.log(
+      `${k + 1} of ${lines.length}, ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+    );
 }
 writeFileSync(outPath, out.map((o) => JSON.stringify(o)).join('\n') + '\n');
-console.log(`${lines.length} versions, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+console.log(
+  `${lines.length} versions, ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+);
 await server.close();

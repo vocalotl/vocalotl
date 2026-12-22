@@ -28,7 +28,14 @@
 </script>
 
 <FocusHeader {steps} {current} {title} {onclose} {closeLabel} />
-<main class="stack gmain" class:wide class:compact={media.compact} id="main" tabindex="-1" bind:this={main}>
+<main
+  class="stack gmain"
+  class:wide
+  class:compact={media.compact}
+  id="main"
+  tabindex="-1"
+  bind:this={main}
+>
   {@render children()}
 </main>
 <section class="dock" aria-label="Actions">

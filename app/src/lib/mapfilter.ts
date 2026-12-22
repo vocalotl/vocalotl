@@ -32,8 +32,12 @@ const dataOk = (ref: Reference, i: number, f: Filters) => {
 const clipOk = (ref: Reference, i: number, f: Filters) =>
   !f.clipOnly || !!ref.clip?.[i];
 
-const favOk = (ref: Reference, i: number, f: Filters, favs: ReadonlySet<string>) =>
-  !f.favOnly || favs.has(ref.clip?.[i] ?? '\0');
+const favOk = (
+  ref: Reference,
+  i: number,
+  f: Filters,
+  favs: ReadonlySet<string>,
+) => !f.favOnly || favs.has(ref.clip?.[i] ?? '\0');
 
 /// True for every speaker that passes all the chip groups. `favs`: clip names of the favourite voices.
 export function visibleMask(

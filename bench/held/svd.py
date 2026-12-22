@@ -6,7 +6,9 @@ voice_data.csv (pinned by sha256 below)."""
 import csv, io, struct, urllib.request, zipfile
 
 ZIP_URL = "https://zenodo.org/api/records/16874898/files/healthy.zip/content"
-ZIP_SIZE = 6020018616  # Zenodo: healthy.zip, md5 67789ec89a161ce26d562719bc8d1aaa (record revision 14, 2025-11-13)
+ZIP_SIZE = (
+    6020018616
+)  # Zenodo: healthy.zip, md5 67789ec89a161ce26d562719bc8d1aaa (record revision 14, 2025-11-13)
 META_URL = "https://stimmdb.coli.uni-saarland.de/data/voice_data.csv"
 META_SHA256 = "1f53ea50e3217d318294940158eba09090ecb0ae560c4d705d4a7144c968aee4"
 UA = {"User-Agent": "vocalotl-held"}
@@ -37,7 +39,10 @@ class RangeFile(io.RawIOBase):
             return 0
         for attempt in range(5):
             try:
-                req = urllib.request.Request(self.url, headers={**UA, "Range": f"bytes={self.pos}-{self.pos + n - 1}"})
+                req = urllib.request.Request(
+                    self.url,
+                    headers={**UA, "Range": f"bytes={self.pos}-{self.pos + n - 1}"},
+                )
                 d = urllib.request.urlopen(req, timeout=120).read()
                 break
             except OSError:
@@ -49,13 +54,17 @@ class RangeFile(io.RawIOBase):
 
 
 def open_zip():
-    return zipfile.ZipFile(io.BufferedReader(RangeFile(ZIP_URL, ZIP_SIZE), buffer_size=1 << 18))
+    return zipfile.ZipFile(
+        io.BufferedReader(RangeFile(ZIP_URL, ZIP_SIZE), buffer_size=1 << 18)
+    )
 
 
 def metadata():
     import hashlib
 
-    raw = urllib.request.urlopen(urllib.request.Request(META_URL, headers=UA), timeout=120).read()
+    raw = urllib.request.urlopen(
+        urllib.request.Request(META_URL, headers=UA), timeout=120
+    ).read()
     h = hashlib.sha256(raw).hexdigest()
     if h != META_SHA256:
         raise SystemExit(f"voice_data.csv changed: sha256 {h}")

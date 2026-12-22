@@ -36,7 +36,13 @@ VERSION = "v3"
 MAP_CORPORA = ("librispeech", "vctk")
 DRAWS = 400
 SEED = 20261222
-BAND_NAMES = ["Masculine", "Leans masculine", "Either way", "Leans feminine", "Feminine"]
+BAND_NAMES = [
+    "Masculine",
+    "Leans masculine",
+    "Either way",
+    "Leans feminine",
+    "Feminine",
+]
 
 
 def user_cues(row, cfg):
@@ -60,7 +66,9 @@ def user_cues(row, cfg):
         f0("f0g_sd_st"),
         ln_s if s_ok else math.nan,
         num(c.get("f2_norm_median")),
-        math.nan if "s_peak_hz_median" in blank else features._ln(c.get("s_peak_hz_median")),
+        math.nan
+        if "s_peak_hz_median" in blank
+        else features._ln(c.get("s_peak_hz_median")),
         num(c.get("vowel_dispersion")),
     ]
     return np.array(values), v if s_ok else 0.0
@@ -86,14 +94,19 @@ def one_take_range(fit, thr, values, v_ln_s, noise):
     kept = band[(band >= 0) & ~less]
     if not len(kept):
         return -1, -1
-    return (int(np.percentile(kept, 5, method="lower")), int(np.percentile(kept, 95, method="higher")))
+    return (
+        int(np.percentile(kept, 5, method="lower")),
+        int(np.percentile(kept, 95, method="higher")),
+    )
 
 
 def take_noise(sigma_e, scale, n_voices, draws=DRAWS, seed=SEED):
     """(n_voices, draws, 7) session errors in cue units. Sigma_e is in z units of the shipped model, whose scale is `scale`."""
     cov = np.asarray(sigma_e) * np.outer(scale, scale)
     rng = np.random.default_rng(seed)
-    return rng.standard_normal((n_voices, draws, len(scale))) @ np.linalg.cholesky(cov).T
+    return (
+        rng.standard_normal((n_voices, draws, len(scale))) @ np.linalg.cholesky(cov).T
+    )
 
 
 def shipped_model(path):
@@ -162,8 +175,12 @@ def run(paths, cfg, model_json, sigma_e_json, draws=DRAWS, log=print):
         model = fit_model(df[folds != k], cfg, intervals=False)
         refits[k] = (model.fit, model.thr)
     out = [
-        dict(key="%s/%s" % (r["corpus"], r["speaker"]), corpus=r["corpus"],
-             label=r["meta"]["sex"], fold=r["_fold"])
+        dict(
+            key="%s/%s" % (r["corpus"], r["speaker"]),
+            corpus=r["corpus"],
+            label=r["meta"]["sex"],
+            fold=r["_fold"],
+        )
         for r in voices
     ]
     split = data.read_splits(paths, MAP_CORPORA)
@@ -178,14 +195,18 @@ def run(paths, cfg, model_json, sigma_e_json, draws=DRAWS, log=print):
         p, band, less = score(fit, thr, X[idx], V[idx])
         for j, i in enumerate(idx):
             lo, hi = one_take_range(fit, thr, X[i], V[i], noise[i])
-            out[i][name] = dict(p=float(p[j]), band=int(band[j]), less=bool(less[j]), lo=lo, hi=hi)
+            out[i][name] = dict(
+                p=float(p[j]), band=int(band[j]), less=bool(less[j]), lo=lo, hi=hi
+            )
     return out, refits
 
 
 # ---------- pooled tables ----------
 def md(head, lines):
-    return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
-                     + ["| " + " | ".join(str(x) for x in ln) + " |" for ln in lines])
+    return "\n".join(
+        ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+        + ["| " + " | ".join(str(x) for x in ln) + " |" for ln in lines]
+    )
 
 
 def pct(a, n):
@@ -200,28 +221,79 @@ def report(voices):
     out = []
     labs = ("F", "M")
     by = {lab: [v for v in voices if v["label"] == lab] for lab in labs}
-    head = ["result from all speech"] + ["%s %s" % (lab, m) for lab in labs for m in ("in-sample", "out-of-fold")]
+    head = ["result from all speech"] + [
+        "%s %s" % (lab, m) for lab in labs for m in ("in-sample", "out-of-fold")
+    ]
     lines = []
     for b in range(4, -1, -1):
-        lines.append([BAND_NAMES[b]] + [sum(v[m]["band"] == b and not v[m]["less"] for v in by[lab])
-                                        for lab in labs for m in ("in", "oof")])
-    lines.append(["Less certain"] + [sum(v[m]["less"] for v in by[lab]) for lab in labs for m in ("in", "oof")])
+        lines.append(
+            [BAND_NAMES[b]]
+            + [
+                sum(v[m]["band"] == b and not v[m]["less"] for v in by[lab])
+                for lab in labs
+                for m in ("in", "oof")
+            ]
+        )
+    lines.append(
+        ["Less certain"]
+        + [sum(v[m]["less"] for v in by[lab]) for lab in labs for m in ("in", "oof")]
+    )
     lines.append(["total"] + [len(by[lab]) for lab in labs for _ in (0, 1)])
     out += ["Band by corpus label", md(head, lines), ""]
 
     def shares(vs, m):
         n = len(vs)
-        own = sum(not v[m]["less"] and v[m]["band"] == (4 if v["label"] == "F" else 0) for v in vs)
-        side = sum(not v[m]["less"] and (v[m]["band"] > 2 if v["label"] == "F" else 0 <= v[m]["band"] < 2) for v in vs)
-        other = sum(not v[m]["less"] and (0 <= v[m]["band"] < 2 if v["label"] == "F" else v[m]["band"] > 2) for v in vs)
-        return [pct(own, n), pct(side, n), pct(other, n), pct(sum(reaches_middle(v[m]) for v in vs), n)]
+        own = sum(
+            not v[m]["less"] and v[m]["band"] == (4 if v["label"] == "F" else 0)
+            for v in vs
+        )
+        side = sum(
+            not v[m]["less"]
+            and (v[m]["band"] > 2 if v["label"] == "F" else 0 <= v[m]["band"] < 2)
+            for v in vs
+        )
+        other = sum(
+            not v[m]["less"]
+            and (0 <= v[m]["band"] < 2 if v["label"] == "F" else v[m]["band"] > 2)
+            for v in vs
+        )
+        return [
+            pct(own, n),
+            pct(side, n),
+            pct(other, n),
+            pct(sum(reaches_middle(v[m]) for v in vs), n),
+        ]
 
     groups = [("all", voices), ("F", by["F"]), ("M", by["M"])]
     groups += [(c, [v for v in voices if v["corpus"] == c]) for c in MAP_CORPORA]
     listed = lists.locked_ids()
-    groups.append(("without bench/real list speakers", [v for v in voices if v["key"].split("/")[1] not in listed]))
-    lines = [[name, m] + shares(vs, k) for name, vs in groups for k, m in (("in", "in-sample"), ("oof", "out-of-fold")) if vs]
-    out += ["Shares", md(["voices", "model", "label's end band", "label's side", "other side", "range reaches a middle band"], lines), ""]
+    groups.append(
+        (
+            "without bench/real list speakers",
+            [v for v in voices if v["key"].split("/")[1] not in listed],
+        )
+    )
+    lines = [
+        [name, m] + shares(vs, k)
+        for name, vs in groups
+        for k, m in (("in", "in-sample"), ("oof", "out-of-fold"))
+        if vs
+    ]
+    out += [
+        "Shares",
+        md(
+            [
+                "voices",
+                "model",
+                "label's end band",
+                "label's side",
+                "other side",
+                "range reaches a middle band",
+            ],
+            lines,
+        ),
+        "",
+    ]
 
     lines = []
     for name, vs in groups:
@@ -229,21 +301,51 @@ def report(voices):
             continue
         n = len(vs)
         dp = np.array([abs(v["in"]["p"] - v["oof"]["p"]) for v in vs])
-        lines.append([
-            name,
-            pct(sum(v["in"]["band"] == v["oof"]["band"] for v in vs), n),
-            pct(sum(v["in"]["less"] == v["oof"]["less"] for v in vs), n),
-            pct(sum((v["in"]["lo"], v["in"]["hi"]) == (v["oof"]["lo"], v["oof"]["hi"]) for v in vs), n),
-            "%.4f / %.3f" % (dp.mean(), dp.max()),
-        ])
-    out += ["In-sample against out-of-fold",
-            md(["voices", "same band", "same less-certain", "same range", "P(F) change mean / max"], lines), ""]
+        lines.append(
+            [
+                name,
+                pct(sum(v["in"]["band"] == v["oof"]["band"] for v in vs), n),
+                pct(sum(v["in"]["less"] == v["oof"]["less"] for v in vs), n),
+                pct(
+                    sum(
+                        (v["in"]["lo"], v["in"]["hi"])
+                        == (v["oof"]["lo"], v["oof"]["hi"])
+                        for v in vs
+                    ),
+                    n,
+                ),
+                "%.4f / %.3f" % (dp.mean(), dp.max()),
+            ]
+        )
+    out += [
+        "In-sample against out-of-fold",
+        md(
+            [
+                "voices",
+                "same band",
+                "same less-certain",
+                "same range",
+                "P(F) change mean / max",
+            ],
+            lines,
+        ),
+        "",
+    ]
 
     lines = []
     for lab in labs:
-        width = [v["oof"]["hi"] - v["oof"]["lo"] + 1 for v in by[lab] if v["oof"]["lo"] >= 0]
-        lines.append([lab] + [width.count(w) for w in range(1, 6)] + [sum(v["oof"]["lo"] < 0 for v in by[lab])])
-    out += ["Out-of-fold one-take range width in bands", md(["label", "1", "2", "3", "4", "5", "none"], lines)]
+        width = [
+            v["oof"]["hi"] - v["oof"]["lo"] + 1 for v in by[lab] if v["oof"]["lo"] >= 0
+        ]
+        lines.append(
+            [lab]
+            + [width.count(w) for w in range(1, 6)]
+            + [sum(v["oof"]["lo"] < 0 for v in by[lab])]
+        )
+    out += [
+        "Out-of-fold one-take range width in bands",
+        md(["label", "1", "2", "3", "4", "5", "none"], lines),
+    ]
     return "\n".join(out)
 
 
@@ -265,22 +367,37 @@ def voice_file(voices):
 
 def frozen_gap(paths, cfg, frozen_json):
     """Largest difference between a refit on all dev speakers and the frozen fit: shows the inputs are the shipped model's."""
-    model = fit_model(features.build_features(load_dev(paths), cfg), cfg, intervals=False)
+    model = fit_model(
+        features.build_features(load_dev(paths), cfg), cfg, intervals=False
+    )
     fr = json.loads(Path(frozen_json).read_text())
-    pairs = [(model.fit.mu, fr["fit"]["mu"]), (model.fit.sigma, fr["fit"]["sigma"]), (model.fit.center, fr["fit"]["center"]),
-             (model.fit.scale, fr["fit"]["scale"]), (model.fit.tau2, fr["fit"]["tau2"]), (model.thr, fr["thr"])]
+    pairs = [
+        (model.fit.mu, fr["fit"]["mu"]),
+        (model.fit.sigma, fr["fit"]["sigma"]),
+        (model.fit.center, fr["fit"]["center"]),
+        (model.fit.scale, fr["fit"]["scale"]),
+        (model.fit.tau2, fr["fit"]["tau2"]),
+        (model.thr, fr["thr"]),
+    ]
     return max(float(np.max(np.abs(np.asarray(a) - np.asarray(b)))) for a, b in pairs)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--out", default=str(REPO / "data" / "heard" / "map_heard.v1.json"))
     a = ap.parse_args(argv)
     paths = data.Paths()
     m3 = Path(paths.m3)
     cfg = json.loads((m3 / "config.json").read_text())
-    print("refit on all dev folds, largest difference from frozen_params.json: %.2g" % frozen_gap(paths, cfg, m3 / "frozen_params.json"))
-    voices, _ = run(paths, cfg, m3 / "m3_model.json", REPO / "bench" / "map_dimensions_frozen.json")
+    print(
+        "refit on all dev folds, largest difference from frozen_params.json: %.2g"
+        % frozen_gap(paths, cfg, m3 / "frozen_params.json")
+    )
+    voices, _ = run(
+        paths, cfg, m3 / "m3_model.json", REPO / "bench" / "map_dimensions_frozen.json"
+    )
     print(report(voices))
     Path(a.out).write_text(json.dumps(voice_file(voices), separators=(",", ":")) + "\n")
     print("wrote", a.out, len(voices), "voices")

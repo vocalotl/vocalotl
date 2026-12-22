@@ -8,30 +8,30 @@
 
 <p>
   Weight is the difference between the two lowest harmonics of your voice
-  (H1–H2). Breathiness is how clearly the voice stands out from the noise in
-  it (the cepstral peak, CPPS). Both are measured on steady vowel sounds.
+  (H1–H2). Breathiness is how clearly the voice stands out from the noise in it
+  (the cepstral peak, CPPS). Both are measured on steady vowel sounds.
 </p>
 <p>
-  We compare each recording with the average of your first 3 recordings on
-  the same microphone, at a similar pitch (within {VQ_F0_RANGE_ST.toFixed(1)}
-  semitones). The value is the change from that average, in dB. Until you
-  have 3, the plain reading is shown.
+  We compare each recording with the average of your first 3 recordings on the
+  same microphone, at a similar pitch (within {VQ_F0_RANGE_ST.toFixed(1)}
+  semitones). The value is the change from that average, in dB. Until you have
+  3, the plain reading is shown.
 </p>
 <p>
-  The shaded band shows how much two recordings of the same voice can differ
-  by chance: about {VQ_BAND_DB.weight.toFixed(1)} dB for weight and {VQ_BAND_DB.breath.toFixed(1)}
-  dB for breathiness in our tests. {provisionalNote()}A change
-  inside the band is within noise. At some pitches the weight measurement
-  itself can also be off by several dB.
+  The shaded band shows how much two recordings of the same voice can differ by
+  chance: about {VQ_BAND_DB.weight.toFixed(1)} dB for weight and
+  {VQ_BAND_DB.breath.toFixed(1)} dB for breathiness in our tests.
+  {provisionalNote()}A change inside the band is within noise. At some pitches
+  the weight measurement itself can also be off by several dB.
 </p>
 <p>
-  A higher weight number usually goes with a lighter, airier sound, and a
-  higher breathiness number usually goes with a clearer sound. One weight
-  number cannot tell a light voice from a breathy one, so read it together
-  with the breathiness number.
+  A higher weight number usually goes with a lighter, airier sound, and a higher
+  breathiness number usually goes with a clearer sound. One weight number cannot
+  tell a light voice from a breathy one, so read it together with the
+  breathiness number.
 </p>
 <p>
-  These measures change from one recording to the next. They are never
-  compared with other voices, say nothing about your health, and do not
-  feed the gender estimate, the verdicts or Home.
+  These measures change from one recording to the next. They are never compared
+  with other voices, say nothing about your health, and do not feed the gender
+  estimate, the verdicts or Home.
 </p>

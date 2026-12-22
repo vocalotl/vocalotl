@@ -13,10 +13,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import score as S  # noqa: E402
 import phone_score as PS  # noqa: E402
 
-GATES = ["G6", "G10", "G10L", "G15"]  # crates/dsp/src/livevq.rs GATES, lightest margin first
+GATES = [
+    "G6",
+    "G10",
+    "G10L",
+    "G15",
+]  # crates/dsp/src/livevq.rs GATES, lightest margin first
 BASES = ["W1f", "B1h"]
 WINDOWS = [3.0, 6.0]
-PRIMARY = {"weight": [("W1f", 6.0)], "breath": [("B1h", 3.0), ("B1h", 6.0)]}  # with the chosen gate; breathiness: shortest passing
+PRIMARY = {
+    "weight": [("W1f", 6.0)],
+    "breath": [("B1h", 3.0), ("B1h", 6.0)],
+}  # with the chosen gate; breathiness: shortest passing
 SNRS = [30.0, 20.0, 15.0]
 COVER_GATED = 0.80
 ALONE_ALL, ALONE_WORST = 0.05, 0.10  # registered bounds (confirm)
@@ -67,7 +75,11 @@ def noise_ok(n, cand):
 
 
 def tag(v):
-    return "ALL" if all(v.values()) else "fail " + ",".join(k.split()[0] for k, x in v.items() if not x)
+    return (
+        "ALL"
+        if all(v.values())
+        else "fail " + ",".join(k.split()[0] for k, x in v.items() if not x)
+    )
 
 
 def evaluate(units, cost):
@@ -102,7 +114,9 @@ def show(spk, base, var, res):
     ns = {x: sum(1 for v in spk.values() if v == x) for x in ("F", "M")}
     print(f"speakers {len(base)} (F {ns['F']}, M {ns['M']}); copy units {len(var)}")
     for m in S.LIM:
-        print(f"  saved take B shown by the app ({m}): {sum(1 for u in base.values() if S.ref(u, m) is not None)}")
+        print(
+            f"  saved take B shown by the app ({m}): {sum(1 for u in base.values() if S.ref(u, m) is not None)}"
+        )
     d = sorted(u["stream_b"]["dur_s"] for u in base.values())
     if d:
         print(f"  B stream s: median {st.median(d):.0f}, min {d[0]:.0f}")
@@ -110,11 +124,16 @@ def show(spk, base, var, res):
     for u in base.values():
         e = (u.get("noise") or {}).get("env")
         envs[e] = envs.get(e, 0) + 1
-    print("  noise environment of the noisy streams: " + json.dumps(dict(sorted((k or "-", v) for k, v in envs.items()))))
+    print(
+        "  noise environment of the noisy streams: "
+        + json.dumps(dict(sorted((k or "-", v) for k, v in envs.items())))
+    )
     for b in BASES:
         meas = S.measure_of(b)
         print(f"\n## {b} ({meas}, band {S.LIM[meas]['band']} dB)")
-        print("cand@w | clean: n cover bias sexF-M r LoA repSD slope f0x0.7 f0x1.4 p95 lat | pass")
+        print(
+            "cand@w | clean: n cover bias sexF-M r LoA repSD slope f0x0.7 f0x1.4 p95 lat | pass"
+        )
         print("       | snr: n cover bias LoA shift von(med,p10) | pass")
         print("       | noise alone: pooled, worst env, per env | pass")
         for c in [b] + [f"{b}.{g}" for g in GATES]:
@@ -132,7 +151,10 @@ def show(spk, base, var, res):
                     print(
                         f"   | {snr:g} dB: {n['n']} {S.fmt(n, 'coverage', '{:.2f}')} {S.fmt(n, 'bias')} [{S.fmt(n, 'loa_lo')},{S.fmt(n, 'loa_hi')}] "
                         f"{S.fmt(n, 'shift')} ({S.fmt(n, 'von_median', '{:.1f}')},{S.fmt(n, 'von_p10', '{:.1f}')}) | {tag(nv)} ; "
-                        + " ".join(f"{e} {ne} {bb:+.2f}" for e, (ne, bb) in n["env_bias"].items())
+                        + " ".join(
+                            f"{e} {ne} {bb:+.2f}"
+                            for e, (ne, bb) in n["env_bias"].items()
+                        )
                     )
                 a, av = res[(c, w, "alone")]
                 print(
@@ -154,10 +176,19 @@ def choose(res):
         cov = st.fmean(res[(f"{b}.{g}", w, 15.0)][0]["coverage"] for b, w in prim)
         worst = max(a["worst"] for a in al)
         rows.append((g, ok, cov, worst))
-        print(f"  {g}: noise alone within the choice bounds {ok}; worst env {worst:.3f}; mean N3 coverage at 15 dB {cov:.3f}")
+        print(
+            f"  {g}: noise alone within the choice bounds {ok}; worst env {worst:.3f}; mean N3 coverage at 15 dB {cov:.3f}"
+        )
     ok = [r for r in rows if r[1]]
     g = max(ok, key=lambda r: r[2])[0] if ok else min(rows, key=lambda r: r[3])[0]
-    print(f"CHOSEN GATE: {g}" + ("" if ok else " (none met the choice bounds: lowest worst-environment share)"))
+    print(
+        f"CHOSEN GATE: {g}"
+        + (
+            ""
+            if ok
+            else " (none met the choice bounds: lowest worst-environment share)"
+        )
+    )
     return g
 
 
@@ -168,7 +199,9 @@ def parse_mode(mode):
     kind, _, g = mode.partition(":")
     if kind == "confirm" and g in GATES:
         return "confirm", g
-    raise SystemExit(f"refused: mode {mode!r}; use explore, or confirm:<gate> with the gate chosen on explore, one of {', '.join(GATES)}")
+    raise SystemExit(
+        f"refused: mode {mode!r}; use explore, or confirm:<gate> with the gate chosen on explore, one of {', '.join(GATES)}"
+    )
 
 
 def passes(res, c, w):
@@ -189,7 +222,9 @@ def decide(res, g):
             clean, nz, al = passes(res, c, w)
             print(
                 f"  {meas} {c}@{w:g}: clean 1-9 {'pass' if clean else 'FAIL'}; noise "
-                + ", ".join(f"{snr:g} dB {'pass' if p else 'fail'}" for snr, p in nz.items())
+                + ", ".join(
+                    f"{snr:g} dB {'pass' if p else 'fail'}" for snr, p in nz.items()
+                )
                 + f"; noise alone {'pass' if al else 'FAIL'}"
             )
             if shipped is None and clean and al and nz[30.0] and nz[20.0]:
@@ -198,7 +233,9 @@ def decide(res, g):
                 shipped = (c, w, t, low)
         if shipped:
             c, w, t, low = shipped
-            print(f"    SHIP {c} {w:g} s ON THE CHECK-IN SCALE; 'Too noisy' below {t} dB voice over noise (median at {low:g} dB added noise)")
+            print(
+                f"    SHIP {c} {w:g} s ON THE CHECK-IN SCALE; 'Too noisy' below {t} dB voice over noise (median at {low:g} dB added noise)"
+            )
         else:
             quiet = [
                 (b, w)
@@ -207,7 +244,11 @@ def decide(res, g):
             ]
             print(
                 "    NOT SHIPPED ON THE CHECK-IN SCALE"
-                + (f"; {quiet[0][0]}.{g} {quiet[0][1]:g} s passes in quiet (30 dB): a quiet-room-only display is an owner decision" if quiet else "")
+                + (
+                    f"; {quiet[0][0]}.{g} {quiet[0][1]:g} s passes in quiet (30 dB): a quiet-room-only display is an owner decision"
+                    if quiet
+                    else ""
+                )
             )
 
 

@@ -11,7 +11,12 @@ import json, os, random, sys, tarfile, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../real"))
 from m3b_fetch import to_wav, world_copies, clean  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../crates/pipeline/adapters"))
+sys.path.insert(
+    0,
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "../../crates/pipeline/adapters"
+    ),
+)
 
 URL = "https://www.openslr.org/resources/12/train-clean-360.tar.gz"
 SEED = 20261218
@@ -36,7 +41,10 @@ def main():
         trans.setdefault(spk, {}).setdefault(ch, {})[utt] = text
 
     if "--source" in sys.argv and sys.argv[sys.argv.index("--source") + 1] == "tar":
-        r = urllib.request.urlopen(urllib.request.Request(URL, headers={"User-Agent": "vocalotl-live"}), timeout=600)
+        r = urllib.request.urlopen(
+            urllib.request.Request(URL, headers={"User-Agent": "vocalotl-live"}),
+            timeout=600,
+        )
         with tarfile.open(fileobj=r, mode="r|gz") as t:
             for m in t:
                 p = m.name.split("/")
@@ -55,7 +63,9 @@ def main():
 
         want = {int(s) for s in mine}
         for path in ls.hf_files("train-clean-360"):
-            ids = set(ls.hf_open(path).read(columns=["speaker_id"]).column(0).to_pylist())
+            ids = set(
+                ls.hf_open(path).read(columns=["speaker_id"]).column(0).to_pylist()
+            )
             if not ids & want:
                 continue
             pf, dest = ls.hf_download(path, raw)
@@ -79,13 +89,35 @@ def main():
         ids = sorted(random.Random(f"{SEED}:{s}:{ch}").sample(ids, N_UTT))
         for j, u in enumerate(ids):
             rel = f"wav/{clean(s)}_{clean(u)}.wav"
-            if not to_wav(open(f"{raw}/{s}/{ch}/{u}.flac", "rb").read(), "flac", os.path.join(work, rel)):
+            if not to_wav(
+                open(f"{raw}/{s}/{ch}/{u}.flac", "rb").read(),
+                "flac",
+                os.path.join(work, rel),
+            ):
                 print("ffmpeg failed", u, flush=True)
                 continue
             text = trans[s][ch][u]
-            rows.append(("librispeech", clean(s), clean(u), rel, clean(text), f"sex={sex};chapter={ch}"))
+            rows.append(
+                (
+                    "librispeech",
+                    clean(s),
+                    clean(u),
+                    rel,
+                    clean(text),
+                    f"sex={sex};chapter={ch}",
+                )
+            )
             if N_A <= j < N_A + N_WORLD:
-                world_copies(os.path.join(work, rel), clean(s), clean(u), work, world, sex, ch, clean(text))
+                world_copies(
+                    os.path.join(work, rel),
+                    clean(s),
+                    clean(u),
+                    work,
+                    world,
+                    sex,
+                    ch,
+                    clean(text),
+                )
         print("speaker", s, ch, flush=True)
     # base speakers first (A then B in utterance order), then the copies grouped by unit
     world.sort(key=lambda r: (r[1], r[2]))

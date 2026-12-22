@@ -11,8 +11,22 @@ import { PASSAGES, type PassageId } from './passages';
 
 export type Request =
   | { id: number; type: 'check'; audio: Float32Array; rate: number }
-  | { id: number; type: 'analyze'; audio: Float32Array; rate: number; passage: PassageId; processing?: boolean }
-  | { id: number; type: 'detect'; audio: Float32Array; rate: number; passage: PassageId; processing?: boolean }
+  | {
+      id: number;
+      type: 'analyze';
+      audio: Float32Array;
+      rate: number;
+      passage: PassageId;
+      processing?: boolean;
+    }
+  | {
+      id: number;
+      type: 'detect';
+      audio: Float32Array;
+      rate: number;
+      passage: PassageId;
+      processing?: boolean;
+    }
   | { id: number; type: 'resample'; audio: Float32Array; rate: number };
 
 let engines: Promise<Engines> | null = null;
@@ -54,10 +68,24 @@ void load().then(
 
 // A file: the text is found by the gate on each passage graph, the last one used first; when none passes, it is analysed as
 // the last one used and the usual wrong-text error or flags follow.
-function detectAndAnalyze(eng: Engines, audio: Float32Array, rate: number, last: PassageId, processing: boolean) {
-  const order = [last, ...PASSAGES.map((p) => p.id).filter((id) => id !== last)];
+function detectAndAnalyze(
+  eng: Engines,
+  audio: Float32Array,
+  rate: number,
+  last: PassageId,
+  processing: boolean,
+) {
+  const order = [
+    last,
+    ...PASSAGES.map((p) => p.id).filter((id) => id !== last),
+  ];
   const passage = detectPassage(eng, audio, rate, order) ?? last;
-  return { passage, take: analyzeTake(eng, audio, rate, passage, { browserProcessing: processing }) };
+  return {
+    passage,
+    take: analyzeTake(eng, audio, rate, passage, {
+      browserProcessing: processing,
+    }),
+  };
 }
 
 self.onmessage = async (e: MessageEvent<Request>) => {
@@ -66,12 +94,17 @@ self.onmessage = async (e: MessageEvent<Request>) => {
     const eng = await load();
     const result =
       m.type === 'check'
-        ? withHeldVoice(eng.dsp.check(m.audio, m.rate), eng.dsp.f0Track(m.audio, m.rate))
+        ? withHeldVoice(
+            eng.dsp.check(m.audio, m.rate),
+            eng.dsp.f0Track(m.audio, m.rate),
+          )
         : m.type === 'detect'
           ? detectAndAnalyze(eng, m.audio, m.rate, m.passage, !!m.processing)
           : m.type === 'resample'
-          ? eng.dsp.resample(m.audio, m.rate, RATE)
-          : analyzeTake(eng, m.audio, m.rate, m.passage, { browserProcessing: !!m.processing });
+            ? eng.dsp.resample(m.audio, m.rate, RATE)
+            : analyzeTake(eng, m.audio, m.rate, m.passage, {
+                browserProcessing: !!m.processing,
+              });
     self.postMessage({ id: m.id, ok: true, result });
   } catch (err) {
     self.postMessage({

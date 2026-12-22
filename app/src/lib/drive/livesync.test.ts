@@ -1,24 +1,44 @@
 // Immediate sync: the triggers (open, visible again, online), the debounce, one sync at a time, and no token = "Tap to sync".
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeGoogle } from '../../../e2e/support/fakeGoogle';
-import { liveSync, LIVE_GAP_MS, resetLiveSync, startLiveSync, tapSync, dismissConflicts } from './destination';
+import {
+  liveSync,
+  LIVE_GAP_MS,
+  resetLiveSync,
+  startLiveSync,
+  tapSync,
+  dismissConflicts,
+} from './destination';
 import { dropToken, hasToken, resetGis } from './gis';
 import { setSleep } from './api';
 import { loadDriveState, updateDriveState } from './state';
 import { driveUi, needsTap, refreshDriveUi } from './store.svelte';
 import { installFetch, installGis, uninstallGis } from './testsupport';
 import { reloadSettings, updateSettings } from '../settingsStore.svelte';
-import { db, deleteAllAudio, deleteSession, listSessions, resetDb } from '../storage';
+import {
+  db,
+  deleteAllAudio,
+  deleteSession,
+  listSessions,
+  resetDb,
+} from '../storage';
 import { signIn } from './destination';
 
 let g: FakeGoogle;
 let calls: string[];
-const listCalls = () => calls.filter((u) => u.includes('/drive/v3/files?') || u.includes('/files?')).length;
+const listCalls = () =>
+  calls.filter(
+    (u) => u.includes('/drive/v3/files?') || u.includes('/files?'),
+  ).length;
 
 beforeEach(async () => {
   localStorage.clear();
   reloadSettings();
-  updateSettings({ keepRecordings: true, keepProgress: true, destinationId: 'drive' });
+  updateSettings({
+    keepRecordings: true,
+    keepProgress: true,
+    destinationId: 'drive',
+  });
   resetDb();
   await deleteAllAudio();
   for (const x of await listSessions()) await deleteSession(x.id);
@@ -31,7 +51,10 @@ beforeEach(async () => {
   setSleep(async () => {});
   resetGis();
   resetLiveSync();
-  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+  Object.defineProperty(navigator, 'onLine', {
+    value: true,
+    configurable: true,
+  });
   await refreshDriveUi();
 });
 afterEach(() => {
@@ -103,7 +126,10 @@ describe('immediate sync', () => {
   it('offline: nothing is sent', async () => {
     await signIn();
     resetLiveSync();
-    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    Object.defineProperty(navigator, 'onLine', {
+      value: false,
+      configurable: true,
+    });
     const n = listCalls();
     expect(await liveSync()).toBe('skipped');
     expect(listCalls()).toBe(n);
@@ -117,7 +143,9 @@ describe('no token: Tap to sync', () => {
     });
     await refreshDriveUi();
     expect(hasToken()).toBe(false);
-    const gis = (globalThis as unknown as { __fakeGoogle: { requests: unknown[] } }).__fakeGoogle;
+    const gis = (
+      globalThis as unknown as { __fakeGoogle: { requests: unknown[] } }
+    ).__fakeGoogle;
     expect(await liveSync()).toBe('skipped');
     const stop = startLiveSync();
     await refreshDriveUi();
@@ -138,10 +166,16 @@ describe('no token: Tap to sync', () => {
     dropToken();
     await refreshDriveUi();
     expect(needsTap()).toBe(true); // lapsed
-    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    Object.defineProperty(navigator, 'onLine', {
+      value: false,
+      configurable: true,
+    });
     await refreshDriveUi();
     expect(needsTap()).toBe(false);
-    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    Object.defineProperty(navigator, 'onLine', {
+      value: true,
+      configurable: true,
+    });
     updateDriveState((s) => {
       s.signedOut = true;
     });

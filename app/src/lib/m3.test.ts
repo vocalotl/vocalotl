@@ -85,7 +85,9 @@ describe('m3 parity with the frozen Python model (1e-6)', () => {
   it('estimateM3: app inputs map to the same pTrue, contributions and missing cues', () => {
     let ok = 0;
     for (const c of cases) {
-      const nCore = model.core_cues.filter((k) => c.values[k as M3Cue] !== null).length;
+      const nCore = model.core_cues.filter(
+        (k) => c.values[k as M3Cue] !== null,
+      ).length;
       const r = estimateM3(model, inputOf(c));
       if (nCore < model.min_core_cues) {
         expect(r.status).toBe('unusable');
@@ -114,9 +116,15 @@ describe('m3 parity with the frozen Python model (1e-6)', () => {
   });
 
   it('voice-quality measures are not inputs: the score ignores them', () => {
-    const c = cases.find((x) => Object.values(x.values).every((v) => v !== null))!;
+    const c = cases.find((x) =>
+      Object.values(x.values).every((v) => v !== null),
+    )!;
     const a = estimateM3(model, inputOf(c));
-    const b = estimateM3(model, { ...inputOf(c), h1h2StarDb: 5, cppsDb: 30 } as M3Input);
+    const b = estimateM3(model, {
+      ...inputOf(c),
+      h1h2StarDb: 5,
+      cppsDb: 30,
+    } as M3Input);
     expect(a.status).toBe('ok');
     expect(b).toEqual(a);
   });
@@ -131,9 +139,11 @@ describe('m3 pieces', () => {
   });
   it('bands follow the cut points', () => {
     const cuts = model.bands.cut_points;
-    expect([0, 0.0999, 0.1, 0.3499, 0.35, 0.6499, 0.65, 0.8999, 0.9, 1].map((p) => bandOf(p, cuts))).toEqual(
-      [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],
-    );
+    expect(
+      [0, 0.0999, 0.1, 0.3499, 0.35, 0.6499, 0.65, 0.8999, 0.9, 1].map((p) =>
+        bandOf(p, cuts),
+      ),
+    ).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
   });
   it('short voicing drops the F0 cues; an unusable scale interval drops ln s', () => {
     const c = inputOf(cases[0]);

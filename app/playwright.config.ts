@@ -79,7 +79,8 @@ export default defineConfig({
           {
             command: `npm run build && npx vite preview --port ${previewPort} --strictPort --bypass-lock`,
             // the Drive specs need a build with the flag
-            env: process.env.E2E_DRIVE === '1' ? { VITE_CLOUD_STORAGE: '1' } : {},
+            env:
+              process.env.E2E_DRIVE === '1' ? { VITE_CLOUD_STORAGE: '1' } : {},
             url: prodUrl,
             reuseExistingServer: false,
             timeout: 300_000,

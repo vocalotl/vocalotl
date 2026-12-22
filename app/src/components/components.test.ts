@@ -130,7 +130,9 @@ describe('VoiceMap', () => {
   });
   it('the label-free view draws one kind of voice and drops the labels everywhere', async () => {
     render(VoiceMap, { reference: ref, user });
-    await fireEvent.click(screen.getByRole('button', { name: 'Gender labels' }));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Gender labels' }),
+    );
     const legend = within(screen.getByRole('list', { name: 'Legend' }));
     expect(legend.getByText('Comparison voice')).toBeInTheDocument();
     expect(legend.queryByText(/\(label\)/)).toBeNull();
@@ -153,9 +155,7 @@ describe('VoiceMap', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       '95% range 140 to 160',
     );
-    expect(screen.getByRole('status')).toHaveTextContent(
-      '95% range 95 to 105',
-    );
+    expect(screen.getByRole('status')).toHaveTextContent('95% range 95 to 105');
     await fireEvent.keyDown(plot, { key: 'ArrowRight', shiftKey: true });
     expect(screen.getByRole('status')).toHaveTextContent(/Hz, resonance/);
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -187,7 +187,9 @@ describe('VoiceMap', () => {
   });
   it('leaves you off the map, with one line, when pitch is missing', () => {
     render(VoiceMap, { reference: ref, user: { ...user, f0: NaN } });
-    expect(screen.getByText(/Your pitch could not be measured/)).toHaveTextContent(
+    expect(
+      screen.getByText(/Your pitch could not be measured/),
+    ).toHaveTextContent(
       'Your pitch could not be measured, so you are not on the map.',
     );
     expect(screen.queryByText(/You \(dashed line: 95% range\)/)).toBeNull();

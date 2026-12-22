@@ -62,7 +62,9 @@ describe('Progress page', () => {
       },
     ].entries())
       await saveSession(mkSession('s' + i, weeks(4 - i), o));
-    setGoal(withBand(setAim(newGoal('custom'), 'sc', 'target'), 'sc', 1.1, 1.3));
+    setGoal(
+      withBand(setAim(newGoal('custom'), 'sc', 'target'), 'sc', 1.1, 1.3),
+    );
     render(Progress, { onopen: vi.fn() });
     await screen.findByTestId('charts');
     expect(screen.getAllByTestId('pt-pitch')).toHaveLength(4);
@@ -76,9 +78,7 @@ describe('Progress page', () => {
     expect(screen.getByTestId('trend-scale')).toHaveTextContent(
       'Resonance: clear rise',
     );
-    expect(screen.getByTestId('trend-scale')).toHaveTextContent(
-      '100 → 114 %',
-    );
+    expect(screen.getByTestId('trend-scale')).toHaveTextContent('100 → 114 %');
     // pitch: the plain difference, and the registered rule (3.8 st) does not confirm +10 Hz (about 0.9 st)
     expect(screen.getByTestId('trend-pitch')).toHaveTextContent(
       'Pitch: no clear change',

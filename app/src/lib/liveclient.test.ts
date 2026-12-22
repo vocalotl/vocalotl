@@ -61,12 +61,14 @@ function fakeMic() {
   };
   /** `s` seconds of audio in blocks of 4800 samples. */
   const push = (s: number) => {
-    for (let i = 0; i < Math.round((s * RATE) / 4800); i++) sink!(new Float32Array(4800).fill(0.5));
+    for (let i = 0; i < Math.round((s * RATE) / 4800); i++)
+      sink!(new Float32Array(4800).fill(0.5));
   };
   return { mic: mic as unknown as Mic, started: mic.start, push };
 }
 
-const workers = (kind: 'pitch' | 'breath') => FakeWorker.all.filter((w) => w.kind === kind);
+const workers = (kind: 'pitch' | 'breath') =>
+  FakeWorker.all.filter((w) => w.kind === kind);
 const pitch = () => workers('pitch').at(-1)!;
 const breath = () => workers('breath').at(-1)!;
 const ready = (w: FakeWorker) => w.say({ type: 'ready', session: w.session });
@@ -140,28 +142,33 @@ describe('start', () => {
   it.each([
     ['throws (error event)', (w: FakeWorker) => w.crash()],
     ['cannot load its wasm', (w: FakeWorker) => w.say({ type: 'error' })],
-  ])('rejects when the pitch worker %s, records nothing, and the next Start gets a new one', async (_, fail) => {
-    const m = fakeMic();
-    const s = new client.LiveSession(m.mic, () => {});
-    const first = pitch();
-    const started = s.start();
-    fail(first);
-    // at once, not at the time limit
-    expect(first.ended).toBe(true);
-    await expect(started).rejects.toThrow('worker-failed');
-    expect(m.started).not.toHaveBeenCalled();
-    s.stop();
-    const again = new client.LiveSession(m.mic, () => {}).start();
-    expect(pitch()).not.toBe(first);
-    ready(pitch());
-    await again;
-    expect(m.started).toHaveBeenCalledTimes(1);
-  });
+  ])(
+    'rejects when the pitch worker %s, records nothing, and the next Start gets a new one',
+    async (_, fail) => {
+      const m = fakeMic();
+      const s = new client.LiveSession(m.mic, () => {});
+      const first = pitch();
+      const started = s.start();
+      fail(first);
+      // at once, not at the time limit
+      expect(first.ended).toBe(true);
+      await expect(started).rejects.toThrow('worker-failed');
+      expect(m.started).not.toHaveBeenCalled();
+      s.stop();
+      const again = new client.LiveSession(m.mic, () => {}).start();
+      expect(pitch()).not.toBe(first);
+      ready(pitch());
+      await again;
+      expect(m.started).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('gives up on a pitch worker that never answers', async () => {
     vi.useFakeTimers();
     const m = fakeMic();
-    const failed = expect(new client.LiveSession(m.mic, () => {}).start()).rejects.toThrow('worker-failed');
+    const failed = expect(
+      new client.LiveSession(m.mic, () => {}).start(),
+    ).rejects.toThrow('worker-failed');
     await vi.advanceTimersByTimeAsync(client.READY_MS);
     await failed;
     expect(pitch().ended).toBe(true);
@@ -189,7 +196,13 @@ describe('an earlier session', () => {
     const started = next.start();
     pitch().say({ type: 'ready', session: old.pitch });
     breath().say({ type: 'breath', reading, session: old.breath, upto: 0 });
-    pitch().say({ type: 'frames', frames: [{ i: 7, f: 100, st: 'ok' }], revised: [], sent: 0, session: old.pitch });
+    pitch().say({
+      type: 'frames',
+      frames: [{ i: 7, f: 100, st: 'ok' }],
+      revised: [],
+      sent: 0,
+      session: old.pitch,
+    });
     await new Promise((ok) => setTimeout(ok, 0));
     expect(m.started).not.toHaveBeenCalled();
     expect(next.breath).toBeNull();
@@ -207,7 +220,8 @@ describe('a breathiness worker that falls behind', () => {
   it('shows no reading of old audio', async () => {
     const { s, push } = await listening();
     const w = breath();
-    const say = (upto: number) => w.say({ type: 'breath', reading, session: w.session, upto });
+    const say = (upto: number) =>
+      w.say({ type: 'breath', reading, session: w.session, upto });
     push(0.5);
     say(0.5 * RATE);
     expect(s.breath).toEqual(reading);
@@ -226,7 +240,9 @@ describe('a breathiness worker that falls behind', () => {
     const w = breath();
     const old = w.session;
     push(10);
-    expect(w.of('block').length * 4800).toBeLessThanOrEqual((client.BACKLOG_S + 0.2) * RATE);
+    expect(w.of('block').length * 4800).toBeLessThanOrEqual(
+      (client.BACKLOG_S + 0.2) * RATE,
+    );
     expect(w.of('reset').map((m) => m.session)).toEqual([old]);
     expect(w.session).not.toBe(old);
     // late replies of the dropped stream
