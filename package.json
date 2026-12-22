@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "lint": "sudsy lint",
+    "lint": "sudsy lint . $(cat lint-frozen.txt)",
     "format": "sudsy format",
     "format:check": "sudsy format --check"
   },

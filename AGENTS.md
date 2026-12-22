@@ -1,6 +1,6 @@
 # Vocalotl
 
-Run `npm --prefix app run check` and `npm run lint` (Sudsy, config in `sudsy.yaml`; `npm ci` once at the root) from the root. Start with `docs/plan.md` and consult `docs/research/` for evaluation protocols. Preserve consent and storage limits. Keep restricted datasets, recordings and credentials outside the checkout. For rehearsal use synthetic inputs only. Recover an existing job by source, inputs and artifacts before dispatch.
+Run `npm --prefix app run check`, `npm run lint` and `npm run format:check` (Sudsy, config in `sudsy.yaml`; `npm ci` once at the root) from the root. Start with `docs/plan.md` and consult `docs/research/` for evaluation protocols. Preserve consent and storage limits. Keep restricted datasets, recordings and credentials outside the checkout. For rehearsal use synthetic inputs only. Recover an existing job by source, inputs and artifacts before dispatch.
 
 Work in a fresh clone. Never force-push main.
 
@@ -38,4 +38,4 @@ No AI-drawn or generated illustrations, mascots or images anywhere: not in the a
 
 ## Lint and format (Sudsy)
 
-`npm run lint` must report 0 errors and 0 warnings; fix findings, or turn a wrong rule off in `sudsy.yaml` with a one-line reason. Do not add inline suppressions. Code is not auto-formatted yet: `npm run format:check` counts what would change, and `npm run format` rewrites files; never run it on files other agents are editing. Files whose sha256 is pinned in a `FROZEN.json`, registered results and pre-registrations are excluded in `sudsy.yaml`; keep them out.
+`npm run lint` must report 0 errors and 0 warnings; fix findings, or turn a wrong rule off in `sudsy.yaml` with a one-line reason. Do not add inline suppressions. CI fails on unformatted files: run `npm run format` before you commit, but never on files other agents are editing. Files whose sha256 or git object id is pinned in a `*frozen*.json`, registered results, pre-registrations, approved mockups and data are excluded in `sudsy.yaml`; keep them out. `exclude` also stops linting, so name an excluded source file in `lint-frozen.txt`, which `npm run lint` adds back.

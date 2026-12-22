@@ -18,4 +18,6 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Lint (errors fail the job)
-        run: npx sudsy lint --format github
+        run: npm run lint -- --format github
+      - name: Format check (unformatted files fail the job; fix with `npm run format`)
+        run: npm run format:check

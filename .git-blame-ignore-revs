@@ -1,0 +1,3 @@
+# Commits git blame should skip: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# sudsy format over the whole repository
+e62dbf7824fd1bcc597f96ee770c4349556db7eb
