@@ -149,7 +149,7 @@ Also reported:
 - Onset octave errors (50 ms at half or double pitch at the start of a phrase) are drawn in 35.6 % of frames, against 24.3 %. The
   gate's median of 3 lets two-frame runs through.
 - Onset false-octave flags fell from 7.6 % to 0.0 %.
-- Nothing is drawn during the 400 ms of seeding at the start of the stream.
+- A voiced run is drawn once it is 80 ms long; then its start is filled in (the harness's added latency, 30 ms).
 
 Against the predictions:
 - Noise false voiced 3.5 % (predicted 1-6 %).
@@ -158,3 +158,21 @@ Against the predictions:
 - Missed voice +7.2 points clean and +9.7 at 20 dB. The prediction was +15 to +25 and +12 to +20, so less voice is lost than predicted.
 - Leap lag 95 ms (predicted 100-140).
 - Ships (predicted 70 %).
+
+### Part C ship: held for the lead (the room-noise e2e does not hold)
+The change is on branch `livepitch-partc-ship` (commit ec0f822): `SETTINGS` set to the gate, round 2's settings kept as `ROUND2`.
+Tests:
+- Unit test `shipped: room noise alone draws nothing; a voice over it is drawn` (Node, real dsp, fresh white, pink and brown
+  noise, 10 s each). It fails on the old settings and passes.
+- E2E `room noise alone (<kind>) draws no trace; a voice in that room is drawn` (fake microphone, 4 s looped synthetic noise from
+  the moment the microphone opens). It fails on the old build (3 of 3), as required. It also fails on the gated build: 17 of 40 runs
+  with white noise at 0.03 RMS. Pink and brown noise at 0.003-0.05 RMS draw brief bursts, 0-6 % of frames over 10 s, recurring
+  with the 4 s noise loop, mostly near the tracker floor (61-67 Hz) or around 170 Hz.
+
+The registered rule allowed the ship: noise alone drawn 3.5 % against 15.3 %, so not zero. The requested test, "room noise alone
+draws no trace", is not true of the confirmed gate, so it is not landed on main. Whether to ship as is, or to register a follow-up,
+is the lead's call.
+The e2e `speech-like syllables` (`live.spec.ts:483`), 150 runs at 12 workers under load:
+- before this round: 5 failed;
+- with the part C build: 6 failed (each a dotted run);
+- part C does not make it reliable.
