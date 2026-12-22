@@ -40,6 +40,10 @@ declare module '@align/align.js' {
       T: number,
       o?: Partial<typeof DEFAULTS>,
     ): { segs: Seg[]; visits: Visit[] };
+    /** Live vowel labeller (needs livevowel.bin): start, push 16 kHz blocks (frames x 11 group posteriors), stop. */
+    liveVowelStart(): number;
+    liveVowelPush(audio: Float32Array): Float32Array;
+    liveVowelStop(): void;
   }
   export function loadAligner(
     wasmUrl: string,

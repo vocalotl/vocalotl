@@ -13,7 +13,7 @@
   "06a9c5e828e4f5ef5fde1bcb396b9b1ac42bb10e4614b7025b83ff3eced501a9"
  ],
  "theta": 0.5,
- "theta_rule": "most criteria 1-8 passed over 3, 6, 10 s on explore (0.0: 20, 0.5: 21, 0.7: 15)",
+ "theta_rule": "most criteria 1-8 passed over 3, 6, 10 s on explore (0.0: 20, 0.5: 21, 0.7: 18)",
  "calibration_ln": {
   "note": "score.py recomputes these from the explore files; listed for the record (rounded)",
   "LV_0.5@3": -0.0051,

@@ -26,6 +26,7 @@ pub mod hum;
 pub mod json;
 pub mod live;
 pub mod livebreath;
+pub mod livereso;
 pub mod livevq;
 pub mod lpc;
 pub mod m3b;
