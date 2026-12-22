@@ -122,3 +122,41 @@ floor exists ...`, which fails without the option.
 - Final build, `live`, `live-breath`, `live-fixes`, `offline`, `goals`, `nav`, `qa2`, `uiaudit` and `privacy` specs at 4 workers:
   150 passed, 2 failed. The 2 (`privacy.spec.ts` reference clips, and no CSP violation while playing a reference clip) fail the same
   way on a fresh build of main: the clips are not on this box.
+
+## Review, 2026-12-22 (after the ship)
+An independent review of the round. Nothing above is edited; no confirm data was read or scored again.
+
+**How to read the result.**
+- **A1 passed narrowly:** 34.3 cents against a limit of 36.1, by 1.8 cents. In squared error that is about 5 octave-error frames of the 59,814
+  counted. A1-A3 also measure distance from the offline tracker (pYIN on the same audio), not true accuracy: where offline pYIN is
+  wrong, agreeing with it counts as correct.
+- **The dsp changed between confirm and ship:** commits f6f607f and 024cd10 (live breathiness and live resonance, both in `crates/dsp`)
+  reached main after the confirm commit and before 334651a, so the shipped WASM is not the frozen `dspTree`. According to the
+  review, the pitch output of the two builds is identical on 13,924 synthetic frames.
+- **Two tests do not guard this change:** the white-noise e2e and the steady-voice e2e pass on the old (round 2) build too, so a pass of
+  either says nothing about the gate.
+
+**Fault found: the wait for the noise floor had no limit (High).** A voice already sounding when the microphone opens was never drawn
+until its first pause, nor was speech over a steady hum. Fixed by a 1 s cap (`Settings.floorWaitS`), with the criteria registered
+before the code (the amendment of 2026-12-22 in `prereg-live-pitch-round4.md`, commit fd0949d). Outcome, one run of
+`bench/livepitch/floor_wait.ts` and the e2e counts:
+
+| Criterion | Outcome | Without the cap | |
+|---|---|---|---|
+| K1 held 120, 200, 220 Hz vowels and a legato vibrato phrase, 5, 10 and 30 s (12 items) | first drawn frame 100 in every item; 100.0 % of frames from 1.10 s counted; 100.0 % of them within 100 cents | 0 frames drawn in every item | pass |
+| K2 syllables over 100, 120, 180 Hz hum at -60, -50, -40 dBFS (9 items) | 77 of 77 syllables drawn in every item | 0 of 77 in every item | pass |
+| K3 room-noise e2e, 40 runs each of white, pink and brown (fresh server, build checked, 12 workers); the Node noise test | 120 of 120 under 0.8 %; nothing drawn in Node | | pass |
+| K4 `fixture.wav`, `mic.wav`, syllables after 0.5 s of room noise | every frame and revision identical (4404, 4404 and 2996 frames) | | pass |
+
+**P10 with the cap has not been scored on real voices.** That it does no harm there is inferred from P5 with and without `floorFirst`
+in the artifacts of this round, on items where a floor forms early (the amendment says why this is weak evidence).
+
+Known and accepted: a steady hum with no pause in it is drawn as a line from 1 s until something gives a floor. Also seen: with a voice
+sounding from the start, "No voice" shows for about 100 ms at the 1 s mark (5 of 5 runs), because the screen's own 1 s limit
+(`NO_VOICE_S`) ends just before the first run is drawn; then it goes and stays away.
+
+**Open item, not fixed: a wrong octave in the seed.** If the first 50 ms of a phrase is read an octave off, the seed of the first 8 frames takes
+the wrong octave, overwrites the correct frames among them and drops the reference kept from the phrase before. This may
+be part of the higher onset octave errors above (28.5 % against 19.0 %); that was not checked. A fix changes the scored pipeline, so it needs a
+registered round on fresh speakers. That round should also save per-speaker error sums privately, so that a bootstrap over speakers is
+possible; this round kept only pooled figures, so A1's narrow margin has no interval.

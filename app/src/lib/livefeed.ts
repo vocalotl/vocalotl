@@ -4,13 +4,15 @@
 import type { Dsp } from './dsp';
 import { PitchStream } from './livepitch';
 
+/** Messages to a live worker. `session` names the session: a worker drops what belongs to another, and every reply carries it. */
 export type LiveIn =
-  | { type: 'init'; rate: number }
-  | { type: 'reset' }
-  | { type: 'block'; audio: Float32Array; sent: number };
+  | { type: 'init'; rate: number; session: number }
+  | { type: 'reset'; session: number }
+  | { type: 'block'; audio: Float32Array; sent: number; session: number };
 
 export class LiveFeed {
   #stream: PitchStream | null = null;
+  #session = 0;
 
   constructor(
     private readonly d: Dsp,
@@ -19,17 +21,18 @@ export class LiveFeed {
 
   handle(m: LiveIn) {
     if (m.type === 'reset') {
-      this.#stream = null;
+      if (m.session === this.#session) this.#stream = null;
       return;
     }
     if (m.type === 'init') {
       this.#stream = new PitchStream((p, r) => this.d.f0TrackVp(p, r), m.rate);
-      this.post({ type: 'ready' });
+      this.#session = m.session;
+      this.post({ type: 'ready', session: m.session });
       return;
     }
     // blocks still on their way after a reset are dropped: nothing would ever read them
-    if (!this.#stream) return;
+    if (!this.#stream || m.session !== this.#session) return;
     const u = this.#stream.push(m.audio);
-    if (u) this.post({ type: 'frames', ...u, sent: m.sent });
+    if (u) this.post({ type: 'frames', ...u, sent: m.sent, session: this.#session });
   }
 }
