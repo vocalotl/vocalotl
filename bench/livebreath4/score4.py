@@ -1,13 +1,16 @@
-"""Pooled tables of live breathiness round 4: python3 -I bench/livebreath4/score4.py rules SIM.jsonl | offset TRACE_OR_OFFSET.jsonl [...]
-Input: `vocalotl-breath4 sim` (offset: `trace` or `offset`) lines, one per speaker (private). Prints figures pooled over speakers only: a mean or a median
-over speakers and the spread (SD) between them; a cell with fewer than MIN_N speakers is left out.
-Per speaker and rule (updates = those at which the app would judge the noise):
-  flips   changes of state a minute in steady rooms, one kind of noise at 30, 20 and 15 dB together (and clean speech alone)
-  wrong   share of updates on the other side of 28 dB than check_audio of the whole steady stream; clear: only rooms at least 3 dB from it
-  set, clear   seconds from the rise and from the fall of the noise to the first update in the new state (never: the time there was)
+"""Pooled tables of live breathiness round 4: python3 -I bench/livebreath4/score4.py rules SIM.jsonl | offset SIM_OR_OFFSET.jsonl [...]
+Input: `vocalotl-breath4 sim` (offset: also `offset`) lines, one per speaker (private). Prints figures pooled over speakers only: a mean
+or a median over speakers and the spread (SD) between them; a cell with fewer than MIN_N speakers is left out.
+Every rule is read on what the app would show: nothing, "Too noisy" or a reading, each only after it has held for 1 s.
+Per speaker and rule:
+  flips   changes of what is shown, a minute, in steady rooms
+  wrong   of the updates that show a state, the share on the other side of 28 dB than check_audio of the whole steady stream; sure: only
+          in rooms at least 3 dB from it
+  noisy   of the updates that show a state, the share that shows "Too noisy"; shown: the share of all updates that show a state
+  set, clear   seconds from the rise of the noise to "Too noisy", and from its fall to a reading (never: the time there was)
   late    set or clear later than LATE_S
-  early, miss, stay   shares of updates: noisy in the 30 s before the rise; not noisy from 15 s after the rise to the fall; noisy from
-          15 s after the fall on
+  early, miss, stay   shares of the updates that show a state: noisy in the 30 s before the rise; a reading from 15 s after the rise to
+          the fall; noisy from 15 s after the fall on
 Room changes count for speakers whose stream reads at least 28 dB in the quiet room throughout and less in the louder one."""
 
 import json, math, statistics as st, sys
@@ -33,18 +36,25 @@ def ratio(a, b):
     return a / b if b else None
 
 
+def shown(r):
+    return r["noisy"] + r["reading"]
+
+
 def steady(u, rule, conds, sure=False):
     """(flips a minute, wrong share, updates) of one speaker over some steady conditions."""
-    flips = n = wrong = 0
+    flips = n = seen = wrong = 0
     for c in conds:
+        if c not in u["conds"]:
+            continue
         x = u["conds"][c]
         t, r = x["truth"][0], x["rules"][rule]
         if t is None or (sure and abs(t - SET_DB) < SURE_DB):
             continue
         n += r["n"]
+        seen += shown(r)
         flips += r["flips"]
-        wrong += r["n"] - r["noisy"] if t < SET_DB else r["noisy"]
-    return ratio(flips, n * UPDATE_S / 60), ratio(wrong, n), n
+        wrong += r["reading"] if t < SET_DB else r["noisy"]
+    return ratio(flips, n * UPDATE_S / 60), ratio(wrong, seen), n
 
 
 def change(u, rule, cond):
@@ -60,6 +70,14 @@ def change(u, rule, cond):
     }
 
 
+def noisy_share(u, rule, cond):
+    """The share of the shown updates that is noisy; None where nothing is shown, or the room is not surely quiet."""
+    x = u["conds"][cond]
+    if x["truth"][0] is None or x["truth"][0] < SET_DB + SURE_DB:
+        return None
+    return ratio(x["rules"][rule]["noisy"], shown(x["rules"][rule]))
+
+
 def per_speaker(units, rule):
     """{measure: [value per speaker]}, measures named as printed."""
     out = {}
@@ -70,26 +88,34 @@ def per_speaker(units, rule):
 
     for u in units:
         have = u["conds"]
-        for k in KINDS:
-            conds = [f"{k} {s}" for s in SNRS]
-            f, w, _ = steady(u, rule, conds)
-            add(f"flips {k}", f)
-            add(f"wrong {k}", w)
-            add(f"wrong clear {k}", steady(u, rule, conds, True)[1])
+        kinds = [k for k in [*KINDS, "place"] if f"{k} 30" in have]
+        for k in kinds:
+            for s in SNRS:
+                f, w, _ = steady(u, rule, [f"{k} {s}"])
+                add(f"flips {k} {s}", f)
+                add(f"wrong {k} {s}", w)
         for s in SNRS:
-            f, w, _ = steady(u, rule, [f"{k} {s}" for k in KINDS])
+            conds = [f"{k} {s}" for k in KINDS]
+            f, w, _ = steady(u, rule, conds)
             add(f"flips {s} dB", f)
             add(f"wrong {s} dB", w)
-        for c in ("clean", "runon clean", "runon room 30"):
-            f, w, _ = steady(u, rule, [c])
-            add(f"flips {c}", f)
-            add(f"wrong {c}", w)
+        add(
+            "wrong sure",
+            steady(u, rule, [f"{k} {s}" for k in KINDS for s in SNRS], True)[1],
+        )
+        for c in (
+            "clean",
+            "runon clean",
+            "runon room 30",
+            *(c for c in have if "breath " in c and "change" not in c),
+        ):
+            add(f"flips {c}", steady(u, rule, [c])[0])
+            add(f"noisy {c}", noisy_share(u, rule, c))
             add(
-                f"noisy {c}",
-                ratio(have[c]["rules"][rule]["noisy"], have[c]["rules"][rule]["n"]),
+                f"shown {c}",
+                ratio(shown(have[c]["rules"][rule]), have[c]["rules"][rule]["n"]),
             )
-            add(f"judged {c}", ratio(have[c]["rules"][rule]["n"], have[c]["speech"]))
-        for c in [f"change {k}" for k in KINDS] + ["runon change room"]:
+        for c in (c for c in have if "change" in c):
             r = change(u, rule, c)
             if r is None:
                 continue
@@ -171,6 +197,30 @@ def show_offset(units, name):
         print(
             f"  {k:46s} {st.fmean(v):+.3f} {st.stdev(v):.3f} {st.median(v):+.3f}  {m[0]} {m[1]}"
         )
+    by = sorted((p["(saved)"], p["live minus saved"]) for _, p in rows)
+    cuts = [round(i * len(by) / 3) for i in range(4)]
+    thirds = [by[a:b] for a, b in zip(cuts, cuts[1:])]
+    if min(map(len, thirds)) >= MIN_N:
+        print(
+            "  live minus saved by thirds of saved, low to high: "
+            + ", ".join(fmt(st.fmean(d for _, d in t)) for t in thirds)
+        )
+    for c in units[0]["conds"]:
+        v = [u["conds"][c].get("live") for u in units]
+        d = [
+            x - u["offset"]["saved"]
+            for x, u in zip(v, units)
+            if x is not None and u["offset"]["saved"] is not None
+        ]
+        if (
+            c.endswith((" 30", " 20", " 15"))
+            and "breath" not in c
+            and "runon" not in c
+            and len(d) >= MIN_N
+        ):
+            print(
+                f"  live minus saved in {c:12s} {st.fmean(d):+.3f} {st.stdev(d):.3f} (speakers {len(d)})"
+            )
     s, d = [p["(saved)"] for _, p in rows], [p["live minus saved"] for _, p in rows]
     print(
         f"  slope of live minus saved on saved: {st.linear_regression(s, d).slope:+.3f}, r {st.correlation(s, d):+.2f}"

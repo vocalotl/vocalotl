@@ -10,6 +10,10 @@
 //!   `lower_db` they may also lower it, by the same evidence the other way;
 //! - [`Recent::Quiet`]: the quietest frames (5th percentile) of the last `tail_s` seconds are, without needing a pause.
 //!
+//! Pauses are not always quiet: people breathe in, and a breath of 0.3 to 0.6 s is a pause by its level. A louder room lifts every frame, a
+//! breath only its own, so a raise may also ask ([`Rule::quiet`]) that even the quietest frames of the last seconds are louder than the
+//! minute's floor, that a pause is level ([`Rule::steady_db`]) and that the pauses agree ([`Rule::agree_db`]).
+//!
 //! The state then has hysteresis: too noisy below `SET_DB - set_under_db`, and no longer from `hyst_db` above that on.
 
 use std::collections::VecDeque;
@@ -31,6 +35,14 @@ pub enum Recent {
     Quiet { tail_s: f64 },
 }
 
+/// The `pct` quantile of the frame levels of the last `tail_s` seconds must be over the minute's floor by `over_db`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct QuietTail {
+    pub tail_s: f64,
+    pub pct: f64,
+    pub over_db: f64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rule {
     pub recent: Recent,
@@ -38,12 +50,27 @@ pub struct Rule {
     /// Pauses may also lower the floor, when each of the last `k` was quieter than the minute's floor by at least this (dB): the floor
     /// is then the loudest of them. None: never (the minute's figure alone sees the quieter room).
     pub lower_db: Option<f64>,
+    /// A raise also needs the quietest frames of the last seconds to be louder than the minute's floor.
+    pub quiet: Option<QuietTail>,
+    /// Only pauses whose levels lie within this (dB, 10th to 90th percentile) count.
+    pub steady_db: Option<f64>,
+    /// A raise also needs the last `k` pauses to lie within this (dB).
+    pub agree_db: Option<f64>,
     pub set_under_db: f64,
     pub hyst_db: f64,
 }
 
 /// The app's rule: the minute's figure against 28 dB.
-pub const V60: Rule = Rule { recent: Recent::None, jump_db: 0.0, lower_db: None, set_under_db: 0.0, hyst_db: 0.0 };
+pub const V60: Rule = Rule {
+    recent: Recent::None,
+    jump_db: 0.0,
+    lower_db: None,
+    quiet: None,
+    steady_db: None,
+    agree_db: None,
+    set_under_db: 0.0,
+    hyst_db: 0.0,
+};
 
 /// As `checks::pct`.
 fn pct(a: &[f64], p: f64) -> f64 {
@@ -103,7 +130,7 @@ impl RoomNoise {
         self.figure = minute.map(|m| {
             let floor = peak - m;
             match self.recent(lv, peak) {
-                Some((r, _)) if r > floor + self.rule.jump_db => peak - r,
+                Some((r, loud)) if r > floor + self.rule.jump_db && self.raise_ok(lv, floor, loud - r) => peak - r,
                 Some((_, r)) if self.rule.lower_db.is_some_and(|d| r < floor - d) => peak - r,
                 _ => m,
             }
@@ -111,6 +138,15 @@ impl RoomNoise {
         if let Some(v) = self.figure {
             self.noisy = v < SET_DB - self.rule.set_under_db + if self.noisy { self.rule.hyst_db } else { 0.0 };
         }
+    }
+
+    /// Whether the further tests of a raise hold; `spread`: between the pauses it rests on (dB).
+    fn raise_ok(&self, lv: &[f64], floor: f64, spread: f64) -> bool {
+        let quiet = self.rule.quiet.is_none_or(|q| {
+            let t = frames(q.tail_s);
+            lv.len() >= t && pct(&lv[lv.len() - t..], q.pct) > floor + q.over_db
+        });
+        quiet && self.rule.agree_db.is_none_or(|a| spread <= a)
     }
 
     /// The quietest and the loudest recent floor (dB), None without enough evidence.
@@ -146,7 +182,7 @@ impl RoomNoise {
             if i < t.len() && t[i] < thr {
                 start.get_or_insert(i);
             } else if let Some(a) = start.take() {
-                if i - a < min {
+                if i - a < min || self.rule.steady_db.is_some_and(|d| pct(&t[a..i], 0.9) - pct(&t[a..i], 0.1) > d) {
                     continue;
                 }
                 let run = (at + a, at + i, pct(&t[a..i], 0.5));
@@ -203,7 +239,7 @@ pub fn run_all(levels: &[f64], rules: &[Rule]) -> Vec<Vec<(Option<f64>, bool)>> 
 mod tests {
     use super::*;
 
-    const RULE: Rule = Rule { recent: Recent::Pauses { k: 2, min_pause_s: 0.6, tail_s: 4.0 }, jump_db: 3.0, lower_db: None, set_under_db: 0.0, hyst_db: 1.0 };
+    const RULE: Rule = Rule { recent: Recent::Pauses { k: 2, min_pause_s: 0.6, tail_s: 4.0 }, jump_db: 3.0, hyst_db: 1.0, ..V60 };
 
     /// Levels of a talker at -20 dB with a 0.8 s pause every 4 s, in a room at `room(t)` dB with a ripple of +-1 dB.
     fn talk(secs: f64, room: impl Fn(f64) -> f64) -> Vec<f64> {
@@ -283,10 +319,57 @@ mod tests {
         assert!(states(&lv, RULE).iter().all(|s| s.is_none()));
     }
 
+    /// Levels of phrases of 2.5 to 4.5 s joined by breaths of 0.4 to 0.5 s `under` dB under the voice, with a pause of 0.8 s in the room
+    /// (-60 dB) after every `every` phrases; `closures`: a stop closure of 60 ms down to the room about once a second.
+    fn breather(under: f64, every: usize, closures: bool, edges: bool) -> Vec<f64> {
+        let mut o = vec![];
+        let mut z = 12345u64;
+        let mut u = || {
+            z = z.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (z >> 40) as f64 / (1u64 << 24) as f64
+        };
+        for i in 1..=60 {
+            for k in 0..frames(2.5 + 2.0 * u()) {
+                o.push(if closures && k % 50 > 46 { -60.0 + 2.0 * u() } else { -20.0 - 8.0 * u() });
+            }
+            if i % every == 0 {
+                o.extend((0..frames(0.8)).map(|_| -61.0 + 2.0 * u()));
+            } else {
+                let e = if edges { 2 } else { 0 };
+                o.extend((0..e).map(|_| -60.0));
+                o.extend((0..frames(0.4 + 0.1 * u())).map(|_| -23.0 - under + 3.0 * (u() - 0.5)));
+                o.extend((0..e).map(|_| -60.0));
+            }
+        }
+        o
+    }
+
+    /// Share of the updates with a figure that are noisy.
+    fn noisy_share(lv: &[f64], r: Rule) -> f64 {
+        let s: Vec<bool> = states(lv, r).into_iter().flatten().collect();
+        s.iter().filter(|&&x| x).count() as f64 / s.len() as f64
+    }
+
+    /// The review's case (2026-12-22): breaths between phrases in a quiet room pass for pauses of a louder one.
+    #[test]
+    fn breaths_fool_short_pauses() {
+        let first = Rule { recent: Recent::Pauses { k: 2, min_pause_s: 0.3, tail_s: 4.0 }, jump_db: 6.0, lower_db: Some(6.0), set_under_db: 1.0, hyst_db: 2.0, ..V60 };
+        for every in [4, 8] {
+            let lv = breather(20.0, every, false, false);
+            assert_eq!(noisy_share(&lv, V60), 0.0);
+            assert!(noisy_share(&lv, first) > 0.3);
+            // with closures down to the room in the phrases, the quietest frames tell a breath from a room
+            let lv = breather(20.0, every, true, false);
+            let quiet = Some(QuietTail { tail_s: 6.0, pct: 0.02, over_db: 3.0 });
+            assert!(noisy_share(&lv, first) > 0.3);
+            assert_eq!(noisy_share(&lv, Rule { quiet, ..first }), 0.0);
+        }
+    }
+
     #[test]
     fn shared_run_is_the_unit() {
         let lv = talk(150.0, |t| if t > 70.0 { -45.0 } else { -60.0 });
-        let q = Rule { recent: Recent::Quiet { tail_s: 5.0 }, jump_db: 3.0, lower_db: None, set_under_db: 0.0, hyst_db: 0.0 };
+        let q = Rule { recent: Recent::Quiet { tail_s: 5.0 }, jump_db: 3.0, ..V60 };
         let rules = [V60, RULE, q];
         for (r, o) in rules.iter().zip(run_all(&lv, &rules)) {
             let got: Vec<Option<bool>> = o.iter().map(|x| x.0.map(|_| x.1)).collect();

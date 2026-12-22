@@ -17,6 +17,8 @@ pub const QUIET_SNR: f64 = 30.0;
 pub const LOUD_SNR: f64 = 15.0;
 /// Noise recordings (DEMAND) that are mostly other people's voices; the others are rooms.
 pub const BABBLE: [&str; 5] = ["OMEETING", "PCAFETER", "PRESTO", "PSTATION", "SCAFE"];
+/// Recordings no explore run has used (the confirm run only): kind `place`.
+pub const NEW_PLACES: [&str; 3] = ["NFIELD", "TBUS", "TCAR"];
 pub const KINDS: [&str; 4] = ["room", "babble", "hum", "tone"];
 
 /// FNV-1a (64 bit), as `vocalotl-livevq`.
@@ -44,6 +46,19 @@ fn speech_power(x: &[f32]) -> f64 {
     p.iter().sum::<f64>() / p.len().max(1) as f64
 }
 
+/// The recordings of one kind.
+fn recordings<'a>(kind: &str, noises: &'a [(String, Vec<f32>)]) -> Vec<&'a (String, Vec<f32>)> {
+    let of = |n: &str| if BABBLE.contains(&n) { "babble" } else if NEW_PLACES.contains(&n) { "place" } else { "room" };
+    noises.iter().filter(|n| of(&n.0) == kind).collect()
+}
+
+/// The recording a speaker gets of one kind; none for the synthetic kinds.
+fn recording<'a>(kind: &str, noises: &'a [(String, Vec<f32>)], id: &str) -> Option<&'a (String, Vec<f32>)> {
+    let set = recordings(kind, noises);
+    let h = fnv(&format!("{id}:{kind}"));
+    (!set.is_empty()).then(|| set[(h % set.len() as u64) as usize])
+}
+
 /// `len` samples of the speaker's noise of one kind. room and babble: one recording and a start in it by the speaker's hash, wrapped.
 /// hum: mains, 50 or 60 Hz with harmonics to the 12th, falling as 1/h, the even ones 6 dB lower. tone: a steady machine note, 120 to
 /// 960 Hz by the hash, with its 2nd and 3rd partials 6 and 12 dB down.
@@ -60,9 +75,7 @@ pub fn noise_of(kind: &str, noises: &[(String, Vec<f32>)], id: &str, len: usize)
             vec![(f, 1.0), (2.0 * f, 0.5), (3.0 * f, 0.25)]
         }
         _ => {
-            let set: Vec<&(String, Vec<f32>)> =
-                noises.iter().filter(|n| BABBLE.contains(&n.0.as_str()) == (kind == "babble")).collect();
-            let n = &set[(h % set.len() as u64) as usize].1;
+            let n = &recording(kind, noises, id).expect("a recording of the kind").1;
             let start = ((h >> 16) % n.len() as u64) as usize;
             return (0..len).map(|i| n[(start + i) % n.len()]).collect();
         }
@@ -94,6 +107,8 @@ fn von(x: &[f32]) -> f64 {
 pub struct Trace {
     pub name: String,
     pub truth: Vec<f64>,
+    /// The noise recording mixed in, if any.
+    pub rec: String,
     pub levels: Vec<f64>,
     pub value: Vec<Option<f64>>,
     pub speech: Vec<bool>,
@@ -123,6 +138,7 @@ pub fn trace(name: &str, y: &[f32], truth: Vec<f64>) -> Trace {
     Trace {
         name: name.into(),
         truth,
+        rec: String::new(),
         levels: lagged,
         value: live.iter().map(|r| r.1.value).collect(),
         speech: live.iter().map(|r| r.1.speech_s > 0.0).collect(),
@@ -130,23 +146,112 @@ pub fn trace(name: &str, y: &[f32], truth: Vec<f64>) -> Trace {
     }
 }
 
-/// Every condition of one speaker. `s`: the clips joined with `GAP_S`; `runon`: the same clips cut to their speech and joined without a
-/// gap, so that pauses of 0.6 s are rare (a person who hardly pauses).
-pub fn conditions(s: &[f32], runon: &[f32], noises: &[(String, Vec<f32>)], id: &str) -> Vec<Trace> {
-    let mut out = vec![trace("clean", s, vec![von(s)]), trace("runon clean", runon, vec![von(runon)])];
-    let steady = |name: String, x: &[f32], kind: &str, snr: f64| {
-        let n = noise_of(kind, noises, id, x.len());
-        let g = gain(x, &n, snr);
-        let y = mix(x, &n, |_| g);
-        trace(&name, &y, vec![von(&y)])
-    };
-    for kind in KINDS {
-        for snr in SNRS {
-            out.push(steady(format!("{kind} {snr}"), s, kind, snr));
+/// Breath noise of the breath conditions (dB of its mean power under the voice). Measured inhalations in pauses, against the 2 s of speech
+/// on each side: 28 to 29 dB under in read speech, 28 and 16 in two spontaneous corpora; 0.29 to 0.44 s long, with silent edges of 23 to
+/// 96 ms (Trouvain, Werner, Moebius, Speech Prosody 2020, tables 2 and 3). So 25 is loud for reading, 15 for the loudest corpus.
+pub const BREATHS: [f64; 4] = [10.0, 15.0, 20.0, 25.0];
+/// Room noise under the voice in the breath conditions (dB): a quiet room.
+pub const STILL_SNR: f64 = 40.0;
+/// Between two clips cut to their speech, every fifth join is a pause of this length (s), the others a breath.
+const REAL_PAUSE_S: f64 = 0.8;
+const EDGE_SILENCE_S: f64 = 0.05;
+pub const BREATH_STREAM_S: f64 = 120.0;
+
+struct Rng(u64);
+impl Rng {
+    fn uniform(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// `secs` of breath noise of mean power 1: noise through broad resonances near a schwa's (600, 1600, 2700 Hz; Werner et al., JSLHR 2023,
+/// find inhalations closest to schwa), rising and falling as the square root of a half sine.
+fn breath(rng: &mut Rng, secs: f64) -> Vec<f32> {
+    let n = (secs * FS as f64) as usize;
+    let x: Vec<f64> = (0..n).map(|_| (0..4).map(|_| rng.uniform()).sum::<f64>() - 2.0).collect();
+    let mut y = vec![0f64; n];
+    for (f, bw, g) in [(600.0, 400.0, 1.0), (1600.0, 500.0, 0.8), (2700.0, 700.0, 0.5)] {
+        let r = (-std::f64::consts::PI * bw / FS as f64).exp();
+        let c = 2.0 * r * (2.0 * std::f64::consts::PI * f / FS as f64).cos();
+        let (mut a, mut b) = (0.0, 0.0);
+        for i in 0..n {
+            let v = x[i] * (1.0 - r) + c * a - r * r * b;
+            (a, b) = (v, a);
+            y[i] += g * v;
         }
     }
-    out.push(steady("runon room 30".into(), runon, "room", 30.0));
-    for (name, x, kind) in KINDS.iter().map(|&k| (format!("change {k}"), s, k)).chain([("runon change room".into(), runon, "room")]) {
+    for (i, v) in y.iter_mut().enumerate() {
+        *v *= (std::f64::consts::PI * (i as f64 + 0.5) / n as f64).sin().sqrt();
+    }
+    let p = (y.iter().map(|v| v * v).sum::<f64>() / n.max(1) as f64).sqrt().max(1e-12);
+    y.iter().map(|v| (v / p) as f32).collect()
+}
+
+/// `parts` over and over for `BREATH_STREAM_S` (at least once), with a breath of 0.3 to 0.6 s after each; also the same stream with silence in place of the breaths.
+/// `under`: dB under the voice. `edges`: 50 ms of silence before and after a breath. `rest`: every fifth join is a pause without a breath.
+fn with_breaths(parts: &[&[f32]], id: &str, under: f64, edges: bool, rest: bool) -> (Vec<f32>, Vec<f32>) {
+    let mut rng = Rng(fnv(&format!("{id}:breath")) | 1);
+    let g = (speech_power(&join(parts, 0.0)) * 10f64.powf(-under / 10.0)).sqrt() as f32;
+    let (mut y, mut still) = (vec![], vec![]);
+    let gap = |s: f64| vec![0f32; (s * FS as f64) as usize];
+    let mut i = 0;
+    while i < parts.len() || (y.len() as f64) < BREATH_STREAM_S * FS as f64 {
+        let p = parts[i % parts.len()];
+        let mut b = if rest && i % 5 == 4 {
+            gap(REAL_PAUSE_S)
+        } else {
+            let secs = 0.3 + 0.3 * rng.uniform();
+            breath(&mut rng, secs).into_iter().map(|v| v * g).collect()
+        };
+        if edges && !(rest && i % 5 == 4) {
+            b = [gap(EDGE_SILENCE_S), b, gap(EDGE_SILENCE_S)].concat();
+        }
+        y.extend_from_slice(p);
+        still.extend_from_slice(p);
+        still.extend(std::iter::repeat_n(0f32, b.len()));
+        y.extend(b);
+        i += 1;
+    }
+    (y, still)
+}
+
+/// Every condition of one speaker. `clips`: the clips; `cut`: the same clips cut to their speech. Steady and changing rooms are on the
+/// clips joined with `GAP_S`; `runon` streams on the cut ones without a gap, so that pauses of 0.6 s are rare (a person who hardly
+/// pauses). Kind `place` only when a recording of it is given. The truth of a breath stream is that of the stream without the breaths.
+pub fn conditions(clips: &[&[f32]], cut: &[&[f32]], noises: &[(String, Vec<f32>)], id: &str) -> Vec<Trace> {
+    let (s, runon) = (&join(clips, GAP_S)[..], &join(cut, 0.0)[..]);
+    let mut out = vec![trace("clean", s, vec![von(s)]), trace("runon clean", runon, vec![von(runon)])];
+    let rec = |kind: &str| recording(kind, noises, id).map_or(String::new(), |r| r.0.clone());
+    let steady = |name: String, x: &[f32], still: &[f32], kind: &str, snr: f64| {
+        let n = noise_of(kind, noises, id, x.len());
+        let g = gain(still, &n, snr);
+        let truth = von(&mix(still, &n, |_| g));
+        Trace { rec: rec(kind), ..trace(&name, &mix(x, &n, |_| g), vec![truth]) }
+    };
+    let mut kinds = KINDS.to_vec();
+    if !recordings("place", noises).is_empty() {
+        kinds.push("place");
+    }
+    for kind in &kinds {
+        for snr in SNRS {
+            out.push(steady(format!("{kind} {snr}"), s, s, kind, snr));
+        }
+    }
+    out.push(steady("runon room 30".into(), runon, runon, "room", 30.0));
+    for under in BREATHS {
+        for (name, parts, edges, rest) in [("breath", clips, false, false), ("runon breath", cut, false, true), ("runon edged breath", cut, true, true)] {
+            let (y, still) = with_breaths(parts, id, under, edges, rest);
+            out.push(steady(format!("{name} {under}"), &y, &still, "room", STILL_SNR));
+        }
+    }
+    let breathing = with_breaths(cut, id, 20.0, true, true).0;
+    let mut changes: Vec<(String, &[f32], &str)> = kinds.iter().map(|&k| (format!("change {k}"), s, k)).collect();
+    changes.push(("runon change room".into(), runon, "room"));
+    changes.push(("breath change room".into(), &breathing, "room"));
+    for (name, x, kind) in changes {
         let len = (3.0 * PART_S * FS as f64) as usize;
         let z: Vec<f32> = x.iter().copied().cycle().take(len).collect();
         let n = noise_of(kind, noises, id, len);
@@ -154,7 +259,7 @@ pub fn conditions(s: &[f32], runon: &[f32], noises: &[(String, Vec<f32>)], id: &
         let part = len / 3;
         let y = mix(&z, &n, |i| if i / part == 1 { l } else { q });
         let truth = vec![von(&mix(&z, &n, |_| q)), von(&mix(&z, &n, |_| l))];
-        out.push(trace(&name, &y, truth));
+        out.push(Trace { rec: rec(kind), ..trace(&name, &y, truth) });
     }
     out
 }
@@ -274,18 +379,45 @@ pub(crate) mod tests {
     #[test]
     fn conditions_have_the_asked_noise() {
         let s = talker(24.0);
-        let c = conditions(&s, &s, &noises(), "spk");
+        let c = conditions(&[&s], &[&s], &noises(), "spk");
         let names: Vec<&str> = c.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names.len(), 2 + 12 + 1 + 5);
+        assert_eq!(names.len(), 2 + 12 + 1 + 12 + 6);
         for k in KINDS {
             let v: Vec<f64> = SNRS.iter().map(|n| c.iter().find(|t| t.name == format!("{k} {n}")).unwrap().truth[0]).collect();
             assert!((v[0] - v[1] - 10.0).abs() < 2.0 && (v[1] - v[2] - 5.0).abs() < 1.0, "{k}: {v:?}");
             let ch = c.iter().find(|t| t.name == format!("change {k}")).unwrap();
             assert_eq!(ch.levels.len() / 500, 18);
             let pause = |a: f64| ch.levels[(a / 0.02) as usize + 1..][..20].iter().sum::<f64>() / 20.0;
-            assert!(pause(81.4) - pause(21.4) > 10.0, "{k}: the louder part is not louder");
-            assert!((pause(161.4) - pause(21.4)).abs() < 2.0, "{k}");
+            assert!(pause(81.5) - pause(21.7) > 10.0, "{k}: the louder part is not louder");
+            assert!((pause(161.3) - pause(21.7)).abs() < 2.0, "{k}");
         }
+    }
+
+    #[test]
+    fn breaths_have_the_asked_level_and_leave_the_truth() {
+        let s = talker(4.0);
+        let parts = [&s[..], &s[..]];
+        let voice = speech_power(&join(&parts, 0.0));
+        for edges in [false, true] {
+            let (y, still) = with_breaths(&parts, "spk", 20.0, edges, true);
+            assert!(y.len() == still.len() && y.len() >= 120 * FS as usize);
+            let d: Vec<f32> = y.iter().zip(&still).map(|(a, b)| a - b).collect();
+            let on = d.iter().filter(|v| **v != 0.0).count();
+            let db = 10.0 * (d.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / on as f64 / voice).log10();
+            assert!((db + 20.0).abs() < 0.5, "{db}");
+            let share = on as f64 / y.len() as f64;
+            assert!((0.05..0.12).contains(&share), "{share}");
+        }
+    }
+
+    #[test]
+    fn a_new_place_is_a_kind_of_its_own() {
+        let mut n = noises();
+        let before = (recordings("room", &n).len(), recordings("babble", &n).len());
+        n.push(("TBUS".into(), vec![0.1; 16000]));
+        assert_eq!((recordings("room", &n).len(), recordings("babble", &n).len()), before);
+        assert_eq!(recording("place", &n, "spk").unwrap().0, "TBUS");
+        assert!(recording("place", &noises(), "spk").is_none() && recording("hum", &n, "spk").is_none());
     }
 
     #[test]
