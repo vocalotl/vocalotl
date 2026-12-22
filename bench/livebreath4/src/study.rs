@@ -16,7 +16,7 @@ pub const PART_S: f64 = 60.0;
 pub const QUIET_SNR: f64 = 30.0;
 pub const LOUD_SNR: f64 = 15.0;
 /// Noise recordings (DEMAND) that are mostly other people's voices; the others are rooms.
-pub const BABBLE: [&str; 3] = ["OMEETING", "PCAFETER", "PRESTO"];
+pub const BABBLE: [&str; 5] = ["OMEETING", "PCAFETER", "PRESTO", "PSTATION", "SCAFE"];
 pub const KINDS: [&str; 4] = ["room", "babble", "hum", "tone"];
 
 /// FNV-1a (64 bit), as `vocalotl-livevq`.

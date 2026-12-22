@@ -17,10 +17,8 @@ SNRS = ["30", "20", "15"]
 SET_DB, SURE_DB, LATE_S, PART_S, UPDATE_S = 28.0, 3.0, 15.0, 60.0, 0.2
 MIN_N = 10
 BAND_DB = 2.6  # the app's breathiness band
-CALIBRATIONS = (
-    1.36,
-    0.8,
-)  # dB added to a live reading: the app's, and near this study's explore figure
+# dB added to a live reading: the app's, and the one of criteria4.py
+CALIBRATIONS = (1.36, 0.71)
 
 
 def load(paths):

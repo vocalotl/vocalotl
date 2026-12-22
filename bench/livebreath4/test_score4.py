@@ -3,6 +3,8 @@
 import contextlib, io, os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import criteria4 as C  # noqa: E402
+import guard4 as G  # noqa: E402
 import prep28 as P  # noqa: E402
 import score4 as S  # noqa: E402
 
@@ -60,6 +62,44 @@ class Score(unittest.TestCase):
                 S.show_offset(us, "x")
             self.assertEqual("  R " in out.getvalue(), there)
             self.assertEqual("(saved)" in out.getvalue(), there)
+
+    def test_criteria(self):
+        us = []
+        for i in range(80):
+            u = unit("FM"[i // 40])
+            u["offset"]["live"] = u["offset"]["saved"] - 0.7 + (i % 5 - 2) / 10
+            for c in u["conds"].values():
+                r = c["rules"].pop("R")
+                c["rules"] = {C.NEW: dict(r), C.OLD: dict(r)}
+                if "set_s" in r:
+                    c["rules"][C.NEW]["set_s"] = 5.0
+            for k in S.KINDS:
+                u["conds"][f"{k} 20"]["rules"][C.OLD]["flips"] = 6
+            us.append(u)
+
+        def run(f, *a):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                return f(*a), out.getvalue()
+
+        ok, text = run(C.judge, us, us)
+        self.assertTrue(ok, text)
+        self.assertRegex(run(C.power, us, us, 20)[1], r"every criterion +power 1\.000")
+        for u in us:
+            u["conds"]["change hum"]["rules"][C.NEW]["set_s"] = None
+        ok, text = run(C.judge, us, us)
+        self.assertFalse(ok)
+        self.assertEqual(text.count(" FAIL"), 1)
+        self.assertFalse(run(C.judge, us[:40], us[:40])[0])  # too few speakers
+
+    def test_guard(self):
+        art = [{"name": G.ART, "workflow_run": {"id": 7}}]
+        ok = dict(attempt=1, run_id=7, doc="", artifacts=art, frozen={"a": "x"})
+        self.assertEqual(G.refusals(**ok, now=lambda p: "x"), [])
+        done = "Confirm run (scored once): 7"
+        for bad in (dict(attempt=2), dict(run_id=8), dict(doc=done), dict(frozen={})):
+            self.assertEqual(len(G.refusals(**{**ok, **bad}, now=lambda p: "x")), 1)
+        self.assertEqual(len(G.refusals(**ok, now=lambda p: "y")), 1)
 
     def test_shards_split_the_speakers(self):
         rows = [
