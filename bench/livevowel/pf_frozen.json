@@ -1,0 +1,34 @@
+{
+ "date": "2026-12-22",
+ "note": "git objects of the code the confirm runs use, frozen after explore (docs/research/prereg-live-vowels-phone-free.md); explore runs: phone 50952228996, free 50952232643 (nothing set on explore)",
+ "explore_runs": {
+  "phone": 50952228996,
+  "free": 50952232643
+ },
+ "trees": {
+  "crates/dsp/src/livereso.rs": "14630677575d5d2d5a8e17060ecad51ffddf46df",
+  "crates/dsp/src/live.rs": "4c2e1bd611f43f146dea06e77f5358105bae0505",
+  "crates/dsp/src/f0.rs": "1dc16337910acfa7492f8c4ee3e56933608d3421",
+  "crates/dsp/src/hstw.rs": "61d6339e838c0875693652a6c1a82a43ab60281a",
+  "crates/align/src/livevowel.rs": "9450e3f5e12f349c348d0c00313d87561e79cabf",
+  "crates/align/src/cnn.rs": "63e16e63df9843e7ed865a7b49b413dc9f70c577",
+  "crates/align/src/features.rs": "0b55a461cf27acce2f0d412dc74055631cfc1760",
+  "crates/align/models/livevowel.bin": "e5041f7ce936fe3c0b170947c2138aade20550b5",
+  "crates/pipeline/src/bin/livevowel.rs": "5a0ff44fc0420850aa773232adee465d9d71bdd5",
+  "crates/pipeline/src/process.rs": "ce5889d2b70a947510aca67b4ca47b0a29d59f9e",
+  "crates/pipeline/adapters/commonvoice.py": "716eccae59f082a7247dab51af9cd3daae5dac82",
+  "data/m3b/models_real_dev.json": "9023709bf2b35d306a9ed4d229a5f15717a6d5bf",
+  "bench/live/score.py": "b59bd303f7e52a0aebdf78d7cc7aafffd5ca72b6",
+  "bench/livevowel/score.py": "fc4a8a05cf6df22df74e72e3262a9f384619b763",
+  "bench/livevowel/frozen.json": "eab1bf1bd6741ace7403d92631369c40eaaeb83e",
+  "bench/livevowel/pf_score.py": "b8f9b136a5e91c86565ba537843642b542fcfdc6",
+  "bench/livevowel/pf_prep.py": "beab97a00b4ed6e75510437b0d90910a053ec9da",
+  "bench/livevowel/pf_pick.py": "c064cb8ff241c1bef10982e275e693b30d308457",
+  "bench/livevowel/pf_guard.py": "27112e4081dd7c55d024f655c5e7500fccf3a4a2",
+  "bench/livevowel/free_speakers.json": "53ee839983ad573403f19fa5a1c74eac45587ccc",
+  "bench/real/m3b_fetch.py": "deaf1f43d32e758570fd06c924324e95b155f7f2",
+  "bench/livevq/phone_prep.py": "e35ec2fedfbdd5c0e443d9413fe34a66909b47b5",
+  "bench/livevq/phone_pick.py": "3ce4b0e8e041ce945bc748c0b0a12c83e91fd06c",
+  ".github/workflows/live-reso-gate.yml": "4ab0f6897d8a006d0979ef747b771ac277886463"
+ }
+}
