@@ -16,12 +16,16 @@
 //! - with `--breath-equiv` instead (`docs/research/prereg-live-breath-equivalence.md`, needs `--noise`): only the base units' take B
 //!   stream, clean and with the speaker's noise at each of [`SNRS`] dB; per stream the study's B1h 6 s + G15 (`run_stream`) against
 //!   the app's path (`livebreath::worker_readings` at 48 kHz), summarised per stream (see [`equiv_json`]).
+//! - with `--floor-study` instead (`docs/research/prereg-live-octave-ref-breath-floor.md`, part B): as `--gate-study` with only B1h,
+//!   B1h.G15 (the shipped floor rule) and B1h.G15u (the floor moves only on unvoiced frames), plus the held-vowel condition of each
+//!   speaker ([`held_json`]).
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use vocalotl_align::cnn::Model;
 use vocalotl_dsp::json::{num, parse, string, Value};
-use vocalotl_dsp::livevq::{candidates, gate, run_stream, Spec, GATES};
+use vocalotl_dsp::livebreath::{spec_with, LiveBreath};
+use vocalotl_dsp::livevq::{candidates, gate, run_stream, speech_frames, Spec, GATES};
 use vocalotl_pipeline::process::{process_speaker, process_utt, Config, UttIn, UttOut};
 use vocalotl_pipeline::text;
 
@@ -33,11 +37,35 @@ const WINDOWS: [f64; 3] = [1.0, 3.0, 6.0];
 const SNRS: [f64; 3] = [30.0, 20.0, 15.0];
 const NOISE_CANDS: [&str; 2] = ["W1f", "B1h"];
 
-/// The candidates run: every one of `livevq::candidates`, or (gate study) W1f and B1h without and with each speech gate.
-fn specs(ceiling: f64, gate_study: bool) -> Vec<(String, Spec)> {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Study {
+    Plain,
+    Gate,
+    Floor,
+}
+
+/// The floor study's B1h variants: no gate, G15 with the gate study's floor rule (shipped), G15u (the floor moves on unvoiced frames only),
+/// G15u5 (only on unvoiced runs of at least 50 ms).
+const FLOOR_GATES: [&str; 3] = ["G15", "G15u", "G15u5"];
+
+/// The candidates run: every one of `livevq::candidates`, or (gate study) W1f and B1h without and with each speech gate, or (floor
+/// study) B1h without a gate and with `FLOOR_GATES`.
+fn specs(ceiling: f64, study: Study) -> Vec<(String, Spec)> {
     let base = candidates(ceiling).into_iter().map(|(n, s)| (n.to_string(), s));
-    if !gate_study {
+    if study == Study::Plain {
         return base.collect();
+    }
+    if study == Study::Floor {
+        return base
+            .filter(|(n, _)| n == "B1h")
+            .flat_map(|(n, s)| {
+                let gated: Vec<(String, Spec)> = FLOOR_GATES
+                    .iter()
+                    .map(|g| (format!("{n}.{g}"), Spec { speech: gate(g), ..s }))
+                    .collect();
+                std::iter::once((n, s)).chain(gated)
+            })
+            .collect();
     }
     base.filter(|(n, _)| NOISE_CANDS.contains(&n.as_str()))
         .flat_map(|(n, s)| {
@@ -239,7 +267,7 @@ fn load_noises(dir: &str) -> Vec<(String, Vec<f32>)> {
 }
 
 /// The noise conditions of a base stream as JSON (`--noise`).
-fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)], gate_study: bool) -> String {
+fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)], study: Study) -> String {
     let (env, n) = noise_of(noises, id, s.len());
     let conds: Vec<String> = SNRS
         .iter()
@@ -248,11 +276,11 @@ fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)], 
             format!(
                 "{{\"snr\":{snr},\"von\":{},\"runs\":[{}]}}",
                 num(von(&y)),
-                runs(&y, ceiling, Some(&NOISE_CANDS), gate_study).join(",")
+                runs(&y, ceiling, Some(&NOISE_CANDS), study).join(",")
             )
         })
         .collect();
-    if gate_study {
+    if study != Study::Plain {
         // the noise alone of every environment: ALONE_S from a start fixed by the speaker and the environment, at the gain that puts
         // it ALONE_SNR dB below the speech power of the speaker's clean stream
         let ps = speech_power(s);
@@ -269,7 +297,7 @@ fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)], 
                     "{{\"env\":{},\"dur_s\":{},\"runs\":[{}]}}",
                     string(env),
                     num(k as f64 / FS as f64),
-                    runs(&y, ceiling, Some(&NOISE_CANDS), true).join(",")
+                    runs(&y, ceiling, Some(&NOISE_CANDS), study).join(",")
                 )
             })
             .collect();
@@ -290,17 +318,194 @@ fn noise_json(s: &[f32], id: &str, ceiling: f64, noises: &[(String, Vec<f32>)], 
         num(von(s)),
         conds.join(","),
         num(k as f64 / FS as f64),
-        runs(&alone, ceiling, Some(&NOISE_CANDS), false).join(",")
+        runs(&alone, ceiling, Some(&NOISE_CANDS), study).join(",")
+    )
+}
+
+/// Held vowel (part B of `prereg-live-octave-ref-breath-floor.md`): `HELD_ROOM_S` of the speaker's noise environment at `HELD_ROOM_DB`
+/// under the vowel's power, a `HELD_BREATH_S` unvoiced breath (pink noise, 10 ms ramps) at each of `HELD_BREATH_DB` under it, then a
+/// vowel of `HELD_VOWEL_S` stitched from the voiced runs (offline pYIN, at least 200 ms, 30 ms trimmed at each end) of the speaker's
+/// clean stream in order (looped if they are fewer), joined with 10 ms raised-cosine crossfades, then `HELD_TAIL_S` of room; the room
+/// noise runs under all of it. Common Voice has no sustained vowels, so the vowel is stitched from real speech.
+const HELD_ROOM_S: f64 = 1.5;
+const HELD_BREATH_S: f64 = 0.3;
+const HELD_VOWEL_S: f64 = 8.0;
+const HELD_TAIL_S: f64 = 0.5;
+const HELD_ROOM_DB: f64 = 40.0;
+const HELD_BREATH_DB: [f64; 2] = [10.0, 20.0];
+/// Updates of the app's live breathiness from this long into the vowel to its end are counted (the shipped rule gates after ~2.7 s).
+const HELD_FROM_S: f64 = 3.5;
+/// The app's "Too noisy" threshold when this study was registered (`app/src/lib/liveown.ts`, TOO_NOISY_DB).
+const TOO_NOISY_DB: f64 = 28.0;
+
+/// The stitched vowel of a clean stream, and (voiced runs used, seconds of voiced material); None with under 1 s of material.
+fn stitched_vowel(s: &[f32]) -> Option<(Vec<f32>, usize, f64)> {
+    let f0 = vocalotl_dsp::f0::track_f0(&s.iter().map(|&v| v as f64).collect::<Vec<_>>(), FS);
+    let hop = (f0.hop * FS as f64).round() as usize;
+    let mut segs: Vec<(usize, usize)> = vec![];
+    let mut k = 0;
+    while k < f0.f0.len() {
+        if f0.f0[k] <= 0.0 {
+            k += 1;
+            continue;
+        }
+        let a = k;
+        while k < f0.f0.len() && f0.f0[k] > 0.0 {
+            k += 1;
+        }
+        if k - a >= 20 {
+            segs.push(((a + 3) * hop, ((k - 3) * hop).min(s.len())));
+        }
+    }
+    let total: usize = segs.iter().map(|(a, b)| b - a).sum();
+    if total < FS as usize {
+        return None;
+    }
+    let want = (HELD_VOWEL_S * FS as f64) as usize;
+    let xf = (0.01 * FS as f64) as usize;
+    let mut v: Vec<f32> = vec![];
+    let mut i = 0;
+    while v.len() < want {
+        let (a, b) = segs[i % segs.len()];
+        let seg = &s[a..b];
+        if v.is_empty() {
+            v.extend_from_slice(seg);
+        } else {
+            let n = xf.min(seg.len()).min(v.len());
+            let base = v.len() - n;
+            for j in 0..n {
+                let w = 0.5 - 0.5 * (std::f64::consts::PI * (j as f64 + 0.5) / n as f64).cos();
+                v[base + j] = (v[base + j] as f64 * (1.0 - w) + seg[j] as f64 * w) as f32;
+            }
+            v.extend_from_slice(&seg[n..]);
+        }
+        i += 1;
+    }
+    v.truncate(want);
+    Some((v, segs.len().min(i), total as f64 / FS as f64))
+}
+
+/// Pink noise (Kellet's filter on uniform noise), deterministic per seed, unit power.
+fn pink(n: usize, seed: u64) -> Vec<f32> {
+    let mut st = seed | 1;
+    let (mut b0, mut b1, mut b2) = (0.0f64, 0.0f64, 0.0f64);
+    let mut v: Vec<f64> = (0..n)
+        .map(|_| {
+            st ^= st << 13;
+            st ^= st >> 7;
+            st ^= st << 17;
+            let x = (st >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0;
+            b0 = 0.99765 * b0 + x * 0.0990460;
+            b1 = 0.96300 * b1 + x * 0.2965164;
+            b2 = 0.57000 * b2 + x * 1.0526913;
+            b0 + b1 + b2 + x * 0.1848
+        })
+        .collect();
+    let p = (v.iter().map(|x| x * x).sum::<f64>() / n.max(1) as f64)
+        .sqrt()
+        .max(1e-12);
+    v.iter_mut().for_each(|x| *x /= p);
+    v.into_iter().map(|x| x as f32).collect()
+}
+
+/// The app's live breathiness (`LiveBreath` with gate `g`) over `x`, the frames of its offline F0 track released 45 ms behind the
+/// audio, updated every 200 ms: per update (time of the audio heard in s, state: 0 none, 1 reading, 2 too noisy).
+fn app_states(x: &[f32], f0: &vocalotl_dsp::f0::F0Track, g: &str) -> Vec<(f64, u8)> {
+    let mut lb = LiveBreath::with_spec(FS, spec_with(g));
+    let block = FS as usize / 5;
+    let mut sent = 0;
+    let mut out = vec![];
+    for (i, b) in x.chunks(block).enumerate() {
+        lb.push_audio(b);
+        let heard = ((i + 1) * block).min(x.len()) as f64 / FS as f64;
+        let ready = (((heard - 0.045) / f0.hop).floor().max(0.0) as usize + 1).min(f0.f0.len());
+        let a: Vec<f32> = f0.f0[sent..ready].iter().map(|&v| v as f32).collect();
+        let p: Vec<f32> = f0.voiced_prob[sent..ready].iter().map(|&v| v as f32).collect();
+        lb.push_frames(&a, &p);
+        sent = ready;
+        let r = lb.update();
+        let st = if r.voice_over_noise_db.is_some_and(|v| v < TOO_NOISY_DB) {
+            2
+        } else if r.value.is_some() {
+            1
+        } else {
+            0
+        };
+        out.push((heard, st));
+    }
+    out
+}
+
+/// The held-vowel condition of a speaker as JSON (`--floor-study`).
+fn held_json(s: &[f32], id: &str, noises: &[(String, Vec<f32>)]) -> String {
+    let Some((vowel, used, material_s)) = stitched_vowel(s) else {
+        return "null".into();
+    };
+    let pv = vowel.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / vowel.len() as f64;
+    let n = |t: f64| (t * FS as f64) as usize;
+    let (b0, v0) = (n(HELD_ROOM_S), n(HELD_ROOM_S + HELD_BREATH_S));
+    let len = v0 + vowel.len() + n(HELD_TAIL_S);
+    let (env, room) = noise_of(noises, &format!("{id}:held"), len);
+    let pr = room.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / len as f64;
+    let gr = (pv / (pr * 10f64.powf(HELD_ROOM_DB / 10.0))).sqrt();
+    let breath = pink(n(HELD_BREATH_S), fnv(&format!("{id}:breath")));
+    let ramp = n(0.01);
+    let conds: Vec<String> = HELD_BREATH_DB
+        .iter()
+        .map(|&bd| {
+            let gb = (pv / 10f64.powf(bd / 10.0)).sqrt();
+            let mut x: Vec<f32> = room.iter().map(|v| (gr * *v as f64) as f32).collect();
+            for (j, b) in breath.iter().enumerate() {
+                let w = (j.min(breath.len() - 1 - j) as f64 / ramp as f64).min(1.0);
+                x[b0 + j] += (gb * w * *b as f64) as f32;
+            }
+            for (j, v) in vowel.iter().enumerate() {
+                x[v0 + j] += *v;
+            }
+            let f0 = vocalotl_dsp::f0::track_f0(&x.iter().map(|&v| v as f64).collect::<Vec<_>>(), FS);
+            let fr = |t: usize| t / n(f0.hop);
+            let (va, vb) = (fr(v0) + 50, fr(v0 + vowel.len()).min(f0.f0.len()));
+            let per: Vec<String> = FLOOR_GATES
+                .iter()
+                .map(|g| {
+                    let mask = speech_frames(&x, FS, &f0, &gate(g).unwrap());
+                    let read = (va..vb).filter(|&k| mask[k]).count();
+                    let voiced = (va..vb).filter(|&k| f0.f0[k] > 0.0).count();
+                    let from = (v0 + n(HELD_FROM_S)) as f64 / FS as f64;
+                    let to = (v0 + vowel.len()) as f64 / FS as f64;
+                    let st: Vec<u8> = app_states(&x, &f0, g).into_iter().filter(|&(t, _)| t >= from && t <= to).map(|x| x.1).collect();
+                    let c = |k: u8| st.iter().filter(|&&s| s == k).count();
+                    format!(
+                        "{{\"gate\":{},\"frames\":{},\"voiced\":{},\"read\":{},\"updates\":{},\"reading\":{},\"noisy\":{},\"none\":{}}}",
+                        string(g),
+                        vb.saturating_sub(va),
+                        voiced,
+                        read,
+                        st.len(),
+                        c(1),
+                        c(2),
+                        c(0)
+                    )
+                })
+                .collect();
+            format!("{{\"breath_db\":{bd},\"gates\":[{}]}}", per.join(","))
+        })
+        .collect();
+    format!(
+        "{{\"env\":{},\"runs_used\":{used},\"material_s\":{},\"conds\":[{}]}}",
+        string(env),
+        num(material_s),
+        conds.join(",")
     )
 }
 
 /// The live runs of the candidates on a stream; `only` keeps the candidates of these base names (a gated one by its base name).
-fn runs(stream: &[f32], ceiling: f64, only: Option<&[&str]>, gate_study: bool) -> Vec<String> {
+fn runs(stream: &[f32], ceiling: f64, only: Option<&[&str]>, study: Study) -> Vec<String> {
     let x: Vec<f64> = stream.iter().map(|&v| v as f64).collect();
     let f0 = vocalotl_dsp::f0::track_f0(&x, FS);
     let st = std::time::Instant::now();
     let mut clock = || st.elapsed().as_secs_f64();
-    specs(ceiling, gate_study)
+    specs(ceiling, study)
         .into_iter()
         .filter(|(name, _)| only.is_none_or(|o| o.contains(&name.split('.').next().unwrap_or(""))))
         .map(|(name, spec)| {
@@ -335,14 +540,20 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (Some(man), Some(cm), Some(out)) = (arg(&a, "--manifest"), arg(&a, "--cmudict"), arg(&a, "--out")) else {
         eprintln!(
-            "usage: vocalotl-livevq --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4] [--noise DIR] [--gate-study]"
+            "usage: vocalotl-livevq --manifest M.tsv --cmudict D --out OUT.jsonl [--threads N] [--n-a 4] [--n-world 4] [--noise DIR] [--gate-study | --floor-study | --breath-equiv]"
         );
         std::process::exit(2)
     };
     let n_a: usize = arg(&a, "--n-a").and_then(|v| v.parse().ok()).unwrap_or(4);
     let n_world: usize = arg(&a, "--n-world").and_then(|v| v.parse().ok()).unwrap_or(4);
     let noises = Arc::new(arg(&a, "--noise").map(|d| load_noises(&d)));
-    let gate_study = a.iter().any(|x| x == "--gate-study");
+    let study = if a.iter().any(|x| x == "--floor-study") {
+        Study::Floor
+    } else if a.iter().any(|x| x == "--gate-study") {
+        Study::Gate
+    } else {
+        Study::Plain
+    };
     let breath_equiv = a.iter().any(|x| x == "--breath-equiv");
     assert!(!breath_equiv || noises.is_some(), "--breath-equiv needs --noise");
     let dict = Arc::new(text::load_cmudict(&std::fs::read(cm).expect("cmudict")));
@@ -472,13 +683,17 @@ fn main() {
                     };
                     let (name, r) = if base { ("b", b_rng.clone()) } else { ("w", w_rng.clone()) };
                     let s = join(&pcm_of(r), UTT_GAP_S);
-                    let rs = runs(&s, ceiling, None, gate_study);
+                    let rs = runs(&s, ceiling, None, study);
                     let nz = match (base, noises.as_ref()) {
-                        (true, Some(ns)) => noise_json(&s, id, ceiling, ns, gate_study),
+                        (true, Some(ns)) => noise_json(&s, id, ceiling, ns, study),
+                        _ => "null".into(),
+                    };
+                    let held = match (base, noises.as_ref(), study) {
+                        (true, Some(ns), Study::Floor) => held_json(&s, id, ns),
                         _ => "null".into(),
                     };
                     let line = format!(
-                        "{{\"unit\":{},\"id\":{},\"variant\":{},\"sex\":{},\"n_utts\":{},\"n_ok\":{},\"ceiling_a\":{},\"saved_a\":{},\"saved_b\":{},\"saved_w\":{},\"stream_{name}\":{{\"dur_s\":{},\"runs\":[{}]}},\"noise\":{}}}",
+                        "{{\"unit\":{},\"id\":{},\"variant\":{},\"sex\":{},\"n_utts\":{},\"n_ok\":{},\"ceiling_a\":{},\"saved_a\":{},\"saved_b\":{},\"saved_w\":{},\"stream_{name}\":{{\"dur_s\":{},\"runs\":[{}]}},\"noise\":{},\"held\":{}}}",
                         string(unit),
                         string(id),
                         string(var),
@@ -491,7 +706,8 @@ fn main() {
                         jw,
                         num(s.len() as f64 / FS as f64),
                         rs.join(","),
-                        nz
+                        nz,
+                        held
                     );
                     let _ = tx.send((i, k, line));
                     eprintln!("{unit} done");
@@ -540,14 +756,60 @@ mod tests {
     }
 
     #[test]
+    fn floor_study_runs_b1h_with_both_floor_rules() {
+        let names: Vec<String> = specs(5000.0, Study::Floor).into_iter().map(|x| x.0).collect();
+        assert_eq!(names, ["B1h", "B1h.G15", "B1h.G15u", "B1h.G15u5"]);
+    }
+
+    /// The held-vowel condition on a synthetic voice (three 1.2 s harmonic tones with a slow vibrato): with the breath 10 dB under the
+    /// vowel the shipped floor rule (G15) gates the vowel once the quiet room is 3 s old, the unvoiced-only rule (G15u) reads it to
+    /// the end; with the breath 20 dB under it both read it.
+    #[test]
+    fn held_vowel_condition_separates_the_floor_rules() {
+        let tone = |f: f64, secs: f64| -> Vec<f32> {
+            (0..(secs * FS as f64) as usize)
+                .map(|i| {
+                    let t = i as f64 / FS as f64;
+                    let ph =
+                        2.0 * std::f64::consts::PI * (f * t + 0.5 * (2.0 * std::f64::consts::PI * 5.0 * t).sin() / 5.0);
+                    ((1..=10).map(|h| (h as f64 * ph).sin() / h as f64).sum::<f64>() * 0.05) as f32
+                })
+                .collect()
+        };
+        let s = join(&[&tone(140.0, 1.2), &tone(160.0, 1.2), &tone(150.0, 1.2)], 0.3);
+        let noises = vec![("WHITE".to_string(), pink(FS as usize * 20, 3))];
+        let j = parse(&held_json(&s, "spk", &noises)).unwrap();
+        let read = |c: usize, g: usize| {
+            let x = &j.get("conds").unwrap().as_arr().unwrap()[c]
+                .get("gates")
+                .unwrap()
+                .as_arr()
+                .unwrap()[g];
+            let f = |k: &str| x.get(k).unwrap().as_f64().unwrap();
+            (f("read") / f("voiced"), f("reading") / f("updates"))
+        };
+        let (g15, g15u, wide) = (read(0, 0), read(0, 1), read(1, 0));
+        println!("10 dB breath: G15 {g15:?}, G15u {g15u:?}; 20 dB breath, G15 {wide:?}");
+        // only the gated frames separate the rules here: since the app's voice over noise is check_audio's (not the gate's floor),
+        // the shipped rule no longer turns the row "Too noisy" when its floor rises, and the chunks read before the gate closed keep
+        // a reading in the 6 s window to the end of the vowel
+        assert!(g15.0 < 0.7, "shipped rule read the held vowel: {g15:?}");
+        assert!(
+            g15u.0 > 0.95 && g15u.1 > 0.9,
+            "unvoiced-only rule gated the held vowel: {g15u:?}"
+        );
+        assert!(wide.0 > 0.95, "breath 20 dB under: {wide:?}");
+    }
+
+    #[test]
     fn gate_study_runs_w1f_and_b1h_with_and_without_each_gate() {
-        let names: Vec<String> = specs(5000.0, true).into_iter().map(|x| x.0).collect();
+        let names: Vec<String> = specs(5000.0, Study::Gate).into_iter().map(|x| x.0).collect();
         assert_eq!(names.len(), 2 * (1 + GATES.len()));
         assert!(names.contains(&"W1f".to_string()) && names.contains(&"B1h.G10".to_string()));
-        assert!(specs(5000.0, true)
+        assert!(specs(5000.0, Study::Gate)
             .iter()
             .all(|(n, s)| n.contains('.') == s.speech.is_some()));
-        assert_eq!(specs(5000.0, false).len(), candidates(5000.0).len());
+        assert_eq!(specs(5000.0, Study::Plain).len(), candidates(5000.0).len());
     }
 
     #[test]

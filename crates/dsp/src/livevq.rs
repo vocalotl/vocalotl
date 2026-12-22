@@ -75,6 +75,20 @@ pub struct SpeechGate {
     pub margin_db: f64,
     pub min_run: usize,
     pub theta: f64,
+    /// When old floor entries expire (`docs/research/prereg-live-octave-ref-breath-floor.md`, part B).
+    pub floor: FloorRule,
+}
+
+/// When the noise floor's old entries expire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FloorRule {
+    /// On every frame, voiced or not (the gate study's rule): in a held voiced stretch longer than `FLOOR_FRAMES` the floor rises
+    /// to the last unvoiced frame before it.
+    EveryFrame,
+    /// Only on unvoiced frames, as the app's live pitch `Classifier` (`floorRun`): in a held voiced stretch the floor stays where it
+    /// was. Only unvoiced runs of at least this many frames enter the floor and expire old entries (1: every unvoiced frame), so a
+    /// short dropout inside a held vowel does not become the floor.
+    UnvoicedOnly(usize),
 }
 
 /// Frames of the noise floor's memory (3 s at 10 ms), the same length as the app's live pitch (`FLOOR_N`); the expiry rule differs (see [`SpeechGate`]).
@@ -117,16 +131,35 @@ pub fn speech_frames_floor(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> 
     let mut dq: std::collections::VecDeque<(usize, f64)> = Default::default(); // unvoiced levels, increasing: the head is the floor
     let mut pending: Vec<usize> = vec![];
     let mut last: Option<usize> = None;
+    let (mut uv, mut uv_run): (Vec<(usize, f64)>, usize) = (vec![], 0); // unvoiced frames of the current run not yet in the floor
     for i in 0..n {
         let (f, db) = (f0.f0[i], lv[i]);
-        if f <= 0.0 && !silent[i] {
-            while dq.back().is_some_and(|&(_, d)| d >= db) {
-                dq.pop_back();
+        let min_run = match g.floor {
+            FloorRule::EveryFrame => 1,
+            FloorRule::UnvoicedOnly(r) => r.max(1),
+        };
+        if f <= 0.0 {
+            uv_run += 1;
+            if !silent[i] {
+                uv.push((i, db));
             }
-            dq.push_back((i, db));
+        } else {
+            uv_run = 0;
+            uv.clear();
         }
-        while dq.len() > 1 && dq.front().is_some_and(|&(j, _)| j + FLOOR_FRAMES <= i) {
-            dq.pop_front();
+        if f <= 0.0 && uv_run >= min_run {
+            for &(j, d) in &uv {
+                while dq.back().is_some_and(|&(_, b)| b >= d) {
+                    dq.pop_back();
+                }
+                dq.push_back((j, d));
+            }
+            uv.clear();
+        }
+        if g.floor == FloorRule::EveryFrame || (f <= 0.0 && uv_run >= min_run) {
+            while dq.len() > 1 && dq.front().is_some_and(|&(j, _)| j + FLOOR_FRAMES <= i) {
+                dq.pop_front();
+            }
         }
         floors[i] = dq.front().map(|&(_, fl)| fl);
         let vp = f0.voiced_prob.get(i).copied().unwrap_or(1.0);
@@ -155,12 +188,22 @@ pub fn speech_frames_floor(x: &[f32], fs: u32, f0: &F0Track, g: &SpeechGate) -> 
 /// The gates of the gate study (`docs/research/prereg-live-vq-gate.md`): name, margin over the noise floor (dB), shortest run (frames).
 pub const GATES: [(&str, f64, usize); 4] = [("G6", 6.0, 6), ("G10", 10.0, 8), ("G10L", 10.0, 15), ("G15", 15.0, 8)];
 
-/// A gate of [`GATES`] by name.
+/// A gate of [`GATES`] by name, with the gate study's floor rule (`FloorRule::EveryFrame`); with the suffix `u` (`G15u`) the floor
+/// moves only on unvoiced frames (`FloorRule::UnvoicedOnly(1)`), with `u5` only on unvoiced runs of at least 5 frames.
 pub fn gate(name: &str) -> Option<SpeechGate> {
-    GATES.iter().find(|g| g.0 == name).map(|g| SpeechGate {
+    let (base, floor) = match name.rfind('u') {
+        Some(k) => {
+            let r = &name[k + 1..];
+            let run = if r.is_empty() { 1 } else { r.parse().ok()? };
+            (&name[..k], FloorRule::UnvoicedOnly(run))
+        }
+        None => (name, FloorRule::EveryFrame),
+    };
+    GATES.iter().find(|g| g.0 == base).map(|g| SpeechGate {
         margin_db: g.1,
         min_run: g.2,
         theta: 0.0,
+        floor,
     })
 }
 
@@ -600,6 +643,7 @@ pub(crate) mod tests {
             margin_db: 10.0,
             min_run: 8,
             theta: 0.0,
+            floor: FloorRule::EveryFrame,
         };
         // noise at -50 dBFS; voiced frames at -48 dB (noise the tracker calls voiced) and a vowel at -30 dB
         let mut lv = vec![-50.0; 200];
@@ -632,6 +676,7 @@ pub(crate) mod tests {
             margin_db: f64::NEG_INFINITY,
             min_run: 1,
             theta: 0.0,
+            floor: FloorRule::EveryFrame,
         };
         let all = speech_frames(&x, 16000, &f0, &open);
         assert_eq!(all, vo);

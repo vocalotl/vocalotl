@@ -176,6 +176,14 @@ variants.push(
   ['live-target', 'aim=custom', 'live-target-custom', [390, 1440]],
   ['live-target', 'goal=none&aim=fem', 'live-target-nogoal', [390]],
 );
+// Map heard-as round (2026-12-22): heard-as on comparison voices. Design: docs/design/map-heard.md.
+variants.push(
+  ['map-heard', '', 'map-heard', [1280, 390], undefined, ['light', 'dark']],
+  ['map-heard', 'v=list', 'map-heard-list', [1280, 390], undefined, ['light', 'dark']],
+  ['map-heard', 'v=plot', 'map-heard-plot', [1280, 390], undefined, ['light', 'dark']],
+  ['map-heard', 's=less', 'map-heard-less', [1280, 390]],
+  ['map-heard', 'you=0', 'map-heard-noyou', [1280, 390]],
+);
 const onlyAt = process.argv.indexOf('--only'); // --only first-use,result-save : render just those output names (prefix match)
 const onlyList = onlyAt > 0 ? process.argv[onlyAt + 1].split(',') : null;
 const axeAt = process.argv.indexOf('--axe');
@@ -189,7 +197,7 @@ const axeAt = process.argv.indexOf('--axe');
   for (const [n, w, theme, q, name, vp] of jobs) {
     const only = vp; // 'viewport' = no full-page capture
     if (onlyList && !onlyList.some((o) => (name || n).startsWith(o))) continue;
-    const h = w === 1440 ? 900 : 844;
+    const h = w === 1440 ? 900 : w === 1280 ? 800 : 844;
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
     p.on('pageerror', (e) => console.error('page error in', n, e.message));
     await p.goto('file://' + path.join(here, n + '.html') + (theme || q ? '?' + [theme && 'theme=' + theme, q].filter(Boolean).join('&') : ''));
