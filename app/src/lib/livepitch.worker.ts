@@ -1,27 +1,9 @@
 // Worker of live pitch: the dsp WASM alone (not the aligner), so it is ready at once and the page stays responsive.
 // Messages in: init {rate}, block {audio}. Out: frames {frames, revised, sent} (t: performance.now() when the block that
 // produced them arrived at the worker, to measure latency), breath {reading} (live breathiness, about every 200 ms), ready.
-import { loadDsp, type BreathReading } from './dsp';
-import { PitchStream } from './livepitch';
+import { loadDsp } from './dsp';
+import { LiveFeed, type LiveIn } from './livefeed';
 
-export type LiveIn =
-  | { type: 'init'; rate: number }
-  | { type: 'reset' }
-  | { type: 'block'; audio: Float32Array; sent: number };
-
-let stream: PitchStream | null = null;
-const BREATH_EVERY_MS = 200;
-let pending: Float32Array[] = [];
-let lastBreath = 0;
-const concat = (parts: Float32Array[]) => {
-  const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
-  let o = 0;
-  for (const p of parts) {
-    out.set(p, o);
-    o += p.length;
-  }
-  return out;
-};
 const base = new URL(
   'data/',
   (self as unknown as { location: Location }).location.href.replace(
@@ -43,29 +25,7 @@ void dsp.then(() =>
   }),
 );
 
+const feed = dsp.then((d) => new LiveFeed(d, (m) => self.postMessage(m)));
 self.onmessage = async (e: MessageEvent<LiveIn>) => {
-  const m = e.data;
-  const d = await dsp;
-  if (m.type === 'reset') {
-    stream = null;
-    d.breathClose();
-    return;
-  }
-  if (m.type === 'init') {
-    pending = [];
-    lastBreath = performance.now();
-    d.breathOpen(m.rate);
-    stream = new PitchStream((p, r) => d.f0TrackVp(p, r), m.rate);
-    self.postMessage({ type: 'ready' });
-    return;
-  }
-  pending.push(m.audio);
-  const u = stream?.push(m.audio);
-  if (u) self.postMessage({ type: 'frames', ...u, sent: m.sent });
-  if (stream && performance.now() - lastBreath >= BREATH_EVERY_MS) {
-    lastBreath = performance.now();
-    const reading: BreathReading | null = d.breathPush(concat(pending));
-    pending = [];
-    self.postMessage({ type: 'breath', reading });
-  }
+  (await feed).handle(e.data);
 };
