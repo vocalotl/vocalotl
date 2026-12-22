@@ -244,7 +244,11 @@
   .spacer {
     flex: 1;
   }
-  :global(.iconbtn) {
+  .head h2 {
+    white-space: nowrap;
+  }
+  /* this card's menu button only: unscoped, the margin pulled the map's zoom buttons over each other */
+  .head :global(.iconbtn) {
     display: grid;
     place-items: center;
     width: var(--touch);
@@ -256,7 +260,7 @@
     color: var(--text);
     cursor: pointer;
   }
-  :global(.iconbtn:hover) {
+  .head :global(.iconbtn:hover) {
     background: var(--surface-2);
   }
   :global(.pmenu) {
@@ -439,7 +443,7 @@
       flex-direction: column;
     }
     .cuerow {
-      grid-template-columns: minmax(0, 1fr) minmax(72px, 110px) 20px;
+      grid-template-columns: minmax(min-content, 1fr) minmax(72px, 110px) 20px; /* the name keeps its longest word; the bar gives way */
       gap: var(--sp-3);
     }
   }

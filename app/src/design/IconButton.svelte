@@ -58,11 +58,15 @@
       color var(--dur-instant) var(--ease-standard),
       transform var(--dur-instant) var(--ease-standard);
   }
-  :global(.iconbtn:hover) {
+  :global(.iconbtn:disabled) {
+    cursor: default;
+  }
+  /* a disabled button is not clickable, so it does not answer the pointer */
+  :global(.iconbtn:hover:not(:disabled)) {
     background: var(--surface-2);
     color: var(--text);
   }
-  :global(.iconbtn:active) {
+  :global(.iconbtn:active:not(:disabled)) {
     transform: scale(0.96);
   }
   :global(.iconbtn.boxed) {
@@ -71,7 +75,7 @@
     border-radius: var(--r-md);
     box-shadow: var(--elev-1);
   }
-  :global(.iconbtn.boxed:hover) {
+  :global(.iconbtn.boxed:hover:not(:disabled)) {
     background: var(--surface-2);
   }
   :global(.tip kbd) {
