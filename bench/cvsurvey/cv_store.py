@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(HERE, "../../crates/pipeline/tools"))
 import mdc_fetch as M  # noqa: E402
 
 UA = {"User-Agent": "vocalotl-extract"}
+GH_TIMEOUT = 400  # a 2 GB part takes 60 to 140 s; stalled uploads took 8 to 19 minutes
 SUMS, PARTIAL = "SHA256SUMS", "SHA256SUMS.partial"
 
 
@@ -82,12 +83,18 @@ class Release:
 
     def gh(self, *a, tries=6):
         for k in range(tries):
-            r = subprocess.run(["gh", *a], capture_output=True)
+            try:
+                r = subprocess.run(["gh", *a], capture_output=True, timeout=GH_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                print(f"gh {a[0]} {a[1]}: no end after {GH_TIMEOUT} s, trying again")
+                err = "timed out"
+                continue
             if not r.returncode:
                 return r.stdout
+            err = r.stderr.decode()[:200]
             if k + 1 < tries:
                 time.sleep(5 * 2**k)
-        raise SystemExit(f"gh {a[0]} {a[1]} failed: {r.stderr.decode()[:200]}")
+        raise SystemExit(f"gh {a[0]} {a[1]} failed: {err}")
 
     def require_private(self):
         d = json.loads(self.gh("api", f"repos/{self.repo}"))

@@ -101,6 +101,18 @@ class Store(unittest.TestCase):
         self.assertRaises(SystemExit, self.go, rel, bytes(len(DATA)))
         self.assertNotIn(S.SUMS, rel.files)
 
+    def test_stalled_gh_is_tried_again(self):
+        ok = S.subprocess.CompletedProcess([], 0, b"done", b"")
+        stall = S.subprocess.TimeoutExpired("gh", 1)
+        with mock.patch.object(S.subprocess, "run", side_effect=[stall, ok]), quiet():
+            self.assertEqual(S.Release("x").gh("release", "upload"), b"done")
+        with (
+            mock.patch.object(S.subprocess, "run", side_effect=[stall] * 6),
+            quiet(),
+            self.assertRaises(SystemExit),
+        ):
+            S.Release("x").gh("release", "upload")
+
     def test_public_repository_gets_nothing(self):
         rel = FakeRelease(private=False)
         self.assertRaises(SystemExit, self.go, rel)
