@@ -1,0 +1,178 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css"><link rel="stylesheet" href="assets/goals.css"><link rel="stylesheet" href="assets/perception.css">
+<script src="assets/icons.js"></script><script src="assets/goals-icons.js"></script><script src="assets/practice-icons.js"></script><script src="assets/build-icons.js"></script><script src="assets/shell.js"></script><script src="assets/reference-sample.js"></script><script src="assets/charts.js"></script><script src="assets/goals.js"></script><script src="assets/perception.js"></script>
+<title>Heard as: one range on one scale (vocalotl mockup)</title>
+<!-- Design: docs/design/heard-range-2.md. Query: v=concepts (c=a|b|c) | glance | axes | card (s=clear|middle|lop|wide|less) | why | map (s=less) | list.
+     concepts, glance and axes are comparison sheets, not screens. EX: ranges the app's own model gives for four made-up sets of cues (2,000 draws).
+     The ranges of map voices follow a mock rule; they are not the model's values. -->
+<style>
+/* ---------- the scale: a thin track, one capped bar, one diamond. x: -1.5 .. 1.5 = 0 .. 100 % ---------- */
+.rs{position:relative;height:32px;margin:0 12px}
+.rs .trk{position:absolute;left:-12px;right:-12px;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--axis)}
+.rs .mid{position:absolute;left:50%;top:50%;bottom:-2px;width:2px;margin-left:-1px;background:var(--border-strong)}
+.rs .bar{position:absolute;top:50%;height:14px;margin-top:-7px;background:var(--rc)}
+.rs .bar::before,.rs .bar::after{content:"";position:absolute;top:-5px;bottom:-5px;width:4px;border-radius:2px;background:var(--rc)}
+.rs .bar::before{left:0}.rs .bar::after{right:0}
+/* a gap between cap and track: teal on the grey track alone is 2.9:1 */
+.rs .bar::before{box-shadow:-2px 0 0 var(--surface)}.rs .bar::after{box-shadow:2px 0 0 var(--surface)}
+/* runs past the end of the scale: an arrow head instead of a cap */
+.rs .bar.ol::before,.rs .bar.or::after{width:12px;top:-5px;bottom:-5px;border-radius:0}
+.rs .bar.ol::before{left:-12px;clip-path:polygon(100% 0,0 50%,100% 100%)}
+.rs .bar.or::after{right:-12px;clip-path:polygon(0 0,100% 50%,0 100%)}
+/* knocked out of the bar, so the range stays one connected span */
+.rs .me{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;transform:rotate(45deg);background:var(--you-ring)}
+.you-c{--rc:var(--you)}.voice-c{--rc:var(--accent)}
+.ends{position:relative;display:flex;justify-content:space-between;font-size:var(--fs-sm);color:var(--text-muted);margin-top:2px}
+.ends .m{position:absolute;left:50%;transform:translateX(-50%)}
+.rs.s{height:20px;margin:0 8px}.rs.s .trk{height:2px;margin-top:-1px;left:-8px;right:-8px}
+.rs.s .bar{height:8px;margin-top:-4px}.rs.s .bar::before,.rs.s .bar::after{width:3px;top:-3px;bottom:-3px}
+.rs.s .bar.ol::before,.rs.s .bar.or::after{width:8px;top:-2px;bottom:-2px}.rs.s .bar.ol::before{left:-8px}.rs.s .bar.or::after{right:-8px}
+.rs.s .mid{top:1px;bottom:1px;width:2px}
+/* two lanes on one scale (voice above, you below) */
+.lanes .rs{height:30px}.lanes .rs .mid{top:0;bottom:0}
+.rkey{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);font-size:var(--fs-sm);color:var(--text-muted)}
+.rkey span{display:inline-flex;align-items:center;gap:8px}
+.kb{position:relative;display:inline-block;flex:none;width:24px;height:6px;background:var(--rc)}.kb::before,.kb::after{content:"";position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:var(--rc)}.kb::before{left:0}.kb::after{right:0}
+.kb.me-k{height:10px}.kb.me-k>i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;transform:rotate(45deg);background:var(--you-ring)}
+.kd{flex:none;width:11px;height:11px;transform:rotate(45deg);border:2px solid var(--you);background:var(--you-ring);margin:0 2px}
+/* concepts B and C */
+.hill{display:block;width:100%;height:84px;overflow:visible}
+.hill .a{fill:var(--you);opacity:.16}.hill .in{fill:var(--you);opacity:.34}.hill .ln{fill:none;stroke:var(--you);stroke-width:2.5;vector-effect:non-scaling-stroke}
+.hbox{position:relative;margin:0 12px}.hbox .trk{position:absolute;left:-12px;right:-12px;bottom:0;height:4px;margin-bottom:-2px;border-radius:2px;background:var(--axis)}
+.hbox .mid{position:absolute;left:50%;top:0;bottom:-8px;width:2px;margin-left:-1px;background:var(--border-strong)}
+.hbox .me{position:absolute;bottom:0;width:15px;height:15px;margin:0 0 -7.5px -7.5px;transform:rotate(45deg);background:var(--you);box-shadow:0 0 0 3px var(--you-ring)}
+.dotb{height:84px}.dotb i{position:absolute;width:var(--d);height:var(--d);margin-left:calc(var(--d)/-2);border-radius:50%;background:var(--you)}
+.cbox+.ends{margin-top:12px}
+/* cards and lists */
+.heard{display:flex;flex-direction:column;gap:var(--sp-3)}
+.hh{display:flex;align-items:center;gap:var(--sp-2)}.hh .ic{display:grid;color:var(--text-muted)}
+h3.h{margin:0;font-size:var(--fs-sm);font-weight:var(--fw-semibold)}
+.hans{font-family:var(--font-display);font-size:var(--fs-md);font-weight:var(--fw-semibold);line-height:1.25}
+.miss{display:flex;gap:var(--sp-2);font-size:var(--fs-sm);color:var(--text-muted)}
+.warnic{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;background:var(--warn-soft);color:var(--warn)}
+.warnic.sm{width:36px;height:36px}
+.two{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-4);padding:var(--sp-3) 0}.two+.two{border-top:1px solid var(--border)}.two b,.two .xs{display:block}
+.mapcard{position:relative;padding:var(--sp-3)}
+.maptools{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-1) var(--sp-2) var(--sp-3);border-bottom:1px solid var(--border);margin-bottom:var(--sp-2)}
+.ctrls{display:flex;gap:var(--sp-1);margin-left:auto}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}.kv>div{background:var(--surface-2);border-radius:var(--r-md);padding:var(--sp-3)}.kv .num{font-size:var(--fs-2xl);font-weight:600}
+.tablecard{padding:0;overflow:hidden}
+.lhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);padding:var(--sp-4) var(--sp-5) var(--sp-2)}
+.vt th,.vt td{padding-left:8px!important;padding-right:8px!important}
+.vt .hd{width:220px}
+.vrows .li{align-items:flex-start;padding:var(--sp-3) var(--sp-2);border-radius:0}.vrows .li:hover{background:none}
+.hline{display:flex;align-items:center;gap:var(--sp-2)}.hline .ic{display:grid;color:var(--text-muted)}.hline .g{flex:1;min-width:0;max-width:240px}
+.lessw{display:inline-flex;align-items:center;gap:6px;min-height:20px;font-size:var(--fs-xs)}.lessw svg{color:var(--warn)}
+.g .ends{font-size:var(--fs-xs);margin-top:0}
+.youm{display:grid;place-items:center;width:44px;height:44px;flex:none}
+.nw,.card-head h2,.sheet .row b,.sheet .row .xs{white-space:nowrap}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:var(--sp-5)}
+.ax{display:grid;gap:var(--sp-4)}.ax h2{margin:0 0 var(--sp-2);font-size:var(--fs-sm)}.ax .r{display:grid;grid-template-columns:84px 1fr;gap:var(--sp-3);align-items:center;font-size:var(--fs-sm)}
+.gl{display:grid;grid-template-columns:84px repeat(3,minmax(0,1fr));gap:var(--sp-3) var(--sp-4);align-items:center;font-size:var(--fs-sm)}.gl .hill,.gl .dotb{height:26px}.gl .hbox .me{width:7px;height:7px;margin:0 0 -3.5px -3.5px;box-shadow:0 0 0 1.5px var(--you-ring)}.gl .hbox .trk{height:2px;margin-bottom:-1px}
+@media (max-width:639px){.cuerow.q{gap:12px;grid-template-columns:minmax(0,1fr) 80px 20px}
+ .main.hasheet{padding-bottom:350px}.mapcard{padding:var(--sp-2)}.maptools{padding:0 0 var(--sp-2)}.pagehead h1{font-size:var(--fs-xl)}#cnt{display:none}
+ .lhead{padding:var(--sp-3) var(--sp-4) var(--sp-2)}.hline .g{max-width:none}
+ .gl{grid-template-columns:52px repeat(3,minmax(0,1fr));gap:var(--sp-3) var(--sp-2);font-size:var(--fs-xs)}.ax .r{grid-template-columns:60px 1fr}
+}
+.nn{display:none}
+@media (max-width:359px){.w{display:none}.nn{display:inline}.vrows .main-t{white-space:nowrap}.card-head{gap:4px!important}.cuerow.q{grid-template-columns:minmax(0,1fr) 40px 16px!important;gap:6px!important}.cuerow .nm{gap:var(--sp-2)}.sheet>.row:nth-child(2){gap:var(--sp-2)}}
+</style></head><body>
+<div class="app" id="app"><main class="main" id="main"><div class="wrap" id="w"></div></main></div>
+<script>
+const EX={"clear":{"p":1.017,"lo":0.499,"hi":1.313,"top":[["audio-lines","Pitch","200 Hz",1,1],["scan-search","Vowel brightness","+0.06",1,1],["audio-waveform","“s” brightness","6.4 kHz",1,1]],"miss":[],"llr":[4.62,9.42,12.16],"dots":[0.424,0.543,0.638,0.698,0.736,0.776,0.81,0.842,0.873,0.901,0.935,0.968,1.001,1.028,1.063,1.108,1.154,1.203,1.278,1.401],"dens":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.001,0.003,0.006,0.009,0.012,0.017,0.024,0.038,0.062,0.101,0.159,0.234,0.323,0.42,0.531,0.67,0.845,1.044,1.237,1.393,1.494,1.535,1.52,1.452,1.335,1.186,1.024,0.862,0.701,0.544,0.401,0.282,0.192,0.127]},"middle":{"p":0.089,"lo":-0.329,"hi":0.423,"top":[["trending-up","Upper pitch","196 Hz",1,1],["scan-search","Vowel brightness","+0.01",1,1],["audio-waveform","“s” brightness","5.7 kHz",1,1]],"miss":[],"llr":[-4.26,0.82,3.92],"dots":[-0.382,-0.29,-0.228,-0.181,-0.145,-0.115,-0.091,-0.068,-0.04,-0.016,0.008,0.045,0.077,0.119,0.156,0.198,0.243,0.292,0.369,0.512],"dens":[0,0,0,0,0,0,0,0,0,0,0,0,0.001,0.002,0.005,0.008,0.012,0.02,0.037,0.07,0.128,0.218,0.344,0.504,0.7,0.933,1.195,1.449,1.635,1.703,1.653,1.531,1.39,1.252,1.113,0.965,0.805,0.645,0.496,0.37,0.269,0.191,0.13,0.084,0.054,0.035,0.022,0.014,0.008,0.005,0.002,0.001,0,0,0,0,0,0,0,0,0]},"lop":{"p":0.448,"lo":-0.06,"hi":0.769,"top":[["trending-up","Upper pitch","222 Hz",1,1],["audio-waveform","“s” brightness","5.9 kHz",1,1],["audio-lines","Pitch","166 Hz",0,0]],"miss":[],"llr":[-0.78,4.15,7.12],"dots":[-0.113,-0.024,0.056,0.12,0.164,0.2,0.237,0.27,0.302,0.335,0.372,0.403,0.436,0.472,0.506,0.548,0.593,0.65,0.719,0.853],"dens":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.001,0.003,0.006,0.01,0.017,0.029,0.054,0.1,0.176,0.282,0.407,0.533,0.654,0.783,0.935,1.104,1.262,1.381,1.446,1.462,1.435,1.371,1.269,1.136,0.984,0.821,0.657,0.504,0.373,0.268,0.188,0.128,0.084,0.054,0.034,0.022,0.013,0.007,0.004,0.002,0.001,0,0]},"wide":{"p":0.09,"lo":-0.73,"hi":0.976,"top":[["scan-search","Vowel brightness","+0.07",1,3],["audio-waveform","“s” brightness","4.2 kHz",-1,2],["move-horizontal","Vowel spread","0.33",0,0]],"miss":["Pitch","Upper pitch","Pitch variation","Resonance"],"llr":[-4.27,0.44,4.72],"dots":[-0.867,-0.629,-0.487,-0.393,-0.296,-0.213,-0.137,-0.086,-0.036,0.028,0.101,0.179,0.246,0.325,0.401,0.484,0.576,0.696,0.855,1.146],"dens":[0.003,0.003,0.005,0.009,0.015,0.022,0.029,0.039,0.052,0.068,0.084,0.101,0.121,0.145,0.17,0.197,0.229,0.268,0.317,0.374,0.43,0.479,0.516,0.547,0.583,0.631,0.693,0.761,0.811,0.821,0.792,0.746,0.71,0.69,0.679,0.67,0.659,0.645,0.626,0.597,0.558,0.511,0.457,0.405,0.36,0.325,0.295,0.265,0.235,0.204,0.176,0.152,0.13,0.109,0.089,0.072,0.058,0.046,0.037,0.031,0.028]}};
+const Q=new URLSearchParams(location.search),v=Q.get('v')||'card',s=Q.get('s')||'clear',c0=Q.get('c')||'a',phone=innerWidth<640,W=document.getElementById('w');
+document.body.dataset.page={map:'map',list:'map'}[v]||'home';shell();
+// the shared mock shell still says Practice; the app's last tab is Live (AppNav.svelte)
+document.querySelectorAll('.navlink,.tab').forEach(a=>{if(!/Practice/.test(a.textContent))return;a.innerHTML=a.classList.contains('tab')?`<span class="pill">${icon('audio-lines',22)}</span>Live`:`${icon('audio-lines',22)}<span class="lbl">Live</span>`;});
+
+/* ---------- the scale ---------- */
+const E=1.5,pc=x=>(Math.max(-E,Math.min(E,x))+E)/(2*E)*100;
+const place=x=>x<-1?'the masculine end':x<-.2?'the masculine side':x<=.2?'the middle':x<=1?'the feminine side':'the feminine end';
+const share=h=>Math.round(pc(h.hi)-pc(h.lo));
+const span=h=>{const a=place(h.lo),b=place(h.hi);return `${a===b?a:a+' to '+b}, ${share(h)} % of the scale`;};
+// a range wholly past an end keeps a stub of 4 % so that something is drawn
+function bar(h,cls,o={}){let a=pc(h.lo),b=pc(h.hi);if(b-a<4){if(b>=96)a=b-4;else b=a+4;}
+ return `<i class="bar ${cls} ${h.lo<-E?'ol':''} ${h.hi>E?'or':''}" style="left:${a}%;width:${b-a}%"></i>${o.me?`<i class="me" style="left:${pc(h.p)}%"></i>`:''}`;}
+const rs=(h,{cls='you-c',small,me=cls==='you-c'&&!small,aria}={})=>`<div class="rs ${small?'s':''}" ${aria?`role="img" aria-label="${aria}"`:'aria-hidden="true"'}><i class="trk"></i><i class="mid"></i>${bar(h,cls,{me})}</div>`;
+const ends=`<div class="ends" aria-hidden="true"><span>Masculine</span><span class="m">Middle</span><span>Feminine</span></div>`;
+const ends2=`<div class="ends" aria-hidden="true"><span>Masculine</span><span>Feminine</span></div>`;
+// headline from the range alone: where the bar lies against the middle mark
+function title(h){if(share(h)>=50)return 'Wide range';if(h.lo>=.2)return 'May sound feminine';if(h.hi<=-.2)return 'May sound masculine';
+ const f=h.lo>=0?1:h.hi<=0?0:h.hi/(h.hi-h.lo);return f>=2/3?'Middle to feminine':f<=1/3?'Masculine to middle':'Around the middle';}
+const mineAria=h=>`This take: ${place(h.p)}. Possible range: ${span(h)}.`;
+const mineKey=`<div class="rkey" aria-hidden="true"><span><i class="kd"></i>This take</span><span><i class="kb you-c"></i>Possible range</span></div>`;
+// concept B: the draws as a hill; the middle 90 % darker
+function hill(h){const X=i=>i/60*100,mx=5,Y=d=>40-d/mx*40*2.4,pts=h.dens.map((d,i)=>[X(i),Y(d)]),line=pts.map(p=>p.join(' ')).join('L'),inn=pts.filter(p=>p[0]>=pc(h.lo)&&p[0]<=pc(h.hi));
+ return `<div class="hbox cbox" role="img" aria-label="${mineAria(h)}"><i class="mid"></i><svg class="hill" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="M0 40L${line}L100 40Z"/><path class="in" d="M${inn[0][0]} 40L${inn.map(p=>p.join(' ')).join('L')}L${inn[inn.length-1][0]} 40Z"/><path class="ln" d="M${line}"/></svg><i class="trk"></i><i class="me" style="left:${pc(h.p)}%"></i></div>`;}
+// concept C: 20 equally likely takes as dots, stacked
+function dots(h,small){const d=small?5:11,w=small?.17:.115,st={};
+ return `<div class="hbox cbox" role="img" aria-label="${mineAria(h)}"><i class="mid"></i><div class="dotb" style="--d:${d}px" aria-hidden="true">${h.dots.map(x=>{const b=Math.round(x/w),n=st[b]=(st[b]||0)+1;return `<i style="left:${pc(b*w)}%;bottom:${3+(n-1)*(d+1)}px"></i>`;}).join('')}</div><i class="trk"></i></div>`;}
+const draw={a:h=>rs(h,{aria:mineAria(h)}),b:hill,c:h=>dots(h)};
+const exp=`<span class="badge accent">${icon('flask-conical',12)}Experimental</span>`;
+const chead=(id='ph')=>`<div class="card-head"><span class="ico">${icon('ear',18)}</span><h2 id="${id}">Heard as</h2><span class="badge exp">${icon('flask-conical',12)}Experimental</span><span class="spacer"></span><button class="iconbtn" aria-label="Perception estimate options" aria-haspopup="menu" style="margin:-6px -8px -6px 0">${icon('ellipsis',20)}</button></div>`;
+
+/* ---------- comparison sheets ---------- */
+const CASES=[['clear','Clear'],['middle','Middle'],['lop','To one side'],['wide','Widest']];
+function concepts(){W.innerHTML=`<div class="pagehead"><h1>${{a:'A. Span',b:'B. Hill',c:'C. 20 takes'}[c0]}</h1></div><div class="cgrid" id="shot">${CASES.map(([k])=>`<section class="card perc" aria-label="${title(EX[k])}"><div class="answer">${title(EX[k])}</div><div>${draw[c0](EX[k])}${ends}</div></section>`).join('')}</div>`;}
+function glance(){W.innerHTML=`<div class="pagehead"><h1>At list size</h1></div><section class="card" id="shot"><div class="gl"><span></span><b>A. Span</b><b>B. Hill</b><b>C. 20 takes</b>${CASES.map(([k,t])=>`<span>${t}</span>${rs(EX[k],{small:true,aria:mineAria(EX[k])})}${hill(EX[k])}${dots(EX[k],true)}`).join('')}</div></section>`;}
+function axes(){const P=x=>1/(1+Math.exp(-x)),mk=(k,f)=>{const l=EX[k].llr.map(f);return{lo:l[0],p:l[1],hi:l[2]};};
+ const T=[['Probability (rejected)',x=>P(x)*3-1.5],['Log-odds (rejected)',x=>x/14*1.5],['Position (chosen)',null]];
+ W.innerHTML=`<div class="pagehead"><h1>Same four ranges, three scales</h1></div><section class="card ax" id="shot">${T.map(([t,f])=>`<div><h2>${t}</h2>${CASES.map(([k,n])=>`<div class="r"><span>${n}</span>${(h=>rs(h,{me:false,aria:`${n}: ${share(h)} % of the scale`}))(f?mk(k,f):EX[k])}</div>`).join('')}</div>`).join('')}</section>`;}
+
+/* ---------- your card ---------- */
+const cues=l=>`<div class="cuelist" role="list" aria-label="Cues that moved it most">${l.map(([ic,n,t,d,m])=>`<div class="cuerow q" role="listitem"><div class="nm"><span class="ic">${icon(ic,18)}</span><div><b>${n}</b><span class="xs">${t}</span></div></div><div class="div" aria-hidden="true"><span class="f ${d>0?'r':'l'}" style="width:${m*15}%"></span></div><span class="ar" aria-hidden="true">${icon(m?d>0?'arrow-right':'arrow-left':'minus',16)}</span><span class="vh">${m?d>0?'toward feminine':'toward masculine':'little or no effect'}</span></div>`).join('')}</div>`;
+const foot=t=>`<div class="row" style="gap:var(--sp-3);flex-wrap:wrap"><a href="heard-range-2.html?v=why" class="btn btn-secondary">${icon('list-checks',18)}Cues and evidence</a><span class="xs muted">${t}</span></div>`;
+const TILES={clear:['200','189–212 Hz','107','104–110 %'],middle:['149','142–157 Hz','100','97–103 %'],lop:['166','158–175 Hz','103','100–106 %'],less:['104','98–110 Hz','119','115–123 %']};
+function card(){const h=EX[s],t=TILES[s];
+ const tile=(ic,n,a,u,ci)=>`<section class="card metric" aria-label="${n}"><div class="label">${icon(ic,16)}${n}</div>${a?`<div class="top"><span class="val">${a}</span><span class="unit">${u}</span></div><div class="ci">${ci}</div>`:`<div class="muted">Not measured</div>`}</section>`;
+ const body=s==='less'?`<div class="row" style="gap:var(--sp-4)"><span class="warnic">${icon('circle-help',26)}</span><div class="answer" role="status">Less certain</div></div><div role="list" aria-label="Unusual cues">${[['Resonance','119 %','Above most'],['Pitch','104 Hz','Below most']].map(([n,a,b])=>`<div class="two" role="listitem"><span><b>${n}</b><span class="xs muted">${a}</span></span><span class="sm muted">${b}</span></div>`).join('')}</div>${foot('Unusual for the reference voices. No estimate.')}`
+ :`<div class="answer" role="status">${title(h)}</div><div>${rs(h,{aria:mineAria(h)})}${ends}</div>${mineKey}${cues(h.top)}${h.miss.length?`<p class="miss">${icon('minus',16)}<span>${h.miss.join(', ')}: not measured</span></p>`:''}${foot('Not your gender.')}`;
+ W.innerHTML=`<div class="pagehead"><div><div class="sub">Tue, Dec 22 · 08:10 AM · Rainbow</div><h1>Your result today</h1></div></div>
+ <div class="grid2">${t?tile('audio-lines','Pitch',t[0],'Hz',t[1])+tile('waves','Resonance',t[2],'%',t[3]):tile('audio-lines','Pitch')+tile('waves','Resonance')}</div>
+ <section class="card perc" id="shot" aria-labelledby="ph">${chead()}${body}</section>`;}
+
+/* ---------- cues and evidence ---------- */
+function why(){W.style.maxWidth='860px';W.innerHTML=`<div><a href="heard-range-2.html" class="row sm" style="gap:6px;min-height:44px">${icon('arrow-left',16)}Back</a><div class="pagehead"><div><h1 class="row" style="gap:var(--sp-3);flex-wrap:wrap">How it works <span class="badge exp" style="font-family:var(--font-sans)">${icon('flask-conical',12)}Experimental</span></h1><div class="sub">Model version 1 · 4883abd3</div></div></div></div>
+ <section class="card" id="shot" aria-label="About this estimate" style="display:grid;gap:var(--sp-4)"><p>${LIMIT_NOTE}</p>
+ <div>${rs(EX.lop,{aria:mineAria(EX.lop)})}${ends}</div>
+ <ul style="list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-3)" class="sm">
+ <li class="row" style="gap:var(--sp-3)"><i class="kd" style="margin:0 8.5px" aria-hidden="true"></i><span>This take.</span></li>
+ <li class="row" style="gap:var(--sp-3);flex-wrap:nowrap"><i class="kb you-c" style="width:28px" aria-hidden="true"></i><span>Takes vary: your usual result may be anywhere on the bar. Fewer cues, longer bar.</span></li>
+ <li class="row" style="gap:var(--sp-3);flex-wrap:nowrap"><span style="width:28px;display:grid;place-items:center;flex:none" class="muted">${icon('move-horizontal',18)}</span><span>Near the ends: typical voices the model learned from. Not a share of listeners.</span></li></ul>
+ <p class="sm muted row" style="gap:var(--sp-2);align-items:flex-start;flex-wrap:nowrap">${icon('flask-conical',16)}<span>Uses labelled reference voices. Agreement with listeners is still being tested.</span></p></section>
+ <section class="card" aria-labelledby="c1"><h2 id="c1" style="font-size:var(--fs-md)">Seven cues</h2>${cues(EX.lop.top)}</section>`;}
+
+/* ---------- map and list ---------- */
+const YOU=EX.lop,you={f0:166,sc:1.03,f0ci:[158,175],scci:[1.0,1.06]};
+// mock rule: typical male and female voices land near -1 and 1, widths as the model's (0.68 to 1.0)
+function heard(q){const r=k=>{const x=Math.sin((q.i+1)*k)*43758.5;return x-Math.floor(x);},p=2.4*Math.log(q.p[0]/152)+5*(q.p[1]-1.02)+(r(12.9)-.5)*.5,w=.68+r(78.2)*.32;return{p,lo:p-w/2,hi:p+w/2};}
+const seg=L=>`<div class="seg" role="group" aria-label="View"><button aria-pressed="${!L}">${icon('map',16)}Map</button><button aria-pressed="${L}">${icon('list',16)}List</button></div>`;
+const chips=`<div class="chips scrollrow" role="group" aria-label="Show" tabindex="0"><button class="chip" aria-pressed="true">${icon('check',14)}Gender labels</button><span class="sep"></span><button class="chip" aria-pressed="true">${icon('check',14)}LibriSpeech <span class="count">1,871</span></button><button class="chip" aria-pressed="true">${icon('check',14)}VCTK <span class="count">105</span></button></div>`;
+const mk=p=>`<svg width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true">${p[2]==='F'?'<circle r="5.5" fill="var(--female)"/>':'<path d="M0 -6L5.5 4L-5.5 4Z" fill="var(--male)"/>'}</svg>`;
+const sg=(x,d)=>{const r=+x.toFixed(d);return r===0?(0).toFixed(d):(r<0?'−':'+')+Math.abs(r).toFixed(d);};
+const vk=`<div class="rkey" aria-hidden="true"><span><i class="kb voice-c"></i>One take</span><span><i class="kb you-c me-k"><i></i></i>You</span></div>`;
+const both=(h,small)=>`<div class="lanes" role="img" aria-label="One take: ${span(h)}. You: ${span(YOU)}.">${rs(h,{cls:'voice-c',small})}${rs(YOU,{small})}</div>${ends}`;
+function map(){document.getElementById('app').classList.add('has-inspector');document.getElementById('main').classList.add('hasheet');W.style.gap='var(--sp-4)';
+ const less=s==='less',sel=nearest(186,1.06,1,p=>p[3]==='L'&&p[2]==='F')[0],p=sel.p,h=heard(sel);
+ W.innerHTML=`<div class="pagehead"><h1>Map</h1><span class="spacer"></span>${seg(false)}</div>${chips}<section class="card mapcard" aria-label="Voice map"><div class="maptools"><span class="xs muted" id="cnt"></span><div class="ctrls"><button class="iconbtn boxed" aria-label="Zoom in">${icon('plus',20)}</button><button class="iconbtn boxed" aria-label="Zoom out">${icon('minus',20)}</button><button class="iconbtn boxed" aria-label="Find me">${icon('locate-fixed',18)}</button></div></div><div class="chart" id="map"></div></section>`;
+ const m=freeMap(document.getElementById('map'),{ar:phone?1.05:.6,xd:[115,230],yd:phone?[.9,1.16]:[.88,1.17],r:phone?3:4,op:.3,labels:true,xticks:[125,150,175,200,225],you,sel:p,aria:'Map of comparison voices by pitch and resonance. You: 166 Hz, 103 %.'});
+ document.getElementById('cnt').textContent=m.count+' voices in view';
+ const st=stDiff(you.f0,p[0]),dp=(p[1]-you.sc)*100;
+ const lessRow=`<div class="row" style="gap:var(--sp-3)"><span class="warnic sm">${icon('circle-help',20)}</span><div class="hans">Less certain</div></div><p class="xs muted">Unusual for the reference voices.</p>`;
+ if(!phone)document.getElementById('app').insertAdjacentHTML('beforeend',`<aside class="inspector" aria-label="Selected voice"><div class="row">${mk(p)}<div style="flex:1"><h2 style="font-size:var(--fs-lg);margin:0">Female voice</h2><div class="xs muted">LibriSpeech · clip ${clipLen(sel.i)} s · label</div></div><button class="iconbtn" aria-label="Close">${icon('x',20)}</button></div>
+ <div class="row">${ring(0,{lg:true,label:'Play voice clip'})}<button class="btn btn-secondary" style="flex:1">${icon('arrow-left-right',16)}Play mine, then this</button></div>
+ <div class="kv"><div><div class="xs muted">Pitch</div><span class="num">${p[0].toFixed(0)}</span> <span class="muted sm">Hz</span></div><div><div class="xs muted">Resonance</div><span class="num">${Math.round(p[1]*100)}</span> <span class="muted sm">%</span></div></div>
+ <section aria-label="Compared with you"><h3 class="h">Compared with you</h3><div class="sm" style="margin-top:var(--sp-2)"><span class="muted">Pitch</span> <b>${sg(st,1)} st</b> · <span class="muted">Resonance</span> <b>${sg(dp,0)} pts</b></div></section>
+ <section class="heard" id="shot" aria-label="Heard as"><div class="hh"><span class="ic">${icon('ear',18)}</span><h3 class="h">Heard as</h3>${exp}</div>${less?lessRow:`<div class="hans">${title(h)}</div><div>${both(h)}</div>${vk}`}</section></aside>`);
+ else document.body.insertAdjacentHTML('beforeend',`<section class="sheet phone-only" id="sheet" aria-label="Selected voice"><div class="grab"></div><div class="row">${mk(p)}<b>Female voice</b><span class="xs muted">LibriSpeech · ${clipLen(sel.i)} s</span><span class="spacer"></span><button class="iconbtn" aria-label="Close">${icon('x',20)}</button></div>
+ <div class="row">${ring(0,{label:'Play voice clip'})}<div style="flex:1"><b class="num" style="font-size:var(--fs-xl)">${p[0].toFixed(0)}</b> <span class="sm muted">Hz</span> <b class="num" style="font-size:var(--fs-xl);margin-left:var(--sp-2)">${Math.round(p[1]*100)}</b> <span class="sm muted">%</span><div class="xs muted">${sg(st,1)} st · ${sg(dp,0)} pts vs you</div></div></div>
+ <div class="heard" id="shotrow" style="margin-top:var(--sp-2);gap:var(--sp-2)"><div class="hh"><span class="ic">${icon('ear',16)}</span><span class="vh">Heard as:</span>${less?`<span style="color:var(--warn);display:grid">${icon('circle-help',16)}</span>`:''}<b class="sm">${less?'Less certain':title(h)}</b></div>${less?'':`<div>${both(h)}</div>${vk}`}</div></section>`);}
+function list(){const all=nearest(you.f0,you.sc,900),pick=(phone?[0,14,120,300,500,850]:[0,2,3,14,40,60,120,300,500,700]).map(n=>all[n]);
+ const lab=p=>p[2]==='F'?'Female':'Male',cor=p=>p[3]==='L'?'LibriSpeech':'VCTK',lessAt=phone?4:6;
+ const hc=(q,i)=>i===lessAt?`<span class="vh">Heard as: </span><span class="lessw">${icon('circle-help',16)}Less certain</span>`:`${rs(heard(q),{cls:'voice-c',small:true})}<span class="vh">Heard as: ${title(heard(q))}. One take: ${span(heard(q))}</span>`;
+ const mine=`${rs(YOU,{small:true})}${ends2}<span class="vh">Heard as: ${title(YOU)}. ${mineAria(YOU)}</span>`,yd=`<span class="youm"><i class="mk you"></i></span>`;
+ W.style.gap='var(--sp-4)';W.innerHTML=`<div class="pagehead"><h1>Map</h1><span class="spacer"></span>${seg(true)}</div>${chips}<section class="card tablecard" id="shot" aria-labelledby="lt"><div class="lhead"><h2 id="lt" style="font-size:var(--fs-md)">Closest to you</h2><span class="xs muted w">1,976 voices</span><span class="spacer"></span><div class="rkey" style="font-size:var(--fs-xs)" aria-hidden="true"><span><i class="kb voice-c"></i>One take</span></div></div>
+ ${phone?`<div class="vrows" role="list" style="padding:0 var(--sp-2) var(--sp-2)"><div class="li" role="listitem">${yd}<div style="flex:1;min-width:0"><div class="main-t">You <span class="xs muted">166 Hz · 103 %</span></div><div class="hline" style="align-items:flex-start"><span class="ic" style="height:20px;place-items:center">${icon('ear',14)}</span><div class="g">${mine}</div></div></div><span style="width:44px;flex:none"></span></div>${pick.map((q,i)=>`<div class="li" role="listitem">${ring(0,{label:'Play voice, '+q.p[0].toFixed(0)+' Hz'})}<div style="flex:1;min-width:0"><div class="main-t">${q.p[0].toFixed(0)} Hz · ${Math.round(q.p[1]*100)} % <span class="xs muted w">${lab(q.p)}</span></div><div class="xs"><span class="nw">Pitch <b>${sg(stDiff(you.f0,q.p[0]),1)}</b> st<span class="w"> ·</span></span> <span class="nw">Resonance <b>${sg((q.p[1]-you.sc)*100,0)}</b> pts</span></div><div class="hline"><span class="ic">${icon('ear',14)}</span><div class="g">${hc(q,i)}</div></div><div class="xs muted nw"><span class="w">${clipLen(q.i)} s clip</span><span class="nn">${lab(q.p)}</span> · ${cor(q.p)}</div></div><button class="iconbtn" aria-label="Show ${q.p[0].toFixed(0)} Hz on the map">${icon('locate-fixed',18)}</button></div>`).join('')}</div>`
+ :`<table class="vt"><caption class="vh">Comparison voices closest to you, after your own result</caption><thead><tr><th scope="col">Play</th><th scope="col" class="r">Pitch</th><th scope="col" class="r">Resonance</th><th scope="col">Pitch vs you</th><th scope="col">Resonance vs you</th><th scope="col">Heard as</th><th scope="col">Label</th><th scope="col">Dataset</th><th scope="col"><span class="vh">Show on map</span></th></tr></thead><tbody><tr><td>${yd}<span class="vh">You</span></td><td class="r"><b>166</b> Hz</td><td class="r"><b>103</b> %</td><td colspan="2"><b>You</b></td><td class="hd">${mine}</td><td></td><td></td><td></td></tr>${pick.map((q,i)=>`<tr><td>${ring(0,{label:'Play voice, '+q.p[0].toFixed(0)+' Hz'})}</td><td class="r"><b>${q.p[0].toFixed(0)}</b> Hz</td><td class="r"><b>${Math.round(q.p[1]*100)}</b> %</td><td><b>${sg(stDiff(you.f0,q.p[0]),1)}</b> <span class="muted">st</span></td><td><b>${sg((q.p[1]-you.sc)*100,0)}</b> <span class="muted">pts</span></td><td class="hd">${hc(q,i)}</td><td>${lab(q.p)}</td><td class="muted">${cor(q.p)}</td><td><button class="iconbtn" aria-label="Show ${q.p[0].toFixed(0)} Hz on the map">${icon('locate-fixed',18)}</button></td></tr>`).join('')}</tbody></table>`}</section>`;}
+({concepts,glance,axes,card,why,map,list})[v]();
+</script></body></html>

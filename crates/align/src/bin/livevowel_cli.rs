@@ -21,7 +21,7 @@ fn main() {
         let bytes = std::fs::read(f[1]).expect("audio");
         let x: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
         let mut out: Vec<f32> = vec![];
-        if m.norm == 1 {
+        if m.norm != 0 {
             let mut lv = LiveVowel::new(&m);
             for blk in x.chunks(1600) {
                 let t = std::time::Instant::now();

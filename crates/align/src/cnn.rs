@@ -8,10 +8,14 @@
 //! Format CNN3 (live vowel labeller, `train/train_live.py`): magic 0x434e4e33, each layer has a sixth i32 `right` (look-ahead frames of the
 //! layer; left padding dil (k-1) - right), and an i32 normalisation kind follows n_classes (0 = whole recording, 1 = causal,
 //! `features::CausalNorm`). CNN2 layers are centred (right = dil (k-1) / 2) with normalisation 0.
+//! Format CNN4 (whole-vowel labeller, `train/train_vowel3.py`): as CNN3 plus layer kind 3 = separable residual (h = h + ReLU(P (D h)), D one
+//! dilated filter of k taps per channel, P a full matrix; its depthwise part, cin x f32 scale and int8 (K, C), comes before the usual scale, bias
+//! and weights of P with k = 1), and normalisation 2 (`features::CausalNorm2`), whose 40 x f32 prior shape follows the log prior.
 use crate::features::{FrontEnd, NMEL};
 
 pub const MAGIC: i32 = 0x434e4e32;
 pub const MAGIC3: i32 = 0x434e4e33;
+pub const MAGIC4: i32 = 0x434e4e34;
 
 pub struct Layer {
     pub cout: usize,
@@ -23,6 +27,8 @@ pub struct Layer {
     pub right: usize,
     pub bias: Vec<f32>,
     pub w: Vec<f32>, // (K, Cin, Cout), dequantised once at load
+    /// Depthwise filters (K, C) of a separable layer (kind 3; `w` is then (1, Cin, Cout)), else empty.
+    pub dw: Vec<f32>,
 }
 
 pub struct Model {
@@ -31,8 +37,11 @@ pub struct Model {
     pub range: f32,
     pub scale: f32,
     pub log_prior: Vec<f32>,
-    /// Feature normalisation: 0 = over the whole recording (`FrontEnd::features`), 1 = causal (`CausalNorm`).
+    /// Feature normalisation: 0 = over the whole recording (`FrontEnd::features`), 1 = causal (`CausalNorm`), 2 = causal with a prior
+    /// (`CausalNorm2`).
     pub norm: i32,
+    /// Prior spectral shape of normalisation 2 (NMEL values), else empty.
+    pub shape: Vec<f32>,
     pub fe: FrontEnd,
 }
 
@@ -46,10 +55,10 @@ fn rd_f(b: &[u8], o: usize) -> Result<f32, String> {
 impl Model {
     pub fn load(b: &[u8]) -> Result<Model, String> {
         let magic = rd_i(b, 0)?;
-        if magic != MAGIC && magic != MAGIC3 {
+        if magic != MAGIC && magic != MAGIC3 && magic != MAGIC4 {
             return Err("bad magic".into());
         }
-        let v3 = magic == MAGIC3;
+        let v3 = magic != MAGIC;
         let n = rd_i(b, 4)? as usize;
         if n == 0 || n > 64 {
             return Err("bad layer count".into());
@@ -63,7 +72,11 @@ impl Model {
             if k == 0 || right > d * (k - 1) {
                 return Err("bad layer padding".into());
             }
-            dims.push((g(0)?, g(1)?, k, d, rd_i(b, o + 16)?, right));
+            let kind = rd_i(b, o + 16)?;
+            if kind == 3 && (magic != MAGIC4 || g(0)? != g(1)?) {
+                return Err("bad separable layer".into());
+            }
+            dims.push((g(0)?, g(1)?, k, d, kind, right));
             o += if v3 { 24 } else { 20 };
         }
         let ncls = rd_i(b, o)? as usize;
@@ -82,22 +95,32 @@ impl Model {
             log_prior.push(rd_f(b, o + 4 * i)?);
         }
         o += 4 * ncls;
+        let shape = if norm == 2 { (0..NMEL).map(|i| rd_f(b, o + 4 * i)).collect::<Result<Vec<f32>, _>>()? } else { vec![] };
+        o += 4 * shape.len();
         let mut layers = vec![];
         for &(cout, cin, k, dil, kind, right) in &dims {
+            let mut dw = vec![];
+            if kind == 3 {
+                let sc: Vec<f32> = (0..cin).map(|i| rd_f(b, o + 4 * i)).collect::<Result<_, _>>()?;
+                o += 4 * cin;
+                let raw = b.get(o..o + k * cin).ok_or("model file truncated")?;
+                dw = raw.iter().enumerate().map(|(i, &q)| (q as i8) as f32 * sc[i % cin]).collect();
+                o += k * cin;
+            }
             let sc: Vec<f32> = (0..cout).map(|i| rd_f(b, o + 4 * i)).collect::<Result<_, _>>()?;
             o += 4 * cout;
             let bias: Vec<f32> = (0..cout).map(|i| rd_f(b, o + 4 * i)).collect::<Result<_, _>>()?;
             o += 4 * cout;
-            let nw = k * cin * cout;
+            let nw = if kind == 3 { 1 } else { k } * cin * cout;
             let raw = b.get(o..o + nw).ok_or("model file truncated")?;
             let w: Vec<f32> = raw.iter().enumerate().map(|(i, &q)| (q as i8) as f32 * sc[i % cout]).collect();
             o += nw;
-            layers.push(Layer { cout, cin, k, dil, kind, right, bias, w });
+            layers.push(Layer { cout, cin, k, dil, kind, right, bias, w, dw });
         }
         if layers[0].cin != NMEL || layers[n - 1].cout != ncls {
             return Err("model dimensions do not match the front-end".into());
         }
-        Ok(Model { layers, ncls, range, scale, log_prior, norm, fe: FrontEnd::new() })
+        Ok(Model { layers, ncls, range, scale, log_prior, norm, shape, fe: FrontEnd::new() })
     }
 
     /// Look-ahead of the whole network in frames (sum over layers).
@@ -172,6 +195,12 @@ impl Model {
 
     /// Features (T x NMEL) -> log posteriors (T x ncls).
     pub fn forward(&self, feat: &[f32]) -> Vec<f32> {
+        if self.layers.iter().any(|l| l.kind == 3) {
+            let mut s = CnnStream::new(self);
+            let mut out = s.push(self, feat);
+            out.extend(s.finish(self));
+            return out;
+        }
         let t = feat.len() / NMEL;
         let w = self.layers[0].cout;
         let mut h = vec![0f32; t * w];
@@ -210,10 +239,10 @@ impl Model {
 
     /// Audio (16 kHz mono) -> (T, log posteriors T x ncls).
     pub fn posteriors(&self, audio: &[f32]) -> (usize, Vec<f32>) {
-        let feat = if self.norm == 1 {
-            crate::features::features_causal(&self.fe, audio, self.range, self.scale)
-        } else {
-            self.fe.features(audio, self.range, self.scale)
+        let feat = match self.norm {
+            1 => crate::features::features_causal(&self.fe, audio, self.range, self.scale),
+            2 => crate::features::features_causal2(&self.fe, audio, &self.shape, self.range, self.scale),
+            _ => self.fe.features(audio, self.range, self.scale),
         };
         let t = feat.len() / NMEL;
         if t == 0 {
@@ -233,12 +262,13 @@ pub struct CnnStream {
     n_in: Vec<usize>,
     n_out: Vec<usize>,
     nz: Vec<(usize, f32)>,
+    z: Vec<f32>, // depthwise output of one frame (separable layers)
 }
 
 impl CnnStream {
     pub fn new(m: &Model) -> CnnStream {
         let n = m.layers.len();
-        CnnStream { bufs: vec![vec![]; n], base: vec![0; n], n_in: vec![0; n], n_out: vec![0; n], nz: vec![] }
+        CnnStream { bufs: vec![vec![]; n], base: vec![0; n], n_in: vec![0; n], n_out: vec![0; n], nz: vec![], z: vec![] }
     }
 
     /// Frames of log posteriors produced so far.
@@ -276,7 +306,23 @@ impl CnnStream {
                 let pad = left as isize;
                 for t in from..upto {
                     self.nz.clear();
-                    for kk in 0..l.k {
+                    if l.kind == 3 {
+                        self.z.clear();
+                        self.z.resize(l.cin, 0.0);
+                        for kk in 0..l.k {
+                            let src = t as isize + (kk * l.dil) as isize - pad;
+                            if src < 0 || src >= n_in as isize {
+                                continue;
+                            }
+                            let o = (src as usize - base) * l.cin;
+                            let (xs, ws) = (&buf[o..o + l.cin], &l.dw[kk * l.cin..(kk + 1) * l.cin]);
+                            for ((z, x), w) in self.z.iter_mut().zip(xs).zip(ws) {
+                                *z += x * w;
+                            }
+                        }
+                        self.nz.extend(self.z.iter().enumerate().map(|(ci, &v)| (ci * l.cout, v)));
+                    }
+                    for kk in 0..if l.kind == 3 { 0 } else { l.k } {
                         let src = t as isize + (kk * l.dil) as isize - pad;
                         if src < 0 || src >= n_in as isize {
                             continue;
@@ -311,7 +357,7 @@ impl CnnStream {
                             }
                         }
                     }
-                    if l.kind == 1 {
+                    if l.kind == 1 || l.kind == 3 {
                         let o = (t - base) * l.cin;
                         for co in 0..l.cout {
                             row[co] += buf[o + co];

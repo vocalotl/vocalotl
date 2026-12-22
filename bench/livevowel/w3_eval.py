@@ -1,0 +1,692 @@
+"""Per-vowel scoring of the whole-vowel study (docs/research/prereg-live-vowels-3.md): from frame posteriors to one resonance value per vowel, against
+the value the same measurement gives with the true label and boundaries. Prints and writes pooled figures only.
+   w3_eval.py explore STREAMS OUT.json --model NAME=livevowel.bin [--model ...] [--sweep]
+   w3_eval.py recorded STREAMS --cmudict FILE    the recorded path on the same audio (<cond>/<spk>.rec.f32)
+   w3_eval.py lp STREAMS --model NAME=FILE       only the posteriors (<cond>/<spk>.NAME.lp)
+STREAMS: w3_data.py `streams`/`held` output, with <cond>/<spk>.rec.f32 (the recorded path) when present.
+A true vowel counts when its own interval can be measured (voiced and loud long enough); `right` = it gets a value within TOL of its true-label value."""
+
+import argparse, glob, json, os, subprocess, sys, tempfile
+from concurrent.futures import ProcessPoolExecutor
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "../../crates/align/train"))
+CLASSES = json.load(open(os.path.join(HERE, "../../crates/align/train/classes.json")))
+CLASSES = CLASSES["classes"] if isinstance(CLASSES, dict) else CLASSES
+VOW = ["aa", "ae", "ah", "ao", "eh", "er", "ih", "iy", "uh", "uw"]
+VID = np.array([CLASSES.index(v) for v in VOW])
+DIPH = [CLASSES.index(v) for v in ("aw", "ay", "ey", "ow", "oy")]
+G = np.full(len(CLASSES), -1)
+G[VID] = np.arange(10)
+WV = os.path.join(HERE, "whole/target/release/vocalotl-wholevowel")
+CLI = os.path.join(HERE, "../../crates/align/target/release/livevowel_cli")
+COLS, TOL, NC = 25, 0.05, len(CLASSES)
+TOLS = (0.03, 0.05, 0.075)
+
+
+class Stream:
+    def __init__(s, root, arm, cond, spk):
+        s.arm, s.cond, s.spk, s.base = arm, cond, spk, f"{root}/{arm}/{cond}/{spk}"
+        z = np.load(f"{root}/{arm}/{spk}.npz")
+        s.start, s.end, s.cls, s.sex = (
+            z["start"],
+            z["end"],
+            z["cls"].astype(int),
+            str(z["sex"]),
+        )
+        s.u0, s.u1, s.text = z["u0"], z["u1"], [str(t) for t in z["text"]]
+        s.name = f"{arm}/{cond}"
+
+    def audio(s):
+        return np.fromfile(s.base + ".i16", np.int16).astype(np.float32) / 32768
+
+    def lp(s, name):
+        return np.fromfile(f"{s.base}.{name}.lp", np.float32).reshape(-1, NC)
+
+    def sig(s):
+        return np.fromfile(s.base + ".f0", np.float32)
+
+
+def load(root):
+    out = []
+    for d in sorted(glob.glob(f"{root}/*/*/")):
+        arm, cond = d.rstrip("/").split("/")[-2:]
+        out += [
+            Stream(root, arm, cond, os.path.basename(f)[:-4])
+            for f in sorted(glob.glob(d + "*.i16"))
+        ]
+    return out
+
+
+def posteriors(ss, name, model):
+    with tempfile.TemporaryDirectory() as t:
+        jobs = [[] for _ in range(4)]
+        for i, s in enumerate(ss):
+            jobs[i % 4].append(s)
+        ps = []
+        for k, j in enumerate(jobs):
+            with open(f"{t}/{k}.tsv", "w") as f:
+                for i, s in enumerate(j):
+                    s.audio().tofile(f"{t}/{k}_{i}.f32")
+                    f.write(f"{i}\t{t}/{k}_{i}.f32\n")
+            os.makedirs(f"{t}/o{k}")
+            ps.append(
+                subprocess.Popen(
+                    [CLI, model, f"{t}/{k}.tsv", f"{t}/o{k}"],
+                    stdout=subprocess.PIPE,
+                    text=True,
+                )
+            )
+        for p in ps:
+            print(name, p.communicate()[0].strip().split("\n")[-1])
+            assert p.returncode == 0
+        for k, j in enumerate(jobs):
+            for i, s in enumerate(j):
+                (
+                    os.replace(f"{t}/o{k}/{i}.lp", f"{s.base}.{name}.lp")
+                    if os.stat(t).st_dev == os.stat(os.path.dirname(s.base)).st_dev
+                    else np.fromfile(f"{t}/o{k}/{i}.lp", np.float32).tofile(
+                        f"{s.base}.{name}.lp"
+                    )
+                )
+
+
+def measure(ss, ivs, min_piece=0.05):
+    """ivs: per stream (n, 2) start, end -> per stream (n, COLS)."""
+    with tempfile.TemporaryDirectory() as t:
+        with open(f"{t}/l.tsv", "w") as f:
+            for i, (s, v) in enumerate(zip(ss, ivs)):
+                if not os.path.exists(s.base + ".f32"):
+                    s.audio().tofile(s.base + ".f32")
+                np.asarray(v, np.float32).reshape(-1, 2).tofile(f"{t}/{i}.iv")
+                f.write(f"{s.base}.f32\t{t}/{i}.iv\t{t}/{i}.out\t{s.base}.f0\n")
+        subprocess.run(
+            [WV, f"{t}/l.tsv", "--threads", "4", "--min-piece", str(min_piece)],
+            check=True,
+        )
+        return [
+            np.fromfile(f"{t}/{i}.out", np.float32).reshape(-1, COLS)
+            for i in range(len(ss))
+        ]
+
+
+def recorded(ss, cmudict):
+    """The recorded path (known text) on every utterance of the streams -> <spk>.rec.f32 rows (start, end, vowel) in stream time."""
+    import wave
+
+    with tempfile.TemporaryDirectory() as t:
+        jobs = []
+        for i, s in enumerate(ss):
+            x = np.fromfile(s.base + ".i16", np.int16)
+            for j, (a, b) in enumerate(zip(s.u0, s.u1)):
+                with wave.open(f"{t}/{i}_{j}.wav", "wb") as w:
+                    w.setnchannels(1)
+                    w.setsampwidth(2)
+                    w.setframerate(16000)
+                    w.writeframes(
+                        x[int(round(a * 16000)) : int(round(b * 16000))].tobytes()
+                    )
+                jobs.append((i, a, f"{t}/{i}_{j}", s.text[j]))
+        with open(f"{t}/l.tsv", "w", encoding="utf-8") as f:
+            f.writelines(f"{p}.wav\t{x}\t{p}.out\n" for _, _, p, x in jobs)
+        subprocess.run([WV, f"{t}/l.tsv", "--recorded", cmudict], check=True)
+        out = [[np.zeros((0, 3), np.float32)] for _ in ss]
+        for i, a, p, _ in jobs:
+            r = np.fromfile(p + ".out", np.float32).reshape(-1, 3)
+            r[:, :2] += a
+            out[i].append(r)
+        for s, r in zip(ss, out):
+            np.concatenate(r).astype(np.float32).tofile(s.base + ".rec.f32")
+    print("recorded path on", len(jobs), "utterances")
+
+
+def values(m):
+    """(n, COLS) -> value under each of the ten vowels (n, 10)."""
+    f, h = m[:, 5:15], m[:, 15:25]
+    return np.where(np.isfinite(f), 0.5 * f + 0.5 * h, h)
+
+
+# ---- decoders: lp (T, NC) -> segments (n, 2) in labeller frames [a, b) and weights over the ten vowels (n, 10) --------------------------------
+def runs(lab):
+    """[a, b) of the runs of equal lab >= 0."""
+    e = np.flatnonzero(np.diff(np.concatenate([[-9], lab, [-9]])) != 0)
+    return [(a, b, lab[a]) for a, b in zip(e[:-1], e[1:]) if lab[a] >= 0]
+
+
+def onehot(k):
+    return np.eye(10)[np.asarray(k, int)].reshape(-1, 10)
+
+
+def dec_frames(lp, theta):
+    am = lp.argmax(1)
+    g = G[am]
+    lab = np.where((g >= 0) & (np.exp(lp[np.arange(len(lp)), am]) >= theta), g, -1)
+    r = runs(lab)
+    return np.array([(a, b) for a, b, _ in r]).reshape(-1, 2), onehot(
+        [k for *_, k in r]
+    )
+
+
+def bigram(streams_or_tables):
+    c = np.full((NC, NC), 0.5)
+    for seq in streams_or_tables:
+        np.add.at(c, (seq[:-1], seq[1:]), 1)
+    np.fill_diagonal(c, 0.5)
+    return np.log(c / c.sum(1, keepdims=True))
+
+
+def viterbi(lp, logA, prior, kappa, lm, alpha, dmin=3, stay=0.8):
+    """State sequence (T,) of classes: HMM with dmin tied states per class, scores kappa (lp - alpha log prior), bigram weight lm."""
+    s = kappa * (lp - alpha * prior)
+    T = len(s)
+    N = NC * dmin
+    A = lm * logA + np.log(1 - stay)
+    d = np.full((NC, dmin), -1e9)
+    d[:, 0] = s[0]
+    bp_e = np.empty((T, NC), np.int16)
+    bp_l = np.empty(
+        (T, NC), bool
+    )  # last state: came from the state before (True) or stayed
+    ls = np.log(stay)
+    for t in range(1, T):
+        x = d[:, -1][:, None] + A
+        e = x.argmax(0)
+        bp_e[t] = e
+        n = np.empty_like(d)
+        n[:, 0] = x[e, np.arange(NC)]
+        n[:, 1:-1] = d[:, :-2]
+        adv, st = d[:, -2], d[:, -1] + ls
+        bp_l[t] = adv > st
+        n[:, -1] = np.where(bp_l[t], adv, st)
+        d = n + s[t][:, None]
+    out = np.empty(T, int)
+    c = int(d[:, -1].argmax())
+    k = dmin - 1
+    for t in range(T - 1, -1, -1):
+        out[t] = c if t else c
+        if t == 0:
+            break
+        if k == dmin - 1:
+            k = dmin - 2 if bp_l[t, c] else k
+        elif k > 0:
+            k -= 1
+        else:
+            out[t] = c
+            c = int(bp_e[t, c])
+            k = dmin - 1
+    return out
+
+
+def seg_of_states(st, lp):
+    """Runs of one class -> segments whose class is one of the ten vowels, with the posterior weights of the ten over the segment."""
+    r = [(a, b, k) for a, b, k in runs(st) if G[k] >= 0]
+    return np.array([(a, b) for a, b, _ in r]).reshape(-1, 2), onehot(
+        [G[k] for *_, k in r]
+    )
+
+
+def soften(seg, lp, beta, mode):
+    w = []
+    for a, b in seg:
+        q = lp[a:b][:, VID]
+        z = beta * (q.mean(0) if mode == "log" else np.log(np.exp(q).mean(0) + 1e-9))
+        z = np.exp(z - z.max())
+        w.append(z / z.sum())
+    return np.array(w).reshape(-1, 10)
+
+
+def seg_time(seg):
+    """Labeller frames -> interval: F0 frame k (10 ms k) takes labeller frame k - 1 (centred at 12.5 ms + 10 ms j)."""
+    seg = np.asarray(seg, float).reshape(-1, 2)
+    return np.stack([0.01 * (seg[:, 0] + 1) - 0.005, 0.01 * seg[:, 1] + 0.005], 1)
+
+
+# ---- scoring -----------------------------------------------------------------------------------------------------------------------
+class Truth:
+    def __init__(t, ss):
+        t.k = [np.flatnonzero(G[s.cls] >= 0) for s in ss]
+        m = measure(ss, [np.stack([s.start[k], s.end[k]], 1) for s, k in zip(ss, t.k)])
+        t.m = m
+        t.lab = [G[s.cls[k]] for s, k in zip(ss, t.k)]
+        t.all = [values(x) for x in m]
+        t.val = [v[np.arange(len(l)), l] for v, l in zip(t.all, t.lab)]
+
+
+def assign(s, iv):
+    """Index of the reference phone each interval overlaps most (-1 none) and the overlap (s)."""
+    a = np.full(len(iv), -1)
+    ov = np.zeros(len(iv))
+    for i, (x, y) in enumerate(iv):
+        lo = np.searchsorted(s.end, x, "right")
+        hi = np.searchsorted(s.start, y, "left")
+        if hi > lo:
+            o = np.minimum(s.end[lo:hi], y) - np.maximum(s.start[lo:hi], x)
+            a[i] = lo + o.argmax()
+            ov[i] = o.max()
+    return a, ov
+
+
+def score(ss, tr, ivs, ws, meas=None, extra=False):
+    """Pooled figures of shown values: intervals (s) and vowel weights per stream."""
+    meas = meas or measure(ss, ivs)
+    rows, dots, spk = [], [], []
+    for i, s in enumerate(ss):
+        v = values(meas[i]) if len(meas[i]) else np.zeros((0, 10))
+        w = ws[i]
+        val = (
+            np.where((w > 0) & ~np.isfinite(v), np.nan, w * np.nan_to_num(v)).sum(1)
+            if len(v)
+            else np.zeros(0)
+        )
+        a, ov = assign(s, ivs[i])
+        fin = np.isfinite(val)
+        pos = {k: j for j, k in enumerate(tr.k[i])}
+        best = {}
+        for d in np.flatnonzero(fin):
+            j = pos.get(a[d])
+            if j is not None and (j not in best or ov[d] > ov[best[j]]):
+                best[j] = d
+        for j in range(len(tr.val[i])):
+            t = tr.val[i][j]
+            d = best.get(j)
+            rows.append(
+                (
+                    i,
+                    tr.lab[i][j],
+                    t,
+                    val[d] if d is not None else np.nan,
+                    -1 if d is None else (w[d].argmax() if w[d].max() else -1),
+                )
+            )
+        for d in np.flatnonzero(fin):
+            j = pos.get(a[d])
+            t = tr.val[i][j] if j is not None else np.nan
+            dots.append((i, -2 if a[d] < 0 else s.cls[a[d]], val[d], t))
+        tv = tr.val[i][np.isfinite(tr.val[i])]
+        if fin.sum() > 5 and len(tv) > 5:
+            spk.append(
+                (np.mean(val[fin]) - np.mean(tv), np.std(val[fin]), np.std(tv), s.sex)
+            )
+    r = np.array(rows, float).reshape(-1, 5)
+    d = np.array(dots, float).reshape(-1, 4)
+    ok = np.isfinite(r[:, 2])
+    m = r[ok]
+    e = m[:, 3] - m[:, 2]
+    g = np.isfinite(e)
+    out = dict(
+        vowels=len(r),
+        measurable=float(ok.mean()),
+        given=float(g.mean()),
+        right_label=float((m[:, 4] == m[:, 1]).mean()),
+    )
+    for t in TOLS:
+        out[f"right_{t}"] = float((np.abs(np.where(g, e, 9)) <= t).mean())
+    out["dots"] = len(d)
+    out["dot_right"] = (
+        float((np.abs(np.nan_to_num(d[:, 2] - d[:, 3], nan=9)) <= TOL).mean())
+        if len(d)
+        else 0.0
+    )
+    out["dot_not_vowel"] = (
+        float(np.mean([G[int(c)] < 0 if c >= 0 else True for c in d[:, 1]]))
+        if len(d)
+        else 0.0
+    )
+    out["dot_diphthong"] = float(np.isin(d[:, 1], DIPH).mean()) if len(d) else 0.0
+    out["err_med"] = float(np.median(e[g])) if g.any() else None
+    out["err_mad"] = float(np.median(np.abs(e[g]))) if g.any() else None
+    out["bias"] = {
+        VOW[k]: [
+            round(float(np.median(e[g & (m[:, 1] == k)])), 3),
+            int((m[:, 1] == k).sum()),
+            round(float((np.abs(np.where(g, e, 9)) <= TOL)[m[:, 1] == k].mean()), 3),
+        ]
+        for k in range(10)
+        if (g & (m[:, 1] == k)).any()
+    }
+    if spk:
+        q = np.array([x[:3] for x in spk])
+        sx = np.array([x[3] for x in spk])
+        out["spk_bias"] = float(q[:, 0].mean())
+        out["spk_bias_sd"] = float(q[:, 0].std())
+        out["sd_live"] = float(np.median(q[:, 1]))
+        out["sd_true"] = float(np.median(q[:, 2]))
+        for x in "FM":
+            i = [k for k, s in enumerate(ss) if s.sex == x]
+            f = ok & np.isin(r[:, 0], i)
+            if f.any():
+                er = r[f, 3] - r[f, 2]
+                out["right_" + x] = float(
+                    (np.abs(np.nan_to_num(er, nan=9)) <= TOL).mean()
+                )
+    return out
+
+
+HEAD = (
+    "given",
+    "right_label",
+    "right_0.03",
+    "right_0.05",
+    "right_0.075",
+    "dots",
+    "dot_right",
+    "dot_not_vowel",
+    "err_mad",
+    "spk_bias",
+    "sd_live",
+    "sd_true",
+)
+
+
+def show(name, o):
+    print(
+        f"{name:44s}",
+        " ".join(
+            f"{o[k]:6d}"
+            if k == "dots"
+            else f"{o.get(k) if o.get(k) is not None else float('nan'):6.3f}"
+            for k in HEAD
+        ),
+        flush=True,
+    )
+
+
+def breakdown(ss, tr, name, theta=0.5):
+    """Why true, measurable vowels get no or a wrong label under today's rule, and what a wrong label costs on the true interval."""
+    c = dict(
+        n=0,
+        unmeasurable_short=0,
+        unmeasurable_unvoiced=0,
+        right=0,
+        wrong_vowel=0,
+        unsure_right=0,
+        unsure_neighbour=0,
+        diphthong=0,
+        consonant=0,
+        silence=0,
+        split=0,
+    )
+    cost = np.zeros((10, 10, 3))
+    lost = {}
+    for i, s in enumerate(ss):
+        lp = s.lp(name)
+        for j, k in enumerate(tr.k[i]):
+            c["n"] += 1
+            L = tr.lab[i][j]
+            mrow = tr.m[i][j]
+            if not np.isfinite(tr.val[i][j]):
+                c[
+                    "unmeasurable_unvoiced"
+                    if mrow[2] < 5 and mrow[0] >= 5
+                    else "unmeasurable_short"
+                ] += 1
+                continue
+            a = max(int(round(s.start[k] * 100 - 1.25)), 0)
+            b = max(int(round(s.end[k] * 100 - 1.25)), a + 1)
+            q = lp[a:b]
+            if not len(q):
+                continue
+            am = q.argmax(1)
+            p = np.exp(q[np.arange(len(q)), am])
+            keep = np.where((G[am] >= 0) & (p >= theta), G[am], -1)
+            best = max(((y - x, v) for x, y, v in runs(keep)), default=(0, -1))
+            maj = np.bincount(am, minlength=NC).argmax()
+            if best[0] >= 5:
+                key = "right" if best[1] == L else "wrong_vowel"
+                if key == "wrong_vowel":
+                    lost[(L, best[1])] = lost.get((L, best[1]), 0) + 1
+            elif G[maj] >= 0:
+                key = (
+                    ("split" if (keep >= 0).mean() >= 0.6 else "unsure_right")
+                    if G[maj] == L
+                    else "unsure_neighbour"
+                )
+            else:
+                key = (
+                    "diphthong"
+                    if maj in DIPH
+                    else "silence"
+                    if maj == 0
+                    else "consonant"
+                )
+            c[key] += 1
+            e = tr.all[i][j] - tr.val[i][j]
+            for v in range(10):
+                if np.isfinite(e[v]):
+                    cost[L, v] += (1, e[v], abs(e[v]) <= TOL)
+    n = np.maximum(cost[:, :, 0], 1)
+    top = sorted(lost.items(), key=lambda x: -x[1])[:12]
+    return dict(
+        counts=c,
+        cost_mean=np.round(cost[:, :, 1] / n, 3).tolist(),
+        cost_within=np.round(cost[:, :, 2] / n, 3).tolist(),
+        confusions=[
+            (VOW[a], VOW[b], k, round(float(cost[a, b, 1] / n[a, b]), 3))
+            for (a, b), k in top
+        ],
+    )
+
+
+def held(ss, name, logA, ex):
+    """Held vowels: per hold (without its first and last 0.1 s) the share of frames with the vowel sung, the number of labels a dot stream every
+    0.3 s would show, whether one label covers at least 90 % of it, and the spread of those dots' values."""
+    out = {}
+    for tag, kind, p in (
+        ("today", "frames", dict(theta=0.5)),
+        ("vit", "vit", dict(kappa=1.0, lm=1.0, alpha=0.5)),
+    ):
+        dec = list(ex.map(job, [(s, name, kind, p, (logA, np.zeros(NC))) for s in ss]))
+        rows = []
+        ivs = []
+        ws = []
+        for i, (s, (seg, w)) in enumerate(zip(ss, dec)):
+            lab = np.full(len(s.lp(name)), -1)
+            for (a, b), k in zip(seg, w.argmax(1)):
+                lab[a:b] = k
+            iv, ww = [], []
+            for x, y, c in zip(s.start, s.end, s.cls):
+                q = lab[int(x * 100) + 10 : int(y * 100) - 10]
+                if len(q) < 30:
+                    continue
+                n = np.bincount(q[q >= 0], minlength=10)
+                rows.append(
+                    (
+                        G[c],
+                        (q == G[c]).mean(),
+                        n.max() / len(q),
+                        n.argmax() if n.max() else -1,
+                        (q >= 0).mean(),
+                        i,
+                        len(iv),
+                        len(q) // 30,
+                    )
+                )
+                for k in range(len(q) // 30):
+                    z = q[30 * k : 30 * k + 30]
+                    m = np.bincount(z[z >= 0], minlength=10)
+                    iv.append((x + 0.1 + 0.3 * k, x + 0.4 + 0.3 * k))
+                    ww.append(
+                        np.eye(10)[m.argmax()] if m.max() >= 15 else np.full(10, np.nan)
+                    )
+            ivs.append(np.array(iv).reshape(-1, 2))
+            ws.append(np.array(ww).reshape(-1, 10))
+        ms = measure(ss, ivs)
+        vals = [
+            (values(m) * w).sum(1) if len(m) else np.zeros(0) for m, w in zip(ms, ws)
+        ]
+        for v in (0, 7, 9):
+            r = [x for x in rows if x[0] == v]
+            dots = [vals[x[5]][x[6] : x[6] + x[7]] for x in r]
+            sd = [np.nanstd(d) for d in dots if np.isfinite(d).sum() >= 3]
+            o = out[f"{tag} {VOW[v]}"] = dict(
+                holds=len(r),
+                right_frames=float(np.mean([x[1] for x in r])),
+                one_label=float(np.mean([x[2] >= 0.9 for x in r])),
+                any_vowel=float(np.mean([x[4] for x in r])),
+                dots_with_value=float(np.mean(np.isfinite(np.concatenate(dots)))),
+                value_sd=float(np.median(sd)) if sd else None,
+                main_labels={
+                    VOW[k]: int(sum(x[3] == k for x in r))
+                    for k in range(10)
+                    if any(x[3] == k for x in r)
+                },
+            )
+            print("held", name, tag, VOW[v], json.dumps(o))
+    return out
+
+
+def job(x):
+    """One decoding of one stream (for the process pool)."""
+    s, name, kind, p, aux = x
+    lp = s.lp(name)
+    if kind == "frames":
+        return dec_frames(lp, p["theta"])
+    st = viterbi(lp, aux[0], aux[1], p["kappa"], p["lm"], p["alpha"], p.get("dmin", 3))
+    return seg_of_states(st, lp)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd")
+    ap.add_argument("streams")
+    ap.add_argument("out", nargs="?")
+    ap.add_argument("--model", action="append", default=[])
+    ap.add_argument("--labels", default="")
+    ap.add_argument("--cmudict")
+    ap.add_argument("--sweep", action="store_true")
+    a = ap.parse_args()
+    ss = load(a.streams)
+    if a.cmd == "recorded":
+        return recorded(ss, a.cmudict)
+    models = [m.split("=", 1) for m in a.model]
+    for n, f in models:
+        if f != "have":
+            posteriors(ss, n, f)
+    if a.cmd == "lp":
+        return
+    import pandas as pd, common
+
+    df = pd.read_parquet(a.labels)
+    logA = bigram(
+        [
+            np.array(
+                [
+                    common.CID.get(common.strip(p), 0) if p not in common.SILS else 0
+                    for p in r
+                ]
+            )
+            for r in df.phones
+        ]
+    )
+    groups = {}
+    for s in ss:
+        if s.arm != "held":
+            groups.setdefault(s.name, []).append(s)
+    res = {}
+    ex = ProcessPoolExecutor(4)
+    for n, _ in models:
+        hs = [s for s in ss if s.arm == "held"]
+        if hs:
+            res[f"held {n}"] = held(hs, n, logA, ex)
+    print(f"{'':44s}", " ".join(f"{h[-6:]:>6s}" for h in HEAD))
+    for g, gs in groups.items():
+        tr = Truth(gs)
+        R = res[g] = {}
+
+        def put(name, ivs, ws, **k):
+            R[name] = score(gs, tr, ivs, ws, **k)
+            show(f"{g} {name}", R[name])
+
+        tiv = [np.stack([s.start[k], s.end[k]], 1) for s, k in zip(gs, tr.k)]
+        R["measurable"] = float(
+            np.mean(np.concatenate([np.isfinite(v) for v in tr.val]))
+        )
+        print(
+            g,
+            "speakers",
+            len(gs),
+            "vowels",
+            sum(map(len, tr.k)),
+            "measurable %.3f" % R["measurable"],
+        )
+        put("truth", tiv, [onehot(l) for l in tr.lab], meas=tr.m)
+        put(
+            "truth_soft_none",
+            tiv,
+            [np.full((len(l), 10), 0.1) for l in tr.lab],
+            meas=tr.m,
+        )
+        if os.path.exists(gs[0].base + ".rec.f32"):
+            rec = [
+                np.fromfile(s.base + ".rec.f32", np.float32).reshape(-1, 3) for s in gs
+            ]
+            put("recorded", [r[:, :2] for r in rec], [onehot(r[:, 2]) for r in rec])
+        for n, _ in models:
+            b = R[f"{n} breakdown"] = breakdown(gs, tr, n)
+            print(g, n, json.dumps(b["counts"]))
+            print("   ", b["confusions"])
+            grid = [("frames", dict(theta=0.5)), ("frames", dict(theta=0.0))]
+            vg = [dict(kappa=1.0, lm=1.0, alpha=0.5)]
+            if a.sweep:
+                vg = [
+                    dict(kappa=k, lm=l, alpha=al)
+                    for k in (0.5, 1.0)
+                    for l in (0.3, 0.6, 1.0)
+                    for al in (0.0, 0.3, 0.6)
+                ]
+            grid += [("vit", p) for p in vg]
+            prior = np.log(np.exp(np.concatenate([s.lp(n) for s in gs])).mean(0) + 1e-6)
+            for kind, p in grid:
+                dec = list(ex.map(job, [(s, n, kind, p, (logA, prior)) for s in gs]))
+                ivs = [seg_time(d[0]) for d in dec]
+                meas = measure(gs, ivs)
+                tag = f"{n} {kind} " + ",".join(f"{v:g}" for v in p.values())
+                put(tag, ivs, [d[1] for d in dec], meas=meas)
+                if p.get("theta") == 0.5:
+                    continue
+                for mode, beta in (
+                    (("log", 0.5), ("log", 1.0), ("log", 2.0), ("mean", 1.0))
+                    if a.sweep or kind == "vit"
+                    else ()
+                ):
+                    put(
+                        f"{tag} soft-{mode}{beta:g}",
+                        ivs,
+                        [soften(d[0], s.lp(n), beta, mode) for d, s in zip(dec, gs)],
+                        meas=meas,
+                    )
+                # the live segments with the true vowel's label: what the boundaries cost
+                tl = []
+                for s, iv in zip(gs, ivs):
+                    q = G[s.cls[assign(s, iv)[0]]]
+                    w = np.zeros((len(iv), 10))
+                    w[q >= 0] = onehot(q[q >= 0])
+                    tl.append(w)
+                put(f"{tag} + true label", ivs, tl, meas=meas)
+            # the true boundaries with the model's label: what the labels cost
+            fr = [
+                np.stack(
+                    [
+                        np.round(v[:, 0] * 100 - 1.25),
+                        np.maximum(
+                            np.round(v[:, 1] * 100 - 1.25),
+                            np.round(v[:, 0] * 100 - 1.25) + 1,
+                        ),
+                    ],
+                    1,
+                ).astype(int)
+                for v in tiv
+            ]
+            for mode, beta in (("log", 1.0), ("log", 99.0)):
+                put(
+                    f"{n} true segments soft-{mode}{beta:g}",
+                    tiv,
+                    [soften(f, s.lp(n), beta, mode) for f, s in zip(fr, gs)],
+                    meas=tr.m,
+                )
+    json.dump(res, open(a.out, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()
