@@ -10,7 +10,7 @@ import { untilFixtureEnds } from './support/fixture';
 // account. The feature is off in the public build, so this file runs only against a build made with `VITE_CLOUD_STORAGE=1`
 // and `E2E_DRIVE=1` (the drive-preview workflow, or locally; see docs/self-hosting.md). Otherwise it is skipped.
 test.skip(process.env.E2E_DRIVE !== '1', 'Drive sync is off in this build (set E2E_DRIVE=1 with a VITE_CLOUD_STORAGE=1 build)');
-const ORIGIN = new URL(process.env.E2E_BASE_URL ?? 'http://localhost:4173/').origin;
+const ORIGIN = new URL(process.env.E2E_PROD_URL!).origin;
 
 /// Settings every spec here starts with: past "Before you record", Google Drive as the place, progress kept.
 const driveSettings = (keepRecordings = false) => ({

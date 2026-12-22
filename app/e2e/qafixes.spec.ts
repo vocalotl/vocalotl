@@ -61,7 +61,7 @@ test.describe('word budget at 390 px: no more than 120 words before any disclosu
 // the Google option, the Drive group and the move offer all stay inside the 120 words of the page. QA B11.
 test.describe('word budget with Drive: Settings at 390 px, no more than 120 words', () => {
   test.skip(process.env.E2E_DRIVE !== '1', 'Drive sync is off in this build (set E2E_DRIVE=1 with a VITE_CLOUD_STORAGE=1 build)');
-  const origin = new URL(process.env.E2E_BASE_URL ?? 'http://localhost:4173/').origin;
+  const origin = new URL(process.env.E2E_PROD_URL!).origin;
   test.use({
     viewport: { width: 390, height: 844 },
     storageState: {

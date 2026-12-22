@@ -75,3 +75,5 @@ Registered criteria: 22 of 23 hold; the failing one is "7 kHz low-pass, own rate
 ## Limits
 As registered: degradations are simulated; corpora, not the live browser path; Common Voice takes are joined MP3 clips. VCTK was fetched at 48 kHz and resampled to 16 kHz here (the rejection study resampled the FLAC directly to 16 kHz). The 20 dB speech threshold was chosen on a LibriSpeech train-clean-100 diagnosis set, not on these takes. No locked set was read.
 The spectra use evenly spread 20 ms frames: `band_spectrum` takes every `max(len / max, 1)`-th frame, so up to 2 x max - 1 spectra, not at most max (119 for the pause and 239 for the speech, not 60 and 120). The behaviour is unchanged; only the wording in the pre-registration and the code comments was imprecise (erratum in the pre-registration).
+
+Later change (2026-12-22, not scored here): windows with a capture dropout are left out of the speech spectrum; see the amendment and the note below it in `docs/research/prereg-band-limit.md`.

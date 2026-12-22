@@ -63,6 +63,26 @@ describe('MapInspector', () => {
     );
   });
 
+  it.each([
+    ['side panel, labels on', false, true, 'Female voice'],
+    ['side panel, labels off', false, false, 'Comparison voice'],
+    ['sheet, labels on', true, true, 'Female voice'],
+    ['sheet, labels off', true, false, 'Comparison voice'],
+  ])('titles the voice once (%s)', (_, sheet, labels, title) => {
+    const { container } = render(MapInspector, {
+      reference: ref,
+      user,
+      selected: { kind: 'ref', index: 0 },
+      sheet,
+      labels,
+      onclose: () => {},
+      onpick: () => {},
+    });
+    // the title is the heading (or the sheet's name line), which is also what a screen reader reads
+    expect(container.querySelector('.top h2, .top .name')?.textContent).toBe(title);
+    expect(container.textContent).not.toMatch(/voice\s+voice/i);
+  });
+
   it('compares the voice with the target bands', () => {
     render(MapInspector, {
       reference: ref,

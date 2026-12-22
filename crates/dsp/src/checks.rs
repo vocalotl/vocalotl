@@ -152,8 +152,9 @@ fn has_dropout(w: &[f32], sr: u32) -> bool {
 /// Mean power spectrum (dB, 500 Hz bands up to Nyquist) of 2048-point Hann frames starting at the given 20 ms frames
 /// (frame length `fl` samples), evenly spread: every `step = max(len / max, 1)`-th frame, so up to `2 * max - 1` spectra (the
 /// integer division rounds the step down; 119 frames with `max` 60 give step 1 and 119 spectra). Frames whose window runs
-/// past the end or holds a dropout (`has_dropout`) are skipped. Returns the bands and the number of spectra.
-fn band_spectrum(x: &[f32], sr: u32, fl: usize, frames: &[usize], max: usize) -> (Vec<f64>, usize) {
+/// past the end are skipped, as are, with `skip_dropouts`, windows that hold a dropout (`has_dropout`). Returns the bands and
+/// the number of spectra.
+fn band_spectrum(x: &[f32], sr: u32, fl: usize, frames: &[usize], max: usize, skip_dropouts: bool) -> (Vec<f64>, usize) {
     const N: usize = 2048;
     let nbands = (sr as usize / 2) / 500;
     let step = (frames.len() / max).max(1);
@@ -165,7 +166,7 @@ fn band_spectrum(x: &[f32], sr: u32, fl: usize, frames: &[usize], max: usize) ->
     let mut nspec = 0;
     for k in (0..frames.len()).step_by(step) {
         let s0 = frames[k] * fl;
-        if s0 + N > x.len() || has_dropout(&x[s0..s0 + N], sr) {
+        if s0 + N > x.len() || (skip_dropouts && has_dropout(&x[s0..s0 + N], sr)) {
             continue;
         }
         let seg: Vec<f64> = (0..N).map(|i| x[s0 + i] as f64 * win[i]).collect();
@@ -558,12 +559,13 @@ pub fn check_audio(x: &[f32], sr: u32) -> Report {
     }
     // Band limits from the pause spectrum and the speech spectrum (2048-point Hann frames, 500 Hz bands; evenly spread
     // frames, at most 2*60 - 1 = 119 for the pause and 2*120 - 1 = 239 for the speech, see `band_spectrum`; the speech
-    // frames are those at or above the pause threshold).
+    // frames are those at or above the pause threshold). Capture dropouts are left out of the speech spectrum only: the
+    // pause spectrum is the registered one, because quiet 16-bit audio and hard gates have runs of zeros of their own there.
     let frames: Vec<usize> = runs.iter().flat_map(|&(a, b)| a..b).collect();
-    let (band_db, nspec) = band_spectrum(x, sr, fl, &frames, 60);
+    let (band_db, nspec) = band_spectrum(x, sr, fl, &frames, 60, false);
     r.band_db = band_db;
     let loud: Vec<usize> = (0..nf).filter(|&f| !is_pause[f]).collect();
-    let (speech_db, nspeech) = band_spectrum(x, sr, fl, &loud, 120);
+    let (speech_db, nspeech) = band_spectrum(x, sr, fl, &loud, 120, true);
     r.speech_band_db = speech_db;
     if zero_frac > GATE_FRACTION || nspec < 3 {
         add(
@@ -849,6 +851,97 @@ mod tests {
             x[at..at + sr as usize / 100].fill(0.0);
             let r = check_audio(&x, sr);
             assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{sr}: {:?}", r.findings);
+        }
+    }
+
+    /// A take as a very quiet 16-bit capture leaves it: 1 s of room noise below one 16-bit step (so mostly zeros, with runs of
+    /// more than 1 ms), a voice cut at 3.8 kHz at about -50 dBFS, 1.2 s of noise of about two steps. Quantised to 16 bits.
+    fn quiet_16_bit_take(sr: u32) -> Vec<f32> {
+        let mut g = Lcg(1);
+        let n = |s: f64| (s * sr as f64) as usize;
+        let (a, b) = (n(1.0), n(4.0));
+        let voice: Vec<f32> = (0..n(5.2))
+            .map(|i| {
+                if i < a || i >= b {
+                    return 0.0;
+                }
+                let t = i as f64 / sr as f64;
+                let h: f64 = (1..=50).map(|k| (2.0 * std::f64::consts::PI * 150.0 * k as f64 * t).sin() / k as f64).sum();
+                (0.003 * h) as f32
+            })
+            .collect();
+        lowpass(&voice, 3800.0, sr, 255)
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| {
+                let steps = if i < b + n(0.1) { 0.4 } else { 2.0 };
+                ((v as f64 * 32768.0 + steps * 1.7 * g.next()).round() / 32768.0) as f32
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_very_quiet_low_passed_take_is_still_flagged() {
+        let r = check_audio(&quiet_16_bit_take(16000), 16000);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{:?}", r.findings);
+        assert!(edge(&r) < 5000.0, "{:?}", r.findings);
+    }
+
+    /// A clean take through a hard gate: voice up to the Nyquist frequency; the pause after it has 0.3 s closed (exact zeros)
+    /// and short 10 ms closures every 60 ms, so most of its frames are not silent and most of its windows are partly zeros.
+    fn hard_gated_take(sr: u32) -> Vec<f32> {
+        let n = |s: f64| (s * sr as f64) as usize;
+        let mut x = speech_session(sr, 0.001);
+        let mut i = n(4.3);
+        while i + n(0.01) <= x.len() {
+            x[i..i + n(0.01)].fill(0.0);
+            i += n(0.06);
+        }
+        x[n(5.5)..n(5.8)].fill(0.0);
+        x
+    }
+
+    #[test]
+    fn a_clean_hard_gated_take_is_not_voice_isolation() {
+        let r = check_audio(&hard_gated_take(16000), 16000);
+        assert!(status(&r, "voice-isolation").is_none(), "{:?}", r.findings);
+        assert_eq!(status(&r, "bandlimit"), Some(Status::Pass), "{:?}", r.findings);
+    }
+
+    /// The pause spectrum as registered (`prereg-band-limit.md`), written out here: every window of every `step`-th pause
+    /// frame that lies inside the recording, none left out.
+    fn registered_pause_bands(x: &[f32], sr: u32, runs: &[(f64, f64)]) -> Vec<f64> {
+        let fl = (FRAME_S * sr as f64).round() as usize;
+        let at = |s: f64| (s / FRAME_S).round() as usize;
+        let frames: Vec<usize> = runs.iter().flat_map(|&(a, b)| at(a)..at(b)).collect();
+        let nbands = (sr as usize / 2) / 500;
+        let (mut power, mut cnt) = (vec![0.0; nbands], vec![0.0; nbands]);
+        for &f in frames.iter().step_by((frames.len() / 60).max(1)) {
+            let Some(w) = x.get(f * fl..f * fl + 2048) else { continue };
+            let seg: Vec<f64> = w
+                .iter()
+                .enumerate()
+                .map(|(i, &v)| v as f64 * (0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / 2048.0).cos()))
+                .collect();
+            let mut p = vec![];
+            Fft::new(2048).power(&seg, &mut p);
+            for (k, &pk) in p.iter().enumerate().take(1024).skip(1) {
+                let b = (k as f64 * sr as f64 / 2048.0 / 500.0).floor() as usize;
+                if b < nbands {
+                    power[b] += pk;
+                    cnt[b] += 1.0;
+                }
+            }
+        }
+        power.iter().zip(&cnt).map(|(p, c)| db(p / f64::max(*c, 1.0)).max(DB_CLAMP)).collect()
+    }
+
+    #[test]
+    fn the_pause_spectrum_keeps_windows_with_zeros() {
+        for x in [quiet_16_bit_take(16000), hard_gated_take(16000)] {
+            let r = check_audio(&x, 16000);
+            let want = registered_pause_bands(&x, 16000, &r.pause_runs);
+            assert_eq!(r.band_db.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), want.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
         }
     }
 
