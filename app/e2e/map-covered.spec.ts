@@ -48,7 +48,12 @@ async function places(page: Page) {
       .querySelector('[data-testid="selected-mark"] circle')!
       .getBoundingClientRect();
     const i = document.querySelector<HTMLElement>('[data-testid="inspector"]')!;
+    const plot = document
+      .querySelector('[data-testid="plot"]')!
+      .getBoundingClientRect();
     return {
+      // in the plot: what lies above it may change height
+      inPlot: [m.x + m.width / 2 - plot.x, m.y + m.height / 2 - plot.y],
       x: m.x + m.width / 2,
       y: m.y + m.height / 2,
       top: m.top,
@@ -95,15 +100,14 @@ for (const [width, height] of SIZES)
 
     // tap the same dot where it is low in the plot
     await page.getByRole('button', { name: 'Close' }).click();
-    const y = await page.evaluate(
-      ([y, before]) => {
-        const page_ = y + before; // on the page
-        window.scrollTo(0, Math.max(0, page_ - (window.innerHeight - 96)));
-        return page_ - window.scrollY;
-      },
-      [linked.y, linked.scrollY],
-    );
-    await page.mouse.click(linked.x, y);
+    const at = await page.evaluate(([dx, dy]) => {
+      const plot = () =>
+        document.querySelector('[data-testid="plot"]')!.getBoundingClientRect();
+      const onPage = plot().y + window.scrollY + dy;
+      window.scrollTo(0, Math.max(0, onPage - (window.innerHeight - 96)));
+      return [plot().x + dx, plot().y + dy];
+    }, linked.inPlot);
+    await page.mouse.click(at[0], at[1]);
     await expect(page.getByTestId('inspector')).toContainText('Heard as');
     await uncovered(page, 'tap');
 
@@ -133,7 +137,11 @@ test('a voice tapped in view leaves the page where it is', async ({ page }) => {
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(300);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.mouse.click(linked.x, linked.y + linked.scrollY - 80);
+  const plot = (await page.getByTestId('plot').boundingBox())!;
+  await page.mouse.click(
+    plot.x + linked.inPlot[0],
+    plot.y + linked.inPlot[1] - 80,
+  );
   await expect(page.getByTestId('inspector')).toContainText('Heard as');
   const p = await uncovered(page, 'tap in view');
   expect(p.scrollY).toBe(0);

@@ -1085,7 +1085,7 @@
       justify-content: center;
       min-height: var(--touch);
       white-space: nowrap;
-      padding: 0 var(--sp-2); /* all three fit 320 px */
+      padding: 0 var(--sp-1); /* all three fit 320 px in a wide system font too */
     }
     .srow {
       flex-wrap: wrap;
