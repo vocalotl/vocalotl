@@ -45,6 +45,7 @@ jobs:
         with: { lfs: false }
       - name: Tools
         run: |
+          echo "T0=$(date +%s)" >> "$GITHUB_ENV"
           echo "DATA=$RUNNER_TEMP/align-data" >> "$GITHUB_ENV"; echo "WORK=$RUNNER_TEMP/align-work" >> "$GITHUB_ENV"
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
           sudo apt-get update -q > /dev/null || true; sudo apt-get install -y -q ffmpeg unzip > /dev/null
@@ -68,15 +69,19 @@ jobs:
           mkdir -p "$DATA/st"; gh release download $REL -R $DATA_REPO -p 'streams_explore_*.tar' -D "$DATA/tars"
           for t in "$DATA"/tars/*.tar; do tar xf "$t" -C "$DATA/st"; rm "$t"; done
           df -h / | tail -1
-      - name: LibriSpeech train-clean-100, rooms, noises
-        if: ${{ inputs.stage == 'train' }}
-        run: sh crates/align/train/fetch_data.sh "$DATA" libri rirs demand; df -h / | tail -1
       - uses: actions/cache/restore@v4
         id: pools
         if: ${{ inputs.stage == 'train' }}
         with:
           path: ${{ runner.temp }}/align-work/pools
           key: align-pools-v2-${{ hashFiles('crates/align/train/prep_pools.py', 'crates/align/train/augment.py', 'crates/align/train/codec.py', 'crates/align/train/data.py', 'crates/align/train/fetch_data.sh') }}-4000
+      - name: LibriSpeech train-clean-100 (rooms and noises only when the pools are not cached)
+        if: ${{ inputs.stage == 'train' }}
+        env:
+          HIT: ${{ steps.pools.outputs.cache-hit }}
+        run: |
+          E="rirs demand"; if [ "$HIT" = true ]; then E=""; fi
+          sh crates/align/train/fetch_data.sh "$DATA" libri $E; df -h / | tail -1
       - name: Build pools (noise, RIR, codec; LibriSpeech only)
         if: ${{ inputs.stage == 'train' && steps.pools.outputs.cache-hit != 'true' }}
         working-directory: crates/align/train
@@ -85,6 +90,11 @@ jobs:
           python3 prep_pools.py noise --demand "$DATA/demand" --rirs "$DATA/rirs" --out "$WORK/pools"
           python3 prep_pools.py rir --rirs "$DATA/rirs" --out "$WORK/pools"
           python3 prep_pools.py codec --libri "$DATA/train/LibriSpeech/train-clean-100" --parquet "$DATA/ref/train100.parquet" --out "$WORK/pools" --n 4000 --procs 4
+      - uses: actions/cache/save@v4
+        if: ${{ inputs.stage == 'train' && steps.pools.outputs.cache-hit != 'true' }}
+        with:
+          path: ${{ runner.temp }}/align-work/pools
+          key: align-pools-v2-${{ hashFiles('crates/align/train/prep_pools.py', 'crates/align/train/augment.py', 'crates/align/train/codec.py', 'crates/align/train/data.py', 'crates/align/train/fetch_data.sh') }}-4000
       - name: Model to continue
         if: ${{ inputs.resume != '' }}
         env:
@@ -103,7 +113,8 @@ jobs:
           rm -rf "$DATA/rirs" "$DATA/demand"
           P=(); for s in $SHARES; do P+=("${s%%:*}=$DATA/packs/$s"); done
           R=(); if [ -d "$WORK/prev" ]; then R=(--resume "$WORK/prev"); fi
-          # packs of a source are found below its folder
+          # leave 25 minutes of the job for the export and the bench
+          LEFT=$(( 358 - 25 - ( $(date +%s) - T0 ) / 60 )); if [ "$LEFT" -lt "$MIN" ]; then MIN=$LEFT; fi; echo "training for $MIN min"
           python3 crates/align/train/train_vowel3.py --libri "$DATA/train/LibriSpeech/train-clean-100" --parquet "$DATA/ref/train100.parquet" --pools "$WORK/pools" \
             --speakers bench/livevowel/speakers.json --packs "${P[@]}" --out "$WORK/model" --minutes "$MIN" --total-minutes "${TOT:-0}" "${R[@]}" $ARGS 2>&1 | tee "$WORK/res/train.log" | grep -vE '^[0-9]+[1-9]00 loss'
           sha256sum "$WORK/model/vowel3.bin" | tee "$WORK/res/model.sha256"
