@@ -323,6 +323,19 @@ impl<'a> Live<'a> {
 
     /// As `push`; for `Kind::Labelled` the chunk's vowel (index into the fuse templates).
     pub fn push_vowel(&mut self, x: &[f64], fs: u32, f0: &F0Track, iv: (f64, f64), vowel: Option<usize>) {
+        self.push_vowel_at(x, fs, f0, iv, vowel, 0.0)
+    }
+
+    /// As `push_vowel`, with the chunk kept at `iv + offset` (s): `x` and `f0` may start later than the stream (a trimmed buffer).
+    pub fn push_vowel_at(
+        &mut self,
+        x: &[f64],
+        fs: u32,
+        f0: &F0Track,
+        iv: (f64, f64),
+        vowel: Option<usize>,
+        offset: f64,
+    ) {
         let names = &self.lm.models.tmpl.names;
         let label: &str = match self.kind {
             Kind::PooledFormant => "*",
@@ -361,12 +374,17 @@ impl<'a> Live<'a> {
             tok.formants.first().map_or(0, |c| c.len())
         };
         self.chunks.push_back(ChunkStat {
-            start: iv.0,
-            end: iv.1,
+            start: iv.0 + offset,
+            end: iv.1 + offset,
             frames,
             curve,
             token: self.kind.needs_formants().then_some(tok),
         });
+    }
+
+    /// Chunks held (those of the last window, once `reading` has dropped older ones).
+    pub fn n_chunks(&self) -> usize {
+        self.chunks.len()
     }
 
     /// Reading (ln s) at time `now` over the chunks ending in (now - window, now]; None with too little material.
@@ -562,12 +580,12 @@ pub fn run_chunks(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::f0::track_f0;
 
     /// A buzz through two resonances at `s` times (f1, f2), vowel after vowel, F0 gliding: a crude synthetic talker.
-    fn talker(s: f64, f0c: f64, fs: u32, secs: f64) -> Vec<f32> {
+    pub(crate) fn talker(s: f64, f0c: f64, fs: u32, secs: f64) -> Vec<f32> {
         let vowels = [
             (700.0, 1200.0),
             (300.0, 2300.0),

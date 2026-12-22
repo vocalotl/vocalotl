@@ -133,6 +133,15 @@ interface Exports {
   vl_breath_open(rate: number): void;
   vl_breath_close(): void;
   vl_breath_push(pcm: number, n: number, f0: number, vp: number, nf: number): number;
+  vl_reso_open(): void;
+  vl_reso_close(): void;
+  vl_reso_push(pcm: number, n: number, f0: number, nf: number, labels: number, nl: number): number;
+}
+
+/** One reading of live resonance: the scale on the check-in scale (null with too little vowel material in the 10 s window) and the vowel chunks behind it. */
+export interface ResoReading {
+  scale: number | null;
+  chunks: number;
 }
 
 /** One reading of live breathiness: the value on the check-in scale (dB), the voice over the noise floor (dB) and the seconds of speech behind it; each null when there is none. */
@@ -155,6 +164,10 @@ export interface Dsp {
   breathOpen(rate: number): void;
   breathPush(pcm: Float32Array, f0: Float32Array, vp: Float32Array): BreathReading | null;
   breathClose(): void;
+  /** Live resonance of one 16 kHz stream (crates/dsp/src/livereso.rs): open, push samples with the pitch frames and vowel labels finished since the last push, close. */
+  resoOpen(): void;
+  resoPush(pcm16k: Float32Array, f0: Float32Array, labels: Int32Array): ResoReading | null;
+  resoClose(): void;
 }
 
 export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
@@ -170,6 +183,15 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
       return f(p);
     } finally {
       w.vl_free(p, pcm.length * 4);
+    }
+  };
+  const withI32 = <T>(a: Int32Array, f: (p: number) => T): T => {
+    const p = w.vl_alloc(a.length * 4);
+    new Int32Array(w.memory.buffer, p, a.length).set(a);
+    try {
+      return f(p);
+    } finally {
+      w.vl_free(p, a.length * 4);
     }
   };
   const readResult = (r: number): Uint8Array => {
@@ -239,6 +261,20 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
           withPcm(pcm, (p) =>
             withPcm(f0, (a) =>
               withPcm(vp, (b) => readResult(w.vl_breath_push(p, pcm.length, a, b, f0.length))),
+            ),
+          ),
+        ),
+      ),
+    resoOpen: () => w.vl_reso_open(),
+    resoClose: () => w.vl_reso_close(),
+    resoPush: (pcm, f0, labels) =>
+      JSON.parse(
+        dec.decode(
+          withPcm(pcm, (p) =>
+            withPcm(f0, (a) =>
+              withI32(labels, (b) =>
+                readResult(w.vl_reso_push(p, pcm.length, a, f0.length, b, labels.length)),
+              ),
             ),
           ),
         ),

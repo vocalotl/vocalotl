@@ -182,6 +182,56 @@ pub unsafe extern "C" fn vl_breath_push(pcm: *const f32, n: usize, f0: *const f3
     pack(out)
 }
 
+thread_local! {
+    static RESO: std::cell::RefCell<Option<crate::livereso::LiveReso>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Start (or restart) live resonance (`livereso`) of one stream (16 kHz).
+#[no_mangle]
+pub extern "C" fn vl_reso_open() {
+    RESO.with(|r| *r.borrow_mut() = Some(crate::livereso::LiveReso::new()));
+}
+
+/// Stop it and free its memory.
+#[no_mangle]
+pub extern "C" fn vl_reso_close() {
+    RESO.with(|r| *r.borrow_mut() = None);
+}
+
+/// Feed `n` 16 kHz samples, `nf` finished pitch frames (F0 Hz, 10 ms) and `nl` finished vowel labels (fuse template index 0-9 in the
+/// order AA AE AH AO EH ER IH IY UH UW, or -1), then read: JSON `{"scale":s|null,"chunks":n}` as `vl_analyze` (free with
+/// `vl_free_result`); `null` before `vl_reso_open`.
+///
+/// # Safety
+/// `pcm` points to `n` f32 values, `f0` to `nf` f32 values, `labels` to `nl` i32 values (4-byte aligned, as returned by `vl_alloc`).
+#[no_mangle]
+pub unsafe extern "C" fn vl_reso_push(
+    pcm: *const f32,
+    n: usize,
+    f0: *const f32,
+    nf: usize,
+    labels: *const i32,
+    nl: usize,
+) -> *mut u8 {
+    let out = RESO.with(|r| {
+        let mut r = r.borrow_mut();
+        let Some(live) = r.as_mut() else {
+            return "null".to_string();
+        };
+        live.push_audio(std::slice::from_raw_parts(pcm, n));
+        live.push_f0(std::slice::from_raw_parts(f0, nf));
+        let lab: Vec<Option<usize>> = std::slice::from_raw_parts(labels, nl)
+            .iter()
+            .map(|&v| (0..10).contains(&v).then_some(v as usize))
+            .collect();
+        live.push_labels(&lab);
+        let rd = live.update();
+        let scale = rd.scale.map_or("null".to_string(), |x| format!("{x}"));
+        format!("{{\"scale\":{},\"chunks\":{}}}", scale, rd.chunks)
+    });
+    pack(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
