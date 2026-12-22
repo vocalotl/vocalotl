@@ -5,8 +5,13 @@
 name: reso-cost
 on:
   workflow_dispatch:
+    inputs:
+      model_run:
+        description: 'live-vowel2-train run whose livevowel2-model is timed (empty: the shipped labeller)'
+        default: ''
 permissions:
   contents: read
+  actions: read
 jobs:
   cost:
     runs-on: ubuntu-latest
@@ -39,6 +44,14 @@ jobs:
         run: |
           python3 -m pip install --quiet numpy soundfile
           python3 -c "import soundfile as sf; x, fs = sf.read('app/tests/fixtures/fixture.wav', dtype='float32'); assert fs == 16000; x[: 60 * fs].astype('<f4').tofile('fixture60.f32')"
+      - name: Labeller of a training run
+        if: ${{ inputs.model_run != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: livevowel2-model
+          run-id: ${{ inputs.model_run }}
+          github-token: ${{ github.token }}
+          path: model
       - name: Cost
         env:
           NODE_PATH: ${{ github.workspace }}/app/node_modules
@@ -48,7 +61,9 @@ jobs:
           sleep 30
           { grep -m1 'model name' /proc/cpuinfo; nproc; cat /proc/loadavg; } | tee cost/host.txt
           for w in 10 20 30; do node bench/livevowel/web/bench_reso.mjs app/public/data/dsp.wasm 4 3 90 $w | tee cost/reso_w$w.json; done
-          echo '{"wasm":"crates/align/models/vocalotl_align.wasm","model":"crates/align/models/livevowel.bin","audio":"fixture60.f32","throttle":4,"runs":3}' > lv.json
+          M=crates/align/models/livevowel.bin; [ -f model/livevowel.bin ] && M=model/livevowel.bin
+          sha256sum $M | tee cost/model.sha256
+          echo '{"wasm":"crates/align/models/vocalotl_align.wasm","model":"'$M'","audio":"fixture60.f32","throttle":4,"runs":3}' > lv.json
           node crates/align/web/bench_livevowel.mjs lv.json | tee cost/labeller.json
           node bench/livevq/web/bench_breath.mjs 4 3 60 | tee cost/worker.json
       - uses: actions/upload-artifact@v4

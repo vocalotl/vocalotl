@@ -8,9 +8,9 @@ SR = 16000
 
 
 def make(root):
-    """Two train speakers and one check speaker; every clip: silence, then a loud part labelled AA, then silence."""
+    """Three train speakers and one check speaker; every clip: silence, then a loud part labelled AA, then silence."""
     rows = []
-    for s, split in (('a'*16, 'train'), ('b'*16, 'train'), ('c'*16, 'check')):
+    for s, split, sex in (('a'*16, 'train', 'F'), ('b'*16, 'train', 'M'), ('d'*16, 'train', 'M'), ('c'*16, 'check', 'F')):
         d = f'{root}/p0/corpus/{s}'
         os.makedirs(d)
         for j in range(3):
@@ -18,7 +18,7 @@ def make(root):
             x = np.zeros(n, np.float32); x[SR//2:n-SR//2] = 0.5
             sf.write(f'{d}/{s}-{j:02d}.flac', x, SR, subtype='PCM_16')
             rows.append(dict(identifier=f'{s}-{j:02d}', duration=n/SR, phones=['[SIL]', 'AA', '[SIL]'], start=[0.0, 0.5, n/SR-0.5],
-                             end=[0.5, n/SR-0.5, n/SR], split=split))
+                             end=[0.5, n/SR-0.5, n/SR], split=split, sex=sex))
     pd.DataFrame(rows).to_parquet(f'{root}/p0/labels.parquet')
 
 
@@ -27,7 +27,7 @@ class CvData(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             make(d)
             p = cv_data.Packs(d, 'train')
-            self.assertEqual(p.names, ['a'*16, 'b'*16])
+            self.assertEqual(p.by_sex, [['a'*16], ['b'*16, 'd'*16]])
             nf = 1+(64000*2-400)//160
             for seed in range(20):
                 x, y = p.example(np.random.default_rng(seed), 128000, nf)
@@ -61,17 +61,18 @@ class CvPack(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             make(d)
             s = 'a'*16
-            df = pd.read_parquet(f'{d}/p0/labels.parquet').drop(columns='split')
+            df = pd.read_parquet(f'{d}/p0/labels.parquet').drop(columns=['split', 'sex'])
             df = df[df.identifier.str.startswith(s)].reset_index(drop=True)
             df.at[1, 'phones'] = ['[SIL]', '[UNK]', '[SIL]']
             df.to_parquet(f'{d}/in.parquet')
             open(f'{d}/list.txt', 'w').write(f'{s}\tsub\t0\tF\t1\ttrain\n')
-            for other in ('b'*16, 'c'*16):
+            for other in ('b'*16, 'c'*16, 'd'*16):
                 for f in os.listdir(f'{d}/p0/corpus/{other}'):
                     os.remove(f'{d}/p0/corpus/{other}/{f}')
             with contextlib.redirect_stdout(io.StringIO()):
                 cv_pack.pack(argparse.Namespace(list=f'{d}/list.txt', labels=f'{d}/in.parquet', out=f'{d}/p0'))
-            self.assertEqual(sorted(pd.read_parquet(f'{d}/p0/labels.parquet').identifier), [f'{s}-00', f'{s}-02'])
+            out = pd.read_parquet(f'{d}/p0/labels.parquet')
+            self.assertEqual((sorted(out.identifier), set(out.split), set(out.sex)), ([f'{s}-00', f'{s}-02'], {'train'}, {'F'}))
             self.assertEqual(sorted(os.listdir(f'{d}/p0/corpus/{s}')), [f'{s}-00.flac', f'{s}-02.flac'])
             open(f'{d}/list.txt', 'a').write('d'*16 + '\tsub\t0\tF\t1\tconfirm\n')
             self.assertRaises(AssertionError, cv_pack.splits_of, f'{d}/list.txt')

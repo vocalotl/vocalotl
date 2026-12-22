@@ -7,7 +7,7 @@ output goes only to the private release. Prints counts only.
       DIR/corpus/<speaker>/<speaker>-<nn>.flac with a .lab (lower-case text): the Montreal Forced Aligner's corpus layout.
   cv_pack.py pack --list LIST.txt --labels LABELS.parquet --out DIR
       LABELS.parquet: `mfa_labels.py convert` of the aligned corpus. Drops clips without an alignment, with an unknown word ([UNK]) or under
-      MIN_S; writes DIR/labels.parquet with the split of each speaker (`split`), next to DIR/corpus."""
+      MIN_S; writes DIR/labels.parquet with the split and sex of each speaker (`split`, `sex`), next to DIR/corpus."""
 import argparse, collections, os, sys
 
 FS = 16000
@@ -26,12 +26,13 @@ def in_turn(sessions, n):
 
 
 def splits_of(path):
+    """{speaker: (split, sex)}"""
     out = {}
     for l in open(path, encoding='utf-8'):
         f = l.rstrip('\n').split('\t')
         if len(f) >= 6:
-            out[f[0]] = f[5]
-    assert set(out.values()) <= {'train', 'check'}, 'the list holds other splits than train and check'
+            out[f[0]] = (f[5], f[3])
+    assert {v[0] for v in out.values()} <= {'train', 'check'}, 'the list holds other splits than train and check'
     return out
 
 
@@ -65,7 +66,7 @@ def pack(a):
     df = pd.read_parquet(a.labels)
     n0 = len(df)
     df = df[[('[UNK]' not in set(p)) and d >= MIN_S for p, d in zip(df.phones, df.duration)]].reset_index(drop=True)
-    df['split'] = [want[u.rsplit('-', 1)[0]] for u in df.identifier]
+    df['split'], df['sex'] = ([want[u.rsplit('-', 1)[0]][k] for u in df.identifier] for k in (0, 1))
     df.to_parquet(os.path.join(a.out, 'labels.parquet'), index=False)
     keep = set(df.identifier)
     for s in os.listdir(os.path.join(a.out, 'corpus')):
@@ -73,7 +74,7 @@ def pack(a):
         for f in os.listdir(d):
             if f.endswith('.lab') or f.rsplit('.', 1)[0] not in keep:
                 os.remove(os.path.join(d, f))
-    print('pack: aligned', n0, 'kept', len(df), 'hours %.1f' % (df.duration.sum() / 3600), dict(collections.Counter(df.split)))
+    print('pack: aligned', n0, 'kept', len(df), 'hours %.1f' % (df.duration.sum() / 3600), dict(collections.Counter(zip(df.split, df.sex))))
 
 
 if __name__ == '__main__':

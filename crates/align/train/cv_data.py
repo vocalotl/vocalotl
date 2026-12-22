@@ -24,14 +24,16 @@ def classes_at(iv, t):
 class Packs:
     """Clips of one split ('train' or 'check') of every pack directory under root: {speaker: [(flac, intervals, samples)]}."""
     def __init__(self, root, split):
-        self.spk = {}
+        self.spk, sex = {}, {}
         for p in sorted(glob.glob(f'{root}/*/labels.parquet')):
             df = pd.read_parquet(p)
             for r in df[df.split == split].itertuples():
                 s = r.identifier.rsplit('-', 1)[0]
                 f = f'{os.path.dirname(p)}/corpus/{s}/{r.identifier}.flac'
                 self.spk.setdefault(s, []).append((f, intervals(r), int(round(r.duration*SR))))
+                sex[s] = r.sex
         self.names = sorted(self.spk)
+        self.by_sex = [[s for s in self.names if sex[s] == x] for x in ('F', 'M')]
 
     def join(self, clips, gaps):
         """Audio and the frame-class function's parts: gap, clip, gap, clip, ... (gaps in samples, one per clip)."""
@@ -52,9 +54,10 @@ class Packs:
         return y
 
     def example(self, rng, seg, nf, p_speed=0.3):
-        """(audio of seg samples, classes of nf frames): one speaker, clips in random order with 0.1-0.6 s gaps, random start, maybe played
+        """(audio of seg samples, classes of nf frames): one speaker (women and men equally often), clips in random order with 0.1-0.6 s gaps, random start, maybe played
         0.85-1.2 times faster (the labels follow)."""
-        clips = self.spk[self.names[rng.integers(len(self.names))]]
+        names = self.by_sex[rng.integers(2)]
+        clips = self.spk[names[rng.integers(len(names))]]
         f = rng.uniform(0.85, 1.2) if rng.random() < p_speed else 1.0
         p = int(round(100/f)); f = 100/p
         need = int(np.ceil(seg*f))+2*160

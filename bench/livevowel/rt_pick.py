@@ -7,7 +7,7 @@ id in any JSON under bench/, not in the locked session list), and in no private 
 - explore and confirm: further not in the dev session list, with a session of at least EVAL_CLIPS clips; per sex, ordered by
   sha256("20261222:livereso2:<speaker>"): the first 10 explore, the next 30 confirm.
 - train and check (label check, never trained on): the other pool speakers whose largest session holds TRAIN_MIN to TRAIN_MAX clips, too
-  few for the live studies' takes, so the pool of future studies is not used up; per sex, ordered by
+  few for this study's takes, so the speakers with long sessions are kept for future studies; per sex, ordered by
   sha256("20261222:livereso2:train:<speaker>"): the first 20 check, the next N_TRAIN train (or all).
 LIST.txt (private), `<speaker>\\t<subset>\\t<session>\\t<sex>\\t<pool>\\t<split>`; counts.json: aggregate counts only."""
 
@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../
 import phone_pick as P  # noqa: E402
 
 N_EXPLORE, N_CONFIRM, EVAL_CLIPS = 10, 30, 40
-N_CHECK, N_TRAIN, TRAIN_MIN, TRAIN_MAX = 20, 700, 8, 19
+N_CHECK, N_TRAIN, TRAIN_MIN, TRAIN_MAX = 20, 700, 8, 39
 
 
 def order(s, tag=""):

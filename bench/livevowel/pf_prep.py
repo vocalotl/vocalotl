@@ -101,19 +101,13 @@ def cv(lst, work, out):
     write(out, base, world, counts)
 
 
-def edacc(lst, split, out, shard):
-    import numpy as np, soundfile as sf, pyarrow as pa, pyarrow.parquet as pq
+def edacc_segments(mine):
+    """{speaker: [(segment number, text, 16 kHz audio)]} of the EdAcc speakers in `mine`."""
+    import soundfile as sf, pyarrow as pa, pyarrow.parquet as pq
 
     sys.path.insert(0, os.path.join(HERE, "../../crates/pipeline/adapters"))
-    sys.path.insert(0, os.path.join(HERE, "../real"))
     import common
-    from m3b_fetch import world_copies
 
-    d = json.load(open(lst))
-    k, n = map(int, shard.split("/"))
-    listed = sorted(s for sx in ("F", "M") for s in d[split][sx])
-    mine = {s for i, s in enumerate(listed) if i % n == k}
-    sex = {s: d["sex"][s] for s in mine}
     names = sorted(x["path"] for x in json.load(common.open_url(f"https://huggingface.co/api/datasets/edinburghcstr/edacc/tree/{EDACC_REV}/data"))
                    if x["path"].endswith(".parquet"))
     segs = {s: [] for s in mine}
@@ -128,6 +122,21 @@ def edacc(lst, split, out, shard):
                     x, fs = sf.read(io.BytesIO(a["bytes"]), dtype="float64", always_2d=True)
                     segs[s].append((int(SEGNUM.search(a["path"]).group(1)), clean(tx), to16k(x, fs)))
         print("file", p, flush=True)
+    return segs
+
+
+def edacc(lst, split, out, shard):
+    import soundfile as sf
+
+    sys.path.insert(0, os.path.join(HERE, "../real"))
+    from m3b_fetch import world_copies
+
+    d = json.load(open(lst))
+    k, n = map(int, shard.split("/"))
+    listed = sorted(s for sx in ("F", "M") for s in d[split][sx])
+    mine = {s for i, s in enumerate(listed) if i % n == k}
+    sex = {s: d["sex"][s] for s in mine}
+    segs = edacc_segments(mine)
     os.makedirs(os.path.join(out, "wav"), exist_ok=True)
     counts = {"speakers_listed": len(mine), "skipped_short": 0, "speakers": 0}
     base, world = [], []
