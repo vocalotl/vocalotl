@@ -80,7 +80,7 @@
   const ringed = $derived(highlight && inBetween(heard, i));
   const youShort = $derived(youBand === null ? '' : BAND_SHORT[youBand].toLowerCase());
   const female = $derived(i >= 0 && reference.label[i] === 'F');
-  const group = $derived(!labels ? 'Comparison voice' : female ? 'Female' : 'Male');
+  const title = $derived(!labels ? 'Comparison voice' : female ? 'Female voice' : 'Male voice');
   const dur = $derived(i >= 0 ? (reference.dur?.[i] ?? 0) : 0);
   const clip = $derived(i >= 0 ? (reference.clip?.[i] ?? '') : '');
   const source = $derived(
@@ -257,7 +257,7 @@
     <div class="row top">
       {@render headMark(14)}
       <div class="title">
-        <b class="name">{group} voice</b>
+        <b class="name">{title}</b>
         <span class="xs muted">{source.replace('clip ', '')}</span>
       </div>
       {@render star()}
@@ -304,7 +304,7 @@
     <div class="row top">
       {@render headMark(16)}
       <div class="grow">
-        <h2>{group} voice</h2>
+        <h2>{title}</h2>
         <div class="xs muted">{labels ? `${source} · label` : source}</div>
       </div>
       {@render star()}

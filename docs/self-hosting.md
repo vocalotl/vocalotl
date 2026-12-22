@@ -79,14 +79,14 @@ A client id is not a secret. There is no client secret anywhere in this app: nev
 - The feature is **off by default in every build** (the official site too, until it has been tested with a real Google account). Turn it on with `VITE_CLOUD_STORAGE=1` at build time. Off: no Drive row, no Google host in the policy, no code path that can load the script. `privacy.html` describes Drive as off by default; edit it if you switch the feature on.
 - Origin rule (security review, section 3.4): no other site you do not fully control on the same origin, since it could request tokens with your client id and read the stored sessions.
 
-**Test it.** `npm run e2e` runs `e2e/drive.spec.ts` against a fake Google (the sign-in script and the Drive API answered in memory by `e2e/support/fakeGoogle.ts`); it needs no account and no network. The spec runs only when `E2E_DRIVE=1` and the build has the flag: `cd app && VITE_CLOUD_STORAGE=1 npm run build && E2E_DRIVE=1 npx playwright test --project=prod e2e/drive.spec.ts`.
+**Test it.** `npm run e2e` runs `e2e/drive.spec.ts` against a fake Google (the sign-in script and the Drive API answered in memory by `e2e/support/fakeGoogle.ts`); it needs no account and no network. The spec runs only when `E2E_DRIVE=1` and the build has the flag: `cd app && E2E_DRIVE=1 npx playwright test --project=prod e2e/drive.spec.ts` (the run builds with the flag).
 
 **Try it with a real Google account (owner test).** Locally: `cd app && VITE_CLOUD_STORAGE=1 npx vite --port 5173` (a development OAuth client with `http://localhost:5173` as an authorised origin, `VITE_GOOGLE_CLIENT_ID` set), a test Google account, synthetic recordings only. Without a local setup: run the `drive-preview` workflow (Actions, "drive-preview", Run workflow). It builds the site with the flag on, runs the Drive e2e against the fake Google, and uploads the build as the artifact `drive-preview-dist`, kept for 3 days. It is not published on the public site. Download it and serve it from an origin your OAuth client lists (for example `cd dist && python3 -m http.server 5173`). Check: sign-in without a blocked popup (`prompt:''` quiet re-sign-in), token expiry, and a recording played back from Drive (AudioWorklet under the CSP).
 
 ## Check your build
 
 - End-to-end tests (Chromium, fake microphone): `cd app && npx playwright install --with-deps chromium && npm run e2e`.
-- Network behaviour (a fresh visit asks Google for nothing; the sign-in script loads only on request): `E2E_BASE_URL=https://your.host/path/ npx playwright test --project=prod e2e/privacy.spec.ts` must pass against your deployment (own files only, no third-party hosts, nothing sent while offline).
+- Network behaviour (a fresh visit asks Google for nothing; the sign-in script loads only on request): `E2E_BASE_URL=https://your.host/path/ npx playwright test --project=prod e2e/privacy.spec.ts` must pass against your deployment (the run first checks that the site serves the build in `app/dist`; `E2E_CHECK_BUILD=0` skips that) (own files only, no third-party hosts, nothing sent while offline).
 - Everything is processed in the browser. Your host sees the requests for the site's files and for a reference clip when a user presses play, nothing else.
 
 ## Origin and storage
