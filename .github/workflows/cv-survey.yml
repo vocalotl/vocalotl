@@ -1,0 +1,61 @@
+# Full Common Voice releases (bench/cvsurvey/): a private copy in vocalotl/vocalotl-data, its check, and an aggregate speaker survey of it.
+# The Data Collective Free plan allows 7 downloads a day: mode=store costs one per run that has to fetch bytes, continues where an earlier run
+# stopped, and skips when the release is complete; verify and survey cost none. No artifact, no cache; the log gets aggregate counts only.
+# Terms and the owner's decision on storage: docs/research/datasets.md (Common Voice 28.0).
+name: cv-survey
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: store, verify or survey
+        type: choice
+        options: [survey, store, verify]
+        required: true
+      slug:
+        description: Data Collective slug
+        required: true
+      older:
+        description: "survey: comma-separated slugs of the subsets already held"
+        default: ""
+      tables:
+        description: "survey: tables to read"
+        default: validated,invalidated,other,clip_durations
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cv-survey-${{ inputs.mode }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      SLUG: ${{ inputs.slug }}
+      OLDER: ${{ inputs.older }}
+      TABLES: ${{ inputs.tables }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Tests (synthetic)
+        run: python3 -I bench/cvsurvey/test_cvsurvey.py
+      - name: Store the private copy (at most one download)
+        if: inputs.mode == 'store'
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          MDC_API_KEY: ${{ secrets.MDC_API_KEY }}
+        run: python3 -I bench/cvsurvey/cv_store.py store "$SLUG" "$RUNNER_TEMP/w"
+      - name: Read the private copy back and check it
+        if: inputs.mode == 'verify'
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I bench/cvsurvey/cv_store.py verify "$SLUG" "$RUNNER_TEMP/w"
+      - name: Survey the private copy (aggregates only)
+        if: inputs.mode == 'survey'
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I bench/cvsurvey/cv_survey.py --slug "$SLUG" --older "$OLDER" --tables "$TABLES" --work "$RUNNER_TEMP/w" --out "$RUNNER_TEMP/counts.json"
