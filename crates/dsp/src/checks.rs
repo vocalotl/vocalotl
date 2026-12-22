@@ -128,10 +128,31 @@ fn mean(a: &[f64]) -> f64 {
 /// Registered in `docs/research/prereg-band-limit.md`.
 pub const SPEECH_DROP_DB: f64 = 20.0;
 
+/// A capture dropout: exact zeros for at least this long (s) inside a window that also holds signal. Browsers fill a late
+/// input buffer with zeros (Chrome under load: 10 ms); the step into them is a click that is flat across all bands, and one
+/// such window in the mean speech spectrum is enough to hide a band limit.
+const DROPOUT_S: f64 = 0.001;
+
+/// True when the window is partly a dropout. A window of nothing but zeros is digital silence, not a dropout: it stays.
+fn has_dropout(w: &[f32], sr: u32) -> bool {
+    let min = ((DROPOUT_S * sr as f64).round() as usize).max(2);
+    let (mut run, mut longest, mut signal) = (0usize, 0usize, false);
+    for &v in w {
+        if v == 0.0 {
+            run += 1;
+            longest = longest.max(run);
+        } else {
+            run = 0;
+            signal = true;
+        }
+    }
+    signal && longest >= min
+}
+
 /// Mean power spectrum (dB, 500 Hz bands up to Nyquist) of 2048-point Hann frames starting at the given 20 ms frames
 /// (frame length `fl` samples), evenly spread: every `step = max(len / max, 1)`-th frame, so up to `2 * max - 1` spectra (the
 /// integer division rounds the step down; 119 frames with `max` 60 give step 1 and 119 spectra). Frames whose window runs
-/// past the end are skipped. Returns the bands and the number of spectra.
+/// past the end or holds a dropout (`has_dropout`) are skipped. Returns the bands and the number of spectra.
 fn band_spectrum(x: &[f32], sr: u32, fl: usize, frames: &[usize], max: usize) -> (Vec<f64>, usize) {
     const N: usize = 2048;
     let nbands = (sr as usize / 2) / 500;
@@ -144,7 +165,7 @@ fn band_spectrum(x: &[f32], sr: u32, fl: usize, frames: &[usize], max: usize) ->
     let mut nspec = 0;
     for k in (0..frames.len()).step_by(step) {
         let s0 = frames[k] * fl;
-        if s0 + N > x.len() {
+        if s0 + N > x.len() || has_dropout(&x[s0..s0 + N], sr) {
             continue;
         }
         let seg: Vec<f64> = (0..N).map(|i| x[s0 + i] as f64 * win[i]).collect();
@@ -802,6 +823,33 @@ mod tests {
 
     fn edge(r: &Report) -> f64 {
         r.findings.iter().find(|f| f.id == "bandlimit").map_or(f64::NAN, |f| f.value)
+    }
+
+    #[test]
+    fn a_dropout_in_the_voice_does_not_hide_a_band_limit() {
+        for sr in [16000u32, 44100] {
+            // 2 s of room noise, 3 s of a dark vowel with nothing above 3.6 kHz, 1.5 s of noise; all of it cut at 3.8 kHz
+            let n = |s: f64| (s * sr as f64) as usize;
+            let mut rng = 7u64;
+            let mut x: Vec<f32> = (0..n(6.5))
+                .map(|i| {
+                    rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let mut v = 0.001 * ((rng >> 40) as f64 / (1u64 << 23) as f64 - 1.0);
+                    if (n(2.0)..n(5.0)).contains(&i) {
+                        let t = i as f64 / sr as f64;
+                        v += (1..25).map(|k| (2.0 * std::f64::consts::PI * 150.0 * k as f64 * t).cos() / (k * k) as f64).sum::<f64>() * 0.15;
+                    }
+                    v as f32
+                })
+                .collect();
+            x = lowpass(&x, 3800.0, sr, if sr == 16000 { 255 } else { 701 });
+            assert_eq!(status(&check_audio(&x, sr), "bandlimit"), Some(Status::Suspect), "{sr}: clean");
+            // 10 ms of zeros at the loudest sample around 3.5 s, as a late capture buffer leaves it
+            let at = (n(3.5)..n(3.52)).max_by(|&a, &b| x[a].abs().total_cmp(&x[b].abs())).unwrap();
+            x[at..at + sr as usize / 100].fill(0.0);
+            let r = check_audio(&x, sr);
+            assert_eq!(status(&r, "bandlimit"), Some(Status::Suspect), "{sr}: {:?}", r.findings);
+        }
     }
 
     #[test]

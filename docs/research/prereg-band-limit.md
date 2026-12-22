@@ -65,3 +65,7 @@ Reported without a criterion: clean48 (flagged before and after; the change can 
 
 ## Erratum (2026-12-21, after scoring; the text above is unchanged)
 "From up to 120 frames evenly spread" (and "up to 60" for the pause spectrum in the code comment) is imprecise. `band_spectrum` takes every `max(len / max, 1)`-th frame (integer division), so it can take up to 2 x max - 1 spectra: 119 for the pause and 239 for the speech. The behaviour is as registered and scored; only the description was wrong.
+
+## Amendment (2026-12-22): windows with a capture dropout are left out of the two spectra
+
+Not a threshold change. A 2048-point window that holds a run of exact zeros of at least 1 ms next to signal is skipped in the pause and speech spectra (`has_dropout`, `crates/dsp/src/checks.rs`). Cause, seen in the browser test `app/e2e/band.spec.ts` under load: Chrome's capture filled 10-20 ms of the held vowel with zeros; the step is flat across all bands, and that one window in the mean speech spectrum hid a 4 kHz low-pass (14 of 160 runs). After the change: 300 of 300 runs passed. The registered data were not re-scored; a take without such a run of zeros gives the same spectra as before. Test: `a_dropout_in_the_voice_does_not_hide_a_band_limit`.
