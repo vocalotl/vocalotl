@@ -238,10 +238,10 @@ function voice(f0: number[], rate: number, noise = 0, wobbleCents = 0): Float32A
   return x;
 }
 // Background noise: white, pink (Kellet's filter) or brown, `seconds` long, at RMS `level`.
-function noise(kind: 'white' | 'pink' | 'brown', seconds: number, rate: number, level: number): Float32Array {
+function noise(kind: 'white' | 'pink' | 'brown', seconds: number, rate: number, level: number, first = 11): Float32Array {
   const n = Math.round(seconds * rate);
   const x = new Float32Array(n);
-  let seed = 11;
+  let seed = first;
   let b0 = 0,
     b1 = 0,
     b2 = 0,
@@ -309,15 +309,20 @@ describe('PitchStream on synthetic voices (real dsp WASM)', () => {
   });
   // Part C of docs/research/live-octave-ref-breath-floor-results.md: the shipped settings gate the voice, so room noise alone draws
   // nothing (round 2's settings drew what the tracker called voiced in it), and a voice over that noise is still drawn.
-  it('shipped: room noise alone draws nothing; a voice over it is drawn', () => {
+  it('shipped: synthetic white, pink and brown noise (3 seeds, RMS 0.003, 0.01 and 0.05, 10 s each) draws nothing in Node', () => {
     const rate = 48000;
     let before = 0;
-    for (const kind of ['white', 'pink', 'brown'] as const) {
-      const x = noise(kind, 10, rate, 0.05);
-      expect(feed(x, rate).cls.frames.filter((f) => f.st !== 'gap').length, kind).toBe(0);
-      before += feed(x, rate, 128, ROUND2).cls.frames.filter((f) => f.st !== 'gap').length;
-    }
+    for (const kind of ['white', 'pink', 'brown'] as const)
+      for (const seed of [11, 12, 13])
+        for (const level of [0.003, 0.01, 0.05]) {
+          const x = noise(kind, 10, rate, level, seed);
+          expect(feed(x, rate).cls.frames.filter((f) => f.st !== 'gap').length, `${kind} ${seed} ${level}`).toBe(0);
+          if (level === 0.05) before += feed(x, rate, 128, ROUND2).cls.frames.filter((f) => f.st !== 'gap').length;
+        }
     expect(before).toBeGreaterThan(0);
+  }, 180_000);
+  it('shipped: a voice over pink noise is drawn, and nothing of the noise before it', () => {
+    const rate = 48000;
     const bg = noise('pink', 4, rate, 0.01);
     const v = voice([...steady(0, 200), ...steady(190, 200)], rate);
     const s = feed(bg.map((b, i) => b + v[i]), rate);
