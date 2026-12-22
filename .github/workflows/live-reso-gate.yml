@@ -2,7 +2,7 @@
 # phone: plan picks fresh Common Voice dev speakers (bench/livevowel/pf_pick.py; none of the earlier live studies') into the private release
 # cv-livereso-gate; per dataset the listed sessions, the takes and WORLD copies (bench/livevowel/pf_prep.py cv) and vocalotl-livevowel --gate;
 # per-speaker readings only in the private release. free: EdAcc (CC BY-SA 4.0) speakers of bench/livevowel/free_speakers.json in 4 shards
-# (pf_prep.py edacc). score: pooled figures only (bench/livevowel/pf_score.py). Guard (bench/livevowel/pf_guard.py): the labeller must be the
+# (pf_prep.py edacc), per-speaker readings only in the private release too (the 2026-12-22 runs uploaded them as public artifacts). score:pooled figures only (bench/livevowel/pf_score.py). Guard (bench/livevowel/pf_guard.py): the labeller must be the
 # frozen one (frozen.json); confirm is refused on a re-run, after an earlier confirm score of the arm, or when the code differs from the
 # trees frozen after explore (bench/livevowel/pf_frozen.json).
 name: live-reso-gate
@@ -80,6 +80,14 @@ jobs:
           gh release upload $REL w/livereso_gate_speakers.txt -R $DATA_REPO --clobber
           sha256sum counts.json
           rm -rf w
+      - name: Private release for the per-speaker readings (free arm)
+        if: ${{ inputs.arm == 'free' && !inputs.plan_only }}
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
+          gh release view $REL -R $DATA_REPO >/dev/null 2>&1 || gh release create $REL -R $DATA_REPO --title $REL --notes "Live resonance phone check: speaker list and per-speaker readings (hashed ids; private)" >/dev/null
       - id: m
         env:
           CV_DATASETS: ${{ inputs.cv_datasets }}
@@ -183,19 +191,22 @@ jobs:
           echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
       - name: EdAcc takes and copies
         run: python3 -I bench/livevowel/pf_prep.py edacc bench/livevowel/free_speakers.json ${{ inputs.split }} work ${{ matrix.shard }}/4
-      - name: Live readings
+      - name: Live readings (private; counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          SPLIT: ${{ inputs.split }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
+          OUT="livereso_gate_free_${SPLIT}_s${SHARD}.r${RUN_ID}.jsonl"
           crates/pipeline/target/release/vocalotl-livevowel --manifest work/manifest.tsv --cmudict cmudict.dict \
-            --labeller crates/align/models/livevowel.bin --out live.jsonl --threads 4 --n-a 4 --n-world 4 --gate 2> live.err || { tail -n 20 live.err; exit 1; }
-          tail -n 1 live.err
-          gzip -k live.jsonl && sha256sum live.jsonl.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: live-reso-gate-free-${{ inputs.split }}-${{ matrix.shard }}
-          path: live.jsonl.gz
-          retention-days: 30
-          compression-level: 0
+            --labeller crates/align/models/livevowel.bin --out "$OUT" --threads 4 --n-a 4 --n-world 4 --gate 2> live.err || { echo "vocalotl-livevowel failed"; exit 1; }
+          tail -n 1 live.err; rm -f live.err
+          gzip "$OUT"
+          sha256sum "$OUT.gz"
+          gh release upload $REL "$OUT.gz" -R $DATA_REPO --clobber
+          rm -rf work "$OUT.gz"
 
   score:
     needs: [commonvoice, edacc]
@@ -205,21 +216,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Readings of the phone arm (private release)
-        if: ${{ inputs.arm == 'phone' }}
+      - name: Readings (private release)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
           RUN_ID: ${{ github.run_id }}
+          ARM: ${{ inputs.arm }}
           SPLIT: ${{ inputs.split }}
         run: |
+          set -euo pipefail
           mkdir -p in
-          gh release download $REL -R $DATA_REPO -p "livereso_gate_${SPLIT}_*.r${RUN_ID}.jsonl.gz" -D in --clobber
-      - name: Readings of the free arm
-        if: ${{ inputs.arm == 'free' }}
-        uses: actions/download-artifact@v4
-        with:
-          pattern: live-reso-gate-free-${{ inputs.split }}-*
-          path: in
+          case "$ARM" in phone) P="livereso_gate_${SPLIT}_*";; free) P="livereso_gate_free_${SPLIT}_*";; esac
+          gh release download $REL -R $DATA_REPO -p "$P.r${RUN_ID}.jsonl.gz" -D in --clobber
       - name: Score (pooled figures only)
         env:
           ARM: ${{ inputs.arm }}
