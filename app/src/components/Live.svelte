@@ -160,8 +160,8 @@
     announcer.reset();
     settle.reset(null);
     shown = null;
-    // start from the state a new session is in (no reading yet), so the row does not show a blank "Usual" band while it settles
-    breathShown = breathState(null, usual);
+    // a new session has no reading yet (without a baseline, breathNow says so at once)
+    breathShown = 'none';
     breathSettle.reset(breathShown);
     listening = true;
     done = false;
@@ -245,9 +245,11 @@
   const breathRaw = $derived(breathState(breath, usual));
   $effect(() => {
     void tick;
-    if (listening) breathShown = breathSettle.update(untrack(() => breathRaw), performance.now());
+    if (listening && sessionsLoaded) breathShown = breathSettle.update(untrack(() => breathRaw), performance.now());
   });
-  const breathNow = $derived(listening ? breathShown : breathRaw);
+  // Until the sessions are read there is no telling whether there is a baseline, so the row is neutral. Without one it asks for
+  // recordings at once, also while listening, so it never shows a blank "Usual" band while the state settles.
+  const breathNow = $derived(!sessionsLoaded ? 'none' : usual === null ? 'needbase' : listening ? breathShown : breathRaw);
   const breathValue = $derived(breath?.value ?? null);
   $effect(() => {
     void tick;

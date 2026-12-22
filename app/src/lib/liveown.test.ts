@@ -16,8 +16,8 @@ describe('breathiness state', () => {
     expect(breathState(r(15, 28), 14)).toBe('reading');
     expect(breathState(r(null, 20), 14)).toBe('noisy');
   });
-  it('a value with no floor to judge the noise by is read', () => {
-    expect(breathState(r(15, null), 14)).toBe('reading');
+  it('a value with no voice over noise figure (speech with no pause) is not read', () => {
+    expect(breathState(r(15, null), 14)).toBe('none');
   });
 });
 

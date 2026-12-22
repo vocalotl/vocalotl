@@ -44,7 +44,7 @@
           ? `${m.name}: too noisy`
           : pill
             ? `${m.name}: ${pill.t.toLowerCase()}`
-            : `${m.name}, no speech`
+            : `${m.name}, no reading`
       : value === null
         ? `${m.name}, no reading`
         : `${m.name}: about ${Math.round(value)} percent`,

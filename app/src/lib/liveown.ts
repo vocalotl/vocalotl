@@ -15,10 +15,14 @@ export function usualBreath(newestFirst: Session[]): number | null {
   return voiceQualityMeasure([...newestFirst].reverse(), 'breath').baseline?.mean ?? null;
 }
 
+/**
+ * The state of the breathiness row. It fails closed: without a voice over noise figure (no pause of 0.6 s in the last 60 s of audio,
+ * or no speech) the noise cannot be judged, so nothing is read.
+ */
 export function breathState(r: BreathReading | null, usual: number | null): OwnState {
   if (usual === null) return 'needbase';
-  if (!r) return 'none';
-  if (r.noise !== null && r.noise < TOO_NOISY_DB) return 'noisy';
+  if (!r || r.noise === null) return 'none';
+  if (r.noise < TOO_NOISY_DB) return 'noisy';
   return r.value === null ? 'none' : 'reading';
 }
 

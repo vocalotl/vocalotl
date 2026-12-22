@@ -1,4 +1,4 @@
-// Live breathiness row (B1h, 6 s window, gate G15; docs/research/live-vq-gate-results.md): its states with a synthetic microphone.
+// Live breathiness row (B1h, 6 s window, gate G15u5; docs/research/live-vq-gate-results.md, live-octave-ref-breath-floor-results.md): its states with a synthetic microphone.
 import { expect, test, type Page } from '@playwright/test';
 import { installFakeVoice } from './support/fakeVoice';
 import { BREATHY, seed } from './support/seed';
@@ -7,6 +7,8 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 const lane = (page: Page) => page.getByTestId('lane-breathiness');
 const syll = Array<number>(14).fill(190);
+/** A second of the room before speaking: without a pause of 0.6 s the noise cannot be judged and nothing is read. */
+const pause = (page: Page) => page.waitForTimeout(1000);
 
 async function ready(page: Page, opts: Parameters<typeof installFakeVoice>[1] = {}, seeds = BREATHY) {
   const voice = await installFakeVoice(page, opts);
@@ -29,6 +31,7 @@ test('reading: speech in a quiet room gives a marker and Lower, Usual or Higher'
   await expect(lane(page)).toHaveAttribute('data-state', 'none');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await pause(page);
   const done = voice.syllables(syll, 400, 250);
   await expect(lane(page)).toHaveAttribute('data-state', 'reading', { timeout: 20000 });
   await expect(page.getByTestId('lane-pill-breathiness')).toHaveText(/Lower|Usual|Higher/);
@@ -40,6 +43,7 @@ test('Too noisy: speech over loud noise shows the label and no marker', async ({
   const voice = await ready(page, { noise: ['white', 0.012] });
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await pause(page);
   const done = voice.syllables(syll, 400, 250);
   await expect(lane(page)).toHaveAttribute('data-state', 'noisy', { timeout: 20000 });
   await expect(page.getByTestId('lane-pill-breathiness')).toHaveText('Too noisy');
@@ -67,6 +71,8 @@ test('the layout does not move between the states, and the card stays above the 
     });
   const before = await box();
   await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await pause(page);
   const done = voice.syllables(syll, 400, 250);
   await expect(lane(page)).toHaveAttribute('data-state', 'reading', { timeout: 20000 });
   const after = await box();
@@ -76,9 +82,11 @@ test('the layout does not move between the states, and the card stays above the 
   await done;
 });
 
-test('a held vowel is read while it goes on (no pause needed)', async ({ page }) => {
+test('a held vowel is read while it goes on (no pause needed to end it)', async ({ page }) => {
   const voice = await ready(page, { noise: ['white', 0.0005] });
   await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await pause(page);
   await voice.set(190);
   await expect(lane(page)).toHaveAttribute('data-state', 'reading', { timeout: 20000 });
 });
@@ -118,6 +126,8 @@ for (const [w, spacing] of [[320, '0'], [390, '0.08em']] as const) {
       const voice = await ready(page, { noise: ['white', noise] }, [...seeds]);
       expect(await over(), `${expected} before Start`).toBeLessThanOrEqual(0);
       await page.getByTestId('live-start').click();
+      await expect(page.getByTestId('live-state')).toHaveText('Listening');
+      await pause(page);
       const done = voice.syllables(syll, 400, 250);
       await expect(lane(page)).toHaveAttribute('data-state', expected, { timeout: 20000 });
       expect(await over(), expected).toBeLessThanOrEqual(0);
@@ -179,6 +189,69 @@ test('a vowel held 12 s after a loud onset is read to its end', async ({ page })
   expect(states.filter(([t]) => t > 11000).every(([, s]) => s === 'reading'), JSON.stringify(states)).toBe(true);
 });
 
+test('fails closed: speech with no pause yet shows no reading; after a pause it is read', async ({ page }) => {
+  // the voice is already sounding when the microphone opens, so there is no pause to judge the noise by
+  const voice = await ready(page, { noise: ['white', 0.0005], hz: 190 });
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  const seen = new Set<string | null>();
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(500);
+    seen.add(await lane(page).getAttribute('data-state'));
+  }
+  expect([...seen]).toEqual(['none']);
+  await expect(page.getByTestId('lane-pill-breathiness')).toHaveCount(0);
+  await expect(lane(page).locator('svg[role=img] path')).toHaveCount(0);
+  await voice.set(0);
+  await pause(page);
+  await voice.set(190);
+  await expect(lane(page)).toHaveAttribute('data-state', 'reading', { timeout: 10000 });
+});
+
+test('Start before the recordings are read: the row is neutral, never "Needs 3 takes" for someone with a baseline', async ({ page }) => {
+  await installFakeVoice(page);
+  await seed(page, BREATHY);
+  // the sessions arrive 3 s late; record every state the row takes
+  await page.addInitScript(() => {
+    const get = IDBIndex.prototype.getAll;
+    IDBIndex.prototype.getAll = function (this: IDBIndex, ...a: Parameters<IDBIndex['getAll']>) {
+      const r = get.apply(this, a);
+      if (this.name === 'by-date') {
+        const add = r.addEventListener.bind(r);
+        r.addEventListener = ((t: string, f: (e: Event) => void, o?: boolean) =>
+          add(t, t === 'success' ? (e: Event) => void setTimeout(() => f.call(r, e), 3000) : f, o)) as IDBRequest['addEventListener'];
+      }
+      return r;
+    };
+    const seen: string[] = ((window as unknown as { __seen: string[] }).__seen = []);
+    new MutationObserver(() => {
+      const s = document.querySelector('[data-testid=lane-breathiness]')?.getAttribute('data-state');
+      if (s && seen.at(-1) !== s) seen.push(s);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.goto('about:blank');
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await page.waitForTimeout(4500);
+  expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen)).toEqual(['none']);
+});
+
+test('when the card shrinks the strip is redrawn inside it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await ready(page);
+  const fit = () =>
+    page.evaluate(() => {
+      const c = document.querySelector('[data-testid=pitch-now]')!.getBoundingClientRect();
+      const s = document.querySelector('[data-testid=lane-breathiness] svg[role=img]')!.getBoundingClientRect();
+      return { out: Math.max(s.right - c.right, c.left - s.left), width: s.width };
+    });
+  const wide = await fit();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect.poll(async () => (await fit()).out, { timeout: 5000 }).toBeLessThanOrEqual(0);
+  expect((await fit()).width).toBeLessThan(wide.width);
+});
+
 for (const w of [1280, 390]) {
   test(`the strip is drawn as the mockup at ${w} px: 36 px tall, a 24 px bar, 12 px text`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 900 });
@@ -189,13 +262,16 @@ for (const w of [1280, 390]) {
       return {
         svg: svg.getBoundingClientRect().height,
         bar: svg.querySelector('rect')!.getBoundingClientRect().height,
-        text: Math.round(t.getBoundingClientRect().height),
+        font: getComputedStyle(t).fontSize,
+        // viewBox units are CSS px: the text is not scaled
+        scale: svg.getBoundingClientRect().width / (svg as SVGSVGElement).viewBox.baseVal.width,
         lane: document.querySelector('[data-testid=lane-breathiness]')!.getBoundingClientRect().height,
       };
     });
     expect(m.svg).toBe(36);
     expect(m.bar).toBe(24);
-    expect(m.text).toBeLessThanOrEqual(16);
+    expect(m.font).toBe('12px');
+    expect(m.scale).toBeCloseTo(1, 2);
     await lane(page).screenshot({ path: test.info().outputPath(`lane-${w}.png`) });
   });
 }

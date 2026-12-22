@@ -28,9 +28,9 @@ export interface Voice {
   live(): Promise<{ frames: { i: number; f: number; st: string }[]; changed: number }>;
 }
 
-/** `noise`: background noise present from the moment the microphone opens (a room), until changed with `noise()`. */
-export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'pink' | 'brown', number] } = {}): Promise<Voice> {
-  await page.addInitScript((initial) => {
+/** `noise`: background noise present from the moment the microphone opens (a room), until changed with `noise()`. `hz`: a voice already sounding when it opens. */
+export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'pink' | 'brown', number]; hz?: number } = {}): Promise<Voice> {
+  await page.addInitScript(({ noise: initial, hz: startHz }) => {
     // Watch the live-pitch worker's messages: a frame already shown (not a gap) that is later sent again changed, or (the format
     // before 2026-12-21) a `revisedFrom` that turned shown flagged frames into counted ones.
     const live = { byI: new Map<number, { i: number; f: number; st: string }>(), changed: 0 };
@@ -120,6 +120,10 @@ export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'p
         noises[kind] = g;
       }
       if (initial) noises[initial[0]].gain.value = initial[1];
+      if (startHz) {
+        osc.frequency.value = startHz;
+        gain.gain.value = 0.2;
+      }
       w.__voice = {
         wobble(c: number) {
           wob.gain.setValueAtTime(c, ctx.currentTime);
@@ -158,7 +162,7 @@ export async function installFakeVoice(page: Page, opts: { noise?: ['white' | 'p
       w.__tracks.push(...dest.stream.getAudioTracks());
       return dest.stream;
     };
-  }, opts.noise ?? null);
+  }, { noise: opts.noise ?? null, hz: opts.hz ?? null });
   const set = (hz: number) =>
     page.evaluate((h) => (window as unknown as { __voice: { set(h: number): void } }).__voice.set(h), hz);
   return {
