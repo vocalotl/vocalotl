@@ -282,40 +282,40 @@ def held(a):
                 text=np.array([]),
                 sex=sx,
             )
-        # one hold of 5 s per stream: on its own, and after the session's sentence said three times
-        say = names.get(f"{sess}-phrase.nsp") if sess else None
-        for v, p in HELD:
-            k = names.get(f"{sess}-{v}_{p}.nsp")
-            if p != "n" or not k:
-                continue
-            rate, raw = svd.nsp(z.read(k))
-            y = stretched(PR.to16k(np.frombuffer(raw, "<i2") / 32768.0, rate), 5)
-            arms = {"heldalone": [np.zeros(FS // 2)]}
-            if say:
-                rate, raw = svd.nsp(z.read(say))
-                q = PR.to16k(np.frombuffer(raw, "<i2") / 32768.0, rate)
-                arms["heldtalk"] = [np.zeros(FS // 2)] + [q, np.zeros(FS // 3)] * 3
-            for arm, pre in arms.items():
-                t = sum(map(len, pre)) / FS
-                write_stream(
-                    a.out,
-                    arm,
-                    "raw",
-                    f"s{spk}_{v}",
-                    np.concatenate([*pre, y, np.zeros(FS // 2)]),
-                )
-                np.savez(
-                    f"{a.out}/{arm}/s{spk}_{v}.npz",
-                    start=[t],
-                    end=[t + len(y) / FS],
-                    cls=np.array(
-                        [common.CID[{"a": "aa", "i": "iy", "u": "uw"}[v]]], np.int8
-                    ),
-                    u0=[],
-                    u1=[],
-                    text=np.array([]),
-                    sex=sx,
-                )
+            # one hold of 5 s per stream: on its own, and after the session's sentence said three times
+            say = names.get(f"{sess}-phrase.nsp") if sess else None
+            for v, p in HELD:
+                k = names.get(f"{sess}-{v}_{p}.nsp")
+                if p != "n" or not k:
+                    continue
+                rate, raw = svd.nsp(z.read(k))
+                y = stretched(PR.to16k(np.frombuffer(raw, "<i2") / 32768.0, rate), 5)
+                arms = {"heldalone": [np.zeros(FS // 2)]}
+                if say:
+                    rate, raw = svd.nsp(z.read(say))
+                    q = PR.to16k(np.frombuffer(raw, "<i2") / 32768.0, rate)
+                    arms["heldtalk"] = [np.zeros(FS // 2)] + [q, np.zeros(FS // 3)] * 3
+                for arm, pre in arms.items():
+                    t = sum(map(len, pre)) / FS
+                    write_stream(
+                        a.out,
+                        arm,
+                        "raw",
+                        f"s{spk}_{v}",
+                        np.concatenate([*pre, y, np.zeros(FS // 2)]),
+                    )
+                    np.savez(
+                        f"{a.out}/{arm}/s{spk}_{v}.npz",
+                        start=[t],
+                        end=[t + len(y) / FS],
+                        cls=np.array(
+                            [common.CID[{"a": "aa", "i": "iy", "u": "uw"}[v]]], np.int8
+                        ),
+                        u0=[],
+                        u1=[],
+                        text=np.array([]),
+                        sex=sx,
+                    )
     print("held speakers", n)
 
 

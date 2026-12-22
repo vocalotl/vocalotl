@@ -545,7 +545,7 @@ def confirm(ss, model, old, cmudict, path):
             measurable=float(np.mean(np.concatenate([np.isfinite(v) for v in tr.val]))),
         )
         print(g, json.dumps(R))
-        o = {}
+        o, today = {}, None
         for name, (iv, w, mp) in systems(gs, model, old, cmudict).items():
             ms = measure(gs, iv, mp)
             x = o[name] = score(gs, tr, iv, w, meas=ms)
