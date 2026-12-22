@@ -116,6 +116,7 @@ jobs:
           create-args: python=3.12 montreal-forced-aligner=3.4.5 kalpy=0.10.6 pandas pyarrow pysoundfile
           cache-environment: true
       - name: Align, pack, store in the private release (counts only in the log)
+        if: ${{ hashFiles('pack/corpus/**/*.lab') != '' }} # none: no listed speaker (exit 0 in a login shell returns 1)
         shell: bash -el {0}
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
@@ -123,7 +124,6 @@ jobs:
           MFA_ROOT_DIR: ${{ runner.temp }}/mfa_root
         run: |
           set -euo pipefail
-          if [ ! -d pack/corpus ]; then echo "no listed speaker in this dataset"; exit 0; fi
           curl -sSL --fail --retry 5 -o "$RUNNER_TEMP/english_us_arpa.zip" "$MODEL_URL"
           curl -sSL --fail --retry 5 -o "$RUNNER_TEMP/english_us_arpa.dict" "$DICT_URL"
           echo "$MODEL_SHA  $RUNNER_TEMP/english_us_arpa.zip" | sha256sum -c -
