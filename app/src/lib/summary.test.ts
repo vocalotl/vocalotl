@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { summarize } from './summary';
+import { pitchPoints, summarize } from './summary';
 import type { Session } from './storage';
+import { mkSession } from './testkit';
 
 const s = (day: number, scale: number, w = 0.02): Session =>
   ({
@@ -55,5 +56,20 @@ describe('summarize', () => {
     expect(r2.change!.comparable).toBe(true);
     const r3 = summarize([t(9, 1.3), t(1, 1.0, 'bakery')])!;
     expect(r3.change!.why).toBe('text');
+  });
+});
+
+describe('pitchPoints', () => {
+  it('runs oldest first, leaves out unmeasured pitch, and has no range without one', () => {
+    const at = (d: number) => `2026-12-0${d}T10:00:00Z`;
+    const list = [
+      mkSession('c', at(3), { f0MedianHz: 190, f0MedianCi: undefined }),
+      mkSession('b', at(2), { f0MedianHz: Number.NaN }),
+      mkSession('a', at(1), { f0MedianHz: 180, f0MedianCi: [175, 186] }),
+    ];
+    expect(pitchPoints(list)).toEqual([
+      { t: Date.parse(at(1)), v: 180, lo: 175, hi: 186 },
+      { t: Date.parse(at(3)), v: 190, lo: 190, hi: 190 },
+    ]);
   });
 });

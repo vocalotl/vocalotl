@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dateText, sessionDay, timeOfDay } from './dates';
+import { agoText, dateText, sessionDay, timeOfDay } from './dates';
 
 const loc = (t: string, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString(undefined, o);
 
@@ -23,5 +23,12 @@ describe('dates', () => {
     expect(timeOfDay('2026-11-03T09:05:00')).toBe(
       new Date('2026-11-03T09:05:00').toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
     );
+  });
+  it('counts calendar days, not 24 hours', () => {
+    const now = new Date(2026, 11, 21, 0, 30);
+    expect(agoText(new Date(2026, 11, 21, 0, 5), now)).toBe('today');
+    expect(agoText(new Date(2026, 11, 20, 23, 50), now)).toBe('yesterday');
+    expect(agoText(new Date(2026, 11, 16, 23, 0), now)).toBe('5 days ago');
+    expect(agoText(new Date(2026, 11, 22), now)).toBe('today');
   });
 });

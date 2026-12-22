@@ -1,41 +1,23 @@
 <script lang="ts">
-  import { dateText } from '../lib/dates';
-  import { resPct, fmtRes } from '../lib/resonance';
-  import type { Reference } from '../lib/reference';
-  import { listSessions, type Session } from '../lib/storage';
-  import { sessionsRev } from '../lib/sessionsStore.svelte';
-  import { bumpSessions } from '../lib/sessionsStore.svelte';
-  import { groupBands } from '../lib/bands';
-  import { claimsFor } from '../lib/claims';
-  import ClaimMark from './ClaimMark.svelte';
-  import NcIcon from './NcIcon.svelte';
-  import { reasonText } from '../lib/notcompared';
-  import { passageOf } from '../lib/passages';
-  import { describePitch, noteName } from '../lib/describe';
-  import { summarize } from '../lib/summary';
-  import { visibleMask, ALL_ON } from '../lib/mapfilter';
-  import IconBadge from '../design/IconBadge.svelte';
-  import Badge from '../design/Badge.svelte';
-  import Button from '../design/Button.svelte';
-  import DistStrip from './DistStrip.svelte';
-  import GoalCard from './GoalCard.svelte';
-  import GoalStrip from './GoalStrip.svelte';
+  // Home: before the first session an introduction; after that the way to record again, the latest session, and the goal or
+  // the change since the start.
+  import { agoText, dateText } from '../lib/dates';
+  import { comparableStart } from '../lib/goal';
   import { goalState } from '../lib/goalStore.svelte';
-  import { PARTS, partCi, comparableStart, type PartId } from '../lib/goal';
-  import MapPlot from './MapPlot.svelte';
-  import Sparkline from './Sparkline.svelte';
-  import CalendarStrip from './CalendarStrip.svelte';
+  import type { Reference } from '../lib/reference';
+  import { sessionsRev } from '../lib/sessionsStore.svelte';
+  import { listSessions, type Session } from '../lib/storage';
+  import { summarize } from '../lib/summary';
+  import Button from '../design/Button.svelte';
+  import Card from '../design/Card.svelte';
+  import IconBadge from '../design/IconBadge.svelte';
+  import FileLink from './FileLink.svelte';
+  import GoalCard from './GoalCard.svelte';
+  import HomeFirst from './HomeFirst.svelte';
+  import LatestCard from './LatestCard.svelte';
+  import SinceCard from './SinceCard.svelte';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import MicIcon from '@lucide/svelte/icons/mic';
-  import Upload from '@lucide/svelte/icons/upload';
-  import Waves from '@lucide/svelte/icons/waves';
-  import History from '@lucide/svelte/icons/history';
-  import ChartSpline from '@lucide/svelte/icons/chart-spline';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import ShieldCheck from '@lucide/svelte/icons/shield-check';
-  import Info from '@lucide/svelte/icons/info';
-  import Ear from '@lucide/svelte/icons/ear';
-  import BookOpen from '@lucide/svelte/icons/book-open';
 
   let {
     reference,
@@ -59,69 +41,9 @@
   });
   const sum = $derived(sessions ? summarize(sessions) : null);
   const goal = $derived(goalState.goal);
-  const gsl = $derived(comparableStart(goal, sessions ?? []));
+  const span = $derived(comparableStart(goal, sessions ?? []));
   const now = new Date();
-
-  const day = (t: Date | string) => dateText(t, { weekday: true });
-  const short = (t: string) => dateText(t);
-  const ago = (t: string) => {
-    const a = new Date(t);
-    const n = Math.round(
-      (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
-        new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime()) /
-        86400000,
-    );
-    return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
-  };
-  const cues = (s: Session) => s.result.cues;
-  const problems = $derived(
-    sum
-      ? sum.latest.result.flags.filter((f) => f.level === 'problem').length
-      : 0,
-  );
-  const claims = $derived(sum?.change ? claimsFor(sum.first, sum.latest) : null);
-  const pitchPoints = $derived(
-    sessions
-      ? [...sessions]
-          .reverse()
-          .filter((s) => Number.isFinite(cues(s).f0MedianHz))
-          .map((s) => {
-            const c = cues(s);
-            return {
-              t: Date.parse(s.createdAt),
-              v: c.f0MedianHz,
-              lo: c.f0MedianCi?.[0] ?? c.f0MedianHz,
-              hi: c.f0MedianCi?.[1] ?? c.f0MedianHz,
-            };
-          })
-      : [],
-  );
-  const times = $derived((sessions ?? []).map((s) => Date.parse(s.createdAt)));
-  const mask = $derived(reference ? visibleMask(reference, ALL_ON) : []);
-  // First visit: a sample "you" on the map preview, so the page shows what the result will look like.
-  const NONE: never[] = [];
-  const SAMPLE = {
-    f0: 193,
-    f0Ci: [183, 204] as [number, number],
-    scale: 0.99,
-    ci: [0.95, 1.28] as [number, number],
-  };
-  const voices = $derived(reference ? reference.n.toLocaleString('en') : null);
 </script>
-
-{#snippet fileLink()}
-  <label class="filelink">
-    <Upload size={18} aria-hidden="true" />
-    Use a file
-    <input
-      type="file"
-      accept="audio/*"
-      class="sr-only"
-      onchange={onfile}
-      data-testid="file-input"
-    />
-  </label>
-{/snippet}
 
 {#if sessions === null}
   <div class="loading">
@@ -129,90 +51,17 @@
   </div>
 {:else if !sum}
   <div class="page-home">
-    <section class="hero" aria-labelledby="home-h">
-      <div class="copy">
-        <div class="trust" data-testid="banner">
-          <Badge kind="accent" icon={ShieldCheck}
-            >Saved only on this device</Badge
-          >
-          <Badge icon={Info}>Early version</Badge>
-        </div>
-        <h1 id="home-h">See how your voice compares.</h1>
-        <p class="lead">
-          Read a short passage aloud for about a minute. You get your pitch and
-          resonance, shown next to {voices ?? 'thousands of'} other voices.
-        </p>
-        <div class="ctas">
-          <Button
-            variant="secondary"
-            size="lg"
-            icon={MicIcon}
-            onclick={onrecord}
-            data-testid="start-mic"
-            >Start recording</Button
-          >
-          {@render fileLink()}
-        </div>
-      </div>
-      <div class="art">
-        {#if reference}
-          <div class="preview" aria-hidden="true">
-            <div class="cap">Example of your result</div>
-            <MapPlot
-              {reference}
-              user={SAMPLE}
-              past={NONE}
-              {mask}
-              selected={null}
-              onselect={() => {}}
-              interactive={false}
-              preview
-              describe={() => ''}
-            />
-          </div>
-        {/if}
-        <div class="badge-art">
-          <IconBadge icon={AudioLines} name="audio-lines" size={88} />
-        </div>
-      </div>
-    </section>
-    <section class="steps" aria-label="How it works">
-      <div class="step">
-        <span class="n"><Ear size={22} aria-hidden="true" /></span>
-        <div>
-          <b>Sound check</b>
-          <span class="small muted"
-            >5 seconds. Skip any time.</span
-          >
-        </div>
-      </div>
-      <div class="step">
-        <span class="n"><BookOpen size={22} aria-hidden="true" /></span>
-        <div>
-          <b>Read aloud</b>
-          <span class="small muted"
-            >Read the text shown on screen.</span
-          >
-        </div>
-      </div>
-      <div class="step">
-        <span class="n"><ChartSpline size={22} aria-hidden="true" /></span>
-        <div>
-          <b>See your result</b>
-          <span class="small muted"
-            >See your pitch and resonance on a map. The result is saved in
-            Progress.</span
-          >
-        </div>
-      </div>
-    </section>
+    <HomeFirst {reference} {onrecord} {onfile} />
   </div>
 {:else}
   <div class="page-home">
-    <section class="card today" aria-labelledby="home-dash-h">
+    <Card as="section" class="today" aria-labelledby="home-dash-h">
       <div class="grow">
         <div class="small muted">
-          {day(now)} · last session {ago(sum.latest.createdAt)}
+          {dateText(now, { weekday: true })} · last session {agoText(
+            sum.latest.createdAt,
+            now,
+          )}
         </div>
         <h1 id="home-dash-h">Record today’s session</h1>
         <p class="muted">
@@ -230,190 +79,34 @@
           data-testid="start-mic"
           >New recording</Button
         >
-        {@render fileLink()}
+        <FileLink {onfile} />
       </div>
-    </section>
+    </Card>
 
     <div class="grid2">
-      <section class="card link latest" aria-labelledby="lt">
-        <div class="card-head">
-          <span class="ico"><History size={18} aria-hidden="true" /></span>
-          <h2 id="lt">Latest · {day(sum.latest.createdAt)}</h2>
-          <span class="spacer"></span>
-          {#if problems}
-            <Badge kind="warn"
-              >{problems} {problems === 1 ? 'problem' : 'problems'} in
-              checks</Badge
-            >
-          {:else}
-            <Badge kind="ok">Checks fine</Badge>
-          {/if}
-          <ChevronRight class="muted" size={20} aria-hidden="true" />
-        </div>
-        {#each [{ k: 'f0', t: 'Pitch', icon: AudioLines }, { k: 'scale', t: 'Resonance', icon: Waves }] as m (m.k)}
-          {@const c = cues(sum.latest)}
-          {@const v = m.k === 'f0' ? c.f0MedianHz : c.scale}
-          {@const ci = m.k === 'f0' ? (c.f0MedianCi ?? null) : c.scaleCi}
-          {@const fmt = (n: number) =>
-            m.k === 'f0' ? n.toFixed(0) : String(resPct(n))}
-          <div class="lrow">
-            <div
-              class="metric"
-              data-testid={m.k === 'f0' ? 'home-pitch' : 'home-resonance'}
-            >
-              <h3 class="label">
-                <m.icon size={14} aria-hidden="true" />{m.t}
-              </h3>
-              {#if Number.isFinite(v)}
-                <div class="top">
-                  <span class="val num">{fmt(v)}</span>
-                  <span class="unit">{m.k === 'f0' ? 'Hz' : '%'}</span>
-                  {#if m.k === 'f0'}
-                    <span class="pillval">{noteName(v)}</span>
-                  {/if}
-                </div>
-                {#if ci}
-                  <div class="xs muted">
-                    95% range {fmt(ci[0])}–{fmt(ci[1])}{m.k === 'f0' ? '' : ' %'}
-                  </div>
-                {/if}
-              {:else}
-                <p class="miss">{describePitch(c).headline}</p>
-              {/if}
-            </div>
-            {#if Number.isFinite(v) && goal}
-              {@const pid = (m.k === 'f0' ? 'f0' : 'sc') as PartId}
-              {@const bv = gsl.base ? (pid === 'f0' ? cues(gsl.base).f0MedianHz : cues(gsl.base).scale) : null}
-              <div class="strip" data-testid="goal-strip-{pid}">
-                <GoalStrip
-                  part={pid}
-                  obj={goal.obj ? goal.obj[pid] : 'explore'}
-                  base={bv !== null && Number.isFinite(bv) ? bv : null}
-                  now={v}
-                  {ci}
-                  baseCi={gsl.base ? partCi(cues(gsl.base), pid) : null}
-                  labels
-                />
-              </div>
-            {:else if Number.isFinite(v)}
-              <div class="strip">
-                <DistStrip
-                  metric={m.k as 'f0' | 'scale'}
-                  {reference}
-                  value={v}
-                  {ci}
-                  label={m.t}
-                  female={groupBands(reference, 'F', m.k as 'f0' | 'scale')}
-                  male={groupBands(reference, 'M', m.k as 'f0' | 'scale')}
-                />
-              </div>
-            {/if}
-          </div>
-        {/each}
-        <div class="legend">
-          {#if goal}
-            <span><span class="mk you"></span>&nbsp;Now, 95% range</span>
-            <span
-              ><svg width="4" height="14" aria-hidden="true"><line x1="2" x2="2" y1="0" y2="14" stroke="currentColor" stroke-dasharray="3 2" stroke-width="1.5" /></svg
-              >Start</span
-            >
-            {#if goal.obj && (goal.obj.f0.o === 'target' || goal.obj.sc.o === 'target')}
-              <span
-                ><svg width="16" height="12" aria-hidden="true"><rect x="1" y="1" width="14" height="10" rx="2" fill="var(--accent-soft)" stroke="var(--accent-data)" stroke-width="1.5" /></svg
-                >Target</span
-              >
-            {/if}
-          {:else}
-            <span><span class="mk f"></span>Female</span>
-            <span><span class="mk m"></span>Male</span>
-            <span><span class="mk you"></span>&nbsp;You</span>
-          {/if}
-          <span class="spacer"></span>
-          <button
-            type="button"
-            class="open"
-            onclick={() => onopen(sum.latest)}
-            data-testid="open-latest"
-          >
-            Open session<ChevronRight size={14} aria-hidden="true" />
-          </button>
-        </div>
-      </section>
-
+      <LatestCard
+        session={sum.latest}
+        {goal}
+        base={span.base}
+        {reference}
+        {onopen}
+      />
       {#if goal}
-        <GoalCard {goal} base={gsl.base} now={gsl.now} />
+        <GoalCard {goal} base={span.base} now={span.now} />
       {:else}
-      <section
-        class="card link since"
-        aria-labelledby="ch"
-        data-testid="change"
-      >
-        <div class="card-head">
-          <span class="ico"><ChartSpline size={18} aria-hidden="true" /></span>
-          <h2 id="ch">Since you started · {short(sum.first.createdAt)}</h2>
-          <span class="spacer"></span>
-          <a class="stretch" href="#/progress" aria-label="Open Progress"></a>
-          <ChevronRight class="muted" size={20} aria-hidden="true" />
-        </div>
-        <div class="col">
-          {#if !sum.change}
-            <p class="muted">
-              Make a new recording on another day to see how your pitch and
-              resonance change.
-            </p>
-            <Sparkline
-              points={sum.points}
-              label="Resonance over 1 session, latest {cues(sum.latest).scale.toFixed(2)}"
-            />
-          {:else}
-            {#if claims && !claims.comparable}
-              <div class="trend" data-testid="change-nocomp">
-                <NcIcon why={claims.why} from={passageOf(sum.first)} to={passageOf(sum.latest)} />
-                <div class="grow">
-                  <b>Not compared</b>
-                  <div class="small muted">{reasonText(claims.why)}</div>
-                </div>
-              </div>
-            {:else if claims}
-              {#each [claims.pitch, claims.scale] as c (c.kind)}
-                <div class="trend" data-testid={c.kind === 'pitch' ? 'change-pitch' : 'change-scale'}>
-                  <ClaimMark verdict={c.verdict} />
-                  <div class="grow">
-                    <b>{c.name}: {c.words}</b>
-                    {#if c.verdict !== 'missing'}
-                      <div class="small muted">{c.nums}</div>
-                    {/if}
-                  </div>
-                  <div class="sp">
-                    {#if c.kind === 'pitch'}
-                      <Sparkline
-                        testid="sparkline-pitch"
-                        showBand={false}
-                        points={pitchPoints}
-                        label="Pitch over {pitchPoints.length} sessions, latest {cues(sum.latest).f0MedianHz.toFixed(0)} Hz"
-                      />
-                    {:else}
-                      <Sparkline
-                        showBand={false}
-                        points={sum.points}
-                        label="Resonance over {sum.points.length} {sum.points.length === 1 ? 'session' : 'sessions'}, latest {cues(sum.latest).scale.toFixed(2)}"
-                      />
-                    {/if}
-                  </div>
-                </div>
-              {/each}
-            {/if}
-          {/if}
-          <CalendarStrip {times} nWeeks={9} compact />
-        </div>
-      </section>
+        <SinceCard {sum} {sessions} />
       {/if}
     </div>
     {#if !goal}
-      <a class="btn ghost setgoal" href="#/goal" data-testid="set-goal">Set a goal</a>
+      <Button
+        variant="ghost"
+        class="setgoal"
+        href="#/goal"
+        data-testid="set-goal">Set a goal</Button
+      >
     {/if}
 
-    <a class="soon coming" href="#/live" data-testid="home-live">
+    <a class="live" href="#/live" data-testid="home-live">
       <AudioLines size={20} aria-hidden="true" />
       <div>
         <b>Live</b>
@@ -424,7 +117,7 @@
 {/if}
 
 <style>
-  .setgoal {
+  .page-home > :global(.setgoal) {
     justify-self: start;
   }
   .page-home {
@@ -443,122 +136,32 @@
   .small {
     font-size: var(--fs-sm);
   }
-  .xs {
-    font-size: var(--fs-xs);
-  }
-  .spacer {
-    flex: 1;
-  }
-
-  /* first visit */
-  .hero {
-    display: grid;
-    grid-template-columns: 1.1fr 0.9fr;
-    gap: var(--sp-8);
-    align-items: center;
-    background: linear-gradient(160deg, var(--accent-soft), var(--surface) 60%);
-    border: 1px solid var(--border);
-    border-radius: var(--r-xl);
-    padding: var(--sp-12) var(--sp-10);
-    box-shadow: var(--elev-1);
-  }
-  .trust {
-    display: flex;
-    gap: var(--sp-2);
-    flex-wrap: wrap;
-    margin-bottom: var(--sp-5);
-  }
-  .hero h1 {
-    display: block;
-    margin: 0 0 var(--sp-4);
-    font-size: var(--fs-4xl);
-    line-height: 1.05;
-  }
-  .lead {
-    max-width: 30rem;
-    margin: 0 0 var(--sp-6);
-    font-size: var(--fs-lg);
-    color: var(--text-muted);
-  }
-  .ctas {
-    display: flex;
-    gap: var(--sp-3);
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .art {
-    display: grid;
-    place-items: center;
-  }
-  .preview {
-    width: 100%;
-    max-width: 360px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--elev-2);
-    padding: var(--sp-3);
-  }
-  .cap {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    color: var(--text-muted);
-    margin-bottom: var(--sp-1);
-  }
-  .badge-art {
-    display: none;
-  }
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--sp-4);
-  }
-  .step {
-    display: flex;
-    gap: var(--sp-3);
-    align-items: flex-start;
-  }
-  .step b {
-    display: block;
-  }
-  .n {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: var(--r-md);
-    background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
-    flex: none;
-  }
-  .soon {
+  .live {
     display: flex;
     gap: var(--sp-3);
     align-items: center;
-    padding: var(--sp-4);
+    padding: var(--sp-4) var(--sp-5);
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
     color: var(--text-muted);
     text-decoration: none;
   }
-  .soon b {
+  .live b {
     color: var(--text);
   }
-
-  /* returning */
-  .today {
+  .page-home > :global(.today) {
     display: flex;
     align-items: center;
     gap: var(--sp-6);
     padding: var(--sp-6) var(--sp-8);
     background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
   }
-  .today h1 {
+  h1 {
     display: block;
     margin: 0 0 var(--sp-1);
     font-size: var(--fs-2xl);
   }
-  .today p {
+  .grow p {
     margin: 0;
   }
   .acts {
@@ -573,270 +176,16 @@
     gap: var(--sp-5);
     align-items: stretch;
   }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-3);
-  }
-  .card-head h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    font-family: var(--font-display);
-  }
-  .card-head .ico {
-    display: grid;
-    color: var(--text-muted);
-  }
-  .card-head :global(.muted) {
-    color: var(--text-muted);
-  }
-  .link {
-    position: relative;
-    transition:
-      box-shadow var(--dur-fast) var(--ease-standard),
-      transform var(--dur-fast) var(--ease-standard);
-  }
-  .link:hover,
-  .link:focus-within {
-    box-shadow: var(--elev-2);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .link:hover {
-      transform: translateY(-2px);
-    }
-  }
-  .latest {
-    display: flex;
-    flex-direction: column;
-  }
-  .lrow {
-    display: grid;
-    grid-template-columns: 170px 1fr;
-    gap: var(--sp-4);
-    align-items: center;
-    padding: var(--sp-3) 0;
-  }
-  .lrow + .lrow {
-    border-top: 1px solid var(--border);
-  }
-  .strip {
-    min-width: 0;
-  }
-  .metric {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-  }
-  .label {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin: 0;
-    font-family: var(--font-sans);
-    font-weight: var(--fw-semibold);
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .top {
-    display: flex;
-    align-items: baseline;
-    gap: var(--sp-2);
-    flex-wrap: wrap;
-  }
-  .val {
-    font-family: var(--font-display);
-    font-size: var(--fs-3xl);
-    font-weight: var(--fw-semibold);
-    line-height: 1;
-    letter-spacing: -0.03em;
-  }
-  .unit {
-    font-size: var(--fs-lg);
-    color: var(--text-muted);
-    font-weight: var(--fw-medium);
-  }
-  .pillval {
-    display: inline-flex;
-    align-items: center;
-    height: 26px;
-    padding: 0 var(--sp-2);
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-  }
-  .miss {
-    margin: 0;
-    font-weight: var(--fw-semibold);
-  }
-  .legend {
-    display: flex;
-    gap: var(--sp-4);
-    flex-wrap: wrap;
-    align-items: center;
-    margin-top: auto;
-    padding-top: var(--sp-4);
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-  }
-  .legend > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .mk {
-    display: inline-block;
-    flex: none;
-  }
-  .mk.f {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--female);
-  }
-  .mk.m {
-    width: 0;
-    height: 0;
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-bottom: 10px solid var(--male);
-  }
-  .mk.you {
-    width: 10px;
-    height: 10px;
-    background: var(--you);
-    transform: rotate(45deg);
-    box-shadow:
-      0 0 0 2px var(--you-ring),
-      0 0 0 5px var(--you-halo);
-  }
-  /* The whole card opens the session: the button's pseudo-element covers the card. */
-  .open {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    min-height: var(--touch);
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    color: var(--accent-link, var(--accent));
-    cursor: pointer;
-  }
-  .open::after,
-  .stretch::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: var(--r-lg);
-  }
-  .open:focus-visible,
-  .stretch:focus-visible {
-    outline: none;
-  }
-  .open:focus-visible::after,
-  .stretch:focus-visible::after {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-  .stretch {
-    position: static;
-  }
-  .col {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-4);
-  }
-  .trend {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-  }
-  .trend b {
-    display: block;
-  }
-  .sp {
-    width: 140px;
-    flex: none;
-  }
-  .coming {
-    padding: var(--sp-4) var(--sp-5);
-  }
-  .filelink {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--sp-2);
-    min-height: var(--touch);
-    padding: 0 var(--sp-3);
-    border-radius: var(--r-md);
-    color: var(--accent-link, var(--accent));
-    font-weight: var(--fw-semibold);
-    cursor: pointer;
-    transition: background-color var(--dur-instant) var(--ease-standard);
-  }
-  .filelink:hover {
-    background: var(--accent-soft);
-  }
-  .filelink:focus-within {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-
   @media (max-width: 899px) {
-    .grid2,
-    .steps {
+    .grid2 {
       grid-template-columns: 1fr;
-    }
-    .hero {
-      grid-template-columns: 1fr;
-      padding: var(--sp-6);
-      text-align: center;
-    }
-    .lead {
-      margin-inline: auto;
-    }
-    .ctas,
-    .trust {
-      justify-content: center;
-    }
-    .art {
-      order: -1;
-    }
-    .preview {
-      display: none;
-    }
-    .badge-art {
-      display: block;
     }
   }
   @media (max-width: 639px) {
-    .hero h1 {
-      font-size: var(--fs-2xl);
-    }
-    .lead {
-      font-size: var(--fs-md);
-    }
-    .hero {
-      padding: var(--sp-6) var(--sp-4);
-    }
-    .lrow {
-      grid-template-columns: 1fr;
-      gap: var(--sp-1);
-    }
-    .today {
+    .page-home > :global(.today) {
       flex-direction: column;
       align-items: stretch;
       padding: var(--sp-5);
-    }
-    .sp {
-      width: 84px;
     }
   }
 </style>

@@ -53,3 +53,19 @@ export function summarize(sessionsNewestFirst: Session[]): HomeSummary | null {
     })),
   };
 }
+
+/// Pitch per session for the sparkline, oldest first; sessions whose pitch was not measured are left out.
+export function pitchPoints(newestFirst: Session[]): HomeSummary['points'] {
+  return [...newestFirst]
+    .reverse()
+    .filter((s) => Number.isFinite(s.result.cues.f0MedianHz))
+    .map((s) => {
+      const { f0MedianHz: v, f0MedianCi: ci } = s.result.cues;
+      return {
+        t: Date.parse(s.createdAt),
+        v,
+        lo: ci?.[0] ?? v,
+        hi: ci?.[1] ?? v,
+      };
+    });
+}

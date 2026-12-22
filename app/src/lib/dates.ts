@@ -21,3 +21,11 @@ export const sessionDay = (t: When) => dateText(t, { weekday: true, year: 'if-no
 
 export const timeOfDay = (t: When) =>
   new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+/// How many calendar days before `now` a moment was, in words: "today", "yesterday", "5 days ago".
+export function agoText(t: When, now = new Date()): string {
+  const midnight = (d: Date) =>
+    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const n = Math.round((midnight(now) - midnight(new Date(t))) / 86400000);
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
+}
