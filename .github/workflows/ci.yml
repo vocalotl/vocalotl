@@ -64,7 +64,7 @@ jobs:
       - name: Live breathiness equivalence scorer
         run: python3 -I bench/livevq/test_equiv.py
       - name: Live resonance phone and free-speech check (guard, pick, EdAcc takes, scorer)
-        run: python3 -I bench/livevowel/test_pf.py
+        run: python3 bench/livevowel/test_pf.py
       - name: Locked-list exclusion (bench/real/lists.py and the studies that use it)
         run: python3 -I bench/real/test_lists.py
       - name: Device study helpers (measures, ICC of a mean, channel table, DAPS files, simulated channels)
