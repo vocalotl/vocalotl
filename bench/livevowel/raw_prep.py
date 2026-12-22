@@ -5,8 +5,8 @@
         noise), and with --opus `<id>~opus` (16 kbit/s, 200 to 7000 Hz: a call).
     python3 -I bench/livevowel/raw_prep.py held WORK SHARD/N
         explore speakers of bench/held/speakers.json (Saarbruecken Voice Database, CC BY 4.0): held a, i, u as units `<id>~a_n` and so on,
-        and WORLD copies: `_long` (5 times as long), `_up` (resonance +10 %), `_glide` (long, pitch rising by half, resonance kept), and `_hum` (everything above
-        400 Hz cut away, a rough stand-in for humming).
+        and WORLD copies: `_long` (5 times as long), `_up` (resonance +10 %), `_glide` (long, pitch rising by half, resonance kept), `_hum` (everything above
+        400 Hz cut away, a rough stand-in for humming), and `_talk` (the long hold after four sentences of the same person).
     python3 -I bench/livevowel/raw_prep.py synth WORK
         sounds without speech, 20 s each, as units `synth~<name>`.
 Writes or extends WORK/manifest.tsv. Prints counts only."""
@@ -152,13 +152,23 @@ def held(work, shard):
     listed = sorted(s for sx in ("F", "M") for s in d["explore"][sx])
     os.makedirs(os.path.join(work, "wav"), exist_ok=True)
     z, rows = svd.open_zip(), []
+
+    def read(name):
+        rate, raw = svd.nsp(z.read(name))
+        x = np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+        g = gcd(rate, FS)
+        return resample_poly(x, FS // g, rate // g)
+
     for s in listed[k::n]:
+        sess = d["session"][s]
+        say = f"wav/{s}_phrase.wav"
+        phrase = f"{sess}/sentences/{sess}-phrase.nsp"
+        talks = phrase in z.namelist()  # a few sessions have none
+        if talks:
+            x = np.clip(read(phrase), -1, 1)
+            sf.write(os.path.join(work, say), x, FS, subtype="PCM_16")
         for p in ("a_n", "i_n", "u_n"):
-            sess = d["session"][s]
-            rate, raw = svd.nsp(z.read(f"{sess}/vowels/{sess}-{p}.nsp"))
-            x = np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
-            g = gcd(rate, FS)
-            x = resample_poly(x, FS // g, rate // g)
+            x = read(f"{sess}/vowels/{sess}-{p}.nsp")
             outs = {
                 "": x,
                 "_long": stretched(x, 5),
@@ -166,21 +176,20 @@ def held(work, shard):
                 "_glide": stretched(x, 5, 1.5),
                 "_hum": closed(x),
             }
+            if talks:
+                outs["_talk"] = outs["_long"]
             for v, y in outs.items():
                 rel = f"wav/{s}~{p}{v}.wav"
                 sf.write(
                     os.path.join(work, rel), np.clip(y, -1, 1), FS, subtype="PCM_16"
                 )
-                rows.append(
-                    (
-                        "svd",
-                        f"{s}~{p}{v}",
-                        "00",
-                        rel,
-                        "=" + p[0].translate(ARPA),
-                        f"sex={d['sex'][s]}",
-                    )
+                row = lambda utt, w, text, u=f"{s}~{p}{v}": rows.append(
+                    ("svd", u, utt, w, text, f"sex={d['sex'][s]}")
                 )
+                if v == "_talk":
+                    for i in range(4):
+                        row(f"{i:02d}", say, "-")
+                row("09", rel, "=" + p[0].translate(ARPA))
     write(work, rows)
 
 
