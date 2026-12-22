@@ -45,3 +45,33 @@ lowest onset false-octave rate, within 1 point the smaller N: median of 5. Again
 N 3 did less than predicted on the synthetic voice (6.1 %); read-speech glitches fell 7-9 % (predicted within +-5 %). The share of
 onsets after a syllable whose last counted frame is more than 1 st off reads 100 % for every source: a synthetic syllable always ends
 with such a frame, but it lines up as an octave only for some intervals. Frozen: `bench/livepitch/frozen3.json`.
+
+### Confirm (scored once)
+
+Part B confirm runs (scored once): 50946256423
+
+80 fresh Common Voice speakers (40 F, 40 M; 79 with a saved take for the clean criteria), run
+[50946256423](https://github.com/vocalotl/vocalotl/actions/runs/50946256423) (commit 5d86034; the frozen trees matched; run attempt 1).
+Scorer output sha256 `a410c2ce…` (artifact `live-breath-floor-score-confirm`); per-speaker files in the private release
+`cv-livebreath-floor` only.
+
+| B1h 6 s | Clean 1-9 | 30 / 20 / 15 dB (N1-N3) | Noise alone, pooled / worst | Held vowel: frames passing | App reading / Too noisy (3.5 s to end) |
+|---|---|---|---|---|---|
+| no gate (report) | pass | pass / pass / fail N2 | 34.9 % / 75.8 % | – | – |
+| **G15 (shipped)** | **fail 1** (bias +0.70, limit 0.7) | pass / pass / pass | 0.63 % / 2.2 % | 75.5 % | 64.5 % / 35.5 % |
+| G15u (report) | fail 1 | pass / pass / pass | 0.90 % / 3.9 % | 85.0 % | 76.1 % / 23.9 % |
+| **G15u5 (frozen)** | fail 1 (+0.70) | pass / pass / pass | 1.04 % / 3.9 % | 95.8 % | **96.8 % / 3.2 %** |
+
+Decision by the registered rule: (a) G15u5 passes every criterion G15 passes (both fail clean criterion 1 by the same +0.70) and
+A1-A2; (b) noise alone 1.04 % <= 0.63 % + 0.5 points; (c) held vowel, breath 10 dB under: readings in 96.8 % of updates against
+64.5 % (+32.3 points), 95.8 % of voiced frames pass. **Ship G15u5.** "Too noisy" threshold: the 20 dB condition's median voice over
+noise is 27.8 dB, rounded up 28: **stays 28 dB**.
+
+**Not decided here (for the lead):** on these 80 fresh speakers the shipped breathiness estimator itself (B1h 6 s + G15) fails the
+gate study's ship rule: clean bias +0.70 against the limit 0.7 (it passed at +0.68 on the gate study's confirm set; the bootstrap there
+gave a 46 % pass rate). The floor rule does not change that figure.
+
+Against the predictions: G15u5 picked (75 %), shipped (70 %); held-vowel readings with G15 64.5 % (predicted 0-25 %: the stitched
+vowels' own unvoiced frames, which every rule sees, matter more than predicted); G15u5 96.8 % (predicted 80-100 %); agreement figures
+within 0.05 dB of G15 except the 15 dB lower limit (-1.61 against -1.50); noise alone +0.41 points (predicted within +-0.3); the shipped
+G15 failed the gate study's rule on the fresh set (predicted pass 45 %); T 28 (predicted 28-29).
