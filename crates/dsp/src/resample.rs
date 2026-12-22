@@ -58,15 +58,11 @@ pub fn resample_poly(x: &[f64], up: usize, down: usize) -> Vec<f64> {
     let mut y = vec![0.0; n_out];
     for (m, ym) in y.iter_mut().enumerate() {
         let center = m * down + half; // index in the upsampled, full convolution
-        let k0 = center % up;
         let mut acc = 0.0;
-        let mut k = k0;
-        while k < h.len() {
-            let j = center - k;
-            let idx = j / up;
-            if j > center {
-                break;
-            }
+        let mut k = center % up;
+        // a tap past `center` would reach input before the start (zero padding); taps longer than `center` exist near the start
+        while k < h.len() && k <= center {
+            let idx = (center - k) / up;
             if idx < n {
                 acc += h[k] * x[idx];
             }
@@ -149,6 +145,24 @@ pub fn resample_to(x: &[f64], fs_in: u32, fs_out: u32) -> Vec<f64> {
 #[cfg(test)]
 mod stream_tests {
     use super::*;
+
+    #[test]
+    fn resample_poly_is_the_filtered_zero_stuffed_input_from_the_first_sample_to_the_last() {
+        for (up, down) in [(1usize, 3usize), (3, 1), (2, 3), (160, 441), (441, 160)] {
+            let half = 10 * up.max(down);
+            let h = firwin_kaiser(2 * half + 1, 1.0 / up.max(down) as f64, 5.0);
+            for n in [0usize, 1, 7, 500] {
+                let x: Vec<f64> = (0..n).map(|i| (i as f64 * 0.7).sin() + 0.25).collect();
+                let y = resample_poly(&x, up, down);
+                assert_eq!(y.len(), (n * up).div_ceil(down));
+                for (m, &got) in y.iter().enumerate() {
+                    // input i sits at i * up after zero stuffing; the filter is centred on m * down
+                    let want: f64 = x.iter().enumerate().filter_map(|(i, &v)| h.get((m * down + half).checked_sub(i * up)?).map(|&t| t * up as f64 * v)).sum();
+                    assert!((got - want).abs() < 1e-12, "{up}/{down}, n {n}, m {m}: {got} != {want}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn stream_resampler_gives_resample_to_in_any_blocks() {

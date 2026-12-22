@@ -89,5 +89,8 @@ jobs:
             echo "== $d"
             (cd "$d" && cargo test --release && cargo build --release --target wasm32-unknown-unknown)
           done
+      # overflow checks and debug assertions, which --release drops; optimised, because at opt-level 0 the tests take 15 min on 4 cores
+      - name: Debug-check tests (dsp)
+        run: cd crates/dsp && CARGO_PROFILE_DEV_OPT_LEVEL=3 cargo test
       - name: WASM smoke test and benchmark (dsp)
         run: node crates/dsp/bench/bench.mjs
