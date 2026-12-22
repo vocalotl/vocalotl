@@ -175,9 +175,13 @@ impl LagRing {
     }
     /// The state `lag` frames before the newest frame on the path that ends in `best` (n_states: before the first frame).
     pub fn trace(&self, best: usize) -> usize {
+        self.trace_back(best, self.lag)
+    }
+    /// The same `n` <= `lag` frames before the newest frame.
+    pub fn trace_back(&self, best: usize, n: usize) -> usize {
         let mut cur = best;
         let l = self.lag.max(1);
-        for k in 0..self.lag {
+        for k in 0..n.min(self.lag) {
             if k >= self.filled || cur >= self.n {
                 return self.n;
             }
