@@ -48,11 +48,29 @@ pub fn resample_poly(x: &[f64], up: usize, down: usize) -> Vec<f64> {
     if up == down {
         return x.to_vec();
     }
+    resample_poly_h(x, up, down, &poly_h(up, down))
+}
+
+/// The filter of [`resample_poly`] by `up/down` (`up != down`).
+fn poly_h(up: usize, down: usize) -> Vec<f64> {
     let half = 10 * up.max(down);
     let mut h = firwin_kaiser(2 * half + 1, 1.0 / up.max(down) as f64, 5.0);
     for v in &mut h {
         *v *= up as f64;
     }
+    h
+}
+
+/// (up, down, filter) of [`resample_to`] from `fs_in` to `fs_out` (different rates), for [`resample_poly_h`]: the filter designed once.
+pub fn poly_filter(fs_in: u32, fs_out: u32) -> (usize, usize, Vec<f64>) {
+    let g = gcd(fs_in as u64, fs_out as u64) as usize;
+    let (up, down) = (fs_out as usize / g, fs_in as usize / g);
+    (up, down, poly_h(up, down))
+}
+
+/// [`resample_poly`] with its filter `h` (from [`poly_filter`]).
+pub fn resample_poly_h(x: &[f64], up: usize, down: usize, h: &[f64]) -> Vec<f64> {
+    let half = 10 * up.max(down);
     let n = x.len();
     let n_out = (n * up).div_ceil(down);
     let mut y = vec![0.0; n_out];
