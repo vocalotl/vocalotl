@@ -1,0 +1,84 @@
+# Live pitch round 5 (docs/research/prereg-live-pitch-round5.md): fetch the speech and noise of one set (bench/livepitch/fetch5.py), run
+# the app's streaming tracker and the pipelines on it (bench/livepitch/eval5.ts). explore: the 4 candidates, the rule picks one. confirm:
+# the frozen candidate (bench/livepitch/frozen5.json), scored once. The artifact holds pooled figures and intervals only; the per-speaker
+# sums go to the private release livepitch5 of vocalotl-data. No audio leaves the runner.
+# Dispatch (REST): POST repos/vocalotl/vocalotl/actions/workflows/livepitch5.yml/dispatches {"ref":"main","inputs":{"set":"explore"}}
+name: livepitch5
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "explore | confirm"
+        default: explore
+permissions:
+  contents: read
+  actions: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: livepitch5
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Check the set; confirm is scored once, with the frozen code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SET: ${{ inputs.set }}
+          DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "$SET" in explore|confirm) ;; *) exit 1 ;; esac
+          test -n "$DATA_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
+          GH_TOKEN="$DATA_TOKEN" gh release view $REL -R $DATA_REPO >/dev/null 2>&1 || GH_TOKEN="$DATA_TOKEN" gh release create $REL -R $DATA_REPO --title $REL --notes "Live pitch round 5: per-speaker error sums and frame counts (LibriSpeech; private)" >/dev/null
+          if [ "$SET" = confirm ]; then
+            n=$(GH_TOKEN="$DATA_TOKEN" gh release view $REL -R $DATA_REPO --json assets --jq '[.assets[].name | select(startswith("perspeaker5_confirm"))] | length')
+            echo "earlier private confirm files: $n"; test "$n" = 0
+            test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "refused: a re-run of a confirm run is a second scoring"; exit 1; }
+            test ! -e bench/livepitch/results/results5_confirm.json
+            n=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=livepitch5-confirm" --jq .total_count)
+            echo "earlier confirm artifacts: $n"; test "$n" = 0
+            ! grep -q "^Round 5 confirm run (scored once):" docs/research/live-pitch-round5-results.md 2>/dev/null || { echo "refused: the results doc records the confirm run"; exit 1; }
+            test "$(git rev-parse HEAD:crates/dsp)" = "$(python3 -I -c "import json; print(json.load(open('bench/livepitch/frozen5.json'))['dspTree'])")"
+          fi
+          echo "commit $GITHUB_SHA, crates/dsp tree $(git rev-parse HEAD:crates/dsp)"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy soundfile pyarrow
+      - name: Rust and the dsp WASM
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: dsp.wasm into app/public/data (as prepare-data does)
+        run: |
+          mkdir -p app/public/data
+          cp crates/dsp/target/wasm32-unknown-unknown/release/vocalotl_dsp.wasm app/public/data/dsp.wasm
+      - name: Fetch
+        run: python3 -I bench/livepitch/fetch5.py bench/livepitch/speakers5.json "$RUNNER_TEMP/work" ${{ inputs.set }}
+      - name: Score
+        run: |
+          set -o pipefail
+          node --import ./bench/livepitch/ts-resolve.mjs --experimental-transform-types bench/livepitch/eval5.ts "$RUNNER_TEMP/work" ${{ inputs.set }} "$RUNNER_TEMP/private" bench/livepitch/frozen5.json 2>&1 | tee "$RUNNER_TEMP/work/${{ inputs.set }}5.txt"
+          mkdir -p out && cp "$RUNNER_TEMP/work/results5_${{ inputs.set }}.json" "$RUNNER_TEMP/work/${{ inputs.set }}5.txt" out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: livepitch5-${{ inputs.set }}
+          path: out
+          retention-days: 30
+      - name: Per-speaker sums to the private data repo
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          f="$RUNNER_TEMP/private/perspeaker5_${{ inputs.set }}.r${{ github.run_id }}.json"
+          mv "$RUNNER_TEMP/private/perspeaker5_${{ inputs.set }}.json" "$f" && gzip "$f"
+          gh release upload $REL "$f.gz" -R $DATA_REPO
+          sha256sum "$f.gz" | cut -c1-64

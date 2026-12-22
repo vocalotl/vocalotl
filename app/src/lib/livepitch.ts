@@ -25,6 +25,10 @@ export const HOLD_OCT = 8;
 /** The last shown pitch stays the octave reference across a pause up to this long (s), so an octave error that starts a phrase is
  *  flagged (round 2; before, the reference went after 50 ms, the error was drawn and the true voice after it flagged). */
 export const OCT_REF_S = 0.4;
+/** With `Settings.seedCheck`: this many readings in a row at one octave (within OCT_TOL_ST) are settled, */
+export const SETTLE_N = 5;
+/** and no run is held back longer than this (frames). */
+export const SETTLE_MAX = 20;
 /** With `Settings.seed`: held readings further than this (semitones) from the median of their run are shown at the median. */
 export const SEED_ST = 2;
 /** A gap longer than this (frames) restarts the smoother. */
@@ -46,6 +50,11 @@ export interface Frame {
 export const st = (a: number, b: number) => 12 * Math.log2(a / b);
 const toSt = (hz: number) => 12 * Math.log2(hz / 100);
 const toHz = (s: number) => 100 * 2 ** (s / 12);
+/** One or two octaves apart (semitones). */
+const octaveApart = (a: number, b: number) => {
+  const d = Math.abs(a - b);
+  return Math.abs(d - 12) <= OCT_TOL_ST || Math.abs(d - 24) <= OCT_TOL_ST;
+};
 export const median = (v: number[]) => {
   const s = [...v].sort((a, b) => a - b);
   const m = s.length >> 1;
@@ -104,6 +113,17 @@ export interface Settings {
    * from that median are shown at it, so stray first readings do not drag the start of a syllable.
    */
   seed?: boolean;
+  /**
+   * With `seed`: check the octave of a run before it starts (docs/research/prereg-live-pitch-round5.md). The tracker sometimes reads
+   * the first 50-100 ms of a phrase an octave off. Undefined: a run starts from the median of its held readings, so such an error is
+   * drawn as a reading and the true voice after it flagged. With it, the pitch last shown up to `refS` seconds ago is the reference and:
+   *  - a run whose newest reading is an octave or two from the reference is held back until `leapRun` readings in a row agree (a real
+   *    leap; it is then drawn from there), so an error that ends earlier is not drawn;
+   *  - a run split between octaves whose newest reading is not an octave from the reference starts from its newest readings of that
+   *    octave; without a reference, once its newest SETTLE_N agree.
+   * No run is held longer than SETTLE_MAX frames. Runs that are neither start as before.
+   */
+  seedCheck?: { refS: number; leapRun: number };
   /** Only unvoiced runs of at least this many frames move the noise floor (default 1: every unvoiced frame). */
   floorRun?: number;
   /**
@@ -160,6 +180,7 @@ export const CANDIDATE: Settings = {
   seed: false,
   floorFirst: false,
   floorWaitS: undefined,
+  seedCheck: undefined,
 };
 /** Round 2's shipped settings (until round 4): no gate beyond the tracker's own voicing, no smoothing; the octave reference is kept
  *  across pauses up to OCT_REF_S and HOLD_OCT (8) octave-like frames make a leap (round 2 confirm: on-screen jumps on read speech
@@ -281,7 +302,12 @@ export class Classifier {
     this.#pending.push({ fr, f });
     if (this.#pending.length < s.minRun) return null;
     const first = this.#pending[0].fr.i;
-    const m = s.seed && this.#sm === null ? this.#seed(this.#pending.map((p) => p.f)) : null;
+    let m: number | null = null;
+    if (s.seed && this.#sm === null) {
+      const from = this.#seedFrom(first);
+      if (from === null) return null; // not settled yet: hold the run back
+      m = this.#seed(from);
+    }
     for (const p of this.#pending) this.#show(p.fr, m !== null && p.f > FLOOR_HZ && Math.abs(toSt(p.f) - m) > SEED_ST ? toHz(m) : p.f);
     this.#pending = [];
     return first < i ? first : null;
@@ -293,6 +319,25 @@ export class Classifier {
     this.#y = null;
     this.#oct = [];
     if (this.#s.octRefS === undefined) this.#ref = [];
+  }
+
+  /** The held readings (Hz) whose median starts the run that began at frame `first`, or null to hold it back (`Settings.seedCheck`). */
+  #seedFrom(first: number): number[] | null {
+    const all = this.#pending.map((p) => p.f);
+    const c = this.#s.seedCheck;
+    const v = all.filter((f) => f > FLOOR_HZ);
+    if (!c || !v.length) return all;
+    const x = v.map(toSt);
+    const newest = x[x.length - 1];
+    let n = 1; // the newest readings that agree
+    while (n < x.length && Math.abs(x[x.length - 1 - n] - newest) <= OCT_TOL_ST) n++;
+    const last = this.#ref[this.#ref.length - 1];
+    const ref = last && first - last.i <= Math.round(c.refS / HOP_S) ? last.y : null;
+    const leap = ref !== null && octaveApart(newest, ref);
+    const split = x.some((y) => octaveApart(y, newest));
+    if (!leap && !split) return all;
+    const enough = leap ? c.leapRun : ref !== null ? 1 : SETTLE_N;
+    return n >= enough || this.#pending.length >= SETTLE_MAX ? v.slice(-n) : null;
   }
 
   /** Start the smoother, the running median and the octave check at the median of these readings (Hz; creak left out). */
@@ -325,8 +370,7 @@ export class Classifier {
     const n = s.octRefN ?? 1;
     const ref = !live ? null : n > 1 && this.#ref.length ? median(this.#ref.map((r) => r.y)) : (this.#y ?? last?.y ?? null);
     if (ref !== null) {
-      const d = Math.abs(x - ref);
-      if (Math.abs(d - 12) <= OCT_TOL_ST || Math.abs(d - 24) <= OCT_TOL_ST) {
+      if (octaveApart(x, ref)) {
         const prev = this.#oct[this.#oct.length - 1];
         if (prev !== undefined && Math.abs(x - prev) > OCT_TOL_ST) this.#oct = [];
         this.#oct.push(x);

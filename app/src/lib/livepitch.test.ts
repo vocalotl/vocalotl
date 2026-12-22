@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadDsp, type Dsp } from './dsp';
-import { CANDIDATE, Classifier, FLOOR_HZ, HOP_S, HOLD_OCT, PitchStream, ROUND2, SETTINGS, reading, st, type Frame } from './livepitch';
+import { CANDIDATE, Classifier, FLOOR_HZ, HOP_S, HOLD_OCT, PitchStream, ROUND2, SETTINGS, reading, st, type Frame, type Settings } from './livepitch';
 
 const run = (fs: number[], settings = {}) => {
   const c = new Classifier(settings);
@@ -218,6 +218,59 @@ describe('Classifier with the candidate gate and smoother (not shipped)', () => 
     const off = (c: Classifier) => Math.max(...c.frames.slice(20).filter((f) => f.st === 'ok').map((f) => Math.abs(st(f.f, 200))));
     expect(off(plain)).toBeGreaterThan(2);
     expect(off(seeded)).toBeLessThan(0.5);
+  });
+  // Round 5 (docs/research/prereg-live-pitch-round5.md): a phrase whose first readings are an octave off.
+  describe('seedCheck: the octave of a run is checked before it starts', () => {
+    const base = { ...SETTINGS, seedCheck: undefined };
+    const checked = { ...SETTINGS, seedCheck: { refS: 3, leapRun: 12 } };
+    const states = (settings: Partial<Settings>, fs: number[], from: number) => {
+      const c = new Classifier(settings);
+      const at: number[] = []; // the frame that was newest when each was first drawn
+      fs.forEach((f, i) => {
+        const r = c.push(f, f > 0 ? 0.9 : 0, f > 0 ? -20 : -60);
+        for (let k = r ?? i; k <= i; k++) if (c.frames[k].st !== 'gap') at[k] ??= i;
+      });
+      return { fr: c.frames.slice(from), at: at.slice(from).map((x) => x - from) };
+    };
+    const count = (fr: Frame[], hz: number) => fr.filter((f) => f.st === 'ok' && Math.abs(st(f.f, hz)) < 1.5).length;
+    const phrase = [...steady(0, 20), ...steady(200, 40)];
+    it.each([5, 8, 11])('%i readings an octave off at the start, then the voice: never drawn at the wrong octave, the voice not flagged', (n) => {
+      for (const wrong of [100, 400])
+        for (const pause of [20, 100]) {
+          const fs = [...phrase, ...steady(0, pause), ...steady(wrong, n), ...steady(200, 30)];
+          const from = 60 + pause;
+          const old = states(base, fs, from).fr;
+          expect(count(old, wrong)).toBeGreaterThanOrEqual(8); // the fault
+          expect(old.filter((f) => f.st === 'oct').length).toBe(8);
+          const now = states(checked, fs, from).fr;
+          expect(now.map((f) => f.st)).toEqual(Array(n + 30).fill('ok'));
+          expect(count(now, 200)).toBe(n + 30);
+        }
+    });
+    it('a real octave leap at the start of a phrase is drawn from its first frame, once 12 readings agree', () => {
+      for (const to of [100, 400]) {
+        const { fr, at } = states(checked, [...phrase, ...steady(0, 20), ...steady(to, 30)], 80);
+        expect(count(fr, to)).toBe(30);
+        expect(at[0]).toBe(11);
+        expect(states(base, [...phrase, ...steady(0, 20), ...steady(to, 30)], 80).at[0]).toBe(7);
+      }
+    });
+    it('a phrase that starts anywhere else is as before, frame for frame', () => {
+      for (const to of [150, 200, 254, 300]) {
+        const fs = [...phrase, ...steady(0, 20), ...steady(to, 30)];
+        expect(states(checked, fs, 0)).toEqual(states(base, fs, 0));
+      }
+    });
+    it('without a reference (the first phrase) a split run waits for 5 readings that agree', () => {
+      const { fr, at } = states(checked, [...steady(0, 20), ...steady(100, 5), ...steady(200, 30)], 20);
+      expect(count(fr, 200)).toBe(35);
+      expect(at[0]).toBe(9);
+    });
+    it('readings that never settle are held back for 20 frames at most', () => {
+      const { fr, at } = states(checked, [...phrase, ...steady(0, 20), ...Array.from({ length: 40 }, (_, k) => (k % 2 ? 100 : 400))], 80);
+      expect(fr.some((f) => f.st !== 'gap')).toBe(true);
+      expect(at[0]).toBeLessThanOrEqual(19);
+    });
   });
   it('smooths a wobbling steady voice and still follows a step within about 60 ms', () => {
     let seed = 3;
