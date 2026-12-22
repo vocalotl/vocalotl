@@ -1,8 +1,9 @@
 //! Live breathiness for the app: the tested estimator B1h (mean Praat CPPS of the voiced chunks of the last 6 s, speech gate G15,
-//! `docs/research/live-vq-gate-results.md`) fed by the live pitch tracker's frames, one stream at a time.
+//! `docs/research/live-vq-gate-results.md`), one stream at a time.
 //!
-//! The app pushes the microphone samples (resampled here to 16 kHz, the rate of the study's streams) and, as the pitch tracker finishes
-//! them, its F0 and voicing-probability frames (10 ms). The gate and the chunking are those of `livevq` and `live`
+//! The app pushes the microphone samples; the session resamples them to 16 kHz (the rate of the study's streams) and tracks F0 on
+//! them itself with the study's tracker (`f0::track_f0`, 10 ms frames), not with the live pitch display's frames, which the
+//! registered equivalence check found 0.09 dB off on clean Common Voice speech (`live-breath-equivalence-results.md`). The gate and the chunking are those of `livevq` and `live`
 //! (`speech_frames_floor`, `voiced_runs_mask`, `cut_run`) run over the last `KEEP_S` seconds, on the stream's own frame numbers, so
 //! the noise-floor rule and the chunks of a closed run are exactly the study's. A run still open is read in `CHUNK_MAX_S` pieces from
 //! its start, so a held vowel is read while it goes on; when it closes, those pieces are dropped and the run is measured again as
@@ -22,6 +23,9 @@ pub const FS: u32 = 16000;
 /// 73 s); on the synthetic rehearsal (the fixture's passage with pauses, white noise) the median over a session's updates came 1.8 dB
 /// under the whole stream's figure with a 12 s window, 3 dB under with 6 s, and on it with 30 s or 60 s.
 pub const VON_S: f64 = 60.0;
+/// Frames before the next one that the session's own tracking takes again, so the tracker's path starts on settled ground (as the live
+/// pitch's `OVERLAP`).
+pub const TRACK_OVERLAP: usize = 25;
 /// Hop of the F0 frames (s).
 pub const HOP: f64 = 0.01;
 /// Audio and frames kept (s): the window, the gate's 3 s memory and a margin.
@@ -94,6 +98,8 @@ pub struct LiveBreath {
     /// Levels (dB, as `checks::frame_db`) of the 20 ms frames of the last `VON_S`, and the absolute sample index of the next frame.
     lv20: VecDeque<f64>,
     lv_next: usize,
+    /// The session tracks F0 itself on its 16 kHz audio (the app); false once frames are pushed from outside (tests, research).
+    own: bool,
 }
 
 fn sample_of(k: usize, fs: u32) -> usize {
@@ -124,6 +130,7 @@ impl LiveBreath {
             prov_run: f64::NAN,
             lv20: Default::default(),
             lv_next: 0,
+            own: true,
         }
     }
 
@@ -143,10 +150,34 @@ impl LiveBreath {
         }
     }
 
-    /// Frames the pitch tracker has finished, in order (F0 in Hz, 0 = unvoiced; voicing probability).
+    /// Research and tests: F0 frames from outside, in order (F0 in Hz, 0 = unvoiced; voicing probability), in place of the session's
+    /// own tracking (from the first call on).
     pub fn push_frames(&mut self, f0: &[f32], vp: &[f32]) {
+        self.own = false;
         self.f0.extend(f0.iter().map(|&v| v as f64));
         self.vp.extend(vp.iter().map(|&v| v as f64));
+    }
+
+    /// The session's own F0 frames: `f0::track_f0` (pYIN, as the study's offline track) on the 16 kHz audio from `TRACK_OVERLAP`
+    /// frames before the next frame to the end, keeping the frames at least the estimator's delay (80 ms, the CPPS padding a chunk
+    /// waits for anyway) behind the audio, once per update (about every 200 ms). The tracker decides a frame worst at a window's end,
+    /// where it sees the least of what follows: on the fixture the pitch display's frames (40 ms windows at 48 kHz, 45 ms behind)
+    /// read +0.055 dB over the study, these +0.002 dB; on a noise-gated 48 kHz voice -0.074 and -0.007 dB.
+    fn track(&mut self) {
+        let next = self.k0 + self.f0.len();
+        let end = self.a0 + self.audio32.len();
+        let k_max = ((end as f64 / FS as f64 - self.spec.delay_s()) / HOP).floor();
+        if k_max < next as f64 {
+            return;
+        }
+        let k_max = k_max as usize;
+        let from = next.saturating_sub(TRACK_OVERLAP).max(self.k0);
+        let s0 = sample_of(from, FS).max(self.a0) - self.a0;
+        let t = crate::f0::track_f0(&self.audio64[s0..], FS);
+        for k in next..=k_max {
+            self.f0.push(t.f0.get(k - from).copied().unwrap_or(0.0) as f32 as f64);
+            self.vp.push(t.voiced_prob.get(k - from).copied().unwrap_or(0.0) as f32 as f64);
+        }
     }
 
     fn trim(&mut self) {
@@ -172,6 +203,9 @@ impl LiveBreath {
 
     /// Measure the chunks that can be measured now and read the window.
     pub fn update(&mut self) -> Reading {
+        if self.own {
+            self.track();
+        }
         self.trim();
         let n = self.f0.len();
         let none = Reading { value: None, voice_over_noise_db: None, speech_s: 0.0 };
@@ -241,45 +275,24 @@ impl LiveBreath {
 }
 
 /// The app's whole path on a recording `x` at the microphone rate `fs`, as `app/src/lib/livepitch.worker.ts` runs it: blocks of
-/// `block` samples (the AudioWorklet's 128); each block goes to `PitchStream` (`app/src/lib/livepitch.ts`: the F0 tracker
-/// `vl_f0_track_vp` on a window from `OVERLAP` frames before the next frame to the end of the audio, once at least `MIN_NEW` new frames
-/// are `LOOKAHEAD_S` behind the audio) and, once 200 ms have passed since the last reading, the audio and frames gathered since go to
-/// [`LiveBreath`] and it is read. Time is the audio's (the worker uses the clock; blocks come at the audio rate). Returns (time of
-/// the update, reading). For the implementation-equivalence check (`docs/research/prereg-live-breath-equivalence.md`) and tests.
+/// `block` samples (the AudioWorklet's 128) are gathered and, once 200 ms have passed since the last reading, go to [`LiveBreath`]
+/// (which resamples to 16 kHz and tracks F0 itself) and it is read. Time is the audio's (the worker uses the clock; blocks come at
+/// the audio rate). Returns (time of the update, reading). For the implementation-equivalence check
+/// (`docs/research/prereg-live-breath-equivalence.md`) and tests.
 pub fn worker_readings(x: &[f32], fs: u32, block: usize) -> Vec<(f64, Reading)> {
-    // livepitch.ts
-    const OVERLAP: usize = 25;
-    const MIN_NEW: i64 = 4;
-    const LOOKAHEAD_S: f64 = 0.045;
     const BREATH_EVERY_S: f64 = 0.2;
     let mut lb = LiveBreath::new(fs);
-    let (mut next, mut total, mut last) = (0usize, 0usize, 0.0f64);
-    let (mut pa, mut pf, mut pv): (Vec<f32>, Vec<f32>, Vec<f32>) = (vec![], vec![], vec![]);
+    let (mut total, mut last) = (0usize, 0.0f64);
+    let mut pa: Vec<f32> = vec![];
     let mut out = vec![];
     for b in x.chunks(block) {
         pa.extend_from_slice(b);
         total += b.len();
-        let k_max = ((total as f64 / fs as f64 - LOOKAHEAD_S) / HOP).floor() as i64;
-        if k_max - next as i64 + 1 >= MIN_NEW {
-            let k0 = next.saturating_sub(OVERLAP);
-            let s0 = (k0 as f64 * HOP * fs as f64).round() as usize;
-            let win: Vec<f64> = x[s0..total].iter().map(|&v| v as f64).collect();
-            let t = crate::f0::track_f0(&win, fs);
-            for k in next..=k_max as usize {
-                let j = k - k0;
-                pf.push(t.f0.get(j).map_or(0.0, |&v| v as f32));
-                pv.push(t.voiced_prob.get(j).map_or(0.0, |&v| v as f32));
-            }
-            next = k_max as usize + 1;
-        }
         let now = total as f64 / fs as f64;
         if now - last >= BREATH_EVERY_S - 1e-9 {
             last = now;
             lb.push_audio(&pa);
-            lb.push_frames(&pf, &pv);
             pa.clear();
-            pf.clear();
-            pv.clear();
             out.push((now, lb.update()));
         }
     }
@@ -423,13 +436,66 @@ pub(crate) mod tests {
         ad.sort_by(|a, b| a.partial_cmp(b).unwrap());
         println!("worker path: {} updates read by both, mean difference {mean:+.3} dB, median |d| {:.3}, p90 {:.3}, worst {:.3}; read by one only {one}",
             d.len(), ad[ad.len() / 2], ad[ad.len() * 9 / 10], ad[ad.len() - 1]);
-        // measured: 193 read by both, mean +0.055 dB, median |d| 0.039, p90 0.147, worst 0.365; one update read by one only. Fed
-        // the same frames, the session gives the same readings at 48 and 16 kHz (it measures at 16 kHz); the difference comes from
-        // the windowed tracker (17 of 4410 frames voiced differently at 48 kHz, 23 against the offline track at 16 kHz), which moves
-        // run edges and so the cut of whole runs. One synthetic voice: its updates share most of their 6 s window, so this mean is
-        // close to a single draw; the registered check pools 24 speakers.
+        // measured: 193 read by both, mean +0.002 dB, median |d| 0.001, p90 0.076, worst 0.365; one update read by one only (with the
+        // pitch display's frames, before the session tracked F0 itself: +0.055 dB, median |d| 0.039)
         assert!(d.len() >= 185 && one <= 2, "{} {one}", d.len());
-        assert!(mean.abs() < 0.1, "mean {mean:+.3} dB");
+        assert!(mean.abs() < 0.01, "mean {mean:+.3} dB");
+    }
+
+    /// The registered check failed in the clean condition (`live-breath-equivalence-results.md`), where Common Voice clips hold digital
+    /// silence. Synthetic re-check: the fixture's passage at 48 kHz with a noise gate (20 ms blocks under -50 dBFS set to exact zero)
+    /// and digital silence between copies; the study reads it resampled to 16 kHz once (as Common Voice's clips were), the app at 48 kHz.
+    #[test]
+    fn worker_path_against_the_study_on_a_noise_gated_48k_voice() {
+        let x = fixture();
+        let p: Vec<f64> = x[13 * 16000..x.len() - 2 * 16000].iter().map(|&v| v as f64).collect();
+        let mut q: Vec<f32> = crate::resample::resample_to(&p, 16000, 48000).into_iter().map(|v| v as f32).collect();
+        for k in (0..q.len() - 960).step_by(960) {
+            let r = (q[k..k + 960].iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / 960.0).sqrt();
+            if r < 10f64.powf(-50.0 / 20.0) {
+                q[k..k + 960].iter_mut().for_each(|v| *v = 0.0);
+            }
+        }
+        let mut x48 = vec![0f32; 24000];
+        for _ in 0..3 {
+            x48.extend_from_slice(&q);
+            x48.extend(std::iter::repeat_n(0f32, 62400));
+        }
+        let x16: Vec<f32> = crate::resample::resample_to(&x48.iter().map(|&v| v as f64).collect::<Vec<_>>(), 48000, 16000)
+            .into_iter()
+            .map(|v| v as f32)
+            .collect();
+        let f0 = track_f0(&x16.iter().map(|&v| v as f64).collect::<Vec<_>>(), 16000);
+        let run = run_stream(&x16, 16000, &f0, spec(), &[WINDOW_S], 0.1, &mut || 0.0);
+        let mut d = vec![];
+        for (t, r) in worker_readings(&x48, 48000, 128) {
+            let k = (t / 0.1).round() as usize - 1;
+            let Some(&want) = run.value[0].get(k) else { break };
+            if let (Some(v), true) = (r.value, want.is_finite()) {
+                d.push(v - (want + CALIBRATION_DB));
+            }
+        }
+        let mean = d.iter().sum::<f64>() / d.len() as f64;
+        println!("noise-gated 48 kHz voice: {} updates read by both, mean difference {mean:+.4} dB", d.len());
+        // measured: 448 updates, -0.0067 dB (with the pitch display's frames: -0.074 dB)
+        assert!(d.len() >= 440 && mean.abs() < 0.02, "{} {mean:+.4}", d.len());
+    }
+
+    /// Documents a limit (not a rule): a steady hum the tracker calls voiced in every frame leaves the gate no floor (a limit of the
+    /// study's gate), so the gate passes it; and with no quieter stretch there is no pause for the voice over noise either, so the
+    /// "Too noisy" check is skipped and the hum itself is read.
+    #[test]
+    fn a_steady_hum_alone_skips_the_too_noisy_check() {
+        let fs = 48000u32;
+        let x: Vec<f32> = (0..10 * fs as usize)
+            .map(|i| {
+                let t = i as f64 / fs as f64;
+                ((1..=6).map(|h| (2.0 * std::f64::consts::PI * 100.0 * h as f64 * t).sin() / h as f64).sum::<f64>() * 0.01) as f32
+            })
+            .collect();
+        let last = worker_readings(&x, fs, 128).pop().unwrap().1;
+        assert!(last.speech_s > 5.0, "the gate passes the hum: {last:?}");
+        assert!(last.value.is_some() && last.voice_over_noise_db.is_none(), "{last:?}");
     }
 
     #[test]

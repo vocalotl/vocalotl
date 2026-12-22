@@ -35,6 +35,29 @@ test.describe('microphone lifetime', () => {
     await expect.poll(async () => (await voice.tracks()).live, { timeout: 6000 }).toBe(0);
   });
 
+  // Live.svelte: after the microphone opens, a screen already left closes it and starts nothing (the guard after `pm.open()`; the
+  // test above passes on the later guard alone, which stops a session that was already started).
+  test('leaving Live while the microphone is still opening starts no live session', async ({ page }) => {
+    await page.addInitScript(() => {
+      const posts: string[] = ((window as unknown as { __posts: string[] }).__posts = []);
+      const pm = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+        posts.push((a[0] as { type?: string })?.type ?? '?');
+        return (pm as (...a: unknown[]) => void).apply(this, a);
+      } as Worker['postMessage'];
+    });
+    const voice = await installFakeVoice(page);
+    await page.goto('./#/live');
+    await voice.micDelay(1500);
+    await start(page);
+    await page.waitForTimeout(200);
+    await page.goto('./#/');
+    await expect.poll(async () => (await voice.tracks()).total, { timeout: 6000 }).toBe(1);
+    await expect.poll(async () => (await voice.tracks()).live, { timeout: 6000 }).toBe(0);
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => (window as unknown as { __posts: string[] }).__posts)).not.toContain('init');
+  });
+
   test('leaving Live while listening closes the microphone', async ({ page }) => {
     const voice = await installFakeVoice(page);
     await page.goto('./#/live');

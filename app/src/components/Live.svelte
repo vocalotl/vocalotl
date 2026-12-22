@@ -160,8 +160,9 @@
     announcer.reset();
     settle.reset(null);
     shown = null;
-    breathSettle.reset('none');
-    breathShown = 'none';
+    // start from the state a new session is in (no reading yet), so the row does not show a blank "Usual" band while it settles
+    breathShown = breathState(null, usual);
+    breathSettle.reset(breathShown);
     listening = true;
     done = false;
     starting = false;
