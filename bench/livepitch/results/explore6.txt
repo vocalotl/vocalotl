@@ -1,0 +1,254 @@
+BASELINE: shipped (P10 with the 1 s cap)
+   start in a voice: clean 80 cuts, voiced speech drawn 75.8 % of 17493 (right 73.8, octave off 0.45), within 50 cents 97.4, without voice drawn 1.02 %, nothing by 1.12 s 27.5 %
+                     20 dB 80 cuts, voiced speech drawn 66.8 % of 17493 (right 65.4, octave off 0.39), within 50 cents 97.1, without voice drawn 1.25 %, nothing by 1.12 s 28.7 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.1 % of 8912 (right 90.3, octave off 0.72), within 50 cents 97.3, without voice drawn 2.19 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 81.8 % of 8912 (right 79.6, octave off 0.66), within 50 cents 96.6, without voice drawn 1.79 %, nothing by 1.12 s 7.0 %
+   noise starts, something drawn in the first second: DEMAND 1.83 % of 2400 (in 2 s 5.46 %, 0.70 % of frames); OMEETING 40.67 % of 150 (in 2 s 71.33 %, 17.58 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames)
+     starts by environment: DKITCHEN 5, DLIVING 3, DWASHING 0, NFIELD 0, NPARK 3, NRIVER 2, OHALLWAY 7, OOFFICE 1, PCAFETER 0, PRESTO 2, PSTATION 0, SPSQUARE 2, STRAFFIC 1, TBUS 11, TCAR 0, TMETRO 7
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 12/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 43/43, pause snr20 43/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+app default = baseline: true
+
+wait 0.3 s
+   start in a voice: clean 80 cuts, voiced speech drawn 81.1 % of 17493 (right 79.0, octave off 0.45), within 50 cents 97.4, without voice drawn 1.21 %, nothing by 1.12 s 12.5 %
+                     20 dB 80 cuts, voiced speech drawn 71.9 % of 17493 (right 70.3, octave off 0.39), within 50 cents 97.0, without voice drawn 1.42 %, nothing by 1.12 s 13.8 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.5 % of 8912 (right 90.7, octave off 0.72), within 50 cents 97.3, without voice drawn 2.19 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 82.9 % of 8912 (right 80.7, octave off 0.66), within 50 cents 96.6, without voice drawn 1.91 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 4.38 % of 2400 (in 2 s 7.17 %, 1.22 % of frames); OMEETING 60.00 % of 150 (in 2 s 78.67 %, 21.58 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames)
+     starts by environment: DKITCHEN 8, DLIVING 17, DWASHING 0, NFIELD 3, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 1, PRESTO 2, PSTATION 0, SPSQUARE 2, STRAFFIC 11, TBUS 20, TCAR 0, TMETRO 25
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 12/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 42/43, pause snr20 40/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 5.31 points [3.81, 6.72]
+   voiced speech drawn, snr20: difference 5.07 points [3.19, 6.95]
+   fails: none
+
+wait 0.3 s, A 200 ms
+   start in a voice: clean 80 cuts, voiced speech drawn 84.4 % of 17493 (right 82.1, octave off 0.55), within 50 cents 97.3, without voice drawn 2.59 %, nothing by 1.12 s 7.5 %
+                     20 dB 80 cuts, voiced speech drawn 75.6 % of 17493 (right 73.8, octave off 0.46), within 50 cents 96.6, without voice drawn 2.88 %, nothing by 1.12 s 11.3 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.1 % of 8912 (right 90.1, octave off 0.86), within 50 cents 97.2, without voice drawn 2.87 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.2 % of 8912 (right 80.9, octave off 0.81), within 50 cents 96.4, without voice drawn 2.59 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 6.50 % of 2400 (in 2 s 9.21 %, 2.12 % of frames); OMEETING 68.00 % of 150 (in 2 s 82.00 %, 28.26 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames)
+     starts by environment: DKITCHEN 12, DLIVING 36, DWASHING 0, NFIELD 7, NPARK 7, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 6, PRESTO 3, PSTATION 0, SPSQUARE 2, STRAFFIC 15, TBUS 22, TCAR 0, TMETRO 35
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 60/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 31/43, pause snr20 31/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 8.64 points [5.93, 11.56]
+   voiced speech drawn, snr20: difference 8.80 points [5.85, 11.77]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.3 s, A 300 ms
+   start in a voice: clean 80 cuts, voiced speech drawn 85.0 % of 17493 (right 82.7, octave off 0.55), within 50 cents 97.3, without voice drawn 4.13 %, nothing by 1.12 s 7.5 %
+                     20 dB 80 cuts, voiced speech drawn 76.6 % of 17493 (right 74.7, octave off 0.46), within 50 cents 96.5, without voice drawn 3.10 %, nothing by 1.12 s 11.3 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.2 % of 8912 (right 90.2, octave off 0.86), within 50 cents 97.2, without voice drawn 2.88 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.3 % of 8912 (right 80.9, octave off 0.81), within 50 cents 96.3, without voice drawn 2.60 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 7.88 % of 2400 (in 2 s 10.54 %, 2.55 % of frames); OMEETING 70.00 % of 150 (in 2 s 83.33 %, 30.21 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.50 % of 200 (in 2 s 0.50 %, 0.04 % of frames)
+     starts by environment: DKITCHEN 17, DLIVING 45, DWASHING 1, NFIELD 7, NPARK 10, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 9, PRESTO 6, PSTATION 0, SPSQUARE 2, STRAFFIC 17, TBUS 23, TCAR 0, TMETRO 41
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 60/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 31/43, pause snr20 31/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.75 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 9.21 points [6.64, 12.09]
+   voiced speech drawn, snr20: difference 9.82 points [7.28, 12.35]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.3 s, B 200 ms
+   start in a voice: clean 80 cuts, voiced speech drawn 82.0 % of 17493 (right 79.8, octave off 0.45), within 50 cents 97.4, without voice drawn 1.60 %, nothing by 1.12 s 11.3 %
+                     20 dB 80 cuts, voiced speech drawn 72.7 % of 17493 (right 71.1, octave off 0.39), within 50 cents 97.0, without voice drawn 1.49 %, nothing by 1.12 s 12.5 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 92.9 % of 8912 (right 90.1, octave off 0.72), within 50 cents 97.3, without voice drawn 2.23 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 82.5 % of 8912 (right 80.3, octave off 0.66), within 50 cents 96.6, without voice drawn 1.97 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 6.46 % of 2400 (in 2 s 9.17 %, 2.08 % of frames); OMEETING 66.67 % of 150 (in 2 s 82.00 %, 27.32 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames)
+     starts by environment: DKITCHEN 12, DLIVING 36, DWASHING 0, NFIELD 7, NPARK 7, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 6, PRESTO 3, PSTATION 0, SPSQUARE 2, STRAFFIC 15, TBUS 22, TCAR 0, TMETRO 34
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 60/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 37/43, pause snr20 34/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 6.17 points [4.23, 8.03]
+   voiced speech drawn, snr20: difference 5.95 points [3.86, 8.25]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.3 s, H 300 ms, 0 dB
+   start in a voice: clean 80 cuts, voiced speech drawn 81.3 % of 17493 (right 79.2, octave off 0.45), within 50 cents 97.4, without voice drawn 1.23 %, nothing by 1.12 s 12.5 %
+                     20 dB 80 cuts, voiced speech drawn 72.2 % of 17493 (right 70.7, octave off 0.39), within 50 cents 97.0, without voice drawn 1.47 %, nothing by 1.12 s 13.8 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.9 % of 8912 (right 91.1, octave off 0.72), within 50 cents 97.3, without voice drawn 2.38 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.5 % of 8912 (right 81.3, octave off 0.66), within 50 cents 96.5, without voice drawn 1.92 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 5.58 % of 2400 (in 2 s 8.38 %, 1.67 % of frames); OMEETING 66.00 % of 150 (in 2 s 84.67 %, 24.47 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames)
+     starts by environment: DKITCHEN 8, DLIVING 27, DWASHING 0, NFIELD 5, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 1, PRESTO 2, PSTATION 0, SPSQUARE 3, STRAFFIC 15, TBUS 23, TCAR 0, TMETRO 34
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 60/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 9/10, snr20 10/10, snr10 9/10, pause clean 31/43, pause snr20 24/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 5.49 points [3.91, 6.97]
+   voiced speech drawn, snr20: difference 5.40 points [3.47, 7.28]
+   fails: N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P1 whole sessions (0.6 s before the first phrase): drawn as shipped, clean all, 30, 20 and 10 dB >= 95 % of items; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.3 s, H 300 ms, 3 dB
+   start in a voice: clean 80 cuts, voiced speech drawn 81.2 % of 17493 (right 79.2, octave off 0.45), within 50 cents 97.4, without voice drawn 1.23 %, nothing by 1.12 s 12.5 %
+                     20 dB 80 cuts, voiced speech drawn 72.1 % of 17493 (right 70.6, octave off 0.39), within 50 cents 97.0, without voice drawn 1.45 %, nothing by 1.12 s 13.8 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.9 % of 8912 (right 91.1, octave off 0.72), within 50 cents 97.3, without voice drawn 2.21 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.4 % of 8912 (right 81.1, octave off 0.66), within 50 cents 96.5, without voice drawn 1.92 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 5.29 % of 2400 (in 2 s 8.13 %, 1.56 % of frames); OMEETING 64.00 % of 150 (in 2 s 82.67 %, 23.74 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames)
+     starts by environment: DKITCHEN 8, DLIVING 24, DWASHING 0, NFIELD 5, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 1, PRESTO 2, PSTATION 0, SPSQUARE 3, STRAFFIC 15, TBUS 22, TCAR 0, TMETRO 31
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 48/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 9/10, snr20 10/10, snr10 9/10, pause clean 32/43, pause snr20 25/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 5.42 points [3.85, 6.91]
+   voiced speech drawn, snr20: difference 5.30 points [3.39, 7.20]
+   fails: N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P1 whole sessions (0.6 s before the first phrase): drawn as shipped, clean all, 30, 20 and 10 dB >= 95 % of items; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.3 s, H 300 ms, 5 dB
+   start in a voice: clean 80 cuts, voiced speech drawn 81.2 % of 17493 (right 79.1, octave off 0.45), within 50 cents 97.4, without voice drawn 1.23 %, nothing by 1.12 s 12.5 %
+                     20 dB 80 cuts, voiced speech drawn 72.0 % of 17493 (right 70.5, octave off 0.39), within 50 cents 97.0, without voice drawn 1.45 %, nothing by 1.12 s 13.8 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.8 % of 8912 (right 91.0, octave off 0.72), within 50 cents 97.3, without voice drawn 2.21 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.3 % of 8912 (right 81.1, octave off 0.66), within 50 cents 96.5, without voice drawn 1.92 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 4.96 % of 2400 (in 2 s 7.88 %, 1.42 % of frames); OMEETING 63.33 % of 150 (in 2 s 82.00 %, 23.26 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames)
+     starts by environment: DKITCHEN 8, DLIVING 21, DWASHING 0, NFIELD 5, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 1, PRESTO 2, PSTATION 0, SPSQUARE 3, STRAFFIC 14, TBUS 22, TCAR 0, TMETRO 27
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 48/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 9/10, pause clean 33/43, pause snr20 25/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 5.38 points [3.85, 6.83]
+   voiced speech drawn, snr20: difference 5.23 points [3.35, 7.10]
+   fails: P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.3 s, H 500 ms, 0 dB
+   start in a voice: clean 80 cuts, voiced speech drawn 81.2 % of 17493 (right 79.1, octave off 0.45), within 50 cents 97.4, without voice drawn 1.21 %, nothing by 1.12 s 12.5 %
+                     20 dB 80 cuts, voiced speech drawn 71.9 % of 17493 (right 70.4, octave off 0.39), within 50 cents 97.0, without voice drawn 1.45 %, nothing by 1.12 s 13.8 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.6 % of 8912 (right 90.8, octave off 0.72), within 50 cents 97.3, without voice drawn 2.21 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.0 % of 8912 (right 80.8, octave off 0.66), within 50 cents 96.6, without voice drawn 1.91 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 4.75 % of 2400 (in 2 s 7.75 %, 1.50 % of frames); OMEETING 62.00 % of 150 (in 2 s 81.33 %, 22.81 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames)
+     starts by environment: DKITCHEN 8, DLIVING 18, DWASHING 0, NFIELD 4, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 1, PRESTO 2, PSTATION 0, SPSQUARE 2, STRAFFIC 14, TBUS 20, TCAR 0, TMETRO 29
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 12/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 40/43, pause snr20 35/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 5.37 points [3.81, 6.85]
+   voiced speech drawn, snr20: difference 5.14 points [3.21, 7.08]
+   fails: P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.2 s
+   start in a voice: clean 80 cuts, voiced speech drawn 84.1 % of 17493 (right 81.9, octave off 0.45), within 50 cents 97.4, without voice drawn 1.63 %, nothing by 1.12 s 6.3 %
+                     20 dB 80 cuts, voiced speech drawn 74.6 % of 17493 (right 73.0, octave off 0.39), within 50 cents 97.0, without voice drawn 1.71 %, nothing by 1.12 s 10.0 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.6 % of 8912 (right 90.9, octave off 0.72), within 50 cents 97.3, without voice drawn 2.19 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.2 % of 8912 (right 81.1, octave off 0.66), within 50 cents 96.7, without voice drawn 1.91 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 5.42 % of 2400 (in 2 s 8.13 %, 1.41 % of frames); OMEETING 64.67 % of 150 (in 2 s 79.33 %, 23.00 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 1.00 % of 200 (in 2 s 1.00 %, 0.07 % of frames)
+     starts by environment: DKITCHEN 11, DLIVING 23, DWASHING 0, NFIELD 5, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 2, PRESTO 3, PSTATION 0, SPSQUARE 3, STRAFFIC 14, TBUS 23, TCAR 0, TMETRO 30
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 12/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 42/43, pause snr20 40/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 8.27 points [6.48, 9.80]
+   voiced speech drawn, snr20: difference 7.80 points [5.61, 9.81]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts
+
+wait 0.2 s, A 200 ms
+   start in a voice: clean 80 cuts, voiced speech drawn 87.5 % of 17493 (right 85.0, octave off 0.55), within 50 cents 97.3, without voice drawn 3.03 %, nothing by 1.12 s 3.8 %
+                     20 dB 80 cuts, voiced speech drawn 78.5 % of 17493 (right 76.6, octave off 0.46), within 50 cents 96.6, without voice drawn 3.16 %, nothing by 1.12 s 8.8 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 94.3 % of 8912 (right 91.2, octave off 0.86), within 50 cents 97.2, without voice drawn 2.99 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 84.5 % of 8912 (right 82.0, octave off 0.89), within 50 cents 96.2, without voice drawn 2.71 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 7.42 % of 2400 (in 2 s 10.00 %, 2.35 % of frames); OMEETING 70.67 % of 150 (in 2 s 82.00 %, 29.93 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 1.00 % of 200 (in 2 s 1.00 %, 0.07 % of frames)
+     starts by environment: DKITCHEN 16, DLIVING 40, DWASHING 0, NFIELD 7, NPARK 7, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 8, PRESTO 4, PSTATION 2, SPSQUARE 3, STRAFFIC 18, TBUS 25, TCAR 0, TMETRO 37
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 60/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 32/43, pause snr20 32/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 11.70 points [8.77, 14.79]
+   voiced speech drawn, snr20: difference 11.66 points [8.34, 14.94]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.2 s, A 300 ms
+   start in a voice: clean 80 cuts, voiced speech drawn 88.1 % of 17493 (right 85.6, octave off 0.55), within 50 cents 97.3, without voice drawn 4.57 %, nothing by 1.12 s 3.8 %
+                     20 dB 80 cuts, voiced speech drawn 79.5 % of 17493 (right 77.5, octave off 0.46), within 50 cents 96.5, without voice drawn 3.38 %, nothing by 1.12 s 8.8 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 94.3 % of 8912 (right 91.3, octave off 0.86), within 50 cents 97.2, without voice drawn 3.01 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 84.6 % of 8912 (right 82.0, octave off 0.89), within 50 cents 96.2, without voice drawn 2.72 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 8.79 % of 2400 (in 2 s 11.29 %, 2.79 % of frames); OMEETING 72.00 % of 150 (in 2 s 83.33 %, 31.88 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 1.50 % of 200 (in 2 s 1.50 %, 0.11 % of frames)
+     starts by environment: DKITCHEN 22, DLIVING 48, DWASHING 1, NFIELD 7, NPARK 10, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 11, PRESTO 7, PSTATION 2, SPSQUARE 3, STRAFFIC 21, TBUS 26, TCAR 0, TMETRO 42
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 60/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 32/43, pause snr20 32/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.76 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 12.27 points [9.52, 15.21]
+   voiced speech drawn, snr20: difference 12.67 points [9.81, 15.49]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; N2 white, pink, brown noise alone: in <= 1 % of starts, each; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.2 s, B 200 ms
+   start in a voice: clean 80 cuts, voiced speech drawn 85.0 % of 17493 (right 82.8, octave off 0.45), within 50 cents 97.4, without voice drawn 2.02 %, nothing by 1.12 s 6.3 %
+                     20 dB 80 cuts, voiced speech drawn 75.6 % of 17493 (right 73.9, octave off 0.39), within 50 cents 97.0, without voice drawn 1.77 %, nothing by 1.12 s 8.8 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.5 % of 8912 (right 90.8, octave off 0.72), within 50 cents 97.3, without voice drawn 2.23 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.6 % of 8912 (right 81.2, octave off 0.74), within 50 cents 96.4, without voice drawn 1.97 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 7.42 % of 2400 (in 2 s 10.00 %, 2.30 % of frames); OMEETING 69.33 % of 150 (in 2 s 82.00 %, 28.99 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 1.00 % of 200 (in 2 s 1.00 %, 0.07 % of frames)
+     starts by environment: DKITCHEN 16, DLIVING 40, DWASHING 0, NFIELD 7, NPARK 7, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 8, PRESTO 4, PSTATION 2, SPSQUARE 3, STRAFFIC 18, TBUS 25, TCAR 0, TMETRO 37
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 60/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 38/43, pause snr20 35/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 9.22 points [6.96, 11.30]
+   voiced speech drawn, snr20: difference 8.77 points [6.42, 11.25]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.2 s, H 300 ms, 0 dB
+   start in a voice: clean 80 cuts, voiced speech drawn 84.2 % of 17493 (right 82.1, octave off 0.45), within 50 cents 97.4, without voice drawn 1.65 %, nothing by 1.12 s 6.3 %
+                     20 dB 80 cuts, voiced speech drawn 74.9 % of 17493 (right 73.3, octave off 0.39), within 50 cents 97.0, without voice drawn 1.75 %, nothing by 1.12 s 10.0 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 94.0 % of 8912 (right 91.2, octave off 0.72), within 50 cents 97.3, without voice drawn 2.38 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.8 % of 8912 (right 81.6, octave off 0.66), within 50 cents 96.5, without voice drawn 1.92 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 6.58 % of 2400 (in 2 s 9.25 %, 1.86 % of frames); OMEETING 70.67 % of 150 (in 2 s 85.33 %, 25.89 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 1.00 % of 200 (in 2 s 1.00 %, 0.07 % of frames)
+     starts by environment: DKITCHEN 11, DLIVING 33, DWASHING 0, NFIELD 7, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 2, PRESTO 3, PSTATION 0, SPSQUARE 4, STRAFFIC 18, TBUS 26, TCAR 0, TMETRO 38
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 60/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 9/10, snr20 10/10, snr10 9/10, pause clean 31/43, pause snr20 24/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.73 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 8.45 points [6.61, 10.09]
+   voiced speech drawn, snr20: difference 8.13 points [5.87, 10.17]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P1 whole sessions (0.6 s before the first phrase): drawn as shipped, clean all, 30, 20 and 10 dB >= 95 % of items; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.2 s, H 300 ms, 3 dB
+   start in a voice: clean 80 cuts, voiced speech drawn 84.2 % of 17493 (right 82.0, octave off 0.45), within 50 cents 97.4, without voice drawn 1.65 %, nothing by 1.12 s 6.3 %
+                     20 dB 80 cuts, voiced speech drawn 74.8 % of 17493 (right 73.2, octave off 0.39), within 50 cents 97.0, without voice drawn 1.73 %, nothing by 1.12 s 10.0 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 94.0 % of 8912 (right 91.2, octave off 0.72), within 50 cents 97.3, without voice drawn 2.21 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.7 % of 8912 (right 81.5, octave off 0.66), within 50 cents 96.5, without voice drawn 1.92 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 6.29 % of 2400 (in 2 s 9.00 %, 1.74 % of frames); OMEETING 68.67 % of 150 (in 2 s 83.33 %, 25.16 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 1.00 % of 200 (in 2 s 1.00 %, 0.07 % of frames)
+     starts by environment: DKITCHEN 11, DLIVING 30, DWASHING 0, NFIELD 7, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 2, PRESTO 3, PSTATION 0, SPSQUARE 4, STRAFFIC 18, TBUS 25, TCAR 0, TMETRO 35
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 48/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 9/10, snr20 10/10, snr10 9/10, pause clean 32/43, pause snr20 25/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.73 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 8.37 points [6.55, 10.00]
+   voiced speech drawn, snr20: difference 8.03 points [5.77, 10.11]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P1 whole sessions (0.6 s before the first phrase): drawn as shipped, clean all, 30, 20 and 10 dB >= 95 % of items; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.2 s, H 300 ms, 5 dB
+   start in a voice: clean 80 cuts, voiced speech drawn 84.1 % of 17493 (right 81.9, octave off 0.45), within 50 cents 97.4, without voice drawn 1.65 %, nothing by 1.12 s 6.3 %
+                     20 dB 80 cuts, voiced speech drawn 74.8 % of 17493 (right 73.2, octave off 0.39), within 50 cents 97.0, without voice drawn 1.73 %, nothing by 1.12 s 10.0 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.9 % of 8912 (right 91.1, octave off 0.72), within 50 cents 97.3, without voice drawn 2.21 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.7 % of 8912 (right 81.4, octave off 0.66), within 50 cents 96.5, without voice drawn 1.92 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 6.00 % of 2400 (in 2 s 8.75 %, 1.61 % of frames); OMEETING 68.00 % of 150 (in 2 s 82.67 %, 24.68 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 1.00 % of 200 (in 2 s 1.00 %, 0.07 % of frames)
+     starts by environment: DKITCHEN 11, DLIVING 27, DWASHING 0, NFIELD 7, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 2, PRESTO 3, PSTATION 0, SPSQUARE 4, STRAFFIC 17, TBUS 25, TCAR 0, TMETRO 32
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 48/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 9/10, pause clean 33/43, pause snr20 25/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.73 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 8.33 points [6.54, 9.92]
+   voiced speech drawn, snr20: difference 7.96 points [5.73, 9.99]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+wait 0.2 s, H 500 ms, 0 dB
+   start in a voice: clean 80 cuts, voiced speech drawn 84.1 % of 17493 (right 81.9, octave off 0.45), within 50 cents 97.4, without voice drawn 1.63 %, nothing by 1.12 s 6.3 %
+                     20 dB 80 cuts, voiced speech drawn 74.7 % of 17493 (right 73.1, octave off 0.39), within 50 cents 97.0, without voice drawn 1.73 %, nothing by 1.12 s 10.0 %
+   start 150 ms before a phrase: clean 43 cuts, voiced speech drawn 93.7 % of 8912 (right 90.9, octave off 0.72), within 50 cents 97.3, without voice drawn 2.21 %, nothing by 1.12 s 2.3 %
+                     20 dB 43 cuts, voiced speech drawn 83.3 % of 8912 (right 81.1, octave off 0.66), within 50 cents 96.6, without voice drawn 1.91 %, nothing by 1.12 s 4.7 %
+   noise starts, something drawn in the first second: DEMAND 5.75 % of 2400 (in 2 s 8.63 %, 1.68 % of frames); OMEETING 66.67 % of 150 (in 2 s 82.00 %, 24.23 % of frames); white 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); pink 0.00 % of 200 (in 2 s 0.00 %, 0.00 % of frames); brown 1.00 % of 200 (in 2 s 1.00 %, 0.07 % of frames)
+     starts by environment: DKITCHEN 11, DLIVING 24, DWASHING 0, NFIELD 6, NPARK 5, NRIVER 2, OHALLWAY 8, OOFFICE 1, PCAFETER 2, PRESTO 3, PSTATION 0, SPSQUARE 3, STRAFFIC 17, TBUS 23, TCAR 0, TMETRO 33
+   9 s of white, pink, brown noise: most drawn in one item 0.00 %, 0 of 120 at 0.8 % or more
+   synthetic: fricative 12/60, held 8/8, hum 9/9, syllables over hum 9/9
+   drawn as shipped: clean 10/10, snr30 10/10, snr20 10/10, snr10 10/10, pause clean 40/43, pause snr20 35/43
+   round 4: jitter 4.15, lag 15/-1 ms, leap 95, added 0, noise drawn 2.72 %, jumps 1.92/2.50, off-ref 0.92, missed 12.7/15.4/22.3/42.1 %, rms 94.4, median 3.64, within 50 97.5 %
+   voiced speech drawn, clean: difference 8.33 points [6.50, 9.94]
+   voiced speech drawn, snr20: difference 7.87 points [5.63, 9.94]
+   fails: V3 those cuts: drawn an octave off <= shipped + 0.5 points; within 50 cents >= shipped - 1 point; frames without voice drawn <= shipped + 0.5 points; N1 noise alone, DEMAND without the meeting: something drawn in the first second in <= 5 % of starts; P2 cuts that start 150 ms before a phrase: drawn as shipped in >= 85 % of items; voice drawn >= shipped - 0.5 points; octave off and frames without voice drawn <= shipped + 0.5 points
+
+passes every check and draws the most voice: wait 0.3 s

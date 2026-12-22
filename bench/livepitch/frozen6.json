@@ -1,0 +1,42 @@
+{
+ "candidate": {
+  "label": "wait 0.3 s",
+  "spec": {
+   "theta": 0,
+   "marginDb": 10,
+   "minRun": 8,
+   "medianN": 1,
+   "oneEuro": {
+    "minCutoff": 0.5,
+    "beta": 10
+   },
+   "floorS": 1,
+   "floorRun": 5,
+   "seed": true,
+   "floorFirst": true,
+   "floorWaitS": 0.3,
+   "holdOct": 8,
+   "octRefS": 0.4,
+   "octRefN": 1
+  },
+  "changes": 0,
+  "gated": true
+ },
+ "code": {
+  "bench/livepitch/eval6.ts": "280caa71b36e887c03a544166f437c55b3cadbea6245c56ba86101317fadc6d8",
+  "bench/livepitch/eval5.ts": "ddd7f6f3f438709be916b1a2124a1b972bf22c7799b07a2af6c19a4940dafdc3",
+  "bench/livepitch/eval3.ts": "27b5ba851f3e90a183aa188cb2f43275d103d8603f05a5729a72c10b3908cb65",
+  "bench/livepitch/eval2.ts": "1526348bcc37101421b1d5a0b7dfd3094b83d269fa0dc4817eb478d94f23c81f",
+  "bench/livepitch/current_livepitch.ts": "7bc758603fbb8117078759cb855733dac93a26054e281576d367ec4fd25552c9",
+  "bench/livepitch/fetch6.py": "ff389d8c76ea099ac75d1cec2e2f0a9689ea714a1211e6e3633db28808d2f2d1",
+  "bench/livepitch/fetch5.py": "516f1e8a8331faeb4d03ba3c63b897811a669335ebd60e67dfab3501009d8bf7",
+  "bench/livepitch/synth.ts": "27b3bd2b659bda4ac7179237bb35b80ff2021431c00cf24f0518c4745d41c0a9",
+  "bench/livepitch/ts-resolve.mjs": "8fc12c5a3017b85edd6a2026fd8b4a02154be10f262434dd2d5423db890629f2",
+  "bench/livepitch/speakers5.json": "7c6fc84f6d9b8c363d31f4ad9d1cce1f2a8af96c896dce0050d7893b8ff2fcdf",
+  ".github/workflows/livepitch6.yml": "14959520d0a5fe8b94ea6f6bca96cf0313f945ba55ff06927657dc310c7998b0",
+  "app/src/lib/livepitch.ts": "f010abbcc47adf0ea140d8cadae7d351b72606664c9c716c7c0bab66e254e984",
+  "app/src/lib/livetrace.ts": "bab50a13ca15bb25b49976b34650e0c62e27ab3cb4df916218af42cc2bc5a5da",
+  "app/src/lib/dsp.ts": "9a72fb224d9e46f4206225a3c7f93ec6ccbb2c419d36cfff0cf5fbef835f82ec"
+ },
+ "dspTree": "4028314637da3b2e317ee897e9bafe328770dad0"
+}

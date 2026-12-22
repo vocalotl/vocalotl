@@ -1,0 +1,62 @@
+diff --git a/app/src/lib/livepitch.ts b/app/src/lib/livepitch.ts
+index ad18fb6..9dba327 100644
+--- a/app/src/lib/livepitch.ts
++++ b/app/src/lib/livepitch.ts
+@@ -124,6 +124,10 @@ export interface Settings {
+    * limit, as scored in round 4 (docs/research/prereg-live-pitch-round4.md, amendment of 2026-12-22).
+    */
+   floorWaitS?: number;
++  firstFloorRun?: number;
++  firstFloorDb?: number;
++  longRun?: number;
++  longDb?: number;
+   /** Octave-like frames in a row that make an octave leap real (default HOLD_OCT). */
+   holdOct?: number;
+   /**
+@@ -220,6 +224,12 @@ export class Classifier {
+   #lv: { i: number; db: number }[] = []; // monotone deque of unvoiced frame levels: its head is the noise floor
+   #uv: { i: number; db: number }[] = []; // unvoiced frames of the current run not yet counted (shorter than floorRun)
+   #uvRun = 0;
++  #uvRuns = 0;
++  #vN = 0;
++  #vSum = 0;
++  #held = 0;
++  #floors = 0;
++  #lastFloorRun = -9;
+   #pending: { fr: Frame; f: number }[] = [];
+   #lastShown = -1e9;
+   // smoother
+@@ -252,7 +262,12 @@ export class Classifier {
+     // With `floorRun`, only unvoiced runs of at least that many frames count (a pause or a noise, not a dropout inside the voice).
+     if (db !== undefined && !(f > 0)) {
+       this.#uv.push({ i, db });
+-      if (++this.#uvRun >= (s.floorRun ?? 1)) {
++      const voiceDb = this.#vN ? this.#vSum / this.#vN : Infinity;
++      const doubt = !this.#lv.length && this.#vN > 0 && s.firstFloorRun !== undefined && !(s.firstFloorDb !== undefined && Math.min(...this.#uv.map((u) => u.db)) <= voiceDb - s.firstFloorDb);
++      if (this.#uvRun === 0) this.#uvRuns++;
++      if (++this.#uvRun >= (doubt ? s.firstFloorRun! : (s.floorRun ?? 1))) {
++        if (this.#uvRun >= 0 && this.#lastFloorRun !== i - 1) this.#floors++;
++        this.#lastFloorRun = i;
+         for (const u of this.#uv) {
+           while (this.#lv.length && this.#lv[this.#lv.length - 1].db >= u.db) this.#lv.pop();
+           this.#lv.push(u);
+@@ -264,13 +279,18 @@ export class Classifier {
+     } else if (f > 0) {
+       this.#uv = [];
+       this.#uvRun = 0;
++      if (db !== undefined) {
++        this.#vN++;
++        this.#vSum += db;
++      }
+     }
++    this.#held = f > 0 ? this.#held + 1 : 0;
+     const floor = this.floorDb;
+     const waiting = !!s.floorFirst && (s.floorWaitS === undefined || i < Math.round(s.floorWaitS / HOP_S));
+     const pass =
+       f > 0 &&
+       (vp === undefined || vp >= s.theta) &&
+-      (s.marginDb === null || db === undefined || (floor === null ? !waiting : db - floor >= s.marginDb));
++      (s.marginDb === null || db === undefined || (floor === null ? !waiting : db - floor >= (s.longRun !== undefined && this.#floors <= 1 && this.#held >= s.longRun ? (s.longDb ?? 0) : s.marginDb)));
+     const fr: Frame = { i, f: 0, st: 'gap' };
+     this.frames.push(fr);
+     if (!pass) {
