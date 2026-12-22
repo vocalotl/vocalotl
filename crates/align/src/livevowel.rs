@@ -3,23 +3,29 @@
 //! posteriors (40 phone classes) of the frames that are now complete. A frame t (centre 12.5 ms + 10 ms t) is ready once the audio
 //! reaches 10 ms (t + lookahead) + 25 ms. Memory is constant over the session.
 use crate::cnn::{CnnStream, Model};
-use crate::features::{n_frames, CausalNorm, HOP, NMEL, WIN};
+use crate::features::{n_frames, CausalNorm, CausalNorm2, HOP, NMEL, WIN};
 
 /// The ten monophthongs of the resonance (fuse) models, as phone class names, in the models' order (AA AE AH AO EH ER IH IY UH UW).
 pub const VOWELS: [&str; 10] = ["aa", "ae", "ah", "ao", "eh", "er", "ih", "iy", "uh", "uw"];
 /// Class ids of `VOWELS` in `train/classes.json`.
 pub const VOWEL_IDS: [usize; 10] = [1, 2, 3, 4, 11, 12, 17, 18, 33, 34];
 
+enum Norm {
+    One(CausalNorm),
+    Two(CausalNorm2),
+}
+
 pub struct LiveVowel {
     pend: Vec<f32>,
-    norm: CausalNorm,
+    norm: Norm,
     cnn: CnnStream,
     feat: Vec<f32>,
 }
 
 impl LiveVowel {
     pub fn new(m: &Model) -> LiveVowel {
-        LiveVowel { pend: vec![], norm: CausalNorm::new(), cnn: CnnStream::new(m), feat: vec![] }
+        let norm = if m.norm == 2 { Norm::Two(CausalNorm2::new(&m.shape)) } else { Norm::One(CausalNorm::new()) };
+        LiveVowel { pend: vec![], norm, cnn: CnnStream::new(m), feat: vec![] }
     }
 
     /// Frames of posteriors returned so far.
@@ -39,7 +45,10 @@ impl LiveVowel {
         self.pend.drain(..n * HOP);
         self.feat.clear();
         for f in raw.chunks(NMEL) {
-            self.norm.push(f, m.range, m.scale, &mut self.feat);
+            match &mut self.norm {
+                Norm::One(n) => n.push(f, m.range, m.scale, &mut self.feat),
+                Norm::Two(n) => n.push(f, m.range, m.scale, &mut self.feat),
+            }
         }
         let feat = std::mem::take(&mut self.feat);
         let out = self.cnn.push(m, &feat);
