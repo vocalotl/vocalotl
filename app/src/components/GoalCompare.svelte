@@ -182,7 +182,6 @@
         <div class="card-head">
           <span class="ico"><s.icon size={18} aria-hidden="true" /></span>
           <h2 id="set-{s.id}">{s.title}</h2>
-          <span class="spacer"></span>
           <Button variant="ghost" icon={Play} onclick={() => void playAll(s.id, s.vs)} disabled={!s.vs.length} data-testid="play-all-{s.id}">
             {playingSet === s.id ? 'Stop' : `Play ${s.range}`}
           </Button>
@@ -272,8 +271,13 @@
   .card-head {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--sp-2);
     margin-bottom: var(--sp-2);
+  }
+  .card-head :global(.btn) {
+    margin-left: auto;
+    white-space: nowrap;
   }
   .card-head h2 {
     margin: 0;

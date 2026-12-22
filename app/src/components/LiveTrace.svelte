@@ -64,12 +64,27 @@
     points.flatMap((p, i) => (p.f > dom[1] || p.f < dom[0] ? [{ t: p.t, up: p.f > dom[1], show: i % 4 === 0 || i === points.length - 1 }] : [])).filter((c) => c.show),
   );
   const startLabelY = (ys: number, above: boolean) => Math.max(P.t + 12, Math.min(H - P.b - 6, ys + (above ? -6 : 16)));
+  // baselines of the band names, which sit at the right edge
+  const nameYs = $derived(PRESET_IDS.map((k) => PITCH_PRESETS[k]).filter(([lo, hi]) => hi > dom[0] && lo < dom[1]).map(([lo, hi]) => (y(hi) + y(lo)) / 2 + 4));
+  const namesX = $derived(W - P.r - 8 - 40);
+  let emptyText = $state<SVGTextElement>();
+  let emptyW = $state(0);
+  $effect(() => {
+    emptyW = emptyText?.getComputedTextLength?.() ?? 0;
+  });
   const emptyY = $derived.by(() => {
     const start = target.kind === 'above' || target.kind === 'below' ? startLabelY(y(target.start), target.kind === 'above') : null;
-    return [0, -34, 34].map((d) => H / 2 + d).find((c) => start === null || Math.abs(c - start) >= 22) ?? H / 2;
+    const clearOfStart = (c: number) => start === null || Math.abs(c - start) >= 22;
+    if (P.l + 8 + emptyW <= namesX) return [0, -34, 34].map((d) => H / 2 + d).find(clearOfStart) ?? H / 2;
+    // the message reaches the band names: take the nearest place clear of them and of the dashed target lines
+    const edges = target.kind === 'band' ? [y(target.lo), y(target.hi)] : target.kind === 'none' ? [] : [y(target.start)];
+    const places = Array.from({ length: 40 }, (_, i) => H / 2 + (i % 2 ? -(i + 1) : i));
+    return places.find((c) => clearOfStart(c) && nameYs.every((n) => Math.abs(c - n) >= 18) && edges.every((e) => e < c - 14 || e > c + 5)) ?? H / 2;
   });
   const pillW = $derived(gap === 'noise' ? 60 : 80);
-  const pillX = $derived(Math.max(P.l, Math.min((gapFrom + W - P.r) / 2 - pillW / 2, W - P.r - 4 - pillW)));
+  // the pill ends left of a band name that reaches up to it
+  const pillEnd = $derived(nameYs.some((n) => n - 12 < P.t + 34) ? namesX - 4 : W - P.r - 4);
+  const pillX = $derived(Math.max(P.l, Math.min((gapFrom + W - P.r) / 2 - pillW / 2, pillEnd - pillW)));
 </script>
 
 <div class="trace" data-testid="live-trace" bind:clientWidth={W}>
@@ -134,7 +149,7 @@
       <rect x={pillX} y={P.t + 6} width={pillW} height="28" rx="14" fill="var(--surface)" stroke="var(--border-strong)" data-testid="live-gap-pill" />
       <text x={pillX + pillW / 2} y={P.t + 25} text-anchor="middle" class="gaplbl" data-testid="live-gap-label">{gap === 'noise' ? 'Noise' : 'No voice'}</text>
     {:else if !points.length}
-      <text x={P.l + 8} y={emptyY} class="empty">Speak and your pitch appears</text>
+      <text bind:this={emptyText} x={P.l + 8} y={emptyY} class="empty">Speak and your pitch appears</text>
     {/if}
     {#each clamped as c (c.t)}
       <path data-testid="live-clamp" d={c.up ? `M ${x(c.t) - 6} ${P.t + 8} L ${x(c.t)} ${P.t + 2} L ${x(c.t) + 6} ${P.t + 8}` : `M ${x(c.t) - 6} ${H - P.b - 8} L ${x(c.t)} ${H - P.b - 2} L ${x(c.t) + 6} ${H - P.b - 8}`} fill="none" stroke="var(--accent-data)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />

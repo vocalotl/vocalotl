@@ -2,11 +2,24 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { installFakeVoice } from './support/fakeVoice';
+import { overlaps } from './support/overlap';
 import { BREATHY, goalOf, seed, setGoal } from './support/seed';
 
 const hz = async (page: Page) => Number((await page.getByTestId('pitch-hz').innerText()).replace(/[^\d]/g, '') || 0);
 const RAISE = goalOf('higher', { f0: { o: 'raise' } });
+const MIX = goalOf('mix', { f0: { o: 'target', lo: 185, hi: 215 } });
+const LOW = goalOf('custom', { f0: { o: 'target', lo: 65, hi: 85 } }); // widens the axis downwards, so the top band name moves up
 const trace = (page: Page) => page.getByTestId('live-trace');
+/** Dashed target lines that run through the message shown before a voice. */
+const linesThroughMessage = (page: Page) =>
+  page.evaluate(() => {
+    const t = document.querySelector('[data-testid=live-trace] text.empty')!.getBoundingClientRect();
+    const svg = document.querySelector('[data-testid=live-trace] svg')!;
+    return [...svg.querySelectorAll('line[stroke-dasharray], rect[stroke-dasharray]')].flatMap((e) => {
+      const b = e.getBoundingClientRect();
+      return (e.tagName === 'line' ? [b.top] : [b.top, b.bottom]).filter((y) => y > t.top + 1 && y < t.bottom - 1);
+    });
+  });
 /** Pairs of texts of the trace that overlap, by their drawn boxes. */
 const textOverlaps = (page: Page) =>
   page.evaluate(() => {
@@ -573,3 +586,34 @@ test('the microphone goes away while Start is still waiting: Live does not say L
   await expect(page.getByTestId('live-state')).toHaveText('Ready');
   await expect(page.getByTestId('live-stop')).toHaveCount(0);
 });
+
+// Narrow screens: the message in the chart before a voice, and the pill when the voice stops, stay clear of the band names.
+for (const width of [320, 360, 390, 1280])
+  for (const scheme of ['light', 'dark'] as const)
+    test(`chart messages at ${width} px, ${scheme}, cover no label`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 800 });
+      const voice = await installFakeVoice(page);
+      const chart = trace(page);
+      const clear = async (where: string) => {
+        expect(await textOverlaps(page), where).toEqual([]);
+        // by design the trace and the hatch over the newest seconds lie over the band names; the pill must not
+        expect(await overlaps(chart, 'circle, path, [data-testid=live-gap]'), where).toEqual([]);
+      };
+      for (const goal of [null, RAISE, MIX, LOW]) {
+        await page.goto('./#/');
+        if (goal) await setGoal(page, goal);
+        await page.goto('./#/live');
+        await expect(chart.getByText('Speak and your pitch appears')).toBeVisible();
+        await clear(`before Start, ${goal?.name ?? 'no goal'}`);
+        // on a wide chart the message ends before the band names and keeps its place
+        if (width < 640) expect(await linesThroughMessage(page), goal?.name ?? 'no goal').toEqual([]);
+      }
+      await start(page);
+      await voice.room();
+      await voice.set(190);
+      await expect.poll(() => hz(page)).toBeGreaterThan(0);
+      await voice.set(0);
+      await expect(page.getByTestId('live-gap-label')).toHaveText('No voice');
+      await clear('No voice, low axis');
+    });

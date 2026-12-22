@@ -131,7 +131,16 @@ const fromRight = async (box: Locator, el: Locator) => {
   return Math.abs(edge - (b.x + b.width));
 };
 
-for (const width of [390, 1280]) {
+/** One line of text: the words' own boxes all share a row. */
+const oneLine = (el: Locator) =>
+  el.evaluate((e) => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    const texts = [...r.getClientRects()].filter((b) => b.width > 0 && b.height < 30);
+    return Math.max(...texts.map((b) => b.top)) - Math.min(...texts.map((b) => b.top)) < 8;
+  });
+
+for (const width of [320, 360, 390, 1280]) {
   test(`goal screens put trailing content at the right edge, ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await seed(page);
@@ -149,8 +158,23 @@ for (const width of [390, 1280]) {
     for (const set of ['a', 'b']) {
       const button = page.getByTestId(`play-all-${set}`);
       expect(await fromRight(page.locator(`section[aria-labelledby="set-${set}"]`), button)).toBeLessThanOrEqual(1);
+      expect(await oneLine(button), `play-all-${set} on one line`).toBe(true);
+      expect(await oneLine(page.locator(`#set-${set}`)), `heading ${set} on one line`).toBe(true);
     }
     await page.goto('./#/goal/edit');
+    const aims = page.getByRole('radiogroup', { name: /what to aim for/ });
+    await expect(aims).toHaveCount(4);
+    const outside = await aims.evaluateAll((groups) =>
+      groups.flatMap((g) => {
+        const card = g.closest('section')!;
+        const s = getComputedStyle(card);
+        const edge = card.getBoundingClientRect().right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth);
+        return [g, ...g.querySelectorAll('[role="radio"]')]
+          .filter((e) => e.getBoundingClientRect().right > edge + 0.5 || e.scrollWidth > e.clientWidth)
+          .map((e) => `${g.getAttribute('aria-label')}: ${e.textContent!.trim()}`);
+      }),
+    );
+    expect(outside, 'every aim is inside its card').toEqual([]);
     const favs = page.locator('section[aria-labelledby="gf"]');
     expect(await fromRight(favs, favs.getByText('of 10'))).toBeLessThanOrEqual(1);
   });
