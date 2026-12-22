@@ -270,6 +270,70 @@ export function scoreVector(
   };
 }
 
+/** The chi-square value whose upper tail is `p` (by bisection; chi2Sf falls with x). */
+function chi2Isf(p: number, dof: number): number {
+  let lo = 0;
+  let hi = 1;
+  while (chi2Sf(hi, dof) > p) hi *= 2;
+  for (let n = 0; n < 60; n++) {
+    const mid = (lo + hi) / 2;
+    if (chi2Sf(mid, dof) > p) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** `scoreVector` for thousands of vectors that miss the same cues and share one ln s variance: each class covariance is
+ *  factorised once. Takes all cues standardised, in the model's order (the missing ones are not read). The returned function
+ *  gives the band, or -1 when less certain. */
+export function bandScorer(
+  m: M3Model,
+  values: Record<M3Cue, number>,
+  vLnS: number,
+): (x: ArrayLike<number>) => number {
+  const obs = (m.cues as M3Cue[]).flatMap((c, i) => (Number.isFinite(values[c]) ? [i] : []));
+  const o = obs.length;
+  const nv = vLnS / m.standardisation.scale[m.ln_s_index] ** 2;
+  const [F, M] = [m.typicality.thresholds.F, m.typicality.thresholds.M].map((threshold, k) => {
+    const K = obs.map((i, a) =>
+      obs.map((j, b) =>
+        a === b
+          ? m.classes.sigma[k][i][j] + m.new_device_extra_var[i] + (i === m.ln_s_index ? nv : 0)
+          : m.classes.sigma[k][i][j],
+      ),
+    );
+    const L = cholesky(K);
+    return {
+      L: Float64Array.from(L.flat()),
+      mu: Float64Array.from(obs, (i) => m.classes.mu[k][i]),
+      logdet: L.reduce((s, r, i) => s + 2 * Math.log(r[i]), 0),
+      far: chi2Isf(threshold, Math.max(o, 1)),
+    };
+  });
+  const z = new Float64Array(o);
+  const maha = (c: typeof F, x: ArrayLike<number>) => {
+    let sum = 0;
+    for (let i = 0; i < o; i++) {
+      let s = x[obs[i]] - c.mu[i];
+      for (let j = 0; j < i; j++) s -= c.L[i * o + j] * z[j];
+      z[i] = s / c.L[i * o + i];
+      sum += z[i] * z[i];
+    }
+    return sum;
+  };
+  // p(F) >= cut in log-likelihood ratio terms
+  const edges = m.bands.cut_points.map((p) => Math.log(p / (1 - p)));
+  return (x) => {
+    const f = maha(F, x);
+    const g = maha(M, x);
+    if (f > F.far && g > M.far) return -1;
+    const llr = 0.5 * (M.logdet + g - F.logdet - f);
+    let b = 0;
+    while (b < edges.length && llr >= edges[b]) b++;
+    return b;
+  };
+}
+
 export function bandOf(p: number, cuts: readonly number[]): 0 | 1 | 2 | 3 | 4 {
   let b = 0;
   for (const c of cuts) if (p >= c) b++;

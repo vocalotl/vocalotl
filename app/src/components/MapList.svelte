@@ -74,9 +74,10 @@
   };
 </script>
 
-{#snippet heardCell(i: number)}
+<!-- the table's column header says "Heard as"; a row of the narrow list has to say it itself -->
+{#snippet heardCell(i: number, prefix: string)}
   {@const h = heardOf(heard, i) ?? null}
-  <span class="sr-only">Heard as: {heardText(h)}</span>
+  <span class="sr-only">{prefix}{heardText(h)}</span>
   <span class="hcell" aria-hidden="true">
     <HeardMini heard={h} />
     <span>{h ? BAND_SHORT[h.band] : 'Less certain'}</span>
@@ -127,7 +128,7 @@
               <td><b>{sg(r.st[0], 1)}</b> <span class="muted">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></td>
               <td><b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></td>
             {/if}
-            {#if heard}<td class="hd">{@render heardCell(r.i)}</td>{/if}
+            {#if heard}<td class="hd">{@render heardCell(r.i, '')}</td>{/if}
             <td>
               <span class="aud">
                 {#if r.clip}<Volume2 size={16} aria-hidden="true" />{r.dur ? `${r.dur.toFixed(1)} s` : 'Clip'}{:else}<VolumeX size={16} aria-hidden="true" />No clip{/if}
@@ -156,7 +157,7 @@
               <div class="xs num">Resonance <b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted nw">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></div>
             {/if}
             {#if heard}
-              <div class="xs hline"><span class="hic"><Ear size={14} aria-hidden="true" /></span>{@render heardCell(r.i)}</div>
+              <div class="xs hline"><span class="hic"><Ear size={14} aria-hidden="true" /></span>{@render heardCell(r.i, 'Heard as: ')}</div>
             {/if}
             <div class="xs muted">{r.clip ? (r.dur ? `${r.dur.toFixed(1)} s clip` : 'Clip') : 'No clip'} · {r.corpus}</div>
           </div>

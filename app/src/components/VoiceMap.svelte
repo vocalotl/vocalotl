@@ -148,7 +148,8 @@
     if (selected.kind === 'you' && user)
       return `You: ${user.f0.toFixed(0)} Hz, resonance ${fmtRes(user.scale)}. Pitch${fmtCi(user.f0Ci, 0)}; resonance${fmtResCi(user.ci)}`;
     const i = selected.index;
-    return `${reference.f0[i].toFixed(0)} Hz, resonance ${fmtRes(reference.scale[i])}. ${describeVoice(i)}`;
+    const ringed = rings && inBetween(heard, i) ? '. Heard in between' : '';
+    return `${reference.f0[i].toFixed(0)} Hz, resonance ${fmtRes(reference.scale[i])}. ${describeVoice(i)}${ringed}`;
   });
   const n = (v: number) => v.toLocaleString('en');
 

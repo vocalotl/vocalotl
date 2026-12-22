@@ -552,6 +552,53 @@ test('a voice already sounding when the microphone opens is drawn from 1 s on, t
   await page.getByTestId('live-stop').click();
 });
 
+// "No voice" flashed for about 100 ms at the 1 s mark, just before the first run of a voice sounding from the start was drawn. The page
+// itself notes every appearance of the overlay, so a flash between two polls is seen.
+const watchGap = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as { __gaps: number[]; __since: number | null };
+    w.__gaps = []; // ms since "Listening" at which the overlay appeared
+    w.__since = null;
+    let was = false;
+    new MutationObserver(() => {
+      if (w.__since === null && document.querySelector('[data-testid=live-state]')?.textContent?.trim() === 'Listening') w.__since = performance.now();
+      const now = !!document.querySelector('[data-testid=live-gap]');
+      if (now && !was) w.__gaps.push(performance.now() - (w.__since ?? 0));
+      was = now;
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+const gapsSeen = (page: Page) => page.evaluate(() => (window as unknown as { __gaps: number[] }).__gaps);
+test('a voice already sounding when the microphone opens never flashes "No voice"', async ({ page }) => {
+  await watchGap(page);
+  const voice = await installFakeVoice(page, { hz: 190 });
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await expect.poll(async () => (await voice.live()).frames.length).toBeGreaterThan(300);
+  await expect.poll(() => hz(page)).toBeGreaterThan(185);
+  expect(await gapsSeen(page)).toEqual([]);
+  // the watch does see the overlay: the voice stops
+  await voice.set(0);
+  await expect(page.getByTestId('live-gap')).toBeVisible();
+  expect(await gapsSeen(page)).toHaveLength(1);
+  await page.getByTestId('live-stop').click();
+});
+test('without a voice "No voice" still comes, once, about 1.2 s after Listening', async ({ page }) => {
+  await watchGap(page);
+  const voice = await installFakeVoice(page);
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-gap')).toBeVisible();
+  const [at] = await gapsSeen(page);
+  test.info().annotations.push({ type: 'No voice after Listening (ms)', description: String(Math.round(at)) });
+  console.log(`"No voice" ${Math.round(at)} ms after Listening`);
+  await expect.poll(async () => (await voice.live()).frames.length).toBeGreaterThan(300);
+  expect(await gapsSeen(page)).toHaveLength(1);
+  expect(at).toBeGreaterThan(900);
+  expect(at).toBeLessThan(1600); // 1.2 s, and room for a busy test machine
+  await page.getByTestId('live-stop').click();
+});
+
 // The tracker calls a steady hum voiced, so no pause comes; before the cap no syllable over it was ever drawn.
 for (const hum of [100, 120, 180])
   test(`syllables over a steady ${hum} Hz hum at -50 dBFS are drawn`, async ({ page }) => {

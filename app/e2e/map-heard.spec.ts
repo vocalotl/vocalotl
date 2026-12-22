@@ -74,7 +74,11 @@ for (const width of [320, 390, 1280])
       await page.getByRole('button', { name: 'List', exact: true }).click();
       const list = page.getByTestId('map-list');
       await expect(list.getByTestId('heard-mini').first()).toBeVisible();
-      await expect(list).toContainText('Heard as: ');
+      // the table's column header says "Heard as"; only the narrow list's rows repeat it
+      if (await list.locator('table').count()) {
+        await expect(list.getByRole('columnheader', { name: 'Heard as' })).toBeVisible();
+        await expect(list.locator('tbody')).not.toContainText('Heard as');
+      } else await expect(list).toContainText('Heard as: ');
       await list.scrollIntoViewIfNeeded();
       // every band name stays inside its row list
       const edge = (await list.boundingBox())!;
@@ -89,6 +93,7 @@ for (const width of [320, 390, 1280])
       const card = page.getByTestId('perception-card');
       await expect(card.getByTestId('heard-steps')).toHaveAccessibleName(/^Band 4 of 5\. One take: .+\.$/);
       await card.scrollIntoViewIfNeeded();
+      await sound(page, 'result card');
       const dir = process.env.HEARD_SHOTS;
       if (dir) await card.screenshot({ path: `${dir}/card-${tag}.png` });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
