@@ -117,3 +117,16 @@ Run 51031253443 with the retrained labeller (`bench/livevowel/reso_cost2_new_x4.
 2. **Free speech:** the confirm question does not arise, as explore failed. A next study could use the AMI Meeting Corpus (CC BY 4.0, 189 participants; free registration on its site) with a labeller trained for conversation; EdAcc has only 41 unused speakers.
 3. **Update cost on real phones.**
 4. The first, mistaken `stage=pack` left a speaker list (`livereso2_speakers.txt`) in the private release `cv-livereso2`. Nothing uses it; this session was not allowed to delete it.
+
+## Independent review (2026-12-22; the text above is unchanged)
+
+The registered pass stands: order, hashes, speakers and pooled figures check out. What it shows is narrow.
+
+- **Agreement, not accuracy.** The live reading and the reference come from the same audio. Against separate clips of the same session (post hoc, itself noisy), the phone limits are -0.076, +0.079 for the retrained labeller and -0.074, +0.072 for the shipped one, against 0.0733; clean passes. The phone warp slope, 0.84, is 0.02 above its floor.
+- **Slow.** On one synthetic voice stepped by 10 %, the 20 s reading shows about 23 % of the change after 5 s, half after 11 s and 90 % after 17-18 s. A value can stay up to 20 s after speech stops.
+- **Early readings are not good enough.** The app code would show a value from 3 chunks. In the first 5 s of readings the shipped labeller's phone limits are -0.083, +0.060. Waiting for about 6.7 s of voiced speech puts the first phone reading at a median of about 15 s.
+- **276 ms is a sum of separately timed p95s, not a worst case.** A chunk is measured only when its vowel ends, 2-3 pitch updates can fall in a block, and nothing was timed on a phone or in a worker.
+- **The phone speakers are favourable.** Only about 36 % of the pool had a session of 40 clips. At the same 10 s with the shipped labeller, the limits were -0.100, +0.081 in the last study and -0.072, +0.070 here.
+- **Labeller.** Nothing favours the retrained one; the review recommends the shipped one, as a decision on rows registered as informational.
+- **Free talking** would give normal-looking but worse readings, and nothing tested here detects it.
+- **Omitted above.** Pack run 50979142235 is marked failed: three subsets had no listed speaker and hit an exit-code fault; the six real packs were complete. `f0.rs`, `live.rs` and `resample.rs` changed on main between registration and explore, in a refactor meant to keep results; explore and confirm ran on the same frozen code.
