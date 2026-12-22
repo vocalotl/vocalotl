@@ -7,7 +7,7 @@ on:
     inputs:
       base:
         description: commit to compare with (its own bench script)
-        default: 23bd63a5638488a2832e00075472ea4c62e5d1b0
+        default: afdf1b64975570acf3aebb6c9d60f1d5eba0d6a8
       throttle:
         default: "4"
       runs:
@@ -54,6 +54,11 @@ jobs:
           set -euo pipefail
           nproc; uptime
           node base/bench/livevq/web/bench_breath.mjs "$T" "$R" 60 | tee bench_base.json
+          # this commit's script (with its held vowel) on the base commit's dsp.wasm, for the before of that case
+          cp head/app/public/data/dsp.wasm head.wasm
+          cp base/app/public/data/dsp.wasm head/app/public/data/dsp.wasm
+          node head/bench/livevq/web/bench_breath.mjs "$T" "$R" 60 | tee bench_base_wasm.json
+          cp head.wasm head/app/public/data/dsp.wasm
           node head/bench/livevq/web/bench_breath.mjs "$T" "$R" 60 $MAX | tee bench_head.json
       - uses: actions/upload-artifact@v4
         if: always()
