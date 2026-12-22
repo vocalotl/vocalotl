@@ -76,3 +76,7 @@ Not a threshold change. A 2048-point window that holds a run of exact zeros of a
 - **The 1 ms is a new constant** (`DROPOUT_S`), not part of the registered rule. The gaps observed were 10-20 ms.
 - **Registered kinds of audio do contain such runs.** The review counted the speech windows skipped: VCTK clean 16 kHz in 0 of 25 takes, VCTK telephone band 5 of 3430 windows, LibriSpeech dev-clean 8 of 6173, dev-other 4 of 7154. It found no changed verdict or edge in 145 public dev takes across all seven registered versions. Common Voice is unmeasured. So the amendment's "a take without such a run of zeros gives the same spectra as before" does not mean the registered data have none.
 - **The recovery is partial.** The review reports, under a 4 kHz low-pass at 3 dropouts a second, 1 of 14 takes at 16 kHz and 1 of 6 at 48 kHz.
+
+## Clarification (2026-12-22; the text above is unchanged)
+
+The last figures above count takes where the skip recovered the hidden 4 kHz limit: 1 of 14 at 16 kHz and 1 of 6 at 48 kHz at 3 dropouts a second, and 9 of 14 and 3 of 6 at 10 a second. The review measured them with the skip in both spectra. With speech windows only, it kept every recovery at 16 kHz and lost 3 of the 7 at 48 kHz, all at 6-10 dropouts a second.
