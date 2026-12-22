@@ -6,7 +6,7 @@ export const MEASURES: Record<MeasureId, { name: string; icon: 'audio-lines' | '
   pitch: { name: 'Pitch', icon: 'audio-lines', available: true, own: false },
   resonance: { name: 'Resonance', icon: 'waves', available: false, own: false },
   weight: { name: 'Weight', icon: 'scale', available: false, own: true },
-  breathiness: { name: 'Breathiness', icon: 'wind', available: false, own: true },
+  breathiness: { name: 'Breathiness', icon: 'wind', available: true, own: true },
 };
 
 export const availableMeasures = (m = MEASURES): MeasureId[] =>

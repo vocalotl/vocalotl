@@ -130,6 +130,16 @@ interface Exports {
   vl_f0_track(pcm: number, n: number, rate: number): number;
   vl_f0_track_vp(pcm: number, n: number, rate: number): number;
   vl_resample(pcm: number, n: number, from: number, to: number): number;
+  vl_breath_open(rate: number): void;
+  vl_breath_close(): void;
+  vl_breath_push(pcm: number, n: number, f0: number, vp: number, nf: number): number;
+}
+
+/** One reading of live breathiness: the value on the check-in scale (dB), the voice over the noise floor (dB) and the seconds of speech behind it; each null when there is none. */
+export interface BreathReading {
+  value: number | null;
+  noise: number | null;
+  speech_s: number;
 }
 
 export interface Dsp {
@@ -141,6 +151,10 @@ export interface Dsp {
   f0Track(pcm: Float32Array, rate: number): Float32Array;
   /** F0 (Hz, 0 = unvoiced) and pYIN's voicing probability per 10 ms frame. */
   f0TrackVp(pcm: Float32Array, rate: number): { f0: Float32Array; vp: Float32Array };
+  /** Live breathiness of one microphone stream (crates/dsp/src/livebreath.rs): open, push samples with the pitch frames finished since the last push, close. */
+  breathOpen(rate: number): void;
+  breathPush(pcm: Float32Array, f0: Float32Array, vp: Float32Array): BreathReading | null;
+  breathClose(): void;
 }
 
 export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
@@ -217,6 +231,18 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
       const n = all.length / 2;
       return { f0: all.subarray(0, n), vp: all.subarray(n) };
     },
+    breathOpen: (rate) => w.vl_breath_open(rate),
+    breathClose: () => w.vl_breath_close(),
+    breathPush: (pcm, f0, vp) =>
+      JSON.parse(
+        dec.decode(
+          withPcm(pcm, (p) =>
+            withPcm(f0, (a) =>
+              withPcm(vp, (b) => readResult(w.vl_breath_push(p, pcm.length, a, b, f0.length))),
+            ),
+          ),
+        ),
+      ),
     resample: (pcm, from, to) => {
       const bytes = withPcm(pcm, (p) =>
         readResult(w.vl_resample(p, pcm.length, from, to)),

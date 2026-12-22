@@ -1,6 +1,7 @@
 // Main-thread side of live pitch: sends microphone blocks to the worker, keeps the frames of the last seconds and the
 // readings the screen shows. Nothing is stored; the worker holds about two seconds of audio and drops it as it goes.
 import type { Mic, Recorder } from './capture';
+import type { BreathReading } from './dsp';
 import { Classifier, HOP_S, type Frame } from './livepitch';
 
 let shared: Worker | null = null;
@@ -32,6 +33,8 @@ export class LiveSession {
   frames: Frame[] = [];
   /** Frame number of frames[0]. */
   first = 0;
+  /** The latest live breathiness reading (null before the first). */
+  breath: BreathReading | null = null;
   /** Latency samples (ms) of the session, for the e2e measurement. */
   latencies: number[] = [];
   #worker: Worker;
@@ -50,6 +53,7 @@ export class LiveSession {
         const m = e.data as
           | { type: 'ready' }
           | { type: 'loaded' }
+          | { type: 'breath'; reading: BreathReading | null }
           | {
               type: 'frames';
               frames: Frame[];
@@ -58,6 +62,11 @@ export class LiveSession {
             };
         if (m.type === 'ready') return ok();
         if (m.type === 'loaded') return;
+        if (m.type === 'breath') {
+          this.breath = m.reading;
+          this.onChange();
+          return;
+        }
         this.#apply(m.frames, m.revised);
         const end = performance.now();
         const ms = end - m.sent;

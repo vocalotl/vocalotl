@@ -87,7 +87,8 @@ test.describe('phone 390', () => {
     await expect(page.getByTestId('live-state')).toHaveText('Ready');
     await expect(page.getByText('Nothing is saved.')).toBeVisible();
     await expect(page.getByTestId('live-start')).toBeVisible();
-    await expect(page.getByText(/resonance|weight|breathiness/i)).toHaveCount(0);
+    await expect(page.getByTestId('lane-breathiness')).toBeVisible();
+    await expect(page.getByText(/resonance|weight/i)).toHaveCount(0);
     await expect(page.getByTestId('target-chip')).toContainText('Feminine');
     const r = await page.evaluate(() => ({
       dock: document.querySelector('.dock')!.getBoundingClientRect().top,

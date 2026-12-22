@@ -25,11 +25,11 @@ describe('what the meter says about the input', () => {
 });
 
 describe('measures', () => {
-  it('only pitch is on; resonance, weight and breathiness wait for their checks', () => {
-    expect(availableMeasures()).toEqual(['pitch']);
-    expect(MEASURES.resonance.available || MEASURES.weight.available || MEASURES.breathiness.available).toBe(false);
+  it('pitch and breathiness are on; resonance and weight wait for their checks', () => {
+    expect(availableMeasures()).toEqual(['pitch', 'breathiness']);
+    expect(MEASURES.resonance.available || MEASURES.weight.available).toBe(false);
   });
   it('a flag switches a measure on', () => {
-    expect(availableMeasures({ ...MEASURES, weight: { ...MEASURES.weight, available: true } })).toEqual(['pitch', 'weight']);
+    expect(availableMeasures({ ...MEASURES, weight: { ...MEASURES.weight, available: true } })).toEqual(['pitch', 'weight', 'breathiness']);
   });
 });
