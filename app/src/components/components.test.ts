@@ -122,8 +122,8 @@ describe('VoiceMap', () => {
       screen.getByRole('button', { name: 'Gender labels' }),
     ).toHaveAttribute('aria-pressed', 'true');
     const legend = within(screen.getByRole('list', { name: 'Legend' }));
-    expect(legend.getByText('Female (self-reported)')).toBeInTheDocument();
-    expect(legend.getByText('Male (self-reported)')).toBeInTheDocument();
+    expect(legend.getByText('Female (label)')).toBeInTheDocument();
+    expect(legend.getByText('Male (label)')).toBeInTheDocument();
     expect(
       legend.getByText(/You \(dashed line: 95% range\)/),
     ).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('VoiceMap', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Gender labels' }));
     const legend = within(screen.getByRole('list', { name: 'Legend' }));
     expect(legend.getByText('Comparison voice')).toBeInTheDocument();
-    expect(legend.queryByText(/self-reported/)).toBeNull();
+    expect(legend.queryByText(/\(label\)/)).toBeNull();
     expect(screen.queryByTestId('labels-note')).toBeNull();
     await fireEvent.keyDown(screen.getByRole('application'), {
       key: 'ArrowRight',
@@ -141,7 +141,7 @@ describe('VoiceMap', () => {
     });
     const panel = screen.getByRole('complementary', { name: 'Selected voice' });
     expect(panel).toHaveTextContent('Comparison voice');
-    expect(panel.textContent).not.toMatch(/Female|Male|self-reported/);
+    expect(panel.textContent).not.toMatch(/Female|Male|· label/);
   });
   it('shows your values with both ranges, and a reference dot with its label and corpus, from the keyboard', async () => {
     render(VoiceMap, { reference: ref, user });
@@ -162,11 +162,11 @@ describe('VoiceMap', () => {
       /(Fe)?[Mm]ale, (LibriSpeech|VCTK)/,
     );
   });
-  it('never says "Labelled", and says once, in one line, that the labels are self-reported', () => {
+  it('never says "Labelled", and says once, in one line, where the labels come from', () => {
     const { container } = render(VoiceMap, { reference: ref, user });
     expect(container.textContent).not.toMatch(/labelled/i);
     expect(screen.getByTestId('labels-note')).toHaveTextContent(
-      'Self-reported in the datasets. Not used for your goal.',
+      'Labels from the datasets. Not used for your goal.',
     );
   });
   it('has no stray comma when a voice has no corpus', async () => {
@@ -197,7 +197,7 @@ describe('VoiceMap', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'List' }));
     const t = screen.getByRole('table');
     expect(t).toHaveTextContent('Pitch vs you');
-    expect(t).toHaveTextContent('Self-reported');
+    expect(t).toHaveTextContent('Label');
     expect(within(t).getAllByTestId('list-row')).toHaveLength(3);
     // the first row is the voice nearest to you (200 Hz, 1.10 is nearer than 110 Hz, 0.90)
     expect(within(t).getAllByTestId('list-row')[0]).toHaveTextContent('200');

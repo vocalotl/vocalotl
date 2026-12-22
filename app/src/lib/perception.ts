@@ -11,6 +11,7 @@ import {
   type M3Model,
   type M3Result,
 } from './m3';
+import { takeSpan, type Span } from './heard';
 
 // ---------- noise bands (the smallest change between two recordings that is more than noise) ----------
 /// One place for every noise band. Sources:
@@ -230,7 +231,7 @@ export interface CueView {
 }
 
 export type PerceptionView =
-  | { kind: 'estimate'; band: Band; title: string; cues: CueView[]; top: CueView[]; missing: CueView[]; modelSha: string }
+  | { kind: 'estimate'; band: Band; span: Span | null; title: string; cues: CueView[]; top: CueView[]; missing: CueView[]; modelSha: string }
   | { kind: 'less'; unusual: { name: string; icon: IconKey; text: string; tag: string }[]; cues: CueView[]; modelSha: string }
   | { kind: 'short' | 'noisy'; voicedS: number; modelSha: string };
 
@@ -262,7 +263,7 @@ function view(m: M3Model, r: M3Result & { status: 'ok' }, values: Record<M3Cue, 
 /// (the model needs at least `min_core_cues` of its 7 cues).
 export function perceptionView(m: M3Model, cues: Cues): PerceptionView {
   const r = estimateM3(m, toInput(cues));
-  const { values } = cueVector(toInput(cues), m);
+  const { values, vLnS } = cueVector(toInput(cues), m);
   const modelSha = m.provenance.params_sha256;
   if (r.status === 'unusable') {
     const short = !(cues.f0VoicedSeconds >= m.f0_min_voiced_s);
@@ -297,6 +298,7 @@ export function perceptionView(m: M3Model, cues: Cues): PerceptionView {
   return {
     kind: 'estimate',
     band: r.band,
+    span: takeSpan(m, values, vLnS),
     title: BAND_TITLE[r.band],
     cues: cv,
     top: sorted.slice(0, 3),

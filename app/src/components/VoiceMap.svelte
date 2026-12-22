@@ -24,6 +24,9 @@
   import MapInspector from './MapInspector.svelte';
   import MapOverview from './MapOverview.svelte';
   import MapList from './MapList.svelte';
+  import { inBetween } from '../lib/heard';
+  import { perception } from '../lib/perceptionStore.svelte';
+  import type { Band } from '../lib/perception';
   import { goalState, setGoal } from '../lib/goalStore.svelte';
   import { targetBand, toggleFav } from '../lib/goal';
   import Star from '@lucide/svelte/icons/star';
@@ -46,6 +49,7 @@
     hasAudio = false,
     focusVoice = null,
     start = null,
+    youBand = null,
   }: {
     reference: Reference;
     user?: MapUser;
@@ -63,6 +67,8 @@
     focusVoice?: string | null;
     /** Where you started (the goal's start session). */
     start?: { f0: number; scale: number } | null;
+    /** How your shown session may be heard (the caller passes it only while your estimate is on). */
+    youBand?: Band | null;
   } = $props();
   // The table arrives as deep reactive state from the app; the map reads it thousands of times per frame, so it works on a
   // plain copy.
@@ -91,6 +97,9 @@
   // Gender labels are on unless switched off; the label-free view draws every voice as one grey dot.
   let labels = $state(true);
   let showTarget = $state(true);
+  // Heard-as: gone from the map with the estimate once that is hidden for good.
+  const heard = $derived(perception.setting === 'off' ? undefined : reference.heard);
+  let between = $state(false);
   const goal = $derived(goalState.goal);
   const favClips = $derived(new Set(goal?.favs ?? []));
   const favIdx = $derived(
@@ -103,6 +112,9 @@
   const hasTarget = $derived(!!tf || !!ts);
   const mask = $derived(visibleMask(reference, filters, favClips));
   const counts = $derived(chipCounts(reference, filters));
+  const inBetweenShown = $derived(
+    heard ? mask.flatMap((on, i) => (on && inBetween(heard, i) ? [i] : [])) : [],
+  );
   const toggleStar = (clip: string) => {
     if (goal && clip) setGoal(toggleFav(goal, clip));
   };
@@ -113,6 +125,9 @@
   let zoomK = $state(1);
   let inView = $state(0);
   let zoomed = $state(false);
+  // The rings would fight the label colours, so the chip comes with the label-free plot.
+  const chip = $derived(!!heard && !labels && view === 'plot');
+  const rings = $derived(chip && between ? inBetweenShown : null);
   let viewport = $state({ x0: 0, y0: 0, x1: 1, y1: 1 });
 
   const GROUP_NAME = (i: number) =>
@@ -200,11 +215,13 @@
       bind:showTarget
       {hasTarget}
       favCount={goal ? favIdx.length : null}
+      bind:between
+      betweenCount={chip ? inBetweenShown.length : null}
     />
     {#if labels}
       <p class="src xs muted" role="note" data-testid="labels-note">
-        <Tag size={14} aria-hidden="true" />Self-reported in the datasets. Not
-        used for your goal.
+        <Tag size={14} aria-hidden="true" />Labels from the datasets. Not used
+        for your goal.
       </p>
     {/if}
     <p class="sr-only" aria-live="polite" data-testid="shown">
@@ -278,6 +295,7 @@
           goal={showTarget && hasTarget ? { f0: tf, sc: ts } : null}
           {start}
           favs={favIdx.filter((i) => mask[i])}
+          {rings}
           bind:zoomK
           bind:inView
           bind:viewport
@@ -286,8 +304,19 @@
       </section>
       <ul class="legend" aria-label="Legend">
         {#if labels}
-          <li><span class="mk f"></span>Female (self-reported)</li>
-          <li><span class="mk m"></span>Male (self-reported)</li>
+          <li><span class="mk f"></span>Female (label)</li>
+          <li><span class="mk m"></span>Male (label)</li>
+        {:else if rings}
+          <li>
+            <svg width="12" height="12" aria-hidden="true"
+              ><circle cx="6" cy="6" r="4.5" fill="var(--surface)" stroke="var(--text)" stroke-width="2" /></svg
+            >Heard in between
+          </li>
+          <li>
+            <svg width="10" height="10" aria-hidden="true"
+              ><circle cx="5" cy="5" r="4" fill="var(--text-muted)" fill-opacity=".55" /></svg
+            >Other voices
+          </li>
         {:else}
           <li>
             <svg width="10" height="10" aria-hidden="true"
@@ -338,6 +367,7 @@
         favs={favClips}
         canFav={!!goal}
         {labels}
+        {heard}
         onfav={toggleStar}
         onshow={(i) => {
           view = 'plot';
@@ -355,6 +385,9 @@
     onclose={closeInspector}
     onpick={pick}
     {labels}
+    {heard}
+    youBand={heard && perception.setting === 'on' ? youBand : null}
+    highlight={!!rings}
     goal={hasTarget ? { f0: tf, sc: ts } : null}
     isFav={(clip) => favClips.has(clip)}
     onfav={goal ? toggleStar : undefined}
@@ -523,7 +556,7 @@
     }
     .map {
       gap: var(--sp-3);
-      padding-bottom: 200px;
+      padding-bottom: 232px; /* clears the phone sheet, heard-as row included */
     }
   }
 </style>

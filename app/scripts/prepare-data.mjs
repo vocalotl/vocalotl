@@ -76,6 +76,12 @@ const f0 = [],
   corpus = [],
   clip = [],
   dur = [];
+// How each voice may be heard: out-of-fold results (bench/mapheard/map_heard.py), looked up by speaker key.
+const heardFile = JSON.parse(
+  fs.readFileSync(path.join(root, 'data/heard/map_heard.v1.json'), 'utf8'),
+);
+const heardRow = new Map(heardFile.key.map((k, i) => [k, i]));
+const heard = { band: [], less: [], lo: [], hi: [] };
 const corpusName = { librispeech: 'LibriSpeech', vctk: 'VCTK' };
 let nTest = 0;
 for (const file of ['librispeech', 'vctk']) {
@@ -105,6 +111,12 @@ for (const file of ['librispeech', 'vctk']) {
     corpus.push(corpusName[r.corpus]);
     dur.push(clipsOf[key]?.dur_s ?? 0);
     clip.push(clipsOf[key] ? `${r.corpus}-${r.speaker}` : '');
+    const h = heardRow.get(key);
+    if (h === undefined)
+      throw new Error(
+        `prepare-data: no heard-as result for a map voice in data/heard/map_heard.v1.json; rerun bench/mapheard/map_heard.py`,
+      );
+    for (const k of Object.keys(heard)) heard[k].push(heardFile[k][h]);
   }
 }
 fs.writeFileSync(
@@ -124,6 +136,7 @@ fs.writeFileSync(
     corpus,
     clip,
     dur,
+    heard,
   }),
 );
 console.log(

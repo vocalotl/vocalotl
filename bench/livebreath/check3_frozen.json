@@ -1,0 +1,16 @@
+{
+ "rule": "none",
+ "picked_on": "explore run 50981399708 (commit c97844e): no rule passed F1-F4 (R3, R4: F1 and F2 at 20 and 15 dB; R6: also F4 set); live_breath_check3_explore.txt sha256 9cb2ccb2",
+ "item3": "E2 failed at 15 dB on explore (+1.24 dB); no change to the app's path (see the results doc)",
+ "note": "git tree or blob ids at the explore commit (equal at the freeze); the confirm run refuses if any differs",
+ "trees": {
+  "crates/dsp": "ca9c153f482d8d69927555542372f747783770e2",
+  "crates/pipeline": "e0969af773ac354e703c8d09bd4ae21a2662a3e6",
+  "crates/align": "64441774f5e7f8b45d5bcaa7f2f42f0da781a47a",
+  "bench/livevq": "0cd552f2b6e4b97535c6619bc3df19fa83f7b674",
+  "bench/livebreath/check3_score.py": "bc1bac06103b28151875c940216c1a4a84b16d45",
+  "bench/livebreath/check3_pick.py": "f7957798f85e31a60c89c64c45654e6d3bced157",
+  "bench/livebreath/check3_guard.py": "42028e1917b537f30b1b91db346c30a26e1a4da0",
+  ".github/workflows/live-breath-check3.yml": "7a12286ea387b1ea0645b77a79f395616f0bb4c6"
+ }
+}

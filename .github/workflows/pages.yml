@@ -12,6 +12,8 @@ on:
         "data/clips/**",
         "data/validation/exclusions.json",
         "bench/m3/m3_model.json",
+        "bench/map_dimensions_frozen.json",
+        "data/heard/**",
         ".github/workflows/pages.yml"
       ]
   workflow_dispatch:

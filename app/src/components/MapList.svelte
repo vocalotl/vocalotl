@@ -8,6 +8,10 @@
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import VolumeX from '@lucide/svelte/icons/volume-x';
   import ClipButton from './ClipButton.svelte';
+  import HeardMini from './HeardMini.svelte';
+  import Ear from '@lucide/svelte/icons/ear';
+  import { heardOf, heardText, type HeardTable } from '../lib/heard';
+  import { BAND_SHORT } from '../lib/perception';
   import IconButton from '../design/IconButton.svelte';
   import { closestList } from '../lib/maplist';
   import type { MapUser } from '../lib/mapgeom';
@@ -21,6 +25,7 @@
     favs,
     canFav,
     labels,
+    heard = undefined,
     onfav,
     onshow,
   }: {
@@ -31,6 +36,8 @@
     /** There is a goal to hold favourites. */
     canFav: boolean;
     labels: boolean;
+    /** How the voices may be heard; absent when the estimate is hidden. */
+    heard?: HeardTable;
     onfav: (clip: string) => void;
     onshow: (i: number) => void;
   } = $props();
@@ -55,7 +62,7 @@
   let tbl = $state<HTMLTableElement>();
   const table = $derived(!media.compact && cardW >= need);
   $effect(() => {
-    void [labels, !!user, canFav];
+    void [labels, !!user, canFav, !!heard];
     need = 0;
   });
   $effect(() => {
@@ -66,6 +73,15 @@
     return r === 0 ? (0).toFixed(d) : `${r < 0 ? '−' : '+'}${Math.abs(r).toFixed(d)}`;
   };
 </script>
+
+{#snippet heardCell(i: number)}
+  {@const h = heardOf(heard, i) ?? null}
+  <span class="sr-only">Heard as: {heardText(h)}</span>
+  <span class="hcell" aria-hidden="true">
+    <HeardMini heard={h} />
+    <span>{h ? BAND_SHORT[h.band] : 'Less certain'}</span>
+  </span>
+{/snippet}
 
 <section class="card tablecard" aria-labelledby="lt" data-testid="map-list" bind:clientWidth={cardW}>
   <div class="head">
@@ -87,8 +103,9 @@
             <th scope="col">Pitch vs you</th>
             <th scope="col">Resonance vs you</th>
           {/if}
+          {#if heard}<th scope="col">Heard as</th>{/if}
           <th scope="col">Clip</th>
-          {#if labels}<th scope="col">Self-reported</th>{/if}
+          {#if labels}<th scope="col">Label</th>{/if}
           <th scope="col">Dataset</th>
           <th scope="col"><span class="sr-only">Show on map</span></th>
         </tr>
@@ -110,6 +127,7 @@
               <td><b>{sg(r.st[0], 1)}</b> <span class="muted">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></td>
               <td><b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></td>
             {/if}
+            {#if heard}<td class="hd">{@render heardCell(r.i)}</td>{/if}
             <td>
               <span class="aud">
                 {#if r.clip}<Volume2 size={16} aria-hidden="true" />{r.dur ? `${r.dur.toFixed(1)} s` : 'Clip'}{:else}<VolumeX size={16} aria-hidden="true" />No clip{/if}
@@ -136,6 +154,9 @@
             {#if user}
               <div class="xs num">Pitch <b>{sg(r.st[0], 1)}</b> <span class="muted nw">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></div>
               <div class="xs num">Resonance <b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted nw">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></div>
+            {/if}
+            {#if heard}
+              <div class="xs hline"><span class="hic"><Ear size={14} aria-hidden="true" /></span>{@render heardCell(r.i)}</div>
             {/if}
             <div class="xs muted">{r.clip ? (r.dur ? `${r.dur.toFixed(1)} s clip` : 'Clip') : 'No clip'} · {r.corpus}</div>
           </div>
@@ -247,6 +268,32 @@
     place-items: center;
     color: var(--text-muted);
     opacity: 0.6;
+  }
+  .hcell {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    white-space: nowrap;
+  }
+  .hd .hcell {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: var(--fs-xs);
+  }
+  /* a long band name wraps instead of running out of a narrow row */
+  .hline .hcell {
+    min-width: 0;
+    white-space: normal;
+  }
+  .hline {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .hic {
+    display: grid;
+    color: var(--text-muted);
   }
   .favbtn :global(.iconbtn) {
     color: var(--text-muted);

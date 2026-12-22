@@ -16,6 +16,14 @@
   import { player } from '../lib/player.svelte';
   import { localPlayer } from '../lib/localplayer.svelte';
   import ClipButton from './ClipButton.svelte';
+  import HeardSteps from './HeardSteps.svelte';
+  import HeardMini from './HeardMini.svelte';
+  import Badge from '../design/Badge.svelte';
+  import { heardOf, heardText, inBetween, spanText, type HeardTable } from '../lib/heard';
+  import { BAND_SHORT, BAND_TITLE, type Band } from '../lib/perception';
+  import Ear from '@lucide/svelte/icons/ear';
+  import FlaskConical from '@lucide/svelte/icons/flask-conical';
+  import CircleHelp from '@lucide/svelte/icons/circle-help';
   import Button from '../design/Button.svelte';
   import IconButton from '../design/IconButton.svelte';
   import X from '@lucide/svelte/icons/x';
@@ -35,6 +43,9 @@
     onclose,
     onpick,
     labels = true,
+    heard = undefined,
+    youBand = null,
+    highlight = false,
     goal = null,
     isFav = () => false,
     onfav,
@@ -51,6 +62,12 @@
     onpick: (i: number) => void;
     /** Gender labels shown (off: "Comparison voice", a grey dot). */
     labels?: boolean;
+    /** How the voices may be heard; absent when the estimate is hidden. */
+    heard?: HeardTable;
+    /** Your latest result's band (only with your estimate on). */
+    youBand?: Band | null;
+    /** "Heard in between" is on: those voices are drawn as rings. */
+    highlight?: boolean;
     /** The goal's target bands. */
     goal?: { f0: [number, number] | null; sc: [number, number] | null } | null;
     isFav?: (clip: string) => boolean;
@@ -59,6 +76,9 @@
   } = $props();
 
   const i = $derived(selected?.kind === 'ref' ? selected.index : -1);
+  const voice = $derived(heardOf(heard, i));
+  const ringed = $derived(highlight && inBetween(heard, i));
+  const youShort = $derived(youBand === null ? '' : BAND_SHORT[youBand].toLowerCase());
   const female = $derived(i >= 0 && reference.label[i] === 'F');
   const group = $derived(!labels ? 'Comparison voice' : female ? 'Female' : 'Male');
   const dur = $derived(i >= 0 ? (reference.dur?.[i] ?? 0) : 0);
@@ -169,6 +189,45 @@
     />
   </svg>
 {/snippet}
+{#snippet headMark(size: number)}
+  {#if ringed}
+    <svg width={size} height={size} viewBox="-8 -8 16 16" aria-hidden="true">
+      <circle r="5.5" fill="var(--surface)" stroke="var(--text)" stroke-width="2.5" />
+    </svg>
+  {:else}
+    {@render marker(female, size)}
+  {/if}
+{/snippet}
+{#snippet heardSection()}
+  {#if voice !== undefined}
+    <section class="col heard" aria-label="Heard as" data-testid="heard">
+      <div class="hh">
+        <span class="hic"><Ear size={18} aria-hidden="true" /></span>
+        <h3>Heard as</h3>
+        <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
+      </div>
+      {#if voice}
+        <div class="hans">{BAND_TITLE[voice.band]}</div>
+        <HeardSteps
+          band={voice.band}
+          lo={voice.lo}
+          hi={voice.hi}
+          you={youBand}
+          marker={youBand !== null}
+          label="{spanText(voice).replace('one', 'One')}.{youBand === null ? '' : ` You: ${youShort}.`}"
+          solidKey="All its speech"
+        />
+      {:else}
+        <div class="less">
+          <span class="warn"><CircleHelp size={22} aria-hidden="true" /></span>
+          <div class="hans">Less certain</div>
+        </div>
+        <HeardSteps label="No estimate for this voice" />
+        <p class="xs muted">Unusual for the reference voices.</p>
+      {/if}
+    </section>
+  {/if}
+{/snippet}
 {#snippet star()}
   {#if onfav && clip}
     <span class="favbtn" class:on={isFav(clip)}>
@@ -196,7 +255,7 @@
   {/if}
   {#if i >= 0 && sheet}
     <div class="row top">
-      {@render marker(female)}
+      {@render headMark(14)}
       <b class="name">{group} voice</b>
       <span class="xs muted">{source.replace('clip ', '')}</span>
       <span class="spacer"></span>
@@ -227,12 +286,25 @@
         />
       {/if}
     </div>
+    {#if voice !== undefined}
+      <div class="row hline" data-testid="heard">
+        <span class="hic"><Ear size={16} aria-hidden="true" /></span>
+        <span class="sr-only">Heard as: {heardText(voice)}.{youBand === null || !voice ? '' : ` You: ${youShort}.`}</span>
+        <span class="hcell" aria-hidden="true">
+          <HeardMini heard={voice} />
+          <b class="sm">{voice ? BAND_SHORT[voice.band] : 'Less certain'}</b>
+        </span>
+        {#if voice && youBand !== null}
+          <span class="xs muted" aria-hidden="true">· you: {youShort}</span>
+        {/if}
+      </div>
+    {/if}
   {:else if i >= 0}
     <div class="row top">
-      {@render marker(female, 16)}
+      {@render headMark(16)}
       <div class="grow">
         <h2>{group} voice</h2>
-        <div class="xs muted">{labels ? `${source} · self-reported` : source}</div>
+        <div class="xs muted">{labels ? `${source} · label` : source}</div>
       </div>
       {@render star()}
       <IconButton icon={X} label="Close" onclick={onclose} />
@@ -292,6 +364,7 @@
     {:else}
       <p class="sm muted">Make a recording to compare this voice with yours.</p>
     {/if}
+    {@render heardSection()}
     {#if inTarget.length}
       <section class="col" aria-label="Compared with your target" data-testid="vs-target">
         <h3>Compared with your target</h3>
@@ -594,6 +667,40 @@
   }
   .mkc.ok {
     color: var(--ok);
+  }
+  .hh,
+  .less {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .hh h3 {
+    margin: 0;
+  }
+  .hic {
+    display: grid;
+    color: var(--text-muted);
+  }
+  .warn {
+    display: grid;
+    color: var(--warn);
+  }
+  .hans {
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-semibold);
+    line-height: 1.2;
+  }
+  .hline {
+    flex-wrap: wrap;
+    row-gap: var(--sp-1);
+    gap: var(--sp-2);
+  }
+  .hcell {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    white-space: nowrap;
   }
   .favbtn :global(.iconbtn) {
     color: var(--text-muted);

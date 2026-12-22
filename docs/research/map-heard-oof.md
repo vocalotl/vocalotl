@@ -14,7 +14,7 @@ Question (from `docs/design/map-heard.md`): the shipped perception model was fit
 - 134 map voices are also named in lists under `bench/real/` (the measurement-method benchmarks). They are in the model's fit pool and on the map by design (`locked-list-incident-2026-12-21.md`); the last group of the tables leaves them out.
 - This is a description of dev voices, not a test of accuracy, so nothing was pre-registered. Labels are corpus metadata (LibriSpeech `SPEAKERS.TXT`, VCTK `speaker-info.txt`); only VCTK's can be read as self-reported, LibriSpeech's were assigned by the corpus authors.
 
-Run: `python3 bench/mapheard/map_heard.py` (about 20 s; test `bench/mapheard/test_map_heard.py`, in CI). Per-voice out-of-fold results (band, less certain, range; CC BY 4.0 sources): `data/heard/map_heard.v1.json`. Not used by the app.
+Run: `python3 bench/mapheard/map_heard.py` (about 20 s; test `bench/mapheard/test_map_heard.py`, in CI). Per-voice out-of-fold results (band, less certain, range; CC BY 4.0 sources): `data/heard/map_heard.v1.json`. The app's map reads it (`app/scripts/prepare-data.mjs`).
 
 ## Results
 
