@@ -4,6 +4,10 @@
 //!        vocalotl-wholevowel LIST.tsv --recorded CMUDICT [--threads N]
 //! With --recorded: per line `utterance.wav<TAB>text<TAB>out.f32`; out: the vowels the recorded path (known text, `process_utt`) finds, rows of
 //! (start, end, vowel index).
+//!        vocalotl-wholevowel LIST.tsv --follow CMUDICT --prior MODEL.bin [--lag 30] [--threads N]
+//! With --follow: per line `posteriors.lp<TAB>sentence|sentence|...<TAB>out.f32`: the known text followed live over a labeller's posteriors (the
+//! passage tracker's graph with skips, repeats, jumps between sentences and garbage), each frame decided `--lag` frames later; rows of
+//! (first frame, end frame, phone class; -2 = speech that is not the text). Words missing from the dictionary are left to garbage.
 //! LIST.tsv: per line `audio.f32<TAB>intervals.f32<TAB>out.f32[<TAB>f0.f32]`; audio 16 kHz mono; intervals rows of (start, end) in s; `f0.f32` is
 //! read when it exists and written otherwise (F0 frames as the app's `PitchStream` releases them, 10 ms, frame k centred at 10 ms k).
 //! Out: per interval `COLS` f32: frames, voiced frames, frames voiced and within 25 dB of the recent level, analysed harmonic frames, median F0,
@@ -11,6 +15,8 @@
 //! The value of an interval under a vowel is 1/2 formant + 1/2 harmonic (the harmonic half alone without formants), as `Kind::Labelled` of
 //! `crates/dsp/src/live.rs` on that interval's pieces: runs of voiced, loud frames cut to at most 0.15 s, runs under `--min-piece` dropped.
 use std::sync::atomic::{AtomicUsize, Ordering};
+use vocalotl_align::decode::{self, Online};
+use vocalotl_align::live::{live_params, LagRing};
 use vocalotl_dsp::f0::{track_f0, F0Track, F0_CENSOR_HZ};
 use vocalotl_dsp::formants::Tracker;
 use vocalotl_dsp::hstw::HarmonicScratch;
@@ -150,6 +156,50 @@ fn recorded(rows: &[Vec<&str>], cmudict: &str, threads: usize) {
     });
 }
 
+fn follow(rows: &[Vec<&str>], cmudict: &str, prior: &str, lag: usize, threads: usize) {
+    let dict = vocalotl_pipeline::text::load_cmudict(&std::fs::read(cmudict).expect("cmudict"));
+    let model = vocalotl_align::cnn::Model::load(&std::fs::read(prior).expect("model")).expect("model");
+    let nc = model.ncls;
+    let p = live_params(40.0);
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..threads.max(1) {
+            s.spawn(|| loop {
+                let Some(r) = rows.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
+                let lp = read_f32(r[0]);
+                let (mut words, mut starts) = (vec![], vec![]);
+                for q in r[1].split('|') {
+                    starts.push(words.len());
+                    words.extend(vocalotl_pipeline::text::build_graph(q, &dict).graph);
+                }
+                let mut g = decode::compile(&words, p.d);
+                g.set_sentence_starts(&starts);
+                let (mut on, mut ring) = (Online::new(&g), LagRing::new(g.n_states(), lag));
+                let mut units: Vec<(usize, i32)> = vec![];
+                let mut em = vec![0.0; nc];
+                for row in lp.chunks_exact(nc) {
+                    (0..nc).for_each(|k| em[k] = row[k] - p.alpha * model.log_prior[k]);
+                    let last = on.step_bp(&g, &p, &em, Some(ring.next_row()));
+                    ring.commit();
+                    if on.frames > lag {
+                        let st = ring.trace(last);
+                        units.push(if st < g.n_states() { g.state_unit(st) } else { (usize::MAX, 0) });
+                    }
+                }
+                let mut out = vec![];
+                let mut a = 0;
+                for i in 1..=units.len() {
+                    if i == units.len() || units[i] != units[a] {
+                        out.extend([a as f32, i as f32, units[a].1 as f32]);
+                        a = i;
+                    }
+                }
+                write_f32(r[2], &out);
+            });
+        }
+    });
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let arg = |k: &str, d: f64| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)?.parse().ok()).unwrap_or(d);
@@ -158,6 +208,10 @@ fn main() {
     let rows: Vec<Vec<&str>> = list.lines().filter(|l| !l.is_empty()).map(|l| l.split('\t').collect()).collect();
     if let Some(d) = a.iter().position(|x| x == "--recorded").map(|i| &a[i + 1]) {
         return recorded(&rows, d, threads);
+    }
+    if let Some(d) = a.iter().position(|x| x == "--follow").map(|i| &a[i + 1]) {
+        let m = a.iter().position(|x| x == "--prior").map(|i| &a[i + 1]).expect("--prior MODEL.bin");
+        return follow(&rows, d, m, arg("--lag", 30.0) as usize, threads);
     }
     let lm = LiveModels::frozen();
     for (i, v) in VOWELS.iter().enumerate() {

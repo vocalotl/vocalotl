@@ -92,7 +92,10 @@ def posteriors(ss, name, model):
                 )
 
 
-def measure(ss, ivs, min_piece=0.05):
+MIN_PIECE = [0.05]
+
+
+def measure(ss, ivs):
     """ivs: per stream (n, 2) start, end -> per stream (n, COLS)."""
     with tempfile.TemporaryDirectory() as t:
         with open(f"{t}/l.tsv", "w") as f:
@@ -102,7 +105,7 @@ def measure(ss, ivs, min_piece=0.05):
                 np.asarray(v, np.float32).reshape(-1, 2).tofile(f"{t}/{i}.iv")
                 f.write(f"{s.base}.f32\t{t}/{i}.iv\t{t}/{i}.out\t{s.base}.f0\n")
         subprocess.run(
-            [WV, f"{t}/l.tsv", "--threads", "4", "--min-piece", str(min_piece)],
+            [WV, f"{t}/l.tsv", "--threads", "4", "--min-piece", str(MIN_PIECE[0])],
             check=True,
         )
         return [
@@ -139,6 +142,56 @@ def recorded(ss, cmudict):
         for s, r in zip(ss, out):
             np.concatenate(r).astype(np.float32).tofile(s.base + ".rec.f32")
     print("recorded path on", len(jobs), "utterances")
+
+
+def follow(ss, name, model, cmudict, lag, case):
+    """The known text followed live over the labeller's posteriors -> per stream segments and weights as the decoders give, with the model's own
+    label (Viterbi pieces, `free`) where the follower hears speech that is not the text. case: `read` (the sentences in order), `jumps` (the text
+    lists them in another order, with one more that is never read), `off` (every fourth sentence read is missing from the text)."""
+    with tempfile.TemporaryDirectory() as t:
+        with open(f"{t}/l.tsv", "w", encoding="utf-8") as f:
+            for i, s in enumerate(ss):
+                q = [x.replace("|", " ") for x in s.text]
+                if case == "jumps":
+                    r = np.random.default_rng(i)
+                    q = [q[k] for k in r.permutation(len(q))]
+                    q.insert(int(r.integers(len(q) + 1)), ss[i - 1].text[0])
+                if case == "off":
+                    q = [x for k, x in enumerate(q) if k % 4 != 1]
+                f.write(f"{s.base}.{name}.lp\t{'|'.join(q)}\t{t}/{i}.out\n")
+        subprocess.run(
+            [
+                WV,
+                f"{t}/l.tsv",
+                "--follow",
+                cmudict,
+                "--prior",
+                model,
+                "--lag",
+                str(lag),
+            ],
+            check=True,
+        )
+        return [
+            np.fromfile(f"{t}/{i}.out", np.float32).reshape(-1, 3).astype(int)
+            for i in range(len(ss))
+        ]
+
+
+def merge_follow(rows, free):
+    """Vowels of the followed text; inside its garbage and nowhere else the free decoding's segments (their centre decides)."""
+    seg, w = free
+    keep = [(a, b, np.eye(10)[G[c]]) for a, b, c in rows if c >= 0 and G[c] >= 0]
+    gar = [(a, b) for a, b, c in rows if c == -2]
+    keep += [
+        (a, b, x)
+        for (a, b), x in zip(seg, w)
+        if any(p <= (a + b) / 2 < q for p, q in gar)
+    ]
+    keep.sort(key=lambda r: r[0])
+    return np.array([r[:2] for r in keep]).reshape(-1, 2), np.array(
+        [r[2] for r in keep]
+    ).reshape(-1, 10)
 
 
 def values(m):
@@ -555,11 +608,15 @@ def main():
     ap.add_argument("--labels", default="")
     ap.add_argument("--cmudict")
     ap.add_argument("--sweep", action="store_true")
+    ap.add_argument("--min-piece", type=float, default=0.05)
     a = ap.parse_args()
+    MIN_PIECE[0] = a.min_piece
     ss = load(a.streams)
     if a.cmd == "recorded":
         return recorded(ss, a.cmudict)
     models = [m.split("=", 1) for m in a.model]
+    files = dict(models)
+    a.has_text = bool(a.cmudict) and all(f != "have" for f in files.values())
     for n, f in models:
         if f != "have":
             posteriors(ss, n, f)
@@ -664,6 +721,33 @@ def main():
                     w[q >= 0] = onehot(q[q >= 0])
                     tl.append(w)
                 put(f"{tag} + true label", ivs, tl, meas=meas)
+            if a.has_text and any(any(s.text) for s in gs):
+                free = list(
+                    ex.map(
+                        job,
+                        [
+                            (
+                                s,
+                                n,
+                                "vit",
+                                dict(kappa=1.0, lm=1.0, alpha=0.5),
+                                (logA, prior),
+                            )
+                            for s in gs
+                        ],
+                    )
+                )
+                for lag in (15, 30, 50):
+                    for case in ("read", "jumps", "off"):
+                        if lag != 30 and case != "read":
+                            continue
+                        fo = follow(gs, n, files[n], a.cmudict, lag, case)
+                        d = [merge_follow(f, x) for f, x in zip(fo, free)]
+                        put(
+                            f"{n} follow lag{lag} {case}",
+                            [seg_time(x[0]) for x in d],
+                            [x[1] for x in d],
+                        )
             # the true boundaries with the model's label: what the labels cost
             fr = [
                 np.stack(
