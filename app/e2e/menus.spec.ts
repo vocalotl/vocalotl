@@ -45,8 +45,10 @@ async function onScreen(page: Page, menu: Locator) {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))));
   const vw = page.viewportSize()!.width;
   const b = (await menu.boundingBox())!;
-  expect(b.x).toBeGreaterThanOrEqual(8);
-  expect(b.x + b.width).toBeLessThanOrEqual(vw - 8);
+  // the 8 px margin, less than a pixel of rounding: the position is rounded to whole device pixels (bits-ui roundByDPR),
+  // the width is the labels' own fraction of a pixel
+  expect(b.x).toBeGreaterThan(7);
+  expect(b.x + b.width).toBeLessThan(vw - 7);
   const cut = await menu.evaluate((el) =>
     [el, ...el.querySelectorAll('[role^="menuitem"]')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
   );
