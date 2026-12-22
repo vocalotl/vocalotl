@@ -64,3 +64,45 @@ Explore (looked at, nothing set) showed the same pattern: phone `APP` −0.095 /
 - Same audio for live and reference; per-speaker spread of the window, not take-to-take change.
 - Common Voice: 6 + about 14 short clips per speaker, so take B is about a minute of speech and the 10 s window often holds too few labelled vowels. EdAcc: conversation with backchannels and overlap, many second-language speakers, Zoom coding.
 - One registered window (10 s) and threshold (0.5) from stage B; longer windows were not tested here.
+
+## Review, 2026-12-22 (after scoring)
+
+Corrections to the wording above. The outcome stands: both arms fail, live resonance is not shown. Nothing was re-scored; criteria, figures and the pre-registration are unchanged.
+
+### Latency margin
+
+- The registered "3 × native p95" understates the browser factor. On the same worst-case stream the update took p95 22.0–31.9 ms at 4× throttle (`bench/livevowel/reso_cost_x4.json`) against 4.3–5.4 ms natively: about 4–7.4×. Criterion 9 passes as registered; the 251 and 253 ms in the table are not browser latencies.
+- The 278 ms is one host's 4× throttle. It leaves out the update cadence (one reading per 100 ms push) and the load of a shared worker (pitch tracker, labeller and update together).
+- A rerun in review on a loaded box gave 299–329 ms (not committed).
+- The 22 ms margin under the 300 ms budget is therefore not robust. **Latency must be measured again, on target devices, before this update is reused.**
+
+### "The window, not the labels"
+
+- **Free speech: holds.** The review found this robust.
+- **Phones: weak.** It rests on a few outlier speakers. In the review's leave-out check of the phone `OR` limits (−0.106, +0.085), dropping 1 speaker gives −0.083, +0.070 and dropping 3 gives −0.073, +0.065, at the ±0.073 bound. This is a post-hoc look and changes no decision. On phones the results do not show whether the window or the labels limit the agreement.
+
+### `LV_0.5` against `APP`
+
+"Within 0.004 on every criterion" is true only for the bias and the limits of agreement. Confirm, `APP` → `LV_0.5`:
+
+| | Phone | Free |
+|---|---|---|
+| coverage | 0.64 → 0.62 | 0.69 → 0.63 |
+| within-sex r | 0.89 → 0.88 | 0.87 → 0.88 |
+| warp slope | 0.83 → 0.84 | 0.81 → 0.81 |
+| repeat SD | 0.029 → 0.028 | 0.033 → 0.034 |
+
+Both rows fail the same criteria in each arm, so the conclusion about the app's pitch path is unchanged.
+
+### What "no code bug was found" in explore covers
+
+The pre-registered step: look at the pooled explore table of each arm (speaker counts, the nine criteria, `APP` beside `LV_0.5` and `OR`). Nothing in those tables led to a code change. No further check (per-speaker readings, audio, labels or a code audit) is recorded, so it is not a verification of the code. The equality of the Rust and TypeScript F0 frames, checked before registration, is now a committed test (`app/src/lib/livevowel.test.ts` and `app_f0_matches_the_typescript_pitch_stream_on_the_fixture`, both against `app/tests/fixtures/fixture_app_f0.f32`; 4,404 frames).
+
+### Attribution
+
+Free-speech arm: the Edinburgh International Accents of English Corpus (EdAcc), Sanabria et al. (2023), ICASSP, arXiv:2303.18110, CC BY-SA 4.0, Hugging Face `edinburghcstr/edacc`. The runs read `main`, last modified 2024-02-22 at commit `d9ae7bd344f0562b766ec93ee5ce8f2f9568ce66`, which `pf_prep.py` now pins.
+
+### Per-speaker readings and code since the runs
+
+- The free-arm runs uploaded their per-speaker readings (EdAcc speaker ids) as public Actions artifacts, `live-reso-gate-free-{explore,confirm}-{0..3}`, which expire on 2027-01-21. `live-reso-gate.yml` now keeps them in the private release, as for Common Voice. The score artifacts hold pooled figures only.
+- The confirm runs used the code frozen in `pf_frozen.json` (kept as that record). `pf_prep.py`, `livevowel.rs` (a test only) and the workflow have changed since.
