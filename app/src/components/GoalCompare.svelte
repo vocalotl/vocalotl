@@ -10,6 +10,8 @@
   import Target from '@lucide/svelte/icons/target';
   import Waves from '@lucide/svelte/icons/waves';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
+  import CardHead from '../design/CardHead.svelte';
+  import Card from '../design/Card.svelte';
   import ClipButton from './ClipButton.svelte';
   import GoalMap from './GoalMap.svelte';
   import Button from '../design/Button.svelte';
@@ -134,16 +136,13 @@
     {/if}
   </div>
   {#if !goal}
-    <section class="card empty">
-      <p>Set a goal to star voices.</p>
+    <Card as="section" class="empty">
+      <p class="note">Set a goal to star voices.</p>
       <Button variant="primary" href="#/goal">Choose a starting point</Button>
-    </section>
+    </Card>
   {/if}
-  <section class="card mapcard" aria-labelledby="cm">
-    <div class="card-head">
-      <span class="ico"><Map size={18} aria-hidden="true" /></span>
-      <h2 id="cm">Where these voices are</h2>
-    </div>
+  <Card as="section" aria-labelledby="cm">
+    <CardHead icon={Map} title="Where these voices are" id="cm" gap={2} />
     <GoalMap
       {reference}
       goal={tf || ts ? { f0: tf, sc: ts } : null}
@@ -176,10 +175,10 @@
         <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="var(--text-muted)" fill-opacity=".5" /></svg>Others
       </li>
     </ul>
-  </section>
+  </Card>
   <div class="sets">
     {#each [{ id: 'a', title: 'Same pitch', icon: Waves, vs: setA, ls: LA, sub: `About ${centre.f0.toFixed(0)} Hz`, vary: 'sc' as const, range: 'A to D' }, { id: 'b', title: 'Same resonance', icon: AudioLines, vs: setB, ls: LB, sub: `About ${resPct(centre.sc)} %`, vary: 'f0' as const, range: 'E to H' }] as s (s.id)}
-      <section class="card setcard" aria-labelledby="set-{s.id}">
+      <Card as="section" aria-labelledby="set-{s.id}">
         <div class="card-head">
           <span class="ico"><s.icon size={18} aria-hidden="true" /></span>
           <h2 id="set-{s.id}">{s.title}</h2>
@@ -217,15 +216,12 @@
             </div>
           {/each}
         </div>
-      </section>
+      </Card>
     {/each}
   </div>
   {#if favList.length}
-    <section class="card" aria-labelledby="cf">
-      <div class="card-head">
-        <span class="ico"><Star size={18} aria-hidden="true" /></span>
-        <h2 id="cf">From your favourites</h2>
-      </div>
+    <Card as="section" aria-labelledby="cf">
+      <CardHead icon={Star} title="From your favourites" id="cf" gap={2} />
       {#each [{ n: 'Pitch', s: sF, unit: ' Hz', b: favBandF, d: (v: number) => v.toFixed(0) }, { n: 'Resonance', s: sS, unit: ' %', b: favBandS, d: (v: number) => String(resPct(v)) }] as r (r.n)}
         <div class="dist" data-testid="fav-{r.n.toLowerCase()}">
           <span>{r.n}</span>
@@ -245,7 +241,7 @@
           <span class="r">{#if r.b}<b class="num">{r.d(r.b[0])}–{r.d(r.b[1])}{r.unit}</b>{/if}</span>
         </div>
       {/each}
-    </section>
+    </Card>
   {/if}
 </div>
 
@@ -394,13 +390,13 @@
       grid-row: 2;
     }
   }
-  .empty {
+  .cmp > :global(.empty) {
     display: flex;
     gap: var(--sp-4);
     align-items: center;
     flex-wrap: wrap;
   }
-  .empty p {
+  .note {
     margin: 0;
   }
 </style>

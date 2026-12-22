@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CardHead from '../design/CardHead.svelte';
   import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import type { Component } from 'svelte';
@@ -244,11 +245,9 @@
   aria-labelledby="ch-{kind}"
   data-testid="chart-{kind}"
 >
-  <div class="card-head">
-    <span class="ico"><Icon size={16} aria-hidden="true" /></span>
-    <h2 id="ch-{kind}">{title}</h2>
+  <CardHead icon={Icon} iconSize={16} {title} id="ch-{kind}" gap={1}>
     <span class="xs muted">{sub}</span>
-  </div>
+  </CardHead>
   <!-- A focusable group: the arrow keys move between sessions (one tab stop per chart, not one per dot). -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
@@ -457,22 +456,6 @@
     position: relative;
     padding: var(--sp-4) var(--sp-5);
     min-width: 0;
-  }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-1);
-  }
-  .card-head h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    font-family: var(--font-display);
-  }
-  .card-head .ico {
-    display: grid;
-    color: var(--text-muted);
   }
   .xs {
     font-size: var(--fs-xs);

@@ -7,6 +7,7 @@
   import Activity from '@lucide/svelte/icons/activity';
   import Waves from '@lucide/svelte/icons/waves';
   import Star from '@lucide/svelte/icons/star';
+  import Button from '../design/Button.svelte';
   import GoalStrip from './GoalStrip.svelte';
   import { AIMS, PARTS, fmtPart, fromShown, unitOf, type AimId, type Objective, type PartId } from '../lib/goal';
   import './goals.css';
@@ -138,8 +139,12 @@
             />{#if u}<span class="u">{u}</span>{/if}</label
           >
           {#if hasFavs}
-            <button type="button" class="btn ghost" style="min-height:36px" onclick={onfavs} data-testid="use-favs-{part}"
-              ><Star size={16} aria-hidden="true" />Use my favourite voices</button
+            <Button
+              variant="ghost"
+              style="min-height:36px"
+              onclick={onfavs}
+              data-testid="use-favs-{part}"
+              ><Star size={16} aria-hidden="true" />Use my favourite voices</Button
             >
           {/if}
         </div>

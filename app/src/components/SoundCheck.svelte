@@ -13,8 +13,9 @@
   import Ear from '@lucide/svelte/icons/ear';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import Card from '../design/Card.svelte';
   import Button from '../design/Button.svelte';
-    import IconBadge from '../design/IconBadge.svelte';
+  import IconBadge from '../design/IconBadge.svelte';
   import LevelMeter from '../design/LevelMeter.svelte';
   import Findings from './Findings.svelte';
   import { media } from '../lib/media.svelte';
@@ -159,7 +160,7 @@
         </div>
       {/each}
     </div>
-    <section class="card meter" aria-label="Input level">
+    <Card as="section" class="meter" aria-label="Input level">
       <div class="mrow">
         <b>Level</b>
         {#if judged && zone}
@@ -176,7 +177,7 @@
         <span>Too quiet</span><span class="good">Good</span
         ><span>Too loud</span>
       </div>
-    </section>
+    </Card>
     <div class="cta">
       <Button
         variant="ghost"
@@ -279,7 +280,7 @@
     background: var(--accent-soft);
     transition: width var(--dur-instant) var(--ease-linear);
   }
-  .meter {
+  .sc > :global(.meter) {
     display: flex;
     flex-direction: column;
     gap: var(--sp-2);

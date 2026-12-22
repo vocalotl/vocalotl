@@ -14,6 +14,7 @@
     type VqPoint,
   } from '../lib/voicequality';
   import { REASON_TEXT } from '../lib/quality';
+  import CardHead from '../design/CardHead.svelte';
   import Badge from '../design/Badge.svelte';
   import EqualNot from '@lucide/svelte/icons/equal-not';
   import Activity from '@lucide/svelte/icons/activity';
@@ -54,12 +55,11 @@
 </script>
 
 <section class="card vq" aria-labelledby="hv" data-testid="vq-card">
-  <div class="card-head">
-    <span class="ico"><Activity size={18} aria-hidden="true" /></span>
-    <h2 id="hv">Weight and breathiness</h2>
-    <span class="spacer"></span>
-    <Badge icon={FlaskConical}>Experimental</Badge>
-  </div>
+  <CardHead icon={Activity} title="Weight and breathiness" id="hv" gap={0}>
+    {#snippet end()}
+      <Badge icon={FlaskConical}>Experimental</Badge>
+    {/snippet}
+  </CardHead>
   {#each ROWS as r (r.kind)}
     {@const m = vq[r.kind]}
     {@const p = at(m)}
@@ -148,25 +148,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--sp-4);
-  }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: 0;
-  }
-  .card-head h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    font-family: var(--font-display);
-  }
-  .ico {
-    display: grid;
-    color: var(--text-muted);
-  }
-  .spacer {
-    flex: 1;
   }
   .vqrow {
     display: flex;

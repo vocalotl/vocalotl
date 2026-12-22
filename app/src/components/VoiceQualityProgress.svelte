@@ -13,6 +13,8 @@
     type VqMeasure,
   } from '../lib/voicequality';
   import { REASON_TEXT } from '../lib/quality';
+  import CardHead from '../design/CardHead.svelte';
+  import Card from '../design/Card.svelte';
   import Badge from '../design/Badge.svelte';
   import VoiceQualityHow from './VoiceQualityHow.svelte';
   import Activity from '@lucide/svelte/icons/activity';
@@ -87,12 +89,17 @@
     {#each CHARTS as ch (ch.kind)}
       {@const m = vq[ch.kind]}
       {@const c = chart(m)}
-      <section class="card" aria-labelledby="vqp-{ch.kind}" data-testid="vq-chart-{ch.kind}">
-        <div class="card-head">
-          <span class="ico"><ch.icon size={16} aria-hidden="true" /></span>
-          <h3 id="vqp-{ch.kind}">{ch.name}</h3>
-          <span class="xs muted">dB from baseline</span>
-        </div>
+      <Card as="section" aria-labelledby="vqp-{ch.kind}" data-testid="vq-chart-{ch.kind}">
+        <CardHead
+          icon={ch.icon}
+          iconSize={16}
+          title={ch.name}
+          id="vqp-{ch.kind}"
+          level={3}
+          wrap
+        >
+          <span class="xs muted unit">dB from baseline</span>
+        </CardHead>
         {#if !m.baseline}
           <div class="vqgrey">
             <Hourglass size={18} aria-hidden="true" />
@@ -178,7 +185,7 @@
             {chartCaption(m)}{#if c.hidden}{chartCaption(m) ? ' · ' : ''}{c.hidden} not shown{/if}
           </div>
         {/if}
-      </section>
+      </Card>
     {/each}
     <div class="legend">
       <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="2" /></svg>Within noise</span>
@@ -197,17 +204,15 @@
     <VoiceQualityHow bind:open={howOpen} />
   </div>
 {:else}
-  <section class="card" aria-labelledby="vqp-h" data-testid="vq-progress-nobase">
-    <div class="card-head">
-      <span class="ico"><Activity size={18} aria-hidden="true" /></span>
-      <h2 id="vqp-h">Weight and breathiness</h2>
+  <Card as="section" aria-labelledby="vqp-h" data-testid="vq-progress-nobase">
+    <CardHead icon={Activity} title="Weight and breathiness" id="vqp-h" wrap>
       <Badge icon={FlaskConical}>Experimental</Badge>
-    </div>
+    </CardHead>
     <div class="vqgrey">
       <Hourglass size={18} aria-hidden="true" />
       <b>No baseline {Math.min(have, BASELINE_N)}/{BASELINE_N}</b>
     </div>
-  </section>
+  </Card>
 {/if}
 
 <style>
@@ -227,26 +232,8 @@
     margin: 0;
     font-size: var(--fs-xl);
   }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-3);
-    flex-wrap: wrap;
-  }
-  .card-head h2,
-  .card-head h3 {
-    margin: 0;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    font-family: var(--font-display);
-  }
-  .card-head .xs {
+  .unit {
     margin-left: auto;
-  }
-  .ico {
-    display: grid;
-    color: var(--text-muted);
   }
   .vqnum {
     font-size: var(--fs-sm);

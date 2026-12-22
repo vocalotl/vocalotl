@@ -1,5 +1,6 @@
 <script lang="ts">
   import { nearestVoices, type Reference } from '../lib/reference';
+  import Card from '../design/Card.svelte';
   import ClipButton from './ClipButton.svelte';
 
   // "Voices near you": the closest reference speakers that have a clip. Rows must be told apart: a dataset badge,
@@ -36,7 +37,7 @@
 </script>
 
 {#if rows.length}
-  <section class="card" aria-labelledby="near-h">
+  <Card as="section" aria-labelledby="near-h">
     <h3 id="near-h">Voices near you</h3>
     <p class="small muted">
       The five voices closest to yours in pitch and resonance.
@@ -58,7 +59,7 @@
         </li>
       {/each}
     </ol>
-  </section>
+  </Card>
 {/if}
 
 <style>

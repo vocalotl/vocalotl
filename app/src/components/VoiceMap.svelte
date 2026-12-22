@@ -18,6 +18,7 @@
   import type { Reference } from '../lib/reference';
   import { media } from '../lib/media.svelte';
   import IconButton from '../design/IconButton.svelte';
+  import GroupMark from '../design/GroupMark.svelte';
   import Segmented from '../design/Segmented.svelte';
   import MapPlot from './MapPlot.svelte';
   import MapFilters from './MapFilters.svelte';
@@ -305,8 +306,8 @@
       </section>
       <ul class="legend" aria-label="Legend">
         {#if labels}
-          <li><span class="mk f"></span>Female (label)</li>
-          <li><span class="mk m"></span>Male (label)</li>
+          <li><GroupMark group="female" />Female (label)</li>
+          <li><GroupMark group="male" />Male (label)</li>
         {:else if rings}
           <li>
             <svg width="12" height="12" aria-hidden="true"
@@ -327,7 +328,7 @@
         {/if}
         {#if user}
           <li>
-            <span class="mk you"></span>&nbsp;You (dashed line: 95% range)
+            <GroupMark group="you" />&nbsp;You (dashed line: 95% range)
           </li>
         {/if}
         {#if start}
@@ -477,32 +478,6 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-  }
-  .mk {
-    display: inline-block;
-    flex: none;
-  }
-  .mk.f {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--female);
-  }
-  .mk.m {
-    width: 0;
-    height: 0;
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-bottom: 10px solid var(--male);
-  }
-  .mk.you {
-    width: 10px;
-    height: 10px;
-    background: var(--you);
-    transform: rotate(45deg);
-    box-shadow:
-      0 0 0 2px var(--you-ring),
-      0 0 0 5px var(--you-halo);
   }
   .preview {
     position: relative;

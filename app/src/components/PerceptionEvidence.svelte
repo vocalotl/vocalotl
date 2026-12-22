@@ -4,6 +4,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import Lock from '@lucide/svelte/icons/lock';
+  import Card from '../design/Card.svelte';
   import Badge from '../design/Badge.svelte';
   import EvTable from './EvTable.svelte';
   import { BAND_TITLE } from '../lib/perception';
@@ -37,7 +38,7 @@
   </div>
   <p class="sub">{version}</p>
 
-  <section class="card" aria-labelledby="e1">
+  <Card as="section" aria-labelledby="e1">
     <h2 id="e1">1,254 held-out voices</h2>
     <EvTable
       id="e1"
@@ -59,9 +60,9 @@
       rows={TEST1_GROUPS.map((r) => [...r])}
     />
     <p class="src">test1_locked_fold.txt</p>
-  </section>
+  </Card>
 
-  <section class="card" aria-labelledby="e2">
+  <Card as="section" aria-labelledby="e2">
     <h2 id="e2">EARS: 103 speakers, another setting</h2>
     <EvTable id="e2" head={['Measure', 'Result']} rows={EARS_SUMMARY.map((r) => [...r])} />
     <h3 id="e2a">By band</h3>
@@ -72,9 +73,9 @@
       bars={EARS_BANDS.map((b) => b[1] / b[0])}
     />
     <p class="src">test2_ears.txt</p>
-  </section>
+  </Card>
 
-  <section class="card" aria-labelledby="e3">
+  <Card as="section" aria-labelledby="e3">
     <h2 id="e3">Speech Accent Archive: 2,971 speakers</h2>
     <EvTable id="e3" head={['Group', 'Voices', 'AUC', 'Calibration error']} rows={SAA_GROUPS.map((r) => [...r])} />
     <h3 id="e3a">Weakest at 145 to 165 Hz</h3>
@@ -84,28 +85,28 @@
       rows={SAA_PITCH.map((r) => [...r])}
     />
     <p class="src">test3_saa.txt</p>
-  </section>
+  </Card>
 
-  <section class="card" aria-labelledby="e4">
+  <Card as="section" aria-labelledby="e4">
     <h2 id="e4">Agreement with listeners: 299 rated voices</h2>
     <EvTable id="e4" head={['Group', 'Voices', 'Agreement', '95 % range']} rows={LISTENERS.map((r) => [...r])} />
     <p class="src">test1_locked_fold.txt, LibriTTS-P</p>
-  </section>
+  </Card>
 
-  <section class="card" aria-labelledby="e5">
+  <Card as="section" aria-labelledby="e5">
     <h2 id="e5">Re-runs of listening studies: 20 voices</h2>
     <EvTable id="e5" head={['Change', 'Score moved', 'Control']} rows={RERUNS.map((r) => [...r])} />
     <p class="src">test4_perception.txt · direction only</p>
-  </section>
+  </Card>
 
-  <section class="card" aria-labelledby="e6">
+  <Card as="section" aria-labelledby="e6">
     <h2 id="e6">Not published or not done</h2>
     <ul class="nd">
       <li><Lock size={16} aria-hidden="true" />Trans and non-binary speakers (PTMV): run once, totals not published</li>
       <li><FlaskConical size={16} aria-hidden="true" />Voice-quality measures: tested, not used</li>
       <li><FlaskConical size={16} aria-hidden="true" />New-listener study: not done</li>
     </ul>
-  </section>
+  </Card>
 </div>
 
 <style>
@@ -141,12 +142,12 @@
     color: var(--text-muted);
     font-size: var(--fs-sm);
   }
-  .card h2 {
+  h2 {
     margin: 0 0 var(--sp-3);
     font-size: var(--fs-md);
     font-family: var(--font-display);
   }
-  .card h3 {
+  h3 {
     margin: var(--sp-5) 0 var(--sp-2);
     font-size: var(--fs-sm);
     font-family: var(--font-sans);

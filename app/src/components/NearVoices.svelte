@@ -5,6 +5,7 @@
   import { nearestVoices, type Reference } from '../lib/reference';
   import { semitones } from '../lib/units';
   import { roundRows } from '../lib/rounding';
+  import GroupMark from '../design/GroupMark.svelte';
   import ClipButton from './ClipButton.svelte';
   import { mapHref } from '../lib/router.svelte';
   import Locate from '@lucide/svelte/icons/locate-fixed';
@@ -71,9 +72,10 @@
       {#each rows as r (r.i)}
         <li class="li">
           <ClipButton clip={r.clip} what="{r.f0} Hz, resonance {r.scale}" />
-          <span class="mk" class:f={r.female} class:m={!r.female}>
-            <span class="sr-only">{r.female ? 'Female' : 'Male'}</span>
-          </span>
+          <GroupMark
+            group={r.female ? 'female' : 'male'}
+            label={r.female ? 'Female' : 'Male'}
+          />
           <div class="txt">
             <div class="main-t num">{r.f0} Hz · {r.scale}</div>
             <div class="sub-t">{r.source}</div>
@@ -190,22 +192,5 @@
     .locate {
       display: none;
     }
-  }
-  .mk {
-    display: inline-block;
-    flex: none;
-  }
-  .mk.f {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--female);
-  }
-  .mk.m {
-    width: 0;
-    height: 0;
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-bottom: 10px solid var(--male);
   }
 </style>

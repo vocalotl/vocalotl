@@ -1,4 +1,7 @@
 <script lang="ts">
+  import CardHead from '../design/CardHead.svelte';
+  import Card from '../design/Card.svelte';
+  import GroupMark from '../design/GroupMark.svelte';
   import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import { listSessions, type Session } from '../lib/storage';
@@ -211,7 +214,7 @@
   {#if ready && claims}
     <div class="trends" class:one={!claims?.comparable} data-testid="trend">
       {#if claims && !claims.comparable}
-        <div class="card tcard" data-testid="trend-nocomp">
+        <Card class="tcard" data-testid="trend-nocomp">
           <NcIcon why={claims.why} from={chosen} to={chosen} size={44} />
           <div>
             <b>Not compared</b>
@@ -219,10 +222,10 @@
               {reasonText(claims.why)}{#if sameSince}&nbsp;· same mic since {sameSince}{/if}
             </div>
           </div>
-        </div>
+        </Card>
       {:else if claims}
         {#each [claims.pitch, claims.scale] as c (c.kind)}
-          <div class="card tcard" data-testid="trend-{c.kind === 'pitch' ? 'pitch' : 'scale'}">
+          <Card class="tcard" data-testid="trend-{c.kind === 'pitch' ? 'pitch' : 'scale'}">
             <ClaimMark verdict={c.verdict} size={44} />
             <div>
               <b>{c.name}: {c.words}</b>
@@ -230,7 +233,7 @@
                 <div class="sm muted">{c.nums}</div>
               {/if}
             </div>
-          </div>
+          </Card>
         {/each}
       {/if}
     </div>
@@ -352,7 +355,7 @@
       {/if}
       {#if reference}
         <span
-          ><span class="mk f"></span><span class="mk m"></span>&nbsp;Typical
+          ><GroupMark group="female" /><GroupMark group="male" />&nbsp;Typical
           female / male range</span
         >
       {/if}
@@ -402,16 +405,13 @@
   {/if}
   {#if sessions.length}
     <div class="lower">
-      <section class="card" aria-labelledby="cal-h">
-        <div class="card-head">
-          <span class="ico"><Calendar size={18} aria-hidden="true" /></span>
-          <h2 id="cal-h">Recording dates</h2>
-        </div>
+      <Card as="section" aria-labelledby="cal-h">
+        <CardHead icon={Calendar} title="Recording dates" id="cal-h" />
         <CalendarStrip
           times={sessions.map((s) => Date.parse(s.createdAt))}
           open={openTime}
         />
-      </section>
+      </Card>
       <History {sessions} onchange={refresh} {selected} />
     </div>
   {/if}
@@ -486,7 +486,7 @@
   .trends.one {
     grid-template-columns: minmax(0, 1fr);
   }
-  .tcard {
+  .trends > :global(.tcard) {
     display: flex;
     gap: var(--sp-3);
     align-items: flex-start;
@@ -511,23 +511,6 @@
     align-items: center;
     gap: 6px;
   }
-  .mk {
-    display: inline-block;
-    flex: none;
-  }
-  .mk.f {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--female);
-  }
-  .mk.m {
-    width: 0;
-    height: 0;
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-bottom: 10px solid var(--male);
-  }
   .lower {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -536,22 +519,6 @@
   }
   .lower > :global(*) {
     min-width: 0;
-  }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-3);
-  }
-  .card-head h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    font-family: var(--font-display);
-  }
-  .card-head .ico {
-    display: grid;
-    color: var(--text-muted);
   }
   .empty {
     display: flex;
@@ -586,7 +553,7 @@
     .pagehead > .spacer {
       display: none;
     }
-    .tcard {
+    .trends > :global(.tcard) {
       padding: var(--sp-3);
     }
     .trends {

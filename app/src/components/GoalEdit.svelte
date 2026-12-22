@@ -12,6 +12,8 @@
   import Check from '@lucide/svelte/icons/check';
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import CardHead from '../design/CardHead.svelte';
+  import Card from '../design/Card.svelte';
   import GoalShell from './GoalShell.svelte';
   import GoalCue from './GoalCue.svelte';
   import GoalMap from './GoalMap.svelte';
@@ -136,7 +138,7 @@ goalDraft.back = false;
       </div>
       <div class="twocol">
         <div class="col" style="gap: var(--sp-5)">
-          <section class="card" aria-labelledby="gn">
+          <Card as="section" aria-labelledby="gn">
             <div class="fieldrow">
               <div class="col" style="gap:4px;flex:1;min-width:240px">
                 <label for="goal-name" class="sm" id="gn" style="font-weight:600">Name</label>
@@ -150,12 +152,9 @@ goalDraft.back = false;
                 </div>
               </div>
             </div>
-          </section>
-          <section class="card" aria-labelledby="ga" style="padding-block: var(--sp-3)">
-            <div class="card-head">
-              <span class="ico"><Target size={18} aria-hidden="true" /></span>
-              <h2 id="ga">What to aim for</h2>
-            </div>
+          </Card>
+          <Card as="section" aria-labelledby="ga" style="padding-block: var(--sp-3)">
+            <CardHead icon={Target} title="What to aim for" id="ga" />
             <div class="g-cues">
               {#each PART_IDS as p (p)}
                 <GoalCue
@@ -175,14 +174,11 @@ goalDraft.back = false;
             <Collapsible title="Being tested" icon={Hourglass}>
               <p class="sm muted">{LATER.join(', ')}</p>
             </Collapsible>
-          </section>
+          </Card>
         </div>
         <div class="side">
-          <section class="card" aria-labelledby="gm">
-            <div class="card-head">
-              <span class="ico"><Map size={18} aria-hidden="true" /></span>
-              <h2 id="gm">On the map</h2>
-            </div>
+          <Card as="section" aria-labelledby="gm">
+            <CardHead icon={Map} title="On the map" id="gm" />
             <GoalMap
               {reference}
               goal={goalBands.f0 || goalBands.sc ? goalBands : null}
@@ -210,12 +206,9 @@ goalDraft.back = false;
                 <li><Star size={12} aria-hidden="true" />Favourite</li>
               {/if}
             </ul>
-          </section>
-          <section class="card" aria-labelledby="gb">
-            <div class="card-head">
-              <span class="ico"><Flag size={18} aria-hidden="true" /></span>
-              <h2 id="gb">Start point</h2>
-            </div>
+          </Card>
+          <Card as="section" aria-labelledby="gb">
+            <CardHead icon={Flag} title="Start point" id="gb" />
             <div class="row" style="gap: var(--sp-3)">
               <div style="flex:1">
                 {#if sl.base}
@@ -231,8 +224,8 @@ goalDraft.back = false;
                 <Button variant="secondary" onclick={() => (sheet = true)} data-testid="goal-base-change">Change</Button>
               {/if}
             </div>
-          </section>
-          <section class="card favs" aria-labelledby="gf">
+          </Card>
+          <Card as="section" aria-labelledby="gf">
             <div class="card-head">
               <span class="ico"><Star size={18} aria-hidden="true" /></span>
               <h2 id="gf">Favourite voices</h2>
@@ -262,8 +255,15 @@ goalDraft.back = false;
             {:else}
               <p class="sm muted">None yet.</p>
             {/if}
-            <a href="#/goal/compare" onclick={toCompare} class="btn ghost compare" data-testid="goal-compare"><GitCompareArrows size={18} aria-hidden="true" />Compare voices</a>
-          </section>
+            <Button
+              variant="ghost"
+              icon={GitCompareArrows}
+              href="#/goal/compare"
+              onclick={toCompare}
+              class="compare"
+              data-testid="goal-compare">Compare voices</Button
+            >
+          </Card>
           {#if !isNew}
             <Button variant="ghost" icon={Trash2} onclick={() => (removing = true)} data-testid="goal-remove">Remove goal</Button>
           {/if}
@@ -426,7 +426,7 @@ goalDraft.back = false;
   .favbtn :global(svg) {
     fill: currentColor;
   }
-  .compare {
+  .side :global(.compare) {
     margin-top: var(--sp-2);
     width: 100%;
   }
