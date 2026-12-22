@@ -22,7 +22,8 @@ def unit(sex="F", hi=20.0):
     for x in [*(f"change {k}" for k in S.KINDS), "runon change room"]:
         c[x] = cond([35.0, hi], **late)
     off = dict(saved=16.0, live=15.0, vowels=15.8, inside=15.9, outside=13.9)
-    off |= dict(pooled=15.1, share_outside=0.4, n=9)
+    off |= dict(pooled=15.1, share_outside=0.4, ungated=14.9, share_gated_out=0.1)
+    off["readings"] = [15.0, 18.0, 12.0]
     return {"sex": sex, "conds": c, "offset": off}
 
 
@@ -44,6 +45,8 @@ class Score(unittest.TestCase):
         p = S.parts(unit()["offset"])
         vals = list(p.values())
         self.assertAlmostEqual(vals[0], sum(vals[1:5]))
+        self.assertAlmostEqual(p["(calibration 1.36: readings over the band)"], 1 / 3)
+        self.assertAlmostEqual(p["(calibration 1.36: readings under the band)"], 1 / 3)
         self.assertIsNone(S.parts({**unit()["offset"], "saved": None}))
 
     def test_small_cells_are_not_printed(self):

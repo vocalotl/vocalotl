@@ -138,7 +138,8 @@ jobs:
           gunzip "$W"/*.gz
           bench/livebreath4/target/release/vocalotl-breath4 sim --rules "$RULES" --out "$W/common_voice_28" "$W"/trace_explore_*.jsonl
           mv "$W"/offset_librispeech*.jsonl "$W/librispeech"
-          python3 -I bench/livebreath4/score4.py offset "$W/common_voice_28" "$W/librispeech" | tee explore4.txt
+          cat "$W"/trace_explore_*.jsonl > "$W/offset_common_voice_28"
+          python3 -I bench/livebreath4/score4.py offset "$W/offset_common_voice_28" "$W/librispeech" | tee explore4.txt
           python3 -I bench/livebreath4/score4.py rules "$W/common_voice_28" | tee -a explore4.txt
           rm -rf "$W"
       - uses: actions/upload-artifact@v4

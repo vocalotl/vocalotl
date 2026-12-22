@@ -1,9 +1,9 @@
 //! The streams of the study, what the app's path gives on them (as private traces), and the parts of the clean offset.
 
-use vocalotl_dsp::checks::{check_audio, frame_db};
+use vocalotl_dsp::checks::frame_db;
 use vocalotl_dsp::f0::track_f0;
 use vocalotl_dsp::live::{voiced_chunks_mask, LEVEL_DROP_DB};
-use vocalotl_dsp::livebreath::{spec, worker_readings, CALIBRATION_DB};
+use vocalotl_dsp::livebreath::{spec, voice_over_noise, worker_readings, CALIBRATION_DB};
 use vocalotl_dsp::livevq::{cpps_chunk_values, speech_frames};
 use vocalotl_dsp::resample::{resample_to, StreamResampler};
 
@@ -83,8 +83,9 @@ fn mix(x: &[f32], noise: &[f32], g: impl Fn(usize) -> f64) -> Vec<f32> {
     x.iter().zip(noise).enumerate().map(|(i, (a, b))| a + (g(i) * *b as f64) as f32).collect()
 }
 
+/// `check_audio`'s voice over noise of the whole stream, digital silence left out (as the app).
 fn von(x: &[f32]) -> f64 {
-    check_audio(x, FS).snr_db.unwrap_or(f64::NAN)
+    voice_over_noise(x, FS).unwrap_or(f64::NAN)
 }
 
 /// What the app's path gives on one stream: the 20 ms frame levels it sees, and per update (0.2 s) whether there is a breathiness value
@@ -160,7 +161,7 @@ pub fn conditions(s: &[f32], runon: &[f32], noises: &[(String, Vec<f32>)], id: &
 
 /// The parts of the difference live minus saved take on clean speech (all CPPS, dB). `vowels`: the saved take's vowel intervals on the
 /// stream's clock.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Offset {
     /// The saved take's value, and the mean of the app's readings (with the app's calibration taken off).
     pub saved: f64,
@@ -171,9 +172,14 @@ pub struct Offset {
     pub inside: f64,
     pub outside: f64,
     pub share_outside: f64,
-    /// All the live path's frames.
+    /// All the live path's frames, and all of the same path without its speech gate (what the calibration constant was read on), with
+    /// the share of those that the gate leaves out and their mean.
     pub pooled: f64,
-    pub n_readings: usize,
+    pub ungated: f64,
+    pub gated_out: f64,
+    pub share_gated_out: f64,
+    /// The app's readings with its calibration taken off.
+    pub readings: Vec<f64>,
 }
 
 fn overlap(a: &[(f64, f64)], b: &[(f64, f64)]) -> Vec<(f64, f64)> {
@@ -204,10 +210,13 @@ pub fn offset(s: &[f32], vowels: &[(f64, f64)], saved: f64, readings: &[Option<f
     let sp = spec();
     let mask = speech_frames(s, FS, &f0, &sp.speech.expect("the app's gate"));
     let chunks = voiced_chunks_mask(s, FS, &f0, LEVEL_DROP_DB, Some(&mask));
+    let all = voiced_chunks_mask(s, FS, &f0, LEVEL_DROP_DB, None);
     let vals = |iv: &[(f64, f64)]| -> Vec<f64> { iv.iter().flat_map(|&v| cpps_chunk_values(&x, 0, FS, v, 0.004)).collect() };
     let mean = |v: &[f64]| if v.is_empty() { f64::NAN } else { v.iter().sum::<f64>() / v.len() as f64 };
     let mut vowels = vowels.to_vec();
     vowels.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let out = vals(&outside(&all, &chunks));
+    let n_all = vals(&all).len().max(1);
     let (i, o) = (vals(&overlap(&chunks, &vowels)), vals(&outside(&chunks, &vowels)));
     let got: Vec<f64> = readings.iter().flatten().map(|v| v - CALIBRATION_DB).collect();
     Offset {
@@ -218,7 +227,10 @@ pub fn offset(s: &[f32], vowels: &[(f64, f64)], saved: f64, readings: &[Option<f
         outside: mean(&o),
         share_outside: o.len() as f64 / (i.len() + o.len()).max(1) as f64,
         pooled: mean(&vals(&chunks)),
-        n_readings: got.len(),
+        ungated: mean(&vals(&all)),
+        gated_out: mean(&out),
+        share_gated_out: out.len() as f64 / n_all as f64,
+        readings: got,
     }
 }
 

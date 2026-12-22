@@ -9,7 +9,7 @@
 //!   minute's floor by at least `jump_db`; the floor is then the quietest of them. The next quiet pause takes the raise away;
 //! - [`Recent::Quiet`]: the quietest frames (5th percentile) of the last `tail_s` seconds are, without needing a pause.
 //!
-//! The state then has hysteresis: too noisy below `SET_DB`, and no longer from `SET_DB + hyst_db` on.
+//! The state then has hysteresis: too noisy below `SET_DB - set_under_db`, and no longer from `hyst_db` above that on.
 
 use std::collections::VecDeque;
 use vocalotl_dsp::checks::{voice_over_floor, DIGITAL_SILENCE_DB, PAUSE_FRACTION};
@@ -37,11 +37,12 @@ pub struct Rule {
     /// Pauses may also lower the floor, when each of the last `k` was quieter than the minute's floor by at least this (dB): the floor
     /// is then the loudest of them. None: never (the minute's figure alone sees the quieter room).
     pub lower_db: Option<f64>,
+    pub set_under_db: f64,
     pub hyst_db: f64,
 }
 
 /// The app's rule: the minute's figure against 28 dB.
-pub const V60: Rule = Rule { recent: Recent::None, jump_db: 0.0, lower_db: None, hyst_db: 0.0 };
+pub const V60: Rule = Rule { recent: Recent::None, jump_db: 0.0, lower_db: None, set_under_db: 0.0, hyst_db: 0.0 };
 
 /// As `checks::pct`.
 fn pct(a: &[f64], p: f64) -> f64 {
@@ -107,7 +108,7 @@ impl RoomNoise {
             }
         });
         if let Some(v) = self.figure {
-            self.noisy = v < if self.noisy { SET_DB + self.rule.hyst_db } else { SET_DB };
+            self.noisy = v < SET_DB - self.rule.set_under_db + if self.noisy { self.rule.hyst_db } else { 0.0 };
         }
     }
 
@@ -201,7 +202,7 @@ pub fn run_all(levels: &[f64], rules: &[Rule]) -> Vec<Vec<(Option<f64>, bool)>> 
 mod tests {
     use super::*;
 
-    const RULE: Rule = Rule { recent: Recent::Pauses { k: 2, min_pause_s: 0.6, tail_s: 4.0 }, jump_db: 3.0, lower_db: None, hyst_db: 1.0 };
+    const RULE: Rule = Rule { recent: Recent::Pauses { k: 2, min_pause_s: 0.6, tail_s: 4.0 }, jump_db: 3.0, lower_db: None, set_under_db: 0.0, hyst_db: 1.0 };
 
     /// Levels of a talker at -20 dB with a 0.8 s pause every 4 s, in a room at `room(t)` dB with a ripple of +-1 dB.
     fn talk(secs: f64, room: impl Fn(f64) -> f64) -> Vec<f64> {
@@ -284,7 +285,7 @@ mod tests {
     #[test]
     fn shared_run_is_the_unit() {
         let lv = talk(150.0, |t| if t > 70.0 { -45.0 } else { -60.0 });
-        let q = Rule { recent: Recent::Quiet { tail_s: 5.0 }, jump_db: 3.0, lower_db: None, hyst_db: 0.0 };
+        let q = Rule { recent: Recent::Quiet { tail_s: 5.0 }, jump_db: 3.0, lower_db: None, set_under_db: 0.0, hyst_db: 0.0 };
         let rules = [V60, RULE, q];
         for (r, o) in rules.iter().zip(run_all(&lv, &rules)) {
             let got: Vec<Option<bool>> = o.iter().map(|x| x.0.map(|_| x.1)).collect();

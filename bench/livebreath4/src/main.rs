@@ -4,7 +4,7 @@
 //!   offset --manifest M.tsv --cmudict D --out O.jsonl [--n-a 6]                             only the parts of the clean offset
 //!   sim --out S.jsonl --rules R1,R2,... T.jsonl ...                                         every rule on every trace, one line per speaker
 //! Manifest as vocalotl-cues' (meta `sex=F|M`): a speaker's first n-a utterances are left out (the earlier studies' take A).
-//! Rule names: `V60`; `P<k>:<pause s>:<tail s>:j<jump dB>:l<lowering jump dB>:h<hysteresis dB>`; `Q<tail s>:j..:h..`; `V60:h..`.
+//! Rule names: `V60`; `P<k>:<pause s>:<tail s>:j<jump dB>:l<lowering jump dB>:s<set under dB>:h<hysteresis dB>`; `Q<tail s>:j..:h..`; `V60:h..`.
 use breath4::room::{run_all, Recent, Rule, V60};
 use breath4::study::{conditions, join, offset, trace, Offset, Trace, FS, GAP_S, PART_S};
 use std::io::Write;
@@ -40,6 +40,7 @@ fn rule(name: &str) -> Option<Rule> {
         match x.split_at_checked(1)? {
             ("j", v) => r.jump_db = v.parse().ok()?,
             ("l", v) => r.lower_db = Some(v.parse().ok()?),
+            ("s", v) => r.set_under_db = v.parse().ok()?,
             ("h", v) => r.hyst_db = v.parse().ok()?,
             _ => return None,
         }
@@ -107,17 +108,21 @@ fn trace_json(t: &Trace) -> String {
 }
 
 fn offset_json(o: &Offset) -> String {
-    format!(
-        "{{\"saved\":{},\"live\":{},\"vowels\":{},\"inside\":{},\"outside\":{},\"share_outside\":{},\"pooled\":{},\"n\":{}}}",
-        num(o.saved),
-        num(o.live),
-        num(o.vowels),
-        num(o.inside),
-        num(o.outside),
-        num(o.share_outside),
-        num(o.pooled),
-        o.n_readings
-    )
+    let keys = [
+        ("saved", o.saved),
+        ("live", o.live),
+        ("vowels", o.vowels),
+        ("inside", o.inside),
+        ("outside", o.outside),
+        ("share_outside", o.share_outside),
+        ("pooled", o.pooled),
+        ("ungated", o.ungated),
+        ("gated_out", o.gated_out),
+        ("share_gated_out", o.share_gated_out),
+    ];
+    let v: Vec<String> = keys.iter().map(|(k, x)| format!("\"{k}\":{}", num(*x))).collect();
+    let r: Vec<String> = o.readings.iter().map(|x| format!("{x:.2}")).collect();
+    format!("{{{},\"readings\":[{}]}}", v.join(","), r.join(","))
 }
 
 /// The saved take's breathiness (dB) of these utterances, as the app would show it (at least 1000 frames and a pitch), else NaN.
@@ -243,10 +248,7 @@ fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
         })
         .collect();
     let sex = v.get("sex").and_then(Value::as_str).unwrap_or("?");
-    let o = v.get("offset")?;
-    let keys = ["saved", "live", "vowels", "inside", "outside", "share_outside", "pooled", "n"];
-    let os: Vec<String> = keys.iter().map(|k| format!("\"{k}\":{}", num(o.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN)))).collect();
-    Some(format!("{{\"sex\":{},\"offset\":{{{}}},\"conds\":{{{}}}}}", string(sex), os.join(","), conds.join(",")))
+    Some(format!("{{\"sex\":{},\"conds\":{{{}}}}}", string(sex), conds.join(",")))
 }
 
 fn main() {
@@ -284,9 +286,9 @@ mod tests {
     fn rule_names() {
         assert_eq!(rule("V60"), Some(V60));
         assert_eq!(rule("V60:h2"), Some(Rule { hyst_db: 2.0, ..V60 }));
-        let p = Rule { recent: Recent::Pauses { k: 2, min_pause_s: 0.6, tail_s: 4.0 }, jump_db: 3.0, lower_db: None, hyst_db: 1.0 };
+        let p = Rule { recent: Recent::Pauses { k: 2, min_pause_s: 0.6, tail_s: 4.0 }, jump_db: 3.0, lower_db: None, set_under_db: 0.0, hyst_db: 1.0 };
         assert_eq!(rule("P2:0.6:4:j3:h1"), Some(p));
-        assert_eq!(rule("Q5:j3"), Some(Rule { recent: Recent::Quiet { tail_s: 5.0 }, jump_db: 3.0, lower_db: None, hyst_db: 0.0 }));
+        assert_eq!(rule("Q5:j3"), Some(Rule { recent: Recent::Quiet { tail_s: 5.0 }, jump_db: 3.0, lower_db: None, set_under_db: 0.0, hyst_db: 0.0 }));
         for bad in ["", "P2", "P2:0.6", "R3", "V60:x1", "V60:"] {
             assert_eq!(rule(bad), None, "{bad}");
         }

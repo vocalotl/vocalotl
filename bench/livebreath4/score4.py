@@ -1,5 +1,5 @@
-"""Pooled tables of live breathiness round 4: python3 -I bench/livebreath4/score4.py rules SIM.jsonl | offset SIM_OR_OFFSET.jsonl [...]
-Input: `vocalotl-breath4 sim` (or `offset`) lines, one per speaker (private). Prints figures pooled over speakers only: a mean or a median
+"""Pooled tables of live breathiness round 4: python3 -I bench/livebreath4/score4.py rules SIM.jsonl | offset TRACE_OR_OFFSET.jsonl [...]
+Input: `vocalotl-breath4 sim` (offset: `trace` or `offset`) lines, one per speaker (private). Prints figures pooled over speakers only: a mean or a median
 over speakers and the spread (SD) between them; a cell with fewer than MIN_N speakers is left out.
 Per speaker and rule (updates = those at which the app would judge the noise):
   flips   changes of state a minute in steady rooms, one kind of noise at 30, 20 and 15 dB together (and clean speech alone)
@@ -16,6 +16,11 @@ KINDS = ["room", "babble", "hum", "tone"]
 SNRS = ["30", "20", "15"]
 SET_DB, SURE_DB, LATE_S, PART_S, UPDATE_S = 28.0, 3.0, 15.0, 60.0, 0.2
 MIN_N = 10
+BAND_DB = 2.6  # the app's breathiness band
+CALIBRATIONS = (
+    1.36,
+    0.8,
+)  # dB added to a live reading: the app's, and near this study's explore figure
 
 
 def load(paths):
@@ -81,6 +86,10 @@ def per_speaker(units, rule):
             f, w, _ = steady(u, rule, [c])
             add(f"flips {c}", f)
             add(f"wrong {c}", w)
+            add(
+                f"noisy {c}",
+                ratio(have[c]["rules"][rule]["noisy"], have[c]["rules"][rule]["n"]),
+            )
             add(f"judged {c}", ratio(have[c]["rules"][rule]["n"], have[c]["speech"]))
         for c in [f"change {k}" for k in KINDS] + ["runon change room"]:
             r = change(u, rule, c)
@@ -122,13 +131,11 @@ def show_rules(units):
 
 
 def parts(o):
-    """The additive parts of live minus saved (dB) of one speaker, or None."""
-    if any(
-        o.get(k) is None or not math.isfinite(o[k])
-        for k in ("saved", "live", "vowels", "inside", "outside", "pooled")
-    ):
+    """The additive parts of live minus saved (dB, no calibration) of one speaker, and figures about them; None without both values."""
+    keys = "saved live vowels inside outside pooled ungated share_outside share_gated_out".split()
+    if any(o.get(k) is None or not math.isfinite(o[k]) for k in keys):
         return None
-    return {
+    out = {
         "live minus saved": o["live"] - o["saved"],
         "how it is measured": o["vowels"] - o["saved"],
         "vowel frames it leaves out": o["inside"] - o["vowels"],
@@ -136,14 +143,26 @@ def parts(o):
         "the 6 s window": o["live"] - o["pooled"],
         "(share of its frames outside the vowels)": o["share_outside"],
         "(those frames minus the vowel frames)": o["outside"] - o["inside"],
+        "(live minus saved without the speech gate)": o["ungated"] - o["saved"],
+        "(what the gate adds)": o["pooled"] - o["ungated"],
+        "(share of frames the gate leaves out)": o["share_gated_out"],
         "(saved)": o["saved"],
     }
+    for c in CALIBRATIONS:
+        d = [v + c - o["saved"] for v in o["readings"]]
+        out[f"(calibration {c}: readings over the band)"] = st.fmean(
+            x > BAND_DB for x in d
+        )
+        out[f"(calibration {c}: readings under the band)"] = st.fmean(
+            x < -BAND_DB for x in d
+        )
+    return out
 
 
 def show_offset(units, name):
     rows = [(u["sex"], p) for u in units if (p := parts(u["offset"]))]
     print(
-        f"\n{name}: speakers {len(rows)} of {len(units)}; mean, SD between speakers, mean F, mean M"
+        f"\n{name}: speakers {len(rows)} of {len(units)}; mean, SD between speakers, median, mean F, mean M"
     )
     if len(rows) < MIN_N:
         return
@@ -151,12 +170,13 @@ def show_offset(units, name):
         v = [p[k] for _, p in rows]
         sx = [[p[k] for s, p in rows if s == x] for x in "FM"]
         m = [fmt(st.fmean(x)) if len(x) >= MIN_N else "-" for x in sx]
-        print(f"  {k:42s} {st.fmean(v):+.2f} {st.stdev(v):.2f}  {m[0]} {m[1]}")
+        print(
+            f"  {k:46s} {st.fmean(v):+.3f} {st.stdev(v):.3f} {st.median(v):+.3f}  {m[0]} {m[1]}"
+        )
     s, d = [p["(saved)"] for _, p in rows], [p["live minus saved"] for _, p in rows]
     print(
         f"  slope of live minus saved on saved: {st.linear_regression(s, d).slope:+.3f}, r {st.correlation(s, d):+.2f}"
     )
-    print(f"  median of live minus saved: {st.median(d):+.2f}")
 
 
 if __name__ == "__main__":
