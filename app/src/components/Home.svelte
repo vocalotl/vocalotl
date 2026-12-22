@@ -292,6 +292,7 @@
                   now={v}
                   {ci}
                   baseCi={gsl.base ? partCi(cues(gsl.base), pid) : null}
+                  labels
                 />
               </div>
             {:else if Number.isFinite(v)}

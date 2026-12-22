@@ -13,9 +13,9 @@
   } from '../lib/progress';
   import { groupSpread } from '../lib/bands';
   import {
-    DEFAULT_PASSAGE,
     PASSAGES,
     passageCounts,
+    openingPassage,
     passageInfo,
     passageOf,
     type PassageId,
@@ -88,9 +88,7 @@
   const chosen = $derived<PassageId>(
     picked && counts[picked] > 0
       ? picked
-      : sessions?.length
-        ? passageOf(sessions[0])
-        : DEFAULT_PASSAGE,
+      : openingPassage(sessions ?? []),
   );
   const oldest = $derived(allOldest.filter((s) => passageOf(s) === chosen));
   const elsewhere = $derived(allOldest.filter((s) => passageOf(s) !== chosen));

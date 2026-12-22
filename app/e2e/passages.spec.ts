@@ -249,10 +249,12 @@ test.describe('Progress, one text at a time', () => {
       [1, 'storm', 175, 0.95],
     ]);
     await page.goto('./#/progress');
+    // opens on the text with the sessions to draw (the latest text has one); picking Storm asks for its second
+    await expect(page.getByTestId('filter-rainbow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('pt-pitch')).toHaveCount(2);
+    await page.getByTestId('filter-storm').click();
     await expect(page.getByTestId('filter-storm')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('one-session')).toContainText('One session of this text');
-    await page.getByTestId('filter-rainbow').click();
-    await expect(page.getByTestId('pt-pitch')).toHaveCount(2);
   });
 });
 

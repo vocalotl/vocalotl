@@ -74,7 +74,7 @@
             {:else if verdict === 'lower'}<MoveDownRight size={16} aria-hidden="true" />Lower
             {:else}<Equal size={16} aria-hidden="true" />Within noise{/if}
           </span>
-        {:else if p.state === 'excluded'}
+        {:else if p.state === 'excluded' && !p.why}
           <span class="chip"><EqualNot size={16} aria-hidden="true" />Not compared</span>
         {:else if p.state === 'quiet'}
           <span class="chip"><AudioLines size={16} aria-hidden="true" />Not measured</span>

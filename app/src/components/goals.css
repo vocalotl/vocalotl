@@ -8,8 +8,8 @@
 .g-start .gl{flex:none;width:52px;height:52px;border-radius:var(--r-md);background:var(--surface-2);display:grid;place-items:center;color:var(--text-muted)}
 .g-start[aria-checked="true"] .gl{background:var(--surface);color:var(--accent-link,var(--accent))}
 .g-start b{display:block;font-size:var(--fs-md)}
-.g-start .d{display:block;font-size:var(--fs-sm);color:var(--text-muted)}
-.g-start .hint{display:block;font-size:var(--fs-xs);color:var(--text-muted);margin-top:2px}
+.g-start .d{display:block;text-wrap:pretty;font-size:var(--fs-sm);color:var(--text-muted)}
+.g-start .hint{display:block;text-wrap:pretty;font-size:var(--fs-xs);color:var(--text-muted);margin-top:2px}
 .g-start .rd{margin-left:auto;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--border-strong);display:grid;place-items:center}
 .g-start[aria-checked="true"] .rd{border-color:var(--accent)}
 .g-start[aria-checked="true"] .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent)}

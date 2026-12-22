@@ -12,6 +12,9 @@
     /** Optional 0..1 share per row, drawn as a small bar in the last column. */
     bars?: number[];
   } = $props();
+  // Short names and values stay on one line on wide screens; long ones (a whole sentence) may wrap rather than push the table out.
+  const SHORT_NAME = 24;
+  const SHORT_VALUE = 16;
 </script>
 
 <table class="stk" aria-labelledby={id}>
@@ -23,8 +26,8 @@
   <tbody>
     {#each rows as r, ri (ri)}
       <tr>
-        <th scope="row">{r[0]}</th>
-        {#each r.slice(1) as c, i (i)}<td class="r" class:blank={c === ''} data-l={head[i + 1]}>{c}</td>{/each}
+        <th scope="row" class:nw={String(r[0]).length <= SHORT_NAME}>{r[0]}</th>
+        {#each r.slice(1) as c, i (i)}<td class="r" class:blank={c === ''} class:nw={String(c).length <= SHORT_VALUE} data-l={head[i + 1]}>{c}</td>{/each}
         {#if bars}<td class="barc" aria-hidden="true"><span class="bar"><i style="width:{Math.round(bars[ri] * 100)}%"></i></span></td>{/if}
       </tr>
     {/each}
@@ -54,6 +57,12 @@
   }
   tbody th {
     font-weight: var(--fw-medium);
+  }
+  /* Row names and values ("May sound masculine", "0.90 and above") stay on one line where the table has room. */
+  @media (min-width: 640px) {
+    tbody .nw {
+      white-space: nowrap;
+    }
   }
   .r {
     text-align: right;
