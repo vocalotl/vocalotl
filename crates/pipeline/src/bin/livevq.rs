@@ -333,13 +333,13 @@ const HELD_VOWEL_S: f64 = 8.0;
 const HELD_TAIL_S: f64 = 0.5;
 const HELD_ROOM_DB: f64 = 40.0;
 const HELD_BREATH_DB: [f64; 2] = [10.0, 20.0];
-/// Updates of the app's live breathiness from this long into the vowel to its end are counted (the shipped rule gates after ~2.7 s).
+/// Updates of the live breathiness from this long into the vowel to its end are counted (the shipped rule gates after ~2.7 s).
 const HELD_FROM_S: f64 = 3.5;
 /// The app's "Too noisy" threshold when this study was registered (`app/src/lib/liveown.ts`, TOO_NOISY_DB).
 const TOO_NOISY_DB: f64 = 28.0;
 
 /// The stitched vowel of a clean stream, and (voiced runs used, seconds of voiced material); None with under 1 s of material.
-fn stitched_vowel(s: &[f32]) -> Option<(Vec<f32>, usize, f64)> {
+fn stitched_vowel(s: &[f32], secs: f64) -> Option<(Vec<f32>, usize, f64)> {
     let f0 = vocalotl_dsp::f0::track_f0(&s.iter().map(|&v| v as f64).collect::<Vec<_>>(), FS);
     let hop = (f0.hop * FS as f64).round() as usize;
     let mut segs: Vec<(usize, usize)> = vec![];
@@ -361,7 +361,7 @@ fn stitched_vowel(s: &[f32]) -> Option<(Vec<f32>, usize, f64)> {
     if total < FS as usize {
         return None;
     }
-    let want = (HELD_VOWEL_S * FS as f64) as usize;
+    let want = (secs * FS as f64) as usize;
     let xf = (0.01 * FS as f64) as usize;
     let mut v: Vec<f32> = vec![];
     let mut i = 0;
@@ -408,9 +408,11 @@ fn pink(n: usize, seed: u64) -> Vec<f32> {
     v.into_iter().map(|x| x as f32).collect()
 }
 
-/// The app's live breathiness (`LiveBreath` with gate `g`) over `x`, the frames of its offline F0 track released 45 ms behind the
-/// audio, updated every 200 ms: per update (time of the audio heard in s, state: 0 none, 1 reading, 2 too noisy).
-fn app_states(x: &[f32], f0: &vocalotl_dsp::f0::F0Track, g: &str) -> Vec<(f64, u8)> {
+/// Not the app's path: `LiveBreath` (with gate `g`) over `x`, fed the frames of the offline F0 track (`push_frames`, released 45 ms
+/// behind the audio) where the app tracks F0 itself, updated every 200 ms: per update (time of the audio heard in s, state: 0 none,
+/// 1 reading, 2 too noisy). The state rule is the one registered for this study; the app since also shows none when there is no voice
+/// over noise figure.
+fn offline_frame_states(x: &[f32], f0: &vocalotl_dsp::f0::F0Track, g: &str) -> Vec<(f64, u8)> {
     let mut lb = LiveBreath::with_spec(FS, spec_with(g));
     let block = FS as usize / 5;
     let mut sent = 0;
@@ -438,7 +440,12 @@ fn app_states(x: &[f32], f0: &vocalotl_dsp::f0::F0Track, g: &str) -> Vec<(f64, u
 
 /// The held-vowel condition of a speaker as JSON (`--floor-study`).
 fn held_json(s: &[f32], id: &str, noises: &[(String, Vec<f32>)]) -> String {
-    let Some((vowel, used, material_s)) = stitched_vowel(s) else {
+    held_json_at(s, id, noises, HELD_VOWEL_S, HELD_FROM_S)
+}
+
+/// `held_json` with a vowel of `vowel_s`, counting the updates from `from_s` into it (tests take a longer vowel).
+fn held_json_at(s: &[f32], id: &str, noises: &[(String, Vec<f32>)], vowel_s: f64, from_s: f64) -> String {
+    let Some((vowel, used, material_s)) = stitched_vowel(s, vowel_s) else {
         return "null".into();
     };
     let pv = vowel.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / vowel.len() as f64;
@@ -471,9 +478,9 @@ fn held_json(s: &[f32], id: &str, noises: &[(String, Vec<f32>)]) -> String {
                     let mask = speech_frames(&x, FS, &f0, &gate(g).unwrap());
                     let read = (va..vb).filter(|&k| mask[k]).count();
                     let voiced = (va..vb).filter(|&k| f0.f0[k] > 0.0).count();
-                    let from = (v0 + n(HELD_FROM_S)) as f64 / FS as f64;
+                    let from = (v0 + n(from_s)) as f64 / FS as f64;
                     let to = (v0 + vowel.len()) as f64 / FS as f64;
-                    let st: Vec<u8> = app_states(&x, &f0, g).into_iter().filter(|&(t, _)| t >= from && t <= to).map(|x| x.1).collect();
+                    let st: Vec<u8> = offline_frame_states(&x, &f0, g).into_iter().filter(|&(t, _)| t >= from && t <= to).map(|x| x.1).collect();
                     let c = |k: u8| st.iter().filter(|&&s| s == k).count();
                     format!(
                         "{{\"gate\":{},\"frames\":{},\"voiced\":{},\"read\":{},\"updates\":{},\"reading\":{},\"noisy\":{},\"none\":{}}}",
@@ -761,9 +768,10 @@ mod tests {
         assert_eq!(names, ["B1h", "B1h.G15", "B1h.G15u", "B1h.G15u5"]);
     }
 
-    /// The held-vowel condition on a synthetic voice (three 1.2 s harmonic tones with a slow vibrato): with the breath 10 dB under the
-    /// vowel the shipped floor rule (G15) gates the vowel once the quiet room is 3 s old, the unvoiced-only rule (G15u) reads it to
-    /// the end; with the breath 20 dB under it both read it.
+    /// The held-vowel condition on a synthetic voice (three 1.2 s harmonic tones with a slow vibrato), a 12 s vowel: longer than the
+    /// time to the gate closing (about 2.7 s) plus the 6 s window, so under the old floor rule (G15) nothing read before the gate
+    /// closed is left at the end. With the breath 10 dB under the vowel, over the last 2 s G15 reads under half the updates and the
+    /// app's G15u5 over 90 %; neither is ever "Too noisy"; with the breath 20 dB under, G15 reads it too.
     #[test]
     fn held_vowel_condition_separates_the_floor_rules() {
         let tone = |f: f64, secs: f64| -> Vec<f32> {
@@ -778,27 +786,25 @@ mod tests {
         };
         let s = join(&[&tone(140.0, 1.2), &tone(160.0, 1.2), &tone(150.0, 1.2)], 0.3);
         let noises = vec![("WHITE".to_string(), pink(FS as usize * 20, 3))];
-        let j = parse(&held_json(&s, "spk", &noises)).unwrap();
-        let read = |c: usize, g: usize| {
+        let j = parse(&held_json_at(&s, "spk", &noises, 12.0, 10.0)).unwrap();
+        // (share of updates with a reading, "Too noisy" updates) of the breath condition `c` and the gate `name`
+        let read = |c: usize, name: &str| {
+            let g = FLOOR_GATES.iter().position(|g| *g == name).unwrap();
             let x = &j.get("conds").unwrap().as_arr().unwrap()[c]
                 .get("gates")
                 .unwrap()
                 .as_arr()
                 .unwrap()[g];
             let f = |k: &str| x.get(k).unwrap().as_f64().unwrap();
-            (f("read") / f("voiced"), f("reading") / f("updates"))
+            assert!(f("updates") >= 8.0);
+            (f("reading") / f("updates"), f("noisy"))
         };
-        let (g15, g15u, wide) = (read(0, 0), read(0, 1), read(1, 0));
-        println!("10 dB breath: G15 {g15:?}, G15u {g15u:?}; 20 dB breath, G15 {wide:?}");
-        // only the gated frames separate the rules here: since the app's voice over noise is check_audio's (not the gate's floor),
-        // the shipped rule no longer turns the row "Too noisy" when its floor rises, and the chunks read before the gate closed keep
-        // a reading in the 6 s window to the end of the vowel
-        assert!(g15.0 < 0.7, "shipped rule read the held vowel: {g15:?}");
-        assert!(
-            g15u.0 > 0.95 && g15u.1 > 0.9,
-            "unvoiced-only rule gated the held vowel: {g15u:?}"
-        );
-        assert!(wide.0 > 0.95, "breath 20 dB under: {wide:?}");
+        let (g15, u5, wide) = (read(0, "G15"), read(0, "G15u5"), read(1, "G15"));
+        println!("last 2 s of 12 s (share read, noisy): 10 dB breath: G15 {g15:?}, G15u5 {u5:?}; 20 dB breath, G15 {wide:?}");
+        assert!(g15.0 < 0.5, "the old rule read the end of the held vowel: {g15:?}");
+        assert!(u5.0 > 0.9, "the app's rule did not read the end of the held vowel: {u5:?}");
+        assert!(wide.0 > 0.9, "breath 20 dB under: {wide:?}");
+        assert!(g15.1 == 0.0 && u5.1 == 0.0 && wide.1 == 0.0, "too noisy: {g15:?} {u5:?} {wide:?}");
     }
 
     #[test]
