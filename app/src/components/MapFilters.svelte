@@ -1,6 +1,6 @@
 <script lang="ts">
   // Filter chips of the map (design system Chip). Each is a toggle (aria-pressed): pressed means shown. "Gender labels"
-  // switches the corpus's self-reported labels on (default) or off (every voice one grey dot); "Your target" and
+  // switches the corpus's labels on (default) or off (every voice one grey dot); "Your target" and
   // "Favourites" belong to the goal and appear with one. Mockup: docs/design/mockups/map-free.html.
   import type { Counts, Filters } from '../lib/mapfilter';
   import Chip from '../design/Chip.svelte';
@@ -15,6 +15,8 @@
     showTarget = $bindable(true),
     hasTarget = false,
     favCount = null,
+    between = $bindable(false),
+    betweenCount = null,
   }: {
     filters: Filters;
     counts: Counts;
@@ -24,12 +26,20 @@
     hasTarget?: boolean;
     /** Number of favourite voices; null: there is no goal to hold them. */
     favCount?: number | null;
+    /** Draw the voices heard in between as rings. */
+    between?: boolean;
+    /** Voices heard in between; null: no chip (labels on, list view, or the estimate hidden). */
+    betweenCount?: number | null;
   } = $props();
 </script>
 
 <div class="chips" role="group" aria-label="Show">
   <Chip icon={Tag} bind:pressed={labels} data-chip="labels">Gender labels</Chip>
   <span class="sep" aria-hidden="true"></span>
+  {#if betweenCount !== null}
+    <Chip bind:pressed={between} count={betweenCount.toLocaleString('en')} data-chip="between">Heard in between</Chip>
+    <span class="sep" aria-hidden="true"></span>
+  {/if}
   {#if hasTarget}
     <Chip bind:pressed={showTarget} data-chip="target">Your target</Chip>
   {/if}

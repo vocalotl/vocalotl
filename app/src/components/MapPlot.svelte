@@ -61,13 +61,15 @@
     describe: (i: number) => string;
     /** Preview only: a short pill below and right of your point (a session's date). */
     youLabel?: string;
-    /** Gender labels (the corpus's self-reported labels) drawn as colours and shapes; off: every voice is one grey dot. */
+    /** Gender labels (the corpus's labels) drawn as colours and shapes; off: every voice is one grey dot. */
     labels?: boolean;
     /** The goal's target area (a null axis: the whole axis) and where you started; both optional. */
     goal?: { f0: [number, number] | null; sc: [number, number] | null } | null;
     start?: { f0: number; scale: number } | null;
     /** Favourite voices (table indices), drawn as stars above everything else. */
     favs?: number[];
+    /** Voices to ring as heard in between (table indices, already filtered); null: the highlight is off. */
+    rings?: number[] | null;
   };
   let {
     reference,
@@ -88,6 +90,7 @@
     goal = null,
     start = null,
     favs = [],
+    rings = null,
   }: Props = $props();
 
   const uid = $props.id();
@@ -610,7 +613,7 @@
     aria-label={
       preview
         ? 'Pitch and resonance map with your position'
-        : 'Pitch and resonance map. Shift with the left or right arrow steps through the voices, plus and minus zoom, the arrow keys pan, 0 resets, Home jumps to you, Enter plays the selected voice.'
+        : `${rings ? 'Voices heard in between are highlighted. ' : ''}Pitch and resonance map. Shift with the left or right arrow steps through the voices, plus and minus zoom, the arrow keys pan, 0 resets, Home jumps to you, Enter plays the selected voice.`
     }
     data-testid="plot"
     data-k={k.toFixed(3)}
@@ -760,6 +763,14 @@
           {/if}
         {/each}
       </g>
+      {#if rings && !preview}
+        <g aria-hidden="true" data-testid="map-between">
+          {#each rings as ri (ri)}
+            {@const [rx, ry] = toScreen(view, bx[ri], by[ri])}
+            <circle cx={rx} cy={ry} r={W < 480 ? 4 : 5} class="between" />
+          {/each}
+        </g>
+      {/if}
       {#if trail.length}
         <g
           transform="translate({view.x} {view.y}) scale({k})"
@@ -1045,6 +1056,11 @@
 </div>
 
 <style>
+  .between {
+    fill: var(--surface);
+    stroke: var(--text);
+    stroke-width: 2;
+  }
   .plot {
     position: relative;
     width: 100%;

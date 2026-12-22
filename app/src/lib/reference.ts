@@ -1,5 +1,7 @@
 // Reference speakers for the map: dev-fold speakers of data/splits/m3_speakers.json (never the locked test fold),
 // built by scripts/prepare-data.mjs from data/cues/*.speakers.v1.jsonl.
+import type { HeardTable } from './heard';
+
 export interface Reference {
   n: number;
   f0: number[];
@@ -13,6 +15,8 @@ export interface Reference {
   clip?: string[];
   /** Length in seconds of each speaker's clip, 0 when not recorded. */
   dur?: number[];
+  /** How each voice may be heard (out of fold, from data/heard/map_heard.v1.json). */
+  heard?: HeardTable;
 }
 
 export async function loadReference(url: string): Promise<Reference> {

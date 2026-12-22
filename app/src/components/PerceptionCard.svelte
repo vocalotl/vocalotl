@@ -22,10 +22,11 @@
   import Button from '../design/Button.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import PullBar from './PullBar.svelte';
+  import HeardSteps from './HeardSteps.svelte';
+  import { spanText } from '../lib/heard';
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
-    BAND_SHORT,
     effectWords,
     perceptionView,
     type CueView,
@@ -53,6 +54,8 @@
   );
   const tiles = $derived(checkTiles(session.result));
   const tile = (id: string) => tiles.find((t) => t.id === id);
+
+  const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
   let confirmOpen = $state(false);
   const whyHref = $derived(`#/perception?session=${encodeURIComponent(session.id)}`);
@@ -137,15 +140,13 @@
       <p class="muted" role="status">…</p>
     {:else if v.kind === 'estimate'}
       <div class="answer" role="status" data-testid="perception-answer" data-band={v.band + 1}>{v.title}</div>
-      <div>
-        <ol class="steps" aria-label="Band {v.band + 1} of 5: {v.title}">
-          {#each BAND_SHORT as s, i (s)}
-            <li aria-current={i === v.band ? 'true' : undefined}>
-              <span class="blk"></span><span class="sl">{s}</span>
-            </li>
-          {/each}
-        </ol>
-      </div>
+      <HeardSteps
+        band={v.band}
+        lo={v.span?.lo}
+        hi={v.span?.hi}
+        label="Band {v.band + 1} of 5.{v.span ? ` ${sentence(spanText({ band: v.band, ...v.span }))}.` : ''}"
+        paleKey="One-take range"
+      />
       <ul class="cuelist" aria-label="Cues that moved it most">
         {#each v.top as c (c.meta.id)}{@render cuerow(c)}{/each}
       </ul>
@@ -320,57 +321,6 @@
     gap: var(--sp-2);
     flex-wrap: wrap;
     margin-top: var(--sp-3);
-  }
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: var(--sp-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .steps li {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--sp-2);
-    text-align: center;
-    font-size: var(--fs-xs);
-    line-height: 1.25;
-    color: var(--text-muted);
-    font-weight: var(--fw-medium);
-  }
-  .blk {
-    display: block;
-    width: 100%;
-    height: 14px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    border: 1px solid var(--border-strong);
-  }
-  .steps li:first-child .blk {
-    border-radius: var(--r-full) var(--r-sm) var(--r-sm) var(--r-full);
-  }
-  .steps li:last-child .blk {
-    border-radius: var(--r-sm) var(--r-full) var(--r-full) var(--r-sm);
-  }
-  .steps li[aria-current='true'] {
-    color: var(--text);
-    font-weight: var(--fw-bold);
-  }
-  .steps li[aria-current='true'] .blk {
-    background: var(--accent);
-    border-color: var(--accent);
-    height: 22px;
-    margin-top: -4px;
-  }
-  @media (max-width: 479px) {
-    .sl {
-      display: none;
-    }
-    .steps li[aria-current='true'] .sl {
-      display: block;
-    }
   }
   .cuelist {
     display: flex;
