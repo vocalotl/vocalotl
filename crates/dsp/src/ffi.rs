@@ -257,6 +257,52 @@ pub unsafe extern "C" fn vl_reso_push(
     pack(out)
 }
 
+thread_local! {
+    static VOWELS: std::cell::RefCell<Option<crate::livevowel::VowelMeter>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Start (or restart) single-vowel resonance (`livevowel`) of one stream (16 kHz).
+#[no_mangle]
+pub extern "C" fn vl_vowel_open() {
+    VOWELS.with(|r| *r.borrow_mut() = Some(crate::livevowel::VowelMeter::new()));
+}
+
+/// Stop it and free its memory.
+#[no_mangle]
+pub extern "C" fn vl_vowel_close() {
+    VOWELS.with(|r| *r.borrow_mut() = None);
+}
+
+/// Feed `n` 16 kHz samples and `nf` finished pitch frames (F0 Hz, 10 ms), then measure `np` pieces of vowels (`lv_pieces_copy` of crates/align:
+/// vowel index, first label frame, end frame, piece): JSON array, per piece `{"value":ln,"formants":ln|null,"harmonics":ln,"f0":Hz}` or `null`
+/// (too little of it voiced), as `vl_analyze` (free with `vl_free_result`); `null` before `vl_vowel_open`.
+///
+/// # Safety
+/// `pcm` points to `n` f32 values, `f0` to `nf` f32 values, `pieces` to `4 np` i32 values (4-byte aligned, as returned by `vl_alloc`).
+#[no_mangle]
+pub unsafe extern "C" fn vl_vowel_push(pcm: *const f32, n: usize, f0: *const f32, nf: usize, pieces: *const i32, np: usize) -> *mut u8 {
+    let out = VOWELS.with(|r| {
+        let mut r = r.borrow_mut();
+        let Some(m) = r.as_mut() else { return "null".to_string() };
+        m.push(std::slice::from_raw_parts(pcm, n), std::slice::from_raw_parts(f0, nf));
+        let v: Vec<String> = std::slice::from_raw_parts(pieces, 4 * np)
+            .chunks_exact(4)
+            .map(|p| {
+                let ok = (0..10).contains(&p[0]) && p[1] >= 0 && p[2] > p[1];
+                match ok.then(|| m.value(p[0] as usize, p[1] as usize, p[2] as usize)).flatten() {
+                    Some(v) => {
+                        let f = v.formants.map_or("null".to_string(), |x| format!("{x}"));
+                        format!("{{\"value\":{},\"formants\":{f},\"harmonics\":{},\"f0\":{}}}", v.value, v.harmonics, v.f0)
+                    }
+                    None => "null".into(),
+                }
+            })
+            .collect();
+        format!("[{}]", v.join(","))
+    });
+    pack(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

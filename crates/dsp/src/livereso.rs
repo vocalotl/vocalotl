@@ -49,7 +49,8 @@ pub struct LiveReso {
     done_to: f64,
 }
 
-fn models() -> &'static LiveModels {
+/// The frozen models, built once.
+pub(crate) fn models() -> &'static LiveModels {
     static M: std::sync::OnceLock<LiveModels> = std::sync::OnceLock::new();
     M.get_or_init(LiveModels::frozen)
 }

@@ -2,13 +2,15 @@
 #   stage=train   crates/align/train/train_vowel3.py on train-clean-100, train-other-500, AMI and Common Voice packs -> artifact w3-model-TAG
 #                 (vowel3.bin, train_info.json, state.pt; resume=RUN_ID/ARTIFACT continues one), then the explore bench on it
 #   stage=probe   a frozen open speech model with a small head (bench/livevowel/w3_probe.py): what a strong model reaches without the text
+#   stage=cost    a trained model (resume=RUN_ID/ARTIFACT) and the shipped one in headless Chromium at 4x CPU throttle on three idle runners
+#                 (crates/align/web/bench_vowels.mjs; synthetic audio)
 # Packs and streams come from private releases; the log and artifacts hold pooled figures and weights only.
 name: live-vowel3-train
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: train or probe
+        description: train, probe or cost
         required: true
       tag:
         description: name of the model or probe
@@ -38,6 +40,7 @@ env:
   TAG: ${{ inputs.tag }}
 jobs:
   run:
+    if: ${{ inputs.stage != 'cost' }}
     runs-on: ubuntu-latest
     timeout-minutes: 358
     steps:
@@ -146,4 +149,56 @@ jobs:
         with:
           name: w3-res-${{ inputs.tag }}
           path: ${{ runner.temp }}/align-work/res
+          retention-days: 90
+
+  cost:
+    if: ${{ inputs.stage == 'cost' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - name: Build both engines for the browser
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          (cd crates/dsp && cargo build --release --target wasm32-unknown-unknown)
+          (cd crates/align && cargo build --release --target wasm32-unknown-unknown --lib)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - working-directory: app
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Model
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ inputs.resume }}
+        run: gh run download "${R%%/*}" -R "$GITHUB_REPOSITORY" -n "${R##*/}" -D model
+      - name: Cost
+        env:
+          NODE_PATH: ${{ github.workspace }}/app/node_modules
+          HOST: ${{ matrix.host }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet numpy soundfile
+          mkdir -p cost in
+          python3 -c "import soundfile as sf; sf.read('app/tests/fixtures/fixture.wav', dtype='float32')[0].astype('<f4').tofile('in/x.f32')"
+          cp app/tests/fixtures/fixture_app_f0.f32 in/f0.f32
+          lscpu | grep 'Model name'
+          for m in crates/align/models/livevowel.bin model/vowel3.bin; do
+            n=$(basename $m .bin)
+            python3 -I -c "import json, sys; w = 'target/wasm32-unknown-unknown/release/vocalotl_'; json.dump(dict(wasm='crates/align/' + w + 'align.wasm', dsp='crates/dsp/' + w + 'dsp.wasm', model=sys.argv[1], audio='in/x.f32', f0='in/f0.f32'), open('c.json', 'w'))" $m
+            node crates/align/web/bench_vowels.mjs c.json > cost/$n-$HOST.json
+            echo $n; python3 -I -c "import json, sys; [print({k: r[k] for k in ('look', 'both', 'label', 'value', 'alignMB', 'dspMB')}) for r in json.load(open(sys.argv[1]))['runs']]" cost/$n-$HOST.json
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w3-cost-${{ inputs.tag }}-${{ matrix.host }}
+          path: cost
           retention-days: 90

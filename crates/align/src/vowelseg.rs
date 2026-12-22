@@ -132,6 +132,73 @@ impl PhoneSearch {
     }
 }
 
+/// What is measured: a vowel (index into `livevowel::VOWELS` order: AA AE AH AO EH ER IH IY UH UW), frames `start..end`; `part` counts the
+/// pieces of one vowel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piece {
+    pub vowel: usize,
+    pub start: usize,
+    pub end: usize,
+    pub part: usize,
+}
+
+/// Frames of one piece of a long vowel.
+pub const PIECE: usize = 15;
+
+/// The search with its vowels cut for measuring: a vowel under two pieces long is one piece, given when it has ended; a longer one is given in
+/// pieces of 0.15 s from its start while it lasts, each once the vowel is known to go on for another, and the rest when it ends.
+pub struct VowelStream {
+    search: PhoneSearch,
+    segs: Vec<Seg>,
+    /// frames of the open vowel already given, and in how many pieces
+    given: (usize, usize),
+}
+
+fn vowel_of(cls: usize) -> Option<usize> {
+    crate::livevowel::VOWEL_IDS.iter().position(|&v| v == cls)
+}
+
+impl VowelStream {
+    pub fn new(p: SegParams) -> VowelStream {
+        VowelStream { search: PhoneSearch::new(p), segs: vec![], given: (0, 0) }
+    }
+
+    /// Log posteriors (frames x `NC`); new pieces are appended to `out`.
+    pub fn push(&mut self, lp: &[f32], log_prior: &[f32], out: &mut Vec<Piece>) {
+        for r in lp.chunks_exact(NC) {
+            self.search.push(r, log_prior, &mut self.segs);
+            self.cut(out);
+        }
+    }
+
+    pub fn finish(&mut self, out: &mut Vec<Piece>) {
+        self.search.finish(&mut self.segs);
+        self.cut(out);
+    }
+
+    fn cut(&mut self, out: &mut Vec<Piece>) {
+        for s in std::mem::take(&mut self.segs) {
+            self.take(s, out);
+            if let (Some(vowel), true) = (vowel_of(s.cls), s.end > s.start + self.given.0) {
+                out.push(Piece { vowel, start: s.start + self.given.0, end: s.end, part: self.given.1 });
+            }
+            self.given = (0, 0);
+        }
+        if let Some(s) = self.search.open() {
+            self.take(s, out);
+        }
+    }
+
+    fn take(&mut self, s: Seg, out: &mut Vec<Piece>) {
+        let Some(vowel) = vowel_of(s.cls) else { return };
+        while s.start + self.given.0 + 2 * PIECE <= s.end {
+            let start = s.start + self.given.0;
+            out.push(Piece { vowel, start, end: start + PIECE, part: self.given.1 });
+            self.given = (self.given.0 + PIECE, self.given.1 + 1);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,5 +240,25 @@ mod tests {
         rows.iter().for_each(|r| s.push(r, &[0.0; NC], &mut out));
         assert_eq!(out.len(), 1);
         assert_eq!(s.open(), Some(Seg { cls: 1, start: 10, end: 500, done: false }));
+    }
+
+    #[test]
+    fn short_vowels_give_one_piece_and_held_ones_a_piece_every_150_ms() {
+        let rows = lp(&[(0, 10), (1, 29), (29, 10), (18, 100), (6, 20), (0, 20)], 0.8);
+        let mut s = VowelStream::new(SegParams::default());
+        let mut out = vec![];
+        let mut seen = vec![];
+        for r in &rows {
+            s.push(r, &[0.0; NC], &mut out);
+            seen.push(out.len());
+        }
+        s.finish(&mut out);
+        let hold: Vec<_> = out[1..].iter().map(|q| (q.vowel, q.start, q.end, q.part)).collect();
+        assert_eq!(out[0], Piece { vowel: 0, start: 10, end: 39, part: 0 });
+        assert_eq!(hold[..2], [(7, 49, 64, 0), (7, 64, 79, 1)]);
+        assert_eq!(hold.last(), Some(&(7, 124, 149, 5)), "the rest; the diphthong after it gives nothing");
+        assert_eq!(hold.len(), 6);
+        // the first piece of the hold is out while it lasts: 0.3 s of vowel and the lag
+        assert_eq!(seen.iter().position(|&n| n == 2), Some(49 + 30 - 1 + SegParams::default().lag));
     }
 }

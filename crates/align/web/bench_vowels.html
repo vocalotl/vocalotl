@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>single vowels bench</title>
+<script type="module">
+  import { loadAligner } from './align.js';
+  // Cost of one value per vowel (docs/research/prereg-live-vowels-3.md) per 100 ms block: the labeller with its phone search, then the
+  // dsp's measurement of the vowels it finished. F0 frames come from a file (the pitch tracker is timed elsewhere).
+  const get = async (u) => (await fetch(u)).arrayBuffer();
+  window.runVowels = async ({ wasm, dsp, model, audio, f0 }) => {
+    const eng = await loadAligner(wasm, model);
+    const { instance } = await WebAssembly.instantiate(await get(dsp), {});
+    const w = instance.exports;
+    const put = (v) => {
+      const p = w.vl_alloc(v.byteLength || 4);
+      new Uint8Array(w.memory.buffer, p, v.byteLength).set(
+        new Uint8Array(v.buffer, v.byteOffset, v.byteLength),
+      );
+      return p;
+    };
+    const x = new Float32Array(await get(audio));
+    const hz = new Float32Array(await get(f0));
+    const look = eng.liveVowelStart();
+    w.vl_vowel_open();
+    const label = [];
+    const value = [];
+    let pieces = 0;
+    for (let i = 0; i + 1600 <= x.length; i += 1600) {
+      const b = x.subarray(i, i + 1600);
+      const h = hz.subarray(i / 160, i / 160 + 10);
+      const t0 = performance.now();
+      eng.liveVowelPush(b);
+      const q = eng.liveVowelPieces();
+      const t1 = performance.now();
+      const [p, a, c] = [put(b), put(h), put(q)];
+      w.vl_free_result(
+        w.vl_vowel_push(p, b.length, a, h.length, c, q.length / 4),
+      );
+      w.vl_free(p, b.byteLength);
+      w.vl_free(a, h.byteLength || 4);
+      w.vl_free(c, q.byteLength || 4);
+      label.push(t1 - t0);
+      value.push(performance.now() - t1);
+      pieces += q.length / 4;
+    }
+    return {
+      look,
+      pieces,
+      label,
+      value,
+      alignMB: eng.memoryBytes() / 1048576,
+      dspMB: w.memory.buffer.byteLength / 1048576,
+    };
+  };
+  window.ready = true;
+</script>
