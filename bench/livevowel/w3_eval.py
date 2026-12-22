@@ -178,6 +178,21 @@ def follow(ss, name, model, cmudict, lag, case):
         ]
 
 
+def rust_segments(ss, name, model, **p):
+    """The shipped search (crates/align vowelseg.rs) on the posteriors -> per stream segments and weights."""
+    with tempfile.TemporaryDirectory() as t:
+        with open(f"{t}/l.tsv", "w") as f:
+            f.writelines(f"{s.base}.{name}.lp\t{t}/{i}.out\n" for i, s in enumerate(ss))
+        o = [x for k, v in p.items() for x in (f"--{k}", str(v))]
+        subprocess.run([WV, f"{t}/l.tsv", "--segments", model, *o], check=True)
+        out = []
+        for i in range(len(ss)):
+            r = np.fromfile(f"{t}/{i}.out", np.float32).reshape(-1, 3).astype(int)
+            r = r[G[r[:, 2]] >= 0]
+            out.append((r[:, :2], onehot(G[r[:, 2]])))
+        return out
+
+
 def merge_follow(rows, free):
     """Vowels of the followed text; inside its garbage and nowhere else the free decoding's segments (their centre decides)."""
     seg, w = free
@@ -685,13 +700,6 @@ def main():
             print("   ", b["confusions"])
             grid = [("frames", dict(theta=0.5)), ("frames", dict(theta=0.0))]
             vg = [dict(kappa=1.0, lm=1.0, alpha=0.5)]
-            if a.sweep:
-                vg = [
-                    dict(kappa=k, lm=l, alpha=al)
-                    for k in (0.5, 1.0)
-                    for l in (0.3, 0.6, 1.0)
-                    for al in (0.0, 0.3, 0.6)
-                ]
             grid += [("vit", p) for p in vg]
             prior = np.log(np.exp(np.concatenate([s.lp(n) for s in gs])).mean(0) + 1e-6)
             for kind, p in grid:
@@ -704,7 +712,7 @@ def main():
                     continue
                 for mode, beta in (
                     (("log", 0.5), ("log", 1.0), ("log", 2.0), ("mean", 1.0))
-                    if a.sweep or kind == "vit"
+                    if kind == "vit"
                     else ()
                 ):
                     put(
@@ -721,6 +729,20 @@ def main():
                     w[q >= 0] = onehot(q[q >= 0])
                     tl.append(w)
                 put(f"{tag} + true label", ivs, tl, meas=meas)
+            if files[n] != "have":
+                for p in [dict(lag=x) for x in (5, 10, 15, 20, 30, 50)] + [
+                    dict(lag=30, kappa=k, lm=l, alpha=al)
+                    for k in (0.5, 0.7, 1.0)
+                    for l in (0.5, 1.0)
+                    for al in (0.2, 0.5, 0.8)
+                    if a.sweep
+                ]:
+                    d = rust_segments(gs, n, files[n], **p)
+                    put(
+                        f"{n} search " + ",".join(f"{v:g}" for v in p.values()),
+                        [seg_time(x[0]) for x in d],
+                        [x[1] for x in d],
+                    )
             if a.has_text and any(any(s.text) for s in gs):
                 free = list(
                     ex.map(

@@ -5,6 +5,8 @@
 //! With --recorded: per line `utterance.wav<TAB>text<TAB>out.f32`; out: the vowels the recorded path (known text, `process_utt`) finds, rows of
 //! (start, end, vowel index).
 //!        vocalotl-wholevowel LIST.tsv --follow CMUDICT --prior MODEL.bin [--lag 30] [--threads N]
+//!        vocalotl-wholevowel LIST.tsv --segments MODEL.bin [--lag 20] [--kappa 1] [--lm 1] [--alpha 0.5] [--threads N]
+//! With --segments: per line `posteriors.lp<TAB>out.f32`: the shipped search (`vowelseg::PhoneSearch`), rows of (first frame, end frame, class).
 //! With --follow: per line `posteriors.lp<TAB>sentence|sentence|...<TAB>out.f32`: the known text followed live over a labeller's posteriors (the
 //! passage tracker's graph with skips, repeats, jumps between sentences and garbage), each frame decided `--lag` frames later; rows of
 //! (first frame, end frame, phone class; -2 = speech that is not the text). Words missing from the dictionary are left to garbage.
@@ -17,6 +19,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use vocalotl_align::decode::{self, Online};
 use vocalotl_align::live::{live_params, LagRing};
+use vocalotl_align::vowelseg::{PhoneSearch, SegParams};
 use vocalotl_dsp::f0::{track_f0, F0Track, F0_CENSOR_HZ};
 use vocalotl_dsp::formants::Tracker;
 use vocalotl_dsp::hstw::HarmonicScratch;
@@ -200,6 +203,22 @@ fn follow(rows: &[Vec<&str>], cmudict: &str, prior: &str, lag: usize, threads: u
     });
 }
 
+fn segments(rows: &[Vec<&str>], prior: &str, p: SegParams, threads: usize) {
+    let m = vocalotl_align::cnn::Model::load(&std::fs::read(prior).expect("model")).expect("model");
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..threads.max(1) {
+            s.spawn(|| loop {
+                let Some(r) = rows.get(next.fetch_add(1, Ordering::SeqCst)) else { break };
+                let (mut q, mut out) = (PhoneSearch::new(p), vec![]);
+                read_f32(r[0]).chunks_exact(m.ncls).for_each(|x| q.push(x, &m.log_prior, &mut out));
+                q.finish(&mut out);
+                write_f32(r[1], &out.iter().flat_map(|g| [g.start as f32, g.end as f32, g.cls as f32]).collect::<Vec<f32>>());
+            });
+        }
+    });
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let arg = |k: &str, d: f64| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)?.parse().ok()).unwrap_or(d);
@@ -212,6 +231,17 @@ fn main() {
     if let Some(d) = a.iter().position(|x| x == "--follow").map(|i| &a[i + 1]) {
         let m = a.iter().position(|x| x == "--prior").map(|i| &a[i + 1]).expect("--prior MODEL.bin");
         return follow(&rows, d, m, arg("--lag", 30.0) as usize, threads);
+    }
+    if let Some(m) = a.iter().position(|x| x == "--segments").map(|i| &a[i + 1]) {
+        let d = SegParams::default();
+        let p = SegParams {
+            kappa: arg("--kappa", d.kappa as f64) as f32,
+            lm: arg("--lm", d.lm as f64) as f32,
+            alpha: arg("--alpha", d.alpha as f64) as f32,
+            lag: arg("--lag", d.lag as f64) as usize,
+            ..d
+        };
+        return segments(&rows, m, p, threads);
     }
     let lm = LiveModels::frozen();
     for (i, v) in VOWELS.iter().enumerate() {
