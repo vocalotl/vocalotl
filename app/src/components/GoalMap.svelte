@@ -121,11 +121,11 @@
   <svg viewBox="0 0 {W} {h}" role="img" aria-label={label} style="height:{h}px" data-testid="goal-map">
     {#each xt as t (t)}
       <line x1={lx(t)} x2={lx(t)} y1={P.t} y2={h - P.b} stroke="var(--grid)" />
-      <text x={lx(t)} y={h - P.b + 16} text-anchor="middle" class="tk">{t}</text>
+      <text x={lx(t)} y={h - P.b + 16} text-anchor="middle" >{t}</text>
     {/each}
     {#each yt as t (t)}
       <line x1={P.l} x2={W - P.r} y1={ly(t)} y2={ly(t)} stroke="var(--grid)" />
-      <text x={P.l - 8} y={ly(t) + 4} text-anchor="end" class="tk">{resPct(t)}</text>
+      <text x={P.l - 8} y={ly(t) + 4} text-anchor="end" >{resPct(t)}</text>
     {/each}
     {#if strips?.f0}
       <rect x={lx(strips.f0[0])} y={P.t} width={lx(strips.f0[1]) - lx(strips.f0[0])} height={h - P.t - P.b} fill="var(--surface-2)" stroke="var(--border-strong)" stroke-dasharray="3 3" />

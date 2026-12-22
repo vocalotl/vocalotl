@@ -124,6 +124,10 @@
     background: var(--surface-2);
     color: var(--text);
   }
+  .pillx.neu {
+    background: var(--surface-2);
+    color: var(--text);
+  }
   .pillx.ph {
     background: transparent;
   }

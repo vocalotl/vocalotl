@@ -297,6 +297,11 @@ goalDraft.back = false;
 />
 
 <style>
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
   .twocol {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;

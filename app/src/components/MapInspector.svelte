@@ -602,6 +602,9 @@
     flex-direction: column;
     gap: var(--sp-3);
   }
+  .col.heard {
+    gap: var(--sp-3);
+  }
   .col h3 {
     margin: 0;
   }

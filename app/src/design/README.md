@@ -35,7 +35,7 @@ Own, small. Tokens in `tokens.css` (CSS custom properties), base styles in `base
   diamond and 95% whisker on a third; text summary in `aria-label`. Dataviz anatomy: bars 10 px with rounded ends, hairline grid, 2 px
   surface ring on the marker. SVG text is 11 px (not a type token: it is drawn in a fixed-width viewBox that scales with the card).
 - **Primitives:** screens are built from these; behaviour from Bits UI (headless) where a control needs it, no pre-styled kit.
-  Actions: `Button`, `IconButton` (icon with tooltip), `RoundButton` (44 px circle, button or link), `ActionMenu` (the `...` menu),
+  Actions: `Button`, `IconButton` (icon with tooltip), `RoundButton` (44 px circle, button or link), `ActionMenu` (every menu: the `...` actions and the microphone choice, with the menu styles),
   `ConfirmDialog`. State: `Chip` (filter), `DisclosureChip` (opens a panel), `Segmented`, `Switch`, `Collapsible`. Surfaces: `Card`
   (`as="section"`, `href`, `lift`), `CardHead`, `Sheet`, `Toast`. Marks: `Badge`, `IconBadge`, `GroupMark` (Female, Male, you), `ValuePill`.
 - **Component check** (`scripts/check-components.mjs`, first step of `npm run check`): outside this folder no raw `<button>`, no

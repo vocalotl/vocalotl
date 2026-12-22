@@ -364,7 +364,6 @@
           {@const top = ys(p.hi ?? p.v)}
           <g
             class="pt"
-            class:sel={p.id === selected}
             style:--i={Math.min(i, 12)}
             data-testid="pt-{kind}"
           >
@@ -396,7 +395,6 @@
             <circle
               class="dot"
               class:other={other.has(p.id) || !!p.why}
-              class:hollow={!!p.why}
               cx={x(p.t)}
               cy={ys(p.v)}
               r={i === pts.length - 1 ? 7 : 5.5}

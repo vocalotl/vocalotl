@@ -29,7 +29,7 @@
   <span class="span" style="left:{l}%;width:{h - l}%"></span>
   {#if has}<span class="you" style="left:{posOf(range, value)}%"></span>{/if}
   <span class="lbl" style="left:{l}%">{rangeText[0]}</span>
-  <span class="lbl r" style="right:{100 - h}%">{rangeText[1]}</span>
+  <span class="lbl" style="right:{100 - h}%">{rangeText[1]}</span>
 </div>
 
 <style>

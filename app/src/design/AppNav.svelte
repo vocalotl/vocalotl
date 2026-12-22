@@ -85,7 +85,7 @@
             data-testid="nav-{r.id}"
           >
             <Ic size={22} aria-hidden="true" />
-            <span class="lbl-wide">{r.label}</span>
+            <span>{r.label}</span>
           </a>
         </li>
       {/each}
@@ -98,7 +98,7 @@
         data-testid="nav-settings"
       >
         <Settings size={22} aria-hidden="true" />
-        <span class="lbl-wide">Settings</span>
+        <span>Settings</span>
       </a>
     </div>
   </nav>

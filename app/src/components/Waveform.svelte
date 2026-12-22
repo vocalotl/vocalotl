@@ -155,7 +155,7 @@
     <span class="num small muted times" data-testid="wave-time"
       >{clock(pos * dur)} / {clock(dur)}
       {#if where}
-        <span class="where"> · {where}</span>
+        <span> · {where}</span>
       {/if}
     </span>
   </div>

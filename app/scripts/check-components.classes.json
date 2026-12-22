@@ -1,0 +1,14 @@
+{
+  "components/CalendarStrip.svelte": {
+    "corner": "the empty first cell of the calendar grid, which needs no style"
+  },
+  "components/HomeFirst.svelte": {
+    "copy": "the text column of the hero grid, placed by the grid itself"
+  },
+  "components/LatestCard.svelte": {
+    "latest": "e2e hook; the card's layout is its .fill"
+  },
+  "components/MapPlot.svelte": {
+    "dots": "e2e hook for the plotted points"
+  }
+}

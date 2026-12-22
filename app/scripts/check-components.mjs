@@ -7,6 +7,10 @@
 //   css-import    a stylesheet, which is never scoped
 // Exceptions are in check-components.allow.json as exact counts with a reason, so a new one fails and a removed one must
 // be taken off the list.
+// In every component, src/design too, it also reports a class in the markup that no style reaches: not the component's
+// own <style> (which reaches its own elements only, not what it passes to another component), not a :global() selector
+// and not a stylesheet. A class that is there for something else (a test hook, a script) is listed with the reason in
+// check-components.classes.json.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -142,17 +146,169 @@ export function checkFolder(src) {
   return byFile;
 }
 
+/// The class names a `class` expression can produce. A piece glued to a value (`tone-{x}`) is not a whole name.
+function classNames(e, out = []) {
+  if (!e) return out;
+  const words = (text, gluedStart, gluedEnd) => {
+    const w = text.split(/\s+/);
+    if (gluedStart) w.shift();
+    if (gluedEnd) w.pop();
+    out.push(...w.filter(Boolean));
+  };
+  const parts = (list, isText, text, value) =>
+    list.forEach((p, i) => {
+      if (!isText(p)) return classNames(value(p), out);
+      const t = text(p);
+      words(t, i > 0 && /^\S/.test(t), i < list.length - 1 && /\S$/.test(t));
+    });
+  if (Array.isArray(e))
+    parts(e, (p) => p.type === 'Text', (p) => p.data, (p) => p.expression);
+  else if (e.type === 'ExpressionTag') classNames(e.expression, out);
+  else if (e.type === 'Literal' && typeof e.value === 'string')
+    words(e.value);
+  else if (e.type === 'TemplateLiteral')
+    parts(
+      e.quasis.flatMap((q, i) => [q, ...e.expressions.slice(i, i + 1)]),
+      (p) => p.type === 'TemplateElement',
+      (p) => p.value.raw,
+      (p) => p,
+    );
+  else if (e.type === 'ConditionalExpression')
+    [e.consequent, e.alternate].forEach((n) => classNames(n, out));
+  else if (e.type === 'LogicalExpression')
+    (e.operator === '&&' ? [e.right] : [e.left, e.right]).forEach((n) =>
+      classNames(n, out),
+    );
+  else if (e.type === 'BinaryExpression' && e.operator === '+')
+    [e.left, e.right].forEach((n) => classNames(n, out));
+  else if (e.type === 'ArrayExpression')
+    e.elements.forEach((n) => classNames(n, out));
+  else if (e.type === 'ObjectExpression')
+    for (const p of e.properties)
+      if (p.type === 'Property') out.push(p.key.name ?? String(p.key.value));
+  return out;
+}
+
+/// The classes a stylesheet's selectors name, split into those of this component and those that match anywhere.
+function styledClasses(sheet, allGlobal, own, global) {
+  const selector = (node, isGlobal) => {
+    // `:global .a` and `:global { .a {} }`: everything from the bare `:global` on matches anywhere
+    let g = isGlobal;
+    for (const relative of node.children)
+      for (const s of relative.selectors) {
+        if (s.type === 'PseudoClassSelector' && s.name === 'global' && !s.args)
+          g = true;
+        else if (s.type === 'ClassSelector') (g ? global : own).add(s.name);
+        else if (s.type === 'PseudoClassSelector' && s.args)
+          for (const c of s.args.children)
+            selector(c, g || s.name === 'global');
+      }
+    return g;
+  };
+  const walk = (nodes, isGlobal) => {
+    for (const n of nodes) {
+      if (n.type === 'Rule') {
+        const inner = n.prelude.children.map((c) => selector(c, isGlobal));
+        walk(n.block.children, inner.every(Boolean));
+      } else if (n.type === 'Atrule' && n.block && !/keyframes$/.test(n.name))
+        walk(n.block.children, isGlobal);
+    }
+  };
+  walk(sheet.children, allGlobal);
+}
+
+/// Classes used in the markup of `components` (`{ file: source }`) that neither the component nor a global style names.
+/// `sheets` are the sources of the .css files, which match anywhere once loaded.
+export function unstyledClasses(components, sheets) {
+  const global = new Set();
+  for (const css of sheets)
+    styledClasses(
+      parse(`<style>${css}</style>`, { modern: true }).css,
+      true,
+      global,
+      global,
+    );
+  const files = Object.entries(components).map(([file, source]) => {
+    const ast = parse(source, { modern: true });
+    const own = new Set();
+    if (ast.css) styledClasses(ast.css, false, own, global);
+    const used = [];
+    const markup = (node) => {
+      if (Array.isArray(node)) return node.forEach(markup);
+      if (!node || typeof node !== 'object') return;
+      // a component's element is not this component's: its scoped styles do not reach it
+      const element = ['RegularElement', 'SvelteElement'].includes(node.type);
+      for (const a of node.attributes ?? []) {
+        const names =
+          a.type === 'ClassDirective'
+            ? [a.name]
+            : a.type === 'Attribute' && a.name === 'class' && a.value !== true
+              ? classNames(a.value)
+              : [];
+        const line = source.slice(0, a.start).split('\n').length;
+        for (const name of names) used.push({ name, line, element });
+      }
+      for (const [k, v] of Object.entries(node))
+        if (k !== 'metadata' && k !== 'attributes') markup(v);
+    };
+    markup(ast.fragment);
+    return { file, own, used };
+  });
+  // only now is every :global() of every component known
+  return files.flatMap(({ file, own, used }) =>
+    used
+      .filter((u) => !global.has(u.name) && !(u.element && own.has(u.name)))
+      .map((u) => ({ file, line: u.line, name: u.name })),
+  );
+}
+
+/// Compare the unstyled classes with the allow-list (`{ file: { class: reason } }`); returns what is wrong, in words.
+export function compareClasses(found, allow) {
+  const problems = found
+    .filter((f) => !allow[f.file]?.[f.name])
+    .map(
+      (f) => `${f.file}: line ${f.line}: class "${f.name}" has no style that reaches it`,
+    );
+  for (const [file, names] of Object.entries(allow))
+    for (const name of Object.keys(names))
+      if (!found.some((f) => f.file === file && f.name === name))
+        problems.push(
+          `${file}: class "${name}" is in check-components.classes.json but is not unstyled: take it off`,
+        );
+  return problems;
+}
+
+/// The unstyled classes of every .svelte file under `src`.
+export function checkClasses(src) {
+  const components = {};
+  const sheets = [];
+  for (const name of readdirSync(src, { recursive: true })) {
+    const read = () => readFileSync(join(src, name), 'utf8');
+    if (name.endsWith('.svelte'))
+      components[name.replaceAll('\\', '/')] = read();
+    else if (name.endsWith('.css')) sheets.push(read());
+  }
+  return unstyledClasses(components, sheets);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const app = resolve(import.meta.dirname, '..');
   const byFile = checkFolder(join(app, 'src'));
   if (process.argv.includes('--list')) {
     for (const [file, found] of Object.entries(byFile))
       for (const f of found) console.log(`${file}:${f.line} ${f.rule} ${f.what}`);
+    for (const f of checkClasses(join(app, 'src')))
+      console.log(`${f.file}:${f.line} unstyled-class ${f.name}`);
   } else {
-    const allow = JSON.parse(
-      readFileSync(join(import.meta.dirname, 'check-components.allow.json')),
-    );
-    const problems = compare(byFile, allow);
+    const read = (name) =>
+      JSON.parse(readFileSync(join(import.meta.dirname, name)));
+    const problems = [
+      ...compare(byFile, read('check-components.allow.json')),
+      ...compareClasses(
+        checkClasses(join(app, 'src')),
+        read('check-components.classes.json'),
+      ),
+    ];
     if (problems.length) {
       console.error(
         `${problems.join('\n')}\nUse the primitives in src/design, and scope styles to the component (scripts/check-components.mjs).`,

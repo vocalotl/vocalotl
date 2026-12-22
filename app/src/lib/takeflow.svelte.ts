@@ -227,8 +227,9 @@ export class TakeFlow {
       await this.#openMic(id);
       this.#beginCheck();
     } catch (e) {
-      this.error = explainError(e);
-      this.reset();
+      const msg = explainError(e);
+      this.reset(); // clears the error, so it is set after
+      this.error = msg;
     }
   };
 

@@ -61,6 +61,16 @@ details > summary {
 .muted {
   color: var(--text-muted);
 }
+/* the mockups' shared utilities (docs/design/mockups/assets/ui.css) */
+.sm {
+  font-size: var(--fs-sm);
+}
+.xs {
+  font-size: var(--fs-xs);
+}
+.spacer {
+  flex: 1;
+}
 .small {
   font-size: var(--text-sm);
 }
@@ -122,7 +132,8 @@ time {
 .num {
   font-weight: 600;
 }
-/* Dialog, alert dialog and menus (Bits UI portals): overlay scrim, dialog radius 24, elevation 3, scale .97 plus fade. */
+/* Dialog and alert dialog (Bits UI portals): overlay scrim, dialog radius 24, elevation 3, scale .97 plus fade. Menus are
+   styled in ActionMenu.svelte. */
 .overlay {
   position: fixed;
   inset: 0;
@@ -157,13 +168,6 @@ time {
 }
 .dialog-close {
   margin-top: var(--sp-4);
-}
-.menu-item.danger {
-  color: var(--danger);
-}
-.menu-item[data-disabled] {
-  color: var(--text-muted);
-  opacity: 0.6;
 }
 @keyframes fade {
   from {
