@@ -44,7 +44,7 @@
       head={['Band', 'Score', 'Voices', 'Labelled female']}
       rows={
         TEST1_BANDS.map((b, i) => [
-          [BAND_TITLE[0], 'In between', BAND_TITLE[4]][i],
+          [BAND_TITLE[0], 'Ambiguous', BAND_TITLE[4]][i],
           BAND_RANGE[i],
           b.n,
           b.f,
@@ -58,7 +58,6 @@
       head={['Group', 'Voices', 'AUC', 'Calibration error', 'Less certain']}
       rows={TEST1_GROUPS.map((r) => [...r])}
     />
-    <p class="src">test1_locked_fold.txt</p>
   </Card>
 
   <Card as="section" aria-labelledby="e2">
@@ -68,7 +67,6 @@
       head={['Measure', 'Result']}
       rows={EARS_SUMMARY.map((r) => [...r])}
     />
-    <p class="src">test2_ears.txt</p>
   </Card>
 
   <Card as="section" aria-labelledby="e3">
@@ -90,7 +88,6 @@
       ]}
       rows={SAA_PITCH.map((r) => [...r])}
     />
-    <p class="src">test3_saa.txt</p>
   </Card>
 
   <Card as="section" aria-labelledby="e4">
@@ -100,7 +97,7 @@
       head={['Group', 'Voices', 'Agreement', '95 % range']}
       rows={LISTENERS.map((r) => [...r])}
     />
-    <p class="src">test1_locked_fold.txt, LibriTTS-P</p>
+    <p class="src">LibriTTS-P</p>
   </Card>
 
   <Card as="section" aria-labelledby="e5">
@@ -110,7 +107,7 @@
       head={['Change', 'Score moved']}
       rows={RERUNS.map((r) => [...r])}
     />
-    <p class="src">test4_perception.txt · direction only</p>
+    <p class="src">Direction only</p>
   </Card>
 
   <Card as="section" aria-labelledby="e6">

@@ -387,6 +387,12 @@ describe('no count under 10 speakers on the evidence page', () => {
     expect(cells.filter(small)).toEqual([]);
     cleanup();
   });
+  it('shows no project file name and no "middle" as a result', () => {
+    const { container } = render(PerceptionEvidence);
+    expect(container.textContent).not.toMatch(/\w\.(md|txt|jsonl?)\b/i);
+    expect(container.textContent).not.toMatch(/\bmiddle\b|in between/i);
+    cleanup();
+  });
   it('leaves no small rest between a total and its parts', () => {
     // counts that could be subtracted from one another are rounded down to tens
     for (const n of [

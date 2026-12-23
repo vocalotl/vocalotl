@@ -73,7 +73,7 @@
     heard?: HeardTable;
     /** Your latest result (only while the estimate is shown everywhere), null when less certain. */
     you?: YourHeard;
-    /** "Heard in between" is on: those voices are drawn as rings. */
+    /** "Heard as ambiguous" is on: those voices are drawn as rings. */
     highlight?: boolean;
     /** The goal's target bands. */
     goal?: { f0: [number, number] | null; sc: [number, number] | null } | null;
