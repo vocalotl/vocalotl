@@ -1,7 +1,14 @@
 // M3c: what the perception estimate shows (pure). Range and wording, the seven cues quantified (value, likely range, pull,
 // effect in one recording, noise band), the "less certain" detail. The model itself is `m3.ts`; nothing here feeds goals,
 // progress verdicts, Home or `change.ts`. Nothing here is sent anywhere.
-import { stToHz } from './units';
+import {
+  CUE_IDS,
+  fmtCue,
+  TEXT,
+  toDisplay,
+  type CueText,
+  type IconKey,
+} from './measures';
 import type { AnalysisResult, Cues } from './analysis';
 import { bandCut, REASON_TEXT } from './quality';
 import {
@@ -14,21 +21,6 @@ import {
 } from './m3';
 import { rangeTitle, takeHeard, type Heard } from './heard';
 
-// ---------- noise bands (the smallest change between two recordings that is more than noise) ----------
-/// One place for every noise band. Sources:
-///  - pitch 3.8 st and resonance 7.6 %: `change.ts` (SDC_F0_REL, SDC_SCALE_REL; docs/research/pitch-sdc-locked-results.md);
-///  - f0_p90 6.8 st, f0_sd 2.6 st, f2n 0.11, /s/ peak x/÷ 1.24, vowel spread 0.14: docs/research/cue-repeatability-results.md
-///    (the five cues that failed the registered repeatability criterion; they carry the Experimental badge).
-export const NOISE_BAND = {
-  f0_med: { text: '3.8 st', experimental: false },
-  f0_p90: { text: '6.8 st', experimental: true },
-  f0_sd: { text: '2.6 st', experimental: true },
-  ln_s: { text: '7.6 %', experimental: false },
-  f2n: { text: '0.11', experimental: true },
-  ln_speak: { text: '×/÷ 1.24', experimental: true },
-  vdisp: { text: '0.14', experimental: true },
-} as const satisfies Record<M3Cue, { text: string; experimental: boolean }>;
-
 // ---------- bands ----------
 /// Names of the five probability bands, in the evidence tables.
 export const BAND_TITLE = [
@@ -40,117 +32,17 @@ export const BAND_TITLE = [
 ] as const;
 
 // ---------- cues ----------
-export type IconKey =
-  | 'audio-lines'
-  | 'trending-up'
-  | 'activity'
-  | 'waves'
-  | 'scan-search'
-  | 'audio-waveform'
-  | 'move-horizontal';
-
-export interface CueMeta {
+export interface CueMeta extends CueText {
   id: M3Cue;
-  name: string;
-  icon: IconKey;
   /** +1: a higher value pulls toward feminine; 0: no steady direction. */
   pull: 1 | 0;
-  /** Plain explanation (behind a tap on the cues page). */
-  what: string;
-  /** Why the cue may be missing. */
-  missing: string;
 }
 
-export const CUES: CueMeta[] = [
-  {
-    id: 'f0_med',
-    name: 'Pitch',
-    icon: 'audio-lines',
-    pull: 1,
-    what: 'Middle pitch of your voiced speech. Same as the Pitch tile.',
-    missing: 'Under 2 s of voiced speech.',
-  },
-  {
-    id: 'f0_p90',
-    name: 'Upper pitch',
-    icon: 'trending-up',
-    pull: 1,
-    what: 'Pitch in your highest 10 %. Same as “highest 10 % above” in the Pitch tile.',
-    missing: 'Under 2 s of voiced speech.',
-  },
-  {
-    id: 'f0_sd',
-    name: 'Pitch variation',
-    icon: 'activity',
-    pull: 0,
-    what: 'How much your pitch moves, in semitones. Livelier speech is larger.',
-    missing: 'Under 2 s of voiced speech.',
-  },
-  {
-    id: 'ln_s',
-    name: 'Resonance',
-    icon: 'waves',
-    pull: 1,
-    what: 'Vocal tract size from the vowels. 100 % is the reference voice; higher is a shorter tract. Same as the Resonance tile.',
-    missing: 'No usable range for the resonance.',
-  },
-  {
-    id: 'f2n',
-    name: 'Vowel brightness',
-    icon: 'scan-search',
-    pull: 1,
-    what: 'Second formant of your vowels against a reference voice (0 = reference). Brighter is positive.',
-    missing: 'Too few clear vowels.',
-  },
-  {
-    id: 'ln_speak',
-    name: '“s” brightness',
-    icon: 'audio-waveform',
-    pull: 1,
-    what: 'Where the hiss of your “s” is loudest, in kHz. Sharper is higher.',
-    missing: 'No clear “s” sounds, or noise covered them.',
-  },
-  {
-    id: 'vdisp',
-    name: 'Vowel spread',
-    icon: 'move-horizontal',
-    pull: 1,
-    what: 'How far apart your vowels are. A weak cue.',
-    missing: 'Too few different vowels were clear (at least 5 are needed).',
-  },
-];
-
-/// A cue value in the unit shown. `model` values are in the model's units (see `cueVector`).
-export function toDisplay(id: M3Cue, v: number): number {
-  switch (id) {
-    case 'f0_med':
-    case 'f0_p90':
-      return stToHz(v);
-    case 'ln_s':
-      return Math.exp(v) * 100; // % of the reference
-    case 'ln_speak':
-      return Math.exp(v) / 1000; // kHz
-    default:
-      return v;
-  }
-}
-export function fmtCue(id: M3Cue, d: number): string {
-  switch (id) {
-    case 'f0_med':
-    case 'f0_p90':
-      return `${Math.round(d)} Hz`;
-    case 'f0_sd':
-      return `${d.toFixed(1)} st`;
-    case 'ln_s':
-      return `${Math.round(d)} %`;
-    case 'f2n':
-      return `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}`;
-    case 'ln_speak':
-      return `${d.toFixed(1)} kHz`;
-    default:
-      return d.toFixed(2);
-  }
-}
+export const CUES: CueMeta[] = CUE_IDS.map((id) => ({
+  id,
+  ...TEXT[id],
+  pull: id === 'f0_sd' ? 0 : 1,
+}));
 
 // ---------- likely range ----------
 const Phi = (z: number) => 0.5 * (1 + erf(z / Math.SQRT2));
@@ -230,8 +122,6 @@ export interface CueView {
   range: { lo: number; hi: number; min: number; max: number };
   rangeText: [string, string];
   effect: { dir: -1 | 0 | 1; mag: 0 | 1 | 2 | 3 };
-  noise: string;
-  experimental: boolean;
 }
 
 export type PerceptionView =
@@ -285,8 +175,6 @@ function view(
       effect: missing
         ? { dir: 0, mag: 0 }
         : effectOf(r.cueContributions[meta.id]),
-      noise: NOISE_BAND[meta.id].text,
-      experimental: NOISE_BAND[meta.id].experimental,
     };
   });
 }

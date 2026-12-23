@@ -3,14 +3,8 @@
 import { semitones } from './units';
 import { dateText } from './dates';
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale';
-import {
-  reliableChange,
-  SDC_F0_REL,
-  SDC_SCALE_REL,
-  setupOf,
-  direction,
-  type Change,
-} from './change';
+import { reliableChange, setupOf, direction, type Change } from './change';
+import { noiseRel } from './measures';
 import { excludedReason, type Reason } from './quality';
 import type { Session } from './storage';
 
@@ -156,8 +150,8 @@ export interface Trend {
 export function trends(
   oldestFirst: Session[],
   sdc: { scale: number | null; f0: number | null } = {
-    scale: SDC_SCALE_REL,
-    f0: SDC_F0_REL,
+    scale: noiseRel('ln_s'),
+    f0: noiseRel('f0_med'),
   },
 ): Trend[] {
   if (oldestFirst.length < 2) return [];

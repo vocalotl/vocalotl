@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASELINE_N,
-  VQ_BAND_DB,
   VQ_BAND_PROVISIONAL,
   provisionalNote,
   VQ_F0_RANGE_ST,
@@ -13,6 +12,7 @@ import {
   verdictOf,
   voiceQualityMeasure,
 } from './voicequality';
+import { MEASURES } from './measures';
 
 const DAY = 86_400_000;
 interface S {
@@ -52,7 +52,8 @@ const W = (l: S[]) => voiceQualityMeasure(sess(l), 'weight');
 
 describe('baseline', () => {
   it('uses the registered multi-day bands (weight 5.0 dB, breathiness 2.6 dB), neither provisional', () => {
-    expect(VQ_BAND_DB).toEqual({ weight: 5.0, breath: 2.6 });
+    expect(MEASURES.weight.noise.value).toBe(5.0);
+    expect(MEASURES.breath.noise.value).toBe(2.6);
     expect(VQ_BAND_PROVISIONAL).toEqual({ weight: false, breath: false });
     expect(BASELINE_N).toBe(3);
   });
@@ -113,8 +114,8 @@ describe('baseline', () => {
       { id: 'a', w: 0 },
       { id: 'b', w: 0 },
       { id: 'c', w: 0 },
-      { id: 'd', w: VQ_BAND_DB.weight },
-      { id: 'e', w: -(VQ_BAND_DB.weight + 0.01) },
+      { id: 'd', w: MEASURES.weight.noise.value },
+      { id: 'e', w: -(MEASURES.weight.noise.value + 0.01) },
     ]);
     expect(m.points[3].out).toBe(false);
     expect(verdictOf(m.points[4])).toBe('lower');

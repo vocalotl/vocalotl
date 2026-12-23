@@ -7,15 +7,14 @@ import type { M3Cue, M3Model } from './m3';
 import {
   BAND_TITLE,
   CUES,
-  NOISE_BAND,
   effectOf,
   effectWords,
-  fmtCue,
   likelyRange,
   perceptionView,
   posOf,
 } from './perception';
-import { SDC_F0_REL, SDC_SCALE_REL } from './change';
+import { fmtCue } from './measures';
+
 import { parsePerception } from './perceptionSetting';
 import { rangeTitle } from './heard';
 import { fmtRes, fmtResRange, resPct } from './resonance';
@@ -212,23 +211,7 @@ describe('cue effect wording', () => {
   });
 });
 
-describe('noise bands and units', () => {
-  it('constants as registered, with the Experimental flag on exactly five cues', () => {
-    expect(NOISE_BAND.f0_med.text).toBe('3.8 st');
-    expect(NOISE_BAND.ln_s.text).toBe('7.6 %');
-    expect(NOISE_BAND.f0_p90.text).toBe('6.8 st');
-    expect(NOISE_BAND.f0_sd.text).toBe('2.6 st');
-    expect(NOISE_BAND.f2n.text).toBe('0.11');
-    expect(NOISE_BAND.ln_speak.text).toBe('×/÷ 1.24');
-    expect(NOISE_BAND.vdisp.text).toBe('0.14');
-    const exp = CUES.filter((c) => NOISE_BAND[c.id].experimental)
-      .map((c) => c.id)
-      .sort();
-    expect(exp).toEqual(['f0_p90', 'f0_sd', 'f2n', 'ln_speak', 'vdisp']);
-    // the two that come from change.ts agree with it
-    expect(SDC_SCALE_REL).toBe(0.076);
-    expect(2 ** (3.8 / 12) - 1).toBeCloseTo(SDC_F0_REL, 12);
-  });
+describe('ranges and units', () => {
   it('likely ranges are the model class Gaussians, equal weights (the mockup values)', () => {
     const want: Record<M3Cue, [number, number]> = {
       f0_med: [96, 236],
