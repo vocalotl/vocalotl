@@ -1,13 +1,8 @@
 // What a session's details page says about one session and about two sessions. Pure.
 import type { AnalysisResult } from './analysis';
 import type { Bands } from './bands';
-import {
-  reliableChange,
-  SDC_F0_REL,
-  SDC_SCALE_REL,
-  setupOf,
-  type Change,
-} from './change';
+import { reliableChange, setupOf, type Change } from './change';
+import { noiseRel } from './measures';
 import { semitones } from './units';
 import { shownStatus } from './quality';
 import type { Session } from './storage';
@@ -222,7 +217,7 @@ export interface Comparison {
 }
 
 /// The change from session `a` to a later session `b`. Resonance goes through the reliable-change rule (`change.ts`);
-/// pitch is shown as a plain difference, with its own verdict (`pitch.change`, `SDC_F0_REL`) for when the design has a slot.
+/// pitch is shown as a plain difference, with its own verdict (`pitch.change`, `noiseRel`) for when the design has a slot.
 export function compare(a: Session, b: Session): Comparison {
   const ca = a.result.cues;
   const cb = b.result.cues;
@@ -231,13 +226,13 @@ export function compare(a: Session, b: Session): Comparison {
   const change = reliableChange(
     { value: ca.scale, ci: ca.scaleCi, setup: setupOf(a) },
     { value: cb.scale, ci: cb.scaleCi, setup: setupOf(b) },
-    SDC_SCALE_REL,
+    noiseRel('ln_s'),
   );
   const pitchChange = pitchOk
     ? reliableChange(
         { value: ca.f0MedianHz, ci: ca.f0MedianCi, setup: setupOf(a) },
         { value: cb.f0MedianHz, ci: cb.f0MedianCi, setup: setupOf(b) },
-        SDC_F0_REL,
+        noiseRel('f0_med'),
       )
     : null;
   return {

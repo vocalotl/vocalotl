@@ -1,7 +1,7 @@
 // Short descriptions of the numbers: value with its range on one line, at most one sentence. The explanations
 // (what the scale means, how ranges are computed, percentiles) are `details`, shown behind one disclosure.
 import type { Cues, PassageStats } from './analysis';
-import { MIN_F0_VOICED_S } from './quality';
+import { MIN_VOICED_S } from './measures';
 import { fmtRes, resPct } from './resonance';
 import { describeShare, shareBelow, type Reference } from './reference';
 
@@ -25,7 +25,7 @@ export function describePitch(c: Cues): Described {
     return {
       headline: 'Pitch not measured',
       line: 'There was not enough steady voice to measure pitch.',
-      detail: `Only ${c.f0VoicedSeconds.toFixed(1)} seconds of steady voice were found. Pitch needs at least ${MIN_F0_VOICED_S} seconds. Creaky parts are not counted.`,
+      detail: `Only ${c.f0VoicedSeconds.toFixed(1)} seconds of steady voice were found. Pitch needs at least ${MIN_VOICED_S} seconds. Creaky parts are not counted.`,
     };
   const ci = c.f0MedianCi;
   return {

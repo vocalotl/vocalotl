@@ -60,7 +60,7 @@ export const share = (r: Range) => Math.round(onScale(r.hi) - onScale(r.lo));
 export function place(x: number): string {
   if (x < -1) return 'the masculine end';
   if (x < -0.2) return 'the masculine side';
-  if (x <= 0.2) return 'the middle';
+  if (x <= 0.2) return 'ambiguous';
   return x <= 1 ? 'the feminine side' : 'the feminine end';
 }
 export function rangeText(r: Range): string {
@@ -68,7 +68,7 @@ export function rangeText(r: Range): string {
   if (r.hi <= -SCALE_END) return 'past the masculine end';
   const a = place(r.lo);
   const b = place(r.hi);
-  return `${a === b ? a : `${a} to ${b}`}, ${share(r)} % of the scale`;
+  return `${a === b ? a : `from ${a} to ${b}`}, ${share(r)} % of the scale`;
 }
 /** The headline, from the range alone: where the bar lies against the middle mark. */
 export function rangeTitle(r: Range): string {
@@ -77,9 +77,9 @@ export function rangeTitle(r: Range): string {
   if (r.hi < -0.2) return 'May sound masculine';
   const feminine = r.lo >= 0 ? 1 : r.hi <= 0 ? 0 : r.hi / (r.hi - r.lo);
   // a side is named alone only if the bar does not reach past the middle to the other one
-  if (feminine >= 2 / 3 && r.lo >= -0.2) return 'Middle to feminine';
-  if (feminine <= 1 / 3 && r.hi <= 0.2) return 'Masculine to middle';
-  return 'Around the middle';
+  if (feminine >= 2 / 3 && r.lo >= -0.2) return 'Ambiguous to feminine';
+  if (feminine <= 1 / 3 && r.hi <= 0.2) return 'Masculine to ambiguous';
+  return 'Ambiguous';
 }
 /** Your take and its range, for a screen reader. */
 export const takeText = (h: Heard) =>

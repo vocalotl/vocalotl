@@ -27,6 +27,19 @@
     label?: string;
   } = $props();
 
+  // The middle word sits under the middle mark. Where it would reach an end word (narrow box, large text, wide font), it
+  // takes a line of its own below them, still centred.
+  let box = $state(0);
+  let first = $state(0);
+  let middle = $state(0);
+  let last = $state(0);
+  const GAP = 8;
+  const stacked = $derived(
+    ends === 'all' &&
+      box > 0 &&
+      box / 2 < Math.max(first, last) + middle / 2 + GAP,
+  );
+
   /** The bar in per cent of the scale; a range narrower than the stub (one wholly past an end, too) keeps 4 % to draw. */
   const STUB = 4;
   function bar(r: Range) {
@@ -71,12 +84,20 @@
     {/each}
   </div>
   {#if ends !== 'none'}
-    <div class="ends" aria-hidden="true" data-testid="heard-ends">
-      <span>Masculine</span>
+    <div
+      class="ends"
+      class:stacked
+      aria-hidden="true"
+      data-testid="heard-ends"
+      bind:clientWidth={box}
+    >
+      <span bind:offsetWidth={first}>Masculine</span>
       {#if ends === 'all'}
-        <span class="middle">Middle</span>
+        <span class="middle"
+          ><span class="word" bind:offsetWidth={middle}>Ambiguous</span></span
+        >
       {/if}
-      <span>Feminine</span>
+      <span class="last" bind:offsetWidth={last}>Feminine</span>
     </div>
   {/if}
 </div>
@@ -171,8 +192,9 @@
   .ends {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--sp-2);
+    column-gap: var(--sp-2);
     margin-top: 2px;
     font-size: var(--fs-sm);
     color: var(--text-muted);
@@ -181,6 +203,19 @@
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
+  }
+  .word {
+    display: inline-block;
+  }
+  .last {
+    margin-left: auto;
+  }
+  .stacked .middle {
+    position: static;
+    order: 1;
+    flex-basis: 100%;
+    text-align: center;
+    transform: none;
   }
   .small .lane {
     height: 20px;

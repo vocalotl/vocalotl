@@ -26,9 +26,9 @@
     hasTarget?: boolean;
     /** Number of favourite voices; null: there is no goal to hold them. */
     favCount?: number | null;
-    /** Draw the voices heard in between as rings. */
+    /** Draw the voices heard as ambiguous as rings. */
     between?: boolean;
-    /** Voices heard in between; null: no chip (labels on, list view, or the estimate hidden). */
+    /** Voices heard as ambiguous; null: no chip (labels on, list view, or the estimate hidden). */
     betweenCount?: number | null;
   } = $props();
 </script>
@@ -41,7 +41,7 @@
       bind:pressed={between}
       count={betweenCount.toLocaleString('en')}
       data-chip="between"
-      >Heard in between</Chip
+      >Heard as ambiguous</Chip
     >
     <span class="sep" aria-hidden="true"></span>
   {/if}

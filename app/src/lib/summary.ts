@@ -3,7 +3,8 @@
 import { excludedReason } from './quality';
 import type { Session } from './storage';
 import { passageOf } from './passages';
-import { reliableChange, SDC_SCALE_REL, setupOf, type Change } from './change';
+import { reliableChange, setupOf, type Change } from './change';
+import { noiseRel } from './measures';
 
 export interface HomeSummary {
   latest: Session;
@@ -43,7 +44,7 @@ export function summarize(sessionsNewestFirst: Session[]): HomeSummary | null {
     change:
       sessionsNewestFirst.length < 2
         ? null
-        : reliableChange(rd(first), rd(latest), SDC_SCALE_REL),
+        : reliableChange(rd(first), rd(latest), noiseRel('ln_s')),
     // a recording whose resonance is left out of comparisons is not on the sparkline either
     points: [...sessionsNewestFirst]
       .reverse()

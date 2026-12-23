@@ -83,7 +83,7 @@
     start?: { f0: number; scale: number } | null;
     /** Favourite voices (table indices), drawn as stars above everything else. */
     favs?: number[];
-    /** Voices to ring as heard in between (table indices, already filtered); null: the highlight is off. */
+    /** Voices to ring as heard as ambiguous (table indices, already filtered); null: the highlight is off. */
     rings?: number[] | null;
     /** What lies over the page: from `top` down (the phone sheet), from `left` rightwards (the side panel). */
     edges?: () => { top: number; left: number } | undefined;
@@ -414,7 +414,7 @@
     aria-label={
       preview
         ? 'Pitch and resonance map with your position'
-        : `${rings ? 'Voices heard in between are highlighted. ' : ''}Pitch and resonance map. Shift with the left or right arrow steps through the voices, plus and minus zoom, the arrow keys pan, 0 resets, Home jumps to you, Enter plays the selected voice.`
+        : `${rings ? 'Voices heard as ambiguous are highlighted. ' : ''}Pitch and resonance map. Shift with the left or right arrow steps through the voices, plus and minus zoom, the arrow keys pan, 0 resets, Home jumps to you, Enter plays the selected voice.`
     }
     data-testid="plot"
     data-k={view.k.toFixed(3)}

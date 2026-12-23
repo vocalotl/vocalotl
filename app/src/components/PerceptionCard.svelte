@@ -27,6 +27,7 @@
   import HeardRange from './HeardRange.svelte';
   import HeardKey from './HeardKey.svelte';
   import { takeText } from '../lib/heard';
+  import { MIN_VOICED_S } from '../lib/measures';
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
@@ -244,7 +245,7 @@
           </div>
         </div>
         <ul class="chk" aria-label="What was checked">
-          {#each [{ ok: v.voicedS >= 2, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: tile('noise')?.status !== 'warn', label: 'Noise', value: tile('noise')?.status === 'warn' ? (tile('noise')?.value ?? '') : 'Fine' }, { ok: !band && tile('band')?.status !== 'warn', label: 'High sounds', value: band ? 'missing' : tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }] as r (r.label)}
+          {#each [{ ok: v.voicedS >= MIN_VOICED_S, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: tile('noise')?.status !== 'warn', label: 'Noise', value: tile('noise')?.status === 'warn' ? (tile('noise')?.value ?? '') : 'Fine' }, { ok: !band && tile('band')?.status !== 'warn', label: 'High sounds', value: band ? 'missing' : tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }] as r (r.label)}
             <li class:bad={!r.ok}>
               {#if r.ok}
                 <CircleCheck size={18} aria-hidden="true" />
@@ -328,6 +329,8 @@
     font-weight: var(--fw-semibold);
     line-height: var(--lh-snug);
     letter-spacing: var(--tracking-display);
+    /* "Ambiguous" is one word: in large text in a wide font at 320 px it takes some of the card's side padding. */
+    margin-inline: min(0px, calc((100% - 6.25em) / 2));
   }
   .lessrow {
     display: flex;
