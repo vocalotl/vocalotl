@@ -81,7 +81,7 @@ const REASONS: [keyof typeof V, string, string, string, boolean][] = [
 
 test.describe('a take that fails a hard check is not saved', () => {
   for (const [key, reason, head, fix, meter] of REASONS)
-    test(`${key}: "${head}", a Not saved tag, Retake; nothing is stored`, async ({ page }) => {
+    test(`${key}: "${head}", a Not saved tag, Again; nothing is stored`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.goto('./');
       await page
@@ -106,14 +106,14 @@ test.describe('a take that fails a hard check is not saved', () => {
       await expect(page.getByTestId('pitch')).toHaveCount(0);
       await expect(page).not.toHaveURL(/#\/session\//);
       expect(await stored(page)).toBe(0);
-      // Retake from a file goes back to Home to choose another
+      // Again from a file goes back to Home to choose another
       await page.getByTestId('retake').click();
       await expect(page.getByTestId('start-mic')).toBeVisible();
       await page.getByRole('link', { name: 'Progress' }).first().click();
       await expect(page.getByTestId('no-sessions')).toBeVisible();
     });
 
-  test('the microphone path: the text read is not the text on screen -> "Didn’t match the text", Retake goes back to the text', async ({ page }) => {
+  test('the microphone path: the text read is not the text on screen -> "Didn’t match the text", Again goes back to the text', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('./');
     await page.getByTestId('start-mic').click();

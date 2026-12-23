@@ -225,7 +225,7 @@ test('after a take that is not saved the timer is back at 0:00 (B9)', async ({ p
   await page.getByTestId('start-reading').click();
   await page.waitForTimeout(2500);
   await page.getByTestId('stop-reading').click();
-  // a take that fails a hard check is not saved (docs/design/bad-recordings.md); Retake is back at the text with the timer at 0:00
+  // a take that fails a hard check is not saved (docs/design/bad-recordings.md); Again is back at the text with the timer at 0:00
   await expect(page.getByTestId('not-saved')).toBeVisible({ timeout: 60_000 });
   await page.getByTestId('retake').click();
   await expect(page.getByTestId('start-reading')).toBeVisible();

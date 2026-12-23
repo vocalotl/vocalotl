@@ -10,9 +10,11 @@
 
   let {
     oncontinue,
+    opening = false,
     destinations = registeredDestinations(),
   }: {
     oncontinue: () => void;
+    opening?: boolean;
     destinations?: ReturnType<typeof registeredDestinations>;
   } = $props();
 </script>
@@ -47,6 +49,7 @@
       variant="primary"
       size="lg"
       onclick={oncontinue}
+      busy={opening}
       data-testid="first-use-continue"
       >Continue</Button
     >

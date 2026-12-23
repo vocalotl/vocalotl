@@ -1,6 +1,6 @@
 <script lang="ts">
   // A take that failed a hard check (docs/design/bad-recordings.md; mockup docs/design/mockups/badrec.html): the reason as the
-  // headline, a "Not saved" tag, one meter (where the take landed against what is needed), one fix line and Retake. Nothing of
+  // headline, a "Not saved" tag, one meter (where the take landed against what is needed), one fix line and Again. Nothing of
   // the take is stored or shown.
   import FileText from '@lucide/svelte/icons/file-text';
   import Timer from '@lucide/svelte/icons/timer';
@@ -8,7 +8,7 @@
   import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
   import MicOff from '@lucide/svelte/icons/mic-off';
   import SaveOff from '@lucide/svelte/icons/save-off';
-  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import Repeat from '@lucide/svelte/icons/repeat';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import type { Fatal, FatalReason } from '../lib/quality';
@@ -79,10 +79,10 @@
   <Button
     variant="primary"
     size="lg"
-    icon={RotateCcw}
+    icon={Repeat}
     onclick={onretake}
     data-testid="retake"
-    >Retake</Button
+    >Again</Button
   >
 </section>
 

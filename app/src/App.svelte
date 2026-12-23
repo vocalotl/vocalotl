@@ -97,13 +97,30 @@
   const recording = $derived(flow.step === 'recording');
   const clock = $derived(fmtClock(flow.elapsed));
 
+  // Live and the goal screens led back to the running take: its Stop is pointed out, for as long as a toast stays.
+  const CUE_MS = 6000;
+  let cue = $state(false);
+  let cueTimer: ReturnType<typeof setTimeout> | undefined;
+  function showCue() {
+    cue = true;
+    clearTimeout(cueTimer);
+    cueTimer = setTimeout(() => (cue = false), CUE_MS);
+  }
+  $effect(() => {
+    if (recording) return;
+    clearTimeout(cueTimer);
+    cue = false;
+  });
+
   // Another route, by a link, Back, Forward or a changed address. Live and the goal screens draw no navigation, so a
   // running take could not be seen there: it is not left for them. A page put away is covered by `pagehide` below.
   $effect(() => {
     if (router.route === 'home') return;
     untrack(() => {
-      if (flow.step === 'recording' && ownHeader) location.replace('#/');
-      else flow.leaveHome();
+      if (flow.step === 'recording' && ownHeader) {
+        location.replace('#/');
+        showCue();
+      } else flow.leaveHome();
     });
   });
   // Leaving the site would lose a take that is recording or analysed: the browser asks. Listening only then, so that the
@@ -324,6 +341,7 @@
         time={clock}
         onrecord={flow.record}
         onhome={brand}
+        opening={flow.opening}
       />
     {/if}
 
@@ -401,9 +419,13 @@
           onrecord={flow.startMic}
           onfile={flow.chooseFile}
           onopen={openSession}
+          opening={flow.opening}
         />
       {:else if flow.step === 'first-use'}
-        <FirstUse oncontinue={() => void flow.firstUseDone()} />
+        <FirstUse
+          oncontinue={() => void flow.firstUseDone()}
+          opening={flow.opening}
+        />
       {:else if flow.step === 'checking' || flow.step === 'check-result'}
         <SoundCheck
           stage={flow.step === 'checking' ? 'checking' : 'result'}
@@ -430,6 +452,7 @@
           zone={flow.zone}
           bind:saveSession={flow.saveThis}
           {locked}
+          {cue}
           onstart={flow.startReading}
           onstop={flow.pressStop}
           onagain={flow.restartReading}
@@ -460,9 +483,13 @@
         time={clock}
         onrecord={flow.record}
         onhome={brand}
+        opening={flow.opening}
       />
     {/if}
   {/if}
+  <p class="sr-only" role="status">
+    {flow.opening ? 'Starting the microphone' : ''}
+  </p>
 </div>
 
 {#if message}

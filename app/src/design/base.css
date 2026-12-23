@@ -244,6 +244,18 @@ time {
   }
 }
 
+/* The slow ring of a button that is starting the microphone. */
+@keyframes starting {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 var(--breathe, 8px)
+      color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
 /* Under prefers-reduced-motion nothing moves and every transition is a fade of at most 120 ms. */
 @media (prefers-reduced-motion: reduce) {
   *,

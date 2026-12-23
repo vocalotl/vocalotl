@@ -21,7 +21,7 @@ const words = (found: number, garbage: number, spread = false): Fatal =>
   }).fatal!;
 
 describe('the Not saved screen', () => {
-  it('the wrong text: reason, tag, the words meter with a text alternative, one fix line, Retake', async () => {
+  it('the wrong text: reason, tag, the words meter with a text alternative, one fix line, Again', async () => {
     const onretake = vi.fn();
     render(NotSaved, { fatal: words(38, 0.4, true), onretake });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
@@ -35,7 +35,7 @@ describe('the Not saved screen', () => {
       screen.getByRole('img', { name: '38 of 100 words heard; 80 needed.' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Read the words on screen.')).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Retake' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Again' }));
     expect(onretake).toHaveBeenCalledOnce();
   });
   it('too short: the same meter, its own headline and fix', () => {

@@ -25,11 +25,14 @@
     onrecord,
     onfile,
     onopen,
+    opening = false,
   }: {
     reference: Reference | null;
     onrecord: () => void;
     onfile: (e: Event) => void;
     onopen: (s: Session) => void;
+    /** The microphone is being opened. */
+    opening?: boolean;
   } = $props();
 
   let sessions = $state<Session[] | null>(null);
@@ -52,7 +55,7 @@
   </div>
 {:else if !sum}
   <div class="page-home">
-    <HomeFirst {reference} {onrecord} {onfile} />
+    <HomeFirst {reference} {onrecord} {onfile} {opening} />
   </div>
 {:else}
   <div class="page-home">
@@ -74,6 +77,7 @@
           size="lg"
           icon={MicIcon}
           onclick={onrecord}
+          busy={opening}
           title="Start a new session; this one stays saved"
           data-testid="start-mic"
           >New recording</Button

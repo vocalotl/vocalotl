@@ -6,6 +6,7 @@
     size = 'md',
     icon: Icon,
     class: cls = '',
+    busy = false,
     children,
     ...rest
   }: {
@@ -18,19 +19,35 @@
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     /** The page's own placement, next to the primitive's classes. */
     class?: string;
+    /** Its action is under way: the label says "Starting", the width holds and the focus stays. */
+    busy?: boolean;
     children: Snippet;
     [k: string]: unknown;
   } = $props();
 </script>
 
-<Button.Root
-  {...rest}
-  class={['btn', variant, size, cls].filter(Boolean).join(' ')}
->
+{#snippet glyph()}
   {#if Icon}
     <Icon size={size === 'lg' ? 20 : 18} aria-hidden="true" />
   {/if}
-  {@render children()}
+{/snippet}
+
+<Button.Root
+  {...rest}
+  class={['btn', variant, size, cls, busy && 'busy'].filter(Boolean).join(' ')}
+  aria-disabled={busy || undefined}
+>
+  {#if busy}
+    <span class="btn-hold">
+      <span class="idle" aria-hidden="true"
+        >{@render glyph()}{@render children()}</span
+      >
+      <span>{@render glyph()}Starting</span>
+    </span>
+  {:else}
+    {@render glyph()}
+    {@render children()}
+  {/if}
 </Button.Root>
 
 <style>
@@ -65,48 +82,48 @@
     border-radius: var(--r-full);
     font-size: var(--fs-lg);
   }
-  :global(.btn:active:not([disabled])) {
+  :global(.btn:active:not([disabled]):not(.busy)) {
     transform: scale(0.98);
   }
   :global(.btn.primary) {
     background: var(--accent);
     color: var(--on-accent);
   }
-  :global(.btn.primary:hover:not([disabled])) {
+  :global(.btn.primary:hover:not([disabled]):not(.busy)) {
     background: var(--accent-hover);
     box-shadow: var(--elev-2);
   }
-  :global(.btn.primary:active:not([disabled])) {
+  :global(.btn.primary:active:not([disabled]):not(.busy)) {
     background: var(--accent-press);
   }
   :global(.btn.secondary) {
     border-color: var(--border-strong);
   }
-  :global(.btn.secondary:hover:not([disabled])) {
+  :global(.btn.secondary:hover:not([disabled]):not(.busy)) {
     background: var(--surface-2);
   }
-  :global(.btn.secondary:active:not([disabled])) {
+  :global(.btn.secondary:active:not([disabled]):not(.busy)) {
     background: var(--surface-3);
   }
   :global(.btn.tonal) {
     background: var(--accent-soft);
     color: var(--accent-link, var(--accent));
   }
-  :global(.btn.tonal:hover:not([disabled])) {
+  :global(.btn.tonal:hover:not([disabled]):not(.busy)) {
     background: color-mix(in srgb, var(--accent) 18%, var(--surface));
   }
   :global(.btn.ghost) {
     background: transparent;
     color: var(--accent-link, var(--accent));
   }
-  :global(.btn.ghost:hover:not([disabled])) {
+  :global(.btn.ghost:hover:not([disabled]):not(.busy)) {
     background: var(--accent-soft);
   }
   :global(.btn.danger) {
     background: var(--danger);
     color: var(--on-danger);
   }
-  :global(.btn.danger:hover:not([disabled])) {
+  :global(.btn.danger:hover:not([disabled]):not(.busy)) {
     box-shadow: var(--elev-2);
     filter: brightness(0.92);
   }
@@ -115,11 +132,32 @@
     color: var(--danger);
     border-color: var(--danger);
   }
-  :global(.btn.danger-outline:hover:not([disabled])) {
+  :global(.btn.danger-outline:hover:not([disabled]):not(.busy)) {
     background: var(--danger-soft);
   }
   :global(.btn[aria-pressed="true"]:not(.primary)) {
     box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  :global(.btn.busy.busy) {
+    background: var(--accent-soft);
+    color: var(--accent-link, var(--accent));
+    border: 2px solid var(--accent);
+    box-shadow: none;
+    cursor: default;
+    animation: starting 1.6s var(--ease-standard) infinite;
+  }
+  .btn-hold {
+    display: grid;
+  }
+  .btn-hold > span {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+  }
+  .btn-hold > .idle {
+    visibility: hidden;
   }
   :global(.btn[disabled]) {
     opacity: 0.45;

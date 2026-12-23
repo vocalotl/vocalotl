@@ -1,11 +1,11 @@
 <script lang="ts">
   // Focus-mode reading (design: docs/design/mockups/reading.html): the passage on screen and a dock with the
   // record or stop ring (its outline fills as the take runs, against the expected reading time), the timer, the live
-  // level and "start again". The passage is not highlighted as it is read: that needs live alignment, which the
+  // level and "again". The passage is not highlighted as it is read: that needs live alignment, which the
   // capture pipeline does not do (the aligner runs on the finished take).
   import Square from '@lucide/svelte/icons/square';
   import Mic from '@lucide/svelte/icons/mic';
-  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import Repeat from '@lucide/svelte/icons/repeat';
   import Check from '@lucide/svelte/icons/check';
   import EqualNot from '@lucide/svelte/icons/equal-not';
   import Info from '@lucide/svelte/icons/info';
@@ -33,6 +33,7 @@
     zone,
     saveSession = $bindable(true),
     locked = false,
+    cue = false,
     onstart,
     onstop,
     onagain,
@@ -53,6 +54,8 @@
     saveSession?: boolean;
     /** Both Keep recordings and Keep progress are off: there is nothing to save. */
     locked?: boolean;
+    /** Live or a goal screen led back here while recording: Stop is pointed out. */
+    cue?: boolean;
     onstart: () => void;
     onstop: () => void;
     onagain: () => void;
@@ -164,7 +167,9 @@
 </div>
 
 <section class="dock" aria-label="Recording controls">
-  <p class="sr-only" role="status">{spoken}</p>
+  <p class="sr-only" role="status">
+    {cue ? 'Still recording. Stop first.' : spoken}
+  </p>
   {#if !recording}
     <div class="sessctl">
       <div class="t">
@@ -190,6 +195,7 @@
       <button
         type="button"
         class="ring"
+        class:cue
         aria-label="Stop and measure"
         onclick={onstop}
         data-testid="stop-reading"
@@ -255,9 +261,11 @@
     {/if}
     <div class="time">
       <span class="timer" aria-hidden="true">{clock(elapsed)}</span>
-      <span class="xs" aria-hidden="true">
-        {#if !recording}
-          Press Start to begin
+      <span class={cue ? 'first' : 'xs'} aria-hidden="true">
+        {#if cue}
+          Stop first
+        {:else if !recording}
+          about {clock(expected)}
         {:else if left > 0}
           about {clock(left)} left
         {:else}
@@ -280,8 +288,8 @@
       </div>
     </div>
     <IconButton
-      icon={RotateCcw}
-      label="Start again"
+      icon={Repeat}
+      label="Again"
       onclick={onagain}
       disabled={!recording}
       data-testid="read-again"
@@ -457,6 +465,33 @@
   }
   .ring:active {
     transform: scale(0.98);
+  }
+  .ring:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -7px;
+  }
+  /* around Stop, outside the focus ring: both are seen */
+  .ring.cue::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border: 3px solid var(--record);
+    border-radius: 50%;
+    animation: cue 600ms var(--ease-standard) 1;
+  }
+  @keyframes cue {
+    from {
+      transform: scale(0.86);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.1);
+      opacity: 1;
+    }
+  }
+  .first {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
   }
   .ring .prog {
     position: absolute;

@@ -19,10 +19,12 @@
     reference,
     onrecord,
     onfile,
+    opening = false,
   }: {
     reference: Reference | null;
     onrecord: () => void;
     onfile: (e: Event) => void;
+    opening?: boolean;
   } = $props();
   const mask = $derived(reference ? visibleMask(reference, ALL_ON) : []);
   const voices = $derived(reference ? reference.n.toLocaleString('en') : null);
@@ -66,6 +68,7 @@
         size="lg"
         icon={MicIcon}
         onclick={onrecord}
+        busy={opening}
         data-testid="start-mic"
         >Start recording</Button
       >

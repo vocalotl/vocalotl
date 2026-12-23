@@ -18,6 +18,7 @@
     where,
     live = false,
     time = '',
+    opening = false,
     onrecord,
     onhome,
   }: {
@@ -25,6 +26,8 @@
     /** Recording in progress: Record becomes a red Stop with the elapsed time. */
     live?: boolean;
     time?: string;
+    /** The microphone is being opened: Record says "Starting". */
+    opening?: boolean;
     onrecord: () => void;
     onhome?: () => void;
   } = $props();
@@ -35,7 +38,9 @@
     map: MapIcon,
     live: AudioLines,
   };
-  const recLabel = $derived(live ? `Stop recording, ${time}` : 'Record');
+  const recLabel = $derived(
+    live ? `Stop recording, ${time}` : opening ? 'Starting' : 'Record',
+  );
   // A session's page belongs to Progress; the result right after a recording belongs to Home.
   const section = $derived<Route>(
     router.route !== 'session'
@@ -63,6 +68,8 @@
       type="button"
       class="btn-record"
       class:live
+      class:busy={opening}
+      aria-disabled={opening || undefined}
       aria-label={recLabel}
       onclick={onrecord}
       data-testid="nav-record"
@@ -72,7 +79,7 @@
       {:else}
         <Mic size={20} aria-hidden="true" />
       {/if}
-      <span class="lbl">{live ? `Stop · ${time}` : 'Record'}</span>
+      <span class="lbl">{live ? `Stop · ${time}` : recLabel}</span>
     </button>
     <ul>
       {#each NAV_ROUTES as r (r.id)}
@@ -118,18 +125,19 @@
     <button
       type="button"
       class="tab rec"
+      aria-disabled={opening || undefined}
       aria-label={recLabel}
       onclick={onrecord}
       data-testid="nav-record"
     >
-      <span class="fab" class:live>
+      <span class="fab" class:live class:busy={opening}>
         {#if live}
           <Square size={26} aria-hidden="true" />
         {:else}
           <Mic size={26} aria-hidden="true" />
         {/if}
       </span>
-      <span class="reclbl">{live ? 'Stop' : 'Record'}</span>
+      <span class="reclbl">{live ? 'Stop' : recLabel}</span>
     </button>
     {#each NAV_ROUTES.slice(2) as r (r.id)}
       {@const Ic = ICONS[r.id]}
@@ -201,13 +209,21 @@
       background-color var(--dur-instant) var(--ease-standard),
       transform var(--dur-fast) var(--ease-standard);
   }
-  .btn-record:hover {
+  .btn-record:hover:not(:disabled):not(.busy) {
     background: var(--accent-hover);
     transform: translateY(-1px);
   }
-  .btn-record:active {
+  .btn-record:active:not(.busy) {
     background: var(--accent-press);
     transform: scale(0.98);
+  }
+  .btn-record.busy {
+    background: var(--accent-soft);
+    color: var(--accent-link, var(--accent));
+    border: 2px solid var(--accent);
+    cursor: default;
+    box-shadow: none;
+    animation: starting 1.6s var(--ease-standard) infinite;
   }
   .btn-record.live {
     background: var(--record);
@@ -227,7 +243,7 @@
       background-color var(--dur-instant) var(--ease-standard),
       color var(--dur-instant) var(--ease-standard);
   }
-  .navlink:hover {
+  .navlink:hover:not(:disabled) {
     background: var(--surface-2);
     color: var(--text);
   }
@@ -335,8 +351,19 @@
     box-shadow: var(--elev-3);
     transition: transform var(--dur-fast) var(--ease-standard);
   }
-  .rec:active .fab {
+  .rec[aria-disabled="true"] {
+    cursor: default;
+  }
+  .rec:active .fab:not(.busy) {
     transform: scale(0.96);
+  }
+  .fab.busy {
+    --breathe: 3px;
+    background: var(--accent-soft);
+    color: var(--accent-link, var(--accent));
+    border: 2px solid var(--accent);
+    box-shadow: none;
+    animation: starting 1.6s var(--ease-standard) infinite;
   }
   .fab.live {
     background: var(--record);

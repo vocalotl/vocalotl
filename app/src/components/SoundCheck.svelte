@@ -11,7 +11,7 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Ear from '@lucide/svelte/icons/ear';
-  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import Repeat from '@lucide/svelte/icons/repeat';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import Card from '../design/Card.svelte';
   import Button from '../design/Button.svelte';
@@ -204,9 +204,7 @@
       <Findings {flags} caveat />
     {/if}
     <div class="cta">
-      <Button icon={RotateCcw} variant="secondary" onclick={onagain}
-        >Again</Button
-      >
+      <Button icon={Repeat} variant="secondary" onclick={onagain}>Again</Button>
       <Button
         icon={ArrowRight}
         variant="primary"
