@@ -6,11 +6,13 @@ phone arm confirm run (scored once): 51037059480
 
 clean arm confirm run (scored once): 51037114996
 
+Counts of speakers are rounded down to tens ("under 10" below that), so that no small group can be worked out.
+
 ## Decision under the registered rule
 
 | Arm | Explore | Confirm at 20 s | Result |
 |---|---|---|---|
-| Phone (Common Voice) | passes at 20 and 30 s, fails at 10 s | 58 speakers: all nine criteria | **pass** |
+| Phone (Common Voice) | passes at 20 and 30 s, fails at 10 s | 50 speakers: all nine criteria | **pass** |
 | Clean (LibriSpeech) | passes at 10, 20 and 30 s | 60 speakers: all nine criteria | **pass** |
 | Free (EdAcc) | passes at no window | none registered | **fail** |
 
@@ -42,7 +44,7 @@ Other windows on confirm, for information (`APP`; they decide nothing):
 
 At 10 s on phones `OLD` misses repeatability and coverage only (−0.072, +0.070; 0.032; 0.72), and oracle labels miss repeatability (0.032).
 
-Speakers: phone 58 of 60 (29 F, 29 M; two sessions had under 120 s for take B), clean 60 of 60. Limits over the eligible updates only differ by at most 0.003 at 20 s.
+Speakers: phone 50 of 60 (20 F, 20 M; under 10 sessions had under 120 s for take B), clean 60 of 60. Limits over the eligible updates only differ by at most 0.003 at 20 s.
 
 ## Explore (run 51032626975; 20 phone, 20 clean, 14 free speakers)
 

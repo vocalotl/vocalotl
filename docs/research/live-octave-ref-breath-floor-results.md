@@ -50,7 +50,7 @@ with such a frame, but it lines up as an octave only for some intervals. Frozen:
 
 Part B confirm runs (scored once): 50946256423
 
-80 fresh Common Voice speakers (40 F, 40 M; 79 with a saved take for the clean criteria), run
+80 fresh Common Voice speakers (40 F, 40 M; 70 with a saved take for the clean criteria, rounded down to tens so that no small group can be worked out), run
 [50946256423](https://github.com/vocalotl/vocalotl/actions/runs/50946256423) (commit 5d86034; the frozen trees matched; run attempt 1).
 Scorer output sha256 `a410c2ce…` (artifact `live-breath-floor-score-confirm`); per-speaker files in the private release
 `cv-livebreath-floor` only.
@@ -251,7 +251,7 @@ The unit test on the branch was `room noise alone draws nothing` on one seed at 
 white, pink and brown noise, 3 seeds, RMS 0.003, 0.01 and 0.05, in Node.
 
 ### Part B
-- The clean bias printed as "+0.70" in the confirm table is **above** the limit 0.70 (the scorer fails it), over n = 79 speakers.
+- The clean bias printed as "+0.70" in the confirm table is **above** the limit 0.70 (the scorer fails it), over 70 speakers (rounded down to tens).
 - **The shipped app path is not the one scored.** The confirm run scored the study's offline path, and the held-vowel figures used the
   code frozen for it. Since then the live session's runs, sample rate and voice over noise changed (commit 3e8c3a9) and it tracks F0
   itself at 16 kHz (`live-breath-equivalence-results.md`: that check failed clean, E1 -0.087 dB, and the fix is checked on synthetic

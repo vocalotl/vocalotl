@@ -370,7 +370,7 @@ def main():
                 )
             else:
                 w(
-                    f"\nCompare: dev fuse figure of `bench/RESULTS_v3.md` 4.27% (m3b dev), locked 5.08% (n 29), LibriSpeech 3.54%. Here: {100*allr['sdc']:.2f}% [{100*allr['lo']:.2f}, {100*allr['hi']:.2f}]."
+                    f"\nCompare: dev fuse figure of `bench/RESULTS_v3.md` 4.27% (m3b dev), locked 5.08% (n 20, rounded down), LibriSpeech 3.54%. Here: {100*allr['sdc']:.2f}% [{100*allr['lo']:.2f}, {100*allr['hi']:.2f}]."
                 )
         w(
             f"\nDays between the two sessions are unknown; the median gap of the pair in session indices is {int(np.median([p['gap'] for p in pairs]))} and the share of pairs that are adjacent sessions is {100*np.mean([p['gap']==1 for p in pairs]):.0f}%.\n"

@@ -8,6 +8,7 @@ as on explore.
 Pre-registration: `prereg-live-breath-noise-real.md` (committed before any Common Voice audio was read, f3b7949; the workflow's
 exclusion of the resonance retraining's second list added before any run, c97844e). Pooled figures only; per-speaker summaries stay in
 the private release `cv-livebreath-check3`.
+Counts of speakers in the room changes are rounded down to tens, and a count below 10 is "under 10", so that no small group can be worked out.
 
 ## Explore (24 speakers, 12 F + 12 M)
 
@@ -38,10 +39,10 @@ out (2027 ids). Artifact `live-breath-check3-score-explore` (`livebreath_check3_
 
 | rule | room change: speakers | median set (s) | not set in 30 s | median clear (s) | not cleared | "Too noisy" before the rise |
 |---|---|---|---|---|---|---|
-| V60 | 21 of 24 | 30.0 | 21 | 0.2 | 0 | 0 |
-| R3 | 21 of 24 | 4.8 | 4 | 0.8 | 0 | 0 |
-| R4 | 21 of 24 | 4.8 | 4 | 0.8 | 0 | 0 |
-| R6 | 21 of 24 | **5.8** | 4 | 0.8 | 0 | 0 |
+| V60 | 20 of 24 | 30.0 | 20 | 0.2 | under 10 | under 10 |
+| R3 | 20 of 24 | 4.8 | under 10 | 0.8 | under 10 | under 10 |
+| R4 | 20 of 24 | 4.8 | under 10 | 0.8 | under 10 | under 10 |
+| R6 | 20 of 24 | **5.8** | under 10 | 0.8 | under 10 | under 10 |
 
 R3 and R4 fail F1 and F2 at 20 and 15 dB; R6 fails those and F4 (set). **Pick: none; the app keeps V60, and item 2 is not
 confirmed** (as registered).
@@ -118,10 +119,10 @@ from their start, measuring ahead, fail-closed) is taken as the scored estimator
 
 | rule | room change: speakers | median set (s) | not set in 30 s | median clear (s) | not cleared | "Too noisy" before the rise |
 |---|---|---|---|---|---|---|
-| V60 | 75 of 80 | 30.0 | 72 | 0.2 | 1 | 0 |
-| R3 | 75 of 80 | 4.8 | 6 | 1.2 | 1 | 3 |
-| R4 | 75 of 80 | 5.0 | 4 | 1.2 | 0 | 2 |
-| R6 | 75 of 80 | 6.0 | 7 | 1.2 | 1 | 2 |
+| V60 | 70 of 80 | 30.0 | 70 | 0.2 | under 10 | under 10 |
+| R3 | 70 of 80 | 4.8 | under 10 | 1.2 | under 10 | under 10 |
+| R4 | 70 of 80 | 5.0 | under 10 | 1.2 | under 10 | under 10 |
+| R6 | 70 of 80 | 6.0 | under 10 | 1.2 | under 10 | under 10 |
 
 Every recent-floor rule fails F1 (0.55–1.2 dB under the whole stream's figure at 30, 20 and 15 dB) and F2 at 20 dB (about 10 points
 fewer updates on the whole stream's side, with 6–7 changes of side a minute against 2.5), as on explore, while seeing the louder room

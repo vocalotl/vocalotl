@@ -21,7 +21,7 @@ Runs: 51121782285 (first dots), 51126454026 (their score), 51127051100 (second d
 |---|---|---|---|
 | Dots per second (per voiced second) | 1.3 (2.1) | 0.8 (1.7) | 0.7 (1.2) |
 | Gap between dots, median / p90 | 0.5 / 1.8 s | 0.5 / 3.1 s | 0.8 / 3.2 s |
-| Longest gap, median (worst) speaker | 4 (7) s | 6 (23) s | 9 (14) s |
+| Longest gap, median (worst) speaker | 4 (7) s | 6 (not given: one Common Voice speaker's) s | 9 (14) s |
 | Start of the vowel to the value, p50 / p95 | 0.24 / 0.32 s | 0.24 / 0.32 s | 0.24 / 0.35 s |
 | Scatter of one dot, steady speaker (SD) | 10.1 % | 11.1 % | 10.9 % |
 | Dots more than 10 % / 20 % off | 25 / 7 % | 29 / 8 % | 29 / 9 % |

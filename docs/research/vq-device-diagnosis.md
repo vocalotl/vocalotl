@@ -1,6 +1,6 @@
 # Why weight and breathiness failed the comparison with other voices, and what could fix it
 
-Date 2026-12-21. Question from the owner: "I'm skeptical that the recording device has SUCH a strong impact to make vocal weight unmeasurable across devices. Research more thoroughly into a solution for this." Earlier result: `voice-quality-comparison-results.md` (Common Voice sessions; within-sex ICC 0.35–0.66 against 0.70; all four measures failed). Pre-registration that follows from this: `prereg-vq-device.md`. Dev data only; no locked set with a pending scoring was read, but the first channel simulation read 55 speakers of the spent M1 lists (`locked-list-incident-2026-12-21.md`); its numbers below are from the re-run without them. Aggregates only. Corrections after an independent review: section 8.
+Date 2026-12-21. Question from the owner: "I'm skeptical that the recording device has SUCH a strong impact to make vocal weight unmeasurable across devices. Research more thoroughly into a solution for this." Earlier result: `voice-quality-comparison-results.md` (Common Voice sessions; within-sex ICC 0.35–0.66 against 0.70; all four measures failed). Pre-registration that follows from this: `prereg-vq-device.md`. Dev data only; no locked set with a pending scoring was read, but the first channel simulation read 55 speakers of the spent M1 lists (`locked-list-incident-2026-12-21.md`); its numbers below are from the re-run without them. Aggregates only; counts of Common Voice speakers are rounded down to tens, so that no small group can be worked out. Corrections after an independent review: section 8.
 
 ## Short answer
 
@@ -18,8 +18,8 @@ Date 2026-12-21. Question from the owner: "I'm skeptical that the recording devi
 |---|---|---|---|
 | same sitting, other sentences (measurement + text) | LibriSpeech dev, two 34 s halves of one chapter (`vq-sameday` artifact; speakers on no locked list) | 0.95 (n 33) | 0.81 (n 26) |
 | other day (chapter), mostly the same home microphone | LibriSpeech train, chapters as days (`vq-multiday-results.md` data; first two usable chapters) | 1.82 (n 471) | 2.22 (n 463) |
-| other session, own consumer device, MP3, 12 short clips | Common Voice dev, sessions, new pass (two largest sessions) | 2.40 (n 109) | 3.65 (n 300) |
-| ... of which pairs on the same native rate / with a rate change | Common Voice dev | 2.44 / 1.90 (n 99 / 10) | 3.56 / 4.20 (n 260 / 40) |
+| other session, own consumer device, MP3, 12 short clips | Common Voice dev, sessions, new pass (two largest sessions) | 2.40 (n 100) | 3.65 (n 300) |
+| ... of which pairs on the same native rate / with a rate change | Common Voice dev | 2.44 / 1.90 (n 90 / 10) | 3.56 / 4.20 (n 260 / 40) |
 | ... of which pairs with pitch change < 1 st / ≥ 1 st | Common Voice dev | 2.53 / 2.18 | 2.82 / 4.47 |
 | ... by session F0 < 110 / 110–150 / ≥ 150 Hz | Common Voice dev | – / 2.22 / 2.41 | 3.91 / 3.52 / 3.58 |
 | between speakers, one studio microphone | VCTK v3 table | 1.51 | 2.77 |
@@ -119,7 +119,7 @@ New private session pass with weight frames: 19 runs of `extract-cues` (`weight_
 | **CPPS, mean of 3 (projected)** | **0.82 [0.74, 0.89]** | **0.85 [0.81, 0.88]** | pass |
 | H2\*-H4\*, mean of 3 (projected) | 0.65 [0.43, 0.76] | 0.62 [0.51, 0.71] | fail |
 
-Speakers with 2 usable sessions: H1\*-H2\* 109 F / 300 M; CPPS 120 F / 383 M. SDC / P10–P90 range of the 3-take means: 0.41–0.51.
+Speakers with 2 usable sessions: H1\*-H2\* 100 F / 300 M; CPPS 120 F / 380 M. SDC / P10–P90 range of the 3-take means: 0.41–0.51.
 
 Caveats: (1) explore only; these speakers include the 80% that confirmed the original failure, so nothing here is a confirmed result; (2) the projection assumes session errors that are independent and of equal variance. Common Voice "sessions" are gaps in clip numbers, not guaranteed separate days, and 3 takes in one sitting would gain much less. No mean of 3 was observed; (3) in Common Voice a speaker usually keeps one device, so a device offset counts as "speaker" in this ICC (section 1, point 3). The ICC therefore says a 3-take mean is **stable**, not that it is **comparable across devices**; DAPS (section 3) says the device offset is not small.
 

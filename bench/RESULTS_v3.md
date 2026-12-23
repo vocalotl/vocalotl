@@ -45,7 +45,7 @@ Not pre-registered, reported because it bears on the choice: HSTW's cross-sessio
 ## Common Voice v3, primary analysis (30 speakers, Amendment 6)
 Registration: `bench/real/m3b_test_list_v3_commonvoice.json` (commit ccabb18, draw run 49615331948). Tokens: run 49616168594 (30 of 30 speakers have tokens; median 220.5 tokens per session, minimum 21). Score: run 49617340407, the only scoring run, artifact `m3b-cv-report`. The report header reads "real dev, 5-fold CV by speaker", the harness's fixed label; the models are the frozen `models_real_dev.json`.
 
-| method | within-sex ICC | SDC (one reading) | cross-session SDC (n 29) | predictions (ICC / SDC / cross-session) |
+| method | within-sex ICC | SDC (one reading) | cross-session SDC (n 20, rounded down) | predictions (ICC / SDC / cross-session) |
 |---|---|---|---|---|
 | m0avg | 0.879 | 3.14% | 8.06% | 0.70-0.90 / 3.0-5.5% / 5-10%: all three met |
 | HSTW | 0.946 | 1.87% | 6.26% | none stated |
@@ -55,7 +55,7 @@ Paired bootstrap against m0avg: fuse dICC [-0.066, +0.225], dSDC [-3.26, -0.05];
 
 **Decision rule:** fuse is better than m0avg on Common Voice (the dSDC CI lies entirely below 0, with its upper bound close to 0). HSTW is not shown to be better (its CI includes 0).
 
-Cross-session values have n 29: one speaker has a session below the frozen 60-token rule, so it has no cross-session pair. Not pre-registered: unlike LibriSpeech, HSTW's cross-session SDC (6.26%) is better than m0avg's (8.06%) here; fuse's (5.08%) is again the best. No interval was computed for the cross-session values. The token-weighted variants and the multi-frame DAP (m0w, hsw, fusew, mf) were dropped in Amendment 1 item 2 and are printed by the harness only; they are not reported.
+Cross-session values have n 20 (rounded down to tens, so that no small group can be worked out): under 10 speakers have a session below the frozen 60-token rule, so they have no cross-session pair. Not pre-registered: unlike LibriSpeech, HSTW's cross-session SDC (6.26%) is better than m0avg's (8.06%) here; fuse's (5.08%) is again the best. No interval was computed for the cross-session values. The token-weighted variants and the multi-frame DAP (m0w, hsw, fusew, mf) were dropped in Amendment 1 item 2 and are printed by the harness only; they are not reported.
 
 ## Common Voice v3, hum secondary analysis (Amendment 3)
 14 of the 30 speakers are flagged by R4 detection, leaving 16. SDC: m0avg 1.24%, HSTW 1.72%, fuse 1.15%. ICC: m0avg 0.975, HSTW 0.945, fuse 0.962. Cross-session SDC: m0avg 7.86%, HSTW 4.53%, fuse 4.55%. fuse dSDC [-0.51, +0.39] and HSTW dSDC [-0.25, +1.19] are inconclusive. Unlike LibriSpeech, the direction does not clearly agree with the primary analysis for SDC within one reading: on unflagged speakers m0avg is almost as good as fuse, and HSTW is worse. Cross-session, both estimators remain well ahead of m0avg.
