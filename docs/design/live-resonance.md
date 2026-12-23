@@ -43,9 +43,9 @@ Left as is: at 320×640 breathiness is below the fold; pitch and resonance fit. 
 ## Needed to build
 
 1. `livereso.rs`: give out one value per vowel (time, vowel, both halves), not only the 10 s reading; report a long vowel in 150 ms pieces from its start.
-2. Running speech: show every vowel, unfiltered. Held vowels (vowels that touch, 0.3 s or more; `hold` in `LiveVowel`): show a piece only when its halves are within 15 % and it is not labelled "aw". If the held part of the confirm fails (`prereg-live-vowels-3.md`), show no held pieces.
+2. Running speech: show every vowel, unfiltered. Held vowels (vowels that touch, 0.3 s or more; `hold` in `LiveVowel`): show a piece only when both halves have a value (`formants` is not null), they are within 15 %, and it is not labelled "aw". Pieces before the 0.3 s point count as running speech. If the held part of the confirm fails (`prereg-live-vowels-3.md`), show no held pieces.
 3. Run the labeller in the Live worker. Its cost on a phone is not measured yet.
-4. "Too noisy" from the breathiness gate. It can lag by up to about 50 s when a room gets louder; resonance needs it faster, or a few dots read too bright.
+4. A "Too noisy" gate that is fast enough. **No dots before it exists:** noise reads up to 2 to 3 % too bright. The breathiness gate lags by about 55 s when a room gets louder, and its faster rule failed (`live-breath4-results.md`).
 5. Start line from the saved resonance, preset bands from the target.
 6. The next labeller for held vowels. Until then, "Needs words" after 3 s of voice without a vowel.
 7. Redraw at 4 Hz or less with reduced motion.
