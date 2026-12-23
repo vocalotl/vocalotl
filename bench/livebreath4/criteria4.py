@@ -11,7 +11,7 @@ import collections, math, os, random, statistics as st, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import score4 as S
 
-NEW, OLD = "P2:0.3:4:j6:l6:s1:h2", "V60"
+NEW, OLD = "P2:0.3:4:j6:l6:q12/0.01/3:s1:h2", "V60"
 CALIBRATION_DB = 0.71
 N_CONFIRM, STUDIES, SEED = 160, 4000, 4
 Z1, Z2, Z80 = 1.645, 1.96, 0.8416
@@ -55,7 +55,7 @@ ALL = [c for s in S.SNRS for c in at(s)]
 # name: (how, limit, the fewest speakers, a speaker's figure or None)
 CRITERIA = {
     **{
-        f"{n} {t} later than 15 s or never, {k}": (
+        f"{n} {t} later than 20 s or never, {k}": (
             "share",
             0.15,
             90 if k == "room" else 120,

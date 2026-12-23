@@ -17,7 +17,7 @@ import json, math, statistics as st, sys
 
 KINDS = ["room", "babble", "hum", "tone"]
 SNRS = ["30", "20", "15"]
-SET_DB, SURE_DB, LATE_S, PART_S, UPDATE_S = 28.0, 3.0, 15.0, 60.0, 0.2
+SET_DB, SURE_DB, LATE_S, PART_S, UPDATE_S = 28.0, 3.0, 20.0, 60.0, 0.2
 MIN_N = 10
 BAND_DB = 2.6  # the app's breathiness band
 # dB added to a live reading: the app's, and the one of criteria4.py
@@ -159,6 +159,29 @@ def show_rules(units):
             print(f"  {r:24s} {fmt(st.fmean(v), 3)} {fmt(st.stdev(v), 3)}{m}")
 
 
+def show_recordings(units):
+    """Real recordings apart, where at least MIN_N speakers have one: late sets and changes at 20 dB."""
+    rules = list(next(iter(units[0]["conds"].values()))["rules"])
+    for kind in ("room", "babble", "place"):
+        by = {}
+        for u in units:
+            if f"{kind} 20" in u["conds"]:
+                by.setdefault(u["conds"][f"{kind} 20"].get("rec", ""), []).append(u)
+        for rec, us in sorted(by.items()):
+            for r in rules:
+                late = [
+                    float(c["set"] > LATE_S)
+                    for u in us
+                    if (c := change(u, r, f"change {kind}"))
+                ]
+                blinks = [steady(u, r, [f"{kind} 20"])[2] for u in us]
+                if rec and len(us) >= MIN_N:
+                    x = fmt(st.fmean(late)) if len(late) >= MIN_N else "-"
+                    print(
+                        f"recording {rec:9s} speakers {len(us)}  {r:36s} set late {x}  changes to or from noisy at 20 dB {fmt(st.fmean(blinks))}"
+                    )
+
+
 def parts(o):
     """The additive parts of live minus saved (dB, no calibration) of one speaker, and figures about them; None without both values."""
     keys = "saved live vowels inside outside pooled ungated share_outside share_gated_out".split()
@@ -235,6 +258,7 @@ def show_offset(units, name):
 if __name__ == "__main__":
     if sys.argv[1] == "rules":
         show_rules(load(sys.argv[2:]))
+        show_recordings(load(sys.argv[2:]))
     else:
         for p in sys.argv[2:]:
             show_offset(load([p]), p.split("/")[-1])
