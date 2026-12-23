@@ -1,0 +1,19 @@
+4000 studies of 160 speakers drawn from 80
+A1 set later than 15 s or never, room                n~124  mean +0.048  SD 0.216  limit +0.15  power 1.000  80 % power up to a true +0.125
+A1 set later than 15 s or never, babble              n~160  mean +0.000  SD 0.000  limit +0.15  power 1.000  80 % power up to a true +0.127
+A1 set later than 15 s or never, hum                 n~160  mean +0.000  SD 0.000  limit +0.15  power 1.000  80 % power up to a true +0.127
+A1 set later than 15 s or never, tone                n~160  mean +0.000  SD 0.000  limit +0.15  power 1.000  80 % power up to a true +0.127
+A2 cleared later than 15 s or never, room            n~124  mean +0.032  SD 0.178  limit +0.15  power 1.000  80 % power up to a true +0.125
+A2 cleared later than 15 s or never, babble          n~160  mean +0.037  SD 0.191  limit +0.15  power 1.000  80 % power up to a true +0.127
+A2 cleared later than 15 s or never, hum             n~160  mean +0.025  SD 0.157  limit +0.15  power 1.000  80 % power up to a true +0.127
+A2 cleared later than 15 s or never, tone            n~160  mean +0.025  SD 0.157  limit +0.15  power 1.000  80 % power up to a true +0.127
+A3 changes a minute minus V60, steady 20 dB          n~160  mean -0.504  SD 0.987  limit +0.00  power 1.000  80 % power up to a true -0.194
+A3 changes a minute minus V60, steady 30 dB          n~160  mean -0.312  SD 1.218  limit +0.25  power 1.000  80 % power up to a true +0.010
+A3 changes a minute minus V60, steady 15 dB          n~160  mean -0.137  SD 0.510  limit +0.25  power 1.000  80 % power up to a true +0.150
+A4 wrong share minus V60, steady 30 dB               n~160  mean -0.001  SD 0.021  limit +0.02  power 1.000  80 % power up to a true +0.016
+A4 wrong share minus V60, steady 20 dB               n~160  mean +0.011  SD 0.056  limit +0.03  power 0.994  80 % power up to a true +0.019
+A4 wrong share minus V60, steady 15 dB               n~160  mean +0.003  SD 0.038  limit +0.02  power 1.000  80 % power up to a true +0.013
+A5 noisy share minus V60, clean                      n~146  mean +0.001  SD 0.018  limit +0.02  power 1.000  80 % power up to a true +0.016
+B1 clean bias with the new constant (dB)             n~160  mean -0.076  SD 0.706  limit +0.35  power 0.999  80 % power up to a true +0.194
+every A                                              power 0.994
+every criterion                                      power 0.993

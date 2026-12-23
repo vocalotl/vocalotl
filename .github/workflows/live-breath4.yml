@@ -1,0 +1,247 @@
+# Live breathiness round 4 (bench/livebreath4/): a faster "Too noisy" rule and the clean offset, on Common Voice 28.0 speakers drawn by
+# live-breath4-draw.yml. trace: the app's path on every condition of the explore speakers, and the parts of the clean offset there and on
+# the LibriSpeech explore speakers the calibration came from; per-speaker traces go to the private release cv-livebreath4 only.
+# score: every rule on the stored traces of a run, and the power of the registered criteria; pooled figures only.
+# confirm: trace and the registered criteria on the confirm speakers, once (guard4.py; docs/research/prereg-live-breath4.md).
+# guardtest: the guard's own test on the real state of the repositories; reads no audio.
+name: live-breath4
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        options: [trace, score, confirm, guardtest]
+        required: true
+      trace_run:
+        description: "score: the run whose traces are read"
+        default: ""
+      rules:
+        description: "score: comma-separated rules (bench/livebreath4/src/main.rs)"
+        default: V60
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: live-breath4-${{ inputs.stage == 'confirm' && 'confirm' || github.run_id }}
+  cancel-in-progress: false
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: cv-livebreath4
+jobs:
+  guard:
+    if: inputs.stage != 'score'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Confirm runs once, on the frozen code (the guard is main's)
+        if: inputs.stage != 'trace'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          WHAT: ${{ inputs.stage == 'guardtest' && 'selftest' || 'check' }}
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/bench/livebreath4/guard4.py?ref=main" > "$RUNNER_TEMP/guard4.py"
+          python3 -I "$RUNNER_TEMP/guard4.py" "$WHAT" "$GITHUB_RUN_ATTEMPT"
+  noise:
+    if: inputs.stage == 'trace' || inputs.stage == 'confirm'
+    needs: guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: DEMAND channel 1 (ten rooms, five places full of voices; confirm also three new places), raw f32 at 16 kHz
+        env:
+          STAGE: ${{ inputs.stage }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet numpy scipy soundfile
+          mkdir -p noise
+          for n in DKITCHEN DLIVING DWASHING OOFFICE STRAFFIC OHALLWAY NPARK NRIVER SPSQUARE TMETRO OMEETING PCAFETER PRESTO PSTATION NFIELD TBUS TCAR; do
+            curl -sSL --fail --retry 8 --retry-all-errors -o z.zip "https://zenodo.org/records/1227121/files/${n}_16k.zip"
+            unzip -q -o -j z.zip '*ch01.wav' -d d && rm z.zip
+            python3 -I -c "import soundfile as sf, sys; x, fs = sf.read('d/ch01.wav', dtype='float32'); assert fs == 16000 and x.ndim == 1; x.astype('<f4').tofile(sys.argv[1])" "noise/$n.f32"
+            rm -rf d
+          done
+          curl -sSL --fail --retry 8 --retry-all-errors -o z.zip https://zenodo.org/records/1227121/files/SCAFE_48k.zip
+          unzip -q -o -j z.zip '*ch01.wav' -d d && rm z.zip
+          python3 -I -c "import soundfile as sf; from scipy.signal import resample_poly; x, fs = sf.read('d/ch01.wav', dtype='float32'); assert fs == 48000 and x.ndim == 1; resample_poly(x, 1, 3).astype('<f4').tofile('noise/SCAFE.f32')"
+          rm -rf d
+          python3 -m pip freeze | grep -i -E "numpy|scipy|soundfile"
+          sha256sum noise/* | tee sums.txt
+          diff <(sort bench/livebreath4/noise.sha256) <(sort sums.txt) || { echo "noise files differ from the pinned ones"; exit 1; }
+          if [ "$STAGE" != confirm ]; then rm noise/NFIELD.f32 noise/TBUS.f32 noise/TCAR.f32; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demand-noise-${{ inputs.stage }}
+          path: noise
+          retention-days: 7
+  trace:
+    needs: noise
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Tools
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          cd bench/livebreath4 && cargo build --release --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: demand-noise-${{ inputs.stage }}
+          path: noise
+      - name: Speakers of this shard (private; counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          SHARD: ${{ matrix.shard }}
+          SPLIT: ${{ inputs.stage == 'confirm' && 'confirm' || 'explore' }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          gh release download "$REL" -R "$DATA_REPO" -p "$SPLIT.tar" -p locked.tsv -D "$W"
+          python3 -I bench/livebreath4/prep28.py "$W/$SPLIT.tar" "$W/locked.tsv" "$SPLIT" "$W/clips" "$SHARD/16" 2> "$W/err" || { echo "prep failed"; exit 1; }
+          rm "$W/$SPLIT.tar"
+          OUT="$W/trace_${SPLIT}_${SHARD}.r${GITHUB_RUN_ID}.jsonl"
+          bench/livebreath4/target/release/vocalotl-breath4 trace --manifest "$W/clips/manifest.tsv" --cmudict cmudict.dict --noise noise --out "$OUT" 2> "$W/err" || { echo "trace failed"; exit 1; }
+          gzip "$OUT"
+          test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
+          gh release upload "$REL" "$OUT.gz" -R "$DATA_REPO"
+          rm -rf "$W"
+  librispeech:
+    if: inputs.stage == 'trace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tools
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          pip install --quiet numpy scipy soundfile pyworld pyarrow "setuptools<81"
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          cd bench/livebreath4 && cargo build --release --locked
+      - name: The 20 explore speakers of the first live study (LibriSpeech), take B
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 -I -c "import json; d = json.load(open('bench/livevq/speakers.json')); e = d['explore']; json.dump({'sex': {s: x for x in 'FM' for s in e[x]}}, open('explore.json', 'w'))"
+          python3 -I bench/livevq/fetch.py explore.json lsw 0/1 | tail -n 1
+          OUT="offset_librispeech.r${GITHUB_RUN_ID}.jsonl"
+          bench/livebreath4/target/release/vocalotl-breath4 offset --manifest lsw/manifest.tsv --cmudict cmudict.dict --n-a 4 --out "$OUT"
+          gzip "$OUT"
+          test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
+          gh release upload "$REL" "$OUT.gz" -R "$DATA_REPO"
+  score:
+    if: inputs.stage == 'score'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - run: cd bench/livebreath4 && cargo build --release --locked
+      - name: Every rule on every trace (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          TRACE_RUN: ${{ inputs.trace_run }}
+          RULES: ${{ inputs.rules }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          gh release download "$REL" -R "$DATA_REPO" -p "trace_explore_*.r${TRACE_RUN}.jsonl.gz" -p "offset_librispeech.r${TRACE_RUN}.jsonl.gz" -D "$W"
+          gunzip "$W"/*.gz
+          bench/livebreath4/target/release/vocalotl-breath4 sim --rules "$RULES" --out "$W/common_voice_28" "$W"/trace_explore_*.jsonl
+          mv "$W"/offset_librispeech*.jsonl "$W/librispeech"
+          python3 -I bench/livebreath4/score4.py offset "$W/common_voice_28" "$W/librispeech" | tee explore4.txt
+          python3 -I bench/livebreath4/score4.py rules "$W/common_voice_28" | tee -a explore4.txt
+          if [[ ",$RULES," == *",$(python3 -I bench/livebreath4/criteria4.py rule),"* ]]; then python3 -I bench/livebreath4/criteria4.py power "$W/common_voice_28" | tee power4.txt; fi
+          rm -rf "$W"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath4-explore
+          path: |
+            explore4.txt
+            power4.txt
+  confirm:
+    if: inputs.stage == 'confirm'
+    needs: trace
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Again, confirm runs once, on the frozen code (the guard is main's)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/bench/livebreath4/guard4.py?ref=main" > "$RUNNER_TEMP/guard4.py"
+          python3 -I "$RUNNER_TEMP/guard4.py" check "$GITHUB_RUN_ATTEMPT"
+      - run: cd bench/livebreath4 && cargo build --release --locked
+      - name: Every rule on every trace (nothing is judged or printed)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          gh release download "$REL" -R "$DATA_REPO" -p "trace_confirm_*.r${GITHUB_RUN_ID}.jsonl.gz" -D "$W"
+          test "$(ls "$W" | wc -l)" = 16
+          gunzip "$W"/*.gz
+          bench/livebreath4/target/release/vocalotl-breath4 sim --rules "V60,$(python3 -I bench/livebreath4/criteria4.py rule)" --out "$W/common_voice_28" "$W"/trace_confirm_*.jsonl 2> "$W/err" || { echo "sim failed"; exit 1; }
+          rm "$W"/trace_confirm_*.jsonl
+      - name: Scoring starts (written once; without --clobber a second one fails)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA" > confirm_started.txt
+          test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
+          gh release upload "$REL" confirm_started.txt -R "$DATA_REPO"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath4-confirm-started
+          path: confirm_started.txt
+          retention-days: 90
+      - name: The registered criteria on the confirm speakers (pooled figures only, to a file)
+        run: |
+          set -euo pipefail
+          S="$RUNNER_TEMP/w/common_voice_28"
+          python3 -I bench/livebreath4/criteria4.py judge "$S" > confirm4.txt
+          python3 -I bench/livebreath4/score4.py offset "$S" >> confirm4.txt
+          python3 -I bench/livebreath4/score4.py rules "$S" >> confirm4.txt
+          rm -rf "$RUNNER_TEMP/w"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-breath4-confirm
+          path: confirm4.txt
+          retention-days: 90
+      - run: cat confirm4.txt

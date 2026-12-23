@@ -85,6 +85,10 @@
     favs?: number[];
     /** Voices to ring as heard in between (table indices, already filtered); null: the highlight is off. */
     rings?: number[] | null;
+    /** What lies over the page: from `top` down (the phone sheet), from `left` rightwards (the side panel). */
+    edges?: () => { top: number; left: number } | undefined;
+    /** Changes when the edges may have. */
+    edgesMoved?: number;
   };
   let {
     reference,
@@ -106,6 +110,8 @@
     start = null,
     favs = [],
     rings = null,
+    edges,
+    edgesMoved = 0,
   }: Props = $props();
 
   const uid = $props.id();
@@ -202,6 +208,31 @@
     if (svg && interactive) return zoom.attach(svg, box.w, box.h);
   });
   const middle = $derived(middleOf(box));
+  /** The plot without the part under the side panel. */
+  function openBox() {
+    const left = edges?.()?.left ?? Infinity;
+    const under = svg
+      ? Math.max(0, svg.getBoundingClientRect().left + box.w - left)
+      : 0;
+    return { ...box, w: box.w - under };
+  }
+  /** Scroll the page if the mark at a base position will not be seen between the header and the phone sheet. */
+  function scrollIntoSight(x: number, y: number) {
+    const bottom = edges?.()?.top ?? Infinity;
+    if (!svg || bottom === Infinity) return;
+    const at = svg.getBoundingClientRect().top + toScreen(zoom.target, x, y)[1];
+    const top = parseFloat(
+      getComputedStyle(svg).getPropertyValue('--topbar-h') || '0',
+    );
+    const reach = 16; // the ring around the mark
+    if (at - reach >= top && at + reach <= bottom) return;
+    window.scrollTo({
+      top: window.scrollY + at - (top + bottom) / 2,
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
+  }
   export function resetView() {
     zoom.reset();
   }
@@ -216,20 +247,25 @@
   }
   /// Zoom to at least 4x and put a reference voice in the middle of the plot.
   export function locate(i: number) {
-    if (i >= 0 && i < reference.n) zoom.centre(bx[i], by[i], middle);
+    if (i < 0 || i >= reference.n) return;
+    zoom.centre(bx[i], by[i], middleOf(openBox()));
   }
   export function findMe() {
-    if (you) zoom.centre(you.x, you.y, middle);
+    if (you) zoom.centre(you.x, you.y, middleOf(openBox()));
   }
   $effect(() => {
-    // a new selection (keyboard, chooser, list) is brought into view
+    // a new selection (keyboard, chooser, list) is brought into view, clear of the inspector
+    void edgesMoved;
     const at =
       selected?.kind === 'you'
         ? you
         : selected && { x: bx[selected.index], y: by[selected.index] };
     if (!at || !svg || !interactive) return;
-    const [dx, dy] = revealShift(zoom.target, box, at.x, at.y);
+    const [dx, dy] = revealShift(zoom.target, openBox(), at.x, at.y);
     if (dx || dy) zoom.pan(dx, dy);
+    // a frame later: the page is laid out, and the plot has been moved to where it is going
+    const frame = requestAnimationFrame(() => scrollIntoSight(at.x, at.y));
+    return () => cancelAnimationFrame(frame);
   });
 
   let hover = $state<Hit | null>(null);

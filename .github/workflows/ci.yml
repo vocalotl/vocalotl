@@ -75,6 +75,8 @@ jobs:
         run: python3 -I bench/real/test_lists.py
       - name: Common Voice private copy and aggregate survey (synthetic archives)
         run: python3 -I bench/cvsurvey/test_cvsurvey.py
+      - name: Live breathiness round 4 (Common Voice 28.0 draw and lock on synthetic archives)
+        run: python3 bench/livebreath4/test_draw28.py && python3 -I bench/livebreath4/test_score4.py
       - name: Device study helpers (measures, ICC of a mean, channel table, DAPS files, simulated channels)
         run: |
           command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
@@ -97,6 +99,8 @@ jobs:
             echo "== $d"
             (cd "$d" && cargo test --release && cargo build --release --target wasm32-unknown-unknown)
           done
+      - name: Live breathiness round 4 (the "Too noisy" rules and their streams)
+        run: cd bench/livebreath4 && cargo test --release
       # overflow checks and debug assertions, which --release drops; optimised, because at opt-level 0 the tests take 15 min on 4 cores
       - name: Debug-check tests (dsp)
         run: cd crates/dsp && CARGO_PROFILE_DEV_OPT_LEVEL=3 cargo test

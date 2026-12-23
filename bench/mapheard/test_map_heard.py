@@ -151,10 +151,10 @@ def test_out_of_fold_and_dev_only():
         assert (r["lo"] is None) == (r["at"] is None) == r["less"]
         assert r["less"] or r["lo"] <= r["hi"]
     out = H.voice_file(voices)
-    assert out["n"] == len(out["key"]) == len(out["p"]) == len(out["lo"]) == 150
+    assert out["n"] == len(out["key"]) == len(out["at"]) == len(out["lo"]) == 150
     assert "band" not in out
-    for v, p, lo in zip(voices, out["p"], out["lo"]):
-        assert p == H.rounded(v["oof"]["at"]) and lo == H.rounded(v["oof"]["lo"])
+    for v, at, lo in zip(voices, out["at"], out["lo"]):
+        assert at == H.rounded(v["oof"]["at"]) and lo == H.rounded(v["oof"]["lo"])
     assert not any(k.startswith("commonvoice") for k in out["key"])
     assert "without bench/real list speakers" in H.report(voices)
 
@@ -242,7 +242,7 @@ def test_committed_file_lists_the_map_voices():
     assert out["key"] == keys, (
         "data/heard/map_heard.v1.json is stale: run python3 bench/mapheard/map_heard.py"
     )
-    assert all(len(out[k]) == out["n"] == len(keys) for k in ("less", "p", "lo", "hi"))
+    assert all(len(out[k]) == out["n"] == len(keys) for k in ("less", "at", "lo", "hi"))
 
 
 if __name__ == "__main__":

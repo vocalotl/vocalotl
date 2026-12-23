@@ -49,19 +49,21 @@ Map figures use the shipped model on the map's own voices (in sample), as explor
 
 ## Exact wording
 
-| Where                       | Text                                                                                                                                                                             |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Under the scale             | Masculine, Middle, Feminine (list: the two ends)                                                                                                                                 |
-| Half the scale or more      | Wide range                                                                                                                                                                       |
-| All past 0.2 on one side    | May sound feminine / May sound masculine                                                                                                                                         |
-| Two thirds or more one side | Middle to feminine / Masculine to middle                                                                                                                                         |
-| Otherwise                   | Around the middle                                                                                                                                                                |
-| Card key                    | This take; Possible range                                                                                                                                                        |
-| Panel and sheet key; list   | One take; You (list: One take)                                                                                                                                                   |
-| Evidence                    | This take. / Takes vary: your usual result may be anywhere on the bar. Fewer cues, longer bar. / Near the ends: typical voices the model learned from. Not a share of listeners. |
-| Screen reader, card         | This take: the feminine side. Possible range: the middle to the feminine side, 28 % of the scale.                                                                                |
-| Screen reader, panel        | One take: the feminine side to the feminine end, 32 % of the scale. You: the middle to the feminine side, 28 % of the scale.                                                     |
-| Screen reader, list         | Heard as: Middle to feminine. One take: the middle to the feminine end, 31 % of the scale                                                                                        |
+| Where                                                   | Text                                                                                                                                           |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Under the scale                                         | Masculine, Middle, Feminine (list: the two ends)                                                                                               |
+| Half the scale or more                                  | Wide range                                                                                                                                     |
+| All past 0.2 on one side                                | May sound feminine / May sound masculine                                                                                                       |
+| Two thirds or more one side, none past 0.2 on the other | Middle to feminine / Masculine to middle                                                                                                       |
+| Otherwise                                               | Around the middle                                                                                                                              |
+| Card key                                                | This take; Possible range                                                                                                                      |
+| Panel and sheet key; list                               | One take; You (list: One take)                                                                                                                 |
+| Evidence                                                | This take. / 9 in 10 times, your usual result is on the bar. / Near the ends: typical voices the model learned from. Not a share of listeners. |
+| Screen reader, card                                     | This take: the feminine side. Possible range: the middle to the feminine side, 28 % of the scale.                                              |
+| Screen reader, panel                                    | One take: the feminine side to the feminine end, 32 % of the scale. You: the middle to the feminine side, 28 % of the scale.                   |
+| Screen reader, list                                     | Heard as: Middle to feminine. One take: the middle to the feminine end, 31 % of the scale                                                      |
+
+Changed 2026-12-22 (review of the build): "Middle to feminine" and "Masculine to middle" only when the bar does not reach past 0.2 on the other side, else "Around the middle"; exactly 0.2 counts as the middle; a range wholly past an end is read as "past the feminine end" or "past the masculine end", without a share; the take's line under Cues and evidence no longer says the usual result may be anywhere on the bar, which is a 90 % range.
 
 ## What the build needs
 

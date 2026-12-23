@@ -26,11 +26,10 @@
   import PullBar from './PullBar.svelte';
   import HeardRange from './HeardRange.svelte';
   import HeardKey from './HeardKey.svelte';
-  import { place, rangeText } from '../lib/heard';
+  import { takeText } from '../lib/heard';
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
-    effectWords,
     perceptionView,
     type CueView,
     type PerceptionView,
@@ -168,9 +167,7 @@
         <div>
           <HeardRange
             lanes={[{ range: v.heard, at: v.heard.at }]}
-            label="This take: {place(v.heard.at)}. Possible range: {rangeText(
-            v.heard,
-          )}."
+            label={takeText(v.heard)}
           />
         </div>
         <HeardKey

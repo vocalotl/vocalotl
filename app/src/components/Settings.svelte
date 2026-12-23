@@ -724,7 +724,7 @@
         bind:value={() => perceptionShown, (v) => setPerception(v as 'on' | 'map' | 'off')}
       />
     </div>
-    <div class="srow">
+    <div class="srow inline">
       <span class="ic"><FlaskConical size={20} aria-hidden="true" /></span>
       <div class="t"><b>Cues and evidence</b></div>
       <Button href="#/perception" data-testid="perception-settings-link">Read</Button>
@@ -1084,6 +1084,8 @@
       flex: 1;
       justify-content: center;
       min-height: var(--touch);
+      white-space: nowrap;
+      padding: 0 var(--sp-1); /* all three fit 320 px in a wide system font too */
     }
     .srow {
       flex-wrap: wrap;
@@ -1111,6 +1113,17 @@
     }
     .srow:has(> :global(.swrow)) .t {
       min-width: 0;
+    }
+    /* a short label and its button stay on one line */
+    .srow.inline {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+    .srow.inline .t {
+      min-width: 0;
+    }
+    .srow.inline > :global(.btn) {
+      margin-left: 0;
     }
     .credits {
       grid-template-columns: 1fr;

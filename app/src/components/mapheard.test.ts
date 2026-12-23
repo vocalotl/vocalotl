@@ -22,7 +22,7 @@ const ref = {
   // voice 0: its bar crosses the middle; voice 1: less certain; voice 2: wholly past the masculine end
   heard: {
     less: [0, 1, 0],
-    p: [0.4, null, -2],
+    at: [0.4, null, -2],
     lo: [-0.1, null, -2.6],
     hi: [0.9, null, -1.7],
   },
@@ -54,6 +54,8 @@ const bars = (in_: Element) =>
       [...b.classList].filter((c) => c.startsWith('past')).join(' '),
     ],
   );
+const voiceLanes = (range: Element) =>
+  [...range.children].map((l) => l.classList.contains('voice'));
 const key = () =>
   screen.getByTestId('heard-key').textContent?.replace(/\s+/g, ' ').trim();
 const showList = () =>
@@ -81,6 +83,12 @@ describe('heard-as in the inspector', () => {
       within(img).getByTestId('heard-take'),
     );
     expect(key()).toBe('One take You');
+    // the diamond is where your take is: 0.5 on a scale from -1.5 to 1.5
+    expect(
+      parseFloat(within(img).getByTestId('heard-take').style.left),
+    ).toBeCloseTo(66.67, 1);
+    // the voice's lane is in the voice colour, yours is not
+    expect(voiceLanes(img)).toEqual([true, false]);
     expect(within(s).getByTestId('heard-ends')).toHaveTextContent(
       /Masculine\s+Middle\s+Feminine/,
     );
@@ -88,9 +96,7 @@ describe('heard-as in the inspector', () => {
   it('draws a stub with an arrow for a voice wholly past an end, without you when you have no result', () => {
     inspector(2);
     const img = screen.getByRole('img');
-    expect(img).toHaveAccessibleName(
-      'One take: the masculine end, 0 % of the scale.',
-    );
+    expect(img).toHaveAccessibleName('One take: past the masculine end.');
     expect(bars(img)).toEqual([[0, 4, 'past-lo']]);
     expect(screen.queryByTestId('heard-take')).toBeNull();
     expect(key()).toBe('One take');
@@ -111,6 +117,7 @@ describe('heard-as in the inspector', () => {
       /^One take: .+\. You: .+\.$/,
     );
     expect(bars(row)).toHaveLength(2);
+    expect(voiceLanes(within(row).getByRole('img'))).toEqual([true, false]);
     expect(key()).toBe('One take You');
   });
 });
@@ -142,6 +149,13 @@ describe('heard-as on the map', () => {
     for (const r of rows.slice(1))
       expect(within(r).queryByTestId('heard-ends')).toBeNull();
     expect(key()).toBe('One take');
+    // your bar is in your colour, every other in the voice colour
+    const lanes = rows.map((r) => {
+      const range = within(r).queryByTestId('heard-range');
+      return range && voiceLanes(range).join();
+    });
+    expect(lanes[0]).toBe('false');
+    expect(new Set(lanes.slice(1).filter(Boolean))).toEqual(new Set(['true']));
   });
   it('has the same You row in the narrow list', async () => {
     // a table wider than the card falls back to rows; jsdom has no layout, so give the table a width

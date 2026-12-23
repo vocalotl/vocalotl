@@ -4,6 +4,7 @@
 // scripts/prepare-data.mjs); your own recording's are computed here the same way (bench/mapheard/map_heard.py).
 import { sigma_e } from '../../../bench/map_dimensions_frozen.json';
 import {
+  cholesky,
   llrScorer,
   scoreVector,
   typicalLlr,
@@ -19,10 +20,10 @@ export interface Heard extends Range {
   /** This take (for a map voice, all its speech). */
   at: number;
 }
-/** Per voice, aligned with the reference table; `p`, `lo`, `hi` are null when less certain. */
+/** Per voice, aligned with the reference table; `at`, `lo`, `hi` are null when less certain. */
 export interface HeardTable {
   less: number[];
-  p: (number | null)[];
+  at: (number | null)[];
   lo: (number | null)[];
   hi: (number | null)[];
 }
@@ -33,7 +34,7 @@ export function heardOf(
   i: number,
 ): Heard | null | undefined {
   if (!t || !(i >= 0 && i < t.less.length)) return undefined;
-  const [at, lo, hi] = [t.p[i], t.lo[i], t.hi[i]];
+  const [at, lo, hi] = [t.at[i], t.lo[i], t.hi[i]];
   if (t.less[i] || at === null || lo === null || hi === null) return null;
   return { at, lo, hi };
 }
@@ -63,6 +64,8 @@ export function place(x: number): string {
   return x <= 1 ? 'the feminine side' : 'the feminine end';
 }
 export function rangeText(r: Range): string {
+  if (r.lo >= SCALE_END) return 'past the feminine end';
+  if (r.hi <= -SCALE_END) return 'past the masculine end';
   const a = place(r.lo);
   const b = place(r.hi);
   return `${a === b ? a : `${a} to ${b}`}, ${share(r)} % of the scale`;
@@ -70,12 +73,17 @@ export function rangeText(r: Range): string {
 /** The headline, from the range alone: where the bar lies against the middle mark. */
 export function rangeTitle(r: Range): string {
   if (share(r) >= 50) return 'Wide range';
-  if (r.lo >= 0.2) return 'May sound feminine';
-  if (r.hi <= -0.2) return 'May sound masculine';
+  if (r.lo > 0.2) return 'May sound feminine';
+  if (r.hi < -0.2) return 'May sound masculine';
   const feminine = r.lo >= 0 ? 1 : r.hi <= 0 ? 0 : r.hi / (r.hi - r.lo);
-  if (feminine >= 2 / 3) return 'Middle to feminine';
-  return feminine <= 1 / 3 ? 'Masculine to middle' : 'Around the middle';
+  // a side is named alone only if the bar does not reach past the middle to the other one
+  if (feminine >= 2 / 3 && r.lo >= -0.2) return 'Middle to feminine';
+  if (feminine <= 1 / 3 && r.hi <= 0.2) return 'Masculine to middle';
+  return 'Around the middle';
 }
+/** Your take and its range, for a screen reader. */
+export const takeText = (h: Heard) =>
+  `This take: ${place(h.at)}. Possible range: ${rangeText(h)}.`;
 
 // ---------- your own recording ----------
 const DRAWS = 2000;
@@ -99,17 +107,6 @@ function normals(seed: number, n: number): Float64Array {
     out[i + 1] = r * Math.sin(t);
   }
   return out;
-}
-
-function cholesky(a: number[][]): number[][] {
-  const l = a.map((r) => r.map(() => 0));
-  for (let i = 0; i < a.length; i++)
-    for (let j = 0; j <= i; j++) {
-      let s = a[i][j];
-      for (let k = 0; k < j; k++) s -= l[i][k] * l[j][k];
-      l[i][j] = i === j ? Math.sqrt(s) : s / l[j][j];
-    }
-  return l;
 }
 
 /** A log-likelihood ratio on the scale: over the ratio a typical voice of that side gets with the same cues. */

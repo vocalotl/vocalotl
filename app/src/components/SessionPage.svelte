@@ -2,7 +2,6 @@
   // The details page of one saved session (`#/session/<id>`), and the result screen right after a recording (the same
   // page with the result header). Header, compare panel, player, pitch and resonance, map preview, nearest voices and the
   // recording checks; docs/design/mockups/session.html and result.html.
-  import { onMount } from 'svelte';
   import type { Reference } from '../lib/reference';
   import { dateText } from '../lib/dates';
   import { activeDestination } from '../lib/destination';
@@ -104,8 +103,6 @@
 
   let checksOpen = $state(false);
   let checksPanel: RecordingChecks | undefined = $state();
-
-  onMount(() => window.scrollTo({ top: 0 }));
 </script>
 
 {#if sessions === null && !transient}

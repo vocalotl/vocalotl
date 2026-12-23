@@ -86,6 +86,19 @@ describe('your own result card', () => {
       'Experimental',
     );
   });
+  it('hides everything, the map too, with "Hide for good" on the card menu', async () => {
+    setPerception('on');
+    render(PerceptionCard, { session, onnew: () => {} });
+    await fireEvent.keyDown(
+      screen.getByRole('button', { name: 'Perception estimate options' }),
+      { key: 'Enter' },
+    );
+    await fireEvent.click(await screen.findByTestId('perception-menu-hide'));
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Hide for good' }),
+    );
+    expect(perception.setting).toBe('off');
+  });
   it('turns "Never" on the invitation into "Map only": no card, the map keeps the voices', async () => {
     setPerception('ask');
     render(PerceptionCard, { session, onnew: () => {} });

@@ -464,3 +464,100 @@ Per-group reporting (every locked test):
 ## Locked human-labelled aligner test sets (added 2026-12-12)
 
 The NLTK TIMIT sample and Hillenbrand et al. 1995 /hVd/ are LOCKED test sets of the aligner evaluation (`eval_human/`, plan in `docs/research/alignment-human-reference.md`, pre-registration `eval_human/PREREGISTRATION.md`). They are never used for fitting, tuning or selection of any model, and TIMIT is not a candidate for the gender model either (rejected above). Fetch and scoring code lives only in `eval_human/`; the training scripts reject their paths. Licences: `crates/align/DATA_LICENCES.md`.
+
+## Common Voice Scripted Speech 28.0, English: terms, private copy and speaker survey (added 2026-12-22)
+
+**Short answer.** 28.0 gives enough new speakers for the live studies: about 930 women and 3,050 men with a steady self-reported label and at least 10 validated clips who are in none of the nine 26.0 subsets. It cannot test one speaker on two devices: no column says anything about the device. Tools: `bench/cvsurvey/`, workflow `cv-survey.yml`.
+
+### Terms (read 2026-12-22)
+
+- Dataset page (https://mozilladatacollective.com/datasets/cmxnwz1m800fr07o0djeiyo91), licence "Creative Commons Zero v1.0 Universal (CC0-1.0)". "Forbidden Usage: It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets. It is forbidden to re-host or re-share this dataset." "Restrictions/Special Constraints: Do not use this dataset to clone or imitate any speaker's voice."
+- Same page, "Intended Use": "This dataset is intended to be used for training and evaluating automatic speech recognition (ASR) models. It may also be used for applications relating to computer-aided language learning (CALL) and language or heritage revitalisation."
+- Data Consumer Terms of Use (https://mozilladatacollective.com/terms/consumers, "Last Updated: October 28, 2026"), section 2(b), "you agree that you shall not": "(ix) copy, scrape, download or otherwise acquire any Dataset or portion thereof from the Platform for the purpose of (A) mirroring, duplicating or reproducing the Dataset in whole or in substantial part, or (B) hosting, storing or making the Dataset available on any platform, server or repository other than the Platform, except as expressly permitted under the applicable Data Consumer License for that Dataset, or (C) replicating a website or service that is similar or competitive to the Platform".
+- The same terms, Appendix 1: "Data Consumer shall not, and shall not permit any third party to, bypass or attempt to bypass any security, technical, or access controls relating to the Dataset; scrape, mirror, or redistribute the Dataset; or otherwise misuse the Dataset."
+
+**Owner's decision, 2026-12-22**, made after reading section 2(b)(ix): "The actual license permits storage. We are also not downloading for the purpose of storing it, we have a different purpose and happen to store it. Proceed." So a private copy for our own use is accepted for 28.0 and for the nine 26.0 subsets: the CC0-1.0 licence permits storage, and the purpose of the download is our voice research, with the private storage incidental to it. This is the owner's reading. Mozilla has not confirmed it.
+
+Open: whether Mozilla reads the clauses the same way, and whether voice-measurement research falls under the page's "Intended Use". Nothing from the dataset is shared, and no clip is ever playable in the app.
+
+### Private copy
+
+Release `common-voice-scripted-speech-28-0-englis-3810486b` of the private repo `vocalotl/vocalotl-data`: 46 parts of at most 2,097,152,000 bytes, 95,207,380,545 bytes together, and `SHA256SUMS`. The whole-archive sha256 equals the checksum the Data Collective publishes (`908b059a...3604ac`). Store run 51120060019: one Data Collective download, 3 h 28 min (stalled uploads took most of it; later runs retry them). The download URL supports HTTP Range. Read back in full by run 51164903764: every part and the whole archive match (35 min).
+
+### Survey (run 51164909503, tables only, no audio read)
+
+Speaker counts are rounded to 10; "<10" is anything smaller. "Valid" counts validated clips. Hours are of validated clips, from `clip_durations.tsv`; the dataset page says 2,777 because it multiplies by the mean clip length.
+
+All speakers, by self-reported label on any clip:
+
+| label | speakers | valid ≥ 5 | ≥ 10 | ≥ 20 | ≥ 40 | valid clips | hours |
+|---|---|---|---|---|---|---|---|
+| female_feminine | 5,620 | 3,890 | 2,910 | 1,970 | 1,180 | 316,600 | 469 |
+| male_masculine | 18,520 | 13,720 | 9,620 | 6,130 | 3,590 | 930,400 | 1,287 |
+| another declared label | 30 | <10 | <10 | <10 | <10 | 0 | 0 |
+| none, or prefer not to say | 76,760 | 31,970 | 13,040 | 5,740 | 2,350 | 648,000 | 908 |
+| conflicting | <10 | <10 | <10 | <10 | <10 | | |
+| all | 100,920 | 49,580 | 25,570 | 13,840 | 7,120 | 1,895,000 | 2,665 |
+
+All speakers, by accent (the predefined choices; "own words" is other text, which is not printed):
+
+| accent | speakers | valid ≥ 5 | ≥ 10 | ≥ 20 | ≥ 40 | hours |
+|---|---|---|---|---|---|---|
+| none given | 78,200 | 36,000 | 15,900 | 7,440 | 3,300 | 1,222 |
+| United States | 10,860 | 6,950 | 4,970 | 3,290 | 1,950 | 623 |
+| England | 3,320 | 2,120 | 1,540 | 1,030 | 630 | 221 |
+| India and South Asia | 3,000 | 1,580 | 1,030 | 610 | 340 | 166 |
+| Canada | 1,190 | 830 | 640 | 450 | 300 | 109 |
+| other or own words | 1,160 | 180 | 110 | 70 | 40 | 115 |
+| Australia | 920 | 650 | 500 | 350 | 210 | 79 |
+| Southern Africa | 440 | 260 | 180 | 120 | 70 | 26 |
+| several | 310 | 90 | 60 | 40 | 30 | 10 |
+| Scotland | 260 | 150 | 120 | 90 | 50 | 32 |
+| Ireland | 260 | 170 | 120 | 80 | 50 | 13 |
+| New Zealand | 220 | 150 | 110 | 80 | 50 | 21 |
+| Philippines | 190 | 110 | 80 | 60 | 40 | 8 |
+| Hong Kong | 180 | 90 | 60 | 30 | 20 | 6 |
+| Malaysia | 150 | 90 | 60 | 40 | 20 | 3 |
+| Wales | 110 | 60 | 40 | 30 | 10 | 3 |
+| Singapore | 100 | 60 | 50 | 30 | 20 | 5 |
+| West Indies and Bermuda | 70 | 40 | 20 | 10 | <10 | 1 |
+
+All speakers, by age band:
+
+| age | speakers | valid ≥ 10 | ≥ 20 | hours |
+|---|---|---|---|---|
+| none given | 75,040 | 12,740 | 5,520 | 857 |
+| teens | 3,270 | 1,570 | 970 | 156 |
+| twenties | 11,610 | 5,520 | 3,560 | 666 |
+| thirties | 5,360 | 2,700 | 1,780 | 374 |
+| forties | 2,650 | 1,370 | 880 | 213 |
+| fifties | 1,590 | 900 | 600 | 133 |
+| sixties | 920 | 510 | 340 | 137 |
+| seventies | 370 | 200 | 130 | 22 |
+| eighties | 60 | 20 | 10 | 3 |
+| nineties | 10 | <10 | <10 | 0 |
+| several | 60 | 50 | 50 | 105 |
+
+**Columns.** `validated`, `invalidated` and `other`: client_id, path, sentence_id, sentence, sentence_domain, up_votes, down_votes, age, gender, accents, variant, locale, segment. `clip_durations`: clip, duration[ms]. No column names the recording device, browser, microphone or date, and nothing shows that one speaker used two devices. Runs of clip numbers (our session rule) separate sessions, not devices.
+
+**Ids are stable.** All 798,180 clip names of the nine 26.0 subsets are in 28.0, and all but about 20 clips have the same client_id. Of 14,440 older ids, fewer than 10 are gone; their clips are under another id. So a speaker counts as old if its id, or any of its clip names, is in a 26.0 subset. Ids in the committed Common Voice lists are excluded too (all of them are in 28.0).
+
+**New speakers** (in no 26.0 subset): 86,490, of whom 17,500 have at least 10 validated clips. With the label rule of our adapter (the same label on every validated clip):
+
+| label | speakers | valid ≥ 5 | ≥ 10 | ≥ 20 | ≥ 40 | hours | a session of ≥ 20 valid clips | ≥ 2 sessions of ≥ 12 |
+|---|---|---|---|---|---|---|---|---|
+| F | 1,900 | 1,350 | **930** | **590** | 330 | 99 | 560 | 80 |
+| M | 6,680 | 4,670 | **3,050** | **1,860** | 1,070 | 315 | 1,780 | 280 |
+
+- Another 820 new speakers gave a label on some clips only; the adapter drops them.
+- Most new F and M speakers gave no accent (1,480 of 1,900 and 5,350 of 6,680). Those who did are mostly Canadian (190 F, 580 M) and Southern African (60 F, 200 M); the accents of the 26.0 subsets are used up. A study on new speakers cannot balance accents.
+- One person can hold several client_ids, so "new" means a new id with no shared clip. The speaker-embedding check of section 3 is still needed before a locked draw.
+
+### Recommendation
+
+- **Next live breathiness round: use it.** About 560 new women and 1,780 new men have the session of at least 20 clips that `check3_pick.py` asks for; that round took 52 of each sex.
+- **Live pitch: use it for fresh women**, which LibriSpeech has run out of. Common Voice clips are noisier and shorter, and have no reference F0, so the round must register its reference before drawing.
+- **Cross-device weight: not usable.** It can show spread between sessions and between speakers, not one speaker on two devices. That needs a recording set made for it.
+- **How a study draws.** In the job: read the tables (all before the first clip, in the first 340 MB, about 30 s), drop every old id and old clip name, apply the study's label and session rules, order by `sha256("<seed>:<hashed id>")`, take the first n. The seed and rule are in the pre-registration, so the list can be derived again and need not be stored or committed. Lists drawn from 28.0 must be excluded from later draws the same way, by re-deriving them. Drawn so far: live breathiness round 4 (seed `20261222:livebreath4`, 142 candidates per sex, `bench/livebreath4/draw28.py`; `prereg-live-breath4.md`).
+- **Cost of a run.** No Data Collective download from the private copy. The clips sit in one gzip stream, so picking clips means reading all 46 parts once: 35 min to download and hash them in run 51164903764, plus unpacking (not timed; plan about an hour). Do that in one job that saves the chosen clips to a private release, as earlier studies did, and let parallel jobs read that. Without a private copy the same pass would cost one of the 7 downloads a day, for each job.
+- **Before the first study:** `crates/pipeline/adapters/commonvoice.py` reads `train`, `dev`, `test` and `validated` together. In 28.0 the first three repeat rows of `validated`, so its clip caps and counts would be wrong. Read `validated.tsv` only. Frozen studies pin that file, so this needs a new version of it.

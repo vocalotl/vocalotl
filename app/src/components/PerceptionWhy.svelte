@@ -20,7 +20,7 @@
   import RangeBar from './RangeBar.svelte';
   import HeardRange from './HeardRange.svelte';
   import HeardKey from './HeardKey.svelte';
-  import { place, rangeText } from '../lib/heard';
+  import { takeText } from '../lib/heard';
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
@@ -97,13 +97,13 @@
       <div class="scale" data-testid="perception-scale">
         <HeardRange
           lanes={[{ range: view.heard, at: view.heard.at }]}
-          label="This take: {place(view.heard.at)}. Possible range: {rangeText(view.heard)}."
+          label={takeText(view.heard)}
         />
         <HeardKey
           column
           items={[
             { mark: 'take', text: 'This take.' },
-            { mark: 'range', text: 'Takes vary: your usual result may be anywhere on the bar. Fewer cues, longer bar.' },
+            { mark: 'range', text: '9 in 10 times, your usual result is on the bar.' },
             { mark: 'ends', text: 'Near the ends: typical voices the model learned from. Not a share of listeners.' },
           ]}
         />

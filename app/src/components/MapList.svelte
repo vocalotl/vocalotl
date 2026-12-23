@@ -12,7 +12,7 @@
   import HeardKey from './HeardKey.svelte';
   import Ear from '@lucide/svelte/icons/ear';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
-  import { heardOf, place, rangeText, rangeTitle, type Heard, type HeardTable } from '../lib/heard';
+  import { heardOf, rangeText, rangeTitle, takeText, type Heard, type HeardTable } from '../lib/heard';
   import IconButton from '../design/IconButton.svelte';
   import Card from '../design/Card.svelte';
   import GroupMark from '../design/GroupMark.svelte';
@@ -98,7 +98,7 @@
 <!-- your own, on the same scale; the two ends are named under it -->
 {#snippet youCell()}
   {#if you}
-    <span class="sr-only">Heard as: {rangeTitle(you)}. This take: {place(you.at)}. Possible range: {rangeText(you)}.</span>
+    <span class="sr-only">Heard as: {rangeTitle(you)}. {takeText(you)}</span>
     <div class="bar"><HeardRange small ends="two" lanes={[{ range: you }]} /></div>
   {:else if you === null}
     <span class="sr-only">Heard as:</span> {@render less()}

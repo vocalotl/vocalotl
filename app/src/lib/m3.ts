@@ -57,8 +57,6 @@ export type M3Result =
     }
   | {
       status: 'ok';
-      /** 0 (lowest P(F)) to 4: cut points 0.10, 0.35, 0.65, 0.90. Wording comes with the approved mockup. */
-      band: 0 | 1 | 2 | 3 | 4;
       /** P(true class = F | cues): what the app shows (qualitatively). Not an interval, not a label probability. */
       pTrue: number;
       /** Both class typicalities are below their thresholds (the recording is atypical for both). */
@@ -111,7 +109,7 @@ export function cueVector(
 }
 
 // ---------- linear algebra on the observed sub-vector ----------
-function cholesky(a: number[][]): number[][] {
+export function cholesky(a: number[][]): number[][] {
   const n = a.length;
   const l = a.map(() => new Array<number>(n).fill(0));
   for (let i = 0; i < n; i++)
@@ -238,9 +236,7 @@ function logLikelihoods(
   const cues = m.cues as M3Cue[];
   const { center, scale } = m.standardisation;
   const x = cues.map((c, i) => (values[c] - center[i]) / scale[i]);
-  const obs = cues.flatMap((c, i) =>
-    c !== skip && Number.isFinite(x[i]) ? [i] : [],
-  );
+  const obs = observedIndices(m, values).filter((i) => cues[i] !== skip);
   const nv = vLnS / scale[m.ln_s_index] ** 2;
   const F = classStats(m, 0, x, nv, obs);
   const M = classStats(m, 1, x, nv, obs);
@@ -355,12 +351,6 @@ export function typicalLlr(
   return { F: kl(0, 1), M: kl(1, 0) };
 }
 
-export function bandOf(p: number, cuts: readonly number[]): 0 | 1 | 2 | 3 | 4 {
-  let b = 0;
-  for (const c of cuts) if (p >= c) b++;
-  return b as 0 | 1 | 2 | 3 | 4;
-}
-
 /** Score one recording's cues. Missing cues are marginalised (the same model on fewer cues). H1*-H2* and CPPS are not inputs (lead decision, DECISIONS.md A5). */
 export function estimateM3(m: M3Model, input: M3Input): M3Result {
   const { values, vLnS } = cueVector(input, m);
@@ -385,7 +375,6 @@ export function estimateM3(m: M3Model, input: M3Input): M3Result {
   }
   return {
     status: 'ok',
-    band: bandOf(r.pTrue, m.bands.cut_points),
     pTrue: r.pTrue,
     lessCertain: r.lessCertain,
     cueContributions,

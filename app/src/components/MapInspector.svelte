@@ -55,6 +55,7 @@
     goal = null,
     isFav = () => false,
     onfav,
+    height = $bindable(0),
   }: {
     reference: Reference;
     user?: MapUser;
@@ -79,7 +80,20 @@
     isFav?: (clip: string) => boolean;
     /** Star or unstar the voice; absent when there is no goal to hold favourites. */
     onfav?: (clip: string) => void;
+    /** Its height now: it changes as what it shows does. */
+    height?: number;
   } = $props();
+
+  let el: HTMLElement | undefined = $state();
+  /** Where it begins: the sheet's top, or the side panel's left edge; Infinity while it is not in the way. Layout
+   *  positions, which the sheet's entrance animation does not move. */
+  export function edges() {
+    const shown = !!el?.offsetWidth;
+    return {
+      top: shown && sheet ? el!.offsetTop : Infinity,
+      left: shown && !sheet ? el!.offsetLeft : Infinity,
+    };
+  }
 
   const i = $derived(selected?.kind === 'ref' ? selected.index : -1);
   const voice = $derived(heardOf(heard, i));
@@ -280,6 +294,8 @@
 {/snippet}
 
 <aside
+  bind:this={el}
+  bind:offsetHeight={height}
   class="inspector"
   class:sheet
   class:open={showYou || i >= 0}
