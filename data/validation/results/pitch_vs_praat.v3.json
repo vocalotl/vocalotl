@@ -1,0 +1,276 @@
+{
+ "schema": "vocalotl-pitch-vs-praat/1",
+ "date": "2026-12-23",
+ "unit": "semitones, ours minus Praat, one value per voice",
+ "utterances": 7863,
+ "praat": "stored values of validate.yml run 48992569409",
+ "ours_new": "f0g_median_hz, cues-v3",
+ "first_method": {
+  "both": {
+   "F": {
+    "n": 952,
+    "median": 0.074,
+    "mid50": [
+     -0.106,
+     0.208
+    ],
+    "mid95": [
+     -1.588,
+     0.816
+    ],
+    "within_1_st": 0.929,
+    "within_2_st": 0.977
+   },
+   "M": {
+    "n": 1014,
+    "median": 0.077,
+    "mid50": [
+     -0.111,
+     0.258
+    ],
+    "mid95": [
+     -1.602,
+     1.228
+    ],
+    "within_1_st": 0.905,
+    "within_2_st": 0.973
+   },
+   "all": {
+    "n": 1966,
+    "median": 0.075,
+    "mid50": [
+     -0.109,
+     0.231
+    ],
+    "mid95": [
+     -1.607,
+     1.095
+    ],
+    "within_1_st": 0.917,
+    "within_2_st": 0.975
+   }
+  },
+  "librispeech": {
+   "F": {
+    "n": 892,
+    "median": 0.065,
+    "mid50": [
+     -0.127,
+     0.206
+    ],
+    "mid95": [
+     -1.655,
+     0.793
+    ],
+    "within_1_st": 0.926,
+    "within_2_st": 0.976
+   },
+   "M": {
+    "n": 969,
+    "median": 0.078,
+    "mid50": [
+     -0.117,
+     0.262
+    ],
+    "mid95": [
+     -1.724,
+     1.235
+    ],
+    "within_1_st": 0.902,
+    "within_2_st": 0.972
+   },
+   "all": {
+    "n": 1861,
+    "median": 0.073,
+    "mid50": [
+     -0.126,
+     0.23
+    ],
+    "mid95": [
+     -1.707,
+     1.115
+    ],
+    "within_1_st": 0.913,
+    "within_2_st": 0.974
+   }
+  },
+  "vctk": {
+   "F": {
+    "n": 60,
+    "median": 0.14,
+    "mid50": [
+     0.037,
+     0.269
+    ],
+    "mid95": [
+     -0.26,
+     1.076
+    ],
+    "within_1_st": null,
+    "within_2_st": null
+   },
+   "M": {
+    "n": 45,
+    "median": 0.032,
+    "mid50": [
+     -0.048,
+     0.185
+    ],
+    "mid95": [
+     -0.352,
+     0.929
+    ],
+    "within_1_st": null,
+    "within_2_st": null
+   },
+   "all": {
+    "n": 105,
+    "median": 0.11,
+    "mid50": [
+     -0.009,
+     0.243
+    ],
+    "mid95": [
+     -0.322,
+     0.985
+    ],
+    "within_1_st": null,
+    "within_2_st": null
+   }
+  }
+ },
+ "current_method": {
+  "both": {
+   "F": {
+    "n": 952,
+    "median": 0.147,
+    "mid50": [
+     0.049,
+     0.261
+    ],
+    "mid95": [
+     -0.226,
+     0.843
+    ],
+    "within_1_st": 0.979,
+    "within_2_st": 0.987
+   },
+   "M": {
+    "n": 1014,
+    "median": 0.103,
+    "mid50": [
+     0.003,
+     0.244
+    ],
+    "mid95": [
+     -0.417,
+     1.002
+    ],
+    "within_1_st": 0.968,
+    "within_2_st": 0.99
+   },
+   "all": {
+    "n": 1966,
+    "median": 0.123,
+    "mid50": [
+     0.024,
+     0.253
+    ],
+    "mid95": [
+     -0.335,
+     0.952
+    ],
+    "within_1_st": 0.974,
+    "within_2_st": 0.989
+   }
+  },
+  "librispeech": {
+   "F": {
+    "n": 892,
+    "median": 0.147,
+    "mid50": [
+     0.052,
+     0.263
+    ],
+    "mid95": [
+     -0.208,
+     0.84
+    ],
+    "within_1_st": 0.98,
+    "within_2_st": 0.988
+   },
+   "M": {
+    "n": 969,
+    "median": 0.106,
+    "mid50": [
+     0.007,
+     0.247
+    ],
+    "mid95": [
+     -0.409,
+     1.028
+    ],
+    "within_1_st": 0.967,
+    "within_2_st": 0.99
+   },
+   "all": {
+    "n": 1861,
+    "median": 0.125,
+    "mid50": [
+     0.027,
+     0.256
+    ],
+    "mid95": [
+     -0.334,
+     0.953
+    ],
+    "within_1_st": 0.973,
+    "within_2_st": 0.989
+   }
+  },
+  "vctk": {
+   "F": {
+    "n": 60,
+    "median": 0.13,
+    "mid50": [
+     0.031,
+     0.236
+    ],
+    "mid95": [
+     -0.254,
+     1.024
+    ],
+    "within_1_st": null,
+    "within_2_st": null
+   },
+   "M": {
+    "n": 45,
+    "median": 0.003,
+    "mid50": [
+     -0.048,
+     0.093
+    ],
+    "mid95": [
+     -0.428,
+     0.287
+    ],
+    "within_1_st": null,
+    "within_2_st": null
+   },
+   "all": {
+    "n": 105,
+    "median": 0.053,
+    "mid50": [
+     -0.024,
+     0.178
+    ],
+    "mid95": [
+     -0.321,
+     0.738
+    ],
+    "within_1_st": null,
+    "within_2_st": null
+   }
+  }
+ }
+}
