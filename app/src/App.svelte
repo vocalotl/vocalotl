@@ -487,9 +487,11 @@
       />
     {/if}
   {/if}
-  <p class="sr-only" role="status">
-    {flow.opening ? 'Starting the microphone' : ''}
-  </p>
+  {#if !ownHeader}
+    <p class="sr-only" role="status">
+      {flow.opening ? 'Starting the microphone' : ''}
+    </p>
+  {/if}
 </div>
 
 {#if message}
