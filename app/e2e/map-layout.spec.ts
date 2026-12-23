@@ -137,7 +137,7 @@ for (const width of WIDTHS)
 
       await openMap(page);
       await page.getByRole('button', { name: 'Gender labels' }).click();
-      await page.getByRole('button', { name: /Heard in between/ }).click();
+      await page.getByRole('button', { name: /Heard as ambiguous/ }).click();
       await check(page, `between-${tag}`, [map]);
       // label-free: the longest title the sheet and the panel have, with the star
       await openMap(page, `?voice=${ranged}`);

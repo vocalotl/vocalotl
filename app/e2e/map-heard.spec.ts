@@ -1,5 +1,5 @@
-// Heard-as as one range on one scale (docs/design/heard-range-2.md): inspector or sheet, list with your own row, "Heard in
-// between", your own card and the Cues and evidence page; Settings' three choices; and nothing left once hidden. 320, 360,
+// Heard-as as one range on one scale (docs/design/heard-range-2.md): inspector or sheet, list with your own row, "Heard as
+// ambiguous", your own card and the Cues and evidence page; Settings' three choices; and nothing left once hidden. 320, 360,
 // 390 and 1280 px, light and dark: no overflow, collision or wrapped word, keyboard reachable, axe.
 // HEARD_SHOTS=<dir> also writes screenshots.
 import AxeBuilder from '@axe-core/playwright';
@@ -9,7 +9,27 @@ import { overlaps } from './support/overlap';
 
 test.use({ deviceScaleFactor: 2 });
 
+/** No result is worded as a "middle", and no project file is shown as a source. */
+async function words(page: Page, what: string) {
+  const text = await page.evaluate(() =>
+    [
+      document.body.innerText,
+      ...[...document.querySelectorAll('[aria-label]')].map((e) =>
+        e.getAttribute('aria-label'),
+      ),
+      ...[...document.querySelectorAll('.sr-only')].map((e) => e.textContent),
+    ].join('\n'),
+  );
+  // ordinary uses: a cue's middle pitch or middle 90 %
+  expect(
+    text.replace(/middle (pitch|value|90 %|half)/gi, ''),
+    `${what}: wording`,
+  ).not.toMatch(/\bmiddle\b|in between|either way|could be either/i);
+  expect(text, `${what}: file name`).not.toMatch(/\w\.(md|txt|jsonl?)\b/i);
+}
+
 async function sound(page: Page, what: string) {
+  await words(page, what);
   const over = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
@@ -56,12 +76,22 @@ async function scales(root: Locator, what: string) {
       }
     }
     for (const ends of root.querySelectorAll('[data-testid="heard-ends"]')) {
-      const words = [...ends.children].map((w) => w.getBoundingClientRect());
+      // the words themselves: the middle one may stand on a line of its own
+      const words = [...ends.querySelectorAll('span')]
+        .filter((w) => !w.querySelector('span'))
+        .map((w) => w.getBoundingClientRect());
       const line = parseFloat(getComputedStyle(ends).fontSize) * 2;
       words.forEach((w, i) => {
         if (w.height > line) out.push('a word under the scale wraps');
-        if (i && w.x < words[i - 1].right + 4)
-          out.push('words under the scale touch');
+        const touches = words.some(
+          (o, j) =>
+            j < i &&
+            w.x < o.right + 4 &&
+            o.x < w.right + 4 &&
+            w.y < o.bottom &&
+            o.y < w.bottom,
+        );
+        if (touches) out.push('words under the scale touch');
       });
     }
     return out;
@@ -127,14 +157,14 @@ for (const width of [320, 360, 390, 1280])
       // keyboard: the chip comes right after "Gender labels" and toggles with Space
       await labels.focus();
       await page.keyboard.press('Tab');
-      const chip = page.getByRole('button', { name: /Heard in between/ });
+      const chip = page.getByRole('button', { name: /Heard as ambiguous/ });
       await expect(chip).toBeFocused();
       await page.keyboard.press('Space');
       await expect(chip).toHaveAttribute('aria-pressed', 'true');
       await expect(
         page.getByTestId('map-between').locator('circle').first(),
       ).toBeAttached();
-      await sound(page, 'heard in between');
+      await sound(page, 'heard as ambiguous');
 
       await page.getByRole('button', { name: 'List', exact: true }).click();
       const list = page.getByTestId('map-list');
@@ -193,6 +223,10 @@ for (const width of [320, 360, 390, 1280])
       await scales(why, 'cues and evidence');
       await shot(page, `why-${tag}`);
       await sound(page, 'cues and evidence');
+
+      await page.goto('./#/perception/evidence');
+      await expect(page.locator('table.stk').first()).toBeVisible();
+      await sound(page, 'evidence');
     });
 
 test('the "Heard as" column fits a 1920 px screen with every other column, in a wide font too', async ({ page }) => {
@@ -258,7 +292,7 @@ for (const width of [390, 1280])
     await none(page, 'voice');
     await page.getByRole('button', { name: 'Gender labels' }).click();
     await expect(
-      page.getByRole('button', { name: /Heard in between/ }),
+      page.getByRole('button', { name: /Heard as ambiguous/ }),
     ).toHaveCount(0);
     await none(page, 'plot');
     await page.getByRole('button', { name: 'List', exact: true }).click();

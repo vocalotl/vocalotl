@@ -66,15 +66,15 @@ describe('your own result card', () => {
     render(PerceptionCard, { session, onnew: () => {} });
     const img = await waitFor(() => screen.getByRole('img', { name: /take/ }));
     expect(screen.getByTestId('perception-answer')).toHaveTextContent(
-      'Around the middle',
+      'Ambiguous',
     );
     expect(img).toHaveAccessibleName(
-      /^This take: the (middle|\w+ side)\. Possible range: the masculine side to the feminine side, \d+ % of the scale\.$/,
+      /^This take: (ambiguous|the \w+ side)\. Possible range: from the masculine side to the feminine side, \d+ % of the scale\.$/,
     );
     expect(screen.getAllByTestId('heard-bar')).toHaveLength(1);
     expect(screen.getByTestId('heard-take')).toBeInTheDocument();
     expect(screen.getByTestId('heard-ends')).toHaveTextContent(
-      /Masculine\s+Middle\s+Feminine/,
+      /Masculine\s+Ambiguous\s+Feminine/,
     );
     expect(screen.getByTestId('heard-key')).toHaveTextContent(
       /This take\s+Possible range/,
