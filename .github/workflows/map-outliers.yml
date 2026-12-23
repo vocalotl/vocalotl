@@ -11,6 +11,9 @@ on:
         description: "plumbing test: LibriSpeech dev-clean only"
         type: boolean
         default: false
+      only:
+        description: "Repeat single shards: space-separated subset:shard (vctk: all:shard); empty = everything"
+        default: ""
 
 permissions:
   contents: read
@@ -31,6 +34,9 @@ jobs:
               inc += [dict(corpus="librispeech", subset="train-clean-360", shard=k, shards=12) for k in range(12)]
               inc += [dict(corpus="librispeech", subset="train-other-500", shard=k, shards=16) for k in range(16)]
               inc += [dict(corpus="vctk", subset="all", shard=k, shards=5) for k in range(5)]
+          only = """${{ inputs.only }}""".split()
+          if only:
+              inc = [m for m in inc if f"{m['subset']}:{m['shard']}" in only]
           print("matrix=" + json.dumps({"include": inc}))
           PY
 
@@ -74,7 +80,7 @@ jobs:
           retention-days: 90
 
   clips:
-    if: ${{ !inputs.smoke }}
+    if: ${{ !inputs.smoke && inputs.only == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:

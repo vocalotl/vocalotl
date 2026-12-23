@@ -5,7 +5,7 @@
   measure.py run --work W --dump W/dump.jsonl --out OUT.npz                trackers, Praat formants, band limit, ECAPA embeddings
   measure.py clips --dir WEBM_DIR --out OUT.npz                            trackers and embeddings of the published clip files"""
 
-import argparse, collections, concurrent.futures, gzip, json, math, os, subprocess, sys
+import argparse, collections, concurrent.futures, gzip, json, math, os, subprocess, sys, time, zipfile
 
 for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(k, "1")
@@ -53,7 +53,12 @@ def fetch(a):
     else:
         import vctk
 
-        src = vctk.Source("")
+        for t in range(10):  # the server answers with an error page under load
+            try:
+                src = vctk.Source("")
+                break
+            except zipfile.BadZipFile:
+                time.sleep(90)
         names = set(src.names)
         for spk in common.pick_speakers({s for s, _ in want}, a.shard, a.shards):
             for s, u in sorted(want):
@@ -71,7 +76,11 @@ def trackers(x16):
     p = parselmouth.Sound(x16.astype("float64"), 16000).to_pitch_ac(time_step=0.01, pitch_floor=LO, pitch_ceiling=HI)
     out = {"praat": (p.xs(), np.nan_to_num(p.selected_array["frequency"]))}
     i16 = np.clip(x16 * 32767, -32768, 32767).astype(np.int16)
-    _, _, t, f, _ = pyreaper.reaper(i16, 16000, minf0=LO, maxf0=HI, frame_period=0.01)
+    try:
+        _, _, t, f, _ = pyreaper.reaper(i16, 16000, minf0=LO, maxf0=HI, frame_period=0.01)
+    except IndexError:  # REAPER found no voiced epoch: an empty track
+        print("REAPER: empty track", flush=True)
+        t, f = p.xs(), np.zeros(len(p.xs()))
     out["reaper"] = (np.asarray(t), np.where(np.asarray(f) > 0, f, 0.0))
     r = swift().detect(x16, 16000, LO, HI)
     out["swift"] = (r.timestamps, np.where(r.confidence >= 0.5, r.pitch_hz, 0.0))
