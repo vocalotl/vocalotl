@@ -101,13 +101,17 @@ test.describe('desktop', () => {
     // 1.6x per press: the 6th press reaches the 12x ceiling. Each press waits for the animated zoom to arrive, so the
     // button is still enabled for the next one (a fixed count of fast clicks raced with the animation under load).
     for (let i = 1; i <= 6; i++) {
-      await page.getByRole('button', { name: 'Zoom in' }).click();
+      await page.getByRole('button', { name: 'Zoom in' }).press('Enter');
       await expect
         .poll(() => kOf(page))
         .toBeGreaterThan(Math.min(12, 1.6 ** i) - 0.05);
     }
     await expect.poll(() => kOf(page)).toBeCloseTo(12, 1);
     await expect(page.getByRole('button', { name: 'Zoom in' })).toBeDisabled();
+    // at the limit the keyboard stays on the button, and another press changes nothing
+    await expect(page.getByRole('button', { name: 'Zoom in' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => kOf(page)).toBeCloseTo(12, 1);
   });
 
   test('regions at 1 to 2x, full dots above 2x', async ({ page }) => {
