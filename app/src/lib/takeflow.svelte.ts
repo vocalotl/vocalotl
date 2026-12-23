@@ -6,7 +6,7 @@ import { analyze, analyzeFile, checkAudio, resample16k } from './client';
 import { pendingDelete } from './deferredDelete.svelte';
 import { saveTake } from './destination';
 import type { CheckReport } from './dsp';
-import { explainError, MIC_LOST } from './errors';
+import { explainError, MIC_LOST, type Message } from './errors';
 import { CHECK_S, LevelTracker, meterPos, zoneOf } from './level';
 import { MicHolder } from './micholder';
 import { listMics, rememberMic, savedMic, type MicInfo } from './micpref';
@@ -73,7 +73,11 @@ export const stepperOf = (s: Step): { steps: string[]; current: number } => ({
 
 export class TakeFlow {
   step = $state<Step>('start');
-  error = $state('');
+  error = $state.raw<Message | null>(null);
+  /** The message about opening the microphone: it belongs to the page it happened on. */
+  #openError: Message | null = null;
+  /** From a press on a start button until the sound check, an error or a release. */
+  opening = $state(false);
   /** Why the last take was not saved: a take that failed a hard check is dropped, never stored. */
   notSaved = $state<Fatal | null>(null);
   /** A session the browser did not store: its result page is shown from memory. */
@@ -155,7 +159,7 @@ export class TakeFlow {
     this.#pendingFile = null;
     memoryAudio.clear();
     this.#dropTake();
-    this.error = '';
+    this.error = null;
     this.unsaved = null;
     justSaved.id = null;
     justSaved.unseen = false;
@@ -171,6 +175,7 @@ export class TakeFlow {
   /** Another route was opened. A take that is recording goes on: the navigation shows its Stop and timer there, the top bar
    *  its badge. Any other microphone would be on unseen, and is released. */
   leaveHome = () => {
+    if (this.error && this.error === this.#openError) this.error = null;
     if (this.step !== 'recording') this.release();
   };
 
@@ -246,18 +251,26 @@ export class TakeFlow {
     if (!isFocusStep(this.step)) void this.startMic();
   };
 
+  #failedToOpen(e: unknown) {
+    this.error = this.#openError = { ...explainError(e) };
+  }
+
   startMic = async () => {
-    if (this.#showAnalysis()) return;
-    this.error = '';
+    if (this.#showAnalysis() || this.opening) return;
+    this.error = null;
     this.saveThis = true;
     if (!storageSettings.introduced) {
       this.step = 'first-use';
       return;
     }
+    this.opening = true;
     try {
-      if (await this.#openMic(savedMic())) this.#beginCheck();
+      if (!(await this.#openMic(savedMic()))) return;
+      this.opening = false;
+      this.#beginCheck();
     } catch (e) {
-      this.error = explainError(e);
+      this.opening = false;
+      this.#failedToOpen(e);
     }
   };
 
@@ -285,15 +298,14 @@ export class TakeFlow {
       this.step === 'recording'
     )
       return;
-    this.error = '';
+    this.error = null;
     try {
       this.#closeMic();
       rememberMic(id);
       if (await this.#openMic(id)) this.#beginCheck();
     } catch (e) {
-      const msg = explainError(e);
       this.reset(); // clears the error, so it is set after
-      this.error = msg;
+      this.#failedToOpen(e);
     }
   };
 
@@ -315,6 +327,7 @@ export class TakeFlow {
     return this.#mic === mic;
   }
   #closeMic() {
+    this.opening = false;
     this.#held.close();
   }
   get #micKey() {
@@ -482,7 +495,7 @@ export class TakeFlow {
     // stopped from another page: nothing there would show a microphone kept for another try
     if (router.route !== 'home') this.#closeMic();
     this.step = 'analyzing';
-    this.error = '';
+    this.error = null;
     try {
       const { passage, take } = file
         ? // a file is of any text: found by the gate on each graph, the one used last first

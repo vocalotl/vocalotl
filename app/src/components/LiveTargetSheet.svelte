@@ -426,6 +426,11 @@
     grid-template-columns: repeat(3, 1fr);
     gap: var(--sp-2);
   }
+  @media (max-width: 459px) {
+    .opts {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
   .pk {
     display: flex;
     flex-direction: column;

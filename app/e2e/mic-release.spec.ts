@@ -94,8 +94,16 @@ for (const s of SCREENS) {
     await page.getByTestId(s.start).click();
     await expect(page.getByTestId('error')).toBeVisible();
     await released(page);
-    await expect(page.getByTestId(s.start)).toBeEnabled();
-    await mend(page);
+    // Live offers Reload in place of Start: left and opened again here, so the mended worklet stays
+    if (s.name === 'Live') {
+      await expect(page.getByTestId('live-reload')).toBeVisible();
+      await page.goto('./#/');
+      await mend(page);
+      await page.goto(s.path);
+    } else {
+      await expect(page.getByTestId(s.start)).toBeEnabled();
+      await mend(page);
+    }
     await page.getByTestId(s.start).click();
     await s.started(page);
     expect((await held(page)).live).toBe(1);
@@ -151,7 +159,7 @@ test('Live: a worker that cannot be made ends the track', async ({ page }) => {
   await page.goto('./#/live');
   await page.getByTestId('live-start').click();
   await expect(page.getByTestId('error')).toBeVisible();
-  await expect(page.getByTestId('live-state')).toHaveText('Ready');
+  await expect(page.getByTestId('live-state')).toHaveText('Not started');
   await released(page);
 });
 
@@ -168,7 +176,7 @@ test('Live: a worker that never answers is given up, and the track has ended', a
   await opened(page);
   // READY_MS (src/lib/liveclient.ts) is 20 s
   await expect(page.getByTestId('error')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('live-state')).toHaveText('Ready');
+  await expect(page.getByTestId('live-state')).toHaveText('Not started');
   await released(page);
 });
 
@@ -255,7 +263,7 @@ for (const [when, reach] of AT)
     await unplug(page);
     await expect(page.getByTestId('confirm-leave')).toHaveCount(0);
     await expect(page.getByTestId('error')).toHaveText(
-      'Microphone lost. Reconnect it, then press Start.',
+      /Microphone lost\s*Reconnect it\./,
     );
     await released(page);
     await dropped(page);
@@ -364,7 +372,7 @@ for (const w of WIDTHS)
     await expect(stopButton(page)).toBeVisible();
     await unplug(page);
     await expect(page.getByTestId('error')).toHaveText(
-      'Microphone lost. Reconnect it, then press Start.',
+      /Microphone lost\s*Reconnect it\./,
     );
     await expect(page.getByTestId('error')).toBeInViewport();
     await expect(page).toHaveURL(/#\/progress$/);

@@ -270,9 +270,7 @@ test('a failed switch of microphone stays on screen and is announced once', asyn
   await page.getByTestId('mic-picker').click();
   await page.getByTestId('mic-option').nth(1).click();
   const error = page.getByTestId('error');
-  await expect(error).toHaveText(
-    'The microphone is in use by another app. Close it and try again.',
-  );
+  await expect(error).toHaveText(/Microphone in use\s*Close the other app\./);
   await expect(error).toHaveAttribute('role', 'alert');
   await page.waitForTimeout(1500);
   await expect(error).toBeVisible();

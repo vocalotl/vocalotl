@@ -23,6 +23,7 @@
     gap = null,
     current = false,
     crowded = false,
+    prompt = true,
     label,
   }: {
     frames: Frame[];
@@ -35,6 +36,8 @@
     current?: boolean;
     /** The resonance dots are under it: a low window gets a shorter chart, so the card stays clear of the dock. */
     crowded?: boolean;
+    /** Ask to speak while there is no reading. */
+    prompt?: boolean;
     label: string;
   } = $props();
 
@@ -316,7 +319,7 @@
         data-testid="live-gap-label"
         >{gap === 'noise' ? 'Noise' : 'No voice'}</text
       >
-    {:else if !points.length}
+    {:else if !points.length && prompt}
       <text bind:this={emptyText} x={P.l + 8} y={emptyY} class="empty"
         >Speak and your pitch appears</text
       >

@@ -34,6 +34,7 @@
     type Step,
   } from './lib/takeflow.svelte';
   import { loadThresholds } from './lib/thresholds';
+  import { NO_VOICES } from './lib/errors';
   import { FEATURES } from './lib/features';
   import { startLiveSync } from './lib/drive/destination';
   import { media, startMedia } from './lib/media.svelte';
@@ -49,6 +50,7 @@
   import Toast from './design/Toast.svelte';
   import Analysing from './components/Analysing.svelte';
   import DriveChip from './components/DriveChip.svelte';
+  import ErrorMessage from './components/ErrorMessage.svelte';
   import FirstUse from './components/FirstUse.svelte';
   import GoalCompare from './components/GoalCompare.svelte';
   import GoalEdit from './components/GoalEdit.svelte';
@@ -225,9 +227,7 @@
     loads.push(
       loadReference(`${base}data/reference.json`).then(
         (r) => (reference = r),
-        () =>
-          (flow.error =
-            'The comparison voices could not be loaded. Reload the page to try again.'),
+        () => (flow.error = NO_VOICES),
       ),
     );
     loads.push(
@@ -348,7 +348,7 @@
         <DriveChip />
       {/if}
       {#if flow.error}
-        <p class="notice" role="alert" data-testid="error">{flow.error}</p>
+        <ErrorMessage message={flow.error} />
       {/if}
 
       {#if router.route === 'progress'}
