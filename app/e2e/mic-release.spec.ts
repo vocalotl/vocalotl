@@ -170,3 +170,150 @@ test('Live: a worker that never answers is given up, and the track has ended', a
   await expect(page.getByTestId('live-state')).toHaveText('Ready');
   await released(page);
 });
+
+const toReading = async (page: Page) => {
+  await page.getByTestId('start-mic').click();
+  await page.getByTestId('skip-check').click();
+  await page.getByTestId('start-reading').click();
+  await expect(page.getByTestId('stop-reading')).toBeVisible();
+};
+const saved = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((ok, no) => {
+        const open = indexedDB.open('vocalotl');
+        open.onerror = () => no(open.error);
+        open.onsuccess = () => {
+          const n = open.result
+            .transaction('sessions')
+            .objectStore('sessions')
+            .count();
+          n.onsuccess = () => {
+            open.result.close();
+            ok(n.result);
+          };
+        };
+      }),
+  );
+/** Home shows its start again: the take that was left is gone, and nothing of it was stored. */
+const dropped = async (page: Page) => {
+  await expect(page.getByTestId('start-mic')).toBeVisible();
+  await expect(page.getByTestId('stop-reading')).toHaveCount(0);
+  expect(await saved(page)).toBe(0);
+};
+
+const LEAVES: [string, (page: Page) => Promise<unknown>][] = [
+  ['Back', (page) => page.goBack()],
+  [
+    'a changed address',
+    (page) => page.evaluate(() => (location.hash = '#/map')),
+  ],
+];
+for (const [how, leave] of LEAVES)
+  test(`${how} while recording ends the track`, async ({ page }) => {
+    await probe(page);
+    await page.goto('./#/progress');
+    await page.goto('./#/');
+    await toReading(page);
+    await leave(page);
+    await expect(page.getByTestId('start-reading')).toHaveCount(0);
+    await released(page);
+    await page.evaluate(() => (location.hash = '#/'));
+    await dropped(page);
+  });
+
+test('Forward while recording ends the track', async ({ page }) => {
+  await probe(page);
+  await page.goto('./#/');
+  await page.goto('./#/progress');
+  await page.goBack();
+  await toReading(page);
+  await page.goForward();
+  await released(page);
+  await page.goBack();
+  await dropped(page);
+});
+
+test('Back on the sound check and on the passage ends the track', async ({ page }) => {
+  await probe(page);
+  await page.goto('./#/progress');
+  await page.goto('./#/');
+  await page.getByTestId('start-mic').click();
+  await expect(page.getByTestId('skip-check')).toBeVisible();
+  await page.goBack();
+  await released(page);
+  await page.goForward();
+  await dropped(page);
+  await page.getByTestId('start-mic').click();
+  await page.getByTestId('skip-check').click();
+  await expect(page.getByTestId('start-reading')).toBeVisible();
+  await page.goBack();
+  await expect.poll(async () => (await held(page)).live).toBe(0);
+});
+
+test('a page that is put away while recording ends the track', async ({ page }) => {
+  await probe(page);
+  await page.goto('./#/');
+  await toReading(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await released(page);
+  await dropped(page);
+});
+
+const unplug = (page: Page) =>
+  page.evaluate(() => {
+    for (const t of (window as unknown as Probe).__tracks)
+      t.dispatchEvent(new Event('ended'));
+  });
+const AT: [string, (page: Page) => Promise<unknown>][] = [
+  ['while recording', toReading],
+  [
+    'during the sound check',
+    async (page) => {
+      await page.getByTestId('start-mic').click();
+      await expect(page.getByTestId('skip-check')).toBeVisible();
+    },
+  ],
+];
+for (const [when, reach] of AT)
+  test(`a microphone unplugged ${when} ends the take and says so`, async ({ page }) => {
+    await probe(page);
+    await page.goto('./#/');
+    await reach(page);
+    // the question of Close, open at that moment, goes with the take
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('confirm-leave')).toBeVisible();
+    await unplug(page);
+    await expect(page.getByTestId('confirm-leave')).toHaveCount(0);
+    await expect(page.getByTestId('error')).toHaveText(
+      'Microphone lost. Reconnect it, then press Start.',
+    );
+    await released(page);
+    await dropped(page);
+  });
+
+test('Skip while the sound check is analysed stays on the passage', async ({ page }) => {
+  await probe(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __check?: 'sent' | 'delivered' };
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+      const send = () => (post as (...a: unknown[]) => void).apply(this, a);
+      if ((a[0] as { type?: string })?.type !== 'check') return send();
+      w.__check = 'sent';
+      this.addEventListener('message', () => (w.__check = 'delivered'));
+      setTimeout(send, 2000);
+    } as Worker['postMessage'];
+  });
+  const check = () =>
+    page.evaluate(() => (window as unknown as { __check?: string }).__check);
+  await page.goto('./#/');
+  await page.getByTestId('start-mic').click();
+  await expect.poll(check, { timeout: 15_000 }).toBe('sent');
+  await page.getByTestId('skip-check').click();
+  await expect(page.getByTestId('start-reading')).toBeVisible();
+  await expect.poll(check, { timeout: 30_000 }).toBe('delivered');
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('start-reading')).toBeVisible();
+  await expect(page.getByTestId('check-result')).toHaveCount(0);
+});

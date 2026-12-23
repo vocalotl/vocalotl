@@ -6,7 +6,7 @@ import { analyze, analyzeFile, checkAudio, resample16k } from './client';
 import { pendingDelete } from './deferredDelete.svelte';
 import { saveTake } from './destination';
 import type { CheckReport } from './dsp';
-import { explainError } from './errors';
+import { explainError, MIC_LOST } from './errors';
 import { CHECK_S, LevelTracker, meterPos, zoneOf } from './level';
 import { MicHolder } from './micholder';
 import { listMics, rememberMic, savedMic, type MicInfo } from './micpref';
@@ -166,15 +166,33 @@ export class TakeFlow {
     this.#closeMic();
   };
 
-  /** The Home route was left. A microphone still being opened for a take is abandoned. */
-  leaveStart = () => {
-    if (
-      this.step === 'start' ||
-      this.step === 'first-use' ||
-      this.step === 'results'
-    )
-      this.#closeMic();
+  /** The screens of a take were left (another route, or the page put away): the microphone is released, or one still being
+   *  opened abandoned, and a take not yet finished is dropped. One being analysed is finished and goes on. */
+  leaveHome = () => {
+    const unfinished =
+      this.step === 'checking' ||
+      this.step === 'check-result' ||
+      this.step === 'passage' ||
+      this.step === 'recording' ||
+      (this.step === 'not-saved' && this.#mic !== null);
+    this.#closeMic();
+    if (!unfinished) return;
+    this.#stopTake();
+    this.#level = 0;
+    this.elapsed = 0;
+    this.notSaved = null;
+    this.step = 'start';
   };
+
+  /** The input went away on its own: what was cut off is neither saved nor scored. */
+  #micLost(mic: Mic) {
+    if (this.#mic !== mic) return;
+    // the take had ended before it went
+    if (this.step === 'analyzing') return this.#closeMic();
+    if (isFocusStep(this.step)) this.reset();
+    else this.#closeMic();
+    this.error = MIC_LOST;
+  }
 
   /** After a take that was not saved: the microphone is still open and checked, so back to the text; a file goes to Home. */
   retake = () => {
@@ -256,6 +274,7 @@ export class TakeFlow {
       this.thresholds?.fullScale,
     );
     if (!mic) return false;
+    mic.onEnded(() => this.#micLost(mic));
     this.micLabel = mic.label;
     this.micId = mic.settings.deviceId;
     await this.refreshMics();
@@ -335,8 +354,8 @@ export class TakeFlow {
     if (!audio || !mic) return;
     try {
       const report = await checkAudio(audio, mic.rate);
-      // the take was left while the check ran
-      if (this.#mic !== mic) return;
+      // skipped or left while it was analysed
+      if (this.step !== 'checking' || this.#mic !== mic) return;
       this.check = report;
       this.checkFlags = findingsToFlags(
         this.check.findings,
@@ -349,7 +368,7 @@ export class TakeFlow {
         });
       this.step = 'check-result';
     } catch (e) {
-      if (this.#mic !== mic) return;
+      if (this.step !== 'checking' || this.#mic !== mic) return;
       const msg = explainError(e);
       this.reset();
       this.error = msg;
@@ -405,6 +424,8 @@ export class TakeFlow {
   }
 
   async #finish(audio: Float32Array, rate: number, file?: File) {
+    // taken now: it may be released while the take is analysed
+    const mic = file ? undefined : (this.#mic ?? undefined);
     this.step = 'analyzing';
     this.error = '';
     try {
@@ -432,7 +453,7 @@ export class TakeFlow {
         result: take.result,
         passage,
         rate,
-        mic: file ? undefined : (this.#mic ?? undefined),
+        mic,
         fileName: file?.name,
         check: this.check ?? undefined,
         appVersion: this.#version,
@@ -454,7 +475,7 @@ export class TakeFlow {
       // back to the passage with a clean timer, not the length of the take that failed
       this.elapsed = 0;
       this.#level = 0;
-      this.step = file ? 'start' : 'passage';
+      this.step = file || !this.#mic ? 'start' : 'passage';
     }
   }
 

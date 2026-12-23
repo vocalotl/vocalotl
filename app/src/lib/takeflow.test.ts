@@ -220,7 +220,7 @@ describe('a start that fails or is abandoned', () => {
   };
   const abandons: [string, () => void][] = [
     ['reset', () => flow.reset()],
-    ['the Home route is left', () => flow.leaveStart()],
+    ['the Home route is left', () => flow.leaveHome()],
     ['the app closes', () => flow.dispose()],
     ['a file is chosen', () => void flow.chooseFile(chosen(new File([], 'a')))],
   ];
@@ -292,6 +292,181 @@ describe('a start that fails or is abandoned', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(first.close).toHaveBeenCalledOnce();
     expect(flow.step).toBe('start');
+  });
+});
+
+/** Report that the input of a mock microphone is gone, as the browser does for an unplugged one. */
+const unplug = (m: ReturnType<typeof mic>) => {
+  for (const [cb] of vi.mocked(m.onEnded).mock.calls) cb();
+};
+const toReading = async () => {
+  await checkDone();
+  flow.toPassage();
+  flow.startReading();
+  await vi.advanceTimersByTimeAsync(2000);
+};
+const takes: [string, () => Promise<unknown>][] = [
+  ['the sound check', () => flow.startMic()],
+  ['the check result', checkDone],
+  [
+    'the passage',
+    async () => {
+      await flow.startMic();
+      flow.skipCheck();
+    },
+  ],
+  ['the recording', toReading],
+  [
+    'a take that was not saved',
+    async () => {
+      vi.mocked(analyze).mockResolvedValue({
+        fatal: { reason: 'speech' } as never,
+      });
+      await toReading();
+      await flow.stopReading();
+    },
+  ],
+];
+/** An analysis that waits until it is answered. */
+const slowAnalysis = () => {
+  let answer!: () => void;
+  let fail!: () => void;
+  vi.mocked(analyze).mockReturnValue(
+    new Promise((ok, no) => {
+      answer = () => ok({ fatal: null, result });
+      fail = () => no(new Error('x'));
+    }),
+  );
+  return { answer: () => answer(), fail: () => fail() };
+};
+
+describe('leaving Home during a take', () => {
+  it.each(takes)('in %s: releases the microphone', async (_, reach) => {
+    await reach();
+    location.hash = '#/progress';
+    flow.leaveHome();
+    expect(first.close).toHaveBeenCalledOnce();
+    expect(flow.step).toBe('start');
+    expect(flow.elapsed).toBe(0);
+    expect(location.hash).toBe('#/progress');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(flow.step).toBe('start');
+    expect(saveTake).not.toHaveBeenCalled();
+  });
+
+  it('during the analysis: the finished take is still saved, from the microphone', async () => {
+    const analysis = slowAnalysis();
+    await toReading();
+    const stopped = flow.stopReading();
+    flow.leaveHome();
+    expect(first.close).toHaveBeenCalledOnce();
+    analysis.answer();
+    await stopped;
+    expect(vi.mocked(saveTake).mock.calls[0][1]).toMatchObject({
+      source: 'microphone',
+      device: { label: 'Mic a' },
+    });
+  });
+
+  it('from Before you start keeps that step', async () => {
+    updateSettings({ introduced: false });
+    await flow.startMic();
+    flow.leaveHome();
+    expect(flow.step).toBe('first-use');
+  });
+});
+
+describe('a microphone that goes away', () => {
+  it.each(takes)(
+    'in %s: the take is dropped and the loss is said',
+    async (_, reach) => {
+      await reach();
+      unplug(first);
+      expect(first.close).toHaveBeenCalledOnce();
+      expect(flow.step).toBe('start');
+      expect(flow.error).toBe(
+        'Microphone lost. Reconnect it, then press Start.',
+      );
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(flow.step).toBe('start');
+      expect(saveTake).not.toHaveBeenCalled();
+    },
+  );
+
+  it('during the analysis of a finished take: released, and the take is saved', async () => {
+    const analysis = slowAnalysis();
+    await toReading();
+    const stopped = flow.stopReading();
+    unplug(first);
+    expect(first.close).toHaveBeenCalledOnce();
+    analysis.answer();
+    await stopped;
+    expect(vi.mocked(saveTake).mock.calls[0][1]).toMatchObject({
+      source: 'microphone',
+    });
+  });
+
+  it('during an analysis that then fails: Home, not a passage that cannot be read', async () => {
+    const analysis = slowAnalysis();
+    await toReading();
+    const stopped = flow.stopReading();
+    unplug(first);
+    analysis.fail();
+    await stopped;
+    expect(flow.step).toBe('start');
+    expect(flow.error).not.toBe('');
+  });
+
+  it('after it was closed says nothing', async () => {
+    await checkDone();
+    flow.reset();
+    unplug(first);
+    expect(flow.error).toBe('');
+  });
+});
+
+describe('Skip while the sound check is analysed', () => {
+  const analysed = async () => {
+    let answer!: (r: CheckReport) => void;
+    let fail!: (e: Error) => void;
+    vi.mocked(checkAudio).mockReturnValue(
+      new Promise((ok, no) => ((answer = ok), (fail = no))),
+    );
+    await checkDone();
+    flow.skipCheck();
+    return {
+      answer: () => answer(report()),
+      fail: () => fail(new Error('worker-failed')),
+    };
+  };
+
+  it('stays on the passage when the result arrives, and keeps none of it', async () => {
+    const check = await analysed();
+    check.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flow.step).toBe('passage');
+    expect(flow.check).toBeNull();
+    // not remembered: the next recording is checked
+    flow.reset();
+    await flow.startMic();
+    expect(flow.step).toBe('checking');
+  });
+
+  it('does not end the reading that followed', async () => {
+    const check = await analysed();
+    flow.startReading();
+    check.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flow.step).toBe('recording');
+  });
+
+  it('a failure of the left check does not end the take', async () => {
+    const check = await analysed();
+    check.fail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flow.step).toBe('passage');
+    expect(flow.error).toBe('');
+    expect(first.close).not.toHaveBeenCalled();
   });
 });
 

@@ -1,3 +1,5 @@
+export const MIC_LOST = 'Microphone lost. Reconnect it, then press Start.';
+
 export function explainError(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   // Browsers word the same failure differently (Safari: "The request is not allowed by the user agent..."), so the

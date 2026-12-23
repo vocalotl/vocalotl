@@ -94,8 +94,14 @@
   const recording = $derived(flow.step === 'recording');
   const clock = $derived(fmtClock(flow.elapsed));
 
+  // The one place where leaving the screens of a take releases the microphone: every way to another route (a link,
+  // Back, Forward, a changed address) changes `router.route`. A page put away is covered by `pagehide` below.
   $effect(() => {
-    if (router.route !== 'home') untrack(flow.leaveStart);
+    if (router.route !== 'home') untrack(flow.leaveHome);
+  });
+  // The question belongs to the take's screen.
+  $effect(() => {
+    if (!focus) leaveOpen = false;
   });
 
   // Delete on the result page waits for its Undo toast; leaving the result, or closing the page, carries it out.
@@ -126,7 +132,10 @@
     }),
   );
   onMount(() => {
-    const onHide = () => void commitDelete();
+    const onHide = () => {
+      flow.leaveHome();
+      void commitDelete();
+    };
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);
   });
