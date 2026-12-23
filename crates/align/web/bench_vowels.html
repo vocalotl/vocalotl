@@ -33,14 +33,14 @@
       const t1 = performance.now();
       const [p, a, c] = [put(b), put(h), put(q)];
       w.vl_free_result(
-        w.vl_vowel_push(p, b.length, a, h.length, c, q.length / 4),
+        w.vl_vowel_push(p, b.length, a, h.length, c, q.length / 5),
       );
       w.vl_free(p, b.byteLength);
       w.vl_free(a, h.byteLength || 4);
       w.vl_free(c, q.byteLength || 4);
       label.push(t1 - t0);
       value.push(performance.now() - t1);
-      pieces += q.length / 4;
+      pieces += q.length / 5;
     }
     return {
       look,

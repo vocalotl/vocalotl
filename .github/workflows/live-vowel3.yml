@@ -2,6 +2,7 @@
 #   stage=streams set=explore|confirm   test streams per arm (bench/livevowel/w3_data.py) into the private release cv-lv3; reused by every bench run
 #   stage=confirm set=confirm arms=ONE  models=new=RUN_ID/ARTIFACT   the registered table, once per arm (guard: bench/livevowel/w3_guard.py)
 #   stage=power models=new=RUN_ID/ARTIFACT   the confirm table and criteria on the explore speakers, and the power of the criteria (w3_criteria.py)
+#   stage=heldscan arms=held models=new=...   explore only: the pieces of held vowels, to choose how they are shown
 #   stage=guardtest models=...          the guard's own test on the real state, per arm, and the speaker check of the confirm streams; judges nothing
 #   stage=bench                         explore only: posteriors, decoders and per-vowel figures (bench/livevowel/w3_eval.py); pooled figures only
 # Common Voice audio, ids and per-speaker values never reach the log, an artifact or a cache.
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: streams, bench, power, guardtest or confirm
+        description: streams, bench, heldscan, power, guardtest or confirm
         required: true
       set:
         description: explore or confirm
@@ -280,7 +281,7 @@ jobs:
 
   bench:
     needs: plan
-    if: ${{ (inputs.stage == 'bench' || inputs.stage == 'power') && inputs.set == 'explore' }}
+    if: ${{ contains(fromJSON('["bench", "power", "heldscan"]'), inputs.stage) && inputs.set == 'explore' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
@@ -322,6 +323,10 @@ jobs:
           curl -sSL --fail --retry 5 -o train100.parquet https://github.com/vocalotl/vocalotl/releases/download/mfa-labels-v1/train100.parquet
           curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
           echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          if [ "$STAGE" = heldscan ]; then
+            python3 bench/livevowel/w3_eval.py heldscan "$RUNNER_TEMP/st" $EXTRA 2> err.txt | tee "out/$ARM.txt" || { echo "failed: $(grep -E '^[A-Za-z]*Error' err.txt | cut -d: -f1)"; exit 1; }
+            exit 0
+          fi
           if [ "$STAGE" = power ]; then
             python3 bench/livevowel/w3_eval.py power "$RUNNER_TEMP/st" "out/$ARM.json" --cmudict cmudict.dict \
               --model old=crates/align/models/livevowel.bin $EXTRA 2> err.txt | tee "out/$ARM.txt" || { echo "failed: $(grep -E '^[A-Za-z]*Error' err.txt | cut -d: -f1)"; exit 1; }

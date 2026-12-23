@@ -152,13 +152,14 @@ export async function loadAligner(wasmUrl, modelUrl) {
       x.dealloc(o, n * 44 || 4);
       return g;
     },
-    // whole vowels finished by the last liveVowelPush: Int32Array of (vowel 0-9, first frame, end frame, piece) (src/vowelseg.rs)
+    // whole vowels finished by the last liveVowelPush: Int32Array of (vowel 0-9, first frame, end frame, piece, first frame of the
+    // hold or -1) (src/vowelseg.rs)
     liveVowelPieces() {
       const n = x.lv_pieces();
-      const o = x.alloc(n * 16 || 4);
+      const o = x.alloc(n * 20 || 4);
       x.lv_pieces_copy(o);
-      const r = new Int32Array(x.memory.buffer.slice(o, o + n * 16));
-      x.dealloc(o, n * 16 || 4);
+      const r = new Int32Array(x.memory.buffer.slice(o, o + n * 20));
+      x.dealloc(o, n * 20 || 4);
       return r;
     },
     liveVowelStop() {

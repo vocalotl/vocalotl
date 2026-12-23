@@ -76,6 +76,8 @@ export interface LiveVowel extends VowelMeasure {
   end: number;
   /** 0 for the first or only piece of a vowel, then counting up while it is held. */
   piece: number;
+  /** Where the held vowel it belongs to began, s (vowels that touch count as one hold, from 0.3 s); null in running speech. */
+  hold: number | null;
 }
 
 /** Left edge of label frame j, s. */
@@ -98,7 +100,7 @@ export class LiveVowels {
     const pieces = this.labeller.liveVowelPieces();
     const values = this.dsp.vowelPush(audio16k, f0, pieces) ?? [];
     return values.flatMap((v, i) => {
-      const [vowel, a, b, piece] = pieces.subarray(4 * i, 4 * i + 4);
+      const [vowel, a, b, piece, hold] = pieces.subarray(5 * i, 5 * i + 5);
       return v
         ? [
             {
@@ -107,6 +109,7 @@ export class LiveVowels {
               start: frameStart(a),
               end: frameStart(b),
               piece,
+              hold: hold < 0 ? null : frameStart(hold),
             },
           ]
         : [];

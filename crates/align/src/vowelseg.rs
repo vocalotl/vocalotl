@@ -133,13 +133,15 @@ impl PhoneSearch {
 }
 
 /// What is measured: a vowel (index into `livevowel::VOWELS` order: AA AE AH AO EH ER IH IY UH UW), frames `start..end`; `part` counts the
-/// pieces of one vowel.
+/// pieces of one vowel. `hold`: the piece belongs to a held vowel, which began at this frame: vowels that touch (diphthongs too), 0.3 s or
+/// more by the end of the piece, or a vowel that is that long itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Piece {
     pub vowel: usize,
     pub start: usize,
     pub end: usize,
     pub part: usize,
+    pub hold: Option<usize>,
 }
 
 /// Frames of one piece of a long vowel.
@@ -152,7 +154,12 @@ pub struct VowelStream {
     segs: Vec<Seg>,
     /// frames of the open vowel already given, and in how many pieces
     given: (usize, usize),
+    /// where the touching vowels before the open phone began; None after a consonant or silence
+    run: Option<usize>,
 }
+
+/// Classes of the diphthongs (aw ay ey ow oy), which are not measured.
+const DIPHTHONGS: [usize; 5] = [5, 6, 13, 25, 26];
 
 fn vowel_of(cls: usize) -> Option<usize> {
     crate::livevowel::VOWEL_IDS.iter().position(|&v| v == cls)
@@ -160,7 +167,7 @@ fn vowel_of(cls: usize) -> Option<usize> {
 
 impl VowelStream {
     pub fn new(p: SegParams) -> VowelStream {
-        VowelStream { search: PhoneSearch::new(p), segs: vec![], given: (0, 0) }
+        VowelStream { search: PhoneSearch::new(p), segs: vec![], given: (0, 0), run: None }
     }
 
     /// Log posteriors (frames x `NC`); new pieces are appended to `out`.
@@ -180,9 +187,13 @@ impl VowelStream {
         for s in std::mem::take(&mut self.segs) {
             self.take(s, out);
             if let (Some(vowel), true) = (vowel_of(s.cls), s.end > s.start + self.given.0) {
-                out.push(Piece { vowel, start: s.start + self.given.0, end: s.end, part: self.given.1 });
+                let run = self.run.unwrap_or(s.start);
+                let hold = (self.given.1 > 0 || s.end - run >= 2 * PIECE).then_some(run);
+                out.push(Piece { vowel, start: s.start + self.given.0, end: s.end, part: self.given.1, hold });
             }
             self.given = (0, 0);
+            let voiced = vowel_of(s.cls).is_some() || DIPHTHONGS.contains(&s.cls);
+            self.run = voiced.then(|| self.run.unwrap_or(s.start));
         }
         if let Some(s) = self.search.open() {
             self.take(s, out);
@@ -193,7 +204,8 @@ impl VowelStream {
         let Some(vowel) = vowel_of(s.cls) else { return };
         while s.start + self.given.0 + 2 * PIECE <= s.end {
             let start = s.start + self.given.0;
-            out.push(Piece { vowel, start, end: start + PIECE, part: self.given.1 });
+            let hold = Some(self.run.unwrap_or(s.start));
+            out.push(Piece { vowel, start, end: start + PIECE, part: self.given.1, hold });
             self.given = (self.given.0 + PIECE, self.given.1 + 1);
         }
     }
@@ -254,11 +266,23 @@ mod tests {
         }
         s.finish(&mut out);
         let hold: Vec<_> = out[1..].iter().map(|q| (q.vowel, q.start, q.end, q.part)).collect();
-        assert_eq!(out[0], Piece { vowel: 0, start: 10, end: 39, part: 0 });
+        assert_eq!(out[0], Piece { vowel: 0, start: 10, end: 39, part: 0, hold: None });
         assert_eq!(hold[..2], [(7, 49, 64, 0), (7, 64, 79, 1)]);
         assert_eq!(hold.last(), Some(&(7, 124, 149, 5)), "the rest; the diphthong after it gives nothing");
         assert_eq!(hold.len(), 6);
+        assert!(out[1..].iter().all(|q| q.hold == Some(49)));
         // the first piece of the hold is out while it lasts: 0.3 s of vowel and the lag
         assert_eq!(seen.iter().position(|&n| n == 2), Some(49 + 30 - 1 + SegParams::default().lag));
+    }
+
+    #[test]
+    fn touching_short_vowels_become_a_hold_at_300_ms() {
+        // aa 0.2 s, ow 0.1 s, uw 0.2 s without a break, then n, then uw 0.2 s
+        let rows = lp(&[(0, 10), (1, 20), (25, 10), (34, 20), (23, 10), (34, 20), (0, 20)], 0.8);
+        let (mut s, mut out) = (VowelStream::new(SegParams::default()), vec![]);
+        s.push(&rows.concat(), &[0.0; NC], &mut out);
+        s.finish(&mut out);
+        let got: Vec<_> = out.iter().map(|q| (q.vowel, q.start, q.hold)).collect();
+        assert_eq!(got, [(0, 10, None), (9, 40, Some(10)), (9, 70, None)]);
     }
 }

@@ -194,7 +194,8 @@ def follow(ss, name, model, cmudict, lag, case):
 
 
 def rust_segments(ss, name, model, **p):
-    """The shipped search (crates/align vowelseg.rs) on the posteriors -> per stream segments and weights."""
+    """The shipped search (crates/align vowelseg.rs) on the posteriors -> per stream segments, weights and the frame
+    at which the held vowel of each segment began (-1: running speech)."""
     with tempfile.TemporaryDirectory() as t:
         with open(f"{t}/l.tsv", "w") as f:
             f.writelines(f"{s.base}.{name}.lp\t{t}/{i}.out\n" for i, s in enumerate(ss))
@@ -202,15 +203,15 @@ def rust_segments(ss, name, model, **p):
         subprocess.run([WV, f"{t}/l.tsv", "--segments", model, *o], check=True)
         out = []
         for i in range(len(ss)):
-            r = np.fromfile(f"{t}/{i}.out", np.float32).reshape(-1, 3).astype(int)
+            r = np.fromfile(f"{t}/{i}.out", np.float32).reshape(-1, 4).astype(int)
             r = r[G[r[:, 2]] >= 0]
-            out.append((r[:, :2], onehot(G[r[:, 2]])))
+            out.append((r[:, :2], onehot(G[r[:, 2]]), r[:, 3]))
         return out
 
 
 def merge_follow(rows, free):
     """Vowels of the followed text; inside its garbage and nowhere else the free decoding's segments (their centre decides)."""
-    seg, w = free
+    seg, w = free[:2]
     keep = [(a, b, np.eye(10)[G[c]]) for a, b, c in rows if c >= 0 and G[c] >= 0]
     gar = [(a, b) for a, b, c in rows if c == -2]
     keep += [
@@ -799,6 +800,60 @@ def held(ss, name, model, keep=None):
     return out
 
 
+def heldscan(ss, model):
+    """Explore only: what the pieces of held vowels look like, to choose the rule that shows them."""
+    posteriors(ss, "new", model)
+    d = rust_segments(ss, "new", model)
+    ms = measure(ss, [seg_time(x[0]) for x in d], 0.03)
+    for arm in ("held", "heldalone", "heldtalk"):
+        rows = []
+        for s, (seg, w, hold), m in zip(ss, d, ms):
+            if s.arm != arm or not len(seg):
+                continue
+            t, j, k = seg_time(seg), np.arange(len(seg)), w.argmax(1)
+            f, h = m[j, 5 + k], m[j, 15 + k]
+            p = np.exp(s.lp("new"))[:, VID]
+            p = p / np.maximum(p.sum(1, keepdims=True), 1e-9)
+            q = np.array([p[a:b, v].mean() for (a, b), v in zip(seg, k)])
+            v, mid = values(m), t.mean(1)
+            for x, y, c in zip(s.start, s.end, s.cls):
+                for i in np.flatnonzero((mid > x) & (mid < y) & np.isfinite(v[j, k])):
+                    e = v[i, k[i]] - v[i, G[c]]
+                    rows.append(
+                        (G[c], k[i], hold[i] >= 0, f[i] - h[i], q[i], e, m[i, 4])
+                    )
+        r = np.array(rows, float)
+        for c in (0, 7, 9):
+            z = r[r[:, 0] == c]
+            n = np.bincount(z[:, 1].astype(int), minlength=10)
+            print(
+                arm,
+                VOW[c],
+                "pieces",
+                len(z),
+                "in a hold %.2f" % z[:, 2].mean(),
+                "no formants %.2f" % np.isnan(z[:, 3]).mean(),
+                "labels",
+                {VOW[i]: int(n[i]) for i in range(10) if n[i] >= 10},
+            )
+            for i in range(10):
+                if n[i] >= 10:
+                    u = z[z[:, 1] == i]
+                    Q = lambda x: np.round(np.nanpercentile(x, (10, 25, 50, 75, 90)), 2)
+                    print(
+                        "   ",
+                        VOW[i],
+                        "f-h",
+                        Q(u[:, 3]),
+                        "label share",
+                        Q(u[:, 4]),
+                        "off",
+                        Q(u[:, 5]),
+                        "f0",
+                        Q(u[:, 6]),
+                    )
+
+
 def by_length(ss, tr, ivs, ws, meas):
     """Values by the length measured (voiced, loud frames), with and without the filter on the two halves (over 15 % apart: dropped): their
     scatter around the speaker's own level (the median of the speaker's values from 80 ms or more), the mean stray beyond what longer dots of the
@@ -877,6 +932,8 @@ def main():
     if a.cmd == "recorded":
         return recorded(ss, a.cmudict)
     models = [m.split("=", 1) for m in a.model]
+    if a.cmd == "heldscan":
+        return heldscan(ss, dict(models)["new"])
     if a.cmd in ("check", "confirm", "power"):
         MIN_PIECE[0] = 0.03
         new, old = (dict(models).get(n) for n in ("new", "old"))

@@ -195,3 +195,22 @@ fn shipped_aligner_model_still_loads_as_centred() {
     assert_eq!(m.norm, 0);
     assert_eq!(m.lookahead(), 33);
 }
+
+/// The shipped models give what they gave before the engine learned the whole-vowel labeller (layer kind 3, second normalisation, search):
+/// `post_livevowel.f32` and `post_align.f32` were written by `livevowel_cli` built from commit 7295175 on `audio.f32` (log posteriors, frames x 40).
+#[test]
+fn shipped_models_are_unchanged() {
+    let x = read_f32("audio.f32");
+    let load = |b: &[u8]| Model::load(b).unwrap();
+    let m = load(include_bytes!("../models/livevowel.bin"));
+    let mut lv = LiveVowel::new(&m);
+    let mut got: Vec<f32> = x.chunks(1600).flat_map(|b| lv.push(&m, b)).collect();
+    got.extend(lv.finish(&m));
+    let whole = load(include_bytes!("../models/align.bin")).posteriors(&x).1;
+    for (name, got) in [("post_livevowel.f32", got), ("post_align.f32", whole)] {
+        let want = read_f32(name);
+        assert_eq!(got.len(), want.len(), "{name}");
+        let worst = got.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+        assert!(worst < 1e-4, "{name}: max abs difference {worst}");
+    }
+}

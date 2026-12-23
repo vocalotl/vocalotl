@@ -268,16 +268,17 @@ pub unsafe extern "C" fn lv_pieces() -> i32 {
     LV_PIECES.len() as i32
 }
 
-/// Copies them to `out`: 4 i32 each: vowel (0-9, the order of `lv_push`), first frame, end frame (frame j centred at 12.5 ms + 10 ms j), and
-/// which piece of a long vowel it is (0 = the first or only one).
+/// Copies them to `out`: 5 i32 each: vowel (0-9, the order of `lv_push`), first frame, end frame (frame j centred at 12.5 ms + 10 ms j), and
+/// which piece of a long vowel it is (0 = the first or only one), and the first frame of the held vowel it belongs to (-1: not held).
 ///
 /// # Safety
-/// `out` must have room for 4 x `lv_pieces()` i32.
+/// `out` must have room for 5 x `lv_pieces()` i32.
 #[no_mangle]
 pub unsafe extern "C" fn lv_pieces_copy(out: *mut i32) {
     for (i, p) in LV_PIECES.iter().enumerate() {
-        for (k, v) in [p.vowel, p.start, p.end, p.part].into_iter().enumerate() {
-            *out.add(4 * i + k) = v as i32;
+        let hold = p.hold.map_or(-1, |h| h as i32);
+        for (k, v) in [p.vowel as i32, p.start as i32, p.end as i32, p.part as i32, hold].into_iter().enumerate() {
+            *out.add(5 * i + k) = v;
         }
     }
 }

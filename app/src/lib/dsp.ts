@@ -211,7 +211,7 @@ export interface Dsp {
     labels: Int32Array,
   ): ResoReading | null;
   resoClose(): void;
-  /** Resonance of single vowels of one 16 kHz stream (crates/dsp/src/livevowel.rs): push samples and finished pitch frames, and measure pieces of vowels (4 numbers each, `liveVowelPieces`): one value or null per piece. */
+  /** Resonance of single vowels of one 16 kHz stream (crates/dsp/src/livevowel.rs): push samples and finished pitch frames, and measure pieces of vowels (5 numbers each, `liveVowelPieces`): one value or null per piece. */
   vowelOpen(): void;
   vowelPush(
     pcm16k: Float32Array,
@@ -352,7 +352,7 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
                     a,
                     f0.length,
                     b,
-                    pieces.length / 4,
+                    pieces.length / 5,
                   ),
                 ),
               ),

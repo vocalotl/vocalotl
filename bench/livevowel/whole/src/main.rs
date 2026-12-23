@@ -7,7 +7,8 @@
 //!        vocalotl-wholevowel LIST.tsv --follow CMUDICT --prior MODEL.bin [--lag 30] [--threads N]
 //!        vocalotl-wholevowel LIST.tsv --segments MODEL.bin [--lag 20] [--kappa 1] [--lm 1] [--alpha 0.5] [--threads N]
 //! With --segments: per line `posteriors.lp<TAB>out.f32`: the shipped search and its vowels
-//! as they are measured (`vowelseg::VowelStream`), rows of (first frame, end frame, class).
+//! as they are measured (`vowelseg::VowelStream`), rows of (first frame, end frame, class, first frame of
+//! the held vowel it belongs to or -1).
 //! With --follow: per line `posteriors.lp<TAB>sentence|sentence|...<TAB>out.f32`: the known text followed live over a labeller's posteriors (the
 //! passage tracker's graph with skips, repeats, jumps between sentences and garbage), each frame decided `--lag` frames later; rows of
 //! (first frame, end frame, phone class; -2 = speech that is not the text). Words missing from the dictionary are left to garbage.
@@ -215,7 +216,7 @@ fn segments(rows: &[Vec<&str>], prior: &str, p: SegParams, threads: usize) {
                 let (mut q, mut out) = (VowelStream::new(p), vec![]);
                 q.push(&read_f32(r[0]), &m.log_prior, &mut out);
                 q.finish(&mut out);
-                write_f32(r[1], &out.iter().flat_map(|g| [g.start as f32, g.end as f32, VOWEL_IDS[g.vowel] as f32]).collect::<Vec<f32>>());
+                write_f32(r[1], &out.iter().flat_map(|g| [g.start as f32, g.end as f32, VOWEL_IDS[g.vowel] as f32, g.hold.map_or(-1.0, |h| h as f32)]).collect::<Vec<f32>>());
             });
         }
     });
