@@ -47,36 +47,86 @@ class Groups(unittest.TestCase):
 
 
 class Criteria(unittest.TestCase):
-    def study(self, right=0.65):
+    def study(self, right=0.65, oo=0.1):
         def row(r, given, dot):
             c = np.array([[100, r * 100, given * 100, 100, dot * 100]] * 20, float)
             return c, np.full(20, 0.001)
 
-        P = {
-            "phone/raw": {
-                "F": np.arange(20) < 10,
-                "NEW": row(right, 0.86, 0.65),
-                "OLD+": row(0.58, 0.84, 0.60),
-                "TODAY": row(0.33, 0.45, 0.66),
-            },
-            "heldalone": [
-                (f"s{i}", v, 0.9, 0.95, 0.0) for i in range(5) for v in (0, 7)
-            ],
+        rows = {
+            "F": np.arange(20) < 10,
+            "NEW": row(right, 0.85, 0.65),
+            "OLD+": row(0.55, 0.84, 0.64),
+            "TODAY": row(0.33, 0.45, 0.66),
         }
-        return P
+        holds = [
+            (f"s{i}", v, x, 0.95 * x, 0.0)
+            for i in range(5)
+            for v, x in ((0, 0.9), (7, 0.9), (9, oo))
+        ]
+        held = {"NEW": holds, "OLD+": holds}
+        P = {g: rows for g in CR.ROWS}
+        return {**P, "heldalone": held, "heldtalk": held}
+
+    def arms(self, P):
+        r = {f"criteria {n}": CR.judge(P, n) for n in ("NEW", "OLD+")}
+        return {a: self.part(r, a) for a in ("phone", "clean", "free", "held")}
+
+    def part(self, r, arm):
+        return {k: [x for x in v if x["group"].startswith(arm)] for k, v in r.items()}
 
     def test_judged_and_powered(self):
         r = CR.judge(self.study())
         self.assertTrue(all(x["met"] for x in r))
         self.assertEqual(
-            {x["criterion"] for x in r}, {f"V{k}" for k in (1, 2, 3, 4, 5, 6, 8)}
+            {x["criterion"] for x in r},
+            {f"V{k}" for k in (1, 2, 3, 4, 5, 6, 8, 9, 10)},
         )
-        bad = [x["criterion"] for x in CR.judge(self.study(0.45)) if not x["met"]]
-        self.assertEqual(bad, ["V1", "V3"])
-        p = CR.power(self.study(), 20)
+        bad = {x["criterion"] for x in CR.judge(self.study(0.45)) if not x["met"]}
+        self.assertEqual(bad, {"V1", "V3"})
+        p = CR.power(self.study(), n=20)
         self.assertEqual(p["all"], 1.0)
         v2 = next(x for x in p["criteria"] if x["criterion"] == "V2")
         self.assertAlmostEqual(v2["up_to"], 0.80)  # equal speakers: no room needed
+
+    def test_outcomes(self):
+        good = self.arms(self.study())
+        o = CR.outcome(good)
+        self.assertEqual(o["labeller"], "new")
+        self.assertTrue(o["free_speech"] and o["held_vowels"])
+        oo = CR.outcome(self.arms(self.study(oo=0.5)))
+        self.assertTrue(oo["running_speech"] and not oo["held_vowels"])
+        o = CR.outcome(self.arms(self.study(0.54)))  # no gain over OLD+
+        self.assertEqual(o["labeller"], "shipped, with the search")
+        bad = self.arms(self.study(0.45))
+        for arm, want in (("phone", None), ("clean", None), ("free", "new")):
+            o = CR.outcome({**good, arm: {}})
+            self.assertEqual(o["labeller"], want)
+            self.assertFalse(o["free_speech"])
+            lost = CR.outcome({k: v for k, v in good.items() if k != arm})
+            self.assertEqual((lost["labeller"], lost["lost_arms"]), (want, [arm]))
+        o = CR.outcome({**good, "free": bad["free"]})
+        self.assertTrue(o["running_speech"])
+
+    def test_few_holds_are_not_counted_out_loud(self):
+        P = self.study()
+        P["heldalone"]["NEW"][0] = ("s0", 0, 0.0, 0.0, 1.0)
+        r = [x["value"] for x in CR.judge(P) if x["what"] == "ah holds without a value"]
+        self.assertEqual(r[0], "fewer than 10")
+
+
+class Display(unittest.TestCase):
+    def test_rules(self):
+        # three pieces of a hold (halves agree, agree, differ), then running speech whose halves differ
+        m = np.zeros((4, W.COLS))
+        m[2:, 15:25] = 1.0
+        hold = np.array([5, 5, 5, -1])
+        w = W.onehot([0, 9, 9, 0])
+        got = {r: W.shown(r, hold, w, m).tolist() for r in ("all", "filter", *W.RULES)}
+        self.assertEqual(got["all"], [True] * 4)
+        self.assertEqual(got["filter"], [True, True, False, False])
+        self.assertEqual(got["halves"], [True, True, False, True])
+        self.assertEqual(got["most"], [True] * 4)
+        self.assertEqual(got["both"], [True, True, False, True])
 
 
 class Decode(unittest.TestCase):

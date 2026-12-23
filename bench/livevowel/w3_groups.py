@@ -1,8 +1,8 @@
 """Same voice under two Common Voice ids: the private confirm list of the whole-vowel study against its training and explore speakers.
-   python3 -I bench/livevowel/w3_groups.py CONFIRM.txt TRAIN.txt [DROPPED.txt]
+   python3 -I bench/livevowel/w3_groups.py CONFIRM.txt TRAIN.txt
 CONFIRM: lv3_speakers.txt; TRAIN: livereso2_speakers_v2.txt (its `train` rows trained the labeller, its `check` rows are the explore speakers; the
 other rows were scored in an earlier live study). The groups are data/validation/groups_commonvoice.json (ECAPA cosine >= 0.758). Prints counts
-only, never one under 10. Writes the confirm speakers who share a voice with any of them, one id per line, to DROPPED."""
+only, never one under 10. A confirm speaker who shares a voice with a training or explore speaker would have to be dropped before the freeze."""
 
 import json, os, sys
 
@@ -45,9 +45,6 @@ def main(a):
     twins = {s for s in confirm if matches({s}, confirm - {s}, groups)}
     print("two confirm ids of one voice:", few(len(twins)))
     print("to drop:", few(len(drop)))
-    if len(a) > 2:
-        with open(a[2], "w") as f:
-            f.writelines(sorted(s + "\n" for s in drop))
 
 
 if __name__ == "__main__":

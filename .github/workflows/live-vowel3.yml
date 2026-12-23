@@ -130,7 +130,7 @@ jobs:
             phone/confirm)
               gh release download $REL -R $DATA_REPO -p lv3_speakers.txt -O all.txt
               awk -F'\t' -v d="$DS" 'substr(d, length(d) - length($2)) == ("-" $2)' all.txt > list.txt; rm all.txt
-              echo "listed in this dataset: $(wc -l < list.txt)"
+              n=$(wc -l < list.txt); echo "listed in this dataset: $([ "$n" -lt 10 ] && echo "fewer than 10" || echo "$n")"
               if [ -s list.txt ]; then
                 python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work "$W/cv" --datasets "$DS" --sessions --speaker-list list.txt \
                   --session-clips 30 --session-slack 0 > adapter.log 2>&1 || { echo "adapter failed"; exit 1; }
@@ -226,7 +226,7 @@ jobs:
           gh release download $REL -R $DATA_REPO -p lv3_speakers.txt -O "$RUNNER_TEMP/list.txt"
           for t in "$RUNNER_TEMP"/t/*.tar; do tar xf "$t" -C "$RUNNER_TEMP/st"; done; rm -rf "$RUNNER_TEMP/t"
           python3 bench/livevowel/w3_eval.py check "$RUNNER_TEMP/st" "$ARM" --cv-list "$RUNNER_TEMP/list.txt" \
-            --model old=crates/align/models/livevowel.bin --model new=m/vowel3.bin 2> err.txt || { echo "check failed: $(grep -E '^[A-Za-z]*Error' err.txt | grep -E 'AssertionError: [a-z ]+$' || echo other)"; exit 1; }
+            --cmudict cmudict.dict --model old=crates/align/models/livevowel.bin --model new=m/vowel3.bin 2> err.txt || { echo "check failed: $(grep -E '^[A-Za-z]*Error' err.txt | grep -E 'AssertionError: [a-z ]+$' || echo other)"; exit 1; }
       - name: Guard again, then the marker (written once; without --clobber a second one fails)
         env: *tokens
         run: |
@@ -236,17 +236,34 @@ jobs:
           test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
           echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA" > "w3_confirm_started_$ARM.txt"
           gh release upload "$REL" "w3_confirm_started_$ARM.txt" -R "$DATA_REPO"
-      - name: Score (pooled figures only)
+      - name: Score (pooled figures only, to a file; printed after the upload)
         run: |
           set -euo pipefail
-          python3 bench/livevowel/w3_eval.py confirm "$RUNNER_TEMP/st" "out/$ARM.json" --cmudict cmudict.dict \
-            --model old=crates/align/models/livevowel.bin --model new=m/vowel3.bin 2> err.txt | tee "out/$ARM.txt" || { echo "failed: $(grep -E '^[A-Za-z]*Error' err.txt | cut -d: -f1)"; exit 1; }
-          rm -rf "$RUNNER_TEMP/st"
+          python3 bench/livevowel/w3_eval.py confirm "$RUNNER_TEMP/st" "out/$ARM.json" \
+            --model old=crates/align/models/livevowel.bin --model new=m/vowel3.bin > "out/$ARM.txt" 2> err.txt || { echo "failed: $(grep -oE '^[A-Za-z]*Error' err.txt)"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: w3-confirm-${{ inputs.arms }}
           path: out
           retention-days: 90
+      - run: cat "out/$ARM.txt"
+      - name: The rows that need the text, and the recorded path (reported only; last, so that nothing here can cost the score)
+        if: ${{ inputs.arms != 'held' }}
+        run: |
+          set -euo pipefail
+          mkdir text
+          python3 bench/livevowel/w3_eval.py text "$RUNNER_TEMP/st" "text/$ARM.json" --cmudict cmudict.dict \
+            --model old=crates/align/models/livevowel.bin --model new=m/vowel3.bin > "text/$ARM.txt" 2> err.txt || { echo "failed: $(grep -oE '^[A-Za-z]*Error' err.txt)"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.arms != 'held' }}
+        with:
+          name: w3-confirm-text-${{ inputs.arms }}
+          path: text
+          retention-days: 90
+      - if: ${{ inputs.arms != 'held' }}
+        run: cat "text/$ARM.txt"
+      - if: ${{ always() }}
+        run: rm -rf "$RUNNER_TEMP/st"
 
   guardtest:
     if: ${{ inputs.stage == 'guardtest' }}
@@ -294,8 +311,7 @@ jobs:
           W="$RUNNER_TEMP/w"; mkdir "$W"
           gh release download $REL -R $DATA_REPO -p lv3_speakers.txt -D "$W"
           gh release download cv-livereso2 -R $DATA_REPO -p livereso2_speakers_v2.txt -D "$W"
-          python3 -I bench/livevowel/w3_groups.py "$W/lv3_speakers.txt" "$W/livereso2_speakers_v2.txt" "$W/lv3_dropped.txt" 2> err.txt || { echo "failed: $(grep -oE '^[A-Za-z]*Error' err.txt)"; exit 1; }
-          gh release upload $REL "$W/lv3_dropped.txt" -R $DATA_REPO --clobber
+          python3 -I bench/livevowel/w3_groups.py "$W/lv3_speakers.txt" "$W/livereso2_speakers_v2.txt" 2> err.txt || { echo "failed: $(grep -oE '^[A-Za-z]*Error' err.txt)"; exit 1; }
           rm -rf "$W"
 
   bench:
@@ -347,8 +363,10 @@ jobs:
             exit 0
           fi
           if [ "$STAGE" = power ]; then
-            python3 bench/livevowel/w3_eval.py power "$RUNNER_TEMP/st" "out/$ARM.json" --cmudict cmudict.dict \
-              --model old=crates/align/models/livevowel.bin $EXTRA 2> err.txt | tee "out/$ARM.txt" || { echo "failed: $(grep -E '^[A-Za-z]*Error' err.txt | cut -d: -f1)"; exit 1; }
+            for c in power text; do
+              [ "$c$ARM" = textheld ] || python3 bench/livevowel/w3_eval.py $c "$RUNNER_TEMP/st" "out/$ARM$(test $c = text && echo _text).json" --cmudict cmudict.dict \
+                --model old=crates/align/models/livevowel.bin $EXTRA 2> err.txt | tee -a "out/$ARM.txt" || { echo "failed: $(grep -E '^[A-Za-z]*Error' err.txt | cut -d: -f1)"; exit 1; }
+            done
             exit 0
           fi
           python3 bench/livevowel/w3_eval.py explore "$RUNNER_TEMP/st" "out/$ARM.json" --labels train100.parquet --cmudict cmudict.dict \

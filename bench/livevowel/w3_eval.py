@@ -2,8 +2,10 @@
 the value the same measurement gives with the true label and boundaries. Prints and writes pooled figures only.
    w3_eval.py explore STREAMS OUT.json --model NAME=livevowel.bin [--model ...] [--sweep]
    w3_eval.py recorded STREAMS --cmudict FILE    the recorded path on the same audio (<cond>/<spk>.rec.f32)
-   w3_eval.py confirm STREAMS OUT.json --model old=livevowel.bin --model new=FILE --cmudict FILE    the registered table
-   w3_eval.py check STREAMS ARM [the models as for confirm] [--cv-list FILE]    speakers, streams and, with models, posteriors before confirm; judges nothing
+   w3_eval.py confirm STREAMS OUT.json --model old=livevowel.bin --model new=FILE    the registered table and its criteria
+   w3_eval.py check STREAMS ARM [the models as for confirm] [--cv-list FILE]    speakers, streams and, with models, posteriors and every
+                         row before confirm; judges nothing
+   w3_eval.py text STREAMS OUT.json (as for confirm)    the rows that need the text and the recorded path, after confirm
    w3_eval.py power STREAMS OUT.json ...         as confirm, on explore streams, and the power of the criteria (OUT_power.json)
    w3_eval.py lp STREAMS --model NAME=FILE       only the posteriors (<cond>/<spk>.NAME.lp)
 STREAMS: w3_data.py `streams`/`held` output, with <cond>/<spk>.rec.f32 (the recorded path) when present.
@@ -29,6 +31,7 @@ WV = os.path.join(HERE, "whole/target/release/vocalotl-wholevowel")
 CLI = os.path.join(HERE, "../../crates/align/target/release/livevowel_cli")
 COLS, TOL, NC = 25, 0.05, len(CLASSES)
 TOLS = (0.03, 0.05, 0.075)
+FEW = 10  # no public cell under this
 # confirm speakers with streams (run 51204222538, counts only; EdAcc: 34 of 41 had 30 s that aligned)
 SPEAKERS = dict(clean=60, phone=60, free=34, held=40)
 
@@ -231,6 +234,40 @@ def values(m):
     return np.where(np.isfinite(f), 0.5 * f + 0.5 * h, h)
 
 
+# ---- what is shown: running speech unfiltered; pieces of a held vowel (vowels that touch, 0.3 s or more) under a rule -------------------------
+def halves(w, m):
+    """The formant half and the harmonic half are within 15 % of each other under the piece's vowel."""
+    j, k = np.arange(len(w)), w.argmax(1)
+    with np.errstate(invalid="ignore"):
+        return np.abs(m[j, 5 + k] - m[j, 15 + k]) <= np.log(1.15)
+
+
+def shown(rule, hold, w, m):
+    """Which pieces are shown. RULES for held pieces: `halves` = the two halves agree; `most` = more than half of the hold's pieces so far agree
+    (the piece itself need not); `both` = both; `noaw` = the halves agree and the label is not "aw" (what a held "oo" is mostly taken for).
+    `all` shows everything, `filter` asks for agreeing halves in running speech too."""
+    if not len(w) or rule == "all":
+        return np.ones(len(w), bool)
+    ok = halves(w, m)
+    if rule == "filter":
+        return ok
+    held = hold >= 0
+    out = ~held | ok
+    if rule in ("most", "both"):
+        for h in np.unique(hold[held]):
+            i = np.flatnonzero(hold == h)
+            i = i[np.isfinite(values(m[i])[np.arange(len(i)), w[i].argmax(1)])]
+            most = np.cumsum(ok[i]) > 0.5 * np.arange(1, len(i) + 1)
+            out[i] = most & ok[i] if rule == "both" else most
+    if rule == "noaw":
+        out &= ~held | (w.argmax(1) != VOW.index("ao"))
+    return out
+
+
+RULES = ("halves", "most", "both", "noaw")
+DISPLAY = "both"
+
+
 # ---- decoders: lp (T, NC) -> segments (n, 2) in labeller frames [a, b) and weights over the ten vowels (n, 10) --------------------------------
 def runs(lab):
     """[a, b) of the runs of equal lab >= 0."""
@@ -426,15 +463,20 @@ def score(ss, tr, ivs, ws, meas=None, extra=False):
     out["dot_diphthong"] = float(np.isin(d[:, 1], DIPH).mean()) if len(d) else 0.0
     out["err_med"] = float(np.median(e[g])) if g.any() else None
     out["err_mad"] = float(np.median(np.abs(e[g]))) if g.any() else None
-    out["bias"] = {
-        VOW[k]: [
-            round(float(np.median(e[g & (m[:, 1] == k)])), 3),
-            int((m[:, 1] == k).sum()),
-            round(float((np.abs(np.where(g, e, 9)) <= TOL)[m[:, 1] == k].mean()), 3),
-        ]
-        for k in range(10)
-        if (g & (m[:, 1] == k)).any()
-    }
+    out["wrong_dots"] = int(round(len(d) * (1 - out["dot_right"])))
+    # by true vowel: vowels, share right, and of those given a value the mean error and the shares over 5 % too dark and too bright
+    out["by_vowel"] = {}
+    for k in range(10):
+        i = m[:, 1] == k
+        z = e[i & g]
+        if len(z) >= FEW:
+            out["by_vowel"][VOW[k]] = dict(
+                n=int(i.sum()),
+                right=round(float((np.abs(np.where(g, e, 9)) <= TOL)[i].mean()), 3),
+                mean=round(float(z.mean()), 3),
+                dark=round(float((z < -TOL).mean()), 3),
+                bright=round(float((z > TOL).mean()), 3),
+            )
     # per stream: measurable vowels, right ones, given ones, values shown (for the bootstrap over speakers)
     out["_spk"] = np.array(
         [
@@ -457,6 +499,9 @@ def score(ss, tr, ivs, ws, meas=None, extra=False):
         sx = np.array([x[3] for x in spk])
         out["spk_bias"] = float(q[:, 0].mean())
         out["spk_bias_sd"] = float(q[:, 0].std())
+        for x in "FM":
+            if (sx == x).any():
+                out["spk_bias_" + x] = float(q[sx == x, 0].mean())
         out["sd_live"] = float(np.median(q[:, 1]))
         out["sd_true"] = float(np.median(q[:, 2]))
         for x in "FM":
@@ -507,17 +552,34 @@ def boot(a, b=None, num=1, den=0, n=2000):
     return [round(float(v), 3) for v in np.percentile(d, [2.5, 97.5])]
 
 
-def systems(gs, model, old, cmudict):
-    """The registered rows (docs/research/prereg-live-vowels-3.md): {name: (segments, weights, smallest piece)}. TODAY: the shipped labeller,
-    frames of posterior >= 0.5, pieces from 50 ms. OLD+: the same labeller with the phone search and pieces from 30 ms. NEW: the new labeller with
-    it. READ, READ-JUMPS, READ-OFF: the known text followed (lag 30 frames), over the new labeller."""
-    out = {}
+def systems(gs, model, old):
+    """The rows (docs/research/prereg-live-vowels-3.md, amendments): {name: (segments, weights, measures)} of what is shown. TODAY: the shipped
+    labeller, frames of posterior >= 0.5, pieces from 50 ms. OLD+: the same labeller with the phone search and pieces from 30 ms. NEW: the new
+    labeller with it. Both under DISPLAY; -ALL: everything shown; -FILTER: only agreeing halves. NEW-NOLABEL: the pieces of NEW-ALL measured with
+    no vowel at all (the mean over the ten)."""
     d = [dec_frames(s.lp("old"), 0.5) for s in gs]
-    out["TODAY"] = ([seg_time(x[0]) for x in d], [x[1] for x in d], 0.05)
+    iv = [seg_time(x[0]) for x in d]
+    out = {"TODAY": (iv, [x[1] for x in d], measure(gs, iv, 0.05))}
     for tag, n, f in (("OLD+", "old", old), ("NEW", "new", model)):
         d = rust_segments(gs, n, f)
-        out[tag] = ([seg_time(x[0]) for x in d], [x[1] for x in d], 0.03)
+        iv, w = [seg_time(x[0]) for x in d], [x[1] for x in d]
+        ms = measure(gs, iv, 0.03)
+        for name, rule in (
+            (tag, DISPLAY),
+            (tag + "-ALL", "all"),
+            (tag + "-FILTER", "filter"),
+        ):
+            k = [shown(rule, x[2], y, m) for x, y, m in zip(d, w, ms)]
+            out[name] = tuple([x[i] for x, i in zip(y, k)] for y in (iv, w, ms))
+    out["NEW-NOLABEL"] = (iv, [np.full(x.shape, 0.1) for x in w], ms)
+    return out
+
+
+def text_systems(gs, model, cmudict):
+    """READ, READ-JUMPS, READ-OFF: the known text followed (lag 30 frames), over the new labeller. RECORDED: the saved recording's path."""
+    out = {}
     if cmudict and any(any(s.text) for s in gs):
+        d = rust_segments(gs, "new", model)
         for tag, case in (
             ("READ", "read"),
             ("READ-JUMPS", "jumps"),
@@ -527,18 +589,14 @@ def systems(gs, model, old, cmudict):
                 merge_follow(f, x)
                 for f, x in zip(follow(gs, "new", model, cmudict, 30, case), d)
             ]
-            out[tag] = ([seg_time(x[0]) for x in m], [x[1] for x in m], 0.03)
+            out[tag] = ([seg_time(x[0]) for x in m], [x[1] for x in m])
     if os.path.exists(gs[0].base + ".rec.f32"):
         rec = [np.fromfile(s.base + ".rec.f32", np.float32).reshape(-1, 3) for s in gs]
-        out["RECORDED"] = (
-            [r[:, :2] for r in rec],
-            [onehot(r[:, 2]) for r in rec],
-            0.03,
-        )
-    return out
+        out["RECORDED"] = [r[:, :2] for r in rec], [onehot(r[:, 2]) for r in rec]
+    return {k: (iv, w, measure(gs, iv, 0.03)) for k, (iv, w) in out.items()}
 
 
-def check(ss, arm, model, old, cv_list):
+def check(ss, arm, model, old, cv_list, cmudict):
     """Everything that can be wrong before scoring: the speakers are exactly the registered ones, every stream is whole, and both labellers give a
     finite posterior for every frame. Judges nothing and prints counts only."""
     d = json.load(open(f"{HERE}/w3_speakers.json"))
@@ -576,11 +634,52 @@ def check(ss, arm, model, old, cv_list):
         if arm != "held":
             assert len(s.text) == len(s.u0) > 0 and all(s.text), "text"
             assert os.path.getsize(s.base + ".rec.f32") > 0, "recorded path"
+    if ran and arm == "held":
+        for n, f in ran:
+            d = rust_segments(ss, n, f)
+            m = measure(ss, [seg_time(x[0]) for x in d], 0.03)
+            assert all(len(a[0]) == len(b) for a, b in zip(d, m)), "pieces"
+    elif ran:
+        by = groups_of(ss)
+        for g, gs in by.items():  # every row is decoded and measured once; none is compared with the truth
+            assert sum(map(len, Truth(gs).k)) > 0, "vowels"
+            n = len(systems(gs, model, old)), len(text_systems(gs, model, cmudict))
+            assert n == (8, 1 if arm == "free" else 4), "rows"
+        if arm == "clean":
+            for a, b in zip(by["clean/clean"], by["clean/noise"]):
+                same = len(a.start) == len(b.start) and np.allclose(a.start, b.start)
+                assert a.spk == b.spk and same, "noise and quiet times"
     print("check: ok, streams", len(ss), "labellers", len(ran))
 
 
-def confirm(ss, model, old, cmudict, path):
-    """The registered table, and what the criteria read (w3_criteria.py): per-speaker counts, returned and never written."""
+def groups_of(ss):
+    out = {}
+    for s in ss:
+        if not s.arm.startswith("held"):
+            out.setdefault(s.name, []).append(s)
+    return out
+
+
+def partners(gs):
+    """EdAcc speakers whose conversation partner is an explore speaker (ids EDACC-C<conversation>-<A|B>)."""
+    f = json.load(open(f"{HERE}/w3_speakers.json"))["free"]["explore"]
+    c = {x.split("-")[1] for sx in "FM" for x in f[sx]}
+    return np.array([s.spk.split("-")[1] in c for s in gs])
+
+
+def row(name, x, keep=("ci_", "rig", "spk", "wro")):
+    """Print a scored row; its per-speaker counts and biases are taken out and returned."""
+    show(name, x)
+    p = x.pop("_spk"), x.pop("_bias")
+    x["ci_right"], x["ci_dot_right"] = boot(p[0]), boot(p[0], num=4, den=3)
+    r = lambda v: round(v, 4) if isinstance(v, float) else v
+    print("   ", json.dumps({k: r(v) for k, v in x.items() if k[:3] in keep}))
+    print("    by vowel", json.dumps(x["by_vowel"]))
+    return p
+
+
+def confirm(ss, model, old, path):
+    """The registered table without the text rows, and what the criteria read (w3_criteria.py): per-speaker counts, returned and never written."""
     for n, f in (("old", old), ("new", model)):
         if not all(os.path.exists(f"{s.base}.{n}.lp") for s in ss):
             posteriors(ss, n, f)
@@ -588,61 +687,68 @@ def confirm(ss, model, old, cmudict, path):
     for arm in ("held", "heldalone", "heldtalk"):
         hs = [s for s in ss if s.arm == arm]
         if hs:
-            res[f"{arm} old"] = held(hs, "old", old)
-            P[arm] = []
-            res[f"{arm} new"] = held(hs, "new", model, P[arm])
-    groups = {}
-    for s in ss:
-        if not s.arm.startswith("held"):
-            groups.setdefault(s.name, []).append(s)
+            P[arm] = {"OLD+": [], "NEW": []}
+            res[f"{arm} old"] = held(hs, "old", old, P[arm]["OLD+"])
+            res[f"{arm} new"] = held(hs, "new", model, P[arm]["NEW"])
+    groups = groups_of(ss)
     if groups:
         print(f"{'':44s}", " ".join(f"{h[-6:]:>6s}" for h in HEAD))
+    truth = {}
     for g, gs in groups.items():
-        tr = Truth(gs)
+        tr = truth[g] = Truth(gs)
         res[g] = R = dict(
             speakers=len(gs),
             vowels=sum(map(len, tr.k)),
+            minutes=round(sum(len(s.sig()) for s in gs) / 6000, 1),
             measurable=float(np.mean(np.concatenate([np.isfinite(v) for v in tr.val]))),
         )
         print(g, json.dumps(R))
-        o, today = {}, None
-        for name, (iv, w, mp) in systems(gs, model, old, cmudict).items():
-            ms = measure(gs, iv, mp)
+        o = {}
+        P[g] = {"F": np.array([s.sex == "F" for s in gs])}
+        rows = systems(gs, model, old)
+        for name, (iv, w, ms) in rows.items():
             x = o[name] = score(gs, tr, iv, w, meas=ms)
-            show(f"{g} {name}", x)
-            p = x.pop("_spk")
-            P.setdefault(g, {"F": np.array([s.sex == "F" for s in gs])})[name] = (
-                p,
-                x.pop("_bias"),
-            )
-            x["ci_right"] = boot(p)
-            x["ci_dot_right"] = boot(p, num=4, den=3)
-            if name != "TODAY":
-                x["ci_right_minus_today"] = boot(p, today)
-                x["ci_dot_right_minus_today"] = boot(p, today, 4, 3)
-            else:
-                today = p
-            if name == "OLD+":
-                oldp = p
-            elif name == "NEW":
-                x["ci_right_minus_oldplus"] = boot(p, oldp)
-            x["by_length"] = by_length(gs, tr, iv, w, ms)
-            print(
-                "   ",
-                json.dumps(
-                    {
-                        k: v
-                        for k, v in x.items()
-                        if k[:3] in ("ci_", "rig", "bia", "spk")
-                    }
-                ),
-            )
-            print("    by length", json.dumps(x["by_length"]))
+            P[g][name] = row(f"{g} {name}", x)
+            if name in ("OLD+", "NEW", "NEW-ALL"):
+                x["by_length"] = by_length(gs, tr, iv, w, ms)
+                print("    by length", json.dumps(x["by_length"]))
+        for a, b in (("OLD+", "TODAY"), ("NEW", "TODAY"), ("NEW", "OLD+")):
+            d = boot(P[g][a][0], P[g][b][0])
+            o[a][f"ci_right_minus_{b.lower()}"] = d
+            print(f"{g} right, {a} minus {b}, 95 %:", d)
+        if g == "clean/noise" and "clean/clean" in truth:
+            quiet = truth["clean/clean"]
+            assert [s.spk for s in gs] == [s.spk for s in groups["clean/clean"]]
+            for name in ("TODAY", "OLD+", "NEW", "NEW-ALL"):
+                iv, w, ms = rows[name]
+                x = o[name + " against quiet"] = score(gs, quiet, iv, w, meas=ms)
+                row(f"{g} {name} against quiet", x)
+        if g == "free/raw" and (~partners(gs)).any():
+            i = ~partners(gs)
+            c = P[g]["NEW"][0][i]
+            x = round(float(c[:, 1].sum() / c[:, 0].sum()), 2)
+            o["NEW"]["right_without_partners"] = x
+            print(g, "NEW without explore partners", o["NEW"]["right_without_partners"])
         R["rows"] = o
-    res["criteria"] = CR.judge(P)
-    CR.show(res["criteria"])
+    for name in ("NEW", "OLD+"):
+        c = res[f"criteria {name}"] = CR.judge(P, name)
+        print(f"criteria {name}")
+        CR.show(c)
     json.dump(res, open(path, "w"), indent=1)
     return P
+
+
+def confirm_text(ss, model, cmudict, path):
+    """The rows that need the text, after everything the criteria read: reported only."""
+    res = {}
+    print(f"{'':44s}", " ".join(f"{h[-6:]:>6s}" for h in HEAD))
+    for g, gs in groups_of(ss).items():
+        tr = Truth(gs)
+        res[g] = {}
+        for name, (iv, w, ms) in text_systems(gs, model, cmudict).items():
+            x = res[g][name] = score(gs, tr, iv, w, meas=ms)
+            row(f"{g} {name}", x)
+    json.dump(res, open(path, "w"), indent=1)
 
 
 def breakdown(ss, tr, name, theta=0.5):
@@ -722,81 +828,76 @@ def breakdown(ss, tr, name, theta=0.5):
 
 
 def held(ss, name, model, keep=None):
-    """Held vowels, under today's rule (cut into pieces of 0.15 s from the start) and the shipped search (its own pieces); per hold (its first and last
-    0.1 s left out) the share of it with a value, the share labelled right, holds without any value, whether one label covers 90 % of what is
-    labelled, the spread of the values, and how far the shown value is from the one the true vowel would give (`off`),
-    these two also without the pieces whose halves differ by over 15 %. `keep` receives the
-    search's holds as (speaker, vowel, shown share, right share, no value)."""
+    """Held vowels under today's rule (cut into pieces of 0.15 s from the start) and under the search with each rule of `shown`. Per hold (its first
+    and last 0.1 s left out): the share of it with a value (`shown`), the share with the right label and a value (`right`), the share whose value
+    is over 5 % off the one the true vowel would give (`wrong`), holds without any value; over holds, `label` = right of shown, `off` = the mean
+    over holds of the median error. `keep` receives the DISPLAY holds as (speaker, vowel, shown, right, no value)."""
     out = {}
-    decs = {"today": [dec_frames(s.lp(name), 0.5) for s in ss]}
+    d = [dec_frames(s.lp(name), 0.5) for s in ss]
+    ivs, ws = [], []
+    for seg, w in d:
+        t = seg_time(seg)
+        n = [max(int((b - a) / 0.15 + 1e-6), 1) for a, b in t]
+        ivs.append(
+            np.array(
+                [
+                    (a + 0.15 * k, min(a + 0.15 * (k + 1), b))
+                    for (a, b), c in zip(t, n)
+                    for k in range(c)
+                ]
+            ).reshape(-1, 2)
+        )
+        ws.append(np.repeat(w, n, 0))
+    decs = {"today": (ivs, ws, measure(ss, ivs, 0.05), None)}
     if model != "have":
-        decs["search"] = rust_segments(ss, name, model)
-    for tag, dec in decs.items():
-        ivs, ws = [], []
-        for seg, w in dec:
-            iv, ww = [], []
-            for (a, b), x in zip(seg_time(seg), w):
-                n = max(int((b - a) / 0.15 + 1e-6), 1) if tag == "today" else 1
-                iv += [(a + 0.15 * k, min(a + 0.15 * (k + 1), b)) for k in range(n)]
-                ww += [x] * n
-            ivs.append(np.array(iv).reshape(-1, 2))
-            ws.append(np.array(ww).reshape(-1, 10))
-        ms = measure(ss, ivs)
-        rows = []
-        for s, iv, w, m in zip(ss, ivs, ws, ms):
-            av = values(m)
-            v = (av * w).sum(1) if len(m) else np.zeros(0)
-            half = (np.nan_to_num(m[:, 15:25] - m[:, 5:15]) * w).sum(1)
-            near = ~(np.abs(half) > np.log(1.15))
-            for x, y, c in zip(s.start + 0.1, s.end - 0.1, s.cls):
-                if y - x < 0.3:
-                    continue
-                ov = np.clip(np.minimum(iv[:, 1], y) - np.maximum(iv[:, 0], x), 0, None)
+        d = rust_segments(ss, name, model)
+        ivs, ws = [seg_time(x[0]) for x in d], [x[1] for x in d]
+        decs["search"] = (ivs, ws, measure(ss, ivs, 0.03), [x[2] for x in d])
+    for tag, (ivs, ws, ms, hold) in decs.items():
+        for rule in ("all",) if tag == "today" else ("all", *RULES):
+            rows = []
+            for i, (s, iv, w, m) in enumerate(zip(ss, ivs, ws, ms)):
+                av = values(m)
                 lab = w.argmax(1) if len(w) else np.zeros(0, int)
-                fin = np.isfinite(v) & (ov > 0.02)
-                n = np.bincount(lab, ov, minlength=10)
-                rows.append(
-                    (
-                        G[c],
-                        ov[lab == G[c]].sum() / (y - x),
-                        ov[fin].sum() / (y - x),
-                        not fin.any(),
-                        n.max() >= 0.9 * max(n.sum(), 1e-9) and n.sum() > 0,
-                        np.std(v[fin]) if fin.sum() >= 3 else np.nan,
-                        np.nanmedian(v[fin] - av[fin, G[c]]) if fin.any() else np.nan,
-                        ov[fin & near].sum() / (y - x),
-                        np.nanmedian(v[fin & near] - av[fin & near, G[c]])
-                        if (fin & near).any()
-                        else np.nan,
+                v = av[np.arange(len(lab)), lab]
+                see = np.isfinite(v) & shown(rule, hold[i] if hold else None, w, m)
+                for x, y, c in zip(s.start + 0.1, s.end - 0.1, s.cls):
+                    if y - x < 0.3:
+                        continue
+                    ov = np.minimum(iv[:, 1], y) - np.maximum(iv[:, 0], x)
+                    ov = np.clip(ov, 0, None)
+                    k = see & (ov > 0.02)
+                    e = v - av[:, G[c]]
+                    rows.append(
+                        (
+                            G[c],
+                            ov[k].sum() / (y - x),
+                            ov[k & (lab == G[c])].sum() / (y - x),
+                            ov[k & ~(np.abs(e) <= TOL)].sum() / (y - x),
+                            not k.any(),
+                            np.nanmedian(e[k]) if np.isfinite(e[k]).any() else np.nan,
+                        )
                     )
+                    if keep is not None and rule == DISPLAY:
+                        who = s.spk.rsplit("_", 1)[0]
+                        keep.append((who, rows[-1][0], *rows[-1][1:3], rows[-1][4]))
+            for v in (0, 7, 9):
+                r = np.array([x[1:] for x in rows if x[0] == v], float)
+                if len(r) < FEW:
+                    continue
+                a, none = r.mean(0), int(r[:, 3].sum())
+                o = out[f"{ss[0].arm} {tag} {rule} {VOW[v]}"] = dict(
+                    holds=len(r),
+                    shown=round(float(a[0]), 3),
+                    right=round(float(a[1]), 3),
+                    label=round(float(a[1] / max(a[0], 1e-9)), 3),
+                    wrong=round(float(a[2]), 3),
+                    no_value=CR.few(none),
+                    off=round(float(np.nanmean(r[:, 4])), 3)
+                    if len(r) - none >= FEW
+                    else None,
                 )
-                if keep is not None and tag == "search":
-                    keep.append(
-                        (s.spk.rsplit("_", 1)[0], rows[-1][0], *rows[-1][2:0:-1])
-                        + (rows[-1][3],)
-                    )
-        for v in (0, 7, 9):
-            r = np.array([x[1:] for x in rows if x[0] == v], float)
-            if not len(r):
-                continue
-            o = out[f"{ss[0].arm} {tag} {VOW[v]}"] = dict(
-                holds=len(r),
-                right_share=round(float(r[:, 0].mean()), 3),
-                shown_share=round(float(r[:, 1].mean()), 3),
-                no_value=int(r[:, 2].sum()),
-                one_label=round(float(r[:, 3].mean()), 3),
-                value_sd=round(float(np.nanmedian(r[:, 4])), 3)
-                if np.isfinite(r[:, 4]).any()
-                else None,
-                off=round(float(np.nanmean(r[:, 5])), 3)
-                if np.isfinite(r[:, 5]).any()
-                else None,
-                shown_halves=round(float(r[:, 6].mean()), 3),
-                off_halves=round(float(np.nanmean(r[:, 7])), 3)
-                if np.isfinite(r[:, 7]).any()
-                else None,
-            )
-            print(ss[0].arm, name, tag, VOW[v], json.dumps(o))
+                print(ss[0].arm, name, tag, rule, VOW[v], json.dumps(o))
     return out
 
 
@@ -934,14 +1035,17 @@ def main():
     models = [m.split("=", 1) for m in a.model]
     if a.cmd == "heldscan":
         return heldscan(ss, dict(models)["new"])
-    if a.cmd in ("check", "confirm", "power"):
+    if a.cmd in ("check", "confirm", "text", "power"):
         MIN_PIECE[0] = 0.03
         new, old = (dict(models).get(n) for n in ("new", "old"))
         if a.cmd == "check":
-            return check(ss, a.out, new, old, a.cv_list)
-        P = confirm(ss, new, old, a.cmudict, a.out)
+            return check(ss, a.out, new, old, a.cv_list, a.cmudict)
+        if a.cmd == "text":
+            return confirm_text(ss, new, a.cmudict, a.out)
+        P = confirm(ss, new, old, a.out)
         if a.cmd == "power":  # explore speakers only (the workflow gives it no others)
-            json.dump(CR.power(P), open(a.out[:-5] + "_power.json", "w"), indent=1)
+            W = {n: CR.power(P, n) for n in ("NEW", "OLD+")}
+            json.dump(W, open(a.out[:-5] + "_power.json", "w"), indent=1)
         return
     files = dict(models)
     a.has_text = bool(a.cmudict) and all(f != "have" for f in files.values())

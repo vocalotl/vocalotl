@@ -18,6 +18,8 @@ sys.path[:0] = [
     os.path.join(HERE, "../../crates/pipeline/adapters"),
     os.path.join(HERE, "../held"),
 ]
+from w3_groups import few
+
 FS, GAP_S, TARGET_S = 16000, 0.3, 90.0
 CONDS = {"clean": "clean", "noise": "noise_snr10", "sim": "phone"}
 HELD = [(v, p) for p in ("n", "l", "h") for v in ("a", "i", "u")]
@@ -124,7 +126,7 @@ def corpus(a):
                     tot += len(us[-1][1]) / FS + GAP_S
                 save_corpus(a.out, s, sex[s], us)
                 n += 1
-    print("corpus", a.arm, a.set, "speakers", n)
+    print("corpus", a.arm, a.set, "speakers", few(n))
 
 
 def check(a):
@@ -238,7 +240,7 @@ def streams(a):
             text=np.array([u[2] for u in us]),
             sex=sex[spk],
         )
-    print("streams", a.arm, "speakers", n, "utterances dropped", drop)
+    print("streams", a.arm, "speakers", few(n), "utterances dropped", few(drop))
 
 
 def held(a):
