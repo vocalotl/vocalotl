@@ -52,6 +52,8 @@ Code added outside `data/validation/`: `crates/pipeline/src/bin/dump.rs` and `pr
 (>20%) 0.0236 / 0.0229, octave error 0.0078 / 0.0078; speaker medians correlate 0.955 / 0.998 (differences in the json, median about 0.06 st), speaker p90 0.907 / 0.681. Creak proxy
 (voiced frames at or below 75 Hz, not Kane et al. creak detection): mean 0.044 / 0.016; 998 of 1916 and 16 of 105 speakers exceed 1% of frames (mostly men; per-speaker rates in `audio.json`).
 
+_Added 2026-12-23:_ the numbers above are for the first pitch method. The same comparison with the gated pitch the app uses now is in `docs/research/pitch-vs-praat-2-results.md` (`results/pitch_vs_praat.v3.json`): middle 95 % of voices -0.34 to +0.95 st, before -1.61 to +1.10 on the same voices.
+
 **Resonance.** s (p2.5, median, p97.5): F 0.987, 1.087, 1.190 / 1.000, 1.083, 1.163; M 0.839, 0.926, 1.027 / 0.862, 0.922, 0.984. Median 95% interval width (in ln s) 0.022 to 0.028; MAD-rule outliers
 (|M| > 3.5) 10 speakers in LibriSpeech, 0 in VCTK. Against Praat Burg on 95,624 / 1,033 tokens: median |ln F2 ratio| 0.018 / 0.018, |ln F1| 0.034 / 0.035; 91% / 92% of F2 within 10%; speaker normalised-F2 medians correlate 0.985 / 0.960 (RMSE 0.016 / 0.024 ln).
 
