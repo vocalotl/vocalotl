@@ -24,6 +24,7 @@
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
+    BAND_NO_ESTIMATE,
     CUES,
     NOISE_BAND,
     PULL_WORDS,
@@ -54,7 +55,7 @@
     if (id) void listSessions().then((l) => (session = id === sessionId ? (l.find((s) => s.id === id) ?? null) : session));
   });
 
-  const view = $derived(model && session && perception.setting === 'on' ? perceptionView(model, session.result.cues) : null);
+  const view = $derived(model && session && perception.setting === 'on' ? perceptionView(model, session.result) : null);
   const cues = $derived<CueView[]>(
     view && 'cues' in view
       ? view.cues
@@ -120,6 +121,13 @@
           <li><b>{u.name}</b><span class="num">{u.text}</span><span class="muted">{u.tag}</span></li>
         {/each}
       </ul>
+    </Card>
+  {/if}
+
+  {#if view?.kind === 'band'}
+    <Card as="section" aria-labelledby="cb" data-testid="perception-band">
+      <h2 id="cb">No estimate: {BAND_NO_ESTIMATE.title.toLowerCase()}</h2>
+      <p class="line">{BAND_NO_ESTIMATE.text}</p>
     </Card>
   {/if}
 

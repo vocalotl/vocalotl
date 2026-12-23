@@ -22,7 +22,8 @@
   import MapInspector from './MapInspector.svelte';
   import MapOverview from './MapOverview.svelte';
   import MapList from './MapList.svelte';
-  import { crossesMiddle, type Heard } from '../lib/heard';
+  import { crossesMiddle } from '../lib/heard';
+  import type { YourHeard } from '../lib/perception';
   import { perception } from '../lib/perceptionStore.svelte';
   import { goalState, setGoal } from '../lib/goalStore.svelte';
   import { targetBand, toggleFav } from '../lib/goal';
@@ -64,8 +65,8 @@
     focusVoice?: string | null;
     /** Where you started (the goal's start session). */
     start?: { f0: number; scale: number } | null;
-    /** How your shown session may be heard, null when less certain (the caller passes it only while shown everywhere). */
-    you?: Heard | null;
+    /** How your shown session may be heard (the caller passes it only while shown everywhere). */
+    you?: YourHeard;
   } = $props();
   // The table arrives as deep reactive state from the app; the map reads it thousands of times per frame, so it works on a
   // plain copy.

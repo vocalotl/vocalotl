@@ -2,7 +2,8 @@
 // effect in one recording, noise band), the "less certain" detail. The model itself is `m3.ts`; nothing here feeds goals,
 // progress verdicts, Home or `change.ts`. Nothing here is sent anywhere.
 import { stToHz } from './units';
-import type { Cues } from './analysis';
+import type { AnalysisResult, Cues } from './analysis';
+import { bandCut, REASON_TEXT } from './quality';
 import {
   cueVector,
   estimateM3,
@@ -249,7 +250,16 @@ export type PerceptionView =
       cues: CueView[];
       modelSha: string;
     }
-  | { kind: 'short' | 'noisy'; voicedS: number; modelSha: string };
+  | { kind: 'short' | 'noisy' | 'band'; voicedS: number; modelSha: string };
+
+/** Your result on the map: the estimate, null when less certain, 'band' when the microphone cut off the high sounds. */
+export type YourHeard = Heard | null | 'band';
+
+/** Why there is no estimate for a recording with a cut band: the short words, and the sentence. */
+export const BAND_NO_ESTIMATE = {
+  title: REASON_TEXT.band,
+  text: 'This microphone cuts off high sounds, so we can’t estimate this.',
+} as const;
 
 export function toInput(c: Cues): M3Input {
   return c;
@@ -281,12 +291,19 @@ function view(
   });
 }
 
-/// What to show for a recording. The unusable case is "short" when the pitch lacks 2 s of voicing, else "noisy"
+/// What to show for a recording: the only way from a recording to the estimate, for every screen. A recording whose band is
+/// cut gets none: the model was not tested on it. The unusable case is "short" when the pitch lacks 2 s of voicing, else "noisy"
 /// (the model needs at least `min_core_cues` of its 7 cues).
-export function perceptionView(m: M3Model, cues: Cues): PerceptionView {
+export function perceptionView(
+  m: M3Model,
+  result: Pick<AnalysisResult, 'cues' | 'checks'>,
+): PerceptionView {
+  const { cues } = result;
+  const modelSha = m.provenance.params_sha256;
+  if (bandCut(result.checks?.findings ?? []))
+    return { kind: 'band', voicedS: cues.f0VoicedSeconds, modelSha };
   const r = estimateM3(m, toInput(cues));
   const { values, vLnS } = cueVector(toInput(cues), m);
-  const modelSha = m.provenance.params_sha256;
   if (r.status === 'unusable') {
     const short = !(cues.f0VoicedSeconds >= m.f0_min_voiced_s);
     return {
