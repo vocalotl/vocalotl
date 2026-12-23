@@ -2,7 +2,7 @@
 """Audio sample of the map-outlier audit (docs/research/prereg-map-outliers.md): for every map voice the parts of its clip plus further utterances
 drawn by a seeded hash, spread over chapters. Reads ids, status and durations only; no cue value and no label.
 
-  select_audio.py LS.utterances.v3.jsonl.gz VCTK.utterances.v3.jsonl.gz sample.tsv.gz"""
+  select_audio.py LS.utterances.v3.jsonl.gz VCTK.utterances.v3.jsonl.gz sample.tsv.gz [proposal.json of clip_rule.py: its parts get the role newclip]"""
 
 import collections, gzip, json, os, re, sys
 
@@ -32,7 +32,8 @@ def spread(items, n):
     return out
 
 
-def main(ls, vctk, out):
+def main(ls, vctk, out, proposal=None):
+    new = json.load(open(proposal)) if proposal else {}
     want = set(map_voices())
     splits = V.load_splits()
     assert all(V.is_dev(splits[tuple(k.split("/"))]) for k in want)
@@ -55,10 +56,11 @@ def main(ls, vctk, out):
             rest = spread([x for x in pool[key] if x[1] not in parts], N[corpus])
             rows += [(corpus, key.split("/")[1], u, "clip") for u in parts]
             rows += [(corpus, key.split("/")[1], u, "body") for u in rest]
+            rows += [(corpus, key.split("/")[1], u, "newclip") for u in new.get(key, {"parts": []})["parts"] if u not in parts and u not in rest]
     with gzip.GzipFile(out, "wb", mtime=0) as f:
         f.write(("corpus\tspeaker\tutt\trole\n" + "".join("\t".join(r) + "\n" for r in rows)).encode())
     print(len(want), "voices", len(rows), "utterances")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])
