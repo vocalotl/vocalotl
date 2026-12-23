@@ -67,7 +67,11 @@ export const SESSION = {
 };
 
 /** null: a first visit, no choice made. */
-export async function start(page: Page, setting: 'on' | 'map' | 'off' | null) {
+export async function start(
+  page: Page,
+  setting: 'on' | 'map' | 'off' | null,
+  session: object = SESSION,
+) {
   await page.goto('./');
   await page.evaluate(
     async ({ s, setting }) => {
@@ -95,7 +99,7 @@ export async function start(page: Page, setting: 'on' | 'map' | 'off' | null) {
       });
       db.close();
     },
-    { s: SESSION, setting },
+    { s: session, setting },
   );
 }
 

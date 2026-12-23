@@ -1,0 +1,147 @@
+# Architecture: one source for every number
+
+Status: accepted 2026-12-23, being built. It says where each number the app shows comes from, and what stops a second copy.
+
+## Today
+
+The app shows two kinds of voices: yours, measured in the browser, and 1,976 map voices, measured in a batch and stored in tables. Both go through the same measuring code. After that they part:
+
+- Each script and module picks its fields from the result by hand, about ten times over. The map picked an old pitch field while the model picked the current one. That was the map bug.
+- Old tables (v1, v2, v21) lie beside the current one (v3) and are still read by some scripts.
+- Rules for leaving a value out live in the model's code only. A new reader of the tables does not know them.
+- Limits, presets and evidence figures are typed where they are shown.
+
+## Target
+
+```text
+ corpora ──> crates/pipeline ──> data/cues/*.v3 (raw)     data/splits, exclusions,
+                                      │                   corrections, clips, heard
+                                      │  data/measures.py        │
+ data/measures.json ──────────────────┤  (field, blanks)         │
+   │                                  └──> data/reference/build.py <──┘
+   │                                              │
+   │        results files ──> data/evidence/build.py
+   │                                              │
+   │                            data/app/*.json (generated, committed)
+   │                                              │
+   │   bench/m3 (frozen) ──> m3_model.json        │ prepare-data: copy, no logic
+   │                                  │           │
+   └──────────> app/src/lib/measures.ts <─────────┘
+                      │
+ microphone ──> dsp.wasm ──> Cues ──> usable values ──> cards, goals, progress,
+                                                        map, Heard as
+```
+
+Four layers. Each reads only the one before it:
+
+1. **Measure**: `crates/`. Knows nothing of labels, limits or screens.
+2. **Reference**: `data/`. Turns raw tables into the few files the app reads.
+3. **Model**: `bench/m3`, frozen. Ships as `bench/m3/m3_model.json`, unchanged.
+4. **Show**: `app/`. Reads `data/app/`, `data/measures.json`, the model file and the built crates. Nothing else.
+
+## The one place for each thing
+
+| Thing                                                                            | Its place                                                       | Everything else                                                     |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A measurement: id, table field, app field, unit, decimals, least evidence, noise | `data/measures.json` (by hand)                                  | read through `data/measures.py` and `app/src/lib/measures.ts`       |
+| Its name, icon and help text                                                     | `app/src/lib/measures.ts`                                       | `perception.ts` and `goal.ts` look them up                          |
+| When a value is left out                                                         | `blank` rule in `data/measures.json`                            | `measures.py` for map voices, `usable()` in `measures.ts` for yours |
+| Map voices, all seven measurements                                               | `data/app/voices.json` (generated)                              | map, list, near voices, comparison sets, strips                     |
+| A corrected value or a voice taken off the map                                   | `data/reference/corrections.json` (by hand, each with a reason) | read by `build.py` only                                             |
+| Heard as of map voices                                                           | `data/reference/heard.json` (from `map_heard.py`)               | joined by `build.py`                                                |
+| Pitch and resonance presets, one take's error                                    | `data/app/constants.json` (generated)                           | Live screens, `heard.ts`                                            |
+| Limits of the recording check                                                    | `crates/dsp/src/checks.rs`                                      | `thresholds.json`, as the level meter does now                      |
+| Evidence figures                                                                 | the results files                                               | `data/app/evidence.json` (generated), all accuracy pages            |
+| Words for Heard as ("Ambiguous")                                                 | `app/src/lib/heard.ts`                                          | -                                                                   |
+
+`exclusions.json` stays as it is: it was an input of the frozen model. Map outliers go into `corrections.json`.
+
+A noise limit comes from a study whose result is a document. Its entry in `measures.json` names that document and quotes the line; a test finds the line and the number in it.
+
+## Rules
+
+| Rule                                                 | Enforced by                                                                                                                                                                                                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The scripts read the same values as the frozen model | test: `measures.py` against the frozen `bench/m3/features.py`, every map voice, all seven, blanks included                                                                                                                   |
+| The app and the batch measure the same thing         | test: one recording, clean and with hum, through `dsp.wasm` and through `crates/pipeline`; all seven agree within stated limits (`app/src/lib/m3cues.test.ts`, there already). It takes its field names from `measures.json` |
+| Generated files are current                          | `build.py --check` in CI: rebuild and compare bytes                                                                                                                                                                          |
+| Heard as belongs to the values shown                 | `heard.json` holds a hash of its inputs; `build.py` stops if it differs                                                                                                                                                      |
+| Files have the expected shape                        | `parseVoices` and `parseAnalysis`: exact keys, equal lengths, finite numbers; empty only where the measurement allows it. Run in tests on the built files, and in the app when loading                                       |
+| The app reads no raw data                            | `data/check_layers.py` in CI: files under `app/` may name only the paths of layer 4, and no raw field names                                                                                                                  |
+| No new hand-made field picks                         | same script: raw field names outside `measures.*`, crates and the listed finished studies fail                                                                                                                               |
+| No typed copies of limits and presets                | same script: it looks for their current values in the script and template parts of `app/src` (no styles, no tests), as numbers and in text. If it needs more than a few exceptions, it is dropped and review takes over      |
+| Frozen files stay                                    | `bench/test_pins.py`: every pin that matches today must still match. Finished studies are history: not edited, not read by the app                                                                                           |
+
+Test rows of the split are skipped before their values are read, as now.
+
+## Would it have stopped the bug?
+
+| Bug                                                     | Stopped by                                                                                                                                                                           |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Map drawn from the old pitch                            | The app cannot name the raw field (layers). `measures.json` with the old field fails against the frozen model code                                                                   |
+| The app's measuring moves on, the table stays           | The same-recording test, once it and the map take their field names from the same place. It was there when the map bug began and could not see it, since the map named its own field |
+| "s" of low-passed voices shown on the map               | The value is empty in `voices.json`; a test checks each blanked voice. TypeScript makes a screen handle the empty case                                                               |
+| "s" or resonance of your recording used though rejected | Heard as takes only the output of `usable()`; the raw values have another type                                                                                                       |
+| A limit copied by hand                                  | The copy equals the current value on the day it is made, so the value search finds it. The first draft searched for a number with a unit and would have missed `[95, 145, 170, 230]` |
+| A voice corrected, its Heard as not                     | The hash in `heard.json`                                                                                                                                                             |
+
+What it does not catch: a wrong sentence without a number, typed evidence figures, and very common numbers (such as 2 or 20) typed again. Those stay with review.
+
+## What goes
+
+- `prepare-data.mjs`: all field picking. `reference.json` columns `lo` and `hi`, which nothing reads.
+- Names, units and limits in `perception.ts`, `goal.ts`, `change.ts` and `voicequality.ts`; both typed preset lists in Live; the typed figures of `perceptionEvidence.ts`, `PerceptionEvidence.svelte` and `ClaimsHow.svelte`.
+- The field picks in `map_heard.py`, and `heard.ts` reading a file in `bench/`.
+- Optional fields in `Cues` that exist only for old saved results.
+- About 47 MB of tables no code reads: v2 and v21, with their stats files, and `data/clips/selection.v1.json`.
+- About 8 MB of v1 tables, once clips are chosen from the current values. The finished checks in `data/validation/scripts` and `validate.yml` that read them go too; git keeps them.
+
+## Saved sessions
+
+**Open: nothing is refused until the owner has decided.** Until then step 5 keeps reading old results as today, and says so in the code in one place.
+
+If a complete result were required, these would be refused. Times are when the code was committed (UTC); the site followed some time later.
+
+| Saved before     | Lacks                                                             | What it still shows today                                              |
+| ---------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 2026-12-13 07:46 | also the current pitch: it counts hum and noise                   | as in the next row                                                     |
+| 2026-12-15 21:53 | the current resonance method (`methodVersion` 1)                  | pitch; its resonance was measured the old way                          |
+| 2026-12-17 22:08 | "s", vowel brightness, vowel spread, weight, breathiness          | pitch and resonance in Progress; Heard as from the measurements it has |
+| 2026-12-21 15:40 | what the recording check rejects (`quality`); its flags are there | everything, as if nothing had been rejected                            |
+
+Results saved after 2026-12-21 15:40 are complete and would all be kept. For a refused one the owner would lose its point in Progress and its result page. The date, the device and the recording stay.
+
+**Measuring again** works where the recording was kept ("Keep recordings", off unless turned on). It is stored at 16 kHz, the rate at which everything is measured, and the text that was read is found from the sound, as for a file. So a refused result can be replaced by a fresh, complete one from the same recording. It then follows today's rules: a take that is too noisy by today's limits gives no result. Without a recording there is nothing to measure.
+
+Proposed to the owner: measure again what has a recording, and list the rest once with an offer to delete.
+
+## Build plan
+
+Each step leaves main working and is released.
+
+| Step                    | Does                                                                                                                     | Tests                                                                                                 | Risk                                                            | Touches                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1. Measurements         | `measures.json`, `.py`, `.ts`; names, units and noise looked up                                                          | against the frozen features; quoted lines; every shown text as before, but the wrong ones named below | low                                                             | `data/measures.*`, `measures.ts`, `perception.ts`, `goal.ts`, `change.ts`, `voicequality.ts`                                 |
+| 2. Reference data       | `build.py`, `corrections.json` (empty), `voices.json`, `constants.json`, hash in `heard.json`; copy only in prepare-data | old and new `reference.json` equal in every kept column; `--check`; blanked voices                    | medium: every map screen reads it                               | `data/reference`, `data/app`, `prepare-data.mjs`, `reference.ts`, `heard.ts`, `map_heard.py`, `pages.yml`, Live preset files |
+| 3. Checked input        | `parseAnalysis`; the same-recording test takes its fields from `measures.json`                                           | a result with a missing or renamed field is refused; the test must fail with the ungated field        | low                                                             | `dsp.ts`, `m3cues.test.ts`                                                                                                   |
+| 4. Evidence             | `data/evidence/build.py`, `evidence.json`; accuracy pages read it                                                        | rebuild; every figure on the present page as before                                                   | low                                                             | `data/evidence`, the evidence and accuracy components                                                                        |
+| 5. Your unusable values | `usable()`; Heard as, goals and progress take only that; saved sessions as decided                                       | low-passed and noisy recordings; clean ones give identical results                                    | medium: changes results on narrow microphones, needs a decision | `measures.ts`, `analysis.ts`, `quality.ts`, `m3.ts`, `storage.ts`, `validate.ts`                                             |
+| 6. Fences               | `check_layers.py`, `test_pins.py`                                                                                        | each rule on a planted example of its bug                                                             | low                                                             | new files, `ci.yml`                                                                                                          |
+| 7. Clear out            | delete what is listed above; correct the documents that name old tables                                                  | full CI; clips unchanged unless the outlier work changes them                                         | low                                                             | `data/cues`, `data/clips`, `data/validation`, documents                                                                      |
+
+Order: 1 first. Then 2, 3 and 4 side by side; they share no file but the lists of checks in `ci.yml`. 5 after 1 and 3. 6 after 2 and 4, as it fences what they made; its `test_pins.py` can come at any time. 7 last.
+
+Other work:
+
+- **"Ambiguous"** changes words in `heard.ts` only, so it should land before step 2.
+- **Map outliers** fill `corrections.json` after step 2. Rules stay label-blind; each entry gives the reason and the study. `map_heard.py` and `build.py` take their voices from one function, corrections included, so a correction means one new run of `map_heard.py`. That run needs the private Common Voice table. A new clip choice goes into the clip selection as now.
+- **All seven measurements on the map** needs step 2 and must not start before it.
+- **Accuracy pages** are built on step 4.
+
+## Decided
+
+1. **Heard as on a poor recording.** Heard as must not use what the page rejects. For now a recording whose band end rejects resonance gets no Heard as at all; this is built with step 1. Which measurements can be used instead is under study: `docs/research/prereg-band-heard.md`. The result becomes the rule in `usable()`.
+2. **Pitch presets** are generated in step 2: the current middle 80 % of each group, to the nearest 5 Hz. Masculine 95 to 145, Androgynous 145 to 175, Feminine 175 to 230.
+3. **Text.** Vowel spread needs 3 vowels, and shows no noise figure under the 5 it was tested with. The noise clause for "s" goes. "Pitch variation" is the one name. No measured value changes.
+4. **Old saved results**: open, see above.
+5. **v2 and v21 tables** go in step 7, after a check that no workflow that can still be run, and no test, needs them.

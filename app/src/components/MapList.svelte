@@ -12,7 +12,8 @@
   import HeardKey from './HeardKey.svelte';
   import Ear from '@lucide/svelte/icons/ear';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
-  import { heardOf, rangeText, rangeTitle, takeText, type Heard, type HeardTable } from '../lib/heard';
+  import { heardOf, rangeText, rangeTitle, takeText, type HeardTable } from '../lib/heard';
+  import { BAND_NO_ESTIMATE, type YourHeard } from '../lib/perception';
   import IconButton from '../design/IconButton.svelte';
   import Card from '../design/Card.svelte';
   import GroupMark from '../design/GroupMark.svelte';
@@ -43,7 +44,7 @@
     /** How the voices may be heard; absent when the estimate is hidden. */
     heard?: HeardTable;
     /** Your own result (only while the estimate is shown everywhere), null when less certain. */
-    you?: Heard | null;
+    you?: YourHeard;
     onfav: (clip: string) => void;
     onshow: (i: number) => void;
   } = $props();
@@ -97,7 +98,10 @@
 
 <!-- your own, on the same scale; the two ends are named under it -->
 {#snippet youCell()}
-  {#if you}
+  {#if you === 'band'}
+    <span class="sr-only">Heard as: {BAND_NO_ESTIMATE.text}</span>
+    <span class="less" aria-hidden="true" data-testid="you-band"><CircleHelp size={16} />{BAND_NO_ESTIMATE.title}</span>
+  {:else if you}
     <span class="sr-only">Heard as: {rangeTitle(you)}. {takeText(you)}</span>
     <div class="bar"><HeardRange small ends="two" lanes={[{ range: you }]} /></div>
   {:else if you === null}
@@ -110,7 +114,7 @@
   {#if heard}
     <div class="keys">
       <HeardKey items={[{ mark: 'voice', text: 'One take' }]} />
-      {#if !you}
+      {#if !you || you === 'band'}
         <span class="xs muted" aria-hidden="true">Masculine ↔ Feminine</span>
       {/if}
     </div>
