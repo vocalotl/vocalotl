@@ -4,9 +4,11 @@ Scored once on confirm, as pre-registered in `prereg-live-vq-gate.md` (registrat
 
 Confirm runs (scored once): 50915250007
 
-**Data.** 104 fresh Common Voice dev speakers, none in an earlier study (not in the dev session list, not in the phone check's list, in no locked list). Explore 24 (12 F, 12 M), confirm 80 (40 F, 40 M), every one with 20 clips of one session (take A 6, take B 14); none skipped. Confirm subsets: American 22 + 24, British 21, South Asian 8, other 5. Confirm B streams median 73 s (shortest 26 s). The app would show the saved weight of take B for **66** of 80 confirm speakers and the saved breathiness for **80**. Noise of the noisy streams: kitchen 13, living room 13, washing machine 13, office 15, cafeteria 15, street 11 speakers. Noise alone: every speaker in all six environments, 20 s each (16 000 updates per environment and window on confirm).
+Counts of speakers are rounded down to tens ("under 10" below that), so that no small group can be worked out.
 
-Hashes (sha256): scorer output explore `b9844e07…` (artifact `live-vq-gate-score-explore`), confirm `e9c0e049…` (artifact `live-vq-gate-score-confirm`); private per-speaker files in release `cv-livevq-gate` (`livevq_gate_<split>_<subset>.r<run>.jsonl.gz`), confirm: americ-34c3 `3cb1b61a…`, americ-079c `351d3290…`, britis `8c0f23ba…`, south `13f20210…` (as the job logs print them; the file of the 5 "other" speakers is not listed). Only pooled figures are published.
+**Data.** 104 fresh Common Voice dev speakers, none in an earlier study (not in the dev session list, not in the phone check's list, in no locked list). Explore 24 (12 F, 12 M), confirm 80 (40 F, 40 M), every one with 20 clips of one session (take A 6, take B 14); none skipped. Confirm subsets: American 20 + 20, British 20, South Asian under 10, other under 10. Confirm B streams median 73 s (shortest 26 s). The app would show the saved weight of take B for **60** of 80 confirm speakers and the saved breathiness for **80**. Noise of the noisy streams: kitchen 10, living room 10, washing machine 10, office 10, cafeteria 10, street 10 speakers. Noise alone: every speaker in all six environments, 20 s each (16 000 updates per environment and window on confirm).
+
+Hashes (sha256): scorer output explore `b9844e07…` (artifact `live-vq-gate-score-explore`), confirm `e9c0e049…` (artifact `live-vq-gate-score-confirm`); private per-speaker files in release `cv-livevq-gate` (`livevq_gate_<split>_<subset>.r<run>.jsonl.gz`), confirm: americ-34c3 `3cb1b61a…`, americ-079c `351d3290…`, britis `8c0f23ba…`, south `13f20210…` (as the job logs print them; the file of the "other" speakers is not listed). Only pooled figures are published.
 
 ## Decision (registered rule, gate G15 chosen on explore)
 
@@ -39,7 +41,7 @@ Clean streams, criteria 1-9 (weight band 5.0 dB, breathiness 2.6 dB):
 
 | | W1f 6 s | **W1f 6 s + G15** | B1h 3 s + G15 | B1h 6 s | **B1h 6 s + G15** |
 |---|---|---|---|---|---|
-| speakers | 66 | 66 | 80 | 80 | 80 |
+| speakers | 60 | 60 | 80 | 80 | 80 |
 | 1 bias (≤ 1.3 / 0.7) | +0.79 | +0.80 | +0.68 | +0.63 | +0.68 |
 | 2 sex F − M (≤ 2.0 / 1.0) | −0.36 | −0.33 | −0.44 | −0.46 | −0.45 |
 | 3 within-sex r (≥ 0.80) | 0.94 | 0.94 | 0.94 | 0.95 | 0.95 |
@@ -89,7 +91,7 @@ Secondary (decide nothing): on confirm G10 would have passed noise alone for wei
 ## What it means
 
 - **Breathiness: ship B1h with a 6 s window and gate G15** (frames used only when the live pitch tracker calls them voiced, they are at least 15 dB above the noise floor, the quietest unvoiced frame of the last 3 s, and they come in runs of at least 80 ms; digital silence does not set the floor). Calibration −1.36 dB. Hide it ("Too noisy") below **24 dB** voice over noise (the app's `checks::check_audio` figure); 28 dB if the owner wants room on the thin 15 dB margin. This replaces the phone check's B1h 3 s, which fails here too.
-- **Weight: not shipped.** The gate solves weight's noise problem (0.1 % of updates on noise alone), but W1f 6 s fails agreement on these 66 speakers, gated or not (upper limit +5.5 against 5.0). With the phone check's pass (+4.3 on 68 speakers), this says the 6 s window is near the limit on Common Voice, not safely inside it. The phone check's "ship weight with T = 23 dB" no longer stands: without a gate it reads noise, and with one it fails here. Options for the owner (each needs its own registered check): a longer window (the first study's 6 s was the longest tried), or showing weight as change from the start of the session (the relative option, not part of this rule).
+- **Weight: not shipped.** The gate solves weight's noise problem (0.1 % of updates on noise alone), but W1f 6 s fails agreement on these 60 speakers, gated or not (upper limit +5.5 against 5.0). With the phone check's pass (+4.3 on 60 speakers), this says the 6 s window is near the limit on Common Voice, not safely inside it. The phone check's "ship weight with T = 23 dB" no longer stands: without a gate it reads noise, and with one it fails here. Options for the owner (each needs its own registered check): a longer window (the first study's 6 s was the longest tried), or showing weight as change from the start of the session (the relative option, not part of this rule).
 - The gate for weight and breathiness (G15) is stricter than any gate the live pitch display has tried (round 1: 10 dB). For the pitch line that would cost voice in noise; for weight and breathiness it costs little coverage (breathiness 0.98 at 15 dB) and removes the noise readings. The two displays need not share a gate setting, but they can share the code: the gate runs on the pitch tracker's frames.
 
 ## Limits

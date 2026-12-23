@@ -369,7 +369,7 @@ def main():
         w(f"| {key} | {text} | {v}: {note} |")
     w("")
     w(
-        "Limits: as in `docs/research/pitch-sdc-dev-results.md` (sessions are not days, devices are mixed, hum and device flags are proxies; 8 F speakers on the locked list, so sex results are descriptive; the padded arm has no drift and no F0-formant coupling)."
+        "Limits: as in `docs/research/pitch-sdc-dev-results.md` (sessions are not days, devices are mixed, hum and device flags are proxies; under 10 F speakers on the locked list, so sex results are descriptive; the padded arm has no drift and no F0-formant coupling)."
     )
 
     out.write_text("\n".join(lines) + "\n")

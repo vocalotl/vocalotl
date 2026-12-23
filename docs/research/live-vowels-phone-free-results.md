@@ -2,6 +2,8 @@
 
 Scored once per arm on confirm, as pre-registered in `prereg-live-vowels-phone-free.md` (registration 7295175, merged in 1126f94; code frozen after explore in 50617e3, `bench/livevowel/pf_frozen.json`; labeller sha256 58aef56d…0192 as `frozen.json`, checked by the guard).
 
+Counts of Common Voice speakers are rounded down to tens ("under 10" below that), so that no small group can be worked out.
+
 phone arm confirm run (scored once): 50954877389
 
 free arm confirm run (scored once): 50954880774
@@ -33,7 +35,7 @@ The decisional row (`APP`: the app's own pitch path, labeller and `LiveReso`, 10
 | 8 | F0 ×0.7 / ×1.4 vs fuse | +0.005 / +0.003 ✓ | −0.005 / +0.001 ✓ | ✓ | ✓ |
 | 9 | update p95 native / latency | 1.6 ms / 251 ms ✓ | 2.2 ms / 253 ms ✓ | — | — |
 
-Speakers with at least one reading: phone `APP` 57 of 60, free 56 of 56. Bias 95 % intervals: phone −0.017, −0.002; free −0.018, −0.000. Secondary, SD of (mean live − saved take A): phone 0.035, free 0.043.
+Speakers with at least one reading: phone `APP` 50 of 60, free 56 of 56. Bias 95 % intervals: phone −0.017, −0.002; free −0.018, −0.000. Secondary, SD of (mean live − saved take A): phone 0.035, free 0.043.
 
 `LV_0.5` (the stage-B research path, F0 over the whole stream) is within 0.004 of `APP` on every criterion (phone limits −0.104 / +0.080, coverage 0.62; free −0.114 / +0.102, 0.63): **the app's sliding-window pitch is not the problem**. The oracle labels (`OR`) fix coverage (0.95, 0.98) but not the limits: a 10 s window of short browser clips or of conversation does not pin the saved-take scale to ±7.6 % even with perfect vowel labels. On LibriSpeech read speech the same estimator was −0.066 / +0.054.
 
@@ -79,7 +81,7 @@ Corrections to the wording above. The outcome stands: both arms fail, live reson
 ### "The window, not the labels"
 
 - **Free speech: holds.** The review found this robust.
-- **Phones: weak.** It rests on a few outlier speakers. In the review's leave-out check of the phone `OR` limits (−0.106, +0.085), dropping 1 speaker gives −0.083, +0.070 and dropping 3 gives −0.073, +0.065, at the ±0.073 bound. This is a post-hoc look and changes no decision. On phones the results do not show whether the window or the labels limit the agreement.
+- **Phones: weak.** It rests on a few outlier speakers. In the review's leave-out check of the phone `OR` limits (−0.106, +0.085), dropping under 10 speakers brings them to the ±0.073 bound. This is a post-hoc look and changes no decision. On phones the results do not show whether the window or the labels limit the agreement.
 
 ### `LV_0.5` against `APP`
 

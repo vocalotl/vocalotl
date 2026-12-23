@@ -1,3 +1,4 @@
+(Counts of speakers are rounded down to tens; shares of speakers are in tenths, as %, "under 5" below 5 %, "over 95" above 95 %, so that no small group can be worked out.)
 
 common_voice_28: speakers 80 of 80; mean, SD between speakers, mean F, mean M
   live minus saved                           -0.79 0.71  -0.87 -0.70
@@ -112,7 +113,7 @@ wrong room (speakers 80): mean, SD between speakers
   P2:0.3:4:j3:h0           0.088 0.101
   P2:0.3:4:j3:h2           0.129 0.141
 
-wrong clear room (speakers 79): mean, SD between speakers
+wrong clear room (speakers 70): mean, SD between speakers
   V60                      0.007 0.041
   V60:h1                   0.007 0.041
   V60:h2                   0.008 0.045
@@ -816,7 +817,7 @@ wrong 15 dB (speakers 80): mean, SD between speakers
   P2:0.3:4:j3:h0           0.003 0.015
   P2:0.3:4:j3:h2           0.006 0.033
 
-flips clean (speakers 13): mean, SD between speakers
+flips clean (speakers 10): mean, SD between speakers
   V60                      0.077 0.277
   V60:h1                   0.077 0.277
   V60:h2                   0.077 0.277
@@ -860,7 +861,7 @@ flips clean (speakers 13): mean, SD between speakers
   P2:0.3:4:j3:h0           0.133 0.329
   P2:0.3:4:j3:h2           0.133 0.329
 
-wrong clean (speakers 13): mean, SD between speakers
+wrong clean (speakers 10): mean, SD between speakers
   V60                      0.053 0.190
   V60:h1                   0.053 0.190
   V60:h2                   0.053 0.190
@@ -1036,7 +1037,7 @@ judged runon room 30 (speakers 80): mean, SD between speakers
   P2:0.3:4:j3:h0           0.178 0.319
   P2:0.3:4:j3:h2           0.178 0.319
 
-set change room (speakers 75): mean, SD between speakers, median
+set change room (speakers 70): mean, SD between speakers, median
   V60                      54.373 10.809 57.0
   V60:h1                   54.373 10.809 57.0
   V60:h2                   54.373 10.809 57.0
@@ -1080,7 +1081,7 @@ set change room (speakers 75): mean, SD between speakers, median
   P2:0.3:4:j3:h0           6.072 3.944 4.8
   P2:0.3:4:j3:h2           5.923 3.952 4.8
 
-clear change room (speakers 75): mean, SD between speakers, median
+clear change room (speakers 70): mean, SD between speakers, median
   V60                      4.656 4.622 3.8
   V60:h1                   5.512 7.247 4.2
   V60:h2                   6.533 9.750 4.4
@@ -1124,7 +1125,7 @@ clear change room (speakers 75): mean, SD between speakers, median
   P2:0.3:4:j3:h0           4.688 4.603 3.8
   P2:0.3:4:j3:h2           6.560 9.735 4.4
 
-early change room (speakers 75): mean, SD between speakers
+early change room (speakers 70): mean, SD between speakers
   V60                      0.019 0.126
   V60:h1                   0.026 0.157
   V60:h2                   0.027 0.162
@@ -1168,7 +1169,7 @@ early change room (speakers 75): mean, SD between speakers
   P2:0.3:4:j3:h0           0.021 0.128
   P2:0.3:4:j3:h2           0.042 0.197
 
-miss change room (speakers 75): mean, SD between speakers
+miss change room (speakers 70): mean, SD between speakers
   V60                      0.902 0.129
   V60:h1                   0.901 0.133
   V60:h2                   0.894 0.162
@@ -1212,7 +1213,7 @@ miss change room (speakers 75): mean, SD between speakers
   P2:0.3:4:j3:h0           0.088 0.151
   P2:0.3:4:j3:h2           0.042 0.082
 
-stay change room (speakers 75): mean, SD between speakers
+stay change room (speakers 70): mean, SD between speakers
   V60                      0.011 0.063
   V60:h1                   0.020 0.121
   V60:h2                   0.035 0.169
@@ -1256,93 +1257,93 @@ stay change room (speakers 75): mean, SD between speakers
   P2:0.3:4:j3:h0           0.014 0.080
   P2:0.3:4:j3:h2           0.036 0.169
 
-set late change room (speakers 75): mean, SD between speakers
-  V60                      0.960 0.197
-  V60:h1                   0.960 0.197
-  V60:h2                   0.960 0.197
-  P1:0.3:4:j0:h1           0.000 0.000
-  P1:0.3:4:j3:h1           0.000 0.000
-  P1:0.3:4:j6:h1           0.000 0.000
-  P1:0.6:4:j0:h1           0.200 0.403
-  P1:0.6:4:j3:h1           0.200 0.403
-  P1:0.6:4:j6:h1           0.200 0.403
-  P2:0.3:4:j0:h1           0.027 0.162
-  P2:0.3:4:j3:h1           0.027 0.162
-  P2:0.3:4:j6:h1           0.027 0.162
-  P2:0.6:4:j0:h1           0.440 0.500
-  P2:0.6:4:j3:h1           0.440 0.500
-  P2:0.6:4:j6:h1           0.440 0.500
-  P3:0.3:4:j0:h1           0.093 0.293
-  P3:0.3:4:j3:h1           0.093 0.293
-  P3:0.3:4:j6:h1           0.093 0.293
-  P3:0.6:4:j0:h1           0.613 0.490
-  P3:0.6:4:j3:h1           0.613 0.490
-  P3:0.6:4:j6:h1           0.613 0.490
-  P2:0.3:4:j3:l3:h1        0.027 0.162
-  P2:0.3:4:j3:l6:h1        0.027 0.162
-  P2:0.6:4:j3:l3:h1        0.440 0.500
-  P2:0.6:4:j3:l6:h1        0.440 0.500
-  P3:0.3:4:j3:l3:h1        0.093 0.293
-  P3:0.3:4:j3:l6:h1        0.093 0.293
-  P3:0.6:4:j3:l3:h1        0.613 0.490
-  P3:0.6:4:j3:l6:h1        0.613 0.490
-  Q4:j0:h1                 0.013 0.115
-  Q4:j3:h1                 0.013 0.115
-  Q4:j6:h1                 0.027 0.162
-  Q6:j0:h1                 0.067 0.251
-  Q6:j3:h1                 0.067 0.251
-  Q6:j6:h1                 0.080 0.273
-  Q8:j0:h1                 0.120 0.327
-  Q8:j3:h1                 0.120 0.327
-  Q8:j6:h1                 0.133 0.342
-  P2:0.3:3:j3:h1           0.013 0.115
-  P2:0.3:6:j3:h1           0.040 0.197
-  P2:0.3:4:j3:h0           0.027 0.162
-  P2:0.3:4:j3:h2           0.027 0.162
+set late change room (speakers 70): share of the speakers, %
+  V60                      over 95
+  V60:h1                   over 95
+  V60:h2                   over 95
+  P1:0.3:4:j0:h1           under 5
+  P1:0.3:4:j3:h1           under 5
+  P1:0.3:4:j6:h1           under 5
+  P1:0.6:4:j0:h1           20
+  P1:0.6:4:j3:h1           20
+  P1:0.6:4:j6:h1           20
+  P2:0.3:4:j0:h1           under 5
+  P2:0.3:4:j3:h1           under 5
+  P2:0.3:4:j6:h1           under 5
+  P2:0.6:4:j0:h1           40
+  P2:0.6:4:j3:h1           40
+  P2:0.6:4:j6:h1           40
+  P3:0.3:4:j0:h1           10
+  P3:0.3:4:j3:h1           10
+  P3:0.3:4:j6:h1           10
+  P3:0.6:4:j0:h1           60
+  P3:0.6:4:j3:h1           60
+  P3:0.6:4:j6:h1           60
+  P2:0.3:4:j3:l3:h1        under 5
+  P2:0.3:4:j3:l6:h1        under 5
+  P2:0.6:4:j3:l3:h1        40
+  P2:0.6:4:j3:l6:h1        40
+  P3:0.3:4:j3:l3:h1        10
+  P3:0.3:4:j3:l6:h1        10
+  P3:0.6:4:j3:l3:h1        60
+  P3:0.6:4:j3:l6:h1        60
+  Q4:j0:h1                 under 5
+  Q4:j3:h1                 under 5
+  Q4:j6:h1                 under 5
+  Q6:j0:h1                 10
+  Q6:j3:h1                 10
+  Q6:j6:h1                 10
+  Q8:j0:h1                 10
+  Q8:j3:h1                 10
+  Q8:j6:h1                 10
+  P2:0.3:3:j3:h1           under 5
+  P2:0.3:6:j3:h1           under 5
+  P2:0.3:4:j3:h0           under 5
+  P2:0.3:4:j3:h2           under 5
 
-clear late change room (speakers 75): mean, SD between speakers
-  V60                      0.027 0.162
-  V60:h1                   0.040 0.197
-  V60:h2                   0.040 0.197
-  P1:0.3:4:j0:h1           0.040 0.197
-  P1:0.3:4:j3:h1           0.040 0.197
-  P1:0.3:4:j6:h1           0.040 0.197
-  P1:0.6:4:j0:h1           0.040 0.197
-  P1:0.6:4:j3:h1           0.040 0.197
-  P1:0.6:4:j6:h1           0.040 0.197
-  P2:0.3:4:j0:h1           0.040 0.197
-  P2:0.3:4:j3:h1           0.040 0.197
-  P2:0.3:4:j6:h1           0.040 0.197
-  P2:0.6:4:j0:h1           0.040 0.197
-  P2:0.6:4:j3:h1           0.040 0.197
-  P2:0.6:4:j6:h1           0.040 0.197
-  P3:0.3:4:j0:h1           0.040 0.197
-  P3:0.3:4:j3:h1           0.040 0.197
-  P3:0.3:4:j6:h1           0.040 0.197
-  P3:0.6:4:j0:h1           0.040 0.197
-  P3:0.6:4:j3:h1           0.040 0.197
-  P3:0.6:4:j6:h1           0.040 0.197
-  P2:0.3:4:j3:l3:h1        0.027 0.162
-  P2:0.3:4:j3:l6:h1        0.027 0.162
-  P2:0.6:4:j3:l3:h1        0.040 0.197
-  P2:0.6:4:j3:l6:h1        0.040 0.197
-  P3:0.3:4:j3:l3:h1        0.040 0.197
-  P3:0.3:4:j3:l6:h1        0.040 0.197
-  P3:0.6:4:j3:l3:h1        0.040 0.197
-  P3:0.6:4:j3:l6:h1        0.040 0.197
-  Q4:j0:h1                 0.040 0.197
-  Q4:j3:h1                 0.040 0.197
-  Q4:j6:h1                 0.040 0.197
-  Q6:j0:h1                 0.040 0.197
-  Q6:j3:h1                 0.040 0.197
-  Q6:j6:h1                 0.040 0.197
-  Q8:j0:h1                 0.040 0.197
-  Q8:j3:h1                 0.040 0.197
-  Q8:j6:h1                 0.040 0.197
-  P2:0.3:3:j3:h1           0.040 0.197
-  P2:0.3:6:j3:h1           0.040 0.197
-  P2:0.3:4:j3:h0           0.027 0.162
-  P2:0.3:4:j3:h2           0.040 0.197
+clear late change room (speakers 70): share of the speakers, %
+  V60                      under 5
+  V60:h1                   under 5
+  V60:h2                   under 5
+  P1:0.3:4:j0:h1           under 5
+  P1:0.3:4:j3:h1           under 5
+  P1:0.3:4:j6:h1           under 5
+  P1:0.6:4:j0:h1           under 5
+  P1:0.6:4:j3:h1           under 5
+  P1:0.6:4:j6:h1           under 5
+  P2:0.3:4:j0:h1           under 5
+  P2:0.3:4:j3:h1           under 5
+  P2:0.3:4:j6:h1           under 5
+  P2:0.6:4:j0:h1           under 5
+  P2:0.6:4:j3:h1           under 5
+  P2:0.6:4:j6:h1           under 5
+  P3:0.3:4:j0:h1           under 5
+  P3:0.3:4:j3:h1           under 5
+  P3:0.3:4:j6:h1           under 5
+  P3:0.6:4:j0:h1           under 5
+  P3:0.6:4:j3:h1           under 5
+  P3:0.6:4:j6:h1           under 5
+  P2:0.3:4:j3:l3:h1        under 5
+  P2:0.3:4:j3:l6:h1        under 5
+  P2:0.6:4:j3:l3:h1        under 5
+  P2:0.6:4:j3:l6:h1        under 5
+  P3:0.3:4:j3:l3:h1        under 5
+  P3:0.3:4:j3:l6:h1        under 5
+  P3:0.6:4:j3:l3:h1        under 5
+  P3:0.6:4:j3:l6:h1        under 5
+  Q4:j0:h1                 under 5
+  Q4:j3:h1                 under 5
+  Q4:j6:h1                 under 5
+  Q6:j0:h1                 under 5
+  Q6:j3:h1                 under 5
+  Q6:j6:h1                 under 5
+  Q8:j0:h1                 under 5
+  Q8:j3:h1                 under 5
+  Q8:j6:h1                 under 5
+  P2:0.3:3:j3:h1           under 5
+  P2:0.3:6:j3:h1           under 5
+  P2:0.3:4:j3:h0           under 5
+  P2:0.3:4:j3:h2           under 5
 
 set change babble (speakers 80): mean, SD between speakers, median
   V60                      51.547 9.779 53.4
@@ -1564,93 +1565,93 @@ stay change babble (speakers 80): mean, SD between speakers
   P2:0.3:4:j3:h0           0.017 0.092
   P2:0.3:4:j3:h2           0.033 0.163
 
-set late change babble (speakers 80): mean, SD between speakers
-  V60                      0.963 0.191
-  V60:h1                   0.963 0.191
-  V60:h2                   0.963 0.191
-  P1:0.3:4:j0:h1           0.000 0.000
-  P1:0.3:4:j3:h1           0.000 0.000
-  P1:0.3:4:j6:h1           0.000 0.000
-  P1:0.6:4:j0:h1           0.050 0.219
-  P1:0.6:4:j3:h1           0.050 0.219
-  P1:0.6:4:j6:h1           0.050 0.219
-  P2:0.3:4:j0:h1           0.000 0.000
-  P2:0.3:4:j3:h1           0.000 0.000
-  P2:0.3:4:j6:h1           0.000 0.000
-  P2:0.6:4:j0:h1           0.113 0.318
-  P2:0.6:4:j3:h1           0.113 0.318
-  P2:0.6:4:j6:h1           0.113 0.318
-  P3:0.3:4:j0:h1           0.025 0.157
-  P3:0.3:4:j3:h1           0.025 0.157
-  P3:0.3:4:j6:h1           0.025 0.157
-  P3:0.6:4:j0:h1           0.300 0.461
-  P3:0.6:4:j3:h1           0.300 0.461
-  P3:0.6:4:j6:h1           0.300 0.461
-  P2:0.3:4:j3:l3:h1        0.000 0.000
-  P2:0.3:4:j3:l6:h1        0.000 0.000
-  P2:0.6:4:j3:l3:h1        0.113 0.318
-  P2:0.6:4:j3:l6:h1        0.113 0.318
-  P3:0.3:4:j3:l3:h1        0.025 0.157
-  P3:0.3:4:j3:l6:h1        0.025 0.157
-  P3:0.6:4:j3:l3:h1        0.300 0.461
-  P3:0.6:4:j3:l6:h1        0.300 0.461
-  Q4:j0:h1                 0.000 0.000
-  Q4:j3:h1                 0.000 0.000
-  Q4:j6:h1                 0.000 0.000
-  Q6:j0:h1                 0.037 0.191
-  Q6:j3:h1                 0.037 0.191
-  Q6:j6:h1                 0.050 0.219
-  Q8:j0:h1                 0.062 0.244
-  Q8:j3:h1                 0.062 0.244
-  Q8:j6:h1                 0.075 0.265
-  P2:0.3:3:j3:h1           0.000 0.000
-  P2:0.3:6:j3:h1           0.000 0.000
-  P2:0.3:4:j3:h0           0.000 0.000
-  P2:0.3:4:j3:h2           0.000 0.000
+set late change babble (speakers 80): share of the speakers, %
+  V60                      over 95
+  V60:h1                   over 95
+  V60:h2                   over 95
+  P1:0.3:4:j0:h1           under 5
+  P1:0.3:4:j3:h1           under 5
+  P1:0.3:4:j6:h1           under 5
+  P1:0.6:4:j0:h1           10
+  P1:0.6:4:j3:h1           10
+  P1:0.6:4:j6:h1           10
+  P2:0.3:4:j0:h1           under 5
+  P2:0.3:4:j3:h1           under 5
+  P2:0.3:4:j6:h1           under 5
+  P2:0.6:4:j0:h1           10
+  P2:0.6:4:j3:h1           10
+  P2:0.6:4:j6:h1           10
+  P3:0.3:4:j0:h1           under 5
+  P3:0.3:4:j3:h1           under 5
+  P3:0.3:4:j6:h1           under 5
+  P3:0.6:4:j0:h1           30
+  P3:0.6:4:j3:h1           30
+  P3:0.6:4:j6:h1           30
+  P2:0.3:4:j3:l3:h1        under 5
+  P2:0.3:4:j3:l6:h1        under 5
+  P2:0.6:4:j3:l3:h1        10
+  P2:0.6:4:j3:l6:h1        10
+  P3:0.3:4:j3:l3:h1        under 5
+  P3:0.3:4:j3:l6:h1        under 5
+  P3:0.6:4:j3:l3:h1        30
+  P3:0.6:4:j3:l6:h1        30
+  Q4:j0:h1                 under 5
+  Q4:j3:h1                 under 5
+  Q4:j6:h1                 under 5
+  Q6:j0:h1                 under 5
+  Q6:j3:h1                 under 5
+  Q6:j6:h1                 10
+  Q8:j0:h1                 10
+  Q8:j3:h1                 10
+  Q8:j6:h1                 10
+  P2:0.3:3:j3:h1           under 5
+  P2:0.3:6:j3:h1           under 5
+  P2:0.3:4:j3:h0           under 5
+  P2:0.3:4:j3:h2           under 5
 
-clear late change babble (speakers 80): mean, SD between speakers
-  V60                      0.013 0.112
-  V60:h1                   0.013 0.112
-  V60:h2                   0.025 0.157
-  P1:0.3:4:j0:h1           0.013 0.112
-  P1:0.3:4:j3:h1           0.013 0.112
-  P1:0.3:4:j6:h1           0.013 0.112
-  P1:0.6:4:j0:h1           0.013 0.112
-  P1:0.6:4:j3:h1           0.013 0.112
-  P1:0.6:4:j6:h1           0.013 0.112
-  P2:0.3:4:j0:h1           0.013 0.112
-  P2:0.3:4:j3:h1           0.013 0.112
-  P2:0.3:4:j6:h1           0.013 0.112
-  P2:0.6:4:j0:h1           0.013 0.112
-  P2:0.6:4:j3:h1           0.013 0.112
-  P2:0.6:4:j6:h1           0.013 0.112
-  P3:0.3:4:j0:h1           0.013 0.112
-  P3:0.3:4:j3:h1           0.013 0.112
-  P3:0.3:4:j6:h1           0.013 0.112
-  P3:0.6:4:j0:h1           0.013 0.112
-  P3:0.6:4:j3:h1           0.013 0.112
-  P3:0.6:4:j6:h1           0.013 0.112
-  P2:0.3:4:j3:l3:h1        0.013 0.112
-  P2:0.3:4:j3:l6:h1        0.013 0.112
-  P2:0.6:4:j3:l3:h1        0.013 0.112
-  P2:0.6:4:j3:l6:h1        0.013 0.112
-  P3:0.3:4:j3:l3:h1        0.013 0.112
-  P3:0.3:4:j3:l6:h1        0.013 0.112
-  P3:0.6:4:j3:l3:h1        0.013 0.112
-  P3:0.6:4:j3:l6:h1        0.013 0.112
-  Q4:j0:h1                 0.013 0.112
-  Q4:j3:h1                 0.013 0.112
-  Q4:j6:h1                 0.013 0.112
-  Q6:j0:h1                 0.013 0.112
-  Q6:j3:h1                 0.013 0.112
-  Q6:j6:h1                 0.013 0.112
-  Q8:j0:h1                 0.013 0.112
-  Q8:j3:h1                 0.013 0.112
-  Q8:j6:h1                 0.013 0.112
-  P2:0.3:3:j3:h1           0.013 0.112
-  P2:0.3:6:j3:h1           0.013 0.112
-  P2:0.3:4:j3:h0           0.013 0.112
-  P2:0.3:4:j3:h2           0.025 0.157
+clear late change babble (speakers 80): share of the speakers, %
+  V60                      under 5
+  V60:h1                   under 5
+  V60:h2                   under 5
+  P1:0.3:4:j0:h1           under 5
+  P1:0.3:4:j3:h1           under 5
+  P1:0.3:4:j6:h1           under 5
+  P1:0.6:4:j0:h1           under 5
+  P1:0.6:4:j3:h1           under 5
+  P1:0.6:4:j6:h1           under 5
+  P2:0.3:4:j0:h1           under 5
+  P2:0.3:4:j3:h1           under 5
+  P2:0.3:4:j6:h1           under 5
+  P2:0.6:4:j0:h1           under 5
+  P2:0.6:4:j3:h1           under 5
+  P2:0.6:4:j6:h1           under 5
+  P3:0.3:4:j0:h1           under 5
+  P3:0.3:4:j3:h1           under 5
+  P3:0.3:4:j6:h1           under 5
+  P3:0.6:4:j0:h1           under 5
+  P3:0.6:4:j3:h1           under 5
+  P3:0.6:4:j6:h1           under 5
+  P2:0.3:4:j3:l3:h1        under 5
+  P2:0.3:4:j3:l6:h1        under 5
+  P2:0.6:4:j3:l3:h1        under 5
+  P2:0.6:4:j3:l6:h1        under 5
+  P3:0.3:4:j3:l3:h1        under 5
+  P3:0.3:4:j3:l6:h1        under 5
+  P3:0.6:4:j3:l3:h1        under 5
+  P3:0.6:4:j3:l6:h1        under 5
+  Q4:j0:h1                 under 5
+  Q4:j3:h1                 under 5
+  Q4:j6:h1                 under 5
+  Q6:j0:h1                 under 5
+  Q6:j3:h1                 under 5
+  Q6:j6:h1                 under 5
+  Q8:j0:h1                 under 5
+  Q8:j3:h1                 under 5
+  Q8:j6:h1                 under 5
+  P2:0.3:3:j3:h1           under 5
+  P2:0.3:6:j3:h1           under 5
+  P2:0.3:4:j3:h0           under 5
+  P2:0.3:4:j3:h2           under 5
 
 set change hum (speakers 80): mean, SD between speakers, median
   V60                      50.888 10.241 52.9
@@ -1872,93 +1873,93 @@ stay change hum (speakers 80): mean, SD between speakers
   P2:0.3:4:j3:h0           0.022 0.109
   P2:0.3:4:j3:h2           0.035 0.167
 
-set late change hum (speakers 80): mean, SD between speakers
-  V60                      0.963 0.191
-  V60:h1                   0.963 0.191
-  V60:h2                   0.963 0.191
-  P1:0.3:4:j0:h1           0.000 0.000
-  P1:0.3:4:j3:h1           0.000 0.000
-  P1:0.3:4:j6:h1           0.000 0.000
-  P1:0.6:4:j0:h1           0.000 0.000
-  P1:0.6:4:j3:h1           0.000 0.000
-  P1:0.6:4:j6:h1           0.000 0.000
-  P2:0.3:4:j0:h1           0.000 0.000
-  P2:0.3:4:j3:h1           0.000 0.000
-  P2:0.3:4:j6:h1           0.000 0.000
-  P2:0.6:4:j0:h1           0.000 0.000
-  P2:0.6:4:j3:h1           0.000 0.000
-  P2:0.6:4:j6:h1           0.000 0.000
-  P3:0.3:4:j0:h1           0.013 0.112
-  P3:0.3:4:j3:h1           0.013 0.112
-  P3:0.3:4:j6:h1           0.013 0.112
-  P3:0.6:4:j0:h1           0.150 0.359
-  P3:0.6:4:j3:h1           0.150 0.359
-  P3:0.6:4:j6:h1           0.150 0.359
-  P2:0.3:4:j3:l3:h1        0.000 0.000
-  P2:0.3:4:j3:l6:h1        0.000 0.000
-  P2:0.6:4:j3:l3:h1        0.000 0.000
-  P2:0.6:4:j3:l6:h1        0.000 0.000
-  P3:0.3:4:j3:l3:h1        0.013 0.112
-  P3:0.3:4:j3:l6:h1        0.013 0.112
-  P3:0.6:4:j3:l3:h1        0.150 0.359
-  P3:0.6:4:j3:l6:h1        0.150 0.359
-  Q4:j0:h1                 0.000 0.000
-  Q4:j3:h1                 0.000 0.000
-  Q4:j6:h1                 0.000 0.000
-  Q6:j0:h1                 0.000 0.000
-  Q6:j3:h1                 0.000 0.000
-  Q6:j6:h1                 0.000 0.000
-  Q8:j0:h1                 0.000 0.000
-  Q8:j3:h1                 0.000 0.000
-  Q8:j6:h1                 0.000 0.000
-  P2:0.3:3:j3:h1           0.000 0.000
-  P2:0.3:6:j3:h1           0.000 0.000
-  P2:0.3:4:j3:h0           0.000 0.000
-  P2:0.3:4:j3:h2           0.000 0.000
+set late change hum (speakers 80): share of the speakers, %
+  V60                      over 95
+  V60:h1                   over 95
+  V60:h2                   over 95
+  P1:0.3:4:j0:h1           under 5
+  P1:0.3:4:j3:h1           under 5
+  P1:0.3:4:j6:h1           under 5
+  P1:0.6:4:j0:h1           under 5
+  P1:0.6:4:j3:h1           under 5
+  P1:0.6:4:j6:h1           under 5
+  P2:0.3:4:j0:h1           under 5
+  P2:0.3:4:j3:h1           under 5
+  P2:0.3:4:j6:h1           under 5
+  P2:0.6:4:j0:h1           under 5
+  P2:0.6:4:j3:h1           under 5
+  P2:0.6:4:j6:h1           under 5
+  P3:0.3:4:j0:h1           under 5
+  P3:0.3:4:j3:h1           under 5
+  P3:0.3:4:j6:h1           under 5
+  P3:0.6:4:j0:h1           20
+  P3:0.6:4:j3:h1           20
+  P3:0.6:4:j6:h1           20
+  P2:0.3:4:j3:l3:h1        under 5
+  P2:0.3:4:j3:l6:h1        under 5
+  P2:0.6:4:j3:l3:h1        under 5
+  P2:0.6:4:j3:l6:h1        under 5
+  P3:0.3:4:j3:l3:h1        under 5
+  P3:0.3:4:j3:l6:h1        under 5
+  P3:0.6:4:j3:l3:h1        20
+  P3:0.6:4:j3:l6:h1        20
+  Q4:j0:h1                 under 5
+  Q4:j3:h1                 under 5
+  Q4:j6:h1                 under 5
+  Q6:j0:h1                 under 5
+  Q6:j3:h1                 under 5
+  Q6:j6:h1                 under 5
+  Q8:j0:h1                 under 5
+  Q8:j3:h1                 under 5
+  Q8:j6:h1                 under 5
+  P2:0.3:3:j3:h1           under 5
+  P2:0.3:6:j3:h1           under 5
+  P2:0.3:4:j3:h0           under 5
+  P2:0.3:4:j3:h2           under 5
 
-clear late change hum (speakers 80): mean, SD between speakers
-  V60                      0.013 0.112
-  V60:h1                   0.025 0.157
-  V60:h2                   0.025 0.157
-  P1:0.3:4:j0:h1           0.025 0.157
-  P1:0.3:4:j3:h1           0.025 0.157
-  P1:0.3:4:j6:h1           0.025 0.157
-  P1:0.6:4:j0:h1           0.025 0.157
-  P1:0.6:4:j3:h1           0.025 0.157
-  P1:0.6:4:j6:h1           0.025 0.157
-  P2:0.3:4:j0:h1           0.025 0.157
-  P2:0.3:4:j3:h1           0.025 0.157
-  P2:0.3:4:j6:h1           0.025 0.157
-  P2:0.6:4:j0:h1           0.025 0.157
-  P2:0.6:4:j3:h1           0.025 0.157
-  P2:0.6:4:j6:h1           0.025 0.157
-  P3:0.3:4:j0:h1           0.025 0.157
-  P3:0.3:4:j3:h1           0.025 0.157
-  P3:0.3:4:j6:h1           0.025 0.157
-  P3:0.6:4:j0:h1           0.025 0.157
-  P3:0.6:4:j3:h1           0.025 0.157
-  P3:0.6:4:j6:h1           0.025 0.157
-  P2:0.3:4:j3:l3:h1        0.025 0.157
-  P2:0.3:4:j3:l6:h1        0.025 0.157
-  P2:0.6:4:j3:l3:h1        0.025 0.157
-  P2:0.6:4:j3:l6:h1        0.025 0.157
-  P3:0.3:4:j3:l3:h1        0.025 0.157
-  P3:0.3:4:j3:l6:h1        0.025 0.157
-  P3:0.6:4:j3:l3:h1        0.025 0.157
-  P3:0.6:4:j3:l6:h1        0.025 0.157
-  Q4:j0:h1                 0.025 0.157
-  Q4:j3:h1                 0.025 0.157
-  Q4:j6:h1                 0.025 0.157
-  Q6:j0:h1                 0.025 0.157
-  Q6:j3:h1                 0.025 0.157
-  Q6:j6:h1                 0.025 0.157
-  Q8:j0:h1                 0.025 0.157
-  Q8:j3:h1                 0.025 0.157
-  Q8:j6:h1                 0.025 0.157
-  P2:0.3:3:j3:h1           0.025 0.157
-  P2:0.3:6:j3:h1           0.025 0.157
-  P2:0.3:4:j3:h0           0.013 0.112
-  P2:0.3:4:j3:h2           0.025 0.157
+clear late change hum (speakers 80): share of the speakers, %
+  V60                      under 5
+  V60:h1                   under 5
+  V60:h2                   under 5
+  P1:0.3:4:j0:h1           under 5
+  P1:0.3:4:j3:h1           under 5
+  P1:0.3:4:j6:h1           under 5
+  P1:0.6:4:j0:h1           under 5
+  P1:0.6:4:j3:h1           under 5
+  P1:0.6:4:j6:h1           under 5
+  P2:0.3:4:j0:h1           under 5
+  P2:0.3:4:j3:h1           under 5
+  P2:0.3:4:j6:h1           under 5
+  P2:0.6:4:j0:h1           under 5
+  P2:0.6:4:j3:h1           under 5
+  P2:0.6:4:j6:h1           under 5
+  P3:0.3:4:j0:h1           under 5
+  P3:0.3:4:j3:h1           under 5
+  P3:0.3:4:j6:h1           under 5
+  P3:0.6:4:j0:h1           under 5
+  P3:0.6:4:j3:h1           under 5
+  P3:0.6:4:j6:h1           under 5
+  P2:0.3:4:j3:l3:h1        under 5
+  P2:0.3:4:j3:l6:h1        under 5
+  P2:0.6:4:j3:l3:h1        under 5
+  P2:0.6:4:j3:l6:h1        under 5
+  P3:0.3:4:j3:l3:h1        under 5
+  P3:0.3:4:j3:l6:h1        under 5
+  P3:0.6:4:j3:l3:h1        under 5
+  P3:0.6:4:j3:l6:h1        under 5
+  Q4:j0:h1                 under 5
+  Q4:j3:h1                 under 5
+  Q4:j6:h1                 under 5
+  Q6:j0:h1                 under 5
+  Q6:j3:h1                 under 5
+  Q6:j6:h1                 under 5
+  Q8:j0:h1                 under 5
+  Q8:j3:h1                 under 5
+  Q8:j6:h1                 under 5
+  P2:0.3:3:j3:h1           under 5
+  P2:0.3:6:j3:h1           under 5
+  P2:0.3:4:j3:h0           under 5
+  P2:0.3:4:j3:h2           under 5
 
 set change tone (speakers 80): mean, SD between speakers, median
   V60                      50.883 10.240 53.2
@@ -2180,95 +2181,95 @@ stay change tone (speakers 80): mean, SD between speakers
   P2:0.3:4:j3:h0           0.022 0.117
   P2:0.3:4:j3:h2           0.034 0.163
 
-set late change tone (speakers 80): mean, SD between speakers
-  V60                      0.963 0.191
-  V60:h1                   0.963 0.191
-  V60:h2                   0.963 0.191
-  P1:0.3:4:j0:h1           0.000 0.000
-  P1:0.3:4:j3:h1           0.000 0.000
-  P1:0.3:4:j6:h1           0.000 0.000
-  P1:0.6:4:j0:h1           0.000 0.000
-  P1:0.6:4:j3:h1           0.000 0.000
-  P1:0.6:4:j6:h1           0.000 0.000
-  P2:0.3:4:j0:h1           0.000 0.000
-  P2:0.3:4:j3:h1           0.000 0.000
-  P2:0.3:4:j6:h1           0.000 0.000
-  P2:0.6:4:j0:h1           0.000 0.000
-  P2:0.6:4:j3:h1           0.000 0.000
-  P2:0.6:4:j6:h1           0.000 0.000
-  P3:0.3:4:j0:h1           0.037 0.191
-  P3:0.3:4:j3:h1           0.037 0.191
-  P3:0.3:4:j6:h1           0.037 0.191
-  P3:0.6:4:j0:h1           0.150 0.359
-  P3:0.6:4:j3:h1           0.150 0.359
-  P3:0.6:4:j6:h1           0.150 0.359
-  P2:0.3:4:j3:l3:h1        0.000 0.000
-  P2:0.3:4:j3:l6:h1        0.000 0.000
-  P2:0.6:4:j3:l3:h1        0.000 0.000
-  P2:0.6:4:j3:l6:h1        0.000 0.000
-  P3:0.3:4:j3:l3:h1        0.037 0.191
-  P3:0.3:4:j3:l6:h1        0.037 0.191
-  P3:0.6:4:j3:l3:h1        0.150 0.359
-  P3:0.6:4:j3:l6:h1        0.150 0.359
-  Q4:j0:h1                 0.000 0.000
-  Q4:j3:h1                 0.000 0.000
-  Q4:j6:h1                 0.000 0.000
-  Q6:j0:h1                 0.000 0.000
-  Q6:j3:h1                 0.000 0.000
-  Q6:j6:h1                 0.000 0.000
-  Q8:j0:h1                 0.013 0.112
-  Q8:j3:h1                 0.013 0.112
-  Q8:j6:h1                 0.013 0.112
-  P2:0.3:3:j3:h1           0.000 0.000
-  P2:0.3:6:j3:h1           0.000 0.000
-  P2:0.3:4:j3:h0           0.000 0.000
-  P2:0.3:4:j3:h2           0.000 0.000
+set late change tone (speakers 80): share of the speakers, %
+  V60                      over 95
+  V60:h1                   over 95
+  V60:h2                   over 95
+  P1:0.3:4:j0:h1           under 5
+  P1:0.3:4:j3:h1           under 5
+  P1:0.3:4:j6:h1           under 5
+  P1:0.6:4:j0:h1           under 5
+  P1:0.6:4:j3:h1           under 5
+  P1:0.6:4:j6:h1           under 5
+  P2:0.3:4:j0:h1           under 5
+  P2:0.3:4:j3:h1           under 5
+  P2:0.3:4:j6:h1           under 5
+  P2:0.6:4:j0:h1           under 5
+  P2:0.6:4:j3:h1           under 5
+  P2:0.6:4:j6:h1           under 5
+  P3:0.3:4:j0:h1           under 5
+  P3:0.3:4:j3:h1           under 5
+  P3:0.3:4:j6:h1           under 5
+  P3:0.6:4:j0:h1           20
+  P3:0.6:4:j3:h1           20
+  P3:0.6:4:j6:h1           20
+  P2:0.3:4:j3:l3:h1        under 5
+  P2:0.3:4:j3:l6:h1        under 5
+  P2:0.6:4:j3:l3:h1        under 5
+  P2:0.6:4:j3:l6:h1        under 5
+  P3:0.3:4:j3:l3:h1        under 5
+  P3:0.3:4:j3:l6:h1        under 5
+  P3:0.6:4:j3:l3:h1        20
+  P3:0.6:4:j3:l6:h1        20
+  Q4:j0:h1                 under 5
+  Q4:j3:h1                 under 5
+  Q4:j6:h1                 under 5
+  Q6:j0:h1                 under 5
+  Q6:j3:h1                 under 5
+  Q6:j6:h1                 under 5
+  Q8:j0:h1                 under 5
+  Q8:j3:h1                 under 5
+  Q8:j6:h1                 under 5
+  P2:0.3:3:j3:h1           under 5
+  P2:0.3:6:j3:h1           under 5
+  P2:0.3:4:j3:h0           under 5
+  P2:0.3:4:j3:h2           under 5
 
-clear late change tone (speakers 80): mean, SD between speakers
-  V60                      0.013 0.112
-  V60:h1                   0.025 0.157
-  V60:h2                   0.025 0.157
-  P1:0.3:4:j0:h1           0.025 0.157
-  P1:0.3:4:j3:h1           0.025 0.157
-  P1:0.3:4:j6:h1           0.025 0.157
-  P1:0.6:4:j0:h1           0.025 0.157
-  P1:0.6:4:j3:h1           0.025 0.157
-  P1:0.6:4:j6:h1           0.025 0.157
-  P2:0.3:4:j0:h1           0.025 0.157
-  P2:0.3:4:j3:h1           0.025 0.157
-  P2:0.3:4:j6:h1           0.025 0.157
-  P2:0.6:4:j0:h1           0.025 0.157
-  P2:0.6:4:j3:h1           0.025 0.157
-  P2:0.6:4:j6:h1           0.025 0.157
-  P3:0.3:4:j0:h1           0.025 0.157
-  P3:0.3:4:j3:h1           0.025 0.157
-  P3:0.3:4:j6:h1           0.025 0.157
-  P3:0.6:4:j0:h1           0.025 0.157
-  P3:0.6:4:j3:h1           0.025 0.157
-  P3:0.6:4:j6:h1           0.025 0.157
-  P2:0.3:4:j3:l3:h1        0.025 0.157
-  P2:0.3:4:j3:l6:h1        0.025 0.157
-  P2:0.6:4:j3:l3:h1        0.025 0.157
-  P2:0.6:4:j3:l6:h1        0.025 0.157
-  P3:0.3:4:j3:l3:h1        0.025 0.157
-  P3:0.3:4:j3:l6:h1        0.025 0.157
-  P3:0.6:4:j3:l3:h1        0.025 0.157
-  P3:0.6:4:j3:l6:h1        0.025 0.157
-  Q4:j0:h1                 0.025 0.157
-  Q4:j3:h1                 0.025 0.157
-  Q4:j6:h1                 0.025 0.157
-  Q6:j0:h1                 0.025 0.157
-  Q6:j3:h1                 0.025 0.157
-  Q6:j6:h1                 0.025 0.157
-  Q8:j0:h1                 0.025 0.157
-  Q8:j3:h1                 0.025 0.157
-  Q8:j6:h1                 0.025 0.157
-  P2:0.3:3:j3:h1           0.025 0.157
-  P2:0.3:6:j3:h1           0.025 0.157
-  P2:0.3:4:j3:h0           0.013 0.112
-  P2:0.3:4:j3:h2           0.025 0.157
+clear late change tone (speakers 80): share of the speakers, %
+  V60                      under 5
+  V60:h1                   under 5
+  V60:h2                   under 5
+  P1:0.3:4:j0:h1           under 5
+  P1:0.3:4:j3:h1           under 5
+  P1:0.3:4:j6:h1           under 5
+  P1:0.6:4:j0:h1           under 5
+  P1:0.6:4:j3:h1           under 5
+  P1:0.6:4:j6:h1           under 5
+  P2:0.3:4:j0:h1           under 5
+  P2:0.3:4:j3:h1           under 5
+  P2:0.3:4:j6:h1           under 5
+  P2:0.6:4:j0:h1           under 5
+  P2:0.6:4:j3:h1           under 5
+  P2:0.6:4:j6:h1           under 5
+  P3:0.3:4:j0:h1           under 5
+  P3:0.3:4:j3:h1           under 5
+  P3:0.3:4:j6:h1           under 5
+  P3:0.6:4:j0:h1           under 5
+  P3:0.6:4:j3:h1           under 5
+  P3:0.6:4:j6:h1           under 5
+  P2:0.3:4:j3:l3:h1        under 5
+  P2:0.3:4:j3:l6:h1        under 5
+  P2:0.6:4:j3:l3:h1        under 5
+  P2:0.6:4:j3:l6:h1        under 5
+  P3:0.3:4:j3:l3:h1        under 5
+  P3:0.3:4:j3:l6:h1        under 5
+  P3:0.6:4:j3:l3:h1        under 5
+  P3:0.6:4:j3:l6:h1        under 5
+  Q4:j0:h1                 under 5
+  Q4:j3:h1                 under 5
+  Q4:j6:h1                 under 5
+  Q6:j0:h1                 under 5
+  Q6:j3:h1                 under 5
+  Q6:j6:h1                 under 5
+  Q8:j0:h1                 under 5
+  Q8:j3:h1                 under 5
+  Q8:j6:h1                 under 5
+  P2:0.3:3:j3:h1           under 5
+  P2:0.3:6:j3:h1           under 5
+  P2:0.3:4:j3:h0           under 5
+  P2:0.3:4:j3:h2           under 5
 
-flips runon clean (speakers 15): mean, SD between speakers
+flips runon clean (speakers 10): mean, SD between speakers
   V60                      0.000 0.000
   V60:h1                   0.000 0.000
   V60:h2                   0.000 0.000
@@ -2312,7 +2313,7 @@ flips runon clean (speakers 15): mean, SD between speakers
   P2:0.3:4:j3:h0           0.000 0.000
   P2:0.3:4:j3:h2           0.000 0.000
 
-wrong runon clean (speakers 15): mean, SD between speakers
+wrong runon clean (speakers 10): mean, SD between speakers
   V60                      0.000 0.000
   V60:h1                   0.000 0.000
   V60:h2                   0.000 0.000
@@ -2356,7 +2357,7 @@ wrong runon clean (speakers 15): mean, SD between speakers
   P2:0.3:4:j3:h0           0.000 0.000
   P2:0.3:4:j3:h2           0.000 0.000
 
-flips runon room 30 (speakers 21): mean, SD between speakers
+flips runon room 30 (speakers 20): mean, SD between speakers
   V60                      0.138 0.439
   V60:h1                   0.138 0.439
   V60:h2                   0.138 0.439
@@ -2400,7 +2401,7 @@ flips runon room 30 (speakers 21): mean, SD between speakers
   P2:0.3:4:j3:h0           0.362 0.830
   P2:0.3:4:j3:h2           0.288 0.611
 
-wrong runon room 30 (speakers 21): mean, SD between speakers
+wrong runon room 30 (speakers 20): mean, SD between speakers
   V60                      0.025 0.083
   V60:h1                   0.025 0.085
   V60:h2                   0.026 0.088
@@ -2532,7 +2533,7 @@ clear runon change room (speakers 20): mean, SD between speakers, median
   P2:0.3:4:j3:h0           17.730 14.634 12.4
   P2:0.3:4:j3:h2           19.700 16.269 18.6
 
-early runon change room (speakers 19): mean, SD between speakers
+early runon change room (speakers 10): mean, SD between speakers
   V60                      0.014 0.060
   V60:h1                   0.016 0.069
   V60:h2                   0.016 0.072
@@ -2576,7 +2577,7 @@ early runon change room (speakers 19): mean, SD between speakers
   P2:0.3:4:j3:h0           0.068 0.160
   P2:0.3:4:j3:h2           0.071 0.164
 
-miss runon change room (speakers 19): mean, SD between speakers
+miss runon change room (speakers 10): mean, SD between speakers
   V60                      0.729 0.270
   V60:h1                   0.715 0.284
   V60:h2                   0.715 0.284
@@ -2664,90 +2665,90 @@ stay runon change room (speakers 20): mean, SD between speakers
   P2:0.3:4:j3:h0           0.106 0.200
   P2:0.3:4:j3:h2           0.155 0.271
 
-set late runon change room (speakers 20): mean, SD between speakers
-  V60                      1.000 0.000
-  V60:h1                   1.000 0.000
-  V60:h2                   1.000 0.000
-  P1:0.3:4:j0:h1           0.150 0.366
-  P1:0.3:4:j3:h1           0.150 0.366
-  P1:0.3:4:j6:h1           0.150 0.366
-  P1:0.6:4:j0:h1           0.700 0.470
-  P1:0.6:4:j3:h1           0.700 0.470
-  P1:0.6:4:j6:h1           0.750 0.444
-  P2:0.3:4:j0:h1           0.200 0.410
-  P2:0.3:4:j3:h1           0.200 0.410
-  P2:0.3:4:j6:h1           0.250 0.444
-  P2:0.6:4:j0:h1           0.900 0.308
-  P2:0.6:4:j3:h1           0.900 0.308
-  P2:0.6:4:j6:h1           0.900 0.308
-  P3:0.3:4:j0:h1           0.450 0.510
-  P3:0.3:4:j3:h1           0.450 0.510
-  P3:0.3:4:j6:h1           0.500 0.513
-  P3:0.6:4:j0:h1           1.000 0.000
-  P3:0.6:4:j3:h1           1.000 0.000
-  P3:0.6:4:j6:h1           1.000 0.000
-  P2:0.3:4:j3:l3:h1        0.200 0.410
-  P2:0.3:4:j3:l6:h1        0.200 0.410
-  P2:0.6:4:j3:l3:h1        0.900 0.308
-  P2:0.6:4:j3:l6:h1        0.900 0.308
-  P3:0.3:4:j3:l3:h1        0.450 0.510
-  P3:0.3:4:j3:l6:h1        0.450 0.510
-  P3:0.6:4:j3:l3:h1        1.000 0.000
-  P3:0.6:4:j3:l6:h1        1.000 0.000
-  Q4:j0:h1                 0.050 0.224
-  Q4:j3:h1                 0.050 0.224
-  Q4:j6:h1                 0.050 0.224
-  Q6:j0:h1                 0.100 0.308
-  Q6:j3:h1                 0.100 0.308
-  Q6:j6:h1                 0.100 0.308
-  Q8:j0:h1                 0.200 0.410
-  Q8:j3:h1                 0.200 0.410
-  Q8:j6:h1                 0.200 0.410
-  P2:0.3:3:j3:h1           0.250 0.444
-  P2:0.3:6:j3:h1           0.250 0.444
-  P2:0.3:4:j3:h0           0.200 0.410
-  P2:0.3:4:j3:h2           0.200 0.410
+set late runon change room (speakers 20): shares not given: under 30 speakers
+  V60                      -
+  V60:h1                   -
+  V60:h2                   -
+  P1:0.3:4:j0:h1           -
+  P1:0.3:4:j3:h1           -
+  P1:0.3:4:j6:h1           -
+  P1:0.6:4:j0:h1           -
+  P1:0.6:4:j3:h1           -
+  P1:0.6:4:j6:h1           -
+  P2:0.3:4:j0:h1           -
+  P2:0.3:4:j3:h1           -
+  P2:0.3:4:j6:h1           -
+  P2:0.6:4:j0:h1           -
+  P2:0.6:4:j3:h1           -
+  P2:0.6:4:j6:h1           -
+  P3:0.3:4:j0:h1           -
+  P3:0.3:4:j3:h1           -
+  P3:0.3:4:j6:h1           -
+  P3:0.6:4:j0:h1           -
+  P3:0.6:4:j3:h1           -
+  P3:0.6:4:j6:h1           -
+  P2:0.3:4:j3:l3:h1        -
+  P2:0.3:4:j3:l6:h1        -
+  P2:0.6:4:j3:l3:h1        -
+  P2:0.6:4:j3:l6:h1        -
+  P3:0.3:4:j3:l3:h1        -
+  P3:0.3:4:j3:l6:h1        -
+  P3:0.6:4:j3:l3:h1        -
+  P3:0.6:4:j3:l6:h1        -
+  Q4:j0:h1                 -
+  Q4:j3:h1                 -
+  Q4:j6:h1                 -
+  Q6:j0:h1                 -
+  Q6:j3:h1                 -
+  Q6:j6:h1                 -
+  Q8:j0:h1                 -
+  Q8:j3:h1                 -
+  Q8:j6:h1                 -
+  P2:0.3:3:j3:h1           -
+  P2:0.3:6:j3:h1           -
+  P2:0.3:4:j3:h0           -
+  P2:0.3:4:j3:h2           -
 
-clear late runon change room (speakers 20): mean, SD between speakers
-  V60                      0.450 0.510
-  V60:h1                   0.550 0.510
-  V60:h2                   0.550 0.510
-  P1:0.3:4:j0:h1           0.550 0.510
-  P1:0.3:4:j3:h1           0.550 0.510
-  P1:0.3:4:j6:h1           0.550 0.510
-  P1:0.6:4:j0:h1           0.550 0.510
-  P1:0.6:4:j3:h1           0.550 0.510
-  P1:0.6:4:j6:h1           0.550 0.510
-  P2:0.3:4:j0:h1           0.550 0.510
-  P2:0.3:4:j3:h1           0.550 0.510
-  P2:0.3:4:j6:h1           0.550 0.510
-  P2:0.6:4:j0:h1           0.550 0.510
-  P2:0.6:4:j3:h1           0.550 0.510
-  P2:0.6:4:j6:h1           0.550 0.510
-  P3:0.3:4:j0:h1           0.550 0.510
-  P3:0.3:4:j3:h1           0.550 0.510
-  P3:0.3:4:j6:h1           0.550 0.510
-  P3:0.6:4:j0:h1           0.550 0.510
-  P3:0.6:4:j3:h1           0.550 0.510
-  P3:0.6:4:j6:h1           0.550 0.510
-  P2:0.3:4:j3:l3:h1        0.250 0.444
-  P2:0.3:4:j3:l6:h1        0.400 0.503
-  P2:0.6:4:j3:l3:h1        0.550 0.510
-  P2:0.6:4:j3:l6:h1        0.550 0.510
-  P3:0.3:4:j3:l3:h1        0.350 0.489
-  P3:0.3:4:j3:l6:h1        0.400 0.503
-  P3:0.6:4:j3:l3:h1        0.550 0.510
-  P3:0.6:4:j3:l6:h1        0.550 0.510
-  Q4:j0:h1                 0.550 0.510
-  Q4:j3:h1                 0.550 0.510
-  Q4:j6:h1                 0.550 0.510
-  Q6:j0:h1                 0.550 0.510
-  Q6:j3:h1                 0.550 0.510
-  Q6:j6:h1                 0.550 0.510
-  Q8:j0:h1                 0.550 0.510
-  Q8:j3:h1                 0.550 0.510
-  Q8:j6:h1                 0.550 0.510
-  P2:0.3:3:j3:h1           0.550 0.510
-  P2:0.3:6:j3:h1           0.550 0.510
-  P2:0.3:4:j3:h0           0.450 0.510
-  P2:0.3:4:j3:h2           0.550 0.510
+clear late runon change room (speakers 20): shares not given: under 30 speakers
+  V60                      -
+  V60:h1                   -
+  V60:h2                   -
+  P1:0.3:4:j0:h1           -
+  P1:0.3:4:j3:h1           -
+  P1:0.3:4:j6:h1           -
+  P1:0.6:4:j0:h1           -
+  P1:0.6:4:j3:h1           -
+  P1:0.6:4:j6:h1           -
+  P2:0.3:4:j0:h1           -
+  P2:0.3:4:j3:h1           -
+  P2:0.3:4:j6:h1           -
+  P2:0.6:4:j0:h1           -
+  P2:0.6:4:j3:h1           -
+  P2:0.6:4:j6:h1           -
+  P3:0.3:4:j0:h1           -
+  P3:0.3:4:j3:h1           -
+  P3:0.3:4:j6:h1           -
+  P3:0.6:4:j0:h1           -
+  P3:0.6:4:j3:h1           -
+  P3:0.6:4:j6:h1           -
+  P2:0.3:4:j3:l3:h1        -
+  P2:0.3:4:j3:l6:h1        -
+  P2:0.6:4:j3:l3:h1        -
+  P2:0.6:4:j3:l6:h1        -
+  P3:0.3:4:j3:l3:h1        -
+  P3:0.3:4:j3:l6:h1        -
+  P3:0.6:4:j3:l3:h1        -
+  P3:0.6:4:j3:l6:h1        -
+  Q4:j0:h1                 -
+  Q4:j3:h1                 -
+  Q4:j6:h1                 -
+  Q6:j0:h1                 -
+  Q6:j3:h1                 -
+  Q6:j6:h1                 -
+  Q8:j0:h1                 -
+  Q8:j3:h1                 -
+  Q8:j6:h1                 -
+  P2:0.3:3:j3:h1           -
+  P2:0.3:6:j3:h1           -
+  P2:0.3:4:j3:h0           -
+  P2:0.3:4:j3:h2           -

@@ -1,49 +1,49 @@
 # Pitch SDC and multi-session alerts: locked-set results
 
-Registered: `docs/research/prereg-pitch-sdc-alerts-DRAFT.md` (Amendment 1 and the lead decisions of 2026-12-17). Code: `bench/pitch_sdc_locked.py` with `bench/pitch_sdc_dev.py` helpers, seed 20261218. Scored once. Aggregates only.
+Registered: `docs/research/prereg-pitch-sdc-alerts-DRAFT.md` (Amendment 1 and the lead decisions of 2026-12-17). Code: `bench/pitch_sdc_locked.py` with `bench/pitch_sdc_dev.py` helpers, seed 20261218. Scored once. Aggregates only. Counts of speakers and speaker pairs are rounded down to tens ("under 10" below that, then with no figure of their own); shares of people that would give fewer than 10 away are printed as "under 5%" or "under 10%", so that no small group can be worked out.
 
 ## Counts
 
-- Speakers listed: 75; with session lines: 75 (F 8, M 67); without: 0.
+- Speakers listed: 70; with session lines: 70 (F under 10, M 60); without: under 10.
 - Session lines: 336; complete sessions of at least 12 clips: 258.
-- Usable pitch sessions: 258; speakers with a pair (at least 2): 74; with 3: 29; with 4: 17.
-- Usable resonance sessions: 258; speakers with a pair (at least 2): 74; with 3: 29; with 4: 17.
+- Usable pitch sessions: 258; speakers with a pair (at least 2): 70; with 3: 20; with 4: 10.
+- Usable resonance sessions: 258; speakers with a pair (at least 2): 70; with 3: 20; with 4: 10.
 
 ## Pitch (F0 median, semitones): two-session SDC and rule
 
 | group | SDC = 1.96 sd(d) [95% speaker-bootstrap CI] | mean d [CI] |
 |---|---|---|
-| all | 5.15 [2.66, 7.79] st (n 74) | -0.51 [-1.16, +0.00] st |
-| F (descriptive) | 3.62 [1.35, 4.50] st (n 8) | -0.68 [-1.90, +0.40] st |
-| M | 5.32 [2.55, 8.15] st (n 66) | -0.49 [-1.20, +0.06] st |
-| without hum-flagged speakers (proxy) | 6.28 [2.27, 9.94] st (n 41) | -0.70 [-1.78, +0.11] st |
+| all | 5.15 [2.66, 7.79] st (n 70) | -0.51 [-1.16, +0.00] st |
+| F (descriptive) | not given (under 10 speakers) | not given |
+| M | 5.32 [2.55, 8.15] st (n 60) | -0.49 [-1.20, +0.06] st |
+| without hum-flagged speakers (proxy) | 6.28 [2.27, 9.94] st (n 40) | -0.70 [-1.78, +0.11] st |
 | same native sample rate | 3.15 [2.46, 3.79] st (n 60) | -0.31 [-0.70, +0.08] st |
-| different native sample rate (device proxy) | 10.00 [2.03, 15.81] st (n 14) | -1.37 [-4.37, +0.48] st |
+| different native sample rate (device proxy) | 10.00 [2.03, 15.81] st (n 10) | -1.37 [-4.37, +0.48] st |
 
-Two-session rule, frozen 3.8 st: 3 of 74 locked pairs exceed it = **4.1%** [0.8, 11.4] (Clopper-Pearson). Target at most 5%.
+Two-session rule, frozen 3.8 st: under 10 of the 70 locked pairs exceed it = **under 5%**, within the limit. Target at most 5%.
 
-- A sustained 0.5 st change in one session of each pair alerts 4.7% of pairs (both signs).
-- A sustained 1.0 st change in one session of each pair alerts 6.1% of pairs (both signs).
-- A sustained 2.0 st change in one session of each pair alerts 14.2% of pairs (both signs).
-- A sustained 3.0 st change in one session of each pair alerts 27.0% of pairs (both signs).
+- A sustained 0.5 st change in one session of each pair alerts under 5% of pairs (both signs).
+- A sustained 1.0 st change in one session of each pair alerts under 10% of pairs (both signs).
+- A sustained 2.0 st change in one session of each pair alerts 14% of pairs (both signs).
+- A sustained 3.0 st change in one session of each pair alerts 27% of pairs (both signs).
 
 ## Resonance (fuse scale): two-session SDC and rule
 
 | group | SDC = 1.96 sd(d) [95% speaker-bootstrap CI] | mean d [CI] |
 |---|---|---|
-| all | 6.48% [5.07, 7.85] (n 74) | -0.00 [-0.01, +0.00] (log units) |
-| F (descriptive) | 2.34% [0.60, 3.35] (n 8) | +0.00 [-0.01, +0.01] (log units) |
-| M | 6.83% [5.22, 8.34] (n 66) | -0.00 [-0.01, +0.00] (log units) |
-| without hum-flagged speakers (proxy) | 6.10% [4.48, 7.51] (n 41) | +0.00 [-0.01, +0.01] (log units) |
+| all | 6.48% [5.07, 7.85] (n 70) | -0.00 [-0.01, +0.00] (log units) |
+| F (descriptive) | not given (under 10 speakers) | not given |
+| M | 6.83% [5.22, 8.34] (n 60) | -0.00 [-0.01, +0.00] (log units) |
+| without hum-flagged speakers (proxy) | 6.10% [4.48, 7.51] (n 40) | +0.00 [-0.01, +0.01] (log units) |
 | same native sample rate | 6.54% [4.92, 8.11] (n 60) | -0.00 [-0.01, +0.01] (log units) |
-| different native sample rate (device proxy) | 6.28% [3.20, 8.47] (n 14) | -0.01 [-0.03, +0.00] (log units) |
+| different native sample rate (device proxy) | 6.28% [3.20, 8.47] (n 10) | -0.01 [-0.03, +0.00] (log units) |
 
-Two-session rule, frozen 7.6%: 2 of 74 locked pairs exceed it = **2.7%** [0.3, 9.4] (Clopper-Pearson). Target at most 5%.
-For comparison, the previous 5.08%: 9 of 74 = 12.2% [5.7, 21.8].
+Two-session rule, frozen 7.6%: under 10 of the 70 locked pairs exceed it = **under 5%**, within the limit. Target at most 5%.
+For comparison, the previous 5.08%: under 10 of the 70 pairs, over the limit.
 
-- A sustained 2% change in one session of each pair alerts 5.4% of pairs (both signs).
-- A sustained 3% change in one session of each pair alerts 8.1% of pairs (both signs).
-- A sustained 5% change in one session of each pair alerts 19.6% of pairs (both signs).
+- A sustained 2% change in one session of each pair alerts under 10% of pairs (both signs).
+- A sustained 3% change in one session of each pair alerts 8% of pairs (both signs).
+- A sustained 5% change in one session of each pair alerts 20% of pairs (both signs).
 
 ## Multi-session alert rules (frozen thresholds)
 
@@ -51,10 +51,10 @@ A rule is scored only if at least 30 locked speakers have 1+n usable sessions; o
 
 | rule | frozen c_n | speakers with 1+n sessions | scorable | false alerts, real sequences (CP 95%) | secondary: padded (speaker bootstrap) |
 |---|---|---|---|---|---|
-| pitch, n = 2 | 3.10 st | 29 | no | not scorable | 6.0% [1.8, 10.7] |
-| pitch, n = 3 | 2.70 st | 17 | no | not scorable | 5.8% [2.1, 10.3] |
-| resonance, n = 2 | 7.00% | 29 | no | not scorable | 5.6% [1.4, 11.0] |
-| resonance, n = 3 | 6.10% | 17 | no | not scorable | 4.6% [1.0, 9.0] |
+| pitch, n = 2 | 3.10 st | 20 | no | not scorable | 6.0% [1.8, 10.7] |
+| pitch, n = 3 | 2.70 st | 10 | no | not scorable | 5.8% [2.1, 10.3] |
+| resonance, n = 2 | 7.00% | 20 | no | not scorable | 5.6% [1.4, 11.0] |
+| resonance, n = 3 | 6.10% | 10 | no | not scorable | 4.6% [1.0, 9.0] |
 
 Known-shift arm on locked sequences (padded, no drift; secondary, descriptive; share alerted within n sessions of the start):
 
@@ -71,9 +71,9 @@ Known-shift arm on locked sequences (padded, no drift; secondary, descriptive; s
 |---|---|---|
 | Pitch SDC inside 2.4-4.2 st | 5.15 st [2.66, 7.79] | **missed** |
 | Mean d within ±0.5 st | -0.51 st | **missed** |
-| Two-session false reliable-change rate at most 5% | 4.1% [0.8, 11.4] | met |
+| Two-session false reliable-change rate at most 5% | under 5%, within the limit | met |
 | Resonance SDC inside 5.6-8.2% | 6.48% [5.07, 7.85] | met |
-| Resonance two-session false reliable-change rate at 7.6% at most 5% | 2.7% [0.3, 9.4] | met |
+| Resonance two-session false reliable-change rate at 7.6% at most 5% | under 5%, within the limit | met |
 | Pitch sensitivity at n = 3 for 3 st at least 60% (padded) | 70.5% [66.5, 74.9] | met |
 | Pitch sensitivity at n = 3 for 2 st at most 35% (padded) | 22.1% [17.4, 26.9] | met |
 | Resonance sensitivity at n = 3 for a 2% change at most 50% (padded) | 6.0% [2.5, 10.3] | met |
@@ -82,11 +82,11 @@ Known-shift arm on locked sequences (padded, no drift; secondary, descriptive; s
 
 | item | rule | verdict |
 |---|---|---|
-| pitch pair | pitch reliable change = max(reading range, 3.8 st), ships if the locked false reliable-change rate is at most 5%; otherwise no pitch reliable-change claim | SHIPS: false reliable-change rate 4.1% at 3.8 st |
-| resonance pair | resonance reliable change = max(reading range, 7.6%), same condition; otherwise no resonance claim (SDC_SCALE_REL stays a lead decision) | SHIPS: false reliable-change rate 2.7% at 7.6% |
+| pitch pair | pitch reliable change = max(reading range, 3.8 st), ships if the locked false reliable-change rate is at most 5%; otherwise no pitch reliable-change claim | SHIPS: false reliable-change rate under 5% at 3.8 st, within the limit |
+| resonance pair | resonance reliable change = max(reading range, 7.6%), same condition; otherwise no resonance claim (SDC_SCALE_REL stays a lead decision) | SHIPS: false reliable-change rate under 5% at 7.6%, within the limit |
 | pitch n = 2 | multi-session alert ships only if scorable and the locked false-alert rate is at most 5% | does not ship (not scorable): not scorable (fewer than 30) |
 | pitch n = 3 | same | does not ship (not scorable): not scorable (fewer than 30) |
 | resonance n = 2 | same | does not ship (not scorable): not scorable (fewer than 30) |
 | resonance n = 3 | same | does not ship (not scorable): not scorable (fewer than 30) |
 
-Limits: as in `docs/research/pitch-sdc-dev-results.md` (sessions are not days, devices are mixed, hum and device flags are proxies; 8 F speakers on the locked list, so sex results are descriptive; the padded arm has no drift and no F0-formant coupling).
+Limits: as in `docs/research/pitch-sdc-dev-results.md` (sessions are not days, devices are mixed, hum and device flags are proxies; under 10 F speakers on the locked list, so sex results are descriptive; the padded arm has no drift and no F0-formant coupling).

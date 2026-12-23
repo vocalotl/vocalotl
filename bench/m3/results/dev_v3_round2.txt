@@ -1,4 +1,5 @@
 M3 core model: dev tuning round 2 (cue tables v3)
+(Speaker counts by age, accent, F0 and SNR group are rounded down to tens, "under 10" below that; where one sex has under 10 speakers in a group or bin, no figure that rests on it is given, so that no small group can be worked out.)
 ==============================================================================
 Dev folds 0-4 only. Locked folds, EARS, SAA and PTMV were not read. Aggregates only; no per-speaker rows, ids or hum flags.
 
@@ -172,30 +173,30 @@ Summary: pre-round design against the selected options
     corpus       commonvoice                 5492  -0.0497 [-0.0665, -0.0320]
     corpus       librispeech                 1871  +0.0244 [+0.0105, +0.0364]  <- CI above 0
     corpus       vctk                         105  +0.0816 [+0.0378, +0.1280]  <- CI above 0
-    age band     eighties                       8  +0.0123 [-0.0047, +0.0422]
+    age band     eighties                       under 10  -
     age band     fifties                      440  -0.1011 [-0.1659, -0.0417]
-    age band     fourties                     622  -0.0125 [-0.0537, +0.0272]
-    age band     seventies                     96  -0.1072 [-0.2715, +0.0169]
-    age band     sixties                      243  -0.0898 [-0.1790, -0.0188]
+    age band     fourties                     620  -0.0125 [-0.0537, +0.0272]
+    age band     seventies                     90  -0.1072 [-0.2715, +0.0169]
+    age band     sixties                      240  -0.0898 [-0.1790, -0.0188]
     age band     teens                        670  -0.1064 [-0.1533, -0.0626]
-    age band     thirties                    1144  -0.0100 [-0.0429, +0.0212]
-    age band     twenties                    2339  -0.0202 [-0.0461, +0.0056]
-    age band     unknown                     1904  +0.0235 [+0.0097, +0.0353]  <- CI above 0
-    accent       australian english           317  -0.1281 [-0.2420, -0.0340]
-    accent       england english              946  -0.0726 [-0.1227, -0.0288]
-    accent       india and south asia (indi   635  -0.0445 [-0.1027, +0.0273]
-    accent       irish english                 72  +0.0544 [-0.0530, +0.2332]
-    accent       other (<50)                  167  +0.0074 [-0.0357, +0.0477]
+    age band     thirties                    1140  -0.0100 [-0.0429, +0.0212]
+    age band     twenties                    2330  -0.0202 [-0.0461, +0.0056]
+    age band     unknown                     1900  +0.0235 [+0.0097, +0.0353]  <- CI above 0
+    accent       australian english           310  -0.1281 [-0.2420, -0.0340]
+    accent       england english              940  -0.0726 [-0.1227, -0.0288]
+    accent       india and south asia (indi   630  -0.0445 [-0.1027, +0.0273]
+    accent       irish english                 70  +0.0544 [-0.0530, +0.2332]
+    accent       other (<50)                  160  +0.0074 [-0.0357, +0.0477]
     accent       scottish english              70  -0.1500 [-0.4894, +0.0102]
-    accent       united states english       3389  -0.0349 [-0.0542, -0.0158]
-    accent       unknown                     1872  +0.0244 [+0.0105, +0.0363]  <- CI above 0
-    F0 band      145-165 Hz                   558  -0.1127 [-0.1915, -0.0350]
-    F0 band      <145 Hz                     4621  -0.4024 [-0.6888, -0.1005]
-    F0 band      >=165 Hz                    2289  -0.5465 [-0.6342, -0.4580]
-    SNR band     15-25 dB                    3305  -0.0437 [-0.0627, -0.0255]
-    SNR band     <15 dB                       724  -0.0303 [-0.0802, +0.0186]
+    accent       united states english       3380  -0.0349 [-0.0542, -0.0158]
+    accent       unknown                     1870  +0.0244 [+0.0105, +0.0363]  <- CI above 0
+    F0 band      145-165 Hz                   550  -0.1127 [-0.1915, -0.0350]
+    F0 band      <145 Hz                     4620  -0.4024 [-0.6888, -0.1005]
+    F0 band      >=165 Hz                    2280  -0.5465 [-0.6342, -0.4580]
+    SNR band     15-25 dB                    3300  -0.0437 [-0.0627, -0.0255]
+    SNR band     <15 dB                       720  -0.0303 [-0.0802, +0.0186]
     SNR band     >=25 dB                     3430  -0.0150 [-0.0285, -0.0013]
-    SNR band     missing                        9  -0.3216 [-1.1057, +0.0218]
+    SNR band     missing                        under 10  -
   section 8 rule: delta log loss CI below 0: True; delta ECE upper bound <= 0.01: True; groups with CI above 0: 4 -> would ship: False
 
 Selected options:

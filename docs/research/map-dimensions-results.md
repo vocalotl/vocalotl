@@ -1,10 +1,10 @@
 # Map dimensions: results
 
-Registration: `docs/research/prereg-map-dimensions.md` (committed 1214444 before any run; Amendment 1 committed bff7ceb before confirm). Code: `bench/map_dimensions.py` (frozen at e1a1aa3; synthetic tests `bench/test_map_dimensions.py`, run in CI), workflow `.github/workflows/map-dimensions.yml`. Common Voice dev speakers of folds 0-3 only; no locked list, fold 4 or test fold was read. Aggregates only.
+Registration: `docs/research/prereg-map-dimensions.md` (committed 1214444 before any run; Amendment 1 committed bff7ceb before confirm). Code: `bench/map_dimensions.py` (frozen at e1a1aa3; synthetic tests `bench/test_map_dimensions.py`, run in CI), workflow `.github/workflows/map-dimensions.yml`. Common Voice dev speakers of folds 0-3 only; no locked list, fold 4 or test fold was read. Aggregates only. Counts of Common Voice speakers and speaker pairs are rounded down to tens ("under 10" below that, then with no figure of their own), so that no small group can be worked out.
 
 ## Answer
 
-- **Pitch × resonance (c) is the only registered space that passes**: stable across Common Voice sessions in both sexes (multivariate reliability R 0.82 F, 0.77 M; devices not tested: 9 F and 36 M device-change pairs, under the 60 required) and meets the corpus-shift rule against LibriSpeech and VCTK (residual shifts remain, e.g. ln s against VCTK in F 0.37 [0.04, 0.73]).
+- **Pitch × resonance (c) is the only registered space that passes**: stable across Common Voice sessions in both sexes (multivariate reliability R 0.82 F, 0.77 M; devices not tested: under 10 F and 30 M device-change pairs, under the 60 required) and meets the corpus-shift rule against LibriSpeech and VCTK (residual shifts remain, e.g. ln s against VCTK in F 0.37 [0.04, 0.73]).
 - **The full model space fails stability** (R 0.52 F, 0.53 M; shrunk 0.61 / 0.57; without F0 variability and dispersion 0.65 / 0.61). A 12-clip session moves a person about as far in 7-D as the typical gap between two people of the same sex (displacement ratio 0.62-0.65).
 - **Model-space neighbours do sound more alike**: speaker-embedding similarity of the 10 nearest voices is higher in the model space than in pitch × resonance, LibriSpeech +0.025 [0.022, 0.027], Common Voice +0.020 [0.018, 0.022] (VCTK, 84 speakers: no difference, -0.000 [-0.008, 0.007]). The neighbours are also closer on held-out H1\*-H2\*, CPPS and syllable rate in LibriSpeech and Common Voice, and on creak share in LibriSpeech (in Common Voice the creak interval includes 0: -0.013 [-0.026, 0.001]). Part of this may be channel, not voice: the /s/ peak and F2 are channel-sensitive, and ECAPA embeddings, H1\*-H2\* and CPPS all carry channel, so recording-condition similarity can raise the score of the model space (see the erratum). So the owner's observation ("nearby voices don't actually sound the same") is right, and the model's other cues help. But one session places a person too unreliably in that space to draw distances from it.
 - **One model coordinate passes on its own:** x, the model's gender direction (the pooled-covariance discriminant over all 7 cues): ICC 0.87 F, 0.81 M; meets the corpus-shift rule against both reference corpora (but x against LibriSpeech in F, offsets removed, is -0.17 [-0.30, -0.02], a small shift).
@@ -22,11 +22,11 @@ Registration: `docs/research/prereg-map-dimensions.md` (committed 1214444 before
 
 Inputs: the 19 dev session files of the per-session pass (dsp fd837ef; sha256 in `bench/map_dimensions_frozen.json`, checked by the script on confirm); `data/cues/{librispeech,vctk,commonvoice}.speakers.v3*.jsonl` (sha256 0a4e989a…, ee6fcd7a…, f1fb60b6…); `bench/m3/m3_model.json` a4d1d73d…, `bench/m3/frozen_params.json` 979772969d…; ECAPA embeddings (`bench/m3/EMBEDDINGS.md`). Confirm artifact `map-dimensions-confirm`: `map_dimensions_confirm.md` sha256 f3c766e7…, `.json` 7ece140e….
 
-Confirm counts: Common Voice 98 F, 317 M speakers in the phase (96 F and 310 M with 2+ positions); 12 band-limited speakers; /s/ peak missing in 66 sessions, F0 in 7, no position in 3. Reference voices (confirm phase): LibriSpeech 1,497, VCTK 84, Common Voice 3,521; 99 with a blanked cue; 5,102 with an embedding.
+Confirm counts: Common Voice 90 F, 310 M speakers in the phase (90 F and 310 M with 2+ positions); 10 band-limited speakers; /s/ peak missing in 66 sessions, F0 in under 10, no position in under 10. Reference voices (confirm phase): LibriSpeech 1,497, VCTK 84, Common Voice 3,521; 99 with a blanked cue; 5,102 with an embedding.
 
 ## Explore (20%; not the scored result)
 
-24 F, 79 M speakers. (a) R 0.55 F / 0.53 M, (a2) 0.62 / 0.60 (corrected 2026-12-21, see the erratum), (a3) 0.66 / 0.59, (b) 0.79 / 0.63, (c) 0.80 / 0.77. x ICC 0.93 / 0.80. LibriSpeech embedding (a) - (c) +0.014 [0.009, 0.019], (b) - (c) -0.009. y choice: y1 (overlap 0.092 against 0.100, within the tie margin). Full tables in the explore artifacts.
+20 F, 70 M speakers. (a) R 0.55 F / 0.53 M, (a2) 0.62 / 0.60 (corrected 2026-12-21, see the erratum), (a3) 0.66 / 0.59, (b) 0.79 / 0.63, (c) 0.80 / 0.77. x ICC 0.93 / 0.80. LibriSpeech embedding (a) - (c) +0.014 [0.009, 0.019], (b) - (c) -0.009. y choice: y1 (overlap 0.092 against 0.100, within the tie margin). Full tables in the explore artifacts.
 
 ## Confirm (80%; scored once)
 
@@ -36,30 +36,30 @@ Per coordinate: speakers; ICC(1,1) [95%]; SDC / 10th-90th range; device-change p
 
 | coordinate | F | M | both sexes |
 |---|---|---|---|
-| f0_med | 96; 0.83 [0.72, 0.91]; 0.56; dev.chg 9/0.87; pass | 310; 0.80 [0.74, 0.85]; 0.51; dev.chg 36/0.76; pass | **pass** |
-| f0_p90 | 96; 0.80 [0.71, 0.87]; 0.53; dev.chg 9/0.85; pass | 310; 0.63 [0.51, 0.74]; 0.76; dev.chg 36/0.59; fail | **fail** |
-| f0_sd | 96; 0.50 [0.34, 0.61]; 1.08; dev.chg 9/0.78; fail | 310; 0.57 [0.43, 0.69]; 0.99; dev.chg 36/0.60; fail | **fail** |
-| ln_s | 96; 0.85 [0.77, 0.90]; 0.42; dev.chg 9/0.92; pass | 310; 0.76 [0.70, 0.80]; 0.63; dev.chg 36/0.75; pass | **pass** |
-| f2n | 96; 0.73 [0.62, 0.80]; 0.60; dev.chg 9/0.91; pass | 310; 0.64 [0.55, 0.71]; 0.78; dev.chg 36/0.63; fail | **fail** |
-| ln_speak | 95; 0.66 [0.48, 0.80]; 0.86; dev.chg 9/0.66; fail | 299; 0.72 [0.66, 0.78]; 0.64; dev.chg 34/0.65; pass | **fail** |
-| vdisp | 95; 0.29 [0.12, 0.46]; 1.11; dev.chg 9/0.74; fail | 297; 0.34 [0.25, 0.42]; 1.16; dev.chg 34/0.25; fail | **fail** |
-| x (discriminant) | 96; 0.87 [0.80, 0.92]; 0.43; dev.chg 9/0.95; pass | 310; 0.81 [0.76, 0.85]; 0.51; dev.chg 36/0.82; pass | **pass** |
-| y1 (PC1 of the rest) | 96; 0.39 [0.20, 0.66]; 1.21; dev.chg 9/0.70; fail | 310; 0.37 [0.22, 0.51]; 1.51; dev.chg 36/0.12; fail | **fail** |
-| y2 (resonance beyond x) | 96; 0.50 [0.32, 0.64]; 0.90; dev.chg 9/0.83; fail | 310; 0.55 [0.45, 0.62]; 0.99; dev.chg 36/0.24; fail | **fail** |
-| syllable rate | 96; 0.66 [0.53, 0.74]; 0.67; dev.chg 9/0.80; fail | 310; 0.63 [0.56, 0.69]; 0.75; dev.chg 36/0.73; fail | **fail** |
-| creak share | 96; 0.09 [-0.06, 0.21]; 4.92; dev.chg 9/-0.08; fail | 310; 0.13 [0.01, 0.31]; 2.80; dev.chg 36/0.11; fail | **fail** |
-| ln /s/ centre of gravity | 95; 0.72 [0.52, 0.84]; 0.92; dev.chg 9/0.77; fail | 299; 0.76 [0.70, 0.81]; 0.57; dev.chg 34/0.63; pass | **fail** |
-| ln vowel hull area | 95; 0.24 [0.03, 0.43]; 1.13; dev.chg 9/0.69; fail | 297; 0.30 [0.18, 0.41]; 1.37; dev.chg 34/0.45; fail | **fail** |
+| f0_med | 90; 0.83 [0.72, 0.91]; 0.56; dev.chg under 10; pass | 310; 0.80 [0.74, 0.85]; 0.51; dev.chg 30/0.76; pass | **pass** |
+| f0_p90 | 90; 0.80 [0.71, 0.87]; 0.53; dev.chg under 10; pass | 310; 0.63 [0.51, 0.74]; 0.76; dev.chg 30/0.59; fail | **fail** |
+| f0_sd | 90; 0.50 [0.34, 0.61]; 1.08; dev.chg under 10; fail | 310; 0.57 [0.43, 0.69]; 0.99; dev.chg 30/0.60; fail | **fail** |
+| ln_s | 90; 0.85 [0.77, 0.90]; 0.42; dev.chg under 10; pass | 310; 0.76 [0.70, 0.80]; 0.63; dev.chg 30/0.75; pass | **pass** |
+| f2n | 90; 0.73 [0.62, 0.80]; 0.60; dev.chg under 10; pass | 310; 0.64 [0.55, 0.71]; 0.78; dev.chg 30/0.63; fail | **fail** |
+| ln_speak | 90; 0.66 [0.48, 0.80]; 0.86; dev.chg under 10; fail | 290; 0.72 [0.66, 0.78]; 0.64; dev.chg 30/0.65; pass | **fail** |
+| vdisp | 90; 0.29 [0.12, 0.46]; 1.11; dev.chg under 10; fail | 290; 0.34 [0.25, 0.42]; 1.16; dev.chg 30/0.25; fail | **fail** |
+| x (discriminant) | 90; 0.87 [0.80, 0.92]; 0.43; dev.chg under 10; pass | 310; 0.81 [0.76, 0.85]; 0.51; dev.chg 30/0.82; pass | **pass** |
+| y1 (PC1 of the rest) | 90; 0.39 [0.20, 0.66]; 1.21; dev.chg under 10; fail | 310; 0.37 [0.22, 0.51]; 1.51; dev.chg 30/0.12; fail | **fail** |
+| y2 (resonance beyond x) | 90; 0.50 [0.32, 0.64]; 0.90; dev.chg under 10; fail | 310; 0.55 [0.45, 0.62]; 0.99; dev.chg 30/0.24; fail | **fail** |
+| syllable rate | 90; 0.66 [0.53, 0.74]; 0.67; dev.chg under 10; fail | 310; 0.63 [0.56, 0.69]; 0.75; dev.chg 30/0.73; fail | **fail** |
+| creak share | 90; 0.09 [-0.06, 0.21]; 4.92; dev.chg under 10; fail | 310; 0.13 [0.01, 0.31]; 2.80; dev.chg 30/0.11; fail | **fail** |
+| ln /s/ centre of gravity | 90; 0.72 [0.52, 0.84]; 0.92; dev.chg under 10; fail | 290; 0.76 [0.70, 0.81]; 0.57; dev.chg 30/0.63; pass | **fail** |
+| ln vowel hull area | 90; 0.24 [0.03, 0.43]; 1.13; dev.chg under 10; fail | 290; 0.30 [0.18, 0.41]; 1.37; dev.chg 30/0.45; fail | **fail** |
 
 Per space: speakers; multivariate reliability R [95%]; displacement ratio; verdict.
 
 | space | F | M | both sexes |
 |---|---|---|---|
-| (a) model space 7-D | 96; R 0.52 [0.43, 0.59]; disp 0.65; fail (R 0.52 < 0.7; R lower bound 0.43 < 0.6; displacement ratio 0.65 > 0.55) | 310; R 0.53 [0.48, 0.57]; disp 0.62; fail (R 0.53 < 0.7; R lower bound 0.48 < 0.6; displacement ratio 0.62 > 0.55) | **fail** |
-| (a2) model space, shrunk 7-D | 96; R 0.61 [0.50, 0.69]; disp 0.58; fail (R 0.61 < 0.7; R lower bound 0.50 < 0.6; displacement ratio 0.58 > 0.55) | 310; R 0.57 [0.52, 0.61]; disp 0.59; fail (R 0.57 < 0.7; R lower bound 0.52 < 0.6; displacement ratio 0.59 > 0.55) | **fail** |
-| (a3) model space without F0 variability and dispersion, 5-D | 96; R 0.65 [0.54, 0.73]; disp 0.48; fail (R 0.65 < 0.7; R lower bound 0.54 < 0.6) | 310; R 0.61 [0.56, 0.66]; disp 0.51; fail (R 0.61 < 0.7; R lower bound 0.56 < 0.6) | **fail** |
-| (b) drawing x, y1 | 96; R 0.73 [0.56, 0.86]; disp 0.43; fail (R lower bound 0.56 < 0.6) | 310; R 0.56 [0.46, 0.65]; disp 0.43; fail (R 0.56 < 0.7; R lower bound 0.46 < 0.6) | **fail** |
-| (c) pitch x resonance | 96; R 0.82 [0.74, 0.88]; disp 0.39; pass | 310; R 0.77 [0.73, 0.80]; disp 0.43; pass | **pass** |
+| (a) model space 7-D | 90; R 0.52 [0.43, 0.59]; disp 0.65; fail (R 0.52 < 0.7; R lower bound 0.43 < 0.6; displacement ratio 0.65 > 0.55) | 310; R 0.53 [0.48, 0.57]; disp 0.62; fail (R 0.53 < 0.7; R lower bound 0.48 < 0.6; displacement ratio 0.62 > 0.55) | **fail** |
+| (a2) model space, shrunk 7-D | 90; R 0.61 [0.50, 0.69]; disp 0.58; fail (R 0.61 < 0.7; R lower bound 0.50 < 0.6; displacement ratio 0.58 > 0.55) | 310; R 0.57 [0.52, 0.61]; disp 0.59; fail (R 0.57 < 0.7; R lower bound 0.52 < 0.6; displacement ratio 0.59 > 0.55) | **fail** |
+| (a3) model space without F0 variability and dispersion, 5-D | 90; R 0.65 [0.54, 0.73]; disp 0.48; fail (R 0.65 < 0.7; R lower bound 0.54 < 0.6) | 310; R 0.61 [0.56, 0.66]; disp 0.51; fail (R 0.61 < 0.7; R lower bound 0.56 < 0.6) | **fail** |
+| (b) drawing x, y1 | 90; R 0.73 [0.56, 0.86]; disp 0.43; fail (R lower bound 0.56 < 0.6) | 310; R 0.56 [0.46, 0.65]; disp 0.43; fail (R 0.56 < 0.7; R lower bound 0.46 < 0.6) | **fail** |
+| (c) pitch x resonance | 90; R 0.82 [0.74, 0.88]; disp 0.39; pass | 310; R 0.77 [0.73, 0.80]; disp 0.43; pass | **pass** |
 
 Within-speaker (cross-session) SD per coordinate of each space, F / M (position uncertainty of one 12-clip session):
 
@@ -73,11 +73,11 @@ Neighbour stability: share of the 10 nearest reference voices (this phase's Libr
 
 | space | F | M |
 |---|---|---|
-| (a) model space 7-D | 0.16 [0.12, 0.20] (n 96) | 0.17 [0.15, 0.19] (n 310) |
-| (a2) model space, shrunk 7-D | 0.23 [0.19, 0.27] (n 96) | 0.22 [0.19, 0.24] (n 310) |
-| (a3) model space without F0 variability and dispersion, 5-D | 0.20 [0.15, 0.25] (n 96) | 0.19 [0.17, 0.22] (n 310) |
-| (b) drawing x, y1 | 0.14 [0.09, 0.20] (n 96) | 0.12 [0.10, 0.15] (n 310) |
-| (c) pitch x resonance | 0.14 [0.09, 0.19] (n 96) | 0.09 [0.07, 0.11] (n 310) |
+| (a) model space 7-D | 0.16 [0.12, 0.20] (n 90) | 0.17 [0.15, 0.19] (n 310) |
+| (a2) model space, shrunk 7-D | 0.23 [0.19, 0.27] (n 90) | 0.22 [0.19, 0.24] (n 310) |
+| (a3) model space without F0 variability and dispersion, 5-D | 0.20 [0.15, 0.25] (n 90) | 0.19 [0.17, 0.22] (n 310) |
+| (b) drawing x, y1 | 0.14 [0.09, 0.20] (n 90) | 0.12 [0.10, 0.15] (n 310) |
+| (c) pitch x resonance | 0.14 [0.09, 0.19] (n 90) | 0.09 [0.07, 0.11] (n 310) |
 
 ### T2 Corpus shift (Common Voice sessions against dev reference speakers; CV between-speaker SD units; strata sex x F0 tercile)
 
@@ -144,7 +144,7 @@ Three F0 cues blanked and filled (descriptive): coverage f0_med 0.94, f0_p90 0.9
 |---|---|---|---|---|---|---|---|
 | librispeech | 1484 | 0.106 / 0.438 | 0.198 (0.28) | 0.163 (0.17) | 0.173 (0.20) | 0.0248 [0.0220, 0.0274] | -0.0098 [-0.0126, -0.0070] |
 | vctk | 84 | 0.169 / 0.361 | 0.262 (0.48) | 0.245 (0.40) | 0.262 (0.48) | -0.0004 [-0.0080, 0.0072] | -0.0170 [-0.0250, -0.0091] |
-| commonvoice | 3435 | 0.134 / 0.496 | 0.217 (0.23) | 0.184 (0.14) | 0.197 (0.17) | 0.0198 [0.0180, 0.0217] | -0.0134 [-0.0152, -0.0114] |
+| commonvoice | 3430 | 0.134 / 0.496 | 0.217 (0.23) | 0.184 (0.14) | 0.197 (0.17) | 0.0198 [0.0180, 0.0217] | -0.0134 [-0.0152, -0.0114] |
 
 - librispeech: (a3) sim 0.197 (gap share 0.27); (a3) - (c) 0.0240 [0.0215, 0.0267]
 - librispeech, secondary measure added to (a), minus (a): a+syllable rate -0.0023 [-0.0041, -0.0006]; a+creak share -0.0007 [-0.0014, 0.0000]; a+ln /s/ centre of gravity 0.0001 [-0.0008, 0.0011]; a+ln vowel hull area -0.0007 [-0.0020, 0.0004]
@@ -207,7 +207,7 @@ LibriSpeech: mean embedding cosine by decile of (a) distance:
 | other 5 cues, y1, y2 | fail | — | — | — |
 | secondary measures | fail | syllable rate, /s/ CoG, hull area fail | adding any to (a): no gain (-0.002 to +0.001) | — |
 
-Device-change pairs (different native sample rate): 9 F and 34-36 M, under 60, so the device check is "not tested" everywhere. Missing /s/ peak: the filled value's 95% interval covers the true one 94% of the time (criterion met), it widens to 1.12 within-gender SD, and it moves the 7-D position by 0.30 of a typical cross-session move; missing F0 cues move it by 0.62.
+Device-change pairs (different native sample rate): under 10 F and 30 M, under 60, so the device check is "not tested" everywhere. Missing /s/ peak: the filled value's 95% interval covers the true one 94% of the time (criterion met), it widens to 1.12 within-gender SD, and it moves the 7-D position by 0.30 of a typical cross-session move; missing F0 cues move it by 0.62.
 
 ### Predictions next to outcomes (Amendment 1, final predictions)
 
@@ -216,7 +216,7 @@ Device-change pairs (different native sample rate): 9 F and 34-36 M, under 60, s
 | (a), (a2), (a3) fail, R 0.45-0.68 | 0.52/0.53, 0.61/0.57, 0.65/0.61 | yes |
 | (b) fails in M, R 0.50-0.72 | 0.56 (F fails too, lower end 0.56) | yes |
 | (c) passes in M (0.70-0.85); F uncertain (0.65-0.85) | 0.77 pass; F 0.82 pass | yes |
-| x passes both sexes, ICC 0.72-0.92, SDC/range < 0.60; device check not tested | 0.87 / 0.81; 0.43 / 0.51; 9 and 36 pairs | yes |
+| x passes both sexes, ICC 0.72-0.92, SDC/range < 0.60; device check not tested | 0.87 / 0.81; 0.43 / 0.51; under 10 and 30 pairs | yes |
 | F0 median passes both; ln s in at most one sex; the other five cues, y1, y2 fail | F0 median and ln s both pass in both sexes; the rest fail | ln s no, rest yes |
 | x within the corpus rule against both references | met | yes |
 | F0 variability outside against both | outside for VCTK; within for LibriSpeech after offsets | partly |
@@ -259,7 +259,7 @@ The model was fitted on all dev folds (including these speakers' pooled lines an
 ## Erratum (2026-12-21, after an independent review; no result was re-scored)
 
 - **Explore numbers from a discarded run.** Amendment 1 of the registration and the explore paragraph above quoted (a) R 0.50 F / 0.53 M and (a2) 0.60 / 0.61, which came from run 50903470017, the run discarded for reading the `_frames` files. The valid explore runs (50902500549, 50904491071) give (a) 0.55 / 0.53 and (a2) 0.62 / 0.60. The explore paragraph is corrected; the registration is left as committed. The frozen quantities (Σ_e, y, y1 direction) were taken from the valid run 50904491071 and are unaffected; confirm is unaffected.
-- **Devices.** "Stable across sessions and devices" overclaimed: the device-change check had 9 F and 34-36 M pairs, under the 60 required, so it is "not tested" for every coordinate and space.
+- **Devices.** "Stable across sessions and devices" overclaimed: the device-change check had under 10 F and 30 M pairs, under the 60 required, so it is "not tested" for every coordinate and space.
 - **Corpus shift.** "No corpus shift" / "free of corpus shift" overclaimed (also in `docs/plan.md`): the coordinates meet the registered rule (|shift| ≤ 0.5, interval within ±1.0), but some shifts are not zero, e.g. ln s against VCTK in F 0.37 [0.04, 0.73] and x against LibriSpeech in F (offsets removed) -0.17 [-0.30, -0.02].
 - **Creak share in Common Voice.** The (a) - (c) difference is -0.013 [-0.026, 0.001]; its interval includes 0, so the neighbours are not shown to be closer on creak share in Common Voice.
 - **Similarity and channel.** The ECAPA and held-out results are within-corpus but not within recording condition. The /s/ peak and F2 are channel-sensitive, and ECAPA embeddings, H1\*-H2\* and CPPS carry channel; part of the model space's advantage over pitch × resonance may be shared recording conditions rather than voice. Round 2 (`docs/research/prereg-map-dimensions-2.md`) adds a channel control.

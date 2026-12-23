@@ -1,3 +1,4 @@
+(Counts of speakers are rounded down to tens; shares of speakers are in tenths, as %, "under 5" below 5 %, "over 95" above 95 %, so that no small group can be worked out.)
 
 common_voice_28: speakers 80 of 80; mean, SD between speakers, median, mean F, mean M
   live minus saved                               -0.786 0.706 -0.852  -0.87 -0.70
@@ -124,7 +125,7 @@ wrong room 30 (speakers 80): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.005 0.031
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.005 0.031
 
-blinks room 20 (speakers 79): mean, SD between speakers
+blinks room 20 (speakers 70): mean, SD between speakers
   V60                      1.587 1.576
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 1.063 1.216
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 1.042 1.177
@@ -149,7 +150,7 @@ blinks room 20 (speakers 79): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 1.032 1.176
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 1.042 1.177
 
-flips room 20 (speakers 79): mean, SD between speakers
+flips room 20 (speakers 70): mean, SD between speakers
   V60                      2.185 1.675
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 1.732 1.351
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 1.711 1.327
@@ -174,7 +175,7 @@ flips room 20 (speakers 79): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 1.701 1.325
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 1.711 1.327
 
-wrong room 20 (speakers 79): mean, SD between speakers
+wrong room 20 (speakers 70): mean, SD between speakers
   V60                      0.195 0.282
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.206 0.331
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.207 0.331
@@ -199,7 +200,7 @@ wrong room 20 (speakers 79): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.210 0.337
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.209 0.334
 
-blinks room 15 (speakers 76): mean, SD between speakers
+blinks room 15 (speakers 70): mean, SD between speakers
   V60                      1.343 1.273
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 1.235 1.222
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 1.235 1.222
@@ -224,7 +225,7 @@ blinks room 15 (speakers 76): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 1.235 1.222
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 1.235 1.222
 
-flips room 15 (speakers 76): mean, SD between speakers
+flips room 15 (speakers 70): mean, SD between speakers
   V60                      1.608 1.503
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 1.492 1.403
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 1.492 1.403
@@ -249,7 +250,7 @@ flips room 15 (speakers 76): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 1.492 1.403
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 1.492 1.403
 
-wrong room 15 (speakers 76): mean, SD between speakers
+wrong room 15 (speakers 70): mean, SD between speakers
   V60                      0.054 0.178
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.078 0.223
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.079 0.226
@@ -1199,7 +1200,7 @@ wrong sure (speakers 80): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.008 0.034
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.008 0.034
 
-flips clean (speakers 72): mean, SD between speakers
+flips clean (speakers 70): mean, SD between speakers
   V60                      1.126 0.704
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 1.133 0.698
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 1.133 0.698
@@ -1224,7 +1225,7 @@ flips clean (speakers 72): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 1.123 0.700
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 1.123 0.700
 
-blinks clean (speakers 72): mean, SD between speakers
+blinks clean (speakers 70): mean, SD between speakers
   V60                      0.059 0.309
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.046 0.254
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.046 0.254
@@ -2674,55 +2675,55 @@ stay change babble (speakers 80): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.022 0.126
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.022 0.126
 
-set late change babble (speakers 80): mean, SD between speakers
-  V60                      0.963 0.191
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.050 0.219
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.050 0.219
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.050 0.219
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.062 0.244
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.050 0.219
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.037 0.191
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
+set late change babble (speakers 80): share of the speakers, %
+  V60                      over 95
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 10
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 10
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 10
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 10
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 10
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 under 5
 
-clear late change babble (speakers 80): mean, SD between speakers
-  V60                      0.013 0.112
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.025 0.157
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
+clear late change babble (speakers 80): share of the speakers, %
+  V60                      under 5
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 under 5
 
 set change hum (speakers 80): mean, SD between speakers, median
   V60                      51.883 10.369 54.0
@@ -2849,55 +2850,55 @@ stay change hum (speakers 80): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.031 0.160
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.031 0.160
 
-set late change hum (speakers 80): mean, SD between speakers
-  V60                      0.963 0.191
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.000 0.000
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.000 0.000
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.000 0.000
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.000 0.000
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.000 0.000
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.000 0.000
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.000 0.000
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.000 0.000
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.013 0.112
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.013 0.112
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.013 0.112
+set late change hum (speakers 80): share of the speakers, %
+  V60                      over 95
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 under 5
 
-clear late change hum (speakers 80): mean, SD between speakers
-  V60                      0.025 0.157
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.037 0.191
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.037 0.191
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.037 0.191
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.037 0.191
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.037 0.191
+clear late change hum (speakers 80): share of the speakers, %
+  V60                      under 5
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 under 5
 
 set change tone (speakers 80): mean, SD between speakers, median
   V60                      52.045 9.683 54.2
@@ -3024,57 +3025,57 @@ stay change tone (speakers 80): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.032 0.163
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.032 0.163
 
-set late change tone (speakers 80): mean, SD between speakers
-  V60                      0.963 0.191
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.013 0.112
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.013 0.112
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.025 0.157
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
+set late change tone (speakers 80): share of the speakers, %
+  V60                      over 95
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 under 5
 
-clear late change tone (speakers 80): mean, SD between speakers
-  V60                      0.013 0.112
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.025 0.157
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.025 0.157
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.025 0.157
+clear late change tone (speakers 80): share of the speakers, %
+  V60                      under 5
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 under 5
 
-flips runon clean (speakers 15): mean, SD between speakers
+flips runon clean (speakers 10): mean, SD between speakers
   V60                      1.463 0.256
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 1.463 0.256
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 1.463 0.256
@@ -3099,7 +3100,7 @@ flips runon clean (speakers 15): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 1.463 0.256
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 1.463 0.256
 
-blinks runon clean (speakers 15): mean, SD between speakers
+blinks runon clean (speakers 10): mean, SD between speakers
   V60                      0.000 0.000
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.000 0.000
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.000 0.000
@@ -3124,7 +3125,7 @@ blinks runon clean (speakers 15): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.000 0.000
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.000 0.000
 
-noisy runon clean (speakers 14): mean, SD between speakers
+noisy runon clean (speakers 10): mean, SD between speakers
   V60                      0.000 0.000
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.000 0.000
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.000 0.000
@@ -3149,7 +3150,7 @@ noisy runon clean (speakers 14): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.000 0.000
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.000 0.000
 
-flips runon room 30 (speakers 21): mean, SD between speakers
+flips runon room 30 (speakers 20): mean, SD between speakers
   V60                      1.590 0.610
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 1.533 0.587
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 1.668 0.836
@@ -3174,7 +3175,7 @@ flips runon room 30 (speakers 21): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 1.533 0.587
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 1.533 0.587
 
-blinks runon room 30 (speakers 21): mean, SD between speakers
+blinks runon room 30 (speakers 20): mean, SD between speakers
   V60                      0.113 0.520
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.000 0.000
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.135 0.621
@@ -3199,7 +3200,7 @@ blinks runon room 30 (speakers 21): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.000 0.000
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.000 0.000
 
-noisy runon room 30 (speakers 18): mean, SD between speakers
+noisy runon room 30 (speakers 10): mean, SD between speakers
   V60                      0.000 0.000
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.000 0.000
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.007 0.032
@@ -3224,7 +3225,7 @@ noisy runon room 30 (speakers 18): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.000 0.000
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.000 0.000
 
-set change room (speakers 62): mean, SD between speakers, median
+set change room (speakers 60): mean, SD between speakers, median
   V60                      54.313 11.771 56.8
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 13.290 10.940 9.0
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 12.252 8.819 9.0
@@ -3249,7 +3250,7 @@ set change room (speakers 62): mean, SD between speakers, median
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 16.974 10.236 13.0
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 16.713 10.605 13.0
 
-clear change room (speakers 62): mean, SD between speakers, median
+clear change room (speakers 60): mean, SD between speakers, median
   V60                      5.758 5.196 4.9
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 5.571 5.348 4.8
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 5.571 5.348 4.8
@@ -3274,7 +3275,7 @@ clear change room (speakers 62): mean, SD between speakers, median
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 6.061 7.916 4.8
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 6.126 8.025 4.8
 
-early change room (speakers 62): mean, SD between speakers
+early change room (speakers 60): mean, SD between speakers
   V60                      0.023 0.136
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.016 0.127
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.016 0.127
@@ -3299,7 +3300,7 @@ early change room (speakers 62): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.016 0.127
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.016 0.127
 
-miss change room (speakers 62): mean, SD between speakers
+miss change room (speakers 60): mean, SD between speakers
   V60                      0.906 0.138
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.304 0.336
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.235 0.286
@@ -3324,7 +3325,7 @@ miss change room (speakers 62): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.270 0.309
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.265 0.313
 
-stay change room (speakers 62): mean, SD between speakers
+stay change room (speakers 60): mean, SD between speakers
   V60                      0.009 0.062
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.012 0.064
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.012 0.064
@@ -3349,57 +3350,57 @@ stay change room (speakers 62): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.020 0.128
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.021 0.128
 
-set late change room (speakers 62): mean, SD between speakers
-  V60                      0.952 0.216
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.145 0.355
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.129 0.338
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.226 0.422
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.145 0.355
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.177 0.385
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.129 0.338
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.161 0.371
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.129 0.338
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.226 0.422
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.161 0.371
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.177 0.385
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.145 0.355
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.258 0.441
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.177 0.385
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.194 0.398
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.161 0.371
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.177 0.385
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.145 0.355
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.242 0.432
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.194 0.398
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.226 0.422
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.194 0.398
+set late change room (speakers 60): share of the speakers, %
+  V60                      over 95
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 10
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 10
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 20
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 10
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 20
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 10
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 20
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 10
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 20
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 20
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 20
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 10
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 30
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 20
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 20
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 20
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 20
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 10
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 20
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 20
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 20
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 20
 
-clear late change room (speakers 62): mean, SD between speakers
-  V60                      0.016 0.127
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.032 0.178
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.032 0.178
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.032 0.178
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.032 0.178
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.032 0.178
+clear late change room (speakers 60): share of the speakers, %
+  V60                      under 5
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 under 5
 
-set runon change room (speakers 17): mean, SD between speakers, median
+set runon change room (speakers 10): mean, SD between speakers, median
   V60                      50.694 9.844 51.0
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 17.624 14.656 9.8
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 15.024 12.054 9.4
@@ -3424,7 +3425,7 @@ set runon change room (speakers 17): mean, SD between speakers, median
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 22.600 14.354 15.0
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 21.259 14.097 15.0
 
-clear runon change room (speakers 17): mean, SD between speakers, median
+clear runon change room (speakers 10): mean, SD between speakers, median
   V60                      17.424 14.533 13.0
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 14.894 14.622 11.6
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 14.894 14.622 11.6
@@ -3449,7 +3450,7 @@ clear runon change room (speakers 17): mean, SD between speakers, median
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 14.894 14.597 11.4
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 16.188 15.229 11.6
 
-early runon change room (speakers 16): mean, SD between speakers
+early runon change room (speakers 10): mean, SD between speakers
   V60                      0.000 0.000
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.033 0.133
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.035 0.138
@@ -3474,7 +3475,7 @@ early runon change room (speakers 16): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.028 0.113
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.028 0.113
 
-miss runon change room (speakers 17): mean, SD between speakers
+miss runon change room (speakers 10): mean, SD between speakers
   V60                      0.621 0.392
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.133 0.189
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.083 0.148
@@ -3499,7 +3500,7 @@ miss runon change room (speakers 17): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.147 0.230
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.131 0.214
 
-stay runon change room (speakers 17): mean, SD between speakers
+stay runon change room (speakers 10): mean, SD between speakers
   V60                      0.095 0.183
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.113 0.219
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.123 0.231
@@ -3524,57 +3525,57 @@ stay runon change room (speakers 17): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.087 0.207
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.087 0.207
 
-set late runon change room (speakers 17): mean, SD between speakers
-  V60                      1.000 0.000
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.294 0.470
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.235 0.437
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.353 0.493
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.294 0.470
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.294 0.470
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.235 0.437
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.235 0.437
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.235 0.437
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.353 0.493
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.235 0.437
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.471 0.514
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.353 0.493
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.471 0.514
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.412 0.507
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.412 0.507
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.353 0.493
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.353 0.493
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.353 0.493
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.471 0.514
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.353 0.493
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.412 0.507
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.353 0.493
+set late runon change room (speakers 10): shares not given: under 30 speakers
+  V60                      -
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 -
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 -
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 -
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 -
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 -
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 -
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 -
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 -
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 -
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 -
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 -
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 -
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 -
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 -
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 -
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 -
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 -
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 -
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 -
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 -
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 -
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 -
 
-clear late runon change room (speakers 17): mean, SD between speakers
-  V60                      0.353 0.493
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.176 0.393
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.176 0.393
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.294 0.470
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.294 0.470
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.176 0.393
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.235 0.437
+clear late runon change room (speakers 10): shares not given: under 30 speakers
+  V60                      -
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 -
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 -
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 -
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 -
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 -
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 -
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 -
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 -
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 -
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 -
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 -
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 -
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 -
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 -
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 -
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 -
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 -
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 -
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 -
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 -
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 -
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 -
 
-set breath change room (speakers 71): mean, SD between speakers, median
+set breath change room (speakers 70): mean, SD between speakers, median
   V60                      48.721 7.754 50.0
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 9.363 3.819 8.6
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 8.670 3.720 8.2
@@ -3599,7 +3600,7 @@ set breath change room (speakers 71): mean, SD between speakers, median
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 11.997 3.130 12.0
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 11.744 2.531 12.0
 
-clear breath change room (speakers 71): mean, SD between speakers, median
+clear breath change room (speakers 70): mean, SD between speakers, median
   V60                      16.561 9.668 18.6
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 15.507 9.549 14.8
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 15.679 9.378 14.8
@@ -3624,7 +3625,7 @@ clear breath change room (speakers 71): mean, SD between speakers, median
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 14.651 9.050 13.2
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 15.482 9.320 14.4
 
-early breath change room (speakers 71): mean, SD between speakers
+early breath change room (speakers 70): mean, SD between speakers
   V60                      0.010 0.086
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.014 0.088
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.016 0.089
@@ -3649,7 +3650,7 @@ early breath change room (speakers 71): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.012 0.088
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.012 0.088
 
-miss breath change room (speakers 71): mean, SD between speakers
+miss breath change room (speakers 70): mean, SD between speakers
   V60                      0.748 0.160
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.218 0.230
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.154 0.192
@@ -3674,7 +3675,7 @@ miss breath change room (speakers 71): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.160 0.213
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.159 0.213
 
-stay breath change room (speakers 71): mean, SD between speakers
+stay breath change room (speakers 70): mean, SD between speakers
   V60                      0.099 0.136
   P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.093 0.140
   P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.093 0.140
@@ -3699,190 +3700,190 @@ stay breath change room (speakers 71): mean, SD between speakers
   P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.087 0.135
   P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.095 0.142
 
-set late breath change room (speakers 71): mean, SD between speakers
-  V60                      1.000 0.000
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.042 0.203
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.028 0.167
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.113 0.318
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.028 0.167
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.042 0.203
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.028 0.167
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.042 0.203
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.028 0.167
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.070 0.258
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.028 0.167
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.056 0.232
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.042 0.203
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.127 0.335
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.042 0.203
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.056 0.232
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.042 0.203
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.056 0.232
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.042 0.203
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.085 0.280
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.042 0.203
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.042 0.203
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.028 0.167
+set late breath change room (speakers 70): share of the speakers, %
+  V60                      over 95
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 10
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 under 5
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 10
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 10
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 10
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 10
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 under 5
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 10
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 under 5
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 10
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 under 5
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 under 5
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 under 5
 
-clear late breath change room (speakers 71): mean, SD between speakers
-  V60                      0.408 0.495
-  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.338 0.476
-  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.338 0.476
-  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 0.423 0.497
-  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 0.423 0.497
-  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 0.282 0.453
-  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 0.338 0.476
-recording DWASHING  speakers 13  V60                                  set late 1.00  changes to or from noisy at 20 dB 2.95
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.23  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.15  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.54  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.23  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.38  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.31  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.31  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.23  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.54  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.38  changes to or from noisy at 20 dB 2.05
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.23  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.15  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.54  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.31  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.38  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.31  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.31  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.23  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.54  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.38  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late 0.38  changes to or from noisy at 20 dB 1.99
-recording DWASHING  speakers 13  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late 0.38  changes to or from noisy at 20 dB 2.05
-recording OMEETING  speakers 17  V60                                  set late 0.94  changes to or from noisy at 20 dB 2.18
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.12  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.24  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.12  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.12  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.24  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.24  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.12  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.29  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.12  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.12  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.24  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.18  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late 0.12  changes to or from noisy at 20 dB 1.05
-recording OMEETING  speakers 17  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late 0.12  changes to or from noisy at 20 dB 1.05
-recording PCAFETER  speakers 13  V60                                  set late 1.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PCAFETER  speakers 13  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 1.09
-recording PRESTO    speakers 13  V60                                  set late 1.00  changes to or from noisy at 20 dB 1.03
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PRESTO    speakers 13  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.89
-recording PSTATION  speakers 16  V60                                  set late 0.94  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording PSTATION  speakers 16  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.93
-recording SCAFE     speakers 21  V60                                  set late 0.95  changes to or from noisy at 20 dB 1.51
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
-recording SCAFE     speakers 21  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late 0.00  changes to or from noisy at 20 dB 0.88
+clear late breath change room (speakers 70): share of the speakers, %
+  V60                      40
+  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2 30
+  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2 30
+  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2 30
+  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2 30
+  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2 30
+  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2 30
+  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2 30
+  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2 30
+  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2 30
+  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2 30
+  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2 40
+  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2 40
+  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2 40
+  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2 40
+  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2 40
+  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2 40
+  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2 40
+  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2 40
+  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2 40
+  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2 40
+  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2 30
+  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2 30
+recording DWASHING  V60                                  set late over 95 %  changes to or from noisy at 20 dB 2.95
+recording DWASHING  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 20 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 50 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 40 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 30 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 30 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 50 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 40 %  changes to or from noisy at 20 dB 2.05
+recording DWASHING  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 20 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 50 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 30 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 40 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 30 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 30 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 50 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 40 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late 40 %  changes to or from noisy at 20 dB 1.99
+recording DWASHING  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late 40 %  changes to or from noisy at 20 dB 2.05
+recording OMEETING  V60                                  set late 90 %  changes to or from noisy at 20 dB 2.18
+recording OMEETING  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 10 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 10 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 10 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late 10 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late 30 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late 10 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late 10 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late 20 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late 10 %  changes to or from noisy at 20 dB 1.05
+recording OMEETING  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late 10 %  changes to or from noisy at 20 dB 1.05
+recording PCAFETER  V60                                  set late over 95 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PCAFETER  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 1.09
+recording PRESTO    V60                                  set late over 95 %  changes to or from noisy at 20 dB 1.03
+recording PRESTO    P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PRESTO    P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.89
+recording PSTATION  V60                                  set late 90 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording PSTATION  P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.93
+recording SCAFE     V60                                  set late 100 %  changes to or from noisy at 20 dB 1.51
+recording SCAFE     P2:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q8/0.005/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q8/0.01/3:s1:h2       set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q10/0.005/3:s1:h2     set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q10/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q12/0.01/1:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q12/0.01/2:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q12/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q14/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P3:0.3:4:j6:l6:q14/0.02/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:8:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88
+recording SCAFE     P2:0.3:6:j6:l6:q12/0.01/3:s1:h2      set late under 5 %  changes to or from noisy at 20 dB 0.88

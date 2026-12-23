@@ -200,18 +200,26 @@ def outcomes(doc):
     found = []
     for (a, k, rule), shares in said.items():
         n0 = size[a, k]
-        fit = [
-            (j, n - j)
-            for n in range(n0, min(n0 + 9, C.N_CONFIRM) + 1)
-            for j in range(n + 1)
-            if all(fits(x, j / n) for x in shares)
-            and ((a, k, rule) not in bound or fits(bound[a, k, rule], C.value("share", [1] * j + [0] * (n - j))))
-        ]  # fmt: skip
-        assert fit, (a, k, rule)
-        for i, what in enumerate(("late", "not late")):
-            if all(0 < x[i] < 10 for x in fit):
-                found.append(f"{a} {k} {rule}, {what}")
+        fit = fitting(
+            range(n0, min(n0 + 9, C.N_CONFIRM) + 1),
+            lambda j, n: all(fits(x, j / n) for x in shares)
+            and ((a, k, rule) not in bound or fits(bound[a, k, rule], C.value("share", [1] * j + [0] * (n - j)))),
+        )  # fmt: skip
+        found += hidden(f"{a} {k} {rule}", fit, ("late", "not late"))
     return found, len(said)
+
+
+def fitting(sizes, holds):
+    """[(in, out)] for every group of one of the sizes and every part of it that agrees with what is printed."""
+    return [(j, n - j) for n in sizes for j in range(n + 1) if holds(j, n)]
+
+
+def hidden(label, fit, names):
+    """A side of the group that is 1 to 9 in every number that fits."""
+    assert fit, label
+    return [
+        f"{label}, {w}" for i, w in enumerate(names) if all(0 < x[i] < 10 for x in fit)
+    ]
 
 
 class Outcomes(unittest.TestCase):

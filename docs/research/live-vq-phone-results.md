@@ -2,7 +2,9 @@
 
 Scored once, as pre-registered in `prereg-live-vq-phone.md` (registration commit b59ca4c, before any Common Voice or DEMAND audio was read). Data: workflow run [50901957719](https://github.com/vocalotl/vocalotl/actions/runs/50901957719) (`live-vq-phone.yml`, head bda1e81; between b59ca4c and bda1e81 only the noise job's package install changed). An earlier dispatch, [50901396858](https://github.com/vocalotl/vocalotl/actions/runs/50901396858), failed in that noise job before any audio was read. After scoring, `phone_prep.py` moved one import into `main` and was reformatted (commit 0a8b72a, for CI); the scorer gives the same output before and after on the synthetic rehearsal.
 
-**Data.** 80 of 80 picked speakers (40 F, 40 M; all fresh, none in an earlier Common Voice session study), from five of the nine subsets (American 24 + 23, British 18, Australian 8, South Asian 7; the other four had none on the list). Every speaker had 20 clips of one session: take A 6 clips, take B 14. B streams median 68 s (shortest 34 s). The app would show the saved weight of take B for **68** speakers (12 had too few corrected frames in 14 short clips) and the saved breathiness for **79**. Noise environments: living room 20, cafeteria 16, washing machine 13, kitchen 11, office 10, street 10 speakers.
+Counts of speakers are rounded down to tens ("under 10" below that), so that no small group can be worked out.
+
+**Data.** 80 of 80 picked speakers (40 F, 40 M; all fresh, none in an earlier Common Voice session study), from five of the nine subsets (American 20 + 20, British 10, Australian under 10, South Asian under 10; the other four had none on the list). Every speaker had 20 clips of one session: take A 6 clips, take B 14. B streams median 68 s (shortest 34 s). The app would show the saved weight of take B for **60** speakers (10 had too few corrected frames in 14 short clips) and the saved breathiness for **70**. Noise environments: living room 20, cafeteria 10, washing machine 10, kitchen 10, office 10, street 10 speakers.
 
 Hashes (sha256): private per-speaker files in release `cv-livevq-phone` (named `livevq_phone_<subset>.r50901957719.jsonl.gz`): britis `2b5b892e…`, americ-34c3 `4e5a20bf…`, americ-079c `a9694619…`, austra `2fbe7f4e…`, south `8aeb9e9d…` (as the job logs print them); scorer output `livevq_phone.txt` (artifact `live-vq-phone-score`) `e2ef4c23…`. Only pooled figures are published.
 
@@ -17,7 +19,7 @@ Hashes (sha256): private per-speaker files in release `cv-livevq-phone` (named `
 
 | | W1f 6 s (primary) | B1h 3 s (primary) |
 |---|---|---|
-| speakers | 68 | 79 |
+| speakers | 60 | 70 |
 | 1 bias (≤ 1.3 / 0.7) | +0.58 (95 % CI +0.32, +0.83) | +0.49 (+0.37, +0.62) |
 | 2 sex F − M (≤ 2.0 / 1.0) | +0.31 | −0.05 |
 | 3 within-sex r (≥ 0.80) | 0.96 | 0.94 |
@@ -25,7 +27,7 @@ Hashes (sha256): private per-speaker files in release `cv-livevq-phone` (named `
 | 5 repeat SD (≤ 2.0 / 1.0) | 1.21 | 0.91 |
 | 6 coverage (≥ 0.90) | 0.99 | 0.99 |
 | 7 slope on saved (0.80-1.20) | 0.89 (296 pairs) | 0.95 (237 pairs) |
-| 8 F0 × 0.7 / × 1.4 (≤ 2.0 / 1.0) | −0.32 / −0.61 (73/74 speakers) | +0.56 / −0.10 (79/79) |
+| 8 F0 × 0.7 / × 1.4 (≤ 2.0 / 1.0) | −0.32 / −0.61 (70/70 speakers) | +0.56 / −0.10 (70/70) |
 | 9 p95 / latency (carried over) | 8.6 ms / 204 ms | 9.9 ms / 240 ms |
 
 Both pass, B1h with little room on the upper limit (+2.58 of 2.6) and on bias (+0.49 of 0.7: Common Voice reads about 0.5 dB higher than the LibriSpeech-calibrated constant). Relative-only option: W1f 6 s 4.12, B1h 3 s 1.96 (pass). SD of (mean live − saved take A): weight 1.42, breathiness 0.78 dB.
@@ -69,7 +71,7 @@ The voice-over-noise figure of the clean streams (median 179 dB) is meaningless:
 
 ## Limits
 
-- Common Voice clips are short read sentences recorded one by one in browsers, MP3-coded; devices and browser processing are unknown and mixed. Twelve speakers' weight could not be compared (too few frames in 14 short clips).
+- Common Voice clips are short read sentences recorded one by one in browsers, MP3-coded; devices and browser processing are unknown and mixed. Over ten speakers' weight could not be compared (too few frames in 14 short clips).
 - Noise was mixed digitally (no Lombard effect, no device noise suppression acting on it); the "Too noisy" threshold uses the whole stream's voice over noise, where the app would use a running window.
 - Same audio for live and reference; the F0 track is computed over the whole stream.
 - Criterion 9 is the first study's bench (same code), not re-run.
