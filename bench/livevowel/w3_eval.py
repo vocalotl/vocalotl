@@ -3,6 +3,8 @@ the value the same measurement gives with the true label and boundaries. Prints 
    w3_eval.py explore STREAMS OUT.json --model NAME=livevowel.bin [--model ...] [--sweep]
    w3_eval.py recorded STREAMS --cmudict FILE    the recorded path on the same audio (<cond>/<spk>.rec.f32)
    w3_eval.py confirm STREAMS OUT.json --model old=livevowel.bin --model new=FILE --cmudict FILE    the registered table
+   w3_eval.py check STREAMS ARM [the models as for confirm] [--cv-list FILE]    speakers, streams and, with models, posteriors before confirm; judges nothing
+   w3_eval.py power STREAMS OUT.json ...         as confirm, on explore streams, and the power of the criteria (OUT_power.json)
    w3_eval.py lp STREAMS --model NAME=FILE       only the posteriors (<cond>/<spk>.NAME.lp)
 STREAMS: w3_data.py `streams`/`held` output, with <cond>/<spk>.rec.f32 (the recorded path) when present.
 A true vowel counts when its own interval can be measured (voiced and loud long enough); `right` = it gets a value within TOL of its true-label value."""
@@ -12,6 +14,9 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import w3_criteria as CR
+
 sys.path.insert(0, os.path.join(HERE, "../../crates/align/train"))
 CLASSES = json.load(open(os.path.join(HERE, "../../crates/align/train/classes.json")))
 CLASSES = CLASSES["classes"] if isinstance(CLASSES, dict) else CLASSES
@@ -24,6 +29,8 @@ WV = os.path.join(HERE, "whole/target/release/vocalotl-wholevowel")
 CLI = os.path.join(HERE, "../../crates/align/target/release/livevowel_cli")
 COLS, TOL, NC = 25, 0.05, len(CLASSES)
 TOLS = (0.03, 0.05, 0.075)
+# confirm speakers with streams (run 51204222538, counts only; EdAcc: 34 of 41 had 30 s that aligned)
+SPEAKERS = dict(clean=60, phone=60, free=34, held=40)
 
 
 class Stream:
@@ -382,7 +389,13 @@ def score(ss, tr, ivs, ws, meas=None, extra=False):
         tv = tr.val[i][np.isfinite(tr.val[i])]
         if fin.sum() > 5 and len(tv) > 5:
             spk.append(
-                (np.mean(val[fin]) - np.mean(tv), np.std(val[fin]), np.std(tv), s.sex)
+                (
+                    np.median(val[fin]) - np.median(tv),
+                    np.std(val[fin]),
+                    np.std(tv),
+                    s.sex,
+                    i,
+                )
             )
     r = np.array(rows, float).reshape(-1, 5)
     d = np.array(dots, float).reshape(-1, 4)
@@ -436,7 +449,9 @@ def score(ss, tr, ivs, ws, meas=None, extra=False):
             for i in range(len(ss))
         ]
     )
+    out["_bias"] = np.full(len(ss), np.nan)
     if spk:
+        out["_bias"][[x[4] for x in spk]] = [x[0] for x in spk]
         q = np.array([x[:3] for x in spk])
         sx = np.array([x[3] for x in spk])
         out["spk_bias"] = float(q[:, 0].mean())
@@ -522,15 +537,59 @@ def systems(gs, model, old, cmudict):
     return out
 
 
+def check(ss, arm, model, old, cv_list):
+    """Everything that can be wrong before scoring: the speakers are exactly the registered ones, every stream is whole, and both labellers give a
+    finite posterior for every frame. Judges nothing and prints counts only."""
+    d = json.load(open(f"{HERE}/w3_speakers.json"))
+    if arm == "phone":
+        rows = [l.rstrip("\n").split("\t") for l in open(cv_list, encoding="utf-8")]
+        want = {f[0]: f[3] for f in rows if f[5] == "confirm"}
+    elif arm == "held":
+        want = {f"s{x[0]}": sx for sx in "FM" for x in d["held"]["confirm"][sx]}
+    else:
+        want = {x: sx for sx in "FM" for x in d[arm]["confirm"][sx]}
+    names = {
+        "clean": {"clean/clean", "clean/noise", "clean/sim"},
+        "held": {"held/raw", "heldalone/raw", "heldtalk/raw"},
+    }.get(arm, {f"{arm}/raw"})
+    got = {}
+    for s in ss:
+        who = s.spk.rsplit("_", 1)[0] if s.arm in ("heldalone", "heldtalk") else s.spk
+        got.setdefault(s.name, {})[who] = s.sex
+    assert set(got) == names, "conditions"
+    for g, x in got.items():
+        assert all(want.get(k) == v for k, v in x.items()), "speaker or sex"
+        if g != "heldtalk/raw":
+            assert len(x) == SPEAKERS[arm], "number of speakers"
+        print(g, "speakers", len(x), "F", sum(v == "F" for v in x.values()))
+    ran = [(n, f) for n, f in (("old", old), ("new", model)) if f]
+    for n, f in ran:
+        posteriors(ss, n, f)
+    for s in ss:
+        n = len(s.audio()) / 16000
+        assert len(s.start) and (np.diff(s.start) >= 0).all(), "labels"
+        assert s.end[-1] <= n + 0.02, "labels past the end"
+        for m, _ in ran:
+            q = s.lp(m)
+            assert abs(len(q) - n * 100) <= 4 and np.isfinite(q).all(), "posteriors"
+        if arm != "held":
+            assert len(s.text) == len(s.u0) > 0 and all(s.text), "text"
+            assert os.path.getsize(s.base + ".rec.f32") > 0, "recorded path"
+    print("check: ok, streams", len(ss), "labellers", len(ran))
+
+
 def confirm(ss, model, old, cmudict, path):
-    posteriors(ss, "old", old)
-    posteriors(ss, "new", model)
-    res = {}
+    """The registered table, and what the criteria read (w3_criteria.py): per-speaker counts, returned and never written."""
+    for n, f in (("old", old), ("new", model)):
+        if not all(os.path.exists(f"{s.base}.{n}.lp") for s in ss):
+            posteriors(ss, n, f)
+    res, P = {}, {}
     for arm in ("held", "heldalone", "heldtalk"):
         hs = [s for s in ss if s.arm == arm]
         if hs:
             res[f"{arm} old"] = held(hs, "old", old)
-            res[f"{arm} new"] = held(hs, "new", model)
+            P[arm] = []
+            res[f"{arm} new"] = held(hs, "new", model, P[arm])
     groups = {}
     for s in ss:
         if not s.arm.startswith("held"):
@@ -551,6 +610,10 @@ def confirm(ss, model, old, cmudict, path):
             x = o[name] = score(gs, tr, iv, w, meas=ms)
             show(f"{g} {name}", x)
             p = x.pop("_spk")
+            P.setdefault(g, {"F": np.array([s.sex == "F" for s in gs])})[name] = (
+                p,
+                x.pop("_bias"),
+            )
             x["ci_right"] = boot(p)
             x["ci_dot_right"] = boot(p, num=4, den=3)
             if name != "TODAY":
@@ -575,7 +638,10 @@ def confirm(ss, model, old, cmudict, path):
             )
             print("    by length", json.dumps(x["by_length"]))
         R["rows"] = o
+    res["criteria"] = CR.judge(P)
+    CR.show(res["criteria"])
     json.dump(res, open(path, "w"), indent=1)
+    return P
 
 
 def breakdown(ss, tr, name, theta=0.5):
@@ -654,10 +720,11 @@ def breakdown(ss, tr, name, theta=0.5):
     )
 
 
-def held(ss, name, model):
+def held(ss, name, model, keep=None):
     """Held vowels, under today's rule (cut into pieces of 0.15 s from the start) and the shipped search (its own pieces); per hold (its first and last
     0.1 s left out) the share of it with a value, the share labelled right, holds without any value, whether one label covers 90 % of what is
-    labelled, and the spread of the values."""
+    labelled, the spread of the values, and how far the shown value is from the one the true vowel would give (`off`). `keep` receives the
+    search's holds as (speaker, vowel, shown share, right share, no value)."""
     out = {}
     decs = {"today": [dec_frames(s.lp(name), 0.5) for s in ss]}
     if model != "have":
@@ -675,7 +742,8 @@ def held(ss, name, model):
         ms = measure(ss, ivs)
         rows = []
         for s, iv, w, m in zip(ss, ivs, ws, ms):
-            v = (values(m) * w).sum(1) if len(m) else np.zeros(0)
+            av = values(m)
+            v = (av * w).sum(1) if len(m) else np.zeros(0)
             for x, y, c in zip(s.start + 0.1, s.end - 0.1, s.cls):
                 if y - x < 0.3:
                     continue
@@ -691,8 +759,14 @@ def held(ss, name, model):
                         not fin.any(),
                         n.max() >= 0.9 * max(n.sum(), 1e-9) and n.sum() > 0,
                         np.std(v[fin]) if fin.sum() >= 3 else np.nan,
+                        np.nanmedian(v[fin] - av[fin, G[c]]) if fin.any() else np.nan,
                     )
                 )
+                if keep is not None and tag == "search":
+                    keep.append(
+                        (s.spk.rsplit("_", 1)[0], rows[-1][0], *rows[-1][2:0:-1])
+                        + (rows[-1][3],)
+                    )
         for v in (0, 7, 9):
             r = np.array([x[1:] for x in rows if x[0] == v], float)
             if not len(r):
@@ -705,6 +779,9 @@ def held(ss, name, model):
                 one_label=round(float(r[:, 3].mean()), 3),
                 value_sd=round(float(np.nanmedian(r[:, 4])), 3)
                 if np.isfinite(r[:, 4]).any()
+                else None,
+                off=round(float(np.nanmean(r[:, 5])), 3)
+                if np.isfinite(r[:, 5]).any()
                 else None,
             )
             print(ss[0].arm, name, tag, VOW[v], json.dumps(o))
@@ -780,6 +857,7 @@ def main():
     ap.add_argument("--model", action="append", default=[])
     ap.add_argument("--labels", default="")
     ap.add_argument("--cmudict")
+    ap.add_argument("--cv-list")
     ap.add_argument("--sweep", action="store_true")
     ap.add_argument("--min-piece", type=float, default=0.05)
     a = ap.parse_args()
@@ -788,9 +866,15 @@ def main():
     if a.cmd == "recorded":
         return recorded(ss, a.cmudict)
     models = [m.split("=", 1) for m in a.model]
-    if a.cmd == "confirm":
+    if a.cmd in ("check", "confirm", "power"):
         MIN_PIECE[0] = 0.03
-        return confirm(ss, dict(models)["new"], dict(models)["old"], a.cmudict, a.out)
+        new, old = (dict(models).get(n) for n in ("new", "old"))
+        if a.cmd == "check":
+            return check(ss, a.out, new, old, a.cv_list)
+        P = confirm(ss, new, old, a.cmudict, a.out)
+        if a.cmd == "power":  # explore speakers only (the workflow gives it no others)
+            json.dump(CR.power(P), open(a.out[:-5] + "_power.json", "w"), indent=1)
+        return
     files = dict(models)
     a.has_text = bool(a.cmudict) and all(f != "have" for f in files.values())
     for n, f in models:
@@ -831,6 +915,7 @@ def main():
         def put(name, ivs, ws, **k):
             R[name] = score(gs, tr, ivs, ws, **k)
             R[name].pop("_spk")
+            R[name].pop("_bias")
             show(f"{g} {name}", R[name])
 
         tiv = [np.stack([s.start[k], s.end[k]], 1) for s, k in zip(gs, tr.k)]

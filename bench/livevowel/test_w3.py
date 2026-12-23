@@ -1,29 +1,71 @@
 """Tests of the whole-vowel study's guard and decoders on synthetic data: python3 bench/livevowel/test_w3.py"""
 
-import os, sys, unittest
+import hashlib, json, os, sys, unittest
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import w3_eval as W, w3_guard as GD
+import w3_criteria as CR, w3_eval as W, w3_guard as GD
 
 
 class Guard(unittest.TestCase):
-    F = dict(model_sha256="m" * 64, trees={"a": "1"})
+    def state(self, **k):
+        t = {"streams_confirm_phone_x.tar": "sha256:1"}
+        z = json.dumps(dict(model_sha256="m", trees={"a": "1"}, streams=t)).encode()
+        s = dict(
+            arm="phone",
+            attempt=1,
+            artifacts=[],
+            assets={**t, "streams_confirm_clean.tar": "sha256:2"},
+            results="",
+            prereg=f"`w3_frozen.json` sha256: `{hashlib.sha256(z).hexdigest()}`\n",
+            frozen=z,
+            model="m",
+            now={"a": "1"},
+        )
+        return {**s, **k}
 
-    def refuse(self, arm="phone", attempt=1, doc="", art=(), sha="m" * 64, obj="1"):
-        return GD.refusals(arm, attempt, 5, doc, art, sha, self.F, {"a": obj})
+    def test_every_fault_is_refused(self):
+        s = self.state()
+        self.assertEqual(GD.refusals(s), [])
+        for name, r in GD.selftest(s):
+            self.assertTrue(r, name)
+        self.assertTrue(GD.refusals(self.state(arm="other")))
+        self.assertTrue(GD.refusals(self.state(frozen=b"")))
+        other = self.state(results="clean arm confirm run (scored once): 5\n")
+        self.assertEqual(GD.refusals(other), [])
 
-    def test_guard(self):
-        self.assertEqual(self.refuse(), [])
-        self.assertTrue(self.refuse(attempt=2))
-        self.assertTrue(self.refuse(arm="other"))
-        self.assertTrue(self.refuse(sha="n" * 64))
-        self.assertTrue(self.refuse(obj="2"))
-        self.assertTrue(self.refuse(doc="phone arm confirm run (scored once): 5"))
-        a = [dict(name="w3-confirm-phone", workflow_run=dict(id=4))]
-        self.assertTrue(self.refuse(art=a))
-        self.assertEqual(self.refuse(arm="clean", art=a), [])
-        self.assertTrue(GD.refusals("phone", 1, 5, "", [], "m" * 64, None, {}))
+
+class Criteria(unittest.TestCase):
+    def study(self, right=0.65):
+        def row(r, given, dot):
+            c = np.array([[100, r * 100, given * 100, 100, dot * 100]] * 20, float)
+            return c, np.full(20, 0.001)
+
+        P = {
+            "phone/raw": {
+                "F": np.arange(20) < 10,
+                "NEW": row(right, 0.86, 0.65),
+                "OLD+": row(0.58, 0.84, 0.60),
+                "TODAY": row(0.33, 0.45, 0.66),
+            },
+            "heldalone": [
+                (f"s{i}", v, 0.9, 0.95, 0.0) for i in range(5) for v in (0, 7)
+            ],
+        }
+        return P
+
+    def test_judged_and_powered(self):
+        r = CR.judge(self.study())
+        self.assertTrue(all(x["met"] for x in r))
+        self.assertEqual(
+            {x["criterion"] for x in r}, {f"V{k}" for k in (1, 2, 3, 4, 5, 6, 8)}
+        )
+        bad = [x["criterion"] for x in CR.judge(self.study(0.45)) if not x["met"]]
+        self.assertEqual(bad, ["V1", "V3"])
+        p = CR.power(self.study(), 20)
+        self.assertEqual(p["all"], 1.0)
+        v2 = next(x for x in p["criteria"] if x["criterion"] == "V2")
+        self.assertAlmostEqual(v2["up_to"], 0.80)  # equal speakers: no room needed
 
 
 class Decode(unittest.TestCase):
