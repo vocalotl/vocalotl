@@ -10,14 +10,16 @@ Per speaker and rule, each pooled over that speaker's updates:
   quiet     of the updates in clearly quiet noise that show a state, the share that shows "Too noisy"
   flips     changes to or from "Too noisy" a minute
   bad       of the shown readings, the share more than 1.3 dB (half the app's band) from the same speaker's clean one at that time
-  set, clear   seconds from the rise of the noise to "Too noisy", and from its fall to a reading (never: 60); late: over LATE_S
+The first four leave out a speaker with fewer than 25 such updates (5 s).
+  set, clear   (only speakers whose louder minute is clearly loud, set and miss, or whose last minute is clearly quiet, clear, by the median)
+               seconds from the rise of the noise to "Too noisy", and from its fall to a reading (never: 60); late: over LATE_S
   miss      a reading, from 15 s after the rise to the fall, of the updates that show a state"""
 
 import collections, json, statistics as st, sys
 
 KINDS = ["room", "babble", "hum", "tone"]
 SNRS = ["30", "25", "20", "15"]
-BIN0, LATE_S, UPDATE_S, NEVER_S, MIN_N = 10, 20.0, 0.2, 60.0, 10
+BIN0, LATE_S, UPDATE_S, NEVER_S, MIN_N, MIN_UPD = 10, 20.0, 0.2, 60.0, 10, 25
 LOUD_DB, QUIET_DB = 24, 32
 QUIET_STREAMS = [
     "rarely 30",
@@ -49,14 +51,16 @@ def loud(u, rule, conds):
     n = LOUD_DB - BIN0
     c = cells(u, rule, conds)
     r = sum(sum(x["reading"][:n]) for x in c)
-    return ratio(r, r + sum(sum(x["noisy"][:n]) for x in c))
+    m = r + sum(sum(x["noisy"][:n]) for x in c)
+    return r / m if m >= MIN_UPD else None
 
 
 def quiet(u, rule, conds):
     n = QUIET_DB - BIN0
     c = cells(u, rule, conds)
     r = sum(sum(x["noisy"][n:]) for x in c)
-    return ratio(r, r + sum(sum(x["reading"][n:]) for x in c))
+    m = r + sum(sum(x["reading"][n:]) for x in c)
+    return r / m if m >= MIN_UPD else None
 
 
 def noisy(u, rule, cond):
@@ -80,7 +84,17 @@ def change(u, rule, cond):
     if not x:
         return None
     s, c = (NEVER_S if x[0][k] is None else x[0][k] for k in ("set_s", "clear_s"))
-    return {"set": s, "clear": c, "miss": ratio(*x[0]["miss"])}
+    is_loud, is_quiet = (x[0][k] is not None for k in ("loud_db", "quiet_db"))
+    is_loud, is_quiet = (
+        is_loud and x[0]["loud_db"] < LOUD_DB,
+        is_quiet and x[0]["quiet_db"] >= QUIET_DB,
+    )
+    miss = ratio(*x[0]["miss"]) if x[0]["miss"][1] >= MIN_UPD else None
+    return {
+        "set": s if is_loud else None,
+        "clear": c if is_quiet else None,
+        "miss": miss if is_loud else None,
+    }
 
 
 def old_wrong(u, rule, conds):
@@ -122,13 +136,18 @@ def measures():
             )
             add(f"{w} late, {c}", late)
         add(f"miss, {c}", lambda u, r, c=c: (change(u, r, c) or {}).get("miss"))
+        add(
+            f"bad readings, {c}",
+            lambda u, r, c=c: bad(u, r, [c]) if "cmp" in cells(u, r, [c])[0] else None,
+        )
     for c in ["clean", *QUIET_STREAMS]:
         add(f"too noisy, {c}", lambda u, r, c=c: noisy(u, r, c))
         add(f"flips, {c}", lambda u, r, c=c: flips(u, r, [c]), False)
-    for c in ("talker spells", "talker steady"):
+    for c in ("talker spells", "talker steady", "spells room", "spells babble"):
         add(f"loud: a reading, {c}", lambda u, r, c=c: loud(u, r, [c]))
         add(f"quiet: too noisy, {c}", lambda u, r, c=c: quiet(u, r, [c]))
         add(f"flips, {c}", lambda u, r, c=c: flips(u, r, [c]), False)
+        add(f"bad readings, {c}", lambda u, r, c=c: bad(u, r, [c]))
     for k in KINDS:
         for s in ("30", "20", "15"):
             add(f"old wrong side, {k} {s}", lambda u, r, k=k, s=s: old_wrong(u, r, steady([k], [s])))  # fmt: skip
@@ -163,12 +182,12 @@ def show_off(units):
         "reading in noise minus the clean one at the same time, dB: mean over speakers; share of updates over 1.3 dB off; speakers"
     )
     edges = [10, 13, 16, 18, 20, 22, 24, 26, 28, 30, 32, 35, 46]
-    for k in [*KINDS, "all"]:
+    for k in [*KINDS, "all", "talker steady"]:
         for a, b in zip(edges, edges[1:]):
             m, o = [], []
             for u in units:
                 t = [0.0, 0.0, 0.0]
-                for c in steady(KINDS if k == "all" else [k]):
+                for c in [k] if " " in k else steady(KINDS if k == "all" else [k]):
                     for x in u["conds"][c]["off"][a - BIN0 : b - BIN0]:
                         t = [p + q for p, q in zip(t, x)]
                 if t[0] >= 25:  # 5 s
@@ -196,7 +215,11 @@ def show_places(units):
             row = []
             for r in rules:
                 c = steady([k])
-                s = [change(u, r, f"change {k}")["set"] for u in us]
+                s = [
+                    x
+                    for u in us
+                    if (x := change(u, r, f"change {k}")["set"]) is not None
+                ]
                 v = [
                     values(us, lambda u, r, g=g: g(u, r, c), r)
                     for g in (loud, quiet, flips)

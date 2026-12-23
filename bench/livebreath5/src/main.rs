@@ -186,7 +186,7 @@ fn bin(db: f64) -> usize {
 /// updates, and those that show a state; `flips`: changes to or from "Too noisy"; `bad`: shown readings more than 1.3 dB from the same
 /// speaker's clean one at the same time, of those that can be compared (`cmp`). Room changes: `set_s` and `clear_s`, from the rise to the
 /// first update shown as noisy and from the fall to the first shown reading (null: never), and `miss`, readings from 15 s after the rise
-/// to the fall, of the shown updates there.
+/// to the fall, of the shown updates there; `loud_db`, `quiet_db`: median local voice over noise from 6 s after the rise and after the fall.
 fn judge(name: &str, st: &[Option<bool>], speech: &[u8], value: &[f64], local: &[f64], clean: Option<&[f64]>) -> String {
     let raw = (0..speech.len()).map(|i| match st.get(i).copied().flatten() {
         None => Shown::None,
@@ -219,12 +219,19 @@ fn judge(name: &str, st: &[Option<bool>], speech: &[u8], value: &[f64], local: &
         let (rise, fall) = (at(PART_S), at(2.0 * PART_S));
         let first = |a: usize, b: usize, want: Shown| v[a..b].iter().position(|x| *x == want).map_or(f64::NAN, |i| (i + 1) as f64 * UPDATE_S);
         let part = &v[at(PART_S + 15.0)..fall];
+        let mid = |a: usize, b: usize| {
+            let mut l: Vec<f64> = local[a..b].iter().copied().filter(|x| x.is_finite()).collect();
+            l.sort_by(f64::total_cmp);
+            l.get(l.len() / 2).copied().unwrap_or(f64::NAN)
+        };
         o += &format!(
-            ",\"set_s\":{},\"clear_s\":{},\"miss\":[{},{}]",
+            ",\"set_s\":{},\"clear_s\":{},\"miss\":[{},{}],\"loud_db\":{},\"quiet_db\":{}",
             num(first(rise, fall, Shown::Noisy)),
             num(first(fall, v.len(), Shown::Reading)),
             part.iter().filter(|x| **x == Shown::Reading).count(),
-            part.iter().filter(|x| **x != Shown::None).count()
+            part.iter().filter(|x| **x != Shown::None).count(),
+            num(mid(rise + 30, fall)),
+            num(mid(fall + 30, v.len()))
         );
     }
     o
@@ -236,7 +243,8 @@ fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
     let nums = |c: &Value, k: &str| -> Vec<f64> {
         c.get(k).and_then(Value::as_arr).expect("numbers").iter().map(|x| x.as_f64().map_or(f64::NAN, |d| d / 100.0)).collect()
     };
-    let clean = nums(&conds[0], "value");
+    let by_name = |n: &str| conds.iter().find(|c| c.get("name").and_then(Value::as_str) == Some(n)).map(|c| nums(c, "value"));
+    let (clean, long) = (by_name("clean").expect("clean"), by_name("long").expect("long"));
     let rows: Vec<String> = conds
         .iter()
         .map(|c| {
@@ -244,7 +252,11 @@ fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
             let (value, local, lv) = (nums(c, "value"), nums(c, "local"), nums(c, "lv"));
             let speech = c.get("speech").and_then(Value::as_str).expect("speech").as_bytes();
             let steady = matches!(name.split(' ').next(), Some("room" | "babble" | "hum" | "tone"));
-            let clean = steady.then_some(&clean[..]);
+            let same_voice = match name {
+                "change rarely" | "change breaths" => false,
+                _ => matches!(name.split(' ').next(), Some("change" | "spells" | "talker")),
+            };
+            let clean = if steady { Some(&clean[..]) } else { same_voice.then_some(&long[..]) };
             let by: Vec<String> = run_all(&lv, rules)
                 .iter()
                 .zip(names)
@@ -270,7 +282,7 @@ fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
                 num(c.get("truth").and_then(Value::as_f64).unwrap_or(f64::NAN)),
                 num(near.get(near.len() / 2).copied().unwrap_or(f64::NAN)),
                 c.get("mismatch").and_then(Value::as_f64).unwrap_or(f64::NAN),
-                if steady { off.map(|o| o.map(|x| (x * 100.0).round() / 100.0)).to_vec() } else { vec![] },
+                if clean.is_some() { off.map(|o| o.map(|x| (x * 100.0).round() / 100.0)).to_vec() } else { vec![] },
                 by.join(",")
             )
         })

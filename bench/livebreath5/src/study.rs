@@ -262,9 +262,17 @@ pub fn conditions(v: &Voices, noises: &[(String, Vec<f32>)], id: &str) -> Vec<Co
     // another talker, now and then or all the time, in a quiet room
     let talk = fit(&join(&v.other, GAP_S), 3.0 * PART_S);
     let g = gain(&long, &talk, TALKER_SNR);
-    let on = spells(id, talk.len());
+    let on = spells(id, long.len());
     quiet("talker spells".into(), STILL_SNR, &long, &long, Some(&scaled(&talk, |i| if on[i] { g } else { 0.0 })));
     quiet("talker steady".into(), STILL_SNR, &long, &long, Some(&scaled(&talk, |_| g)));
+    // the same voice as in the room changes, without noise
+    out.push(cond("long", "", &long, &long, &vec![0.0; long.len()]));
+    // a sound that comes and goes: a TV, a machine
+    for kind in ["room", "babble"] {
+        let (rec, n) = noise(kind, long.len());
+        let (q, l) = (gain(&long, &n, QUIET_SNR), gain(&long, &n, LOUD_SNR));
+        out.push(cond(&format!("spells {kind}"), &rec, &long, &long, &scaled(&n, |i| if on[i] { l } else { q })));
+    }
     out
 }
 
@@ -296,7 +304,7 @@ mod tests {
         let x = talker(24.0);
         let v = Voices { clips: vec![&x], cut: vec![&x], other: vec![&x] };
         let c = conditions(&v, &noises(), "spk");
-        assert_eq!(c.len(), 1 + 16 + 6 + 1 + 8 + 2);
+        assert_eq!(c.len(), 1 + 16 + 6 + 1 + 8 + 2 + 3);
         assert!(c.iter().all(|c| c.trace.mismatch == 0 && c.local.len() == c.trace.value.len()));
         let get = |n: &str| c.iter().find(|c| c.trace.name == n).unwrap();
         let at = |c: &Cond, t: f64| c.local[(t / 0.2) as usize];
