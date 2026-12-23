@@ -2,6 +2,7 @@
 #   stage=streams set=explore|confirm   test streams per arm (bench/livevowel/w3_data.py) into the private release cv-lv3; reused by every bench run
 #   stage=confirm set=confirm arms=ONE  models=new=RUN_ID/ARTIFACT   the registered table, once per arm (guard: bench/livevowel/w3_guard.py)
 #   stage=power models=new=RUN_ID/ARTIFACT   the confirm table and criteria on the explore speakers, and the power of the criteria (w3_criteria.py)
+#   stage=groups                        same voice under two Common Voice ids (bench/livevowel/w3_groups.py); counts only
 #   stage=heldscan arms=held models=new=...   explore only: the pieces of held vowels, to choose how they are shown
 #   stage=guardtest models=...          the guard's own test on the real state, per arm, and the speaker check of the confirm streams; judges nothing
 #   stage=bench                         explore only: posteriors, decoders and per-vowel figures (bench/livevowel/w3_eval.py); pooled figures only
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: streams, bench, heldscan, power, guardtest or confirm
+        description: streams, groups, bench, heldscan, power, guardtest or confirm
         required: true
       set:
         description: explore or confirm
@@ -278,6 +279,24 @@ jobs:
             rm -rf "$RUNNER_TEMP/t" "$RUNNER_TEMP/st"
           done
           test -z "${BAD:-}"
+
+  groups:
+    if: ${{ inputs.stage == 'groups' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - name: Confirm speakers against the training and explore speakers' voices (counts only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"; mkdir "$W"
+          gh release download $REL -R $DATA_REPO -p lv3_speakers.txt -D "$W"
+          gh release download cv-livereso2 -R $DATA_REPO -p livereso2_speakers_v2.txt -D "$W"
+          python3 -I bench/livevowel/w3_groups.py "$W/lv3_speakers.txt" "$W/livereso2_speakers_v2.txt" "$W/lv3_dropped.txt" 2> err.txt || { echo "failed: $(grep -oE '^[A-Za-z]*Error' err.txt)"; exit 1; }
+          gh release upload $REL "$W/lv3_dropped.txt" -R $DATA_REPO --clobber
+          rm -rf "$W"
 
   bench:
     needs: plan

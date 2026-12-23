@@ -4,7 +4,7 @@ import hashlib, json, os, sys, unittest
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import w3_criteria as CR, w3_eval as W, w3_guard as GD
+import w3_criteria as CR, w3_eval as W, w3_groups as GR, w3_guard as GD
 
 
 class Guard(unittest.TestCase):
@@ -33,6 +33,17 @@ class Guard(unittest.TestCase):
         self.assertTrue(GD.refusals(self.state(frozen=b"")))
         other = self.state(results="clean arm confirm run (scored once): 5\n")
         self.assertEqual(GD.refusals(other), [])
+
+
+class Groups(unittest.TestCase):
+    def test_same_voice_under_two_ids(self):
+        g = [["a", "x"], ["b", "c"], ["d", "y", "z"]]
+        self.assertEqual(
+            GR.matches({"a", "b", "c", "e"}, {"x", "z", "e"}, g), {"a", "e"}
+        )
+        self.assertEqual(
+            [GR.few(n) for n in (0, 3, 12)], ["none", "fewer than 10", "12"]
+        )
 
 
 class Criteria(unittest.TestCase):
