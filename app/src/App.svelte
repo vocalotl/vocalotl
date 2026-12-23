@@ -94,6 +94,10 @@
   const recording = $derived(flow.step === 'recording');
   const clock = $derived(fmtClock(flow.elapsed));
 
+  $effect(() => {
+    if (router.route !== 'home') untrack(flow.leaveStart);
+  });
+
   // Delete on the result page waits for its Undo toast; leaving the result, or closing the page, carries it out.
   $effect(() => {
     const r = router.route;

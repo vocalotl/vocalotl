@@ -111,3 +111,173 @@ describe('microphone choice', () => {
     ]);
   });
 });
+
+interface Fail {
+  addModule?: () => Promise<void>;
+  resume?: () => Promise<void>;
+  context?: () => void;
+  node?: () => void;
+  source?: () => void;
+  gum?: () => Promise<void>;
+}
+
+/** A microphone and audio contexts that record what is left open. `fail` can be changed between calls. */
+function rig(fail: Fail = {}) {
+  const tracks: { live: boolean }[] = [];
+  const contexts: { resumed: boolean; closed: boolean }[] = [];
+  vi.stubGlobal('navigator', {
+    mediaDevices: {
+      getSupportedConstraints: () => ({}),
+      getUserMedia: async () => {
+        await fail.gum?.();
+        const track = {
+          live: true,
+          label: 'Mic',
+          getSettings: () => ({ deviceId: 'a' }),
+          addEventListener() {},
+          stop() {
+            this.live = false;
+          },
+        };
+        tracks.push(track);
+        return { getAudioTracks: () => [track], getTracks: () => [track] };
+      },
+    },
+  });
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      closed = false;
+      resumed = false;
+      sampleRate = 48000;
+      constructor() {
+        fail.context?.();
+        contexts.push(this);
+      }
+      audioWorklet = { addModule: async () => fail.addModule?.() };
+      resume = async () => {
+        this.resumed = true;
+        await fail.resume?.();
+      };
+      close = async () => void (this.closed = true);
+      createMediaStreamSource = () => {
+        fail.source?.();
+        return { connect() {} };
+      };
+    },
+  );
+  vi.stubGlobal(
+    'AudioWorkletNode',
+    class {
+      port = {};
+      constructor() {
+        fail.node?.();
+      }
+      disconnect() {}
+    },
+  );
+  return {
+    fail,
+    tracks,
+    live: () => tracks.filter((t) => t.live).length,
+    /** Contexts taken for a start (the spare for the next one is never resumed) and not closed. */
+    open: () => contexts.filter((c) => c.resumed && !c.closed).length,
+  };
+}
+
+const boom = () => {
+  throw new Error('boom');
+};
+const refuse = async () => boom();
+const hang = () => new Promise<void>(() => {});
+
+describe('a start that fails after the microphone opened', () => {
+  let capture: typeof import('./capture');
+  beforeEach(async () => {
+    vi.resetModules();
+    capture = await import('./capture');
+  });
+
+  it.each<[string, Fail]>([
+    ['the worklet does not load', { addModule: refuse }],
+    ['the context cannot resume', { resume: refuse }],
+    ['the worklet node cannot be made', { node: boom }],
+    ['the stream cannot be connected', { source: boom }],
+  ])('stops the track and closes the context when %s', async (_, fail) => {
+    const r = rig(fail);
+    await expect(capture.openMic()).rejects.toThrow('boom');
+    expect(r.tracks).toHaveLength(1);
+    expect(r.live()).toBe(0);
+    expect(r.open()).toBe(0);
+  });
+
+  it('stops the track when the context to replace a broken spare cannot be made', async () => {
+    const r = rig({ addModule: refuse });
+    const spare = capture.prepareRecorder();
+    r.fail.context = boom; // the spare is made already
+    const opening = capture.openMic();
+    await expect(opening).rejects.toThrow('boom');
+    await spare;
+    expect(r.live()).toBe(0);
+    expect(r.open()).toBe(0);
+  });
+
+  it('works at the next start, once the cause is gone', async () => {
+    const r = rig({ addModule: refuse });
+    await expect(capture.openMic()).rejects.toThrow();
+    delete r.fail.addModule;
+    const mic = await capture.openMic();
+    expect(r.live()).toBe(1);
+    mic.close();
+    expect(r.live()).toBe(0);
+  });
+
+  it.each<[string, Fail]>([
+    ['the context resumes', { resume: hang }],
+    ['the worklet loads', { addModule: hang }],
+  ])('releases at once when abandoned while %s', async (_, fail) => {
+    const r = rig(fail);
+    const a = new AbortController();
+    const opening = capture.openMic(undefined, undefined, undefined, a.signal);
+    await vi.waitFor(() => expect(r.live()).toBe(1));
+    a.abort();
+    await expect(opening).rejects.toThrow();
+    expect(r.live()).toBe(0);
+    expect(r.open()).toBe(0);
+  });
+
+  it('releases at once when abandoned while the spare still loads', async () => {
+    const r = rig({ addModule: hang });
+    void capture.prepareRecorder();
+    const a = new AbortController();
+    const opening = capture.openMic(undefined, undefined, undefined, a.signal);
+    await vi.waitFor(() => expect(r.live()).toBe(1));
+    a.abort();
+    await expect(opening).rejects.toThrow();
+    expect(r.live()).toBe(0);
+    expect(r.open()).toBe(0);
+  });
+
+  it('stops a microphone granted after the start was abandoned', async () => {
+    let grant!: () => void;
+    const r = rig({ gum: () => new Promise<void>((ok) => (grant = ok)) });
+    const a = new AbortController();
+    const opening = capture.openMic(undefined, undefined, undefined, a.signal);
+    a.abort();
+    grant();
+    await expect(opening).rejects.toThrow();
+    expect(r.tracks).toHaveLength(1);
+    expect(r.live()).toBe(0);
+    expect(r.open()).toBe(0);
+  });
+
+  it('tells a listener added late that the input already ended', async () => {
+    const r = rig();
+    const mic = await capture.openMic();
+    Object.assign(r.tracks[0], { readyState: 'ended' });
+    const ended = vi.fn();
+    mic.onEnded(ended);
+    await Promise.resolve();
+    expect(ended).toHaveBeenCalledOnce();
+  });
+});

@@ -37,7 +37,12 @@ let spareCtx: AudioContext | null = null;
 export function prepareRecorder(): Promise<boolean> {
   if (spare || typeof AudioContext === 'undefined')
     return Promise.resolve(!!spare);
-  const ctx = new AudioContext();
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioContext();
+  } catch {
+    return Promise.resolve(false);
+  }
   spareCtx = ctx;
   const p = ctx.audioWorklet.addModule(workletUrl()).then(() => ctx);
   spare = p;
@@ -55,11 +60,13 @@ export function prepareRecorder(): Promise<boolean> {
 }
 
 /// Open the microphone: `deviceId` picks an input; if that device is gone the default one is used and the saved choice
-/// is dropped (`onFallback`).
+/// is dropped (`onFallback`). Until a `Mic` is returned the stream and the context are released here: when this throws, also
+/// because `signal` aborted, every track is stopped and the context closed. After that they are the caller's, to `close`.
 export async function openMic(
   deviceId?: string,
   onFallback?: () => void,
   fullScale = 0.999,
+  signal?: AbortSignal,
 ): Promise<Mic> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported');
   // iOS Safari starts a context made outside a tap suspended, and only a resume inside the tap's call stack counts: do it
@@ -67,7 +74,8 @@ export async function openMic(
   const takenSpare = spare;
   const early = takenSpare ? spareCtx : null;
   const fresh = early ? null : new AudioContext();
-  void (early ?? fresh)!.resume().catch(() => {});
+  let refused = false;
+  void (early ?? fresh)!.resume().catch(() => (refused = true));
   spare = null;
   spareCtx = null;
   const giveUp = () => {
@@ -96,7 +104,7 @@ export async function openMic(
       deviceId &&
       e instanceof DOMException &&
       (e.name === 'OverconstrainedError' || e.name === 'NotFoundError');
-    if (!gone) {
+    if (!gone || signal?.aborted) {
       giveUp();
       throw e;
     }
@@ -110,32 +118,59 @@ export async function openMic(
       throw e2;
     }
   }
-  const track = stream.getAudioTracks()[0];
-  let ctx: AudioContext;
-  if (
-    early &&
-    takenSpare &&
-    (await takenSpare.then(
-      () => true,
-      () => false,
-    ))
-  )
-    ctx = early;
-  else {
-    if (early) void early.close().catch(() => {});
-    ctx = fresh ?? new AudioContext();
-    await ctx.resume();
-    await ctx.audioWorklet.addModule(workletUrl());
+  if (signal?.aborted) {
+    stream.getTracks().forEach((t) => t.stop());
+    giveUp();
+    throw signal.reason;
   }
-  void prepareRecorder(); // the next recording's context
-  const node = new AudioWorkletNode(ctx, 'vl-rec', { numberOfOutputs: 0 });
-  ctx.createMediaStreamSource(stream).connect(node);
+  let ctx = (early ?? fresh)!;
+  let node: AudioWorkletNode | undefined;
+  const release = () => {
+    node?.disconnect();
+    stream.getTracks().forEach((t) => t.stop());
+    void ctx.close().catch(() => {});
+  };
+  // a resume or a worklet load may never end: an abort ends the wait
+  const aborted = new Promise<never>((_, no) =>
+    signal?.addEventListener('abort', () => no(signal.reason), { once: true }),
+  );
+  aborted.catch(() => {});
+  const wait = <T>(p: Promise<T>) => Promise.race([p, aborted]);
+  let track: MediaStreamTrack;
+  let settings: MediaTrackSettings;
+  try {
+    track = stream.getAudioTracks()[0];
+    settings = track.getSettings();
+    const spareLoaded =
+      !!early &&
+      (await wait(
+        takenSpare!.then(
+          () => true,
+          () => false,
+        ),
+      ));
+    if (!spareLoaded || refused) {
+      if (early) {
+        void early.close().catch(() => {});
+        ctx = new AudioContext();
+      }
+      await wait(ctx.resume());
+      await wait(ctx.audioWorklet.addModule(workletUrl()));
+    }
+    void prepareRecorder(); // the next recording's context
+    node = new AudioWorkletNode(ctx, 'vl-rec', { numberOfOutputs: 0 });
+    ctx.createMediaStreamSource(stream).connect(node);
+  } catch (e) {
+    release();
+    void prepareRecorder();
+    throw e;
+  }
   const sinks = new Set<(c: Float32Array) => void>();
   node.port.onmessage = (e: MessageEvent<Float32Array>) =>
     sinks.forEach((s) => s(e.data));
   return {
     rate: ctx.sampleRate,
-    settings: track.getSettings(),
+    settings,
     label: track.label,
     start(onLevel, onBlock, keep = true) {
       const chunks: Float32Array[] = [];
@@ -169,12 +204,10 @@ export async function openMic(
       };
     },
     onEnded(cb) {
-      track.addEventListener('ended', cb, { once: true });
+      // the input may have gone while the microphone was opening: that event is not sent again
+      if (track.readyState === 'ended') queueMicrotask(cb);
+      else track.addEventListener('ended', cb, { once: true });
     },
-    close() {
-      node.disconnect();
-      stream.getTracks().forEach((t) => t.stop());
-      void ctx.close();
-    },
+    close: release,
   };
 }

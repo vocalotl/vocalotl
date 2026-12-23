@@ -1,13 +1,14 @@
 // The flow of one take: before you start, sound check, reading, analysis, and the result or the reason it was not saved.
 // It owns the microphone, the running recorder and the timer; App.svelte draws the screen of the current `step`.
 import { decodeFile } from './audio';
-import { openMic, REQUESTED, type Mic, type Recorder } from './capture';
+import { REQUESTED, type Mic, type Recorder } from './capture';
 import { analyze, analyzeFile, checkAudio, resample16k } from './client';
 import { pendingDelete } from './deferredDelete.svelte';
 import { saveTake } from './destination';
 import type { CheckReport } from './dsp';
 import { explainError } from './errors';
 import { CHECK_S, LevelTracker, meterPos, zoneOf } from './level';
+import { MicHolder } from './micholder';
 import { listMics, rememberMic, savedMic, type MicInfo } from './micpref';
 import {
   DEFAULT_PASSAGE,
@@ -117,7 +118,7 @@ export class TakeFlow {
       : null,
   );
 
-  #mic: Mic | null = null;
+  readonly #held = new MicHolder();
   #recorder: Recorder | null = null;
   #tracker: LevelTracker | null = null;
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -159,8 +160,21 @@ export class TakeFlow {
     location.hash = '#/';
   };
 
-  /** The app closes: no timer is left running. */
-  dispose = () => clearInterval(this.#timer);
+  /** The app closes: no timer and no microphone is left running. */
+  dispose = () => {
+    clearInterval(this.#timer);
+    this.#closeMic();
+  };
+
+  /** The Home route was left. A microphone still being opened for a take is abandoned. */
+  leaveStart = () => {
+    if (
+      this.step === 'start' ||
+      this.step === 'first-use' ||
+      this.step === 'results'
+    )
+      this.#closeMic();
+  };
 
   /** After a take that was not saved: the microphone is still open and checked, so back to the text; a file goes to Home. */
   retake = () => {
@@ -189,8 +203,7 @@ export class TakeFlow {
       return;
     }
     try {
-      await this.#openMic(savedMic());
-      this.#beginCheck();
+      if (await this.#openMic(savedMic())) this.#beginCheck();
     } catch (e) {
       this.error = explainError(e);
     }
@@ -224,8 +237,7 @@ export class TakeFlow {
     try {
       this.#closeMic();
       rememberMic(id);
-      await this.#openMic(id);
-      this.#beginCheck();
+      if (await this.#openMic(id)) this.#beginCheck();
     } catch (e) {
       const msg = explainError(e);
       this.reset(); // clears the error, so it is set after
@@ -233,20 +245,24 @@ export class TakeFlow {
     }
   };
 
-  async #openMic(id: string | undefined) {
-    const mic = await openMic(
+  get #mic() {
+    return this.#held.mic;
+  }
+  /** False if it was abandoned before it was ready. */
+  async #openMic(id: string | undefined): Promise<boolean> {
+    const mic = await this.#held.open(
       id,
       () => rememberMic(undefined),
       this.thresholds?.fullScale,
     );
-    this.#mic = mic;
+    if (!mic) return false;
     this.micLabel = mic.label;
     this.micId = mic.settings.deviceId;
     await this.refreshMics();
+    return this.#mic === mic;
   }
   #closeMic() {
-    this.#mic?.close();
-    this.#mic = null;
+    this.#held.close();
   }
   get #micKey() {
     return this.micId ?? this.micLabel;
@@ -314,10 +330,14 @@ export class TakeFlow {
     this.step = 'passage';
   };
   async #finishCheck() {
+    const mic = this.#mic;
     const audio = this.#stopTake();
-    if (!audio || !this.#mic) return;
+    if (!audio || !mic) return;
     try {
-      this.check = await checkAudio(audio, this.#mic.rate);
+      const report = await checkAudio(audio, mic.rate);
+      // the take was left while the check ran
+      if (this.#mic !== mic) return;
+      this.check = report;
       this.checkFlags = findingsToFlags(
         this.check.findings,
         this.#settingsFlags(),
@@ -329,6 +349,7 @@ export class TakeFlow {
         });
       this.step = 'check-result';
     } catch (e) {
+      if (this.#mic !== mic) return;
       const msg = explainError(e);
       this.reset();
       this.error = msg;
@@ -362,6 +383,7 @@ export class TakeFlow {
     const f = input.files?.[0];
     input.value = ''; // the same file can be chosen again
     if (!f) return;
+    this.#closeMic(); // the file takes the place of a microphone still opening
     if (!storageSettings.introduced) {
       this.#pendingFile = f;
       this.step = 'first-use';

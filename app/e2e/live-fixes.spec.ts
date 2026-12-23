@@ -71,8 +71,8 @@ test.describe('microphone lifetime', () => {
       .toBe(0);
   });
 
-  // Live.svelte: after the microphone opens, a screen already left closes it and starts nothing (the guard after `pm.open()`; the
-  // test above passes on the later guard alone, which stops a session that was already started).
+  // Live.svelte: a screen left while the microphone opens starts nothing (the test above also passes if a session is started and
+  // then stopped).
   test('leaving Live while the microphone is still opening starts no live session', async ({ page }) => {
     await page.addInitScript(() => {
       const posts: string[] = ((

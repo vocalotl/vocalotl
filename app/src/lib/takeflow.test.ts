@@ -209,6 +209,92 @@ describe('a microphone take', () => {
   });
 });
 
+describe('a start that fails or is abandoned', () => {
+  /** The next microphone waits until it is granted. */
+  const pending = () => {
+    let grant!: (m: Mic) => void;
+    vi.mocked(openMic).mockImplementationOnce(
+      () => new Promise((ok) => (grant = ok)),
+    );
+    return (m: Mic) => grant(m);
+  };
+  const abandons: [string, () => void][] = [
+    ['reset', () => flow.reset()],
+    ['the Home route is left', () => flow.leaveStart()],
+    ['the app closes', () => flow.dispose()],
+    ['a file is chosen', () => void flow.chooseFile(chosen(new File([], 'a')))],
+  ];
+  it.each(abandons)('%s while the microphone opens', async (_, abandon) => {
+    vi.mocked(decodeFile).mockRejectedValue(new Error('x'));
+    const grant = pending();
+    const started = flow.startMic();
+    abandon();
+    grant(first);
+    await started;
+    expect(first.close).toHaveBeenCalledOnce();
+    expect(first.start).not.toHaveBeenCalled();
+    expect(flow.step).toBe('start');
+  });
+
+  it('reset while the inputs are listed: no check starts, also for a checked microphone', async () => {
+    await checkDone();
+    flow.reset();
+    const again = mic();
+    vi.mocked(openMic).mockResolvedValue(again);
+    const started = flow.startMic();
+    await Promise.resolve();
+    await Promise.resolve();
+    flow.reset();
+    await started;
+    expect(again.close).toHaveBeenCalledOnce();
+    expect(flow.step).toBe('start');
+  });
+
+  it('Record pressed twice keeps one microphone', async () => {
+    const one = pending();
+    const two = pending();
+    const starts = [flow.startMic(), flow.startMic()];
+    const [a, b] = [mic('a'), mic('b')];
+    one(a);
+    two(b);
+    await Promise.all(starts);
+    expect(a.close).toHaveBeenCalledOnce();
+    expect(b.close).not.toHaveBeenCalled();
+    expect(b.start).toHaveBeenCalledOnce();
+  });
+
+  it('reset while another microphone opens', async () => {
+    await checkDone();
+    const grant = pending();
+    const picked = flow.pickMic('b');
+    flow.reset();
+    const b = mic('b');
+    grant(b);
+    await picked;
+    expect(b.close).toHaveBeenCalledOnce();
+    expect(flow.step).toBe('start');
+  });
+
+  it('a sound check that fails closes the microphone', async () => {
+    vi.mocked(checkAudio).mockRejectedValue(new Error('worker-failed'));
+    await checkDone();
+    expect(first.close).toHaveBeenCalledOnce();
+    expect(flow.step).toBe('start');
+    expect(flow.error).not.toBe('');
+  });
+
+  it('a sound check answered after the take was left changes nothing', async () => {
+    let answer!: (r: CheckReport) => void;
+    vi.mocked(checkAudio).mockReturnValue(new Promise((ok) => (answer = ok)));
+    await checkDone();
+    flow.reset();
+    answer(report());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.close).toHaveBeenCalledOnce();
+    expect(flow.step).toBe('start');
+  });
+});
+
 describe('storing the take', () => {
   const read = async () => {
     await checkDone();

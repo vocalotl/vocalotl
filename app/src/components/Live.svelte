@@ -109,9 +109,7 @@
       )
       .finally(() => (sessionsLoaded = true));
   });
-  let destroyed = false;
   onDestroy(() => {
-    destroyed = true;
     stop();
     local.stop();
     for (const k of [...mem.keys()]) local.forget(k);
@@ -133,23 +131,22 @@
     starting = true;
     release();
     const mic = await pm.open();
-    if (destroyed) {
-      pm.close();
-      return;
-    }
+    // abandoned: `stop` has tidied up
+    if (mic === undefined) return;
     if (!mic) {
       starting = false;
       return;
     }
-    buffer = new ReplayBuffer(mic.rate);
-    const s = new LiveSession(mic, changed, 60, (b) => buffer?.push(b));
-    session = s;
-    mic.onEnded(() => {
-      if (session !== s) return;
-      stop();
-      pm.error = 'Microphone lost. Reconnect it, then press Start.';
-    });
+    let s: LiveSession | null = null;
     try {
+      buffer = new ReplayBuffer(mic.rate);
+      s = new LiveSession(mic, changed, 60, (b) => buffer?.push(b));
+      session = s;
+      mic.onEnded(() => {
+        if (session !== s) return;
+        stop();
+        pm.error = 'Microphone lost. Reconnect it, then press Start.';
+      });
       await s.start();
     } catch (e) {
       if (session !== s) return;
@@ -159,10 +156,6 @@
     }
     // stopped while waiting (the microphone went away, or the screen was left): `stop` has ended it, or another has started
     if (session !== s) return;
-    if (destroyed) {
-      stop();
-      return;
-    }
     axisHeld = axisFor(target, startHz, own);
     t0 = performance.now();
     heardS = 0;
@@ -201,7 +194,7 @@
     starting = false;
   }
   function hidden() {
-    if (document.hidden && listening) stop();
+    if (document.hidden && (listening || starting)) stop();
   }
   function release() {
     local.forget('take');
