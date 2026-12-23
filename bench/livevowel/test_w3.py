@@ -1,6 +1,6 @@
 """Tests of the whole-vowel study's guard and decoders on synthetic data: python3 bench/livevowel/test_w3.py"""
 
-import hashlib, json, os, sys, unittest
+import contextlib, hashlib, io, json, os, sys, tempfile, unittest
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,6 +44,32 @@ class Groups(unittest.TestCase):
         self.assertEqual(
             [GR.few(n) for n in (0, 3, 12)], ["none", "fewer than 10", "12"]
         )
+
+    def test_the_groups_come_from_a_private_folder(self):
+        row = lambda s, part: "\t".join([s, "", "", "", "", part]) + "\n"
+        files = {
+            "c.txt": "".join(row(f"c{i}", "confirm") for i in range(12)),
+            "t.txt": row("t0", "train") + row("k0", "check"),
+            "groups_commonvoice.json": '{"groups": [["c0", "t0"]]}',
+        }
+        with tempfile.TemporaryDirectory() as d:
+
+            def put(name, text):
+                with open(f"{d}/{name}", "w") as f:
+                    f.write(text)
+
+            for name, text in files.items():
+                put(name, text)
+            args = [f"{d}/c.txt", f"{d}/t.txt", d]
+            with self.assertRaisesRegex(FileNotFoundError, "cv_validation.json"):
+                GR.main(args)
+            put("cv_validation.json", '{"dataset_of_speaker": {"c0": "x", "t0": "x"}}')
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                GR.main(args)
+            self.assertIn("to drop: fewer than 10", out.getvalue())
+            with self.assertRaises(SystemExit):
+                GR.main(args[:2])
 
 
 class Criteria(unittest.TestCase):

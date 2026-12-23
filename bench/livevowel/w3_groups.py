@@ -1,12 +1,13 @@
 """Same voice under two Common Voice ids: the private confirm list of the whole-vowel study against its training and explore speakers.
-   python3 -I bench/livevowel/w3_groups.py CONFIRM.txt TRAIN.txt
+   python3 -I bench/livevowel/w3_groups.py CONFIRM.txt TRAIN.txt PRIVATE_DIR
 CONFIRM: lv3_speakers.txt; TRAIN: livereso2_speakers_v2.txt (its `train` rows trained the labeller, its `check` rows are the explore speakers; the
-other rows were scored in an earlier live study). The groups are data/validation/groups_commonvoice.json (ECAPA cosine >= 0.758). Prints counts
+other rows were scored in an earlier live study). PRIVATE_DIR holds groups_commonvoice.json (ECAPA cosine >= 0.758) and cv_validation.json,
+files of the private repository vocalotl/vocalotl-data that must never be in this one (data/validation/README.md). Prints counts
 only, never one under 10. A confirm speaker who shares a voice with a training or explore speaker would have to be dropped before the freeze."""
 
 import json, os, sys
 
-VAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../data/validation")
+PRIVATE = ("groups_commonvoice.json", "cv_validation.json")
 
 
 def matches(confirm, others, groups):
@@ -20,7 +21,22 @@ def few(n):
     return "none" if n == 0 else "fewer than 10" if n < 10 else str(n)
 
 
+def private(folder):
+    """The two private files, or an error that names the missing one."""
+    out = []
+    for name in PRIVATE:
+        p = os.path.join(folder, name)
+        if not os.path.isfile(p):
+            raise FileNotFoundError(f"{name} is private: fetch it from vocalotl-data")
+        with open(p, encoding="utf-8") as f:
+            out.append(json.load(f))
+    return out
+
+
 def main(a):
+    if len(a) != 3:
+        sys.exit(__doc__)
+    d, v = private(a[2])
     rows = [
         [l.rstrip("\n").split("\t") for l in open(p, encoding="utf-8")] for p in a[:2]
     ]
@@ -29,10 +45,8 @@ def main(a):
     split = {}
     for f in rows[1]:
         split.setdefault(f[5], set()).add(bare(f[0]))
-    d = json.load(open(f"{VAL}/groups_commonvoice.json"))
     groups = [[bare(s) for s in g] for g in d["groups"]]
-    seen = json.load(open(f"{VAL}/results/cv_validation.json"))["dataset_of_speaker"]
-    seen = {bare(s) for s in seen}
+    seen = {bare(s) for s in v["dataset_of_speaker"]}
     print("confirm", len(confirm), "compared by voice:", few(len(confirm & seen)))
     drop = set()
     for k, v in sorted(split.items()):

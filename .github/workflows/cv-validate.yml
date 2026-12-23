@@ -1,6 +1,6 @@
 # Common Voice split-integrity and channel checks in ONE job: speaker-embedding duplicates (ECAPA), band limits, conflicting-gender client_ids.
-# Reads the audio from the private data repo releases (DATA_REPO_TOKEN). Embeddings and audio never leave the job; the artifact holds hashed speaker ids,
-# cosine scores of candidate duplicate pairs and per-speaker band-limit counts only (scripts/cv_validate.py).
+# Reads the audio from the private data repo releases (DATA_REPO_TOKEN). Embeddings and audio never leave the job. The result file goes only to the
+# private release cv-validate of vocalotl/vocalotl-data; the log has counts only, never one under 10 (scripts/cv_validate.py). No artifact.
 name: cv-validate
 on:
   workflow_dispatch:
@@ -14,6 +14,9 @@ on:
       limit_speakers:
         description: "Test run: first N speakers only (0 = all)"
         default: "0"
+
+permissions:
+  contents: read
 
 jobs:
   validate:
@@ -40,12 +43,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
-          python3 data/validation/scripts/cv_validate.py cv_validation.json --speakers "data/splits/${{ inputs.split }}" \
-            --datasets "${{ inputs.datasets }}" --limit-speakers ${{ inputs.limit_speakers }} | tee cv_validation.log
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cv-validation
-          path: |
-            cv_validation.json
-            cv_validation.log
-          retention-days: 90
+          set -euo pipefail
+          umask 077
+          python3 data/validation/scripts/cv_validate.py "$RUNNER_TEMP/cv_validation.r$GITHUB_RUN_ID.json" --speakers "data/splits/${{ inputs.split }}" \
+            --datasets "${{ inputs.datasets }}" --limit-speakers ${{ inputs.limit_speakers }} 2> "$RUNNER_TEMP/err.txt" \
+            || { echo "failed: $(grep -oE '^[A-Za-z.]*(Error|Exception)' "$RUNNER_TEMP/err.txt" | tail -1)"; exit 1; }
+      - name: Result to the private release cv-validate
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          R=vocalotl/vocalotl-data
+          test "$(gh api "repos/$R" --jq .private)" = true
+          gh release view cv-validate -R $R > /dev/null 2>&1 || gh release create cv-validate -R $R --title cv-validate --notes "Results of the workflow cv-validate, one per run (private)" > /dev/null
+          gh release upload cv-validate "$RUNNER_TEMP/cv_validation.r$GITHUB_RUN_ID.json" -R $R
+          rm -f "$RUNNER_TEMP/cv_validation.r$GITHUB_RUN_ID.json" "$RUNNER_TEMP/err.txt"
