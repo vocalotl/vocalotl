@@ -3,7 +3,7 @@
    python3 -I bench/livebreath5/criteria5.py ready SIM.jsonl     exit 1 unless the lines can be judged (run before the marker; no figure read)
    python3 -I bench/livebreath5/criteria5.py judge SIM.jsonl     each criterion's value, limit and verdict (confirm, once)
    python3 -I bench/livebreath5/criteria5.py power SIM.jsonl     the share of simulated studies that pass: N_CONFIRM speakers, half of each
-sex, drawn with replacement from the given speakers
+sex, drawn with replacement from the given speakers; then the same with the places drawn too, as many as confirm has (ROOMS, BABBLES), all new
 Measures as score5.py: what the app would show, against the local voice over noise. A criterion's figure from its speakers': `share` the upper
 end of the one-sided 95 % Wilson interval; `bound` mean + 1.645 SE. Prints pooled figures only."""
 
@@ -15,6 +15,7 @@ import score5 as S
 NEW, OLD, ROUND4 = "N2:r12/0.01/6", "V60", "N2"
 RULES = [OLD, ROUND4, NEW, NEW + ":c30"]
 N_CONFIRM, STUDIES, SEED = 240, 4000, 5
+ROOMS, BABBLES = 5, 7  # places of the ARTE database
 Z1, Z80 = 1.645, 0.8416
 
 
@@ -231,7 +232,35 @@ def power(units, studies=STUDIES):
         n = round(N_CONFIRM * len(v) / len(units) / 10) * 10
         print(f"{c:70s} n~{n:3d} (least {least})  mean {st.fmean(v):+.3f}  SD {st.stdev(v):.3f}  limit {limit:+.2f}  power {won[c] / studies:.3f}  80 % up to {worst_true(how, limit, v, n):+.3f}")  # fmt: skip
     print(f"{'every criterion':70s} power {won['every criterion'] / studies:.3f}")
+    new_places(units, figs, rng, studies)
     old_limits(units)
+
+
+def new_places(units, figs, rng, studies):
+    """The share of studies that pass when the places are a draw as well: a forecast for places nobody has heard, where `power` takes the
+    places of the given speakers as the only ones. Each drawn place gets the same number of speakers, taken from those who had it."""
+    by = {k: {} for k in ("room", "babble")}
+    for i, u in enumerate(units):
+        for k, recs in by.items():
+            recs.setdefault(u["conds"][f"{k} 20"]["rec"], []).append(i)
+    won = dict.fromkeys([*figs, "every criterion"], 0)
+    for _ in range(studies):
+        pick = {}
+        for k, n in (("room", ROOMS), ("babble", BABBLES)):
+            drawn = rng.choices(sorted(by[k]), k=n)
+            pick[k] = [rng.choice(by[k][drawn[j % n]]) for j in range(N_CONFIRM)]
+        every = True
+        for c, v in figs.items():
+            how, limit, least, _ = CRITERIA[c]
+            x = [v[i] for i in pick["babble" if "babble" in c else "room"] if v[i] is not None]  # fmt: skip
+            good = len(x) >= least and value(how, x) <= limit
+            won[c] += good
+            every &= good
+        won["every criterion"] += every
+    print(f"with places drawn too, {ROOMS} of {len(by['room'])} rooms and {BABBLES} of {len(by['babble'])} places full of voices, with replacement:")  # fmt: skip
+    for c, n in won.items():
+        if n < 0.995 * studies or c == "every criterion":
+            print(f"{c:70s} passes {n / studies:.3f}")
 
 
 if __name__ == "__main__":
