@@ -6,11 +6,11 @@ import { saveTake } from './destination';
 import type { CheckReport } from './dsp';
 import { justSaved } from './sessionsStore.svelte';
 import { updateSettings } from './settingsStore.svelte';
-import { parseHash, router, startRouter } from './router.svelte';
+import { parseHash, router, startRouter, sessionHash } from './router.svelte';
 import { memoryAudio } from './storage';
 import {
   isFocusStep,
-  sessionHash,
+  MIC_HELD_MS,
   stepperOf,
   TakeFlow,
 } from './takeflow.svelte';
@@ -999,9 +999,10 @@ describe('an analysis worker that stops answering', () => {
       await vi.advanceTimersByTimeAsync(300_000);
       await done;
       expect(flow.error).not.toBeNull();
-      // neither analysing nor recording, so no question on leaving
-      expect(flow.step).toBe(source === 'a file' ? 'start' : 'passage');
-      if (source === 'a file') await checkDone();
+      // the microphone was not kept on for it, and a new one lands on the text
+      expect(flow.step).toBe('start');
+      if (source === 'a recording') expect(first.close).toHaveBeenCalled();
+      await checkDone();
       flow.startReading();
       await vi.advanceTimersByTimeAsync(1000);
       await flow.stopReading();
@@ -1177,5 +1178,57 @@ describe('opening the microphone', () => {
     expect(flow.error).toEqual(MIC_BLOCKED);
     flow.leaveHome();
     expect(flow.error).toBeNull();
+  });
+});
+
+describe('the microphone during a long analysis', () => {
+  it('is closed, and the take is still saved', async () => {
+    const analysis = slowAnalysis();
+    await toReading();
+    await vi.advanceTimersByTimeAsync(1000);
+    const done = flow.stopReading();
+    await vi.advanceTimersByTimeAsync(MIC_HELD_MS - 1);
+    expect(first.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(first.close).toHaveBeenCalledOnce();
+    expect(flow.step).toBe('analyzing');
+    analysis.answer();
+    await done;
+    expect(saveTake).toHaveBeenCalledOnce();
+  });
+
+  it('after a failed check, Again opens it on the text', async () => {
+    let answer!: () => void;
+    const late = new Promise<void>((ok) => (answer = ok));
+    vi.mocked(analyze).mockImplementation(async () => {
+      await late;
+      return { fatal: { reason: 'speech' } as never };
+    });
+    await checkDone();
+    flow.saveThis = false;
+    flow.startReading();
+    await vi.advanceTimersByTimeAsync(1000);
+    const done = flow.stopReading();
+    await vi.advanceTimersByTimeAsync(MIC_HELD_MS);
+    answer();
+    await done;
+    expect(flow.step).toBe('not-saved');
+    const again = mic();
+    vi.mocked(openMic).mockResolvedValue(again);
+    flow.retake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flow.step).toBe('passage');
+    expect(flow.saveThis).toBe(false);
+    flow.startReading();
+    expect(again.start).toHaveBeenCalledOnce();
+  });
+
+  it('is kept when the analysis is done in time', async () => {
+    failedTake();
+    await toReading();
+    await vi.advanceTimersByTimeAsync(1000);
+    await flow.stopReading();
+    await vi.advanceTimersByTimeAsync(MIC_HELD_MS * 2);
+    expect(first.close).not.toHaveBeenCalled();
   });
 });

@@ -7,13 +7,14 @@ import { DotStream } from './dotstream';
 import type { BreathReading } from './dsp';
 import { Classifier, HOP_S, type Frame } from './livepitch';
 import { MEASURES } from './livemeasures';
+import { BACKLOG_S, LiveStream } from './livestream';
+
+export { BACKLOG_S };
 
 /** A worker that has not loaded, or answered a session, within this is given up (ms). */
 export const READY_MS = 20_000;
 /** A breathiness reading of audio this much older than the newest sent is not shown (s). */
 export const STALE_S = 1;
-/** With this much audio sent and not yet taken in, the breathiness stream is dropped and started again (s): the queue stays bounded. */
-export const BACKLOG_S = 3;
 
 interface Live {
   w: Worker;
@@ -21,6 +22,8 @@ interface Live {
   loaded: Promise<number>;
   /** Rejects if it fails: it cannot load, it throws, or it does not load in time. It is then ended and the next use makes a new one. */
   failed: Promise<never>;
+  /** End it as a failed one. */
+  drop(): void;
 }
 
 /** One cached worker of a kind: made on first use, kept while it works, never cached once it has failed. */
@@ -32,8 +35,15 @@ function keeper(make: () => Worker) {
     let loaded!: (bytes: number) => void;
     let fail!: (e: Error) => void;
     const failed = new Promise<never>((_, no) => (fail = no));
+    const drop = () => {
+      clearTimeout(timer);
+      if (live === entry) live = null;
+      w.terminate();
+      fail(new Error('worker-failed'));
+    };
     const entry: Live = {
       w,
+      drop,
       loaded: Promise.race([
         new Promise<number>((ok) => (loaded = ok)),
         failed,
@@ -42,12 +52,6 @@ function keeper(make: () => Worker) {
     };
     failed.catch(() => {});
     entry.loaded.catch(() => {});
-    const drop = () => {
-      clearTimeout(timer);
-      if (live === entry) live = null;
-      w.terminate();
-      fail(new Error('worker-failed'));
-    };
     const timer = setTimeout(drop, READY_MS);
     w.addEventListener('error', drop);
     w.addEventListener('messageerror', drop);
@@ -104,7 +108,19 @@ export async function warmLive(): Promise<number> {
   return bytes[0] + bytes[1] + bytes[2];
 }
 
-let sessions = 0;
+type Frames = {
+  type: 'frames';
+  frames: Frame[];
+  revised: Frame[];
+  sent: number;
+  session: number;
+};
+type Breath = {
+  type: 'breath';
+  reading: BreathReading | null;
+  session: number;
+  upto: number;
+};
 
 export class LiveSession {
   /** All frames of this session, the newest last (trimmed to `keepS`). */
@@ -115,24 +131,15 @@ export class LiveSession {
   breath: BreathReading | null = null;
   /** Latency samples (ms) of the session, for the e2e measurement. */
   latencies: number[] = [];
-  readonly #id = ++sessions;
   readonly #pitch: Live;
-  readonly #breathW: Live | null;
+  readonly #pitchStream: LiveStream<Frames>;
+  readonly #breath: LiveStream<Breath> | null;
   /** The resonance dots of this session; null while resonance is not available. */
   readonly vowels: DotStream | null;
-  /** The id of the breathiness stream: a new one after a backlog, so that nothing of the dropped one is taken. */
-  #breathId = this.#id;
-  /** Whether the breathiness worker has answered `init`: until then no audio is sent to it. */
-  #breathOn = false;
-  /** Samples sent in the breathiness stream, and those its worker has said it took in. */
-  #sent = 0;
-  #taken = 0;
   #rec: Recorder | null = null;
   #stopped = false;
   /** Ends the wait for the pitch worker: nothing will answer a stopped session. */
   #abort: () => void = () => {};
-  #listener: (e: MessageEvent) => void = () => {};
-  #breathListener: (e: MessageEvent) => void = () => {};
   #ready: Promise<void>;
   constructor(
     private readonly mic: Mic,
@@ -141,115 +148,56 @@ export class LiveSession {
     private readonly onBlock?: (block: Float32Array) => void,
   ) {
     this.#pitch = pitchWorker();
-    this.#breathW = breathWorker();
+    const breath = breathWorker();
     const vowels = vowelWorker();
     this.vowels = vowels && new DotStream(vowels, mic.rate, onChange, keepS);
-    if (this.#breathW) {
-      this.#breathListener = (e: MessageEvent) => this.#breathMessage(e);
-      this.#breathW.w.addEventListener('message', this.#breathListener);
-      this.#breathW.w.postMessage({
-        type: 'init',
-        rate: mic.rate,
-        session: this.#breathId,
+    this.#breath =
+      breath &&
+      new LiveStream<Breath>(breath, mic.rate, {
+        reply: (m) => {
+          if (m.type !== 'breath') return;
+          this.#show(this.#breath!.behindS > STALE_S ? null : m.reading);
+        },
+        restart: () => this.#show(null),
+        fail: () => this.#show(null),
       });
-      this.#breathW.failed.catch(() => {
-        this.#breathOn = false;
-        this.#show(null);
-      });
-    }
+    this.#pitchStream = new LiveStream<Frames>(
+      this.#pitch,
+      mic.rate,
+      {
+        reply: (m) => {
+          if (m.type !== 'frames') return;
+          this.#apply(m.frames, m.revised);
+          const end = performance.now();
+          this.latencies.push(end - m.sent);
+          if (this.latencies.length > 400) this.latencies.shift();
+          // readable from tests and devtools: performance.getEntriesByName('vl-live-latency')
+          performance.measure('vl-live-latency', { start: m.sent, end });
+          this.onChange();
+        },
+      },
+      // its replies do not count what it took in: no new stream
+      Infinity,
+    );
     let timer: ReturnType<typeof setTimeout>;
-    const ready = new Promise<void>((ok, no) => {
-      timer = setTimeout(() => no(new Error('worker-failed')), READY_MS);
+    const answer = new Promise<void>((ok, no) => {
       this.#abort = ok;
-      this.#listener = (e: MessageEvent) => {
-        const m = e.data as
-          | { type: 'ready'; session: number }
-          | { type: 'loaded' | 'error'; session?: undefined }
-          | {
-              type: 'frames';
-              frames: Frame[];
-              revised: Frame[];
-              sent: number;
-              session: number;
-            };
-        // replies to an earlier session may still be on their way
-        if (m.session !== this.#id) return;
-        if (m.type === 'ready') return ok();
-        if (m.type !== 'frames') return;
-        this.#apply(m.frames, m.revised);
-        const end = performance.now();
-        const ms = end - m.sent;
-        this.latencies.push(ms);
-        if (this.latencies.length > 400) this.latencies.shift();
-        // readable from tests and devtools: performance.getEntriesByName('vl-live-latency')
-        performance.measure('vl-live-latency', { start: m.sent, end });
-        this.onChange();
-      };
-      this.#pitch.w.addEventListener('message', this.#listener);
+      timer = setTimeout(() => {
+        this.#pitch.drop();
+        no(new Error('worker-failed'));
+      }, READY_MS);
+      void this.#pitchStream.ready.then(ok);
     });
-    this.#ready = Promise.race([ready, this.#pitch.failed]).finally(() =>
+    this.#ready = Promise.race([answer, this.#pitch.failed]).finally(() =>
       clearTimeout(timer),
     );
     this.#ready.catch(() => {});
-    this.#pitch.w.postMessage({
-      type: 'init',
-      rate: mic.rate,
-      session: this.#id,
-    });
   }
 
   #show(reading: BreathReading | null) {
     if (this.#stopped || (reading === null && this.breath === null)) return;
     this.breath = reading;
     this.onChange();
-  }
-
-  #breathMessage(e: MessageEvent) {
-    const m = e.data as
-      | { type: 'ready'; session: number }
-      | { type: 'loaded' | 'error'; session?: undefined }
-      | {
-          type: 'breath';
-          reading: BreathReading | null;
-          session: number;
-          upto: number;
-        };
-    if (m.session !== this.#breathId) return;
-    if (m.type === 'ready') {
-      this.#breathOn = true;
-      this.#sent = 0;
-      this.#taken = 0;
-    } else if (m.type === 'breath') {
-      this.#taken = m.upto;
-      this.#show(
-        this.#sent - m.upto > STALE_S * this.mic.rate ? null : m.reading,
-      );
-    }
-  }
-
-  /** A copy of the block for the breathiness worker, unless it is not there. A worker too far behind gets a new stream: audio left
-   *  out of a stream would join what is on both sides of the gap. */
-  #breathBlock(block: Float32Array) {
-    if (!this.#breathW || !this.#breathOn) return;
-    if (this.#sent - this.#taken > BACKLOG_S * this.mic.rate) {
-      this.#breathW.w.postMessage({ type: 'reset', session: this.#breathId });
-      this.#breathId = ++sessions;
-      this.#breathOn = false;
-      this.#breathW.w.postMessage({
-        type: 'init',
-        rate: this.mic.rate,
-        session: this.#breathId,
-      });
-      this.#show(null);
-      return;
-    }
-    this.#sent += block.length;
-    const copy = block.slice();
-    this.#breathW.w.postMessage(
-      { type: 'block', audio: copy, sent: 0, session: this.#breathId },
-      [copy.buffer],
-    );
-    if (this.#sent - this.#taken > STALE_S * this.mic.rate) this.#show(null);
   }
 
   /** New frames, and earlier ones that changed (only the start of a voiced run, filled in from a gap once the run is long enough). */
@@ -283,13 +231,16 @@ export class LiveSession {
       onLevel,
       (audio) => {
         this.onBlock?.(audio);
-        // before the pitch post, which takes the block's buffer away
-        this.#breathBlock(audio);
+        // before the pitch stream, which takes the block's buffer away
+        if (this.#breath) {
+          this.#breath.block(audio);
+          if (this.#breath.behindS > STALE_S) this.#show(null);
+        }
         this.vowels?.block(audio);
-        this.#pitch.w.postMessage(
-          { type: 'block', audio, sent: performance.now(), session: this.#id },
-          [audio.buffer],
-        );
+        this.#pitchStream.block(audio, {
+          give: true,
+          sent: performance.now(),
+        });
       },
       false,
     );
@@ -302,10 +253,8 @@ export class LiveSession {
     this.#abort();
     this.#rec?.stop();
     this.#rec = null;
-    this.#pitch.w.removeEventListener('message', this.#listener);
-    this.#pitch.w.postMessage({ type: 'reset', session: this.#id });
-    this.#breathW?.w.removeEventListener('message', this.#breathListener);
-    this.#breathW?.w.postMessage({ type: 'reset', session: this.#breathId });
+    this.#pitchStream.stop();
+    this.#breath?.stop();
     this.vowels?.stop();
   }
 }
