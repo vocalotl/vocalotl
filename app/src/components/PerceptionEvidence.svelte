@@ -3,14 +3,12 @@
   // (docs/design/mockups/perception-evidence.html, with the owner's "fewer words" rule of 2026-12-18).
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
-  import Lock from '@lucide/svelte/icons/lock';
   import Card from '../design/Card.svelte';
   import Badge from '../design/Badge.svelte';
   import EvTable from './EvTable.svelte';
   import { BAND_TITLE } from '../lib/perception';
   import {
     BAND_RANGE,
-    EARS_BANDS,
     EARS_SUMMARY,
     LISTENERS,
     RERUNS,
@@ -18,8 +16,6 @@
     SAA_PITCH,
     TEST1_BANDS,
     TEST1_GROUPS,
-    TEST1_STEPS,
-    pct1,
   } from '../lib/perceptionEvidence';
   import { loadM3Model } from '../lib/m3';
 
@@ -42,27 +38,19 @@
   <p class="sub">{version}</p>
 
   <Card as="section" aria-labelledby="e1">
-    <h2 id="e1">1,254 held-out voices</h2>
+    <h2 id="e1">1,250 held-out voices</h2>
     <EvTable
       id="e1"
-      head={['Band', 'Score', 'Voices', 'Mean score', 'Labelled female']}
+      head={['Band', 'Score', 'Voices', 'Labelled female']}
       rows={
         TEST1_BANDS.map((b, i) => [
-          BAND_TITLE[i],
+          [BAND_TITLE[0], 'In between', BAND_TITLE[4]][i],
           BAND_RANGE[i],
           b.n,
-          b.mean,
-          pct1(b.f, b.n),
+          b.f,
         ])
       }
-      bars={TEST1_BANDS.map((b) => b.f / b.n)}
-    />
-    <h3 id="e1b">Score against outcome, ten steps</h3>
-    <EvTable
-      id="e1b"
-      head={['Step', 'Voices', 'Mean score', 'Labelled female']}
-      rows={TEST1_STEPS.map((r) => [`${r[0]} of 10`, r[1], r[2], r[3]])}
-      bars={TEST1_STEPS.map((r) => Number(r[3]))}
+      bars={TEST1_BANDS.map((b) => (Number.parseFloat(b.f) || 0) / 100)}
     />
     <h3 id="e1c">By dataset</h3>
     <EvTable
@@ -74,26 +62,17 @@
   </Card>
 
   <Card as="section" aria-labelledby="e2">
-    <h2 id="e2">EARS: 103 speakers, another setting</h2>
+    <h2 id="e2">EARS: 100 speakers, another setting</h2>
     <EvTable
       id="e2"
       head={['Measure', 'Result']}
       rows={EARS_SUMMARY.map((r) => [...r])}
     />
-    <h3 id="e2a">By band</h3>
-    <EvTable
-      id="e2a"
-      head={['Band', 'Voices', 'Labelled female']}
-      rows={
-        EARS_BANDS.map((b, i) => [BAND_TITLE[i], b[0], `${b[1]} of ${b[0]}`])
-      }
-      bars={EARS_BANDS.map((b) => b[1] / b[0])}
-    />
     <p class="src">test2_ears.txt</p>
   </Card>
 
   <Card as="section" aria-labelledby="e3">
-    <h2 id="e3">Speech Accent Archive: 2,971 speakers</h2>
+    <h2 id="e3">Speech Accent Archive: 2,970 speakers</h2>
     <EvTable
       id="e3"
       head={['Group', 'Voices', 'AUC', 'Calibration error']}
@@ -128,7 +107,7 @@
     <h2 id="e5">Re-runs of listening studies: 20 voices</h2>
     <EvTable
       id="e5"
-      head={['Change', 'Score moved', 'Control']}
+      head={['Change', 'Score moved']}
       rows={RERUNS.map((r) => [...r])}
     />
     <p class="src">test4_perception.txt · direction only</p>
@@ -137,10 +116,6 @@
   <Card as="section" aria-labelledby="e6">
     <h2 id="e6">Not published or not done</h2>
     <ul class="nd">
-      <li>
-        <Lock size={16} aria-hidden="true" />Trans and non-binary speakers
-        (PTMV): run once, totals not published
-      </li>
       <li>
         <FlaskConical size={16} aria-hidden="true" />Voice-quality measures:
         tested, not used

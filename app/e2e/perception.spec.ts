@@ -321,7 +321,7 @@ for (const vp of sizes)
       await page.getByTestId('perception-evidence-link').click();
       await expect(page).toHaveURL(/#\/perception\/evidence$/);
       await expect(
-        page.getByRole('heading', { name: '1,254 held-out voices' }),
+        page.getByRole('heading', { name: '1,250 held-out voices' }),
       ).toBeVisible();
       await expect(page.locator('a[href^="http"]')).toHaveCount(0);
       await checkPage(page, `evidence ${vp.name} ${scheme}`);

@@ -20,7 +20,6 @@ import { rangeTitle } from './heard';
 import { fmtRes, fmtResRange, resPct } from './resonance';
 import {
   BAND_RANGE,
-  EARS_BANDS,
   EARS_SUMMARY,
   LISTENERS,
   RERUNS,
@@ -28,8 +27,10 @@ import {
   SAA_PITCH,
   TEST1_BANDS,
   TEST1_GROUPS,
-  TEST1_STEPS,
 } from './perceptionEvidence';
+import * as evidence from './perceptionEvidence';
+import PerceptionEvidence from '../components/PerceptionEvidence.svelte';
+import { cleanup, render } from '@testing-library/svelte';
 import fixture from './m3_parity.fixture.json';
 
 const root = path.join(__dirname, '../../..');
@@ -261,53 +262,129 @@ describe('evidence page numbers match the locked reports', () => {
   const t1 = read('test1_locked_fold.txt');
   const t2 = read('test2_ears.txt');
   const t3 = read('test3_saa.txt');
-  it('test 1: bands, steps, groups', () => {
-    expect(BAND_RANGE).toHaveLength(5);
-    for (const b of TEST1_BANDS)
-      expect(t1).toMatch(new RegExp(`\\b${b.n}\\s+${b.mean}\\b`));
-    for (const [, n, mean, obs] of TEST1_STEPS)
-      expect(t1).toMatch(new RegExp(`\\b${n}\\s+${mean}\\s+${obs}\\b`));
-    // labelled female count per band = n x observed share, to the nearest voice
-    const obsF = [0.004, 0.12, 0.176, 0.625, 0.967];
-    TEST1_BANDS.forEach((b, i) => expect(Math.round(b.n * obsF[i])).toBe(b.f));
-    expect(TEST1_BANDS.reduce((a, b) => a + b.n, 0)).toBe(1254);
-    expect(t1).toMatch(
-      /all\s+n=1254[^\n]*auc=0\.993[^\n]*ece=0\.026[^\n]*less_certain=0\.012/,
+  // counts are shown rounded down to tens
+  const tens = (n: number) => (Math.floor(n / 10) * 10).toLocaleString('en-US');
+  /** The first line of a report that starts with `name`, and its n, AUC, calibration error and less-certain share. */
+  const group = (report: string, name: string) => {
+    const line = report
+      .split('\n')
+      .find((l) => new RegExp(`^\\s+${name}\\s+n=\\d`).test(l))!;
+    const get = (k: string) =>
+      Number(new RegExp(`\\b${k}=([\\d.]+)`).exec(line)![1]);
+    return {
+      n: tens(get('n')),
+      auc: get('auc').toFixed(3),
+      ece: get('ece').toFixed(3),
+      less: get('less_certain'),
+    };
+  };
+  it('test 1: bands, groups, listeners', () => {
+    expect(BAND_RANGE).toHaveLength(3);
+    const rows = t1
+      .slice(t1.indexOf('Observed F rate in the M3c'))
+      .split('\n')
+      .filter((l) => /^\s+\[\d\.\d\d, \d\.\d\d[\])]/.test(l))
+      .slice(0, 5)
+      .map((l) => {
+        const [n, , obs] = l.split(/[\])]/)[1].trim().split(/\s+/).map(Number);
+        return { n, f: Math.round(n * obs) };
+      });
+    const bands = [[rows[0]], rows.slice(1, 4), [rows[4]]].map((part) => ({
+      n: part.reduce((a, r) => a + r.n, 0),
+      f: part.reduce((a, r) => a + r.f, 0),
+    }));
+    expect(TEST1_BANDS.map((b) => b.n)).toEqual(bands.map((b) => tens(b.n)));
+    expect(bands[0].f / bands[0].n).toBeLessThan(0.05);
+    expect(TEST1_BANDS.map((b) => b.f)).toEqual([
+      'under 5 %',
+      ...bands.slice(1).map((b) => `${Math.round((100 * b.f) / b.n)} %`),
+    ]);
+    const all = group(t1, 'all');
+    const sets = [all, group(t1, 'commonvoice'), group(t1, 'librispeech')];
+    expect(TEST1_GROUPS.map((g) => [g[1], g[2], g[3]])).toEqual(
+      sets.map((g) => [g.n, g.auc, g.ece]),
     );
-    expect(t1).toMatch(/commonvoice\s+n=947[^\n]*auc=0\.992[^\n]*ece=0\.033/);
-    expect(t1).toMatch(/librispeech\s+n=303[^\n]*auc=0\.993[^\n]*ece=0\.012/);
-    expect(TEST1_GROUPS.map((g) => g[2])).toEqual(['0.993', '0.992', '0.993']);
+    expect(TEST1_GROUPS.map((g) => g[4])).toEqual([
+      `${(100 * all.less).toFixed(1)} %`,
+      '',
+      '',
+    ]);
     expect(t1).toMatch(/all annotated\s+299\s+0\.834/);
     for (const g of LISTENERS) expect(t1).toContain(g[1]);
   });
   it('test 2 (EARS)', () => {
-    expect(t2).toMatch(
-      /core\s+n=103[^\n]*auc=0\.998[^\n]*ece=0\.057[^\n]*less_certain=0\.000/,
-    );
+    const g = group(t2, 'core');
+    expect(EARS_SUMMARY[0][1]).toBe(g.auc);
+    expect(EARS_SUMMARY[1][1]).toBe(g.ece);
     expect(t2).toContain('0.0470');
-    expect(EARS_SUMMARY[1][1]).toBe('0.057');
-    expect(EARS_BANDS.reduce((a, b) => a + b[0], 0)).toBe(103);
-    const lines = t2
-      .split('\n')
-      .filter((l) => /^\s+\[0\.\d\d, [01]\.\d\d[\])]\s+\d+/.test(l));
-    const ns = lines.slice(0, 5).map((l) => Number(l.trim().split(/\s+/)[2]));
-    expect(ns).toEqual(EARS_BANDS.map((b) => b[0]));
+    expect(g.n).toBe('100');
   });
   it('test 3 (SAA) and test 4', () => {
-    for (const [, n, , auc, ece] of SAA_PITCH) {
-      expect(t3).toContain(n.replace(',', ''));
-      expect(t3).toContain(auc);
-      expect(t3).toContain(ece);
+    for (const [name, n, female, auc, ece] of SAA_PITCH) {
+      const label =
+        name === 'Below 145 Hz'
+          ? '<145 Hz'
+          : name === '145 to 165 Hz'
+            ? '145-165 Hz'
+            : '>=165 Hz';
+      const line = t3
+        .split('\n')
+        .find((l) => l.trim().startsWith(label) && l.includes('['))!;
+      const [all, f] = line.trim().slice(label.length).trim().split(/\s+/);
+      expect([n, female]).toEqual([tens(Number(all)), tens(Number(f))]);
+      expect(line).toContain(auc);
+      expect(line).toContain(ece);
     }
-    expect(t3).toMatch(/english\s+653\s+311\s+342\s+0\.994/);
-    expect(t3).toMatch(/n=2971[^\n]*auc=0\.995[^\n]*ece=0\.007/);
+    const counts = [
+      /English-L1 speakers \(n=(\d+)/,
+      /Non-English-L1 speakers \(n=(\d+)/,
+      /All frozen-list speakers \(n=(\d+)/,
+    ].map((re) => tens(Number(re.exec(t3)![1])));
+    expect(SAA_GROUPS.map((g) => g[1])).toEqual(counts);
     expect(t3).toMatch(/n=2318[^\n]*auc=0\.996[^\n]*ece=0\.012/);
     expect(SAA_GROUPS.map((g) => g[2])).toEqual(['0.994', '0.996', '0.995']);
+    // the re-runs are given in words: each "most" is more than half of the 20 voices
     const t4 = read('test4_perception.txt');
-    expect(t4).toMatch(/hc_both\s+flips 18\/20/);
-    expect(t4).toMatch(/hc_f0\s+flips\s+6\/20/);
-    expect(t4).toMatch(/hc_ff\s+flips\s+3\/20/);
-    expect(t4).toMatch(/control\s+flips\s+0\/20/);
-    expect(RERUNS).toHaveLength(5);
+    expect(
+      Number(/all {2}n=20[\s\S]*?hc_both\s+flips (\d+)\/20/.exec(t4)![1]),
+    ).toBeGreaterThan(10);
+    expect(t4).toMatch(/share of voices with P\(F\) rising 116 -> 207: 1\.00/);
+    for (const m of t4.matchAll(/rising at both steps (\d\.\d\d)/g))
+      expect(Number(m[1])).toBeGreaterThan(0.5);
+    expect(RERUNS).toHaveLength(3);
+  });
+});
+
+describe('no count under 10 speakers on the evidence page', () => {
+  // a cell that is only a whole number is a count; "n of m" gives away m - n
+  const small = (text: string) =>
+    (/^[\d,]+$/.test(text) && Number(text.replaceAll(',', '')) < 10) ||
+    /\b\d+ of \d+\b|\b\d+( \/ \d+)+\b|under 10/.test(text);
+  const leaves = (v: unknown): string[] =>
+    typeof v === 'object' && v !== null
+      ? Object.values(v).flatMap(leaves)
+      : [String(v)];
+
+  it('has none in its numbers', () => {
+    expect(leaves({ ...evidence }).filter(small)).toEqual([]);
+  });
+  it('has none in the rendered tables', () => {
+    const { container } = render(PerceptionEvidence);
+    const cells = [...container.querySelectorAll('th, td, h2, h3, li')].map(
+      (e) => e.textContent!.trim(),
+    );
+    expect(cells.length).toBeGreaterThan(30);
+    expect(cells.filter(small)).toEqual([]);
+    cleanup();
+  });
+  it('leaves no small rest between a total and its parts', () => {
+    // counts that could be subtracted from one another are rounded down to tens
+    for (const n of [
+      ...TEST1_BANDS.map((b) => b.n),
+      ...TEST1_GROUPS.map((g) => g[1]),
+      ...SAA_GROUPS.map((g) => g[1]),
+      ...SAA_PITCH.flatMap((r) => [r[1], r[2]]),
+    ])
+      expect(Number(n.replaceAll(',', '')) % 10, n).toBe(0);
   });
 });
