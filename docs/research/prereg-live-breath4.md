@@ -142,3 +142,143 @@ Every A together 0.99; all 0.99. No limit is used that is not in this table.
   babble recordings added after the pick are the only check of that.
 - Explore power assumes confirm speakers like the explore ones; the "80 % up to" column shows the room left if they are not.
 - "New" means a new id, no shared clip and no matching voice at the embedding threshold; someone could still be in twice.
+
+# Amendment 1 (2026-12-23), after an independent review, before any confirm audio was scored
+
+The text above is unchanged. Where this section differs, this section holds. The review asked for a fix before the confirm run; all of the work
+below used the explore speakers and synthetic input. The confirm speakers' clips have still only been cut out and compared by embedding.
+Output: `bench/livebreath4/results/explore_d` to `explore_g`, `power_amended.txt`. Traces: run 51208244636. Scores: 51213457762, 51214088310, 51215304521, 51216363289.
+
+## What was wrong, and what changed
+1. **Rule N took loud breaths for a louder room.** Its 0.3 s pauses can be in-breaths. On synthetic levels (phrases without any closure, a breath 15 or 20 dB under the
+   voice after each, a real pause every 4 or 8 phrases) it called a quiet room noisy 46 to 62 % of the time; V60 never. On real explore speech with breaths put in: up to 12.8 %,
+   and 2.1 changes a minute against 0.16. **N is withdrawn and replaced by N2.**
+2. **Changes were counted before the app's own 1 s hold.** Everything is now read on what the app shows: nothing, "Too noisy" or a reading, each once it has held for 1 s
+   (`Settle` in `Live.svelte`). The gain in steadiness claimed above ("halve V60's") mostly disappears: the hold already removes it.
+3. **The once-only guard could be stepped around.** See "Confirm run".
+
+## The new pick: N2
+Name in the code `P3:0.3:4:j6:l6:q12/0.01/3:s1:h2` (`room::N`). As N, except:
+- The floor is raised only when each of the last **3** pauses (not 2) is more than 6 dB louder than the minute's floor, **and all but the quietest 1 % of the frames of the last 12 s are
+  more than 3 dB louder than it.** A louder room lifts every frame. A breath lifts only its own: the silent edges around it and the closures inside words still fall to the room.
+- The floor is lowered when each of the last 3 pauses is more than 6 dB quieter. 27 and 29 dB stay.
+
+The price is time: "Too noisy" shows after about 13 s, not 5 s.
+
+## Breaths in the study
+- **Levels.** Measured in-breaths are, against the 2 s of speech on each side, 28 to 29 dB softer on average in two corpora of read speech, 28 and 16 (SD 8) in two of spontaneous
+  speech; 0.29 to 0.44 s long, with silent edges of 23 to 96 ms on average, sometimes missing (Trouvain, Werner, Moebius, "An acoustic analysis of inbreath noises in read and spontaneous
+  speech", Speech Prosody 2020, 20 speakers, tables 2 and 3). So 25 dB is loud for reading, 15 to 20 dB is what the loudest corpus shows, 10 dB is a stress. We found no measurement on phones held close.
+- **Noise:** noise through resonances near a schwa's (600, 1600, 2700 Hz), a half-sine rise and fall, 0.3 to 0.6 s, one level per stream (10, 15, 20, 25 dB under the voice). Synthetic, not recorded breaths.
+- **Streams**, in a room 40 dB under the voice, 2 minutes: *own pauses* (clips as recorded, a breath after each); *no pauses, silent edges* (clips cut to their speech, a breath with 50 ms of silence on each side, every fifth
+  join a 0.8 s pause); *no pauses, no edges* (the same without the silence: harsher than measured). Also a room change (30, 15, 30 dB) under breaths of 20 dB with edges.
+
+| Shown "Too noisy" in the quiet room, % of shown updates / changes to or from it a minute | V60 | N | **N2** |
+|---|---|---|---|
+| Own pauses, 15 dB; 20 dB | 1.7 / 0.03; 1.9 / 0.05 | 2.1 / 0.06; 2.2 / 0.07 | 1.8 / 0.04; 1.7 / 0.07 |
+| No pauses, silent edges, 15 dB; 20 dB | 0.0 / 0.01; 0.6 / 0.11 | 2.3 / 0.35; 5.6 / 0.89 | **0.1 / 0.03; 0.8 / 0.14** |
+| No pauses, no edges, 15 dB; 20 dB | 0.0 / 0.01; 1.4 / 0.16 | 3.6 / 0.53; **12.8 / 2.05** | 0.9 / 0.17; **3.1 / 0.63** |
+
+Breaths of 10 dB are too loud to pass for a pause, and those of 25 dB too soft to read as a noisy room (N2 under 0.2 % without pauses): reported, no criterion.
+**What stays open:** with neither edges nor closures (the synthetic case) N2 is still fooled for much of the time. A rule that only sees levels cannot tell that case from a noisy room.
+
+## Explore on shown states (80 speakers, 15 recordings; "late" now means after **20 s** or never)
+
+| | V60 | N | **N2** |
+|---|---|---|---|
+| Set, median s: room / babble / hum / tone | 56.8 / 54.0 / 54.0 / 54.2 | 6.2 / 5.0 / 5.5 / 5.7 | **13.0 / 12.6 / 13.0 / 13.0** |
+| Set late, % | 95 / 96 / 96 / 96 | 5 / 1 / 0 / 0 | **19 / 4 / 1 / 3** |
+| Missed: a reading still shown from 15 s after the rise on, % of shown updates | 91 / 85 / 76 / 64 | 7 / 3 / 0 / 0 | **28 / 5 / 0 / 0** |
+| Clear, median s | 4.9 / 8.4 / 8.5 / 8.6 | 4.8 / 6.2 / 6.6 / 6.6 | 5.0 / 7.6 / 8.0 / 8.0 |
+| Clear late, % | 2 / 1 / 3 / 1 | 3 / 3 / 4 / 3 | 3 / 3 / 4 / 3 |
+| Room change under breaths: set median; late; missed | 50.0 s; 100; 75 % | 5.0 s; 3; 7 % | **12.2 s; 6; 17 %** |
+| All changes a minute, steady 30 / 20 / 15 dB | 1.36 / 1.50 / 1.55 | 1.34 / 1.41 / 1.51 | 1.33 / 1.29 / 1.50 |
+| Wrong side, steady 30 / 20 / 15 dB, % | 2.0 / 7.0 / 1.5 | 2.0 / 8.1 / 1.8 | 1.9 / 8.0 / 2.0 |
+
+Changes a minute (room / babble / hum / tone), V60 then N2: 30 dB 1.21, 1.25, 1.41, 1.59 then 1.16, 1.23, 1.42, 1.53; 20 dB 2.19, 1.69, 0.98, 1.17 then 1.70, 1.27, 1.00, 1.20; 15 dB 1.61, 1.19, 1.24, 2.18 then 1.49, 1.11, 1.24, 2.18.
+About one a minute is the start of each one-minute stream and gaps without a value, the same for every rule.
+
+- **Real rooms are the weak place:** 19 % late (washing machine 38 %, a meeting 18 %, the four other places full of voices 0 %; recordings with at least 10 speakers).
+- **How many rules were compared:** 181 settings in all rounds of explore, all on these 80 speakers. Explore figures and power are therefore on the good side.
+- Other ways tried: pauses of 0.6 s (32 % late in rooms), 5 pauses (24 %; hum and tone 19 and 24 %), level pauses, pauses that agree, a quiet tail of 4 to 15 s, 0 to 5 %. A shorter tail (8 s) sets in 10 s
+  but gives 4.3 % in the hardest breath stream; 14 s gives 2.5 % and 24 % late in rooms.
+
+## Criteria (these replace the table above; `criteria4.py`)
+Bound as before. **Shares (A1, A2, A8) are now the upper end of the one-sided 95 % Wilson interval,** not the point estimate. A criterion with fewer speakers than its floor is not met; the run prints how many
+were left out and why. Any update whose figure differs from the app's own, or fewer than 160 speakers, fails the whole run.
+
+| | Measure (N2; shown states) | Limit | Fewest speakers | Explore mean (SD) | Power | 80 % up to |
+|---|---|---|---|---|---|---|
+| **A1** | Set later than 20 s, or never: rooms | <= 35 % | 90 | 19.4 % | 0.99 | 24.5 % |
+| | babble; hum; tone | <= 15 % each | 120 | 3.7; 1.3; 2.5 % | 1.00 each | 8.4 % |
+| **A2** | Cleared later than 20 s, or never: rooms; babble; hum; tone | <= 15 % each | 90; 120 | 3.2; 2.5; 3.7; 2.5 % | 1.00 each | 8.0; 8.4 % |
+| **A3** | All changes a minute minus V60, steady 20 dB | <= 0 | 120 | -0.21 (0.37) | 1.00 | -0.07 |
+| | 30 dB; 15 dB | <= +0.10 each | 120 | -0.03 (0.36); -0.05 (0.18) | 1.00; 1.00 | +0.03; +0.07 |
+| **A4** | Wrong side minus V60, points: 30 dB; 15 dB | <= +2 each | 120 | -0.2 (1.4); +0.6 (2.2) | 1.00; 1.00 | +1.7; +1.6 |
+| | 20 dB | <= +3 | 120 | +1.0 (5.3) | 1.00 | +2.0 |
+| | all levels, rooms at least 3 dB from the line | <= +2 | 120 | +0.1 (0.3) | 1.00 | +1.9 |
+| **A5** | Noisy share minus V60, clean speech | <= +2 points | 100 | 0.0 (0.0) | 1.00 | +2.0 |
+| **A6** | Breaths of 15 and 20 dB, own pauses and silent edges: noisy share minus V60 | <= +2 points each | 120 | -0.2 to +0.1 (0.4 to 2.0) | 1.00 each | +1.6 to +1.9 |
+| | the same: changes a minute minus V60 | <= +0.25 each | 120 | +0.01 to +0.04 (0.11 to 0.51) | 1.00 each | +0.15 to +0.23 |
+| | without edges, 15; 20 dB: noisy share minus V60 | <= +5 points each | 120 | +0.8 (3.5); +1.7 (5.0) | 1.00 each | +4.3; +4.0 |
+| | the same: changes a minute minus V60 | <= +1 each | 120 | +0.16 (0.55); +0.48 (1.06) | 1.00 each | +0.89; +0.79 |
+| **A7** | People who rarely pause, room 30 dB: noisy share minus V60 | <= +5 points | 25 | 0.0 (0.0), 18 speakers | 0.99 | see below |
+| **A8** | New places: set later than 20 s, or never | <= 35 % | 90 | rooms stand in: 19.4 % | 0.99 | 24.5 % |
+| | changes a minute; wrong side, minus V60, the three levels together | <= +0.25; <= +3 points | 120 | -0.21 (0.40); +1.0 (6.7) | 1.00; 0.99 | +0.17; +1.7 |
+| **B1** | Clean bias with +0.71 | <= 0.35 dB | 120 | -0.08 (0.71) | 1.00 | ±0.19 |
+
+Every A together 0.97; all 0.96 (4000 simulated studies, floors included).
+
+**Why these limits, where new or changed**
+- **20 s, not 15 s:** N2 needs 12 s of evidence, so 15 s left no room. It is about four read sentences; today it is about 55 s. **Changed on explore, after seeing the times.**
+- **A1 rooms 35 %:** a sound that comes and goes (a washing machine) keeps falling quiet. At worst one person in three is served late, no worse than nearly everyone today. Also set after seeing 19 %.
+- **A3:** at 30 and 15 dB one more change in 10 minutes is the most allowed; +0.25 had no reason behind it.
+- **A4 at 20 dB stays 3 points.** The reason given above (1.2 s a minute) supports 2, not 3; what supports 3 is only that either state is defensible at the line. The run also prints whether 2 would have passed.
+  The new limit of 2 on rooms at least 3 dB from the line covers the cases where there is a right answer.
+- **A6:** 2 points as A5: a quiet room must not be called noisy because someone breathes. Without edges, a case harsher than measured, 5 points is 3 s a minute, and one more change a minute at most.
+- **A7 is the stop for people who rarely pause.** If it is not met, or fewer than 25 such speakers have a surely quiet room, N2 does not ship without a further check. All 18 explore speakers showed no difference, so its
+  power cannot be judged well: with the spread N had (14 points) it would pass 80 % of the time only for a true difference near -1 point.
+
+## The new places (A8)
+Three DEMAND recordings that explore never used, channel 1, same CC BY 4.0 terms: a field, a bus, a car. They have only been downloaded and hashed; nothing was mixed, played or measured. One per speaker by hash, at 30, 20 and 15 dB and as a
+room change. Their power is a guess from the ten rooms.
+The other 15 recordings are the ones used on explore, shared between speakers. A pass there holds **for new speakers in these 15 recordings; it is not evidence about other rooms.** A8 is a small piece of such evidence: three places.
+Results per recording are printed only with at least 10 speakers. All 18 files are checked against `noise.sha256`.
+
+## The clean offset: corrections
+- **The corpora do differ.** LibriSpeech's 60 confirm speakers need about +1.24 dB, the three Common Voice sets 0.71, four to five standard errors apart. The sentence that chance and a real difference "cannot be told apart" is withdrawn.
+  Of the 0.57 dB on these speakers, the median-for-mean part (0.32) is chance of that small sample; the rest is mostly the corpus.
+- **0.71 is a choice of corpus.** It is made because Common Voice speakers use their own microphones, as the app's users do. It is unverified on phones. LibriSpeech-like voices would read about 0.5 dB low.
+- **"A slope is not needed" was wrong as put.** The error depends on the person's level. Live minus saved, by thirds of the saved value from low to high: -0.41, -0.82, -1.13 dB; with +0.71: **+0.30, -0.11, -0.42**. So a clear voice still reads
+  low and a breathy one high. (Part of this is the saved value's own error, which appears on both sides.) No slope is proposed: it would need its own check. The thirds are reported on confirm.
+- **In rooms**, 30 dB, against the clean saved take: with +0.71 room -0.26, babble -0.45, hum -0.35, tone +0.17 dB, -0.22 together; with +1.36 +0.39, +0.20, +0.30, +0.82, +0.43 together. So +0.71 is nearer overall, but not in babble. Reported on confirm, no limit.
+
+## Small corrections to the text above
+- "53 to 57 s": V60's medians there are 52.9 to 55.8 s before the hold, 54.0 to 56.8 s as shown.
+- "12 to 18 % of updates" for people who hardly pause: a state is shown in 11 % of the updates without noise and 16 % in a 30 dB room.
+
+## Confirm run (replaces "Rule for the confirm run" where it differs)
+- The guard runs before anything is prepared and **again as the first step of the job that scores**, so "Re-run failed jobs" meets it. A second attempt is always refused.
+- Before anything is judged, a marker is written to the private release (a second write fails) and an artifact `live-breath4-confirm-started` is made. Either one stops every later run. Figures go to a file and are printed only after it is uploaded.
+- Confirm runs share one concurrency group: a second dispatch waits, then is refused.
+- The guard's code, `frozen4.json`, this registration and the results document are read from main, not from the branch that is run. If anything cannot be read, it refuses.
+- A run that stops before the marker may be started again as a new run, and that is reported. After it, never.
+- `guardtest` (a stage that reads no audio) puts each reason into the real state and must see it refused.
+- Build with `--locked`. The rule, limits and code are frozen by this hash:
+
+`frozen4.json` sha256: `cb67e8c53f548711f4e45d9653a077450648e1ca69e7982149ee1dd50227f0e1`
+
+## What ships
+As above with N2 for N: every A including A6, A7 and A8, or V60 stays. B1 alone decides the constant. Nothing is tuned on the confirm speakers.
+
+## Predictions
+| | Expected |
+|---|---|
+| A1 | rooms 14 to 27 % late, the likeliest failure; the others 0 to 7 %; median set 12.5 to 14 s |
+| A3 | 20 dB -0.35 to -0.10 |
+| A4 | 20 dB 0 to +2 points; 2 would have passed: 55 % |
+| A6 | silent edges and own pauses within 0.5 points of V60; no edges, 20 dB: +0.5 to +3 points |
+| A7 | -1 to +3 points; met: 85 % |
+| A8 | 10 to 35 % late; met: 70 % |
+| B1 | mean -0.15 to +0.10 dB; met: 97 % |
+| Every A | 60 % |

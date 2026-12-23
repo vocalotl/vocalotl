@@ -1,0 +1,42 @@
+4000 studies of 160 speakers drawn from 80; rule P3:0.3:4:j6:l6:q12/0.01/3:s1:h2
+A1 set later than 20 s or never, room                                       n~124 (least 90)  mean +0.194  SD 0.398  limit +0.35  power 0.991  80 % power up to a true +0.245
+A1 set later than 20 s or never, babble                                     n~160 (least 120)  mean +0.037  SD 0.191  limit +0.15  power 1.000  80 % power up to a true +0.084
+A1 set later than 20 s or never, hum                                        n~160 (least 120)  mean +0.013  SD 0.112  limit +0.15  power 1.000  80 % power up to a true +0.084
+A1 set later than 20 s or never, tone                                       n~160 (least 120)  mean +0.025  SD 0.157  limit +0.15  power 1.000  80 % power up to a true +0.084
+A2 cleared later than 20 s or never, room                                   n~124 (least 90)  mean +0.032  SD 0.178  limit +0.15  power 1.000  80 % power up to a true +0.080
+A2 cleared later than 20 s or never, babble                                 n~160 (least 120)  mean +0.025  SD 0.157  limit +0.15  power 1.000  80 % power up to a true +0.084
+A2 cleared later than 20 s or never, hum                                    n~160 (least 120)  mean +0.037  SD 0.191  limit +0.15  power 1.000  80 % power up to a true +0.084
+A2 cleared later than 20 s or never, tone                                   n~160 (least 120)  mean +0.025  SD 0.157  limit +0.15  power 1.000  80 % power up to a true +0.084
+A3 changes a minute minus V60, steady 20 dB                                 n~160 (least 120)  mean -0.211  SD 0.365  limit +0.00  power 1.000  80 % power up to a true -0.072
+A3 changes a minute minus V60, steady 30 dB                                 n~160 (least 120)  mean -0.030  SD 0.362  limit +0.10  power 1.000  80 % power up to a true +0.029
+A3 changes a minute minus V60, steady 15 dB                                 n~160 (least 120)  mean -0.047  SD 0.177  limit +0.10  power 1.000  80 % power up to a true +0.065
+A4 wrong share minus V60, steady 30 dB                                      n~160 (least 120)  mean -0.002  SD 0.014  limit +0.02  power 1.000  80 % power up to a true +0.017
+A4 wrong share minus V60, steady 20 dB                                      n~160 (least 120)  mean +0.010  SD 0.053  limit +0.03  power 0.999  80 % power up to a true +0.020
+A4 wrong share minus V60, steady 15 dB                                      n~160 (least 120)  mean +0.006  SD 0.022  limit +0.02  power 1.000  80 % power up to a true +0.016
+A4 wrong share minus V60, 3 dB from the line                                n~160 (least 120)  mean +0.001  SD 0.003  limit +0.02  power 1.000  80 % power up to a true +0.019
+A5 noisy share minus V60, clean                                             n~140 (least 100)  mean +0.000  SD 0.000  limit +0.02  power 1.000  80 % power up to a true +0.020
+A6 noisy share minus V60, breaths 15 dB, own pauses                         n~160 (least 120)  mean +0.001  SD 0.014  limit +0.02  power 1.000  80 % power up to a true +0.017
+A6 changes a minute minus V60, breaths 15 dB, own pauses                    n~160 (least 120)  mean +0.013  SD 0.249  limit +0.25  power 1.000  80 % power up to a true +0.201
+A6 noisy share minus V60, breaths 20 dB, own pauses                         n~160 (least 120)  mean -0.002  SD 0.020  limit +0.02  power 1.000  80 % power up to a true +0.016
+A6 changes a minute minus V60, breaths 20 dB, own pauses                    n~160 (least 120)  mean +0.014  SD 0.508  limit +0.25  power 0.999  80 % power up to a true +0.150
+A6 noisy share minus V60, breaths 15 dB, no pauses, silent edges            n~160 (least 120)  mean +0.000  SD 0.004  limit +0.02  power 1.000  80 % power up to a true +0.019
+A6 changes a minute minus V60, breaths 15 dB, no pauses, silent edges       n~160 (least 120)  mean +0.012  SD 0.110  limit +0.25  power 1.000  80 % power up to a true +0.228
+A6 noisy share minus V60, breaths 20 dB, no pauses, silent edges            n~160 (least 120)  mean +0.001  SD 0.009  limit +0.02  power 1.000  80 % power up to a true +0.018
+A6 changes a minute minus V60, breaths 20 dB, no pauses, silent edges       n~160 (least 120)  mean +0.037  SD 0.245  limit +0.25  power 1.000  80 % power up to a true +0.202
+A6 noisy share minus V60, breaths 15 dB, no pauses, no edges                n~160 (least 120)  mean +0.008  SD 0.035  limit +0.05  power 1.000  80 % power up to a true +0.043
+A6 changes a minute minus V60, breaths 15 dB, no pauses, no edges           n~160 (least 120)  mean +0.160  SD 0.553  limit +1.00  power 1.000  80 % power up to a true +0.891
+A6 noisy share minus V60, breaths 20 dB, no pauses, no edges                n~160 (least 120)  mean +0.017  SD 0.050  limit +0.05  power 1.000  80 % power up to a true +0.040
+A6 changes a minute minus V60, breaths 20 dB, no pauses, no edges           n~160 (least 120)  mean +0.480  SD 1.056  limit +1.00  power 1.000  80 % power up to a true +0.793
+A7 noisy share minus V60, no pauses, room 30 dB                             n~ 36 (least 25)  mean +0.000  SD 0.000  limit +0.05  power 0.990  80 % power up to a true +0.050
+A8 set later than 20 s or never, new places                                 n~124 (least 90)  mean +0.194  SD 0.398  limit +0.35  power 0.991  80 % power up to a true +0.245
+A8 changes a minute minus V60, new places                                   n~160 (least 120)  mean -0.214  SD 0.403  limit +0.25  power 1.000  80 % power up to a true +0.171
+A8 wrong share minus V60, new places                                        n~160 (least 120)  mean +0.010  SD 0.067  limit +0.03  power 0.986  80 % power up to a true +0.017
+B1 clean bias with the new constant (dB)                                    n~160 (least 120)  mean -0.076  SD 0.706  limit +0.35  power 1.000  80 % power up to a true +0.194
+every A                                                                     power 0.965
+every criterion                                                             power 0.964
+left out of change room: still over 28 dB in the louder room 18
+left out of change babble: none
+left out of change hum: none
+left out of change tone: none
+left out of runon change room: no pause of 0.6 s 60, still over 28 dB in the louder room under 10
+left out of breath change room: still over 28 dB in the louder room under 10, no pause of 0.6 s under 10
