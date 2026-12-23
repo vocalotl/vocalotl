@@ -71,7 +71,7 @@ describe('Home without sessions', () => {
 });
 
 describe('Home with sessions', () => {
-  it('one session: the latest result, no change claim, a ghosted trend, New recording', async () => {
+  it('one session: the latest result, where you started with a goal row, New recording', async () => {
     await saveSession(session(3, 1.05));
     const p = props();
     render(Home, p);
@@ -79,13 +79,21 @@ describe('Home with sessions', () => {
     expect(screen.getByTestId('home-resonance')).toHaveTextContent(
       '95% range 103–107',
     );
-    expect(screen.getByTestId('change')).toHaveTextContent(
-      'Make a new recording on another day',
-    );
+    const start = screen.getByTestId('change');
+    expect(start).toHaveTextContent('Your start');
+    expect(start).toHaveTextContent('First' + 'Dec 3');
+    expect(start).toHaveTextContent('Next' + 'Another day');
+    expect(start).toHaveTextContent('Record again to see change.');
+    // the card is no link: only the goal row in it is one
+    expect(
+      [...start.querySelectorAll('a, button')].map((e) =>
+        e.getAttribute('href'),
+      ),
+    ).toEqual(['#/goal']);
+    expect(start).toContainElement(screen.getByTestId('set-goal'));
     expect(screen.getByTestId('change')).not.toHaveTextContent(
       /reliable|higher|lower/,
     );
-    expect(screen.getByTestId('sparkline')).toBeInTheDocument();
     await fireEvent.click(
       screen.getByRole('button', { name: 'New recording' }),
     );
@@ -130,6 +138,7 @@ describe('returning Home', () => {
     );
     expect(change).toHaveTextContent('Since you started');
     expect(screen.getByTestId('sparkline-pitch')).toBeInTheDocument();
+    expect(change).toContainElement(screen.getByTestId('set-goal'));
     expect(screen.getByTestId('calendar')).toHaveTextContent(
       '2 sessions in 9 weeks',
     );

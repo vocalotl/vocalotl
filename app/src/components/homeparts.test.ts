@@ -86,14 +86,19 @@ describe('LatestCard', () => {
 });
 
 describe('SinceCard', () => {
-  it('one session asks for another day; the whole card opens Progress', () => {
-    render(SinceCard, { sum: summarize([a]) as HomeSummary, sessions: [a] });
-    expect(
-      screen.getByText(/Make a new recording on another day/),
-    ).toBeInTheDocument();
+  it('the whole card opens Progress, with the goal row on Home', () => {
+    render(SinceCard, {
+      sum: summarize([b, a]) as HomeSummary,
+      sessions: [b, a],
+      goalRow: true,
+    });
     expect(screen.getByRole('link', { name: 'Open Progress' })).toHaveAttribute(
       'href',
       '#/progress',
+    );
+    expect(screen.getByRole('link', { name: 'Set a goal' })).toHaveAttribute(
+      'href',
+      '#/goal',
     );
   });
   it('two sessions say the change of each part, or why there is none', () => {

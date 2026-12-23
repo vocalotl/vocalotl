@@ -58,15 +58,21 @@
       color var(--dur-instant) var(--ease-standard),
       transform var(--dur-instant) var(--ease-standard);
   }
-  :global(.iconbtn:disabled) {
+  :global(.iconbtn:disabled),
+  :global(.iconbtn[aria-disabled="true"]) {
     cursor: default;
   }
+  /* the icon fades, not the button: a focus ring stays at full strength */
+  :global(.iconbtn:disabled svg),
+  :global(.iconbtn[aria-disabled="true"] svg) {
+    opacity: 0.45;
+  }
   /* a disabled button is not clickable, so it does not answer the pointer */
-  :global(.iconbtn:hover:not(:disabled)) {
+  :global(.iconbtn:hover:not(:disabled):not([aria-disabled="true"])) {
     background: var(--surface-2);
     color: var(--text);
   }
-  :global(.iconbtn:active:not(:disabled)) {
+  :global(.iconbtn:active:not(:disabled):not([aria-disabled="true"])) {
     transform: scale(0.96);
   }
   :global(.iconbtn.boxed) {
@@ -75,8 +81,14 @@
     border-radius: var(--r-md);
     box-shadow: var(--elev-1);
   }
-  :global(.iconbtn.boxed:hover:not(:disabled)) {
+  :global(.iconbtn.boxed:hover:not(:disabled):not([aria-disabled="true"])) {
     background: var(--surface-2);
+  }
+  :global(.iconbtn.boxed:disabled),
+  :global(.iconbtn.boxed[aria-disabled="true"]) {
+    background: transparent;
+    border-color: color-mix(in srgb, var(--border) 45%, transparent);
+    box-shadow: none;
   }
   :global(.tip kbd) {
     margin-left: var(--sp-2);

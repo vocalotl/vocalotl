@@ -16,6 +16,7 @@
   import HomeFirst from './HomeFirst.svelte';
   import LatestCard from './LatestCard.svelte';
   import SinceCard from './SinceCard.svelte';
+  import StartCard from './StartCard.svelte';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import MicIcon from '@lucide/svelte/icons/mic';
 
@@ -91,19 +92,12 @@
       />
       {#if goal}
         <GoalCard {goal} base={span.base} now={span.now} />
+      {:else if sessions.length > 1}
+        <SinceCard {sum} {sessions} goalRow />
       {:else}
-        <SinceCard {sum} {sessions} />
+        <StartCard first={sum.first} />
       {/if}
     </div>
-    {#if !goal}
-      <Button
-        variant="ghost"
-        class="setgoal"
-        href="#/goal"
-        data-testid="set-goal"
-        >Set a goal</Button
-      >
-    {/if}
 
     <a class="live" href="#/live" data-testid="home-live">
       <AudioLines size={20} aria-hidden="true" />
@@ -116,9 +110,6 @@
 {/if}
 
 <style>
-  .page-home > :global(.setgoal) {
-    justify-self: start;
-  }
   .page-home {
     display: grid;
     gap: var(--sp-5);
@@ -144,6 +135,13 @@
     border-radius: var(--r-lg);
     color: var(--text-muted);
     text-decoration: none;
+  }
+  .live:hover {
+    background: var(--surface-2);
+  }
+  .live:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .live b {
     color: var(--text);
