@@ -1,6 +1,7 @@
-// Live resonance from live vowel labels (docs/research/live-vowels-results.md): the vowel labeller (crates/align/src/livevowel.rs,
-// model livevowel.bin, 92.5 ms look-ahead) labels each 10 ms frame, and the dsp's live resonance (crates/dsp/src/livereso.rs) reads
-// the vowel chunks of the last 10 s on the check-in scale. Worker-side only; no screen uses it yet.
+// Live resonance from live vowel labels: the vowel labeller (crates/align/src/livevowel.rs with its phone search vowelseg.rs, model
+// livevowel3.bin, 0.3 s of look-ahead) finds the vowels, and the dsp measures them. LiveVowels gives one value per vowel
+// (docs/research/live-vowels-3-results.md); LiveResonance the older average of the last 10 s (live-vowels-results.md, checked with the labeller
+// before this one only). Worker-side only; no screen uses either yet.
 
 import type { Dsp, ResoReading, VowelMeasure } from './dsp';
 
@@ -78,6 +79,23 @@ export interface LiveVowel extends VowelMeasure {
   piece: number;
   /** Where the held vowel it belongs to began, s (vowels that touch count as one hold, from 0.3 s); null in running speech. */
   hold: number | null;
+}
+
+/** How far the two halves of a value may lie apart in a held vowel: 15 %. */
+const HALVES = Math.log(1.15);
+
+/** Whether a value gets a dot (registered in docs/research/prereg-live-vowels-3.md, scored in live-vowels-3-results.md; the study's `shown`
+ *  in bench/livevowel/w3_eval.py). Running speech: always. A held vowel: only when both halves have a value and lie within 15 %, and it is not
+ *  labelled "aw", which is what a held "oo" is mostly taken for. */
+export function isShown(
+  v: Pick<LiveVowel, 'hold' | 'vowel' | 'formants' | 'harmonics'>,
+): boolean {
+  if (v.hold === null) return true;
+  return (
+    v.vowel !== 'AO' &&
+    v.formants !== null &&
+    Math.abs(v.formants - v.harmonics) <= HALVES
+  );
 }
 
 /** Left edge of label frame j, s. */

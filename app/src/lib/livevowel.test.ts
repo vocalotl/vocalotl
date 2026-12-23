@@ -9,6 +9,7 @@ import { loadDsp, type Dsp, type ResoReading } from './dsp';
 import { PitchStream } from './livepitch';
 import {
   GROUPS,
+  isShown,
   LiveResonance,
   LiveVowels,
   labelsOf,
@@ -115,11 +116,29 @@ describe('live vowel labels', () => {
     expect(Array.from(labelsOf(g, 0.3))).toEqual([7, -1]);
   });
 
-  it('ships a causal labeller with 8 frames of look-ahead', async () => {
+  it('ships a causal labeller with 29 frames of look-ahead', async () => {
     const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
-    // lv_start returns -1 unless the model normalises causally, else its look-ahead in frames (92.5 ms = 8 frames + half a window)
-    expect(lab.liveVowelStart()).toBe(8);
+    // lv_start returns -1 unless the model normalises causally, else its look-ahead in frames
+    expect(lab.liveVowelStart()).toBe(29);
     lab.liveVowelStop();
+  });
+
+  it('shows every vowel of running speech, and a held one only when its halves agree and it is not "aw"', () => {
+    const at = (
+      hold: number | null,
+      vowel: LiveVowel['vowel'],
+      formants: number | null,
+      harmonics: number,
+    ) => isShown({ hold, vowel, formants, harmonics });
+    expect(at(null, 'AO', null, 0)).toBe(true);
+    expect(at(null, 'AA', 0.5, 0)).toBe(true);
+    expect(at(1.2, 'AA', 0.1, 0)).toBe(true);
+    expect(at(1.2, 'AA', 0.139, 0)).toBe(true); // ln 1.15 = 0.1398
+    expect(at(1.2, 'AA', 0.141, 0)).toBe(false);
+    expect(at(1.2, 'AA', -0.141, 0)).toBe(false);
+    expect(at(1.2, 'AA', null, 0)).toBe(false);
+    expect(at(0, 'AA', 0.5, 0)).toBe(false); // a hold from the first moment
+    expect(at(1.2, 'AO', 0, 0)).toBe(false);
   });
 
   it('reads the fixture on the check-in scale within the change threshold', async () => {
@@ -147,13 +166,16 @@ describe('live vowel labels', () => {
       got.push(...live.push(x, f0).map((v) => ({ ...v, heard })));
     });
     live.close();
+    const lag = got.map((v) => v.heard - v.end).sort((a, b) => a - b);
+    // 0.3 s of look-ahead, 0.1 s of search and blocks of 0.1 s; a vowel whose end is settled late takes longer
+    expect(lag[lag.length >> 1]).toBeLessThan(0.5);
+    expect(lag[lag.length - 1]).toBeLessThan(0.7);
     const seconds = rec.samples.length / RATE;
     expect(got.length / seconds).toBeGreaterThan(1.5);
     for (const [i, v] of got.entries()) {
       expect(VOWELS).toContain(v.vowel);
       expect(v.end - v.start).toBeGreaterThan(0.025);
       expect(v.end - v.start).toBeLessThan(0.3);
-      expect(v.heard - v.end).toBeLessThan(0.6);
       if (i) expect(v.start).toBeGreaterThanOrEqual(got[i - 1].end - 1e-9);
       if (v.formants !== null)
         expect(v.value).toBeCloseTo((v.formants + v.harmonics) / 2, 9);

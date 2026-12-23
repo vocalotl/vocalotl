@@ -29,8 +29,9 @@ fs.writeFileSync(
 );
 copy('crates/align/models/vocalotl_align.wasm', 'align.wasm');
 copy('crates/align/models/align.bin', 'align.bin');
-// The live vowel labeller (docs/research/live-vowels-results.md), loaded only by live resonance.
-copy('crates/align/models/livevowel.bin', 'livevowel.bin');
+// The live vowel labeller (docs/research/live-vowels-3-results.md), loaded only by live resonance, which no screen shows yet. The one before it
+// (livevowel.bin) stays in crates/align/models as the baseline of the studies.
+copy('crates/align/models/livevowel3.bin', 'livevowel.bin');
 // Every passage (crates/align/data/passages.json): its text and its word graph (train/make_passage_graphs.py).
 copy('crates/align/data/passages.json', 'passages.json');
 for (const p of JSON.parse(

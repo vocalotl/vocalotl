@@ -207,10 +207,25 @@ fn shipped_models_are_unchanged() {
     let mut got: Vec<f32> = x.chunks(1600).flat_map(|b| lv.push(&m, b)).collect();
     got.extend(lv.finish(&m));
     let whole = load(include_bytes!("../models/align.bin")).posteriors(&x).1;
-    for (name, got) in [("post_livevowel.f32", got), ("post_align.f32", whole)] {
-        let want = read_f32(name);
-        assert_eq!(got.len(), want.len(), "{name}");
-        let worst = got.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
-        assert!(worst < 1e-4, "{name}: max abs difference {worst}");
-    }
+    same_as_golden("post_livevowel.f32", &got);
+    same_as_golden("post_align.f32", &whole);
+}
+
+/// The labeller the app ships since 2026-12-23: `post_livevowel3.f32` was written by `livevowel_cli` from the code that was scored (w3_frozen.json).
+#[test]
+fn the_whole_vowel_labeller_gives_what_was_scored() {
+    let x = read_f32("audio.f32");
+    let m = Model::load(include_bytes!("../models/livevowel3.bin")).unwrap();
+    assert_eq!(m.lookahead(), 29);
+    let mut lv = LiveVowel::new(&m);
+    let mut got: Vec<f32> = x.chunks(1600).flat_map(|b| lv.push(&m, b)).collect();
+    got.extend(lv.finish(&m));
+    same_as_golden("post_livevowel3.f32", &got);
+}
+
+fn same_as_golden(name: &str, got: &[f32]) {
+    let want = read_f32(name);
+    assert_eq!(got.len(), want.len(), "{name}");
+    let worst = got.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+    assert!(worst < 1e-4, "{name}: max abs difference {worst}");
 }

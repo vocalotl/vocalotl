@@ -9,17 +9,17 @@ Waits for the owner's approval; no app code. Source `mockups/live-reso.html` (st
 - Your start is a dashed line with the target side shaded, as on pitch. A preset shows its band instead.
 - A value off the scale is an open arrow at the edge.
 
-| State                        | Shown                                                                |
-| ---------------------------- | -------------------------------------------------------------------- |
-| Before Start                 | "Each vowel is a dot"                                                |
-| Steady                       | Dots on both sides of the start line                                 |
-| Voice changing               | Most dots on one side                                                |
-| Few vowels, silence          | Few or no dots, hatched while silent                                 |
-| Held vowel                   | A tight row of dots; needs the next labeller                         |
-| Held "oo" or "aw"            | Few or no dots: "oo" is mostly taken for "aw" and reads far too dark |
-| Held vowel, today's labeller | "Needs words"                                                        |
-| Too noisy                    | Hatched, no dots, "Too noisy" (noise reads as brighter)              |
-| No start value               | No start line; the preset's band                                     |
+| State                      | Shown                                                                |
+| -------------------------- | -------------------------------------------------------------------- |
+| Before Start               | "Each vowel is a dot"                                                |
+| Steady                     | Dots on both sides of the start line                                 |
+| Voice changing             | Most dots on one side                                                |
+| Few vowels, silence        | Few or no dots, hatched while silent                                 |
+| Held vowel                 | A tight row of dots, with gaps                                       |
+| Held "oo" or "aw"          | Few or no dots: "oo" is mostly taken for "aw" and reads far too dark |
+| Held vowel, first labeller | "Needs words" (that labeller is no longer in the app)                |
+| Too noisy                  | Hatched, no dots, "Too noisy" (noise reads as brighter)              |
+| No start value             | No start line; the preset's band                                     |
 
 ## Not picked: a strip without time
 
@@ -43,9 +43,9 @@ Left as is: at 320×640 breathiness is below the fold; pitch and resonance fit. 
 ## Needed to build
 
 1. `livereso.rs`: give out one value per vowel (time, vowel, both halves), not only the 10 s reading; report a long vowel in 150 ms pieces from its start.
-2. Running speech: show every vowel, unfiltered. Held vowels (vowels that touch, 0.3 s or more; `hold` in `LiveVowel`): show a piece only when both halves have a value (`formants` is not null), they are within 15 %, and it is not labelled "aw". Pieces before the 0.3 s point count as running speech. If the held part of the confirm fails (`prereg-live-vowels-3.md`), show no held pieces.
-3. Run the labeller in the Live worker. Its cost on a phone is not measured yet.
+2. Running speech: show every vowel, unfiltered. Held vowels (vowels that touch, 0.3 s or more; `hold` in `LiveVowel`): show a piece only (`isShown` in `app/src/lib/livevowel.ts`) when both halves have a value (`formants` is not null), they are within 15 %, and it is not labelled "aw". Pieces before the 0.3 s point count as running speech. The confirm passed (`live-vowels-3-results.md`).
+3. Run the labeller in the Live worker (`LiveVowels`) and add its 1.39 MB to the idle preload (`app/src/lib/preload.ts`), or Live needs the network. Its cost on a phone is not measured yet.
 4. A "Too noisy" gate that is fast enough. **No dots before it exists:** noise reads up to 2 to 3 % too bright. The breathiness gate lags by about 55 s when a room gets louder, and its faster rule failed (`live-breath4-results.md`).
 5. Start line from the saved resonance, preset bands from the target.
-6. The next labeller for held vowels. Until then, "Needs words" after 3 s of voice without a vowel.
+6. Done: the labeller for held vowels is in the app, hidden. "Needs words" is no longer needed for "ah" and "ee"; a held "oo" or "aw" still shows nothing and may need a hint.
 7. Redraw at 4 Hz or less with reduced motion.
