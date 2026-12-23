@@ -282,3 +282,47 @@ As above with N2 for N: every A including A6, A7 and A8, or V60 stays. B1 alone 
 | A8 | 10 to 35 % late; met: 70 % |
 | B1 | mean -0.15 to +0.10 dB; met: 97 % |
 | Every A | 60 % |
+
+# Note 1 (2026-12-23), after the second independent review, before the confirm run
+
+The review's verdict: run as registered. The text above, the rule, the limits, the code and `frozen4.json` are unchanged. This note adds a recovery rule and limits that the text above understates.
+
+## If the run breaks after the start marker
+If the start marker exists but no confirm figure ever became visible to anyone (for example a speaker-count or mismatch check fails, or the upload fails), the same frozen judge may be run once more on the same stored traces, and that is reported.
+If any figure was visible, there is no second run. The guard refuses every later run by itself, so such a rerun is a separate, reported step that needs the coordinator's word first.
+
+## "No edges" is not harsher than what happens
+The text calls the breath stream without silent edges "harsher than measured". It is plausible in an echoing room with loud breaths: echo fills the silent edges and the closures inside words that N2 relies on. The sentence under "What stays open" therefore reads:
+with neither edges nor closures, **or where echo fills them,** N2 is still fooled for much of the time.
+
+| Synthetic levels, quiet room, % of shown updates "Too noisy" | V60 | N | N2 |
+|---|---|---|---|
+| The reviewer's levels: breaths 20 dB under the voice, echo of 0.2 to 0.3 s | 0 to 37 | | **33 to 46** |
+| The reviewer's levels: breaths 28 dB under the voice, the same echo | 0 to 10 | | 0 |
+| Ours: breaths 15 or 20 dB under, neither edges nor closures, no echo; a real pause every 4; every 8 phrases | 0; 0 | 49; 72 | **20; 57** |
+| Ours: the same with edges, closures or both, no echo | 0; 0 | 5 to 50; 28 to 73 | 0; 0 |
+| Ours: the same with edges, closures or both, echo of 0.2 or 0.3 s | 0; 0 | 49 to 50; 72 to 73 | **21 to 22; 57 to 58** |
+| Ours: breaths 28 dB under, any of these | 0; 0 | 0; 0 | 0; 0 |
+
+"Ours" are the levels of the unit test `breather`, mean of 4 seeds, 60 phrases each, with the app's 1 s hold, echo as an exponential decay (time to fall 60 dB); run once for this note, not part of the study. The amendment's 46 to 62 % for N is one draw of the same case.
+The study's streams have no added echo, so A6 does not cover this.
+
+## Another limit: noise that comes and goes
+One loud background talker or a TV can switch N2 on and off. The reviewer's synthetic case: noisy 26 % of the time, 1.0 change a minute, V60 never. Ours, a sound 15 to 25 or 20 to 30 dB under the voice, on and off for 15 or 20 s each: N2 15 to 33 % and 2.7 to 3.8 changes a minute, V60 2 to 8 % and 0.1 to 0.3;
+on and off for 10 s or less, N2 as V60. While the sound is on the room is noisy, so part of that share is right; the switching is the cost. **No criterion covers it.**
+
+## What B1 shows and does not
+B1 shows only that the average is nearer on clean Common Voice speech. Live minus clean saved, dB, from `explore_g_amended_rule.txt`:
+
+| | room 30 | room 20 | babble 30 | babble 20 | highest third of saved, clean |
+|---|---|---|---|---|---|
+| +1.36 (now) | +0.39 | +0.26 | +0.20 | -0.09 | +0.23 |
+| +0.71 | -0.26 | -0.39 | -0.45 | -0.74 | **-0.42** |
+
+So 0.71 is worse in babble and in rooms at 20 dB, a little better in rooms at 30 dB, and the highest third gets worse in size. In hum and tone 0.71 is nearer at 30 dB.
+
+## Disclosures
+- A7's floor went from 30 to 25 speakers after a scoring on explore (its power was 0.90 with 30, 0.99 with 25).
+- A 15 % limit for rooms in A1 had power 0.007 for the candidate before N2 (17.7 % late). It was then raised to 35 %. N2, 19.4 % late on explore, would not have met 15 % either.
+- "Every A 0.97" is the power if the confirm speakers are like the explore speakers the rule was chosen on. It is not a forecast. The forecast is 60 %.
+- Failed runs of this round, none on confirm speakers: trace 51203319592 (new noise files not yet pinned), scores 51208306066 (`power` on traces without the breath streams) and 51214634363 (a missing value in the table by recording), guard test 51216914636 (the freeze was not renewed yet).
