@@ -111,8 +111,7 @@ def make_tree(seed=1, shift_fold0=0.0):
                     "label": sex,
                 }
             )
-        suffix = ".public.jsonl" if corpus == "commonvoice" else ".jsonl"
-        (d / "data" / "cues" / ("%s.speakers.v3%s" % (corpus, suffix))).write_text(
+        (d / "data" / "cues" / ("%s.speakers.v3.jsonl" % corpus)).write_text(
             "\n".join(lines) + "\n"
         )
     for name, speakers in splits.items():
@@ -157,6 +156,25 @@ def test_out_of_fold_and_dev_only():
         assert at == H.rounded(v["oof"]["at"]) and lo == H.rounded(v["oof"]["lo"])
     assert not any(k.startswith("commonvoice") for k in out["key"])
     assert "without bench/real list speakers" in H.report(voices)
+
+
+def test_common_voice_needs_the_private_table():
+    """The public table cannot be joined to the split file, so it is never used in place of the private one."""
+    tree = make_tree()
+    paths = H.data.Paths(repo=str(tree))
+    private = tree / "data" / "cues" / "commonvoice.speakers.v3.jsonl"
+    moved = private.rename(tree / "elsewhere.jsonl")
+    (private.parent / "commonvoice.speakers.v3.public.jsonl").write_text(
+        moved.read_text()
+    )
+    try:
+        H.load_dev(paths)
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("read the public table")
+    rows = H.load_dev(paths, cv_table=moved)
+    assert sum(r["corpus"] == "commonvoice" for r in rows) == 50
 
 
 def test_missing_cues():
@@ -237,7 +255,7 @@ def test_committed_file_lists_the_map_voices():
     out = json.loads((REPO / "data" / "heard" / "map_heard.v1.json").read_text())
     keys = [
         "%s/%s" % (r["corpus"], r["speaker"])
-        for r in H.map_voices(H.load_dev(H.data.Paths()))
+        for r in H.map_voices(H.load_dev(H.data.Paths(), corpora=H.MAP_CORPORA))
     ]
     assert out["key"] == keys, (
         "data/heard/map_heard.v1.json is stale: run python3 bench/mapheard/map_heard.py"

@@ -1,7 +1,8 @@
 # Rebuilds the per-utterance cue tables of data/cues from the extract-cues shards and publishes them as a release asset.
 # LibriSpeech/VCTK shards are Actions artifacts; Common Voice shards are assets of the private release cv-shards (vocalotl-data, DATA_REPO_TOKEN).
 # Common Voice per-utterance tables (clip ids) and the full speaker table (per-speaker hum fields) go only to the private release cv-cues; the public artifact
-# gets commonvoice.speakers.<version>.public.jsonl (all hum keys removed, data/cues/merge.py strip_hum).
+# gets commonvoice.speakers.<version>.public.jsonl (no hum keys, no accents, random speaker ids; data/cues/public_ids.py). The id map is a file of the private
+# repository; it is read and, for new speakers, updated there, and never leaves the runner otherwise.
 # The merged speaker tables must be byte-identical to the committed ones (sha256 in data/cues/*.stats.<version>.json), otherwise the job fails.
 name: cues-release
 on:
@@ -57,14 +58,40 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: gh release download cv-r3 -R vocalotl/vocalotl-data -p drop_clients.json --clobber
+      - name: Common Voice public id map (private repository; never in out/, the log or an artifact)
+        if: ${{ contains(inputs.corpora, 'commonvoice') }}
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          umask 077
+          gh api -H "Accept: application/vnd.github.raw" repos/vocalotl/vocalotl-data/contents/commonvoice_public_ids.json > "$RUNNER_TEMP/ids.json"
+          cp "$RUNNER_TEMP/ids.json" "$RUNNER_TEMP/ids.before.json"
       - name: Merge, verify
         run: |
           for c in ${{ inputs.corpora }}; do
             D=""
             if [ "$c" = "commonvoice" ] && [ "${{ inputs.drop }}" = "true" ]; then D="--drop drop_clients.json"; fi
+            T="$c.speakers.${{ inputs.version }}.jsonl"
+            if [ "$c" = "commonvoice" ]; then D="$D --ids $RUNNER_TEMP/ids.json"; T="$c.speakers.${{ inputs.version }}.public.jsonl"; fi
             python3 -I data/cues/merge.py "$c" "art/$c" out "${{ inputs.version }}" --rosters data/splits/rosters.tsv $D
-            if [ "${{ inputs.verify }}" = "true" ]; then cmp "out/$c.speakers.${{ inputs.version }}.jsonl" "data/cues/$c.speakers.${{ inputs.version }}.jsonl"; fi
+            if [ "${{ inputs.verify }}" = "true" ]; then cmp -s "out/$T" "data/cues/$T" || { echo "$T differs from the committed table"; exit 1; }; fi
           done
+      - name: Common Voice public id map, new speakers added (back to the private repository)
+        if: ${{ contains(inputs.corpora, 'commonvoice') }}
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if ! cmp -s "$RUNNER_TEMP/ids.json" "$RUNNER_TEMP/ids.before.json"; then
+            F=repos/vocalotl/vocalotl-data/contents/commonvoice_public_ids.json
+            # the sha must be the file this run started from, so a change made meanwhile is never overwritten
+            SHA=$(git hash-object "$RUNNER_TEMP/ids.before.json")
+            base64 -w0 "$RUNNER_TEMP/ids.json" > "$RUNNER_TEMP/ids.b64"
+            jq -n --rawfile c "$RUNNER_TEMP/ids.b64" --arg s "$SHA" '{message: "Public ids for new Common Voice speakers", content: $c, sha: $s}' > "$RUNNER_TEMP/ids.put.json"
+            gh api -X PUT "$F" --input "$RUNNER_TEMP/ids.put.json" --silent
+          fi
+          rm -f "$RUNNER_TEMP"/ids.*
       - name: Common Voice private outputs (per-utterance table with clip ids, full speaker table with hum fields) to the private release cv-cues
         env:
           PRIV: ${{ secrets.DATA_REPO_TOKEN }}
@@ -80,8 +107,10 @@ jobs:
           fi
           # guard: nothing of Common Voice but the public speaker variant may stay in out/ (it is uploaded as a public artifact next)
           if ls out/commonvoice.* 2>/dev/null | grep -v -e '\.public\.jsonl$' -e '\.stats\.[^/]*\.json$'; then echo "private Common Voice file left in out/"; exit 1; fi
-          if grep -lE '"([a-z0-9]+_)*hum(_[a-z0-9_]+)?":' out/commonvoice.speakers.*.public.jsonl 2>/dev/null; then echo "hum key in the public Common Voice table"; exit 1; fi
-      - name: Speaker tables and stats (public; Common Voice only as the .public variant without hum fields) as an artifact to commit
+          # no accents or hum key and no hashed client id in the public table
+          PUBLIC=$(ls out/commonvoice.speakers.*.public.jsonl 2>/dev/null || true)
+          if [ -n "$PUBLIC" ]; then python3 -I data/cues/public_ids.py check $PUBLIC; fi
+      - name: Speaker tables and stats (public; Common Voice only as the .public variant) as an artifact to commit
         uses: actions/upload-artifact@v4
         with:
           name: cues-tables-${{ inputs.version }}

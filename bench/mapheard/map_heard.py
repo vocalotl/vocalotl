@@ -1,6 +1,6 @@
 """Heard-as result of every map voice from a model that was not fitted on it (docs/research/map-heard-oof.md).
 
-  python3 bench/mapheard/map_heard.py [--out data/heard/map_heard.v1.json]
+  python3 bench/mapheard/map_heard.py --cv-table PRIVATE.jsonl [--out data/heard/map_heard.v1.json]
 
 Five refits of the frozen M3 core model (bench/m3, same config and code), each without one dev fold; each LibriSpeech / VCTK map
 voice is scored by the refit that did not see its fold, as app/src/lib/m3.ts scores a user: unknown device (offset 0 plus tau2),
@@ -36,6 +36,7 @@ from m3.model import F, M, Fit, class_loglik, fit_model  # noqa: E402
 
 VERSION = "v3"
 MAP_CORPORA = ("librispeech", "vctk")
+ALL_CORPORA = (*MAP_CORPORA, "commonvoice")
 DRAWS = 400
 SEED = 20261222
 BAND_NAMES = [
@@ -149,19 +150,25 @@ def shipped_model(path):
     return fit, (t["F"], t["M"])
 
 
-def load_dev(paths):
-    """Dev-fold rows of all three corpora (the shipped model's training set). Only the public Common Voice table is in git."""
+def load_dev(paths, cv_table=None, corpora=ALL_CORPORA):
+    """Dev-fold rows; all three corpora are the shipped model's training set. Common Voice rows need the table with the ids of the
+    split files (cv_table, or the loader's name in the cues folder): the public table has other ids and cannot be joined."""
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(paths.cues)
-        for c in ("librispeech", "vctk", "commonvoice"):
+        for c in corpora:
             name = "%s.speakers.%s.jsonl" % (c, VERSION)
-            table = src / name
+            table = Path(cv_table) if cv_table and c == "commonvoice" else src / name
             if not table.exists():
-                table = src / name.replace(".jsonl", ".public.jsonl")
+                raise FileNotFoundError(
+                    "%s: %s needs a private table (--cv-table, data/cues/README.md)"
+                    % (table, c)
+                    if c == "commonvoice"
+                    else str(table)
+                )
             (Path(tmp) / name).symlink_to(table.resolve())
         p = data.Paths(repo=paths.repo, m3_dir=paths.m3)
         p.cues = tmp
-        return data.load_rows(VERSION, locked=False, paths=p)
+        return data.load_rows(VERSION, corpora=corpora, locked=False, paths=p)
 
 
 def map_voices(rows):
@@ -177,9 +184,9 @@ def map_voices(rows):
     ]
 
 
-def run(paths, cfg, model_json, sigma_e_json, draws=DRAWS, log=print):
+def run(paths, cfg, model_json, sigma_e_json, draws=DRAWS, log=print, cv_table=None):
     """(voices, refits): per voice the in-sample (shipped model) and out-of-fold results."""
-    rows = load_dev(paths)
+    rows = load_dev(paths, cv_table)
     df = features.build_features(rows, cfg)
     folds = df["fold"].to_numpy()
     voices = map_voices(rows)
@@ -405,10 +412,10 @@ def voice_file(voices):
     }
 
 
-def frozen_gap(paths, cfg, frozen_json):
+def frozen_gap(paths, cfg, frozen_json, cv_table=None):
     """Largest difference between a refit on all dev speakers and the frozen fit: shows the inputs are the shipped model's."""
     model = fit_model(
-        features.build_features(load_dev(paths), cfg), cfg, intervals=False
+        features.build_features(load_dev(paths, cv_table), cfg), cfg, intervals=False
     )
     fr = json.loads(Path(frozen_json).read_text())
     pairs = [
@@ -427,16 +434,25 @@ def main(argv=None):
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--out", default=str(REPO / "data" / "heard" / "map_heard.v1.json"))
+    ap.add_argument(
+        "--cv-table",
+        required=True,
+        help="private: the Common Voice v3 table with the ids of the split files (data/cues/public_ids.py restore)",
+    )
     a = ap.parse_args(argv)
     paths = data.Paths()
     m3 = Path(paths.m3)
     cfg = json.loads((m3 / "config.json").read_text())
     print(
         "refit on all dev folds, largest difference from frozen_params.json: %.2g"
-        % frozen_gap(paths, cfg, m3 / "frozen_params.json")
+        % frozen_gap(paths, cfg, m3 / "frozen_params.json", a.cv_table)
     )
     voices, _ = run(
-        paths, cfg, m3 / "m3_model.json", REPO / "bench" / "map_dimensions_frozen.json"
+        paths,
+        cfg,
+        m3 / "m3_model.json",
+        REPO / "bench" / "map_dimensions_frozen.json",
+        cv_table=a.cv_table,
     )
     print(report(voices))
     Path(a.out).write_text(json.dumps(voice_file(voices), separators=(",", ":")) + "\n")
