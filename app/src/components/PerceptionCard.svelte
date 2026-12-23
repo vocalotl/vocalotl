@@ -328,6 +328,8 @@
     font-weight: var(--fw-semibold);
     line-height: var(--lh-snug);
     letter-spacing: var(--tracking-display);
+    /* "Ambiguous" is one word: in large text in a wide font at 320 px it takes some of the card's side padding. */
+    margin-inline: min(0px, calc((100% - 6.25em) / 2));
   }
   .lessrow {
     display: flex;

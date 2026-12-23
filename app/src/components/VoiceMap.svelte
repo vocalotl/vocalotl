@@ -155,7 +155,8 @@
     if (selected.kind === 'you' && user)
       return `You: ${user.f0.toFixed(0)} Hz, resonance ${fmtRes(user.scale)}. Pitch${fmtCi(user.f0Ci, 0)}; resonance${fmtResCi(user.ci)}`;
     const i = selected.index;
-    const ringed = rings && crossesMiddle(heard, i) ? '. Heard in between' : '';
+    const ringed =
+      rings && crossesMiddle(heard, i) ? '. Heard as ambiguous' : '';
     return `${reference.f0[i].toFixed(0)} Hz, resonance ${fmtRes(reference.scale[i])}. ${describeVoice(i)}${ringed}`;
   });
   const n = (v: number) => v.toLocaleString('en');
@@ -328,7 +329,7 @@
                 stroke="var(--text)"
                 stroke-width="2"
               /></svg
-            >Heard in between
+            >Heard as ambiguous
           </li>
           <li>
             <svg width="10" height="10" aria-hidden="true">
