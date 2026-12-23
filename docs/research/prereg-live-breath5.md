@@ -288,3 +288,37 @@ The rule is R at 30 dB (`N2:r12/0.01/6:c30`). **The run prints two verdicts, bre
 - `frozen5.json` now also holds `dots5.py`, `schema5.py`, `synth5.py` and `judge5.sh`. The last hash named is the one that counts:
 
 `frozen5.json` sha256: `8591921ae4387d45fde9802cf563ff86abfb7f11e7529f9d7c5ae98cf0fc6301`
+
+## Second amendment of 2026-12-23, after a second review and before any confirm run
+Nothing of the confirm speakers or places has been opened. The text above stays as it was; **where this differs from it, this holds.** The rule, the criteria, their limits and the
+forecasts are unchanged.
+
+### 1. Small groups could be worked out from the tables
+- Exact counts by place, by sex and in total, and the tables of 240, 80 and 320 speakers side by side, gave away groups under 10 by subtraction. A share such as "late", printed to a
+  tenth of a percent, can give the exact number of people as well.
+- **Taken down:** the files and logs of runs 51278636081, 51278652873, 51278669875, 51266252664, 51266215769, 51266178802, 51264366091, 51262925172 and 51261614279, and the log of
+  51277982342. Links to them above lead to a run without figures.
+- **From now on**, in every table of this round: counts are rounded down to tens, rows by place have none, shares of people are whole percents (tenths of the people by place), and
+  neither sex is shown where one is under 10. `test_counts5.py` (in ci) attacks all printed tables together and fails if it can work out one such group.
+- **The explore figures again, to be cited from here on:** [51291104816](https://github.com/vocalotl/vocalotl/actions/runs/51291104816) (the 80 new speakers),
+  [51291123664](https://github.com/vocalotl/vocalotl/actions/runs/51291123664) (the 240), [51291143464](https://github.com/vocalotl/vocalotl/actions/runs/51291143464) (all 320). The attack finds nothing in them.
+  Every mean, bound, power and forecast is the same. Only "80 % power up to" moves, by at most 0.2 points on the 320, as it now uses the rounded count.
+
+### 2. Breathiness first, resonance after it and apart
+- Breathiness is judged by its own command into its own file, with its verdict and all its tables, uploaded and shown. It never reads a resonance dot. **If it breaks, nothing is published.**
+- Then resonance, from its own lines into its own file. If it breaks or takes over 40 minutes, its file says "VERDICT resonance: NOT JUDGED" and breathiness stands.
+- By then figures are visible, so the recovery rule no longer applies: a resonance verdict not judged stays so.
+- `test_confirm5.py` breaks each command of both.
+
+### 3. Before the start marker, more is refused
+- **Any update whose voice over noise is not the app's own** (`mismatch` over 0, any speaker, any stream). The program counted these when it wrote the traces. This is a check that the
+  program works. It says nothing about any criterion, and only "pass" or "fail" is printed. The first amendment had moved it behind the marker; it is now on both sides.
+- **A three minute stream that is not whole** (900 updates).
+
+### 4. The forecast with places drawn
+Part of the fall from 0.66 to 0.57 comes from now drawing half of each sex at every place as well, and not only from the new limits of A2.
+
+### 5. Freeze
+The last hash named is the one that counts:
+
+`frozen5.json` sha256: `7656b9d7363c80b8f4c55a84ba656f6548091eff6982909029018b5b4e7fefc1`
