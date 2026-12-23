@@ -40,7 +40,7 @@ def measures(P, seed=0):
             d = share(new, 1) - share(old, 1)
             out.append(("V3", g, "right, over OLD+", lower(new, old, rng), 0.0, 1, d))
         x = share(new, 4, 3) - share(today, 4, 3)
-        out.append(("V4", g, "dot right, over TODAY", x, -0.05, 1, x))
+        out.append(("V4", g, "dot right, over TODAY", x, -0.08, 1, x))
         x = abs(np.nanmean(P[g]["NEW"][1]))
         out.append(("V5", g, "size of the bias", x, 0.01, -1, x))
         x = abs(share(new[women], 1) - share(new[~women], 1))

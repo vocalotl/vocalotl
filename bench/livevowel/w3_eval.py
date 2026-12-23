@@ -723,7 +723,8 @@ def breakdown(ss, tr, name, theta=0.5):
 def held(ss, name, model, keep=None):
     """Held vowels, under today's rule (cut into pieces of 0.15 s from the start) and the shipped search (its own pieces); per hold (its first and last
     0.1 s left out) the share of it with a value, the share labelled right, holds without any value, whether one label covers 90 % of what is
-    labelled, the spread of the values, and how far the shown value is from the one the true vowel would give (`off`). `keep` receives the
+    labelled, the spread of the values, and how far the shown value is from the one the true vowel would give (`off`),
+    these two also without the pieces whose halves differ by over 15 %. `keep` receives the
     search's holds as (speaker, vowel, shown share, right share, no value)."""
     out = {}
     decs = {"today": [dec_frames(s.lp(name), 0.5) for s in ss]}
@@ -744,6 +745,8 @@ def held(ss, name, model, keep=None):
         for s, iv, w, m in zip(ss, ivs, ws, ms):
             av = values(m)
             v = (av * w).sum(1) if len(m) else np.zeros(0)
+            half = (np.nan_to_num(m[:, 15:25] - m[:, 5:15]) * w).sum(1)
+            near = ~(np.abs(half) > np.log(1.15))
             for x, y, c in zip(s.start + 0.1, s.end - 0.1, s.cls):
                 if y - x < 0.3:
                     continue
@@ -760,6 +763,10 @@ def held(ss, name, model, keep=None):
                         n.max() >= 0.9 * max(n.sum(), 1e-9) and n.sum() > 0,
                         np.std(v[fin]) if fin.sum() >= 3 else np.nan,
                         np.nanmedian(v[fin] - av[fin, G[c]]) if fin.any() else np.nan,
+                        ov[fin & near].sum() / (y - x),
+                        np.nanmedian(v[fin & near] - av[fin & near, G[c]])
+                        if (fin & near).any()
+                        else np.nan,
                     )
                 )
                 if keep is not None and tag == "search":
@@ -782,6 +789,10 @@ def held(ss, name, model, keep=None):
                 else None,
                 off=round(float(np.nanmean(r[:, 5])), 3)
                 if np.isfinite(r[:, 5]).any()
+                else None,
+                shown_halves=round(float(r[:, 6].mean()), 3),
+                off_halves=round(float(np.nanmean(r[:, 7])), 3)
+                if np.isfinite(r[:, 7]).any()
                 else None,
             )
             print(ss[0].arm, name, tag, VOW[v], json.dumps(o))
