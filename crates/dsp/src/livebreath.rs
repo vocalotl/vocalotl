@@ -45,8 +45,8 @@ pub const HOP: f64 = 0.01;
 pub const KEEP_S: f64 = 12.0;
 /// Window of a reading (s).
 pub const WINDOW_S: f64 = 6.0;
-/// Added to the mean CPPS (dB): minus the calibration constant of the study (live minus saved take, B1h 6 s: -1.36).
-pub const CALIBRATION_DB: f64 = 1.36;
+/// Added to the mean CPPS (dB) to meet the saved take, whose mean is over vowels only (`docs/research/live-breath4-results.md`, part B).
+pub const CALIBRATION_DB: f64 = 0.71;
 
 /// The speech gate the app runs (a name of `livevq::gate`): G15 with the floor moved only by unvoiced runs of at least 5 frames
 /// (part B of `docs/research/prereg-live-octave-ref-breath-floor.md`, confirm run 50946256423; before: `G15`, whose floor expired on
@@ -627,6 +627,17 @@ pub(crate) mod tests {
         }
         let n = u32::from_le_bytes(b[i + 4..i + 8].try_into().unwrap()) as usize;
         b[i + 8..i + 8 + n].chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0).collect()
+    }
+
+    /// Written out, not derived from `CALIBRATION_DB`: a change of the constant must fail here.
+    #[test]
+    fn the_app_path_reads_the_calibrated_values_on_the_fixture() {
+        let got = worker_readings(&fixture(), 16000, 128);
+        for (at, want) in [(3.4, 20.6031), (10.0, 20.6923), (20.0, 10.2562), (30.0, 10.1695), (44.0, 10.3344)] {
+            let r = got.iter().find(|(t, _)| (t - at).abs() < 0.05).unwrap();
+            let v = r.1.value.unwrap();
+            assert!((v - want).abs() < 0.01, "{at} s: {v} dB, expected {want}");
+        }
     }
 
     /// Every update of the session (fed the offline F0 track) against the study's estimator (`livevq::run_stream`, B1h 6 s + G15,
