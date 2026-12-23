@@ -56,11 +56,11 @@ for k in S.KINDS:
             90 if room else 150,
             late(f"change {k}", "set"),
         ),
-        f"A2 a reading from 15 s after the rise on, {k}": (
+        f"A2 a reading from 15 s after the rise on, minus V60, {k}": (
             "bound",
-            0.25 if room else 0.10,
+            -0.50,
             90 if room else 150,
-            lambda u, k=k: changed(f"change {k}", "miss")(u, NEW),
+            minus(changed(f"change {k}", "miss")),
         ),
         f"A3 badly wrong readings in a room change minus V60, {k}": (
             "bound",
@@ -188,6 +188,15 @@ def old_limits(units):
                 print(f"reported: round 4's wrong side minus V60, {k} {s} dB: mean {st.fmean(v):+.3f}  bound {x:+.3f}  limit then {limit:+.2f}  {'inside' if x <= limit else 'over'}")  # fmt: skip
 
 
+def draft_limits(units):
+    """The first draft of A2: the share itself, at 25 % in rooms and 10 % elsewhere. No criterion here."""
+    for k in S.KINDS:
+        v = [x for u in units if (x := changed(f"change {k}", "miss")(u, NEW)) is not None]  # fmt: skip
+        if len(v) >= S.MIN_N:
+            x, limit = value("bound", v), 0.25 if k == "room" else 0.10
+            print(f"reported: a reading from 15 s after the rise on, {k}: mean {st.fmean(v):.3f}  bound {x:.3f}  first draft's limit {limit:.2f}  {'inside' if x <= limit else 'over'}")  # fmt: skip
+
+
 def judge(units):
     ok = not ready(units)
     if not ok:
@@ -203,6 +212,7 @@ def judge(units):
         n = S.people(len(v), N_CONFIRM) + " speakers"
         print(f"{c:70s} {n:>17s}  mean {st.fmean(v):+.3f}  {how} {x:+.3f}  limit {limit:+.2f}  {'pass' if x <= limit else 'FAIL'}")  # fmt: skip
     print("ALL PASS" if ok else "NOT ALL PASS")
+    draft_limits(units)
     old_limits(units)
     return ok
 
@@ -233,12 +243,14 @@ def power(units, studies=STUDIES):
         print(f"{c:70s} n~{n:3d} (least {least})  mean {st.fmean(v):+.3f}  SD {st.stdev(v):.3f}  limit {limit:+.2f}  power {won[c] / studies:.3f}  80 % up to {worst_true(how, limit, v, n):+.3f}")  # fmt: skip
     print(f"{'every criterion':70s} power {won['every criterion'] / studies:.3f}")
     new_places(units, figs, rng, studies)
+    draft_limits(units)
     old_limits(units)
 
 
 def new_places(units, figs, rng, studies):
     """The share of studies that pass when the places are a draw as well: a forecast for places nobody has heard, where `power` takes the
-    places of the given speakers as the only ones. Each drawn place gets the same number of speakers, taken from those who had it."""
+    places of the given speakers as the only ones. Each drawn place gets the same number of speakers, taken
+    from those who had it (few, so this errs on the dark side)."""
     by = {k: {} for k in ("room", "babble")}
     for i, u in enumerate(units):
         for k, recs in by.items():
@@ -249,10 +261,13 @@ def new_places(units, figs, rng, studies):
         for k, n in (("room", ROOMS), ("babble", BABBLES)):
             drawn = rng.choices(sorted(by[k]), k=n)
             pick[k] = [rng.choice(by[k][drawn[j % n]]) for j in range(N_CONFIRM)]
+        # synthetic noise has no place
+        pick["hum"] = pick["tone"] = rng.choices(range(len(units)), k=N_CONFIRM)
         every = True
         for c, v in figs.items():
             how, limit, least, _ = CRITERIA[c]
-            x = [v[i] for i in pick["babble" if "babble" in c else "room"] if v[i] is not None]  # fmt: skip
+            kind = next((k for k in ("babble", "hum", "tone") if k in c), "room")
+            x = [v[i] for i in pick[kind] if v[i] is not None]
             good = len(x) >= least and value(how, x) <= limit
             won[c] += good
             every &= good
