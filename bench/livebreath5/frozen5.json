@@ -1,0 +1,23 @@
+{
+ "rule": "N2:r12/0.01/6",
+ "picked_on": "traces run 51254865292 (240 speakers of round 4); checked on 51258531556 (80 new)",
+ "note": "git ids; the confirm run refuses if any differs, or if this file's sha256 is not the last one named in the registration (guard5.py)",
+ "trees": {
+  "crates/dsp": "2fa8a6498fc82f757362dc8952f2b9c83d28948e",
+  "crates/pipeline": "e0969af773ac354e703c8d09bd4ae21a2662a3e6",
+  "crates/align": "1cc8716cdecb1b9aa303db4960d8838034a51bff",
+  ".github/workflows/live-breath5.yml": "21af8307bb493b162a6de99722c2c94970e822ac",
+  "bench/livebreath4/src": "bfe5634cf5f647fe0e62cedf3c81685a2cce6c83",
+  "bench/livebreath4/Cargo.toml": "5c2bf580be3c905b0f91cc8feddac2f4d98d6e47",
+  "bench/livebreath4/prep28.py": "d362b27d91a2620c086ae107bc6f3159e4de8c5f",
+  "bench/livebreath5/src": "b06a00635d88a82d0dbf5df15e4a3d175bd25e84",
+  "bench/livebreath5/Cargo.toml": "8049e5d24dc99b738e3603e47a8b2d846ec13fb3",
+  "bench/livebreath5/Cargo.lock": "5b3bb0579512a958153e10b117594c250f801005",
+  "bench/livebreath5/arte.py": "edec7864eaa7e231ae0d6ef500f2e0c30c6ea1a7",
+  "bench/livebreath5/arte.sha256": "f5bcde45bd76cedbd8c1d5d964d83e41fc3e987c",
+  "bench/livebreath5/score5.py": "e67ba34f8bca677b84c03a6f16e4fc3e04c2439d",
+  "bench/livebreath5/criteria5.py": "98e38604d19ee7210b880cf2085e2f4618466840",
+  "bench/livebreath5/guard5.py": "00fe005eb88351c4e04a03f4a867edf4a0ef7011",
+  "bench/livebreath5/draw5.py": "a1fe65d01e6ac34f2939c330dcf48b5b54bc2dae"
+ }
+}
