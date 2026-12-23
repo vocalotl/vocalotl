@@ -12,7 +12,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../scripts"))
 import vcommon as V
 
-spec = importlib.util.spec_from_file_location("clip_select", os.path.join(V.REPO, "data/clips/select.py"))
+spec = importlib.util.spec_from_file_location(
+    "clip_select", os.path.join(V.REPO, "data/clips/select.py")
+)
 C = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(C)
 TOL_ST, TOL_LN, MIN_S = 1.0, 0.03, 8.0
@@ -33,7 +35,11 @@ def pooled(run):
     """(semitones re 100 Hz, ln s) of a run: pitch medians weighted by voiced frames, ln s by vowel tokens; None if either is missing."""
     p = wmedian([(u["st"], u["nf"]) for u in run if u["st"] is not None])
     s = [(u["lns"], u["ntok"]) for u in run if u["lns"] is not None and u["ntok"]]
-    return None if p is None or not s else (p, sum(a * b for a, b in s) / sum(b for _, b in s))
+    return (
+        None
+        if p is None or not s
+        else (p, sum(a * b for a, b in s) / sum(b for _, b in s))
+    )
 
 
 def runs(utts, rainbow):
@@ -53,14 +59,21 @@ def runs(utts, rainbow):
 
 def choose(utts, target, rainbow=False):
     """(run, close enough?) for one voice; target = its pooled (semitones, ln s)."""
-    scored = [(abs(p[0] - target[0]) / TOL_ST, abs(p[1] - target[1]) / TOL_LN, w) for w in runs(utts, rainbow) if (p := pooled(w))]
+    scored = [
+        (abs(p[0] - target[0]) / TOL_ST, abs(p[1] - target[1]) / TOL_LN, w)
+        for w in runs(utts, rainbow)
+        if (p := pooled(w))
+    ]
     if not scored:
         return None, False
     scored = [x for x in scored if C.total_s(x[2]) >= MIN_S] or scored
     snr = lambda w: sum(u["snr"] for u in w) / len(w)
     near = [x for x in scored if max(x[0], x[1]) <= 1]
     if near:
-        return min(near, key=lambda x: (-math.floor(C.total_s(x[2])), -snr(x[2]), x[2][0]["utt"]))[2], True
+        return min(
+            near,
+            key=lambda x: (-math.floor(C.total_s(x[2])), -snr(x[2]), x[2][0]["utt"]),
+        )[2], True
     return min(scored, key=lambda x: (max(x[0], x[1]), x[2][0]["utt"]))[2], False
 
 
@@ -70,7 +83,10 @@ def main(ls, vctk, out):
     for c in ("librispeech", "vctk"):
         for s, r in V.speaker_table(c, "v3").items():
             if f"{c}/{s}" in set(want):
-                target[f"{c}/{s}"] = (r["cues"]["f0g_median_st_re100"], math.log(r["cues"]["scale"]))
+                target[f"{c}/{s}"] = (
+                    r["cues"]["f0g_median_st_re100"],
+                    math.log(r["cues"]["scale"]),
+                )
     spk = re.compile(rb'"speaker":"([^"]+)"')
     utts = collections.defaultdict(list)
     for c, path in (("librispeech", ls), ("vctk", vctk)):
@@ -84,18 +100,49 @@ def main(ls, vctk, out):
                 continue
             q, u = r["cues"], r["utt"]
             i = int(u.split("_")[1]) if c == "vctk" else int(u.split("-")[2])
-            g = u.split("-")[1] if c == "librispeech" else "a" if i in C.RAINBOW else "b" if i < 6 else "c"
-            utts[key].append(dict(utt=u, group=g, idx=i, snr=ok[0], dur=ok[1], st=q["f0g_median_st_re100"], nf=q["f0g_uncensored_frames"] or 0,
-                                  lns=math.log(q["scale"]) if q["scale"] else None, ntok=r["quality"]["n_vowel_tokens"]))
+            g = (
+                u.split("-")[1]
+                if c == "librispeech"
+                else "a"
+                if i in C.RAINBOW
+                else "b"
+                if i < 6
+                else "c"
+            )
+            utts[key].append(
+                dict(
+                    utt=u,
+                    group=g,
+                    idx=i,
+                    snr=ok[0],
+                    dur=ok[1],
+                    st=q["f0g_median_st_re100"],
+                    nf=q["f0g_uncensored_frames"] or 0,
+                    lns=math.log(q["scale"]) if q["scale"] else None,
+                    ntok=r["quality"]["n_vowel_tokens"],
+                )
+            )
     old = json.load(open(os.path.join(V.REPO, "data/clips/selection.v2.json")))["clips"]
     clips, same, far = {}, 0, 0
     for k in want:
         w, near = choose(utts[k], target[k], k.startswith("vctk"))
-        clips[k] = {"parts": [u["utt"] for u in w], "dur_s": round(C.total_s(w), 2), "near": near}
+        clips[k] = {
+            "parts": [u["utt"] for u in w],
+            "dur_s": round(C.total_s(w), 2),
+            "near": near,
+        }
         same += clips[k]["parts"] == old[k]["parts"]
         far += not near
     json.dump(clips, open(out, "w"), indent=0)
-    print(len(clips), "voices;", same, "keep their clip;", far, "have no clip within tolerance; median length", statistics.median(x["dur_s"] for x in clips.values()))
+    print(
+        len(clips),
+        "voices;",
+        same,
+        "keep their clip;",
+        far,
+        "have no clip within tolerance; median length",
+        statistics.median(x["dur_s"] for x in clips.values()),
+    )
 
 
 if __name__ == "__main__":
