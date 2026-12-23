@@ -6,6 +6,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arte as A  # noqa: E402
 import criteria5 as C  # noqa: E402
+import dots5 as D  # noqa: E402
 import guard5 as G  # noqa: E402
 import score5 as S  # noqa: E402
 
@@ -82,6 +83,11 @@ class Criteria(unittest.TestCase):
             for c in u["conds"].values():
                 r = c["rules"].pop("R")
                 c["rules"] = {k: dict(r) for k in C.RULES}
+                # 40 dots, 0.4 % brighter than those of the quiet voice; three in four have a like one
+                d = [40, 40 * 0.004 + i % 2 * 0.04, 40, 0, 30, 0.12]
+                for k in C.RULES:
+                    c["rules"][k]["dots"] = {"in": list(d), "rest": list(d)}
+                c["dot_off"] = [list(d) for _ in range(36)]
                 if "set_s" in r:
                     c["rules"][C.OLD]["miss"] = [90, 100]
                     c["rules"][C.NEW] |= {"set_s": 12.0, "miss": [0, 100]}
@@ -92,12 +98,47 @@ class Criteria(unittest.TestCase):
         us = self.units()
         self.assertEqual(C.ready(us), [])
         ok, text = run(C.judge, us)
-        self.assertTrue(ok, text)
-        self.assertRegex(run(C.power, us, 20)[1], r"every criterion +power 1\.000")
+        self.assertEqual(ok, {"breathiness": True, "resonance": True}, text)
+        text = run(C.power, us, 20)[1]
+        for name in C.VERDICTS:
+            self.assertRegex(text, rf"every criterion, {name} +power 1\.000")
         for u in us:
             u["conds"]["change hum"]["rules"][C.NEW]["set_s"] = None
         ok, text = run(C.judge, us)
-        self.assertEqual((ok, text.count(" FAIL")), (False, 1))
+        self.assertEqual(ok, {"breathiness": False, "resonance": True})
+        self.assertEqual(text.count(" FAIL"), 1)
+
+    def test_resonance_is_a_verdict_of_its_own(self):
+        for sign in (1, -1):  # darker is as wrong as brighter
+            us = self.units()
+            for u in us:
+                for _, part in D.parts("hum"):
+                    for c in ("hum 25", "hum 20", "hum 15", "change hum"):
+                        if u["sex"] == "M":
+                            u["conds"][c]["rules"][D.GATE]["dots"][part][1] = 40 * sign * 0.02  # fmt: skip
+            ok, text = run(C.judge, us)
+            self.assertEqual(ok, {"breathiness": True, "resonance": False})
+            bad = [l for l in text.splitlines() if l.endswith("FAIL")]
+            self.assertTrue(any("hum, men" in l for l in bad))
+            self.assertFalse(any("women" in l or "hum" not in l for l in bad))
+            self.assertIn("VERDICT breathiness: ALL PASS", text)
+            self.assertIn("VERDICT resonance: NOT ALL PASS", text)
+
+    def test_shift(self):
+        t = [20, 0.4, 40, 0.4, 0, 0]
+        self.assertAlmostEqual(D.of_sums(t), 0.01)
+        self.assertIsNone(D.of_sums([19, 0.4, 40, 0.4, 0, 0]))
+        self.assertAlmostEqual(C.value("size", [-1.0, -2.0, -3.0]), 2 + 1.96 / 3**0.5)
+
+    def test_a_faster_rule_must_also_be_low(self):
+        us = self.units()
+        for u in us:
+            u["conds"]["change tone"]["rules"][C.NEW]["miss"] = [12, 100]
+        ok, text = run(C.judge, us)
+        self.assertFalse(ok["breathiness"])
+        self.assertEqual(
+            [l[:2] for l in text.splitlines() if l.endswith("FAIL")], ["A2"]
+        )
 
     def test_what_cannot_be_judged(self):
         us = self.units(231)
@@ -106,7 +147,7 @@ class Criteria(unittest.TestCase):
         self.assertTrue(C.ready(us[:230]))
         us[3]["conds"]["clean"]["mismatch"] = 1
         self.assertTrue(C.ready(us))
-        self.assertFalse(run(C.judge, us)[0])
+        self.assertFalse(any(run(C.judge, us)[0].values()))
         us[3]["conds"]["clean"]["mismatch"] = 0
         del us[3]["conds"]["long"]
         self.assertTrue(C.ready(us))

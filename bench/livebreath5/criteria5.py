@@ -1,29 +1,30 @@
 """The registered criteria of live breathiness round 5 (docs/research/prereg-live-breath5.md), on private per-speaker lines.
    python3 -I bench/livebreath5/criteria5.py rules               the rules of the confirm run: today's, round 4's, the one under test, others
-   python3 -I bench/livebreath5/criteria5.py ready SIM.jsonl     exit 1 unless the lines can be judged (run before the marker; no figure read)
-   python3 -I bench/livebreath5/criteria5.py judge SIM.jsonl     each criterion's value, limit and verdict (confirm, once)
+   python3 -I bench/livebreath5/criteria5.py judge SIM.jsonl     each criterion's value, limit and verdict (confirm, once): breathiness, and by
+itself resonance (dots5.py), so that neither can sink the other
    python3 -I bench/livebreath5/criteria5.py power SIM.jsonl     the share of simulated studies that pass: N_CONFIRM speakers, half of each
 sex, drawn with replacement from the given speakers; then the same with the places drawn too, as many as confirm has (ROOMS, BABBLES), all new
 Measures as score5.py: what the app would show, against the local voice over noise. A criterion's figure from its speakers': `share` the upper
-end of the one-sided 95 % Wilson interval; `bound` mean + 1.645 SE. Prints pooled figures only."""
+end of the one-sided 95 % Wilson interval; `bound` mean + 1.645 SE; `size` |mean| + 1.96 SE. Prints pooled figures only."""
 
 import math, os, random, statistics as st, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dots5 as D
 import score5 as S
 
 NEW, OLD, ROUND4 = "N2:r12/0.01/6", "V60", "N2"
-RULES = [OLD, ROUND4, NEW, NEW + ":c30"]
+RULES = [OLD, ROUND4, NEW, D.GATE, D.OLD_GATE]
 N_CONFIRM, STUDIES, SEED = 240, 4000, 5
 ROOMS, BABBLES = 5, 7  # places of the ARTE database
-Z1, Z80 = 1.645, 0.8416
+Z1, Z2, Z80 = 1.645, 1.96, 0.8416
 
 
-def minus(f):
-    """NEW minus OLD of a figure of (speaker, rule)."""
+def minus(f, new=NEW, old=OLD):
+    """One rule minus the other of a figure of (speaker, rule)."""
 
     def g(u):
-        a, b = f(u, NEW), f(u, OLD)
+        a, b = f(u, new), f(u, old)
         return None if a is None or b is None else a - b
 
     return g
@@ -93,6 +94,14 @@ for k in S.KINDS:
             minus(of(S.flips, S.steady([k]))),
         ),
     }
+for k in S.KINDS[1:]:
+    # the first draft's limit, back by the amendment
+    CRITERIA[f"A2 a reading from 15 s after the rise on, {k}"] = (
+        "bound",
+        0.10,
+        150,
+        lambda u, k=k: changed(f"change {k}", "miss")(u, NEW),
+    )
 CRITERIA["A1 set later than 20 s or never, room, with breaths"] = (
     "share",
     0.25,
@@ -144,18 +153,47 @@ for k in ("room", "babble"):
     }
 
 
+def of_sex(sex, f):
+    return lambda u: f(u) if sex in ("all", u["sex"]) else None
+
+
+RESONANCE = {}
+for k in S.KINDS:
+    for s, who, least in (
+        ("all", "everyone", 120),
+        ("F", "women", 60),
+        ("M", "men", 60),
+    ):  # fmt: skip
+        RESONANCE[f"R1 shift of the shown dots, {k}, {who}"] = (
+            "size",
+            math.log(1.01),
+            least,
+            of_sex(s, lambda u, k=k: D.shift(u, D.GATE, D.parts(k))),
+        )
+    RESONANCE[f"R2 too noisy in clearly quiet rooms minus V60 at 30 dB, {k}"] = (
+        "bound",
+        0.02,
+        150,
+        minus(of(S.quiet, S.steady([k])), D.GATE, D.OLD_GATE),
+    )
+VERDICTS = {"breathiness": CRITERIA, "resonance": RESONANCE}
+
+
 def value(how, v):
     n, m = len(v), st.fmean(v)
     if how == "share":
         z = Z1 * Z1 / n
         return (m + z / 2 + Z1 * math.sqrt(m * (1 - m) / n + z / (4 * n))) / (1 + z)
-    return m + Z1 * st.stdev(v) / math.sqrt(n)
+    se = st.stdev(v) / math.sqrt(n)
+    return abs(m) + Z2 * se if how == "size" else m + Z1 * se
 
 
 def worst_true(how, limit, v, n):
     """The worst true mean at which a study of n such speakers still passes 80 % of the time (normal approximation; shares: binomial)."""
     if how != "share":
-        return limit - (Z1 + Z80) * st.stdev(v) / math.sqrt(n)
+        return limit - ((Z2 if how == "size" else Z1) + Z80) * st.stdev(v) / math.sqrt(
+            n
+        )
     ok = [k for k in range(n + 1) if value(how, [1.0] * k + [0.0] * (n - k)) <= limit]
     p = limit
     while p > 0 and sum(math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in ok) < 0.8:
@@ -164,7 +202,7 @@ def worst_true(how, limit, v, n):
 
 
 def ready(units):
-    """Why the lines cannot be judged. Looks at counts and names only."""
+    """Why the lines cannot be judged; each verdict is then a fail."""
     bad = []
     if not N_CONFIRM - S.MIN_N < len(units) <= N_CONFIRM:
         bad.append(f"not {N_CONFIRM} speakers, or 9 fewer at most")
@@ -198,92 +236,100 @@ def draft_limits(units):
 
 
 def judge(units):
-    ok = not ready(units)
-    if not ok:
-        print("not ready: " + "; ".join(ready(units)))
-    for c, (how, limit, least, f) in CRITERIA.items():
-        v = [x for u in units if (x := f(u)) is not None]
-        if len(v) < least:
-            print(f"{c:70s} fewer than {least} speakers, FAIL")
-            ok = False
-            continue
-        x = value(how, v)
-        ok &= x <= limit
-        n = S.people(len(v), N_CONFIRM) + " speakers"
-        print(f"{c:70s} {n:>17s}  mean {st.fmean(v):+.3f}  {how} {x:+.3f}  limit {limit:+.2f}  {'pass' if x <= limit else 'FAIL'}")  # fmt: skip
-    print("ALL PASS" if ok else "NOT ALL PASS")
+    """{verdict: passed}"""
+    bad, out = ready(units), {}
+    if bad:
+        print("not ready: " + "; ".join(bad))
+    for name, criteria in VERDICTS.items():
+        ok = not bad
+        for c, (how, limit, least, f) in criteria.items():
+            v = [x for u in units if (x := f(u)) is not None]
+            if len(v) < least:
+                print(f"{c:70s} fewer than {least} speakers, FAIL")
+                ok = False
+                continue
+            x = value(how, v)
+            ok &= x <= limit
+            of = N_CONFIRM if least > 60 else N_CONFIRM // 2
+            n = S.people(len(v), of) + " speakers"
+            print(f"{c:70s} {n:>17s}  mean {st.fmean(v):+.4f}  {how} {x:+.4f}  limit {limit:+.4f}  {'pass' if x <= limit else 'FAIL'}")  # fmt: skip
+        out[name] = ok
+        print(f"VERDICT {name}: {'ALL PASS' if ok else 'NOT ALL PASS'}")
     draft_limits(units)
     old_limits(units)
-    return ok
+    D.show(units)
+    return out
+
+
+ALL = {c: x for v in VERDICTS.values() for c, x in v.items()}
+
+
+def tally(won, figs, pick):
+    """Adds one simulated study: `pick`(criterion) gives its speakers."""
+    good = {}
+    for c, v in figs.items():
+        how, limit, least, _ = ALL[c]
+        x = [v[i] for i in pick(c) if v[i] is not None]
+        good[c] = len(x) >= least and value(how, x) <= limit
+        won[c] += good[c]
+    for name, criteria in VERDICTS.items():
+        won[name] += all(good[c] for c in criteria)
 
 
 def power(units, studies=STUDIES):
-    figs = {c: [f(u) for u in units] for c, (_, _, _, f) in CRITERIA.items()}
+    figs = {c: [f(u) for u in units] for c, (_, _, _, f) in ALL.items()}
     sex = {s: [i for i, u in enumerate(units) if u["sex"] == s] for s in "FM"}
     rng = random.Random(SEED)
-    won = dict.fromkeys([*figs, "every criterion"], 0)
+    won = dict.fromkeys([*figs, *VERDICTS], 0)
     for _ in range(studies):
         pick = [i for s in "FM" for i in rng.choices(sex[s], k=N_CONFIRM // 2)]
-        every = True
-        for c, v in figs.items():
-            how, limit, least, _ = CRITERIA[c]
-            x = [v[i] for i in pick if v[i] is not None]
-            good = len(x) >= least and value(how, x) <= limit
-            won[c] += good
-            every &= good
-        won["every criterion"] += every
+        tally(won, figs, lambda c: pick)
     print(f"{studies} studies of {N_CONFIRM} speakers drawn from {len(units)}; rule {NEW}")  # fmt: skip
     for c, v in figs.items():
-        how, limit, least, _ = CRITERIA[c]
+        how, limit, least, _ = ALL[c]
         v = [x for x in v if x is not None]
         if len(v) < S.MIN_N:
             print(f"{c:70s} under 10 speakers")
             continue
         n = round(N_CONFIRM * len(v) / len(units) / 10) * 10
-        print(f"{c:70s} n~{n:3d} (least {least})  mean {st.fmean(v):+.3f}  SD {st.stdev(v):.3f}  limit {limit:+.2f}  power {won[c] / studies:.3f}  80 % up to {worst_true(how, limit, v, n):+.3f}")  # fmt: skip
-    print(f"{'every criterion':70s} power {won['every criterion'] / studies:.3f}")
+        print(f"{c:70s} n~{n:3d} (least {least})  mean {st.fmean(v):+.4f}  SD {st.stdev(v):.4f}  limit {limit:+.4f}  power {won[c] / studies:.3f}  80 % up to {worst_true(how, limit, v, n):+.4f}")  # fmt: skip
+    for name in VERDICTS:
+        print(f"{'every criterion, ' + name:70s} power {won[name] / studies:.3f}")
     new_places(units, figs, rng, studies)
     draft_limits(units)
     old_limits(units)
+    D.show(units)
 
 
 def new_places(units, figs, rng, studies):
     """The share of studies that pass when the places are a draw as well: a forecast for places nobody has heard, where `power` takes the
-    places of the given speakers as the only ones. Each drawn place gets the same number of speakers, taken
-    from those who had it (few, so this errs on the dark side)."""
+    places of the given speakers as the only ones. Each drawn place gets the same number of speakers, half of each sex where there are both,
+    taken from those who had it (few, so this errs on the dark side)."""
     by = {k: {} for k in ("room", "babble")}
     for i, u in enumerate(units):
         for k, recs in by.items():
             recs.setdefault(u["conds"][f"{k} 20"]["rec"], []).append(i)
-    won = dict.fromkeys([*figs, "every criterion"], 0)
+    won = dict.fromkeys([*figs, *VERDICTS], 0)
     for _ in range(studies):
         pick = {}
         for k, n in (("room", ROOMS), ("babble", BABBLES)):
             drawn = rng.choices(sorted(by[k]), k=n)
-            pick[k] = [rng.choice(by[k][drawn[j % n]]) for j in range(N_CONFIRM)]
+            pick[k] = []
+            for j in range(N_CONFIRM):
+                here = by[k][drawn[j % n]]
+                same = [i for i in here if units[i]["sex"] == "FM"[j // n % 2]]
+                pick[k].append(rng.choice(same or here))
         # synthetic noise has no place
         pick["hum"] = pick["tone"] = rng.choices(range(len(units)), k=N_CONFIRM)
-        every = True
-        for c, v in figs.items():
-            how, limit, least, _ = CRITERIA[c]
-            kind = next((k for k in ("babble", "hum", "tone") if k in c), "room")
-            x = [v[i] for i in pick[kind] if v[i] is not None]
-            good = len(x) >= least and value(how, x) <= limit
-            won[c] += good
-            every &= good
-        won["every criterion"] += every
+        tally(won, figs, lambda c: pick[next((k for k in ("babble", "hum", "tone") if k in c), "room")])  # fmt: skip
     print(f"with places drawn too, {ROOMS} of {len(by['room'])} rooms and {BABBLES} of {len(by['babble'])} places full of voices, with replacement:")  # fmt: skip
     for c, n in won.items():
-        if n < 0.995 * studies or c == "every criterion":
+        if n < 0.995 * studies or c in VERDICTS:
             print(f"{c:70s} passes {n / studies:.3f}")
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "rules":
         print(",".join(RULES))
-    elif sys.argv[1] == "ready":
-        bad = ready(S.load(sys.argv[2:]))
-        print("; ".join(bad) or "ready")
-        sys.exit(1 if bad else 0)
     else:
         {"judge": judge, "power": power}[sys.argv[1]](S.load(sys.argv[2:]))

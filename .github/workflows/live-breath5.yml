@@ -216,7 +216,7 @@ jobs:
             *) python3 -I "$RUNNER_TEMP/guard5.py" check "$GITHUB_RUN_ATTEMPT";;
           esac
       - run: cd bench/livebreath5 && cargo build --release --locked
-      - name: Every rule on every trace, and whether they can be judged (counts and names only; no figure is read)
+      - name: The stored traces, their form only (names, types, lengths; nothing is computed from them)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
           FROM_RUN: ${{ inputs.stage == 'recover' && inputs.trace_run || github.run_id }}
@@ -226,12 +226,16 @@ jobs:
           gh release download "$REL" -R "$DATA_REPO" -p "trace_confirm_confirm_*.r${FROM_RUN}.jsonl.gz" -D "$W"
           test "$(ls "$W" | wc -l)" = 16
           gunzip "$W"/*.gz
-          i=0
-          for f in "$W"/trace_*.jsonl; do
-            bench/livebreath5/target/release/vocalotl-breath5 sim --rules "$(python3 -I bench/livebreath5/criteria5.py rules)" --out "$W/sim_$i" "$f" > /dev/null 2> "$W/err" || { echo "sim failed"; exit 1; }
-            rm "$f"; i=$((i + 1))
-          done
-          python3 -I bench/livebreath5/criteria5.py ready "$W"/sim_*
+          python3 -I bench/livebreath5/schema5.py "$W"/*.jsonl
+      - name: The whole judging on made-up speakers (same form and number)
+        run: |
+          set -euo pipefail
+          M="$RUNNER_TEMP/made-up"
+          python3 -I bench/livebreath5/synth5.py "$M"
+          python3 -I bench/livebreath5/schema5.py "$M"/*.jsonl
+          bash bench/livebreath5/judge5.sh "$M" "$RUNNER_TEMP/made-up.txt"
+          tail -n 1 "$RUNNER_TEMP/made-up.txt"
+          rm -rf "$M" "$RUNNER_TEMP/made-up.txt"
       - name: Scoring starts (written once; without --clobber a second one fails)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
@@ -249,19 +253,19 @@ jobs:
       - name: The registered criteria on the confirm speakers (pooled figures only, to a file; nothing is shown if this breaks)
         run: |
           set -euo pipefail
-          W="$RUNNER_TEMP/w"
-          {
-            python3 -I bench/livebreath5/criteria5.py judge "$W"/sim_*
-            for what in rules places off; do python3 -I bench/livebreath5/score5.py $what "$W"/sim_*; done
-          } > "$W/confirm5.txt" 2> "$W/err" || { echo "judging failed"; exit 1; }
-          mv "$W/confirm5.txt" confirm5.txt
-          rm -rf "$W"
+          bash bench/livebreath5/judge5.sh "$RUNNER_TEMP/w" confirm5.txt
+          grep -qE '^VERDICT breathiness: (NOT )?ALL PASS$' confirm5.txt
+          grep -qE '^VERDICT resonance: (NOT )?ALL PASS$' confirm5.txt
+          tail -n 1 confirm5.txt | grep -qx 'END OF FIGURES'
       - uses: actions/upload-artifact@v4
         with:
           name: live-breath5-confirm
           path: confirm5.txt
+          if-no-files-found: error
           retention-days: 90
       - run: cat confirm5.txt
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/w"
   sim:
     if: inputs.stage == 'sim' || inputs.stage == 'resoscore'
     runs-on: ubuntu-latest
@@ -282,17 +286,18 @@ jobs:
           set -euo pipefail
           W="$RUNNER_TEMP/w"; mkdir -p "$W" out
           for r in $TRACE_RUN; do gh release download "$REL" -R "$DATA_REPO" -p "*.r$r.jsonl.gz" -D "$W"; done
-          if ls "$W" | grep -q '^trace_confirm'; then echo "confirm lines are judged by confirm only"; exit 1; fi
+          if compgen -G "$W/trace_confirm*" > /dev/null; then echo "confirm lines are judged by confirm only"; exit 1; fi
           gunzip "$W"/*.gz
           if [ "$STAGE" = resoscore ]; then
             python3 -I bench/livebreath5/reso5.py "$W"/reso_*.jsonl | tee out/reso5.txt
           else
+            python3 -I bench/livebreath5/schema5.py --any "$W"/trace_*.jsonl
             i=0
             for f in "$W"/trace_*.jsonl; do  # a shard at a time: the traces are large
               bench/livebreath5/target/release/vocalotl-breath5 sim --rules "$RULES" --out "$W/sim_$i" "$f" > /dev/null 2> "$W/err" || { echo "sim failed"; exit 1; }
               rm "$f"; i=$((i + 1))
             done
-            python3 -I bench/livebreath5/criteria5.py power "$W"/sim_* > out/power.txt || echo "no power: other rules" >> out/power.txt
+            if [ "$RULES" = "$(python3 -I bench/livebreath5/criteria5.py rules)" ]; then python3 -I bench/livebreath5/criteria5.py power "$W"/sim_* > out/power.txt; fi
             for what in rules places off; do python3 -I bench/livebreath5/score5.py $what "$W"/sim_* > "out/$what.txt"; done
             cat out/rules.txt
           fi
