@@ -75,7 +75,7 @@ def run(f, *a):
 
 class Criteria(unittest.TestCase):
     def units(self, n=C.N_CONFIRM):
-        """Speakers whose rules all do the same, but that the new one sets in time."""
+        """Speakers whose rules all do the same, but in a room change: the new one sets in time, today's hardly."""
         us = []
         for i in range(n):
             u = unit() | {"sex": "FM"[i % 2]}
@@ -83,6 +83,7 @@ class Criteria(unittest.TestCase):
                 r = c["rules"].pop("R")
                 c["rules"] = {k: dict(r) for k in C.RULES}
                 if "set_s" in r:
+                    c["rules"][C.OLD]["miss"] = [90, 100]
                     c["rules"][C.NEW] |= {"set_s": 12.0, "miss": [0, 100]}
             us.append(u)
         return us
