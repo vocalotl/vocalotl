@@ -2,6 +2,7 @@
 //! both are known apart: `local` is the voice's loud level (95th percentile of its 20 ms frame levels over the last minute, as the app's
 //! figure) minus the median level of the noise alone over the last 6 s, the audio a live reading is averaged from.
 
+use crate::dots::Dot;
 use breath4::study::{fnv, join, noise_of, trace, Trace, BABBLE, FS, GAP_S};
 use vocalotl_dsp::checks::{frame_db, DIGITAL_SILENCE_DB};
 use vocalotl_dsp::livebreath::voice_over_noise;
@@ -36,9 +37,17 @@ fn is_babble(name: &str) -> bool {
 }
 
 /// A condition's trace and, per update, the local voice over noise (dB; NaN: no voice or no noise yet).
+/// `dots`: the resonance dots shown on it before any noise gate, for the conditions of [`has_dots`].
 pub struct Cond {
     pub trace: Trace,
     pub local: Vec<f64>,
+    pub dots: Option<Vec<Dot>>,
+}
+
+/// The conditions resonance is judged on, and their two quiet streams: steady noise and room changes.
+pub fn has_dots(name: &str) -> bool {
+    let (a, b) = name.split_once(' ').unwrap_or((name, ""));
+    matches!(name, "clean" | "long") || KINDS.contains(&a) || (a == "change" && KINDS.contains(&b))
 }
 
 fn quantile(v: &mut [f64], p: f64) -> f64 {
@@ -87,12 +96,12 @@ pub fn local(voice: &[f32], noise: &[f32], updates: usize) -> Vec<f64> {
 }
 
 /// One condition: `voice` (breaths or echo included), `still` (the voice alone, what the levels are set on) and the noise as mixed.
-fn cond(name: &str, rec: &str, voice: &[f32], still: &[f32], noise: &[f32]) -> Cond {
+fn cond(name: &str, rec: &str, voice: &[f32], still: &[f32], noise: &[f32], ear: &dyn Fn(&[f32]) -> Vec<Dot>) -> Cond {
     let y = sum(voice, noise);
     let truth = voice_over_noise(&sum(still, noise), FS).unwrap_or(f64::NAN);
     let t = Trace { rec: rec.into(), ..trace(name, &y, vec![truth]) };
     let local = local(still, noise, t.value.len());
-    Cond { trace: t, local }
+    Cond { trace: t, local, dots: has_dots(name).then(|| ear(&y)) }
 }
 
 struct Rng(u64);
@@ -212,7 +221,8 @@ pub struct Voices<'a> {
     pub other: Vec<&'a [f32]>,
 }
 
-pub fn conditions(v: &Voices, noises: &[(String, Vec<f32>)], id: &str) -> Vec<Cond> {
+pub fn conditions(v: &Voices, noises: &[(String, Vec<f32>)], id: &str, ear: &dyn Fn(&[f32]) -> Vec<Dot>) -> Vec<Cond> {
+    let cond = |name: &str, rec: &str, voice: &[f32], still: &[f32], noise: &[f32]| cond(name, rec, voice, still, noise, ear);
     let s = join(&v.clips, GAP_S);
     let fit = |x: &[f32], secs: f64| -> Vec<f32> { x.iter().copied().cycle().take((secs * FS as f64) as usize).collect() };
     let silence = vec![0f32; s.len()];
@@ -304,9 +314,10 @@ mod tests {
     fn the_local_level_follows_the_noise() {
         let x = talker(24.0);
         let v = Voices { clips: vec![&x], cut: vec![&x], other: vec![&x] };
-        let c = conditions(&v, &noises(), "spk");
+        let c = conditions(&v, &noises(), "spk", &|_| vec![]);
         assert_eq!(c.len(), 1 + 16 + 6 + 1 + 8 + 2 + 3);
         assert!(c.iter().all(|c| c.trace.mismatch == 0 && c.local.len() == c.trace.value.len()));
+        assert_eq!(c.iter().filter(|c| c.dots.is_some()).count(), 2 + 16 + 4);
         let get = |n: &str| c.iter().find(|c| c.trace.name == n).unwrap();
         let at = |c: &Cond, t: f64| c.local[(t / 0.2) as usize];
         for k in ["room", "babble"] {

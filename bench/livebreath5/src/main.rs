@@ -1,14 +1,15 @@
 //! vocalotl-breath5: data of live breathiness round 5 (`docs/research/prereg-live-breath5.md`). Not part of the app.
 //!   trace --manifest M.tsv --cmudict D --noise DIR --out T.jsonl [--n-a 6] [--threads N]    per speaker, every condition of `study`: frame levels,
-//!         readings and local voice over noise. PRIVATE: per-speaker values.
-//!   reso  --manifest M.tsv --cmudict D --noise DIR --out R.jsonl [--n-a 6]                   live resonance in noise (`reso`). PRIVATE.
+//!         readings, local voice over noise and the resonance dots the app would show (`dots`). PRIVATE: per-speaker values.
+//!   reso  --manifest M.tsv --cmudict D --noise DIR --out R.jsonl [--n-a 6]                   live resonance in noise by the older labeller (`reso`). PRIVATE.
 //!   sim   --out S.jsonl --rules R1,R2,... T.jsonl ...                                        every rule on every trace, one line per speaker
 //! Manifest as vocalotl-cues' (meta `sex=F|M`): a speaker's first n-a utterances are left out (the earlier studies' take A).
 //! Rules are judged on what the app would show (`settle`).
 use breath4::study::FS;
+use breath5::dots::{dots, Dot};
 use breath5::reso;
 use breath5::room::{rule, run_all, Rule};
-use breath5::study::{conditions, Cond, Voices, PART_S};
+use breath5::study::{conditions, has_dots, Cond, Voices, PART_S};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -19,6 +20,8 @@ use vocalotl_pipeline::process::{process_utt, Config, UttIn, UttOut};
 use vocalotl_pipeline::text;
 
 static MODEL: &[u8] = include_bytes!("../../../crates/align/models/align.bin");
+/// The served labeller, and the one before it (`reso` only).
+static SERVED: &[u8] = include_bytes!("../../../crates/align/models/livevowel3.bin");
 static LABELLER: &[u8] = include_bytes!("../../../crates/align/models/livevowel.bin");
 const UPDATE_S: f64 = 0.2;
 /// Speech kept before the first and after the last vowel of a clip cut to its speech (s).
@@ -83,8 +86,13 @@ fn list(v: impl Iterator<Item = f64>, k: f64) -> String {
 
 fn cond_json(c: &Cond) -> String {
     let t = &c.trace;
+    // start, end, time shown (10 ms) and value (ln, 1e-4)
+    let d = c.dots.as_ref().map_or(String::new(), |d| {
+        let v = |x: &Dot| format!("[{:.0},{:.0},{:.0},{:.0}]", x.start * 100.0, x.end * 100.0, x.at * 100.0, x.value * 1e4);
+        format!(",\"dots\":[{}]", d.iter().map(v).collect::<Vec<_>>().join(","))
+    });
     format!(
-        "{{\"name\":{},\"rec\":{},\"truth\":{},\"mismatch\":{},\"speech\":\"{}\",\"value\":[{}],\"local\":[{}],\"lv\":[{}]}}",
+        "{{\"name\":{},\"rec\":{},\"truth\":{},\"mismatch\":{},\"speech\":\"{}\",\"value\":[{}],\"local\":[{}],\"lv\":[{}]{d}}}",
         string(&t.name),
         string(&t.rec),
         num(t.truth[0]),
@@ -96,7 +104,7 @@ fn cond_json(c: &Cond) -> String {
     )
 }
 
-fn trace_line(s: &Speaker, own: &[Clip], other: &[Clip], noises: &[(String, Vec<f32>)]) -> Option<String> {
+fn trace_line(s: &Speaker, own: &[Clip], other: &[Clip], noises: &[(String, Vec<f32>)], served: &Model) -> Option<String> {
     let cut: Vec<&[f32]> = own
         .iter()
         .map(|(x, v)| {
@@ -109,7 +117,7 @@ fn trace_line(s: &Speaker, own: &[Clip], other: &[Clip], noises: &[(String, Vec<
         return None;
     }
     let v = Voices { clips: own.iter().map(|x| x.0).collect(), cut, other: other.iter().map(|x| x.0).collect() };
-    let c: Vec<String> = conditions(&v, noises, &s.id).iter().map(cond_json).collect();
+    let c: Vec<String> = conditions(&v, noises, &s.id, &|x| dots(x, served)).iter().map(cond_json).collect();
     Some(format!("{{\"id\":{},\"sex\":{},\"conds\":[{}]}}", string(&s.id), string(&s.sex), c.join(",")))
 }
 
@@ -237,14 +245,92 @@ fn judge(name: &str, st: &[Option<bool>], speech: &[u8], value: &[f64], local: &
     o
 }
 
+/// Seconds of a room change its louder part takes, and the whole stream for the steady ones.
+fn louder(name: &str) -> (f64, f64) {
+    if name.starts_with("change") { (PART_S, 2.0 * PART_S) } else { (0.0, f64::INFINITY) }
+}
+
+/// Whether the noise gate lets a dot through that appears at `t`: the state shown by then (`settle`) is "not too noisy". An unjudged room
+/// shows nothing.
+fn gate_open(shown: &[Shown], t: f64) -> bool {
+    // update k is at 0.2 (k + 1) s
+    let k = (t / UPDATE_S + 1e-6).floor() as usize;
+    k > 0 && shown.get(k.min(shown.len()) - 1) == Some(&Shown::Reading)
+}
+
+/// Resonance dots under one gate: `in`, the steady stream or the louder minute of a room change, and `rest`, the other two minutes. Each
+/// [dots shown in noise, sum of their values; dots of the same voice without noise at times the gate lets through, sum; shown dots that
+/// have one of these in more than half of the shorter of the two, sum of the differences].
+fn judge_dots(name: &str, st: &[Option<bool>], noisy: &[Dot], quiet: &[Dot]) -> String {
+    let shown = settle(st.iter().map(|s| match s {
+        None => Shown::None,
+        Some(true) => Shown::Noisy,
+        Some(false) => Shown::Reading,
+    }));
+    let (a, b) = louder(name);
+    let mut o = [[0f64; 6]; 2];
+    let part = |d: &Dot| !(a..b).contains(&(0.5 * (d.start + d.end))) as usize;
+    for d in noisy.iter().filter(|d| gate_open(&shown, d.at)) {
+        let p = &mut o[part(d)];
+        p[0] += 1.0;
+        p[1] += d.value;
+        if let Some(q) = partner(d, quiet) {
+            p[4] += 1.0;
+            p[5] += d.value - q.value;
+        }
+    }
+    for d in quiet.iter().filter(|d| gate_open(&shown, d.at)) {
+        let p = &mut o[part(d)];
+        p[2] += 1.0;
+        p[3] += d.value;
+    }
+    let r = |v: [f64; 6]| format!("{:?}", v.map(|x| (x * 1e6).round() / 1e6));
+    format!("\"dots\":{{\"in\":{},\"rest\":{}}}", r(o[0]), r(o[1]))
+}
+
+/// The dot of `quiet` that shares most of `d`'s time, if more than half of the shorter of the two.
+fn partner<'a>(d: &Dot, quiet: &'a [Dot]) -> Option<&'a Dot> {
+    let common = |q: &Dot| d.end.min(q.end) - d.start.max(q.start);
+    let q = quiet.iter().max_by(|x, y| common(x).total_cmp(&common(y)))?;
+    (common(q) > 0.5 * (d.end - d.start).min(q.end - q.start)).then_some(q)
+}
+
+/// Without any gate, by the local voice over noise when the dot appears (bins of 1 dB): the six sums of [`judge_dots`].
+fn dots_by_level(noisy: &[Dot], quiet: &[Dot], local: &[f64]) -> Vec<[f64; 6]> {
+    let mut o = vec![[0f64; 6]; BINS];
+    let level = |d: &Dot| local.get(((d.at / UPDATE_S + 1e-6) as usize).saturating_sub(1)).copied().filter(|l| l.is_finite()).map(bin);
+    for d in noisy {
+        let Some(b) = level(d) else { continue };
+        o[b][0] += 1.0;
+        o[b][1] += d.value;
+        if let Some(q) = partner(d, quiet) {
+            o[b][4] += 1.0;
+            o[b][5] += d.value - q.value;
+        }
+    }
+    for d in quiet {
+        let Some(b) = level(d) else { continue };
+        o[b][2] += 1.0;
+        o[b][3] += d.value;
+    }
+    o.iter().map(|v| v.map(|x| (x * 1e6).round() / 1e6)).collect()
+}
+
 fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
     let v = parse(l).expect("trace line");
     let conds = v.get("conds")?.as_arr()?;
     let nums = |c: &Value, k: &str| -> Vec<f64> {
         c.get(k).and_then(Value::as_arr).expect("numbers").iter().map(|x| x.as_f64().map_or(f64::NAN, |d| d / 100.0)).collect()
     };
-    let by_name = |n: &str| conds.iter().find(|c| c.get("name").and_then(Value::as_str) == Some(n)).map(|c| nums(c, "value"));
-    let (clean, long) = (by_name("clean").expect("clean"), by_name("long").expect("long"));
+    let find = |n: &str| conds.iter().find(|c| c.get("name").and_then(Value::as_str) == Some(n)).expect("a quiet stream");
+    let dots_of = |c: &Value| -> Vec<Dot> {
+        let row = |d: &Value| {
+            let v: Vec<f64> = d.as_arr().expect("dot").iter().map(|x| x.as_f64().expect("number")).collect();
+            Dot { start: v[0] / 100.0, end: v[1] / 100.0, at: v[2] / 100.0, value: v[3] / 1e4 }
+        };
+        c.get("dots").and_then(Value::as_arr).expect("dots").iter().map(row).collect()
+    };
+    let (clean, long) = (nums(find("clean"), "value"), nums(find("long"), "value"));
     let rows: Vec<String> = conds
         .iter()
         .map(|c| {
@@ -257,11 +343,17 @@ fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
                 _ => matches!(name.split(' ').next(), Some("change" | "spells" | "talker")),
             };
             let clean = if steady { Some(&clean[..]) } else { same_voice.then_some(&long[..]) };
+            let pair = (has_dots(name) && name != "clean" && name != "long")
+                .then(|| (dots_of(c), if name.starts_with("change") { dots_of(find("long")) } else { dots_of(find("clean")) }));
             let by: Vec<String> = run_all(&lv, rules)
                 .iter()
                 .zip(names)
-                .map(|(st, r)| format!("{}:{{{}}}", string(r), judge(name, st, speech, &value, &local, clean)))
+                .map(|(st, r)| {
+                    let d = pair.as_ref().map_or(String::new(), |(n, q)| format!(",{}", judge_dots(name, st, n, q)));
+                    format!("{}:{{{}{d}}}", string(r), judge(name, st, speech, &value, &local, clean))
+                })
                 .collect();
+            let levels = pair.as_ref().filter(|_| steady).map_or(vec![], |(n, q)| dots_by_level(n, q, &local));
             // how far readings are off, by local level: [updates, sum of the difference, updates more than 1.3 dB off]
             let mut off = [[0f64; 3]; BINS];
             if let Some(c) = clean {
@@ -276,7 +368,7 @@ fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
             let mut near: Vec<f64> = local.iter().copied().filter(|x| x.is_finite()).collect();
             near.sort_by(f64::total_cmp);
             format!(
-                "{}:{{\"rec\":{},\"truth\":{},\"local\":{},\"mismatch\":{},\"off\":{:?},\"rules\":{{{}}}}}",
+                "{}:{{\"rec\":{},\"truth\":{},\"local\":{},\"mismatch\":{},\"off\":{:?},\"dot_off\":{levels:?},\"rules\":{{{}}}}}",
                 string(name),
                 string(c.get("rec").and_then(Value::as_str).unwrap_or("")),
                 num(c.get("truth").and_then(Value::as_f64).unwrap_or(f64::NAN)),
@@ -308,6 +400,7 @@ fn main() {
     let dict = text::load_cmudict(&std::fs::read(need(&a, "--cmudict")).expect("cmudict"));
     let model = Model::load(MODEL).expect("embedded aligner model");
     let labeller = Model::load(LABELLER).expect("embedded labeller");
+    let served = Model::load(SERVED).expect("embedded served labeller");
     let lm = LiveModels::frozen();
     let cfg = Config { n_boot: 100, seed: 1, synth: None, scale_method: 2, f0_track: false, weight_frames: false };
     let sp = load_manifest(&need(&a, "--manifest"));
@@ -319,7 +412,7 @@ fn main() {
         }
         // the other talker is the next speaker of the shard
         let next = heard(&sp[(i + 1) % sp.len()]);
-        trace_line(&sp[i], &clips(&outs), &clips(&next), &noises)
+        trace_line(&sp[i], &clips(&outs), &clips(&next), &noises, &served)
     });
 }
 
@@ -334,6 +427,23 @@ mod tests {
         let raw = [R, R, R, R, R, R, N, N, N, N, R, R, N, N, N, N, N, N, O];
         let want = [O, O, O, O, O, R, R, R, R, R, R, R, R, R, R, R, R, N, N];
         assert_eq!(settle(raw.into_iter()), want);
+    }
+
+    #[test]
+    fn dots_pass_the_gate_and_meet_their_like() {
+        let d = |mid: f64, value: f64| Dot { start: mid - 0.05, end: mid + 0.05, at: mid + 0.45, value };
+        // noisy from 70 s on; a dot a second, 0.02 too bright from 60 s on; every tenth is missing in quiet
+        let st: Vec<Option<bool>> = (0..900).map(|k| Some((k + 1) as f64 * 0.2 > 70.0)).collect();
+        let noisy: Vec<Dot> = (1..179).map(|i| d(i as f64 + 0.2, if i >= 60 { 0.03 } else { 0.01 })).collect();
+        let quiet: Vec<Dot> = (1..179).filter(|i| i % 10 != 0).map(|i| d(i as f64 + 0.2, 0.01)).collect();
+        let v = parse(&format!("{{{}}}", judge_dots("change room", &st, &noisy, &quiet))).unwrap();
+        let get = |k: &str| -> Vec<f64> { v.get("dots").unwrap().get(k).unwrap().as_arr().unwrap().iter().map(|x| x.as_f64().unwrap()).collect() };
+        // nothing in the first second; the state set at 70.2 s shows at 71.2 s, so the dots of 60 to 70 s get through (shown 0.65 s after)
+        let (i, r) = (get("in"), get("rest"));
+        assert_eq!((i[0], i[2], i[4]), (11.0, 9.0, 9.0));
+        assert!((i[1] / i[0] - 0.03).abs() < 1e-9 && (i[5] / i[4] - 0.02).abs() < 1e-9 && r[0] == 59.0);
+        let b = dots_by_level(&noisy[..20], &quiet[..18], &[35.5; 900]);
+        assert_eq!((b[25][0], b[25][2], b[25][4]), (20.0, 18.0, 18.0));
     }
 
     #[test]
