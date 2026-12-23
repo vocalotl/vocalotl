@@ -1,0 +1,78 @@
+# Live breathiness round 5 (bench/livebreath5/): fresh Common Voice 28.0 speakers, drawn once.
+# extract: one pass over the private copy; explore and confirm clips go to separate archives of the private release cv-livebreath5.
+# lock: the speaker-embedding check (several ids can be one person), then the locked speaker list. The confirm audio gets nothing else here.
+# No artifact, no cache, no Data Collective download; the log gets counts only.
+name: live-breath5-draw
+on:
+  workflow_dispatch:
+    inputs:
+      extract:
+        description: "false: only the embedding check and the lock, on the stored draw"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: live-breath5-draw
+  cancel-in-progress: false
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+  REL: cv-livebreath5
+jobs:
+  extract:
+    if: inputs.extract
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Tests (synthetic)
+        run: python3 -m pip install --quiet numpy && python3 bench/livebreath4/test_draw28.py && python3 bench/livebreath5/test_draw5.py
+      - name: Draw and extract (counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/lists"; mkdir -p "$W"
+          args=()
+          for x in cv-livebreath4/candidates.tsv cv-lv3/lv3_speakers.txt cv-livereso2/livereso2_speakers.txt cv-livereso2/livereso2_speakers_v2.txt cv-livereso-gate/livereso_gate_speakers.txt cv-livevq-phone/livevq_phone_speakers.txt cv-livevq-gate/livevq_gate_speakers.txt cv-livebreath-floor/livebreath_floor_speakers.txt cv-livebreath-check3/livebreath_check3_speakers.txt; do
+            gh release download "${x%%/*}" -R "$DATA_REPO" -p "${x##*/}" -D "$W" --clobber
+            args+=(--earlier "$W/${x##*/}")
+          done
+          python3 bench/livebreath5/draw5.py extract --work "$RUNNER_TEMP/w" "${args[@]}"
+          rm -rf "$W" "$RUNNER_TEMP/w"
+  lock:
+    needs: extract
+    if: ${{ !cancelled() && (needs.extract.result == 'success' || !inputs.extract) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          python3 -m pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install --quiet numpy scipy soundfile speechbrain requests
+      - name: Embedding check and lock (counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
+          if gh release view "$REL" -R "$DATA_REPO" --json assets --jq '.assets[].name' | grep -qx locked.tsv; then echo "already locked"; exit 0; fi
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          gh release download "$REL" -R "$DATA_REPO" -p candidates.tsv -p 'embed_*.tar' -D "$W"
+          python3 bench/livebreath4/embed28.py "$W/pairs.json" "$W"/embed_*.tar 2> "$W/err" || { echo "embedding check failed"; grep -E '^[A-Za-z]*(Error|Exception)' "$W/err" | cut -d: -f1 || true; exit 1; }
+          python3 bench/livebreath5/draw5.py lock "$W/candidates.tsv" "$W/pairs.json" "$W/locked.tsv"
+          sha256sum "$W/locked.tsv" | cut -c1-64
+          test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
+          gh release upload "$REL" "$W/pairs.json" "$W/locked.tsv" -R "$DATA_REPO"
+          rm -rf "$W"
