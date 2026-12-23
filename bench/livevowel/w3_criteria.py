@@ -14,7 +14,7 @@ N = {
 }
 
 
-def lower(a, b, rng, n=1000):
+def lower(a, b, rng, n=2000):
     """Lower end of the 95 % interval over speakers of share a - share b (paired)."""
     r = rng.integers(len(a), size=(n, len(a)))
     f = lambda x: x[r, 1].sum(1) / np.maximum(x[r, 0].sum(1), 1)
