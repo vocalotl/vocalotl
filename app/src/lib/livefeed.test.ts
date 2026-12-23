@@ -8,7 +8,7 @@ const dsp = () =>
     breathOpen: vi.fn(),
     breathClose: vi.fn(),
     breathAudio: vi.fn(),
-    breathPush: vi.fn(() => ({ value: null, noise: null, speech_s: 0 })),
+    breathPush: vi.fn(() => ({ value: null, too_noisy: null, speech_s: 0 })),
     f0TrackVp: vi.fn((x: Float32Array, rate: number) => {
       const n = Math.floor(x.length / rate / 0.01);
       return { f0: new Float32Array(n), vp: new Float32Array(n) };
@@ -68,7 +68,7 @@ describe('the live breathiness worker', () => {
       { type: 'ready', session: 1 },
       {
         type: 'breath',
-        reading: { value: null, noise: null, speech_s: 0 },
+        reading: { value: null, too_noisy: null, speech_s: 0 },
         session: 1,
         upto: 256,
       },

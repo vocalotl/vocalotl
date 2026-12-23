@@ -110,7 +110,7 @@ fn db(x: f64) -> f64 {
     10.0 * x.max(1e-20).log10()
 }
 
-fn pct(a: &[f64], p: f64) -> f64 {
+pub(crate) fn pct(a: &[f64], p: f64) -> f64 {
     let mut s = a.to_vec();
     s.sort_by(|x, y| x.partial_cmp(y).unwrap());
     s[((p * s.len() as f64).floor() as usize).min(s.len() - 1)]

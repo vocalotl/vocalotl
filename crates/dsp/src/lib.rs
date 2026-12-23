@@ -33,6 +33,7 @@ pub mod lpc;
 pub mod m3b;
 pub mod norms;
 pub mod resample;
+pub mod roomnoise;
 pub mod scale;
 pub mod tokens;
 pub mod weight;

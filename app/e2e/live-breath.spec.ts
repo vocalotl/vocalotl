@@ -65,6 +65,36 @@ test('Too noisy: speech over loud noise shows the label and no marker', async ({
   await done;
 });
 
+test('Too noisy shows within 20 s when a quiet room gets louder and stays so, and starts afresh in the next session', async ({ page }) => {
+  const voice = await ready(page, { noise: ['white', 0.0005] });
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await pause(page);
+  const done = voice.syllables(Array<number>(40).fill(190), 700, 750);
+  await expect(lane(page)).toHaveAttribute('data-state', 'reading', {
+    timeout: 20000,
+  });
+  await page.waitForTimeout(20000);
+  await expect(lane(page)).toHaveAttribute('data-state', 'reading');
+  await voice.noise('white', 0.012);
+  await expect(lane(page)).toHaveAttribute('data-state', 'noisy', {
+    timeout: 20000,
+  });
+  await expect(page.getByTestId('lane-pill-breathiness')).toHaveText(
+    'Too noisy',
+  );
+  await done;
+  await page.getByTestId('live-stop').click();
+  await page.getByTestId('live-again').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await pause(page);
+  const again = voice.syllables(syll, 700, 750);
+  await expect(lane(page)).toHaveAttribute('data-state', 'reading', {
+    timeout: 20000,
+  });
+  await again;
+});
+
 test('no speech: silence, or noise alone, gives no pill and no marker', async ({ page }) => {
   await ready(page, { noise: ['white', 0.03] });
   await page.getByTestId('live-start').click();

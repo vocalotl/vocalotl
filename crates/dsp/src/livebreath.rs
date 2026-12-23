@@ -10,8 +10,8 @@
 //! noise-floor rule is exactly the study's. A voiced run is cut into `CHUNK_MAX_S` pieces from its start as its audio comes in (the
 //! last one shorter), so a held vowel is read while it goes on and a piece measured then is not measured again, however long the run
 //! goes on (a piece measured ahead of a run that ended inside it is dropped unread); the study cuts a closed run into equal pieces,
-//! the same frames cut at other places (test `every_update_matches_the_study_estimator_on_the_fixture`). Voice over noise is
-//! `checks::check_audio`'s.
+//! the same frames cut at other places (test `every_update_matches_the_study_estimator_on_the_fixture`). "Too noisy" is
+//! `roomnoise`'s rule on the 20 ms levels of the same audio.
 //!
 //! Cost (2026-12-22): an update does only what the new audio needs. The tracker's observations of frames whose audio is all in are
 //! kept (`track_from`), as are the frame levels (`levels`), both the same values as from scratch (checked in every test); the CPPS
@@ -23,16 +23,13 @@ use crate::f0::F0Track;
 use crate::resample::StreamResampler;
 use crate::checks::{frame_db, voice_over_floor, DIGITAL_SILENCE_DB, FRAME_S};
 use crate::live::{frame_centre, level_at, level_half, voiced_runs_at, CHUNK_MAX_S, CHUNK_MIN_S};
+use crate::roomnoise::RoomNoise;
 use crate::livevq::{cpps_chunk_values_with, cpps_plan, gate, silent_at, speech_frames_floor_at, Measure, Spec};
 use std::collections::VecDeque;
 
 /// Rate (Hz) the audio is measured at: the study's streams were 16 kHz (as the saved takes), and CPPS, the frame levels and the
 /// voice over noise depend on the band they see.
 pub const FS: u32 = 16000;
-/// Voice over noise is read over the 20 ms frames of the last this many seconds (s). The study's figure is of a whole stream (median
-/// 73 s); on the synthetic rehearsal (the fixture's passage with pauses, white noise) the median over a session's updates came 1.8 dB
-/// under the whole stream's figure with a 12 s window, 3 dB under with 6 s, and on it with 30 s or 60 s.
-pub const VON_S: f64 = 60.0;
 /// Frames before the next one that the session's own tracking takes again, so the tracker's path starts on settled ground (as the live
 /// pitch's `OVERLAP`).
 pub const TRACK_OVERLAP: usize = 25;
@@ -71,9 +68,10 @@ pub fn spec_with(name: &str) -> Spec {
 pub struct Reading {
     /// Breathiness on the check-in scale (dB), None with too little speech in the window.
     pub value: Option<f64>,
-    /// Voice over noise (dB) of the last `VON_S` of audio, by the definition of `checks::check_audio` (its `snr_db`, the figure the
-    /// study's "Too noisy" threshold was set on; see [`voice_over_noise`]); None with no speech frame in the window or no pause of
-    /// `checks::MIN_PAUSE_S` in that audio. The app shows no reading without it (`app/src/lib/liveown.ts`, `breathState`).
+    /// The room is too noisy to show the value (`roomnoise`); None with no speech frame in the window or no pause to judge it by. The app
+    /// shows no reading without it (`app/src/lib/liveown.ts`, `breathState`).
+    pub too_noisy: Option<bool>,
+    /// Research and tests: voice over noise (dB) with the floor of the whole minute (`RoomNoise::minute_db`); None as `too_noisy`.
     pub voice_over_noise_db: Option<f64>,
     /// Seconds of speech frames in the window.
     pub speech_s: f64,
@@ -82,7 +80,7 @@ pub struct Reading {
 /// Voice over noise (dB) of `x` as `checks::check_audio` defines it (the 95th percentile 20 ms frame level minus the median level of
 /// the frames in pauses of at least 0.6 s), with the frames of digital silence (below `checks::DIGITAL_SILENCE_DB`) left out first:
 /// a microphone's first blocks can be exact zeros, which would put the floor at -200 dB. The study's noisy streams hold no such
-/// frame, so on them this is `check_audio(x, fs).snr_db`. The session reads it over its last `VON_S` (test
+/// frame, so on them this is `check_audio(x, fs).snr_db`. The session reads it over its last minute (test
 /// `voice_over_noise_is_check_audios`).
 pub fn voice_over_noise(x: &[f32], fs: u32) -> Option<f64> {
     let rms: Vec<f64> = frame_db(x, fs).into_iter().filter(|&d| d > DIGITAL_SILENCE_DB).collect();
@@ -126,8 +124,8 @@ pub struct LiveBreath {
     /// Pieces of that open run measured ahead, between readings, as their audio came in ([`LiveBreath::push_audio_ahead`]): (start,
     /// end, CPPS frame values). A reading takes a piece from here when it cuts the same one (same start and end), else measures it.
     ahead: Vec<(f64, f64, Vec<f64>)>,
-    /// Levels (dB, as `checks::frame_db`) of the 20 ms frames of the last `VON_S`, and the absolute sample index of the next frame.
-    lv20: VecDeque<f64>,
+    /// Fed the levels of the 20 ms frames; the absolute sample index of the next one.
+    room: RoomNoise,
     lv_next: usize,
     /// The session tracks F0 itself on its 16 kHz audio (the app); false once frames are pushed from outside (tests, research).
     own: bool,
@@ -183,7 +181,7 @@ impl LiveBreath {
             prov_end: 0,
             prov_open: false,
             ahead: vec![],
-            lv20: Default::default(),
+            room: Default::default(),
             lv_next: 0,
             own: true,
             obs: Default::default(),
@@ -201,11 +199,8 @@ impl LiveBreath {
         let fl = (FRAME_S * FS as f64).round() as usize;
         while self.lv_next + fl <= self.a0 + self.audio32.len() {
             let a = self.lv_next - self.a0;
-            self.lv20.push_back(frame_db(&self.audio32[a..a + fl], FS)[0]);
+            self.room.push(frame_db(&self.audio32[a..a + fl], FS)[0]);
             self.lv_next += fl;
-        }
-        while self.lv20.len() as f64 * FRAME_S > VON_S + 1e-9 {
-            self.lv20.pop_front();
         }
     }
 
@@ -373,7 +368,7 @@ impl LiveBreath {
         }
         self.trim();
         let n = self.f0.len();
-        let none = Reading { value: None, voice_over_noise_db: None, speech_s: 0.0 };
+        let none = Reading { value: None, too_noisy: None, voice_over_noise_db: None, speech_s: 0.0 };
         if n < 2 || self.audio32.is_empty() {
             return none;
         }
@@ -475,17 +470,20 @@ impl LiveBreath {
             .filter(|v| v.is_finite());
         let w0 = n.saturating_sub((WINDOW_S / HOP) as usize);
         let speech_s = (w0..n).filter(|&j| mask[j]).count() as f64 * HOP;
-        let voice_over_noise_db = (speech_s > 0.0)
-            .then(|| voice_over_floor(&self.lv20.iter().copied().filter(|&d| d > DIGITAL_SILENCE_DB).collect::<Vec<_>>()))
-            .flatten();
         self.speech_s = speech_s;
-        Reading { value, voice_over_noise_db, speech_s }
+        let judged = speech_s > 0.0;
+        Reading {
+            value,
+            too_noisy: self.room.too_noisy().filter(|_| judged),
+            voice_over_noise_db: self.room.minute_db().filter(|_| judged),
+            speech_s,
+        }
     }
 
     /// Research (`docs/research/prereg-live-breath-noise-real.md`): the voice over noise of the last update by each rule of
     /// [`NOISE_RULES`], none without speech in the window, as `Reading::voice_over_noise_db` (which is `V60`).
     pub fn noise_figures(&self) -> Vec<Option<f64>> {
-        let lv: Vec<f64> = self.lv20.iter().copied().filter(|&d| d > DIGITAL_SILENCE_DB).collect();
+        let lv = self.room.levels();
         NOISE_RULES
             .iter()
             .map(|&(_, w)| {
@@ -493,7 +491,7 @@ impl LiveBreath {
                     return None;
                 }
                 match w {
-                    None => voice_over_floor(&lv),
+                    None => self.room.minute_db(),
                     Some(w) => crate::checks::voice_over_recent_floor(&lv, (w / FRAME_S).round() as usize),
                 }
             })
@@ -503,8 +501,8 @@ impl LiveBreath {
 
 /// The rules of voice over noise compared in `docs/research/prereg-live-breath-noise-real.md`: name, and the seconds of recent audio
 /// whose pauses give the floor (`checks::voice_over_recent_floor`, which looks back 2, 4, ... times as far when they hold no pause;
-/// the voice level is of the last `VON_S` either way), or none for
-/// `checks::voice_over_floor` of the last `VON_S` (`V60`, the app's until then).
+/// the voice level is of the last minute either way), or none for
+/// `checks::voice_over_floor` of the last minute (`V60`, the app's until `roomnoise`).
 pub const NOISE_RULES: [(&str, Option<f64>); 4] = [("V60", None), ("R3", Some(3.0)), ("R4", Some(4.0)), ("R6", Some(6.0))];
 
 /// Start (s) of the voiced run whose first frame is `ra`: half a hop before it, not before 0 (as `live::cut_run`).
@@ -707,7 +705,7 @@ pub(crate) mod tests {
         assert_eq!(with.len(), without.len());
         for ((t, a), (_, b)) in with.iter().zip(&without) {
             let same = |x: Option<f64>, y: Option<f64>| x.map(f64::to_bits) == y.map(f64::to_bits);
-            assert!(same(a.value, b.value) && same(a.voice_over_noise_db, b.voice_over_noise_db) && a.speech_s == b.speech_s, "{t}");
+            assert!(same(a.value, b.value) && a.too_noisy == b.too_noisy && same(a.voice_over_noise_db, b.voice_over_noise_db) && a.speech_s == b.speech_s, "{t}");
         }
         assert_eq!(k1, k0);
         assert!(checks >= with.len() - 2, "{checks} of {}", with.len());
@@ -826,7 +824,9 @@ pub(crate) mod tests {
             let r = lb.update();
             // the session holds the audio at 16 kHz, as the study's streams were: check_audio of that audio. At 48 kHz the white
             // noise has three times the band, so check_audio at the microphone rate would put the floor about 5 dB higher.
-            let want = crate::checks::check_audio(&lb.audio32, FS).snr_db.expect("pauses");
+            // up to the last evaluation, after 9, 19, ... frames
+            let n = ((lb.audio32.len() / 320 + 1) / 10 * 10 - 1) * 320;
+            let want = crate::checks::check_audio(&lb.audio32[..n], FS).snr_db.expect("pauses");
             let native = crate::checks::check_audio(&x, fs).snr_db.unwrap();
             let up = if fs == FS { 0.0 } else { 10.0 * 3f64.log10() };
             assert!((want - native - up).abs() < 0.3, "{fs}: {want} {native}");
@@ -923,7 +923,7 @@ pub(crate) mod tests {
             .collect();
         let last = worker_readings(&x, fs, 128).pop().unwrap().1;
         assert!(last.speech_s > 5.0, "the gate passes the hum: {last:?}");
-        assert!(last.value.is_some() && last.voice_over_noise_db.is_none(), "{last:?}");
+        assert!(last.value.is_some() && last.too_noisy.is_none(), "{last:?}");
     }
 
     #[test]
@@ -971,7 +971,7 @@ pub(crate) mod tests {
         let x = vec![0f32; fs as usize * 4];
         let f0 = F0Track { hop: HOP, f0: vec![0.0; 400], voiced_prob: vec![0.0; 400] };
         let r = stream(&x, fs, &f0).pop().unwrap();
-        assert_eq!((r.value, r.voice_over_noise_db, r.speech_s), (None, None, 0.0));
+        assert_eq!((r.value, r.too_noisy, r.voice_over_noise_db, r.speech_s), (None, None, None, 0.0));
     }
 
     /// The gate study's floor rule (G15, the app's until part B of `prereg-live-octave-ref-breath-floor.md`; kept for research)
@@ -1030,7 +1030,7 @@ pub(crate) mod tests {
         let read = (v0..v0 + vowel).filter(|&i| vo[i] && mask[i]).count();
         assert!(read >= vowel - 3 - 10, "{read} of {} vowel frames read", vowel - 3);
         let live = stream(&x, fs, &f0);
-        // from 3.5 s into the vowel to its end: a reading, never too noisy (the app's threshold is 28 dB)
+        // from 3.5 s into the vowel to its end: a reading, never too noisy
         let from = (v0 + 350) / 20; // one update every 200 ms (20 frames)
         for (k, r) in live.iter().enumerate().skip(from) {
             let vn = r.voice_over_noise_db.expect("a floor");
@@ -1077,7 +1077,7 @@ pub(crate) mod tests {
         assert!(live.len() > 30);
         for (t, r) in live {
             let vn = r.voice_over_noise_db.expect("a floor");
-            assert!(vn > 35.0, "{t:.1} s: voice over noise {vn:.1} dB");
+            assert!(vn > 35.0 && r.too_noisy == Some(false), "{t:.1} s: voice over noise {vn:.1} dB");
             assert!(r.value.is_some(), "{t:.1} s: no reading");
         }
     }
@@ -1093,11 +1093,9 @@ pub(crate) mod tests {
         assert!(r.value.is_some());
     }
 
-    /// How "Too noisy" (below 28 dB voice over noise, `app/src/lib/liveown.ts`) sets and clears when the room changes: speech of
-    /// 1.4 s with 0.7 s pauses, a quiet room (-65 dB), then a loud one (-38 dB, 18 dB under the voice) for 63 s, then quiet again.
-    /// Pauses are told from speech relative to the quietest 5 % of the last 60 s (`VON_S`), so a louder room is not taken for a pause
-    /// until the quiet frames have nearly left that audio: it sets late (about 50 s) however short the quiet stretch before was, and
-    /// clears early (about 9 s). Times are of the audio; the screen adds its 1 s settle.
+    /// How "Too noisy" sets and clears when the room changes: speech of 1.4 s with 0.7 s pauses, a quiet room (-65 dB), then a loud one
+    /// (-38 dB, 18 dB under the voice) for 63 s, then quiet again. With the floor of the whole minute (28 dB, the rule before
+    /// `roomnoise`) it sets about 50 s late. Times are of the audio; the screen adds its 1 s settle.
     #[test]
     fn too_noisy_sets_and_clears_after_the_room_changes() {
         let room = |x: &mut Vec<(f64, Option<f64>, Option<f64>)>, n: usize, db: f64| {
@@ -1106,8 +1104,7 @@ pub(crate) mod tests {
                 x.push((1.4, Some(-20.0), Some(db)));
             }
         };
-        // seconds after each change until "Too noisy" first shows / first clears, with `before` cycles of quiet room first
-        let times = |before: usize| {
+        for before in [30, 5] {
             let mut parts = vec![];
             room(&mut parts, before, -65.0);
             room(&mut parts, 30, -38.0);
@@ -1115,18 +1112,19 @@ pub(crate) mod tests {
             let loud = before as f64 * 2.1;
             let quiet = loud + 63.0;
             let live = worker_readings(&scene(&parts), FS, 128);
-            let noisy = |r: &Reading| r.voice_over_noise_db.map(|v| v < 28.0);
-            let set = live.iter().find(|(t, r)| *t > loud && noisy(r) == Some(true)).expect("sets").0;
-            let clear = live.iter().find(|(t, r)| *t > quiet && noisy(r) == Some(false)).expect("clears").0;
-            assert!(live.iter().filter(|(t, _)| *t > set && *t <= quiet).all(|(_, r)| noisy(r) == Some(true)), "stays set");
-            assert!(live.iter().filter(|(t, _)| *t > clear).all(|(_, r)| noisy(r) == Some(false)), "stays clear");
-            (set - loud, clear - quiet)
-        };
-        let (full, short) = (times(30), times(5));
-        println!("Too noisy sets / clears after the room changes: after 63 s of quiet {full:.1?}, after 10.5 s {short:.1?}");
-        // measured: sets 50.0 s and 50.1 s after the noise starts, clears 8.8 s and 8.7 s after it stops
-        for t in [full, short] {
-            assert!((t.0 - 50.0).abs() < 3.0 && (t.1 - 9.0).abs() < 3.0, "{t:?}");
+            let times = |noisy: &dyn Fn(&Reading) -> Option<bool>| {
+                let set = live.iter().find(|(t, r)| *t > loud && noisy(r) == Some(true)).expect("sets").0;
+                let clear = live.iter().find(|(t, r)| *t > quiet && noisy(r) == Some(false)).expect("clears").0;
+                assert!(live.iter().filter(|(t, _)| *t < loud).all(|(_, r)| noisy(r) != Some(true)), "not before");
+                assert!(live.iter().filter(|(t, _)| *t > set && *t <= quiet).all(|(_, r)| noisy(r) == Some(true)), "stays set");
+                assert!(live.iter().filter(|(t, _)| *t > clear).all(|(_, r)| noisy(r) == Some(false)), "stays clear");
+                (set - loud, clear - quiet)
+            };
+            let new = times(&|r| r.too_noisy);
+            let old = times(&|r| r.voice_over_noise_db.map(|v| v < 28.0));
+            println!("Too noisy sets / clears after the room changes, {before} phrases of quiet first: {new:.1?}; the minute's floor alone {old:.1?}");
+            assert!(new.0 < 19.0 && new.1 < 19.0, "{new:?}");
+            assert!(old.0 > 45.0, "{old:?}");
         }
     }
 

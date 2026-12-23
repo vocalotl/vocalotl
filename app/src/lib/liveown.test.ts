@@ -1,26 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { breathState, lanePos, TOO_NOISY_DB, verdict } from './liveown';
+import { breathState, lanePos, verdict } from './liveown';
 
-const r = (value: number | null, noise: number | null) => ({
+const r = (value: number | null, too_noisy: boolean | null) => ({
   value,
-  noise,
+  too_noisy,
   speech_s: 3,
 });
 
 describe('breathiness state', () => {
   it('without a baseline the row asks for recordings, whatever is heard', () => {
-    expect(breathState(r(15, 40), null)).toBe('needbase');
+    expect(breathState(r(15, false), null)).toBe('needbase');
   });
   it('no reading yet, or no speech: none', () => {
     expect(breathState(null, 14)).toBe('none');
     expect(breathState(r(null, null), 14)).toBe('none');
   });
-  it(`speech over noise below ${TOO_NOISY_DB} dB is too noisy, even with a value`, () => {
-    expect(breathState(r(15, 27.9), 14)).toBe('noisy');
-    expect(breathState(r(15, 28), 14)).toBe('reading');
-    expect(breathState(r(null, 20), 14)).toBe('noisy');
+  it('a room judged too noisy shows no reading, even with a value', () => {
+    expect(breathState(r(15, true), 14)).toBe('noisy');
+    expect(breathState(r(15, false), 14)).toBe('reading');
+    expect(breathState(r(null, true), 14)).toBe('noisy');
   });
-  it('a value with no voice over noise figure (speech with no pause) is not read', () => {
+  it('a value in a room that cannot be judged (speech with no pause) is not read', () => {
     expect(breathState(r(15, null), 14)).toBe('none');
   });
 });

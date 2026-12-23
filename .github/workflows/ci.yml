@@ -101,6 +101,8 @@ jobs:
           done
       - name: Live breathiness round 4 (the "Too noisy" rules and their streams)
         run: cd bench/livebreath4 && cargo test --release && cd ../livebreath5 && cargo test --release --locked
+      - name: The app's "Too noisy" against the rule of round 5, update by update
+        run: cd bench/livenoisy && cargo test --release --locked
       - name: Live breathiness round 5, the confirm run's own shell steps on made-up speakers
         run: (cd bench/livebreath5 && cargo build --release --locked) && python3 -I bench/livebreath5/test_confirm5.py
       # overflow checks and debug assertions, which --release drops; optimised, because at opt-level 0 the tests take 15 min on 4 cores

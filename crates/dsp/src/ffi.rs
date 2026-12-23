@@ -158,7 +158,7 @@ pub extern "C" fn vl_breath_close() {
 
 /// Feed `n` microphone samples, then read. The app passes `nf` = 0 and the session tracks F0 itself; tests and research may give
 /// `nf` pitch frames (F0 and voicing probability, 10 ms) instead. The result is the JSON
-/// `{"value":dB|null,"noise":dB|null,"speech_s":s}` as `vl_analyze` (free with `vl_free_result`); `null` before `vl_breath_open`.
+/// `{"value":dB|null,"too_noisy":bool|null,"speech_s":s}` as `vl_analyze` (free with `vl_free_result`); `null` before `vl_breath_open`.
 ///
 /// # Safety
 /// `pcm` points to `n` f32 values, `f0` and `vp` to `nf` f32 values each (all 4-byte aligned, as returned by `vl_alloc`).
@@ -175,11 +175,10 @@ pub unsafe extern "C" fn vl_breath_push(pcm: *const f32, n: usize, f0: *const f3
             live.push_frames(std::slice::from_raw_parts(f0, nf), std::slice::from_raw_parts(vp, nf));
         }
         let r = live.update();
-        let num = |v: Option<f64>| v.map_or("null".to_string(), |x| format!("{x}"));
         format!(
-            "{{\"value\":{},\"noise\":{},\"speech_s\":{}}}",
-            num(r.value),
-            num(r.voice_over_noise_db),
+            "{{\"value\":{},\"too_noisy\":{},\"speech_s\":{}}}",
+            r.value.map_or("null".to_string(), |x| x.to_string()),
+            r.too_noisy.map_or("null", |x| if x { "true" } else { "false" }),
             r.speech_s
         )
     });
