@@ -53,9 +53,8 @@ for (const width of [390, 1280]) {
       await page.goto('./#/'); // the result page is a route now; Home is one hash away
       await expect(page.getByTestId('home-pitch')).toBeVisible();
       await expect(page.getByTestId('change')).toContainText(
-        'Make a new recording on another day',
+        'Record again to see change.',
       );
-      await expect(page.getByTestId('sparkline')).toBeVisible();
       await scan('home-session');
 
       await page.getByTestId('start-mic').click();

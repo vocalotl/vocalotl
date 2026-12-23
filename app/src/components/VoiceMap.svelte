@@ -259,7 +259,7 @@
               boxed
               label="Zoom in"
               shortcut="+"
-              disabled={zoomK >= 11.99}
+              aria-disabled={zoomK >= 11.99}
               onclick={() => plot?.zoomIn()}
             />
             <IconButton
@@ -267,7 +267,7 @@
               boxed
               label="Zoom out"
               shortcut="−"
-              disabled={zoomK <= 1.01}
+              aria-disabled={zoomK <= 1.01}
               onclick={() => plot?.zoomOut()}
             />
             <IconButton
@@ -276,7 +276,7 @@
               boxed
               label="Reset view"
               shortcut="0"
-              disabled={!zoomed}
+              aria-disabled={!zoomed}
               onclick={() => plot?.resetView()}
             />
             {#if user}

@@ -1,32 +1,29 @@
 #!/usr/bin/env python3
 """Merges the shard JSONLs of one corpus into a versioned table. Standard library only.
-Usage: merge.py CORPUS IN_DIR OUT_DIR VERSION [--rosters ../splits/rosters.tsv] [--drop DROP_CLIENTS.json]
+Usage: merge.py CORPUS IN_DIR OUT_DIR VERSION [--rosters ../splits/rosters.tsv] [--drop DROP_CLIENTS.json] [--ids PUBLIC_IDS.json]
 Writes OUT_DIR/<corpus>.speakers.<version>.jsonl (speaker lines, committed), OUT_DIR/<corpus>.utterances.<version>.jsonl.gz (release asset, not committed)
 and OUT_DIR/<corpus>.stats.<version>.json (counts, hours, failures by reason, pipeline versions, sha256 of both tables).
 A speaker present twice (Common Voice: the same client in two accent subsets) is kept once: the line with more usable utterances (ties: first by file name).
-Common Voice only: also OUT_DIR/commonvoice.speakers.<version>.public.jsonl, the speaker lines with every hum key removed (see strip_hum; the full table carries per-speaker hum values and stays private).
+Common Voice only: also OUT_DIR/commonvoice.speakers.<version>.public.jsonl, the speaker lines without hum keys and accents, with random ids
+and in the order of those ids (public_ids.py; the full table stays private). It needs --ids, the private id map: speakers without a public id get a new one and the file is updated in place.
 --drop: the R3 list of hashed Common Voice client ids (private, from the release cv-r3): their speaker and utterance lines are removed (counted in stats `dropped_r3`), so one list applies to shards
 extracted with an older list too. Speaker lines get libritts_p_sum and libritts_p_majority from the roster file when it has them (LibriSpeech; no relabelling, `meta.sex` stays the corpus label)."""
 
 import collections, glob, gzip, hashlib, json, os, sys
 
-
-def is_hum_key(k):
-    """A key is a hum key when one of its underscore-separated parts is `hum`: hum, hum_found_frac, hum_level_db, hum_mains_hz, hum_frac, f0g_hum_frac."""
-    return "hum" in k.split("_")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import public_ids
 
 
 def strip_hum(o):
-    """Copy of a JSON value without any hum key, at every depth (dicts inside dicts and lists)."""
-    if isinstance(o, dict):
-        return {k: strip_hum(v) for k, v in o.items() if not is_hum_key(k)}
-    if isinstance(o, list):
-        return [strip_hum(v) for v in o]
-    return o
+    """Copy of a JSON value without any hum key, at every depth."""
+    return public_ids.strip(o, public_ids.is_hum_key)
 
 
 def main():
     corpus, indir, outdir, ver = sys.argv[1:5]
+    if corpus == "commonvoice" and "--ids" not in sys.argv:
+        sys.exit("commonvoice needs --ids (the private id map)")
     ros = {}
     if "--rosters" in sys.argv:
         for i, l in enumerate(
@@ -65,7 +62,7 @@ def main():
                     spk[k] = r
     n_spk_fail = 0
     lines = []
-    for k in sorted(spk, key=lambda x: (len(x), x)):
+    for k in sorted(spk, key=public_ids.private_order):
         r = spk[k]
         if r["status"] != "ok":
             n_spk_fail += 1
@@ -80,9 +77,16 @@ def main():
     pub = None
     if corpus == "commonvoice":
         pub = f"{outdir}/{corpus}.speakers.{ver}.public.jsonl"
+        ids_path = sys.argv[sys.argv.index("--ids") + 1]
+        ids = public_ids.load_map(ids_path)
+        if public_ids.add_missing(ids, sorted(spk)):
+            public_ids.save_map(ids_path, ids)
         open(pub, "w", encoding="utf-8").write(
-            "".join(json.dumps(strip_hum(json.loads(x)), separators=(",", ":"), sort_keys=True) + "\n" for x in lines)
+            "".join(public_ids.public_lines([json.loads(x) for x in lines], ids))
         )
+        if not public_ids.check([pub]):
+            os.remove(pub)
+            sys.exit("the public table is not fit to publish")
     up = f"{outdir}/{corpus}.utterances.{ver}.jsonl.gz"
     with gzip.GzipFile(up, "wb", mtime=0) as g:
         g.write("".join(sorted(utt)).encode())

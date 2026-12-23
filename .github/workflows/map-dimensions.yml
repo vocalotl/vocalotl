@@ -54,9 +54,15 @@ jobs:
           done < ids.txt
           find "$RUNNER_TEMP/emb" -name '*.jsonl' -exec cat {} + > "$RUNNER_TEMP/priv/emb/public.jsonl"
           wc -l < "$RUNNER_TEMP/priv/emb/public.jsonl"
-      - name: Reference tables (Common Voice public v3 table under the loader's name)
+      - name: Reference tables (Common Voice v3 table with the ids of the private inputs, under the loader's name; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
-          cp data/cues/commonvoice.speakers.v3.public.jsonl data/cues/commonvoice.speakers.v3.jsonl
+          set -euo pipefail
+          umask 077
+          gh api -H "Accept: application/vnd.github.raw" repos/vocalotl/vocalotl-data/contents/commonvoice_public_ids.json > "$RUNNER_TEMP/ids.json"
+          python3 -I data/cues/public_ids.py restore "$RUNNER_TEMP/ids.json" data/cues/commonvoice.speakers.v3.public.jsonl data/cues/commonvoice.speakers.v3.jsonl
+          rm -f "$RUNNER_TEMP/ids.json"
           sha256sum data/cues/*.speakers.v3*.jsonl bench/m3/m3_model.json bench/m3/frozen_params.json >> inputs.sha256
       - name: Analyse (${{ inputs.phase }})
         run: |

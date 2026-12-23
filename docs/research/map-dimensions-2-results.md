@@ -206,3 +206,7 @@ An independent review found that T1's R_k is wrong for the shrunk spaces. A, the
 - The registration's "R_k … the same quantity as round 1's R" holds only for unshrunk spaces; for a shrunk space R_k is the reliability of the shrunk coordinates, with A and B in the same map.
 
 Also fixed for any future use (no effect on the scored run): the scored-once guard looked for a "## Confirm" heading that this document does not have, so it could never fire. It now refuses when the line "Confirm runs (scored once):" is present (above, with run 50913511932), and the workflow refuses that case and any re-run attempt (`run_attempt` > 1), which the earlier prior-run check excluded for the run's own id. Tests: `test_confirm_guards`, `test_confirm_marker_is_in_the_real_results_document_and_workflow_guards_reruns`.
+
+## Note (2026-12-23): the public Common Voice table changed after this study
+
+The table read here, `data/cues/commonvoice.speakers.v3.public.jsonl` with sha256 f1fb60b6…, is the one at commit 0f19a83. On 2026-12-23 its speaker ids were replaced, its accents removed and its lines reordered (`data/cues/README.md`); no measurement changed. The workflow now restores the original ids and line order on the runner, which gives the script the same reference rows. The results above stand; nothing was scored again.
