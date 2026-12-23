@@ -182,6 +182,8 @@ function rig(fail: Fail = {}) {
     live: () => tracks.filter((t) => t.live).length,
     /** Contexts taken for a start (the spare for the next one is never resumed) and not closed. */
     open: () => contexts.filter((c) => c.resumed && !c.closed).length,
+    /** All contexts not closed, the spare included. */
+    unclosed: () => contexts.filter((c) => !c.closed).length,
   };
 }
 
@@ -269,6 +271,112 @@ describe('a start that fails after the microphone opened', () => {
     expect(r.tracks).toHaveLength(1);
     expect(r.live()).toBe(0);
     expect(r.open()).toBe(0);
+  });
+
+  it('closes a spare that could not load', async () => {
+    const r = rig({ addModule: refuse });
+    await expect(capture.prepareRecorder()).resolves.toBe(false);
+    expect(r.unclosed()).toBe(0);
+  });
+
+  it('closes a spare that could not load when a start already took it', async () => {
+    let fail!: (e: Error) => void;
+    const r = rig({
+      addModule: () => new Promise<void>((_, no) => (fail = no)),
+    });
+    void capture.prepareRecorder();
+    const opening = capture.openMic();
+    await vi.waitFor(() => expect(r.live()).toBe(1));
+    delete r.fail.addModule;
+    fail(new Error('x'));
+    const mic = await opening;
+    mic.close();
+    // only the spare for the next start is left
+    expect(r.unclosed()).toBe(1);
+  });
+
+  it('closes a loaded spare that would not resume, and makes another context', async () => {
+    let first = true;
+    const r = rig({
+      resume: async () => {
+        if (!first) return;
+        first = false;
+        boom();
+      },
+    });
+    await capture.prepareRecorder();
+    const mic = await capture.openMic();
+    mic.close();
+    // only the spare for the next start is left
+    expect(r.unclosed()).toBe(1);
+  });
+
+  it.each([
+    ['the first', [0, 1]],
+    ['the second', [1, 0]],
+  ])(
+    'a second start while the first waits, %s answered first: one spare is left open, nothing else',
+    async (_, order) => {
+      const grants: (() => void)[] = [];
+      const r = rig({
+        gum: () => new Promise<void>((ok) => grants.push(ok)),
+      });
+      await capture.prepareRecorder();
+      const abandoned = new AbortController();
+      const one = capture.openMic(
+        undefined,
+        undefined,
+        undefined,
+        abandoned.signal,
+      );
+      const two = capture.openMic();
+      one.catch(() => {});
+      abandoned.abort();
+      for (const i of order) {
+        grants[i]();
+        await (i ? two : one.catch(() => {}));
+      }
+      (await two).close();
+      expect(r.live()).toBe(0);
+      expect(r.unclosed()).toBe(1);
+    },
+  );
+
+  it('abandoned, then told the chosen device is gone: asks no more and keeps the choice', async () => {
+    let refuseDevice!: () => void;
+    let asked = 0;
+    rig({
+      gum: () => {
+        asked++;
+        return new Promise<void>((_, no) => {
+          refuseDevice = () => no(new DOMException('gone', 'NotFoundError'));
+        });
+      },
+    });
+    const a = new AbortController();
+    const forget = vi.fn();
+    const opening = capture.openMic('dev-a', forget, undefined, a.signal);
+    a.abort();
+    refuseDevice();
+    await expect(opening).rejects.toThrow('gone');
+    expect(asked).toBe(1);
+    expect(forget).not.toHaveBeenCalled();
+  });
+
+  it('a browser that refuses another context: no spare, and no error of its own', async () => {
+    rig({ context: boom });
+    await expect(capture.prepareRecorder()).resolves.toBe(false);
+  });
+
+  it('a failed start prepares the next one, which then needs no network', async () => {
+    const r = rig({ resume: refuse });
+    await expect(capture.openMic()).rejects.toThrow('boom');
+    await vi.waitFor(() => expect(r.unclosed()).toBe(1));
+    delete r.fail.resume;
+    r.fail.addModule = refuse; // offline
+    const mic = await capture.openMic();
+    expect(r.live()).toBe(1);
+    mic.close();
   });
 
   it('tells a listener added late that the input already ended', async () => {

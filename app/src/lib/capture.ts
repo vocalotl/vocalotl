@@ -79,11 +79,11 @@ export async function openMic(
   spare = null;
   spareCtx = null;
   const giveUp = () => {
-    // not opened: keep the spare for next time, close a context made here
-    if (early && takenSpare && !spare) {
+    // not opened: keep the spare for next time (unless there is another by now), close a context made here
+    if (early && !spare) {
       spare = takenSpare;
       spareCtx = early;
-    }
+    } else if (early) void early.close().catch(() => {});
     if (fresh) void fresh.close().catch(() => {});
   };
   const supported = navigator.mediaDevices.getSupportedConstraints() as Record<

@@ -27,7 +27,7 @@ import {
   type Fatal,
   type Flag,
 } from './quality';
-import { router } from './router.svelte';
+import { drawsOwnHeader, router } from './router.svelte';
 import {
   bumpSessions,
   justSaved,
@@ -123,6 +123,9 @@ export class TakeFlow {
   #recorder: Recorder | null = null;
   #tracker: LevelTracker | null = null;
   #timer: ReturnType<typeof setInterval> | undefined;
+  /** The take or file in hand. Work that awaits keeps the number it started with and, once it is old, changes nothing. */
+  #take = 0;
+  #readingSince = 0;
   /** A file chosen before "Before you start" was shown waits for it, like the first microphone recording. */
   #pendingFile: File | null = null;
   /** Microphones whose check passed earlier in this page visit: their check is not asked again. */
@@ -151,19 +154,16 @@ export class TakeFlow {
   reset = () => {
     this.#pendingFile = null;
     memoryAudio.clear();
-    this.#closeMic();
-    clearInterval(this.#timer);
+    this.#dropTake();
     this.error = '';
-    this.notSaved = null;
     this.unsaved = null;
     justSaved.id = null;
-    this.step = 'start';
     location.hash = '#/';
   };
 
   /** The app closes: no timer and no microphone is left running. */
   dispose = () => {
-    clearInterval(this.#timer);
+    this.#stopTake();
     this.#closeMic();
   };
 
@@ -176,26 +176,38 @@ export class TakeFlow {
   /** The microphone is released, or one still being opened abandoned, and a take not yet finished is dropped. One being
    *  analysed is finished and goes on. */
   release = () => {
-    const unfinished =
-      this.step === 'checking' ||
-      this.step === 'check-result' ||
-      this.step === 'passage' ||
-      this.step === 'recording' ||
-      (this.step === 'not-saved' && this.#mic !== null);
-    if (unfinished) this.#dropTake();
+    if (this.#unfinished) this.#dropTake();
     else this.#closeMic();
   };
 
-  /** The brand button, "go to Home": a take that is recording is gone back to, not dropped. */
+  /** The brand button, "go to Home": a take that is recording or analysed is gone back to, not dropped. */
   home = () => {
+    if (this.#showAnalysis()) return;
     if (this.step === 'recording') location.hash = '#/';
     else this.reset();
   };
 
+  /** One take at a time: while one is analysed, what would start or drop one shows it instead. */
+  #showAnalysis(): boolean {
+    if (this.step !== 'analyzing') return false;
+    location.hash = '#/';
+    return true;
+  }
+
+  /** A take that is on a screen of focus mode and can still be lost. */
+  get #unfinished() {
+    return (
+      isFocusStep(this.step) &&
+      this.step !== 'first-use' &&
+      (this.step !== 'not-saved' || this.#mic !== null)
+    );
+  }
+
   /** To the start of Home without going there: the person may be on another page. */
   #dropTake() {
-    this.#closeMic();
+    this.#take++;
     this.#stopTake();
+    this.#closeMic();
     this.#level = 0;
     this.elapsed = 0;
     this.notSaved = null;
@@ -207,8 +219,7 @@ export class TakeFlow {
     if (this.#mic !== mic) return;
     // the take had ended before it went
     if (this.step === 'analyzing') return this.#closeMic();
-    if (isFocusStep(this.step)) this.#dropTake();
-    else this.#closeMic();
+    this.release();
     this.error = MIC_LOST;
   }
 
@@ -224,14 +235,16 @@ export class TakeFlow {
   /** The Record button of the navigation: stop a recording, resume a flow in progress, otherwise start one. */
   record = () => {
     if (this.step === 'recording') {
-      void this.stopReading();
+      this.pressStop();
       return;
     }
+    if (this.#showAnalysis()) return;
     location.hash = '#/';
     if (!isFocusStep(this.step)) void this.startMic();
   };
 
   startMic = async () => {
+    if (this.#showAnalysis()) return;
     this.error = '';
     this.saveThis = true;
     if (!storageSettings.introduced) {
@@ -352,6 +365,7 @@ export class TakeFlow {
   }
   runCheck = () => {
     if (!this.#mic) return;
+    this.#take++;
     this.check = null;
     this.checkFlags = [];
     this.step = 'checking';
@@ -361,19 +375,21 @@ export class TakeFlow {
   };
   /** No check is kept, as for a recording that never had one, and nothing is remembered for the next recording. */
   skipCheck = () => {
+    this.#take++;
     this.#stopTake();
     this.check = null;
     this.checkFlags = [];
     this.step = 'passage';
   };
   async #finishCheck() {
+    const take = this.#take;
     const mic = this.#mic;
     const audio = this.#stopTake();
     if (!audio || !mic) return;
     try {
       const report = await checkAudio(audio, mic.rate);
       // skipped or left while it was analysed
-      if (this.step !== 'checking' || this.#mic !== mic) return;
+      if (take !== this.#take) return;
       this.check = report;
       this.checkFlags = findingsToFlags(
         this.check.findings,
@@ -386,7 +402,7 @@ export class TakeFlow {
         });
       this.step = 'check-result';
     } catch (e) {
-      if (this.step !== 'checking' || this.#mic !== mic) return;
+      if (take !== this.#take) return;
       const msg = explainError(e);
       this.reset();
       this.error = msg;
@@ -399,7 +415,12 @@ export class TakeFlow {
   startReading = () => {
     if (!this.#mic) return;
     this.#startTake(this.#mic, 200);
+    this.#readingSince = performance.now();
     this.step = 'recording';
+  };
+  /** Stop as pressed. A second press right after the start, as in a double tap, is not one. */
+  pressStop = () => {
+    if (performance.now() - this.#readingSince >= 500) void this.stopReading();
   };
   /** Drop the take so far and wait for the next press of Record. */
   restartReading = () => {
@@ -419,7 +440,7 @@ export class TakeFlow {
     const input = e.target as HTMLInputElement;
     const f = input.files?.[0];
     input.value = ''; // the same file can be chosen again
-    if (!f) return;
+    if (!f || this.#showAnalysis()) return;
     this.#closeMic(); // the file takes the place of a microphone still opening
     if (!storageSettings.introduced) {
       this.#pendingFile = f;
@@ -431,20 +452,27 @@ export class TakeFlow {
   async #processFile(f: File) {
     this.step = 'analyzing';
     this.saveThis = true; // a file has no sound check, so no switch: the settings decide
+    const take = ++this.#take;
     try {
       const pcm = await decodeFile(f);
+      if (take !== this.#take) return;
       this.check = null;
       await this.#finish(pcm.samples, pcm.rate, f);
     } catch (err) {
+      if (take !== this.#take) return;
+      this.#closeMic();
       this.error = explainError(err);
       this.step = 'start';
     }
   }
 
   async #finish(audio: Float32Array, rate: number, file?: File) {
-    // taken now: it may be released while the take is analysed
+    const id = ++this.#take;
+    // all of the take is read now: the microphone may be released, and the screen used, while it is analysed
     const mic = file ? undefined : (this.#mic ?? undefined);
     const processed = !file && this.#settingsFlags().length > 0;
+    const check = this.check ?? undefined;
+    const keep = this.saveThis;
     // stopped from another page: nothing there would show a microphone kept for another try
     if (router.route !== 'home') this.#closeMic();
     this.step = 'analyzing';
@@ -458,11 +486,15 @@ export class TakeFlow {
             // processing left on by the browser: weight is then not compared
             take: await analyze(audio, rate, this.passage, processed),
           };
-      this.passage = passage;
-      memoryAudio.clear();
+      if (id === this.#take) {
+        this.passage = passage;
+        memoryAudio.clear();
+      }
       if (take.fatal) {
+        if (id !== this.#take) return;
         this.notSaved = take.fatal;
         this.step = 'not-saved';
+        this.#goTo('#/');
         return;
       }
       const s = sessionOf({
@@ -471,32 +503,48 @@ export class TakeFlow {
         rate,
         mic,
         fileName: file?.name,
-        check: this.check ?? undefined,
+        check,
         appVersion: this.#version,
       });
-      saveLastPassage(passage);
-      this.#usual = passage;
+      if (id === this.#take) {
+        saveLastPassage(passage);
+        this.#usual = passage;
+      }
       // Always made, at 16 kHz mono, so the analysis can be run on it again: a take that is not stored still plays from
       // memory until the page closes.
       const pcm = await pcmOf(audio, rate);
-      await this.#store(s, pcm);
+      await this.#store(s, pcm, keep, id);
+      if (id !== this.#take) return;
       this.#closeMic();
-      if (this.unsaved) this.step = 'results';
-      else {
-        this.step = 'start';
-        location.hash = sessionHash(s.id);
-      }
+      this.step = this.unsaved ? 'results' : 'start';
+      this.#goTo(this.unsaved ? '#/' : sessionHash(s.id));
     } catch (e) {
+      if (id !== this.#take) return;
       this.error = explainError(e);
       // back to the passage with a clean timer, not the length of the take that failed
       this.elapsed = 0;
       this.#level = 0;
-      this.step = file || !this.#mic ? 'start' : 'passage';
+      if (file || !this.#mic) {
+        this.#closeMic();
+        this.step = 'start';
+      } else this.step = 'passage';
     }
   }
 
+  /** Show where a finished take went, unless the person is on Live or a goal screen: they stay there. */
+  #goTo(hash: string) {
+    // already on Home, nothing is added to the history
+    if (hash === '#/' && router.route === 'home') return;
+    if (!drawsOwnHeader(router.route)) location.hash = hash;
+  }
+
   /** Store the take as the storage settings and this take's switch say; what is not stored is shown from memory. */
-  async #store(s: Session, pcm: Int16Array | null) {
+  async #store(
+    s: Session,
+    pcm: Int16Array | null,
+    keep: boolean,
+    take: number,
+  ) {
     const inMemory = () => {
       if (pcm) memoryAudio.set(s.id, { id: s.id, rate: STORE_RATE, pcm });
     };
@@ -504,15 +552,16 @@ export class TakeFlow {
       const saved = await saveTake(
         {
           ...$state.snapshot(storageSettings),
-          keepRecordings: storageSettings.keepRecordings && this.saveThis,
-          keepProgress: storageSettings.keepProgress && this.saveThis,
+          keepRecordings: storageSettings.keepRecordings && keep,
+          keepProgress: storageSettings.keepProgress && keep,
         },
         $state.snapshot(s) as Session,
         pcm,
       );
+      if (saved.progressSaved) bumpSessions();
+      if (take !== this.#take) return;
       if (!saved.recordingSaved && !saved.recordingOnly) inMemory();
       if (saved.progressSaved) {
-        bumpSessions();
         justSaved.id = s.id;
         justSaved.status = storedStatus(saved);
         justSaved.note = saved.recordingFailed
@@ -527,6 +576,7 @@ export class TakeFlow {
     } catch (e) {
       // on this device only; the name says which failure it was (e.g. UnknownError)
       console.error('Save failed', e);
+      if (take !== this.#take) return;
       inMemory();
       this.unsaved = withAudio(s, pcm);
       this.#unsavedStatus = 'none';

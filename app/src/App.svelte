@@ -37,7 +37,12 @@
   import { FEATURES } from './lib/features';
   import { startLiveSync } from './lib/drive/destination';
   import { media, startMedia } from './lib/media.svelte';
-  import { router, startRouter } from './lib/router.svelte';
+  import {
+    drawsOwnHeader,
+    router,
+    startRouter,
+    type Route,
+  } from './lib/router.svelte';
   import AppNav from './design/AppNav.svelte';
   import ConfirmDialog from './design/ConfirmDialog.svelte';
   import FocusHeader from './design/FocusHeader.svelte';
@@ -83,20 +88,15 @@
   let mainEl: HTMLElement | undefined = $state();
 
   // Goals and Live are full-screen too; they draw their own header (components/LiveShell.svelte).
-  const ownHeader = $derived(
-    router.route === 'live' ||
-      router.route === 'goal' ||
-      router.route === 'goaledit',
-  );
+  const ownHeader = $derived(drawsOwnHeader(router.route));
   const focus = $derived(router.route === 'home' && isFocusStep(flow.step));
   const stepper = $derived(stepperOf(flow.step));
   let leaveOpen = $state(false);
   const recording = $derived(flow.step === 'recording');
   const clock = $derived(fmtClock(flow.elapsed));
 
-  // Another route, by a link, Back, Forward or a changed address: the one place that decides about the microphone of a
-  // take. Live and the goal screens draw no navigation, so a running take could not be seen there: it is not left for
-  // them. A page put away is covered by `pagehide` below.
+  // Another route, by a link, Back, Forward or a changed address. Live and the goal screens draw no navigation, so a
+  // running take could not be seen there: it is not left for them. A page put away is covered by `pagehide` below.
   $effect(() => {
     if (router.route === 'home') return;
     untrack(() => {
@@ -104,6 +104,30 @@
       else flow.leaveHome();
     });
   });
+  // Leaving the site would lose a take that is recording or analysed: the browser asks. Listening only then, so that the
+  // page stays eligible for the back/forward cache.
+  const busy = $derived(flow.step === 'recording' || flow.step === 'analyzing');
+  $effect(() => {
+    if (!busy) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  });
+  // iOS Safari never asks, so then a link that would leave the app opens in a new tab.
+  function keepTake(e: MouseEvent) {
+    if (!busy || e.defaultPrevented) return;
+    // by attribute: a link inside an SVG has no string `href`
+    const a = (e.target as Element).closest?.('a[href]');
+    if (!a || a.getAttribute('target') === '_blank') return;
+    if (a.hasAttribute('download')) return;
+    const to = new URL(a.getAttribute('href')!, location.href).href;
+    if (to.split('#')[0] === location.href.split('#')[0]) return;
+    e.preventDefault();
+    window.open(to, '_blank', 'noopener,noreferrer');
+  }
   // The question belongs to the take's screen.
   $effect(() => {
     if (!focus) leaveOpen = false;
@@ -150,12 +174,28 @@
   const pageKey = () =>
     flow.step === 'results' ? `${router.route} results` : router.route;
   let lastPage = pageKey();
+  let byBrand = false;
+  function brand() {
+    byBrand = flow.step === 'recording';
+    flow.home();
+  }
   $effect(() => {
     const p = pageKey();
     if (p === lastPage) return;
+    const from = lastPage as Route;
     lastPage = p;
     untrack(() => {
-      mainEl?.focus();
+      // led back to a running take, by the brand button or from Live or a goal screen: the focus is on its Stop
+      const toStop =
+        p === 'home' &&
+        flow.step === 'recording' &&
+        (byBrand || drawsOwnHeader(from));
+      byBrand = false;
+      if (toStop)
+        void tick().then(() =>
+          mainEl?.querySelector<HTMLElement>('[data-autofocus]')?.focus(),
+        );
+      else mainEl?.focus();
       window.scrollTo({ top: 0 });
     });
   });
@@ -240,7 +280,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onEscape} />
+<svelte:window onkeydown={onEscape} onclick={keepTake} />
 
 <div
   class="app"
@@ -273,7 +313,7 @@
         {recording}
         time={clock}
         settings={router.route === 'settings'}
-        onhome={flow.home}
+        onhome={brand}
       />
     {:else}
       <AppNav
@@ -281,7 +321,7 @@
         live={recording}
         time={clock}
         onrecord={flow.record}
-        onhome={flow.home}
+        onhome={brand}
       />
     {/if}
 
@@ -389,7 +429,7 @@
           bind:saveSession={flow.saveThis}
           {locked}
           onstart={flow.startReading}
-          onstop={flow.stopReading}
+          onstop={flow.pressStop}
           onagain={flow.restartReading}
         />
       {:else if flow.step === 'analyzing'}
@@ -417,7 +457,7 @@
         live={recording}
         time={clock}
         onrecord={flow.record}
-        onhome={flow.home}
+        onhome={brand}
       />
     {/if}
   {/if}

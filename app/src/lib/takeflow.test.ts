@@ -38,15 +38,18 @@ const saved = {
 };
 const report = (findings: unknown[] = []) =>
   ({ findings }) as unknown as CheckReport;
-const mic = (id = 'a') =>
-  ({
+const mic = (id = 'a', settings: MediaTrackSettings = {}) => {
+  const stop = vi.fn(() => new Float32Array(1600));
+  return {
     rate: 16000,
     label: `Mic ${id}`,
-    settings: { deviceId: id },
-    start: vi.fn(() => ({ stop: () => new Float32Array(1600) })),
+    settings: { deviceId: id, ...settings },
+    start: vi.fn(() => ({ stop })),
     onEnded: vi.fn(),
     close: vi.fn(),
-  }) satisfies Mic;
+    stop,
+  } satisfies Mic & { stop: unknown };
+};
 const chosen = (f?: File) =>
   ({ target: { files: f ? [f] : [], value: 'x' } }) as unknown as Event;
 
@@ -205,6 +208,7 @@ describe('a microphone take', () => {
     expect(openMic).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(10_000);
     flow.startReading();
+    await vi.advanceTimersByTimeAsync(500);
     flow.record();
     await vi.waitFor(() => expect(analyze).toHaveBeenCalledOnce());
   });
@@ -361,6 +365,9 @@ describe('leaving Home during a take', () => {
     expect(location.hash).toBe('#/progress');
     await vi.advanceTimersByTimeAsync(10_000);
     expect(flow.step).toBe('start');
+    // the clock and the recorder stopped with it
+    expect(flow.elapsed).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
     expect(saveTake).not.toHaveBeenCalled();
   });
 
@@ -375,6 +382,7 @@ describe('leaving Home during a take', () => {
     flow.record();
     await vi.waitFor(() => expect(saveTake).toHaveBeenCalledOnce());
     expect(first.close).toHaveBeenCalledOnce();
+    expect(first.stop).toHaveBeenCalled();
   });
 
   it.each<[string, () => void]>([
@@ -481,6 +489,8 @@ describe('a microphone that goes away', () => {
     expect(vi.mocked(saveTake).mock.calls[0][1]).toMatchObject({
       source: 'microphone',
     });
+    // nothing was cut off, so nothing is said
+    expect(flow.error).toBe('');
   });
 
   it('during an analysis that then fails: Home, not a passage that cannot be read', async () => {
@@ -636,5 +646,286 @@ describe('a file', () => {
     await flow.chooseFile(chosen(f));
     expect(flow.step).toBe('start');
     expect(flow.error).not.toBe('');
+  });
+});
+
+/** A file whose reading or analysis waits until it is answered. */
+const slowFile = () => {
+  let decoded!: () => void;
+  let unreadable!: () => void;
+  vi.mocked(decodeFile).mockReturnValue(
+    new Promise((ok, no) => {
+      decoded = () => ok({ samples: new Float32Array(1600), rate: 16000 });
+      unreadable = () => no(new Error('x'));
+    }),
+  );
+  const chosenFile = flow.chooseFile(chosen(new File(['x'], 'a.wav')));
+  return {
+    done: chosenFile,
+    decoded: () => decoded(),
+    unreadable: () => unreadable(),
+  };
+};
+const onPage = (hash: string) => {
+  location.hash = hash;
+  router.route = parseHash(hash);
+};
+const refused = () =>
+  vi.mocked(saveTake).mockResolvedValue({
+    ...saved,
+    progressSaved: false,
+    recordingSaved: false,
+  });
+const failedTake = () =>
+  vi.mocked(analyze).mockResolvedValue({
+    fatal: { reason: 'speech' } as never,
+  });
+
+describe('one take at a time', () => {
+  afterEach(() => onPage('#/'));
+  const starts: [string, () => unknown][] = [
+    ['Record', () => flow.record()],
+    ['Start recording', () => flow.startMic()],
+    ['a file', () => flow.chooseFile(chosen(new File(['x'], 'b.wav')))],
+    ['the brand button', () => flow.home()],
+  ];
+  it.each(starts)(
+    '%s during an analysis shows it, and starts and drops nothing',
+    async (_, press) => {
+      const analysis = slowAnalysis();
+      await toReading();
+      const stopped = flow.stopReading();
+      onPage('#/progress');
+      await press();
+      expect(location.hash).toBe('#/');
+      expect(flow.step).toBe('analyzing');
+      expect(openMic).toHaveBeenCalledOnce();
+      expect(decodeFile).not.toHaveBeenCalled();
+      onPage('#/');
+      analysis.answer();
+      await stopped;
+      expect(saveTake).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('Record while a bad file is read leaves no microphone behind Home', async () => {
+    const file = slowFile();
+    flow.record();
+    await vi.advanceTimersByTimeAsync(0);
+    file.unreadable();
+    await file.done;
+    expect(openMic).not.toHaveBeenCalled();
+    expect(flow.step).toBe('start');
+    expect(flow.error).not.toBe('');
+    await flow.startMic();
+    expect(openMic).toHaveBeenCalledOnce();
+  });
+
+  // no screen offers this during an analysis: it stands for any way a microphone got there
+  it.each([
+    ['cannot be read', false],
+    ['cannot be analysed', true],
+  ])(
+    'a file that %s closes a microphone on the way to Home',
+    async (_, read) => {
+      await checkDone();
+      flow.reset();
+      const again = mic();
+      vi.mocked(openMic).mockResolvedValue(again);
+      vi.mocked(analyzeFile).mockRejectedValue(new Error('x'));
+      const file = slowFile();
+      flow.micId = undefined;
+      await flow.pickMic('a');
+      if (read) file.decoded();
+      else file.unreadable();
+      await file.done;
+      expect(again.close).toHaveBeenCalled();
+      expect(flow.step).toBe('start');
+    },
+  );
+});
+
+describe('a take that was reset changes nothing when its work ends', () => {
+  const untouched = () => {
+    expect(flow.step).toBe('start');
+    expect(flow.error).toBe('');
+    expect(flow.notSaved).toBeNull();
+    expect(flow.unsaved).toBeNull();
+    expect(justSaved.id).toBeNull();
+    expect(location.hash).toBe('#/');
+  };
+  const stopThenReset = async () => {
+    await toReading();
+    const stopped = flow.stopReading();
+    flow.reset();
+    return stopped;
+  };
+
+  it('after the analysis: the finished take is still saved', async () => {
+    const analysis = slowAnalysis();
+    await toReading();
+    const stopped = flow.stopReading();
+    flow.reset();
+    analysis.answer();
+    await stopped;
+    expect(saveTake).toHaveBeenCalledOnce();
+    expect(memoryAudio.size).toBe(0);
+    untouched();
+  });
+  it('after a failed analysis', async () => {
+    vi.mocked(analyze).mockRejectedValue(new Error('x'));
+    await stopThenReset();
+    untouched();
+  });
+  it('after a failed check', async () => {
+    failedTake();
+    await stopThenReset();
+    untouched();
+  });
+  it.each([
+    ['stored', async () => saved],
+    [
+      'refused',
+      async () => ({
+        ...saved,
+        progressSaved: false,
+        recordingSaved: false,
+      }),
+    ],
+    [
+      'failing to store',
+      async () => {
+        throw new Error('x');
+      },
+    ],
+  ])('while it is %s', async (_, outcome) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let go!: () => void;
+    const gate = new Promise<void>((ok) => (go = ok));
+    vi.mocked(saveTake).mockImplementation(async () => {
+      await gate;
+      return outcome();
+    });
+    await toReading();
+    const stopped = flow.stopReading();
+    await vi.waitFor(() => expect(saveTake).toHaveBeenCalledOnce());
+    flow.reset();
+    go();
+    await stopped;
+    expect(memoryAudio.size).toBe(0);
+    untouched();
+  });
+  it.each(['decoded', 'unreadable'] as const)(
+    'a file %s after it: not analysed, nothing said',
+    async (end) => {
+      const file = slowFile();
+      flow.reset();
+      file[end]();
+      await file.done;
+      expect(analyzeFile).not.toHaveBeenCalled();
+      expect(saveTake).not.toHaveBeenCalled();
+      untouched();
+    },
+  );
+});
+
+describe('where a result goes', () => {
+  afterEach(() => onPage('#/'));
+  const finishOn = async (hash: string) => {
+    const analysis = slowAnalysis();
+    const fatal = vi.mocked(analyze).getMockImplementation();
+    await toReading();
+    const stopped = flow.stopReading();
+    onPage(hash);
+    flow.leaveHome();
+    analysis.answer();
+    await stopped;
+    return fatal;
+  };
+  const stopOn = async (hash: string) => {
+    await toReading();
+    onPage(hash);
+    await flow.stopReading();
+  };
+
+  it.each(['#/live', '#/goal', '#/goal/edit'])(
+    'saved while on %s: the page stays',
+    async (hash) => {
+      await finishOn(hash);
+      expect(saveTake).toHaveBeenCalledOnce();
+      expect(justSaved.id).not.toBeNull();
+      expect(location.hash).toBe(hash);
+    },
+  );
+  it.each(['#/map', '#/progress', '#/settings'])(
+    'saved while on %s: the session page',
+    async (hash) => {
+      await finishOn(hash);
+      expect(location.hash).toBe(sessionHash(justSaved.id!));
+    },
+  );
+  it.each([
+    ['fails a check', failedTake, 'not-saved'],
+    ['is not stored', refused, 'results'],
+  ] as const)(
+    'a take that %s: Home from Map, so it is seen; Live stays',
+    async (_, arrange, step) => {
+      arrange();
+      await stopOn('#/map');
+      expect(flow.step).toBe(step);
+      expect(location.hash).toBe('#/');
+      flow.reset();
+      onPage('#/');
+      await stopOn('#/live');
+      expect(flow.step).toBe(step);
+      expect(location.hash).toBe('#/live');
+    },
+  );
+
+  it('a take that fails a check on Home adds nothing to the history', async () => {
+    failedTake();
+    location.hash = '';
+    await toReading();
+    await flow.stopReading();
+    expect(flow.step).toBe('not-saved');
+    expect(location.hash).toBe('');
+  });
+
+  it('stopped from another page: what the browser left on is still told to the analysis', async () => {
+    vi.mocked(openMic).mockResolvedValue(mic('a', { echoCancellation: true }));
+    await stopOn('#/progress');
+    expect(vi.mocked(analyze).mock.calls[0][3]).toBe(true);
+  });
+});
+
+describe('small guards', () => {
+  it.each([
+    ['Record', () => flow.record()],
+    ['the Stop ring', () => flow.pressStop()],
+  ])(
+    '%s pressed twice in quick succession does not stop the take that just started',
+    async (_, press) => {
+      await checkDone();
+      flow.startReading();
+      await vi.advanceTimersByTimeAsync(300);
+      press();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.step).toBe('recording');
+      await vi.advanceTimersByTimeAsync(300);
+      press();
+      await vi.waitFor(() => expect(analyze).toHaveBeenCalledOnce());
+    },
+  );
+
+  it.each([
+    ['reset (Delete and leave)', () => flow.reset()],
+    ['the app closing', () => flow.dispose()],
+  ])('%s stops the recorder and lets go of its audio', async (_, end) => {
+    await toReading();
+    first.stop.mockClear();
+    end();
+    expect(first.stop).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(flow.elapsed).toBeLessThan(3);
   });
 });

@@ -71,8 +71,6 @@ test.describe('microphone lifetime', () => {
       .toBe(0);
   });
 
-  // Live.svelte: a screen left while the microphone opens starts nothing (the test above also passes if a session is started and
-  // then stopped).
   test('leaving Live while the microphone is still opening starts no live session', async ({ page }) => {
     await page.addInitScript(() => {
       const posts: string[] = ((
@@ -102,6 +100,32 @@ test.describe('microphone lifetime', () => {
         () => (window as unknown as { __posts: string[] }).__posts,
       ),
     ).not.toContain('init');
+  });
+
+  test('a Start abandoned by hiding the page does not end the wait of the next one', async ({ page }) => {
+    const voice = await installFakeVoice(page);
+    await page.goto('./#/live');
+    await voice.micDelay(2000);
+    await start(page);
+    await page.waitForTimeout(200);
+    const hidden = (is: boolean) =>
+      page.evaluate((v) => {
+        Object.defineProperty(document, 'hidden', {
+          configurable: true,
+          get: () => v,
+        });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, is);
+    await hidden(true);
+    await hidden(false);
+    await page.waitForTimeout(1000);
+    await start(page);
+    // the first request is granted now, the second is not yet
+    await expect.poll(async () => (await voice.tracks()).total).toBe(1);
+    await expect(page.getByTestId('live-state')).toHaveText('Starting');
+    await expect(page.getByTestId('live-start')).toBeDisabled();
+    await expect(page.getByTestId('live-state')).toHaveText('Listening');
+    expect((await voice.tracks()).live).toBe(1);
   });
 
   test('leaving Live while listening closes the microphone', async ({ page }) => {

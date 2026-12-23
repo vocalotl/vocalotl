@@ -1,7 +1,7 @@
-// A start that fails or is abandoned after the microphone opened, in Live and in recording: every track has ended and
-// every audio context the app made is closed.
+// The microphone of Live and of recording: a start that fails or is abandoned leaves no track and no audio context; a
+// recording goes on across pages with its Stop in view; one take at a time, and where its result shows.
 import { expect, test, type Page } from '@playwright/test';
-import { untilFixtureEnds } from './support/fixture';
+import { fixture, untilFixtureEnds } from './support/fixture';
 
 interface Probe {
   __tracks: MediaStreamTrack[];
@@ -292,7 +292,7 @@ test('Skip while the sound check is analysed stays on the passage', async ({ pag
 const stopButton = (page: Page) =>
   page.getByRole('button', { name: /^Stop recording, \d+:\d\d$/ });
 const badge = (page: Page) =>
-  page.getByRole('status').filter({ hasText: /^REC \d+:\d\d$/ });
+  page.getByRole('status').filter({ hasText: /REC \d+:\d\d$/ });
 const WIDTHS = [
   { width: 'phone', size: { width: 390, height: 844 }, phone: true },
   { width: 'desktop', size: { width: 1280, height: 800 }, phone: false },
@@ -425,4 +425,214 @@ test('hiding the page during a recording (another tab or app, a locked phone) le
       () => (window as unknown as { __pagehides: number }).__pagehides,
     ),
   ).toBe(0);
+});
+
+/** Holds back the analysis until `__release`, so that what happens meanwhile can be arranged. */
+const holdAnalysis = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as { __held: (() => void)[] };
+    w.__held = [];
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+      const send = () => (post as (...a: unknown[]) => void).apply(this, a);
+      const type = (a[0] as { type?: string })?.type;
+      if (type === 'detect' || type === 'analyze') w.__held.push(send);
+      else send();
+    } as Worker['postMessage'];
+  });
+const analysisAsked = (page: Page) =>
+  page.waitForFunction(
+    () => (window as unknown as { __held: unknown[] }).__held.length > 0,
+  );
+const release = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { __held: (() => void)[] }).__held
+      .splice(0)
+      .forEach((f) => f()),
+  );
+const go = (page: Page, hash: string) =>
+  page.evaluate((h) => void (location.hash = h), hash);
+const analyseAFile = async (page: Page) => {
+  await page.goto('./#/');
+  await page.getByTestId('file-input').setInputFiles(fixture);
+  await analysisAsked(page);
+};
+
+test('one take at a time: the brand button and Record show the analysis that runs', async ({ page }) => {
+  await probe(page);
+  await holdAnalysis(page);
+  await analyseAFile(page);
+  for (const press of [
+    page.getByRole('button', { name: 'Vocalotl, go to Home' }),
+    page.getByTestId('nav-record'),
+  ]) {
+    await go(page, '#/progress');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Progress',
+    );
+    await press.click();
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(page.getByTestId('file-input')).toHaveCount(0);
+  }
+  expect((await held(page)).opened).toBe(0);
+  await release(page);
+  await expect(page).toHaveURL(/#\/session\//, { timeout: 60_000 });
+  expect(await saved(page)).toBe(1);
+});
+
+test('a result that arrives while Live listens is saved, and Live goes on', async ({ page }) => {
+  await probe(page);
+  await holdAnalysis(page);
+  await analyseAFile(page);
+  await go(page, '#/live');
+  await page.getByTestId('live-start').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  await release(page);
+  await expect.poll(() => saved(page), { timeout: 60_000 }).toBe(1);
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveURL(/#\/live$/);
+  await expect(page.getByTestId('live-state')).toHaveText('Listening');
+  expect((await held(page)).live).toBe(1);
+});
+
+test('a result that arrives while on Map opens its session', async ({ page }) => {
+  await holdAnalysis(page);
+  await analyseAFile(page);
+  await go(page, '#/map');
+  await release(page);
+  await expect(page).toHaveURL(/#\/session\//, { timeout: 60_000 });
+});
+
+test('a take that fails its check, stopped on Map, is shown on Home', async ({ page }) => {
+  await probe(page);
+  await page.goto('./#/progress');
+  await page.goto('./#/');
+  await toReading(page);
+  await page.waitForTimeout(1500);
+  await go(page, '#/map');
+  await stopButton(page).click();
+  await expect(page).toHaveURL(/#\/$/, { timeout: 60_000 });
+  await expect(page.getByTestId('retake')).toBeVisible();
+  expect(await saved(page)).toBe(0);
+  await released(page);
+});
+
+/** Whether the browser would be told to ask before leaving now. */
+const asks = (page: Page) =>
+  page.evaluate(() => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+
+test('the browser asks before leaving the site only while a take records or is analysed', async ({ page }) => {
+  await holdAnalysis(page);
+  await page.goto('./#/');
+  expect(await asks(page)).toBe(false);
+  await page.getByTestId('start-mic').click();
+  await page.getByTestId('skip-check').click();
+  expect(await asks(page)).toBe(false);
+  await page.getByTestId('start-reading').click();
+  await expect(page.getByTestId('stop-reading')).toBeVisible();
+  expect(await asks(page)).toBe(true);
+  // the real question, and staying keeps the take
+  const dialog = page.waitForEvent('dialog');
+  await page.evaluate(() =>
+    setTimeout(() => (location.href = './privacy.html')),
+  );
+  const d = await dialog;
+  expect(d.type()).toBe('beforeunload');
+  await d.dismiss();
+  await expect(page.getByTestId('stop-reading')).toBeVisible();
+  // a press sooner than this after the start is taken for a double tap
+  await page.waitForTimeout(600);
+  await page.getByTestId('stop-reading').click();
+  await analysisAsked(page);
+  expect(await asks(page)).toBe(true);
+  await release(page);
+  await expect(
+    page.getByTestId('retake').or(page.getByTestId('storage-status')),
+  ).toBeVisible({ timeout: 60_000 });
+  expect(await asks(page)).toBe(false);
+});
+
+test('during a recording a link that would leave the app opens in a new tab', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await probe(page);
+  await page.goto('./#/progress');
+  await page.goto('./#/');
+  await toReading(page);
+  await go(page, '#/settings');
+  const tab = page.waitForEvent('popup');
+  await page.getByTestId('privacy-link').click();
+  await expect(await tab).toHaveURL(/privacy\.html$/);
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(stopButton(page)).toBeVisible();
+  expect((await held(page)).live).toBe(1);
+  // a link drawn inside a chart stays one inside the app
+  await page.evaluate(() => {
+    document
+      .querySelector('main')!
+      .insertAdjacentHTML(
+        'afterbegin',
+        '<svg width="40" height="40"><a href="#/progress" data-testid="drawn"><rect width="40" height="40"/></a></svg>',
+      );
+  });
+  await page.getByTestId('drawn').click();
+  await expect(page).toHaveURL(/#\/progress$/);
+  expect(errors).toEqual([]);
+});
+
+test('with no recording the same link stays in the tab', async ({ page }) => {
+  await page.goto('./#/settings');
+  await page.getByTestId('privacy-link').click();
+  await expect(page).toHaveURL(/privacy\.html$/);
+});
+
+test('led back to a running take, the focus is on its Stop', async ({ page }) => {
+  await page.goto('./#/progress');
+  await page.goto('./#/');
+  await toReading(page);
+  const stop = page.getByTestId('stop-reading');
+  for (const hash of ['#/live', '#/goal', '#/goal/edit']) {
+    await go(page, '#/progress');
+    await expect(stopButton(page)).toBeVisible();
+    await go(page, hash);
+    await expect(stop).toBeFocused();
+  }
+  await go(page, '#/progress');
+  await page.getByRole('button', { name: 'Vocalotl, go to Home' }).click();
+  await expect(stop).toBeFocused();
+});
+
+test('Back from the take that Live led back to goes back, not to Live again', async ({ page }) => {
+  await page.goto('./#/progress');
+  await page.goto('./#/');
+  await toReading(page);
+  await page.goBack();
+  await expect(stopButton(page)).toBeVisible();
+  await go(page, '#/live');
+  await expect(page.getByTestId('stop-reading')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/progress$/);
+  await expect(stopButton(page)).toBeVisible();
+});
+
+test('the phone badge says once that it records; the ticking time is not read out', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./#/progress');
+  await page.goto('./#/');
+  await toReading(page);
+  await page.goBack();
+  await expect(badge(page)).toBeVisible();
+  const read = () =>
+    badge(page).evaluate((e) => {
+      const c = e.cloneNode(true) as Element;
+      c.querySelectorAll('[aria-hidden]').forEach((x) => x.remove());
+      return c.textContent?.trim();
+    });
+  expect(await read()).toBe('Recording');
+  await page.waitForTimeout(2000);
+  expect(await read()).toBe('Recording');
 });

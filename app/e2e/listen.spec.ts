@@ -27,9 +27,10 @@ const progress = (page: Page) => page.getByTestId('progress-text');
 test('rate with the keys, pause, resume after a reload and export', async ({ page }) => {
   await serve(page);
   await page.goto('./#/listen');
+  // a cold dev server may first re-optimise its dependencies
   await expect(
     page.getByRole('heading', { level: 1, name: 'Listening audit' }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 30_000 });
   await expect(progress(page)).toHaveText('0 of 5 rated');
   // not in the navigation
   await expect(page.getByRole('link', { name: /listening/i })).toHaveCount(0);

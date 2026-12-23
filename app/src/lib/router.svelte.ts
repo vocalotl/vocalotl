@@ -130,5 +130,9 @@ export function startRouter(): () => void {
 }
 
 /// `#/goal/edit?new=1`: the details step of the first set-up (a step header with Back, not Cancel).
+/** Live and the goal screens draw their own header: no navigation, so no Stop and no notices. */
+export const drawsOwnHeader = (r: Route) =>
+  r === 'live' || r === 'goal' || r === 'goaledit';
+
 export const goalNewOf = (hash: string): boolean =>
   mapParam(hash, 'new') === '1';

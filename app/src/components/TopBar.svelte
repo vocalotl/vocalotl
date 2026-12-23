@@ -28,7 +28,8 @@
   </button>
   {#if recording}
     <span class="rec-badge" role="status"
-      ><span class="rec-dot"></span>REC {time}</span
+      ><span class="rec-dot"></span><span class="sr-only">Recording</span
+      ><span aria-hidden="true">REC {time}</span></span
     >
   {/if}
   <a
