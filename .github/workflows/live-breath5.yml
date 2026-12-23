@@ -181,10 +181,10 @@ jobs:
           W="$RUNNER_TEMP/w"; mkdir -p "$W"
           for SPLIT in $SPLITS; do
             gh release download "$FROM" -R "$DATA_REPO" -p "$SPLIT.tar" -p locked.tsv -D "$W" --clobber
-            python3 -I bench/livebreath4/prep28.py "$W/$SPLIT.tar" "$W/locked.tsv" "$SPLIT" "$W/clips" "$SHARD/16" 2> "$W/err" || { echo "prep failed"; exit 1; }
+            python3 -I bench/livebreath4/prep28.py "$W/$SPLIT.tar" "$W/locked.tsv" "$SPLIT" "$W/clips" "$SHARD/16" > /dev/null 2> "$W/err" || { echo "prep failed"; exit 1; }
             rm "$W/$SPLIT.tar"
             OUT="$W/${STAGE}_${SET}_${SPLIT}_${SHARD}.r${GITHUB_RUN_ID}.jsonl"
-            bench/livebreath5/target/release/vocalotl-breath5 "$STAGE" --manifest "$W/clips/manifest.tsv" --cmudict cmudict.dict --noise noise --out "$OUT" 2> "$W/err" || { echo "$STAGE failed"; exit 1; }
+            bench/livebreath5/target/release/vocalotl-breath5 "$STAGE" --manifest "$W/clips/manifest.tsv" --cmudict cmudict.dict --noise noise --out "$OUT" > /dev/null 2> "$W/err" || { echo "$STAGE failed"; exit 1; }
             gzip "$OUT"
             test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
             gh release upload "$REL" "$OUT.gz" -R "$DATA_REPO"
@@ -216,7 +216,7 @@ jobs:
             *) python3 -I "$RUNNER_TEMP/guard5.py" check "$GITHUB_RUN_ATTEMPT";;
           esac
       - run: cd bench/livebreath5 && cargo build --release --locked
-      - name: The stored traces, their form only (names, types, lengths; nothing is computed from them)
+      - name: The stored traces, their form only (names, types, lengths, and that every figure in them is the app's; nothing is computed from them)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
           FROM_RUN: ${{ inputs.stage == 'recover' && inputs.trace_run || github.run_id }}
@@ -233,9 +233,10 @@ jobs:
           M="$RUNNER_TEMP/made-up"
           python3 -I bench/livebreath5/synth5.py "$M"
           python3 -I bench/livebreath5/schema5.py "$M"/*.jsonl
-          bash bench/livebreath5/judge5.sh "$M" "$RUNNER_TEMP/made-up.txt"
-          tail -n 1 "$RUNNER_TEMP/made-up.txt"
-          rm -rf "$M" "$RUNNER_TEMP/made-up.txt"
+          bash bench/livebreath5/judge5.sh breathiness "$M" "$RUNNER_TEMP/made-up_b.txt"
+          bash bench/livebreath5/judge5.sh resonance "$M" "$RUNNER_TEMP/made-up_r.txt"
+          tail -qn 1 "$RUNNER_TEMP"/made-up_?.txt
+          rm -rf "$M" "$RUNNER_TEMP"/made-up_?.txt
       - name: Scoring starts (written once; without --clobber a second one fails)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
@@ -250,20 +251,38 @@ jobs:
           name: live-breath5-confirm-started
           path: mark
           retention-days: 90
-      - name: The registered criteria on the confirm speakers (pooled figures only, to a file; nothing is shown if this breaks)
+      - name: Breathiness, the registered criteria on the confirm speakers (pooled figures only, to a file; nothing is shown if this breaks)
         run: |
           set -euo pipefail
-          bash bench/livebreath5/judge5.sh "$RUNNER_TEMP/w" confirm5.txt
-          grep -qE '^VERDICT breathiness: (NOT )?ALL PASS$' confirm5.txt
-          grep -qE '^VERDICT resonance: (NOT )?ALL PASS$' confirm5.txt
-          tail -n 1 confirm5.txt | grep -qx 'END OF FIGURES'
+          bash bench/livebreath5/judge5.sh breathiness "$RUNNER_TEMP/w" breathiness5.txt
+          grep -qE '^VERDICT breathiness: (NOT )?ALL PASS$' breathiness5.txt
+          tail -n 1 breathiness5.txt | grep -qx 'END OF FIGURES'
       - uses: actions/upload-artifact@v4
         with:
           name: live-breath5-confirm
-          path: confirm5.txt
+          path: breathiness5.txt
           if-no-files-found: error
           retention-days: 90
-      - run: cat confirm5.txt
+      - run: cat breathiness5.txt
+      - name: Resonance, by itself (breathiness is already published and stays if this breaks)
+        continue-on-error: true
+        timeout-minutes: 40
+        run: |
+          set -euo pipefail
+          bash bench/livebreath5/judge5.sh resonance "$RUNNER_TEMP/w" resonance5.txt
+          grep -qE '^VERDICT resonance: (NOT )?ALL PASS$' resonance5.txt
+          tail -n 1 resonance5.txt | grep -qx 'END OF FIGURES'
+      - name: Resonance not judged, if it broke
+        run: |
+          set -euo pipefail
+          test -s resonance5.txt || echo "VERDICT resonance: NOT JUDGED" > resonance5.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath5-confirm-resonance
+          path: resonance5.txt
+          if-no-files-found: error
+          retention-days: 90
+      - run: cat resonance5.txt
       - if: always()
         run: rm -rf "$RUNNER_TEMP/w"
   sim:
@@ -294,10 +313,10 @@ jobs:
             python3 -I bench/livebreath5/schema5.py --any "$W"/trace_*.jsonl
             i=0
             for f in "$W"/trace_*.jsonl; do  # a shard at a time: the traces are large
-              bench/livebreath5/target/release/vocalotl-breath5 sim --rules "$RULES" --out "$W/sim_$i" "$f" > /dev/null 2> "$W/err" || { echo "sim failed"; exit 1; }
+              bench/livebreath5/target/release/vocalotl-breath5 sim --dots --rules "$RULES" --out "$W/sim_$i" "$f" > /dev/null 2> "$W/err" || { echo "sim failed"; exit 1; }
               rm "$f"; i=$((i + 1))
             done
-            if [ "$RULES" = "$(python3 -I bench/livebreath5/criteria5.py rules)" ]; then python3 -I bench/livebreath5/criteria5.py power "$W"/sim_* > out/power.txt; fi
+            if [ "$RULES" = "$(python3 -I bench/livebreath5/criteria5.py rules breathiness)" ]; then python3 -I bench/livebreath5/criteria5.py power "$W"/sim_* > out/power.txt; fi
             for what in rules places off; do python3 -I bench/livebreath5/score5.py $what "$W"/sim_* > "out/$what.txt"; done
             cat out/rules.txt
           fi

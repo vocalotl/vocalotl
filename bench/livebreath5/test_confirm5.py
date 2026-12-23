@@ -10,7 +10,9 @@ import synth5  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 BIN = os.path.join(HERE, "target/release/vocalotl-breath5")
-JUDGE = "The registered criteria on the confirm speakers"
+JUDGE = "Breathiness, the registered criteria"
+RESONANCE, FALLBACK = "Resonance, by itself", "Resonance not judged"
+NOT_JUDGED = "VERDICT resonance: NOT JUDGED\n"
 
 
 def block(name):
@@ -47,7 +49,7 @@ def lines(us):
 LOSSY = """#!/usr/bin/env python3
 import json, os, shutil, subprocess, sys
 out = sys.argv[sys.argv.index("--out") + 1]
-kept = os.path.join(os.environ["KEPT"], os.path.basename(out))
+kept = os.path.join(os.environ["KEPT"], os.path.basename(out) + ("d" if "--dots" in sys.argv else ""))
 r = 0
 if not os.path.exists(kept):
     r = subprocess.run([os.environ["REAL"], *sys.argv[1:]]).returncode
@@ -78,8 +80,8 @@ class Confirm(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp)
 
-    def step(self, change=None, lose=None, crash=None):
-        """(exit code, text of confirm5.txt or None, what was printed) of the judging step, run as Actions does."""
+    def confirm(self, change=None, lose=None, crash=None):
+        """The judging steps as Actions runs them, one after the other: ({file: text} as it would be uploaded, exit codes, what was printed)."""
         with tempfile.TemporaryDirectory(dir=self.tmp) as t:
             os.makedirs(f"{t}/temp")
             shutil.copytree(self.made, f"{t}/temp/w")
@@ -94,12 +96,7 @@ class Confirm(unittest.TestCase):
                 w = f"{t}/lossy"
                 write(w, LOSSY)
                 os.chmod(w, stat.S_IRWXU)
-                env |= {
-                    "BREATH5": w,
-                    "REAL": BIN,
-                    "LOSE": lose or "",
-                    "KEPT": self.kept,
-                }
+                env |= {"BREATH5": w, "REAL": BIN, "LOSE": lose or "", "KEPT": self.kept}  # fmt: skip
             if crash:  # a python3 that writes something and dies when asked for this
                 os.makedirs(f"{t}/bin")
                 write(
@@ -108,38 +105,67 @@ class Confirm(unittest.TestCase):
                 )
                 os.chmod(f"{t}/bin/python3", stat.S_IRWXU)
                 env["PATH"] = f"{t}/bin:{env['PATH']}"
-            write(f"{t}/step.sh", block(JUDGE))
-            r = subprocess.run(["bash", "-e", f"{t}/step.sh"], cwd=t, env=env, capture_output=True, text=True)  # fmt: skip
-            f = f"{t}/confirm5.txt"
-            return r.returncode, read(f) if os.path.exists(f) else None, r.stdout + r.stderr  # fmt: skip
+            codes, said = [], ""
+            for name in (JUDGE, RESONANCE, FALLBACK):
+                write(f"{t}/step.sh", block(name))
+                r = subprocess.run(["bash", "-e", f"{t}/step.sh"], cwd=t, env=env, capture_output=True, text=True)  # fmt: skip
+                codes.append(r.returncode)
+                said += r.stdout + r.stderr
+                if r.returncode and name != RESONANCE:  # the one step with continue-on-error
+                    break
+            files = {f: read(f"{t}/{f}") for f in os.listdir(t) if f.endswith("5.txt")}
+            return files, codes, said
 
-    def test_good_input(self):
-        code, text, _ = self.step()
-        self.assertEqual(code, 0)
-        self.assertRegex(text, r"(?m)^VERDICT breathiness: (NOT )?ALL PASS$")
-        self.assertRegex(text, r"(?m)^VERDICT resonance: (NOT )?ALL PASS$")
+    def whole(self, text, name):
+        self.assertRegex(text, rf"(?m)^VERDICT {name}: (NOT )?ALL PASS$")
+        self.assertEqual(text.count("VERDICT"), 1)
         self.assertTrue(text.endswith("END OF FIGURES\n"))
 
-    def test_a_missing_field_leaves_nothing_to_upload(self):
-        def no(k):
-            return lambda u: next(c for c in u["conds"] if c["name"] == "room 20").pop(
-                k
-            )
+    def test_good_input(self):
+        files, codes, _ = self.confirm()
+        self.assertEqual(codes, [0, 0, 0])
+        self.assertEqual(set(files), {"breathiness5.txt", "resonance5.txt"})
+        self.whole(files["breathiness5.txt"], "breathiness")
+        self.whole(files["resonance5.txt"], "resonance")
+        self.assertNotIn("dots", files["breathiness5.txt"])
 
-        # read by the binary; by the criteria; by the resonance criteria; and by the last table, after both verdicts are written
-        cases = [dict(change=no("lv")), dict(change=no("dots")), dict(lose="flips"), dict(lose="dots"), dict(lose="off")]  # fmt: skip
-        cases += [dict(crash=x) for x in ("criteria5.py rules", "criteria5.py judge", "score5.py rules", "score5.py places", "score5.py off")]  # fmt: skip
+    def test_breathiness_breaks(self):
+        """Nothing at all is left to upload, and the later steps do not run."""
+
+        def no(k):
+            return lambda u: next(c for c in u["conds"] if c["name"] == "room 20").pop(k)  # fmt: skip
+
+        # read by the binary; by the criteria; and by the last table, after the verdict is written
+        cases = [dict(change=no("lv")), dict(lose="flips"), dict(lose="off")]
+        cases += [dict(crash=x) for x in ("criteria5.py rules breathiness", "criteria5.py judge breathiness", "score5.py rules", "score5.py places", "score5.py off")]  # fmt: skip
         for how in cases:
-            code, text, said = self.step(**how)
-            self.assertNotEqual(code, 0, how)
-            self.assertIsNone(text, how)
-            self.assertIn("judging broke", said)
+            files, codes, said = self.confirm(**how)
+            self.assertEqual((files, len(codes)), ({}, 1), how)
+            self.assertNotEqual(codes[0], 0, how)
+            self.assertIn("judging breathiness broke", said)
             self.assertNotIn("made-up", said)  # no speaker named
+
+    def test_resonance_breaks(self):
+        """Breathiness is published whole; resonance says so and nothing else."""
+
+        def no(u):
+            next(c for c in u["conds"] if c["name"] == "room 20").pop("dots")
+
+        cases = [dict(change=no), dict(lose="dots"), dict(lose="dot_off")]
+        cases += [dict(crash=x) for x in ("criteria5.py rules resonance", "criteria5.py judge resonance", "dots5.py")]  # fmt: skip
+        for how in cases:
+            files, codes, said = self.confirm(**how)
+            self.assertNotEqual(codes[1], 0, how)
+            self.assertEqual((codes[0], codes[2]), (0, 0), how)
+            self.whole(files["breathiness5.txt"], "breathiness")
+            self.assertEqual(files["resonance5.txt"], NOT_JUDGED, how)
+            self.assertIn("judging resonance broke", said)
+            self.assertNotIn("made-up", said)
 
     def test_the_form_is_checked_first(self):
         paths = [os.path.join(self.made, f) for f in sorted(os.listdir(self.made))]
-        self.assertIsNone(schema5.check(paths, True))
-        self.assertIn("not 240", schema5.check(paths))
+        self.assertEqual(schema5.read(paths, True), (None, True))
+        self.assertIn("not 240", schema5.read(paths)[0])
         good = speakers(paths[5])
         at = next(i for i, c in enumerate(good[0]["conds"]) if c["name"] == "room 20")
 
@@ -148,7 +174,7 @@ class Confirm(unittest.TestCase):
             put(u, u["conds"][at])
             p = os.path.join(self.tmp, "bad.jsonl")
             write(p, lines([u]))
-            return schema5.check([*paths[:5], p, *paths[6:]], True)
+            return schema5.read([*paths[:5], p, *paths[6:]], True)
 
         faults = [lambda u, c, k=k: c.pop(k) for k in sorted(schema5.FIELDS | {"dots"})]
         faults += [
@@ -166,15 +192,41 @@ class Confirm(unittest.TestCase):
             lambda u, c: c.update(more=1),
         ]
         for i, put in enumerate(faults):
-            self.assertTrue(bad(put), i)
+            self.assertTrue(bad(put)[0], i)
+
+        # a three minute stream one update short, whole in itself
+        def short(u, c):
+            x = next(x for x in u["conds"] if x["name"] == "spells babble")
+            for k in ("value", "local", "speech"):
+                x[k] = x[k][:-1]
+            x["lv"] = x["lv"][:-10]
+
+        self.assertEqual(bad(short)[0], "spells babble: not three minutes long")
+
+    def test_the_program_is_checked_before_the_marker(self):
+        """One update whose figure is not the app's: refused, and nothing said but pass or fail."""
+        paths = [os.path.join(self.made, f) for f in sorted(os.listdir(self.made))]
+        us = speakers(paths[0])
+        us[0]["conds"][7]["mismatch"] = 1
+        p = os.path.join(self.tmp, "off.jsonl")
+        write(p, lines(us))
+        self.assertEqual(schema5.read([p, *paths[1:]], True), (None, False))
+        cmd = [sys.executable, "-I", os.path.join(HERE, "schema5.py"), "--any"]
+        r = subprocess.run([*cmd, p, *paths[1:]], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stderr), (1, ""))
+        self.assertEqual(r.stdout, "form: pass\nthe app's own figures: fail\n")
+        r = subprocess.run([*cmd, *paths], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, "form: pass\nthe app's own figures: pass\n"))  # fmt: skip
 
     def test_the_order_of_the_steps(self):
         job = WORKFLOW[WORKFLOW.index("\n  judge:\n") : WORKFLOW.index("\n  sim:\n")]
-        at = [job.index(x) for x in ("their form only", "made-up speakers", "Scoring starts", JUDGE, "name: live-breath5-confirm\n", "cat confirm5.txt")]  # fmt: skip
+        at = [job.index(x) for x in ("their form only", "made-up speakers", "Scoring starts", JUDGE, "name: live-breath5-confirm\n", "cat breathiness5.txt", RESONANCE, FALLBACK, "name: live-breath5-confirm-resonance\n", "cat resonance5.txt")]  # fmt: skip
         self.assertEqual(at, sorted(at))
         before = job[: at[2]].split("made-up speakers")[0]
         self.assertNotRegex(before, r"judge5|criteria5|score5|breath5 sim")
         self.assertEqual(job.count("always()"), 1)  # only the clean-up
+        self.assertEqual(job.count("continue-on-error"), 1)
+        self.assertIn("continue-on-error", job[at[6] : at[7]])
 
     def test_no_group_before_or(self):
         """bash ignores set -e in a group, loop or function that stands before ||, && or in a condition."""

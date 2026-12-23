@@ -64,14 +64,24 @@ class Score(unittest.TestCase):
                 self.assertEqual(any(c.isdigit() for l in rows for c in l.split("(")[-1].replace("under 10", "") if show != S.show_rules or "%" in l), n == 10, show)  # fmt: skip
 
     def test_counts_give_no_small_group_away(self):
-        got = [S.people(n, 240) for n in (9, 10, 230, 231, 240)]
-        self.assertEqual(got, ["under 10", "10", "230", "over 230", "240"])
+        got = [S.people(n) for n in (9, 10, 19, 239, 240)]
+        self.assertEqual(got, ["under 10", "10", "10", "230", "240"])
 
 
 def run(f, *a):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         return f(*a), out.getvalue()
+
+
+def judged(us):
+    """({verdict: passed}, both texts), each verdict from lines with its own rules only."""
+    ok, texts = {}, ""
+    for name, rules in C.RULES_OF.items():
+        mine = [u | {"conds": {k: c | {"rules": {r: c["rules"][r] for r in rules}} for k, c in u["conds"].items()}} for u in us]  # fmt: skip
+        ok[name], text = run(C.judge, mine, name)
+        texts += text
+    return ok, texts
 
 
 class Criteria(unittest.TestCase):
@@ -97,14 +107,14 @@ class Criteria(unittest.TestCase):
     def test_pass_and_fail(self):
         us = self.units()
         self.assertEqual(C.ready(us), [])
-        ok, text = run(C.judge, us)
+        ok, text = judged(us)
         self.assertEqual(ok, {"breathiness": True, "resonance": True}, text)
         text = run(C.power, us, 20)[1]
         for name in C.VERDICTS:
             self.assertRegex(text, rf"every criterion, {name} +power 1\.000")
         for u in us:
             u["conds"]["change hum"]["rules"][C.NEW]["set_s"] = None
-        ok, text = run(C.judge, us)
+        ok, text = judged(us)
         self.assertEqual(ok, {"breathiness": False, "resonance": True})
         self.assertEqual(text.count(" FAIL"), 1)
 
@@ -116,7 +126,7 @@ class Criteria(unittest.TestCase):
                     for c in ("hum 25", "hum 20", "hum 15", "change hum"):
                         if u["sex"] == "M":
                             u["conds"][c]["rules"][D.GATE]["dots"][part][1] = 40 * sign * 0.02  # fmt: skip
-            ok, text = run(C.judge, us)
+            ok, text = judged(us)
             self.assertEqual(ok, {"breathiness": True, "resonance": False})
             bad = [l for l in text.splitlines() if l.endswith("FAIL")]
             self.assertTrue(any("hum, men" in l for l in bad))
@@ -139,7 +149,7 @@ class Criteria(unittest.TestCase):
         us = self.units()
         for u in us:
             u["conds"]["change tone"]["rules"][C.NEW]["miss"] = [12, 100]
-        ok, text = run(C.judge, us)
+        ok, text = judged(us)
         self.assertFalse(ok["breathiness"])
         self.assertEqual(
             [l[:2] for l in text.splitlines() if l.endswith("FAIL")], ["A2"]
@@ -148,11 +158,14 @@ class Criteria(unittest.TestCase):
     def test_what_cannot_be_judged(self):
         us = self.units(231)
         self.assertEqual(C.ready(us), [])
-        self.assertIn("over 230 speakers", run(C.judge, us)[1])
+        self.assertIn("230 speakers", judged(us)[1])
         self.assertTrue(C.ready(us[:230]))
+        self.assertTrue(
+            C.ready(us, C.RULES_OF["resonance"])
+        )  # five rules, not its three
         us[3]["conds"]["clean"]["mismatch"] = 1
         self.assertTrue(C.ready(us))
-        self.assertFalse(any(run(C.judge, us)[0].values()))
+        self.assertFalse(any(judged(us)[0].values()))
         us[3]["conds"]["clean"]["mismatch"] = 0
         del us[3]["conds"]["long"]
         self.assertTrue(C.ready(us))

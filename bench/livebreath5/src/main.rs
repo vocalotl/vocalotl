@@ -2,7 +2,7 @@
 //!   trace --manifest M.tsv --cmudict D --noise DIR --out T.jsonl [--n-a 6] [--threads N]    per speaker, every condition of `study`: frame levels,
 //!         readings, local voice over noise and the resonance dots the app would show (`dots`). PRIVATE: per-speaker values.
 //!   reso  --manifest M.tsv --cmudict D --noise DIR --out R.jsonl [--n-a 6]                   live resonance in noise by the older labeller (`reso`). PRIVATE.
-//!   sim   --out S.jsonl --rules R1,R2,... T.jsonl ...                                        every rule on every trace, one line per speaker
+//!   sim   [--dots] --out S.jsonl --rules R1,R2,... T.jsonl ...                               every rule on every trace, one line per speaker
 //! Manifest as vocalotl-cues' (meta `sex=F|M`): a speaker's first n-a utterances are left out (the earlier studies' take A).
 //! Rules are judged on what the app would show (`settle`).
 use breath4::study::FS;
@@ -316,7 +316,7 @@ fn dots_by_level(noisy: &[Dot], quiet: &[Dot], local: &[f64]) -> Vec<[f64; 6]> {
     o.iter().map(|v| v.map(|x| (x * 1e6).round() / 1e6)).collect()
 }
 
-fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
+fn sim_line(l: &str, names: &[String], rules: &[Rule], with_dots: bool) -> Option<String> {
     let v = parse(l).expect("trace line");
     let conds = v.get("conds")?.as_arr()?;
     let nums = |c: &Value, k: &str| -> Vec<f64> {
@@ -343,7 +343,7 @@ fn sim_line(l: &str, names: &[String], rules: &[Rule]) -> Option<String> {
                 _ => matches!(name.split(' ').next(), Some("change" | "spells" | "talker")),
             };
             let clean = if steady { Some(&clean[..]) } else { same_voice.then_some(&long[..]) };
-            let pair = (has_dots(name) && name != "clean" && name != "long")
+            let pair = (with_dots && has_dots(name) && name != "clean" && name != "long")
                 .then(|| (dots_of(c), if name.starts_with("change") { dots_of(find("long")) } else { dots_of(find("clean")) }));
             let by: Vec<String> = run_all(&lv, rules)
                 .iter()
@@ -389,9 +389,11 @@ fn main() {
     if mode == "sim" {
         let names: Vec<String> = need(&a, "--rules").split(',').map(String::from).collect();
         let rules: Vec<Rule> = names.iter().map(|n| rule(n).unwrap_or_else(|| panic!("unknown rule {n}"))).collect();
+        // without it the dots are not read at all
+        let with_dots = a.iter().any(|x| x == "--dots");
         let files = a.iter().skip(2).filter(|f| f.ends_with(".jsonl") && Some(*f) != arg(&a, "--out").as_ref());
         let lines: Vec<String> = files.flat_map(|f| std::fs::read_to_string(f).expect("trace").lines().map(String::from).collect::<Vec<_>>()).collect();
-        run_parallel(lines.len(), threads, &need(&a, "--out"), |i| sim_line(&lines[i], &names, &rules));
+        run_parallel(lines.len(), threads, &need(&a, "--out"), |i| sim_line(&lines[i], &names, &rules, with_dots));
         return;
     }
     assert!(mode == "trace" || mode == "reso", "usage: see the top of src/main.rs");

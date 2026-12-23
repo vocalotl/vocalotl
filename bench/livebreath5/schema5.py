@@ -1,6 +1,8 @@
 """Whether trace files have what the judge needs: python3 -I bench/livebreath5/schema5.py [--any] TRACE.jsonl [...]
-Looks at names, types and lengths only: every speaker once, every stream, every field, numbers finite, lists as long as each other. It
-compares no reading with a clean one, no state with a level, and computes nothing of the study, so confirm may run it before its marker.
+Looks at names, types and lengths only: every speaker once, every stream, every field, numbers finite, lists as long as each other, the three
+minute streams whole. It compares no reading with a clean one, no state with a level, and computes nothing of the study, so confirm may run it
+before its marker. Also that `mismatch` is 0 everywhere: the program that wrote the lines counted there the updates whose voice over noise is
+not the app's own. That is a check of the program, printed as pass or fail only.
 --any: any number of speakers and any places (else confirm's: 231 to 240, the ARTE places). Prints the first fault without its speaker."""
 
 import json, os, sys
@@ -18,6 +20,12 @@ CONDS = [*WITH_DOTS, *OTHERS]
 PLACES = {n for n in arte.PLACES if n != "ARTE_DIFFUSE"}
 FIELDS = {"name", "rec", "truth", "mismatch", "speech", "value", "local", "lv"}
 UPDATE_FRAMES = 10  # levels an update
+WHOLE = [
+    "long",
+    *CHANGES,
+    *(c for c in OTHERS if not c.startswith("breath")),
+]  # three minutes
+WHOLE_UPDATES = 900
 
 
 def number(x):
@@ -41,6 +49,8 @@ def fault(c, any_place):
     n = len(c["speech"])
     if type(c["speech"]) is not str or n < 100 or set(c["speech"]) - {"0", "1"}:
         return "speech"
+    if c["name"] in WHOLE and n != WHOLE_UPDATES:
+        return "not three minutes long"
     for k in ("value", "local"):
         if len(c[k]) != n or not all(x is None or number(x) for x in c[k]):
             return k
@@ -55,34 +65,37 @@ def fault(c, any_place):
     return None
 
 
-def check(paths, any_number=False):
-    """The first fault, or None."""
-    ids, sexes = set(), set()
+def read(paths, any_number=False):
+    """(the first fault of form or None, whether every figure is the app's)"""
+    ids, sexes, same = set(), set(), True
     for p in paths:
         with open(p, encoding="utf-8") as f:
             for l in f:
                 try:
                     u = json.loads(l)
                     if set(u) != {"id", "sex", "conds"} or u["sex"] not in ("F", "M"):
-                        return "a speaker's fields"
+                        return "a speaker's fields", False
                     if sorted(c["name"] for c in u["conds"]) != sorted(CONDS):
-                        return "streams missing or unknown"
+                        return "streams missing or unknown", False
                     for c in u["conds"]:
                         if bad := fault(c, any_number):
-                            return f"{c['name']}: {bad}"
+                            return f"{c['name']}: {bad}", False
+                        same &= c["mismatch"] == 0
                 except (ValueError, KeyError, TypeError, AttributeError):
-                    return "a line that cannot be read"
+                    return "a line that cannot be read", False
                 if u["id"] in ids:
-                    return "a speaker twice"
+                    return "a speaker twice", False
                 ids.add(u["id"])
                 sexes.add(u["sex"])
     if not any_number and not 230 < len(ids) <= 240:
-        return "not 240 speakers, or 9 fewer at most"
-    return None if sexes == {"F", "M"} else "speakers of one sex only"
+        return "not 240 speakers, or 9 fewer at most", False
+    return None if sexes == {"F", "M"} else "speakers of one sex only", same
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    bad = check([x for x in a if x != "--any"], "--any" in a)
-    print("schema: " + (bad or "as it should be"))
-    sys.exit(1 if bad else 0)
+    bad, same = read([x for x in a if x != "--any"], "--any" in a)
+    print("form: " + (f"fail ({bad})" if bad else "pass"))
+    if not bad:
+        print("the app's own figures: " + ("pass" if same else "fail"))
+    sys.exit(0 if same and not bad else 1)

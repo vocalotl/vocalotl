@@ -1,11 +1,12 @@
 """The registered criteria of live breathiness round 5 (docs/research/prereg-live-breath5.md), on private per-speaker lines.
-   python3 -I bench/livebreath5/criteria5.py rules               the rules of the confirm run: today's, round 4's, the one under test, others
-   python3 -I bench/livebreath5/criteria5.py judge SIM.jsonl     each criterion's value, limit and verdict (confirm, once): breathiness, and by
-itself resonance (dots5.py), so that neither can sink the other
+   python3 -I bench/livebreath5/criteria5.py rules breathiness|resonance     the rules of the lines each verdict is read from
+   python3 -I bench/livebreath5/criteria5.py judge breathiness|resonance SIM.jsonl     each criterion's value, limit and that verdict (confirm,
+once). The two are judged by themselves, from their own lines; resonance's hold the dots (dots5.py)
    python3 -I bench/livebreath5/criteria5.py power SIM.jsonl     the share of simulated studies that pass: N_CONFIRM speakers, half of each
 sex, drawn with replacement from the given speakers; then the same with the places drawn too, as many as confirm has (ROOMS, BABBLES), all new
 Measures as score5.py: what the app would show, against the local voice over noise. A criterion's figure from its speakers': `share` the upper
-end of the one-sided 95 % Wilson interval; `bound` mean + 1.645 SE; `size` |mean| + 1.96 SE. Prints pooled figures only."""
+end of the one-sided 95 % Wilson interval; `bound` mean + 1.645 SE; `size` |mean| + 1.96 SE. Prints pooled figures only: counts rounded
+down to tens, and shares of people in whole percents, which would otherwise tell the exact count."""
 
 import math, os, random, statistics as st, sys
 
@@ -15,6 +16,7 @@ import score5 as S
 
 NEW, OLD, ROUND4 = "N2:r12/0.01/6", "V60", "N2"
 RULES = [OLD, ROUND4, NEW, D.GATE, D.OLD_GATE]
+RULES_OF = {"breathiness": RULES, "resonance": [NEW, D.GATE, D.OLD_GATE]}
 N_CONFIRM, STUDIES, SEED = 240, 4000, 5
 ROOMS, BABBLES = 5, 7  # places of the ARTE database
 Z1, Z2, Z80 = 1.645, 1.96, 0.8416
@@ -201,14 +203,14 @@ def worst_true(how, limit, v, n):
     return max(p, 0.0)
 
 
-def ready(units):
-    """Why the lines cannot be judged; each verdict is then a fail."""
+def ready(units, rules=RULES):
+    """Why the lines cannot be judged; the verdict is then a fail."""
     bad = []
     if not N_CONFIRM - S.MIN_N < len(units) <= N_CONFIRM:
         bad.append(f"not {N_CONFIRM} speakers, or 9 fewer at most")
     if any(c["mismatch"] for u in units for c in u["conds"].values()):
         bad.append("an update whose figure is not the app's")
-    if any(set(c["rules"]) != set(RULES) for u in units for c in u["conds"].values()):
+    if any(set(c["rules"]) != set(rules) for u in units for c in u["conds"].values()):
         bad.append("other rules")
     if len({tuple(sorted(u["conds"])) for u in units}) != 1:
         bad.append("speakers with different streams")
@@ -235,30 +237,31 @@ def draft_limits(units):
             print(f"reported: a reading from 15 s after the rise on, {k}: mean {st.fmean(v):.3f}  bound {x:.3f}  first draft's limit {limit:.2f}  {'inside' if x <= limit else 'over'}")  # fmt: skip
 
 
-def judge(units):
-    """{verdict: passed}"""
-    bad, out = ready(units), {}
+def digits(how):
+    return 2 if how == "share" else 4
+
+
+def judge(units, name):
+    """Whether everything of the verdict `name` passed."""
+    bad = ready(units, RULES_OF[name])
     if bad:
         print("not ready: " + "; ".join(bad))
-    for name, criteria in VERDICTS.items():
-        ok = not bad
-        for c, (how, limit, least, f) in criteria.items():
-            v = [x for u in units if (x := f(u)) is not None]
-            if len(v) < least:
-                print(f"{c:70s} fewer than {least} speakers, FAIL")
-                ok = False
-                continue
-            x = value(how, v)
-            ok &= x <= limit
-            of = N_CONFIRM if least > 60 else N_CONFIRM // 2
-            n = S.people(len(v), of) + " speakers"
-            print(f"{c:70s} {n:>17s}  mean {st.fmean(v):+.4f}  {how} {x:+.4f}  limit {limit:+.4f}  {'pass' if x <= limit else 'FAIL'}")  # fmt: skip
-        out[name] = ok
-        print(f"VERDICT {name}: {'ALL PASS' if ok else 'NOT ALL PASS'}")
-    draft_limits(units)
-    old_limits(units)
-    D.show(units)
-    return out
+    ok = not bad
+    for c, (how, limit, least, f) in VERDICTS[name].items():
+        v = [x for u in units if (x := f(u)) is not None]
+        if len(v) < least:
+            print(f"{c:70s} fewer than {least} speakers, FAIL")
+            ok = False
+            continue
+        x, d = value(how, v), digits(how)
+        ok &= x <= limit
+        n = S.people(len(v)) + " speakers"
+        print(f"{c:70s} {n:>12s}  mean {st.fmean(v):+.{d}f}  {how} {x:+.{d}f}  limit {limit:+.4f}  {'pass' if x <= limit else 'FAIL'}")  # fmt: skip
+    print(f"VERDICT {name}: {'ALL PASS' if ok else 'NOT ALL PASS'}")
+    if name == "breathiness":
+        draft_limits(units)
+        old_limits(units)
+    return ok
 
 
 ALL = {c: x for v in VERDICTS.values() for c, x in v.items()}
@@ -284,15 +287,16 @@ def power(units, studies=STUDIES):
     for _ in range(studies):
         pick = [i for s in "FM" for i in rng.choices(sex[s], k=N_CONFIRM // 2)]
         tally(won, figs, lambda c: pick)
-    print(f"{studies} studies of {N_CONFIRM} speakers drawn from {len(units)}; rule {NEW}")  # fmt: skip
+    print(f"{studies} studies of {N_CONFIRM} speakers drawn from {S.people(len(units))}; rule {NEW}")  # fmt: skip
     for c, v in figs.items():
         how, limit, least, _ = ALL[c]
         v = [x for x in v if x is not None]
         if len(v) < S.MIN_N:
             print(f"{c:70s} under 10 speakers")
             continue
-        n = round(N_CONFIRM * len(v) / len(units) / 10) * 10
-        print(f"{c:70s} n~{n:3d} (least {least})  mean {st.fmean(v):+.4f}  SD {st.stdev(v):.4f}  limit {limit:+.4f}  power {won[c] / studies:.3f}  80 % up to {worst_true(how, limit, v, n):+.4f}")  # fmt: skip
+        # speakers of a study who would have this figure, from the count rounded down
+        n = N_CONFIRM * (len(v) // 10) // (len(units) // 10)
+        print(f"{c:70s} n {n // 10 * 10:3d} (least {least})  mean {st.fmean(v):+.{digits(how)}f}  limit {limit:+.4f}  power {won[c] / studies:.3f}  80 % up to {worst_true(how, limit, v, n):+.3f}")  # fmt: skip
     for name in VERDICTS:
         print(f"{'every criterion, ' + name:70s} power {won[name] / studies:.3f}")
     new_places(units, figs, rng, studies)
@@ -329,7 +333,10 @@ def new_places(units, figs, rng, studies):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "rules":
-        print(",".join(RULES))
+    what = sys.argv[1]
+    if what == "rules":
+        print(",".join(RULES_OF[sys.argv[2]]))
+    elif what == "judge":
+        judge(S.load(sys.argv[3:]), sys.argv[2])
     else:
-        {"judge": judge, "power": power}[sys.argv[1]](S.load(sys.argv[2:]))
+        power(S.load(sys.argv[2:]))

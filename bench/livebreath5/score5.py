@@ -1,6 +1,6 @@
 """Pooled figures of live breathiness round 5: python3 -I bench/livebreath5/score5.py off|rules|places SIM.jsonl [...]
 Input: `vocalotl-breath5 sim` lines, one per speaker (private). Prints figures pooled over speakers only; a cell with fewer than MIN_N
-speakers is left out. Everything is read on what the app would show: nothing, "Too noisy" or a reading, each only after it has held for 1 s.
+speakers is left out, counts are rounded down to tens, and rows by place have none. Everything is read on what the app would show: nothing, "Too noisy" or a reading, each only after it has held for 1 s.
 
 The truth of an update is the local voice over noise: the voice's loud level of the last minute minus the median level of the noise alone
 over the 6 s a reading is averaged from. Voice and noise are mixed here, so both are known. Clearly loud: under LOUD_DB; clearly quiet:
@@ -35,16 +35,9 @@ def load(paths):
     return out
 
 
-def people(n, of):
-    """How many of `of` speakers a figure is from, without giving away a group of fewer than MIN_N, counted or left out."""
-    if n < MIN_N:
-        return "under 10"
-    return f"over {of - MIN_N}" if 0 < of - n < MIN_N else f"{n}"
-
-
-def drawn(units):
-    """The size of the set the speakers are from: one that gave no line must not be told by the count either."""
-    return next((n for n in (80, 240, 320) if n >= len(units)), len(units))
+def people(n):
+    """How many speakers a figure is from, rounded down to tens: exact counts of parts and totals give away the rest between them."""
+    return "under 10" if n < MIN_N else str(n // 10 * 10)
 
 
 def ratio(a, b):
@@ -174,19 +167,23 @@ def show_rules(units):
     rules = list(units[0]["conds"]["clean"]["rules"])
     mis = sum(c["mismatch"] for u in units for c in u["conds"].values())
     print(
-        f"speakers {people(len(units), drawn(units))}; updates whose figure differs from the app's: {mis}"
+        f"speakers {people(len(units))}; updates whose figure differs from the app's: {mis}"
     )
     for i, r in enumerate(rules):
         print(f"  R{i} = {r}")
-    print(f"mean over speakers (s: median). {'':22s}" + "".join(f"{'R' + str(i):>8s}" for i in range(len(rules))))  # fmt: skip
+    print("mean over speakers (s: median; counts down to tens) " + "".join(f"{'R' + str(i):>8s}" for i in range(len(rules))))  # fmt: skip
     for name, pc, med, f in measures():
         row, n = [], 0
         for r in rules:
             v = values(units, f, r)
             n = max(n, len(v))
             x = None if len(v) < MIN_N else st.median(v) if med else st.fmean(v)
+            if x is not None and " late" in name:
+                # a share of people: 1 of 78, to a tenth of a percent, tells the 78
+                row.append(f"{100 * x:7.0f}%")
+                continue
             row.append(f"{'-':>8s}" if x is None else f"{100 * x:7.1f}%" if pc else f"{x:8.2f}")  # fmt: skip
-        who = people(n, drawn(units))
+        who = people(n)
         print(f"{name:40s} ({who:>8s}) " + "".join(row))
 
 
@@ -209,14 +206,14 @@ def show_off(units):
                     o.append(t[2] / t[0])
             if len(m) >= MIN_N:
                 print(
-                    f"{k:7s} {a} to {b}: {st.fmean(m):+.2f} (SD {st.stdev(m):.2f}); {100 * st.fmean(o):4.1f} %; {people(len(m), drawn(units))}"
+                    f"{k:7s} {a} to {b}: {st.fmean(m):+.2f} (SD {st.stdev(m):.2f}); {100 * st.fmean(o):4.1f} %; {people(len(m))}"
                 )
 
 
 def show_places(units):
     rules = list(units[0]["conds"]["clean"]["rules"])
     print(
-        "per recording: speakers | per rule: loud reading %, quiet noisy %, flips a minute, set late %, set median s"
+        "per recording, per rule: loud reading %, quiet noisy %, flips a minute, set late to 10 %, set median s"
     )
     for k in ("room", "babble"):
         by = collections.defaultdict(list)
@@ -224,7 +221,7 @@ def show_places(units):
             by[u["conds"][f"{k} 20"]["rec"]].append(u)
         for rec, us in sorted(by.items()):
             if len(us) < MIN_N:
-                print(f"{rec:10s} under 10")
+                print(f"{rec:13s} too few")
                 continue
             row = []
             for r in rules:
@@ -245,10 +242,10 @@ def show_places(units):
                 x.append(
                     "  -    -"
                     if len(s) < MIN_N
-                    else f"{100 * st.fmean(a > LATE_S for a in s):3.0f} {st.median(s):4.1f}"
+                    else f"{10 * round(10 * st.fmean(a > LATE_S for a in s)):3d} {st.median(s):4.1f}"
                 )
                 row.append(" ".join(x))
-            print(f"{rec:10s} {len(us):3d} | " + " | ".join(row))
+            print(f"{rec:13s} | " + " | ".join(row))
 
 
 if __name__ == "__main__":

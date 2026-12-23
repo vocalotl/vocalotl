@@ -76,7 +76,7 @@ jobs:
       - name: Common Voice private copy and aggregate survey (synthetic archives)
         run: python3 -I bench/cvsurvey/test_cvsurvey.py
       - name: Live breathiness round 4 (Common Voice 28.0 draw and lock on synthetic archives)
-        run: python3 bench/livebreath4/test_draw28.py && python3 -I bench/livebreath4/test_score4.py && python3 bench/livebreath5/test_draw5.py && python3 -I bench/livebreath5/test_score5.py
+        run: python3 bench/livebreath4/test_draw28.py && python3 -I bench/livebreath4/test_score4.py && python3 bench/livebreath5/test_draw5.py && python3 -I bench/livebreath5/test_score5.py && python3 -I bench/livebreath5/test_counts5.py
       - name: Device study helpers (measures, ICC of a mean, channel table, DAPS files, simulated channels)
         run: |
           command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)

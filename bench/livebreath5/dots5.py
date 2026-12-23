@@ -1,5 +1,5 @@
 """What noise does to the resonance dots the app would show: python3 -I bench/livebreath5/dots5.py SIM.jsonl [...]
-Input: `vocalotl-breath5 sim` lines (private). Prints pooled figures only; no cell under 10 speakers.
+Input: `vocalotl-breath5 sim` lines (private). Prints pooled figures only; no cell under 10 speakers, counts rounded down to tens.
 A dot: a vowel or piece of a held one as the served labeller finds it, measured and passed by the display rule (`isShown`, livevowel.ts), and
 let through by the noise gate at the moment it appears.
 Shift (a speaker, a kind of noise): mean value of the dots shown in noise minus the mean value of the dots of the same voice without noise at
@@ -64,23 +64,23 @@ def pc(x):
     return 100 * (math.exp(x) - 1)
 
 
-def cell(v, of):
+def cell(v, count=True):
     if len(v) < S.MIN_N:
-        return f"{'-':>27s}"
+        return f"{'-':>27s}" if count else "too few"
     m, se = st.fmean(v), st.stdev(v) / math.sqrt(len(v))
-    return f"{pc(m):+5.2f} +-{pc(1.96 * se):4.2f} ({S.people(len(v), of):>8s})"
+    x = f"{pc(m):+5.2f} +-{pc(1.96 * se):4.2f}"
+    return f"{x} ({S.people(len(v)):>8s})" if count else x
 
 
 def by_sex(units, f):
     """All, women, men. Where one sex is under 10, neither is shown: the other and all would give it away."""
     v = {s: [x for u in units if u["sex"] == s and (x := f(u)) is not None] for s in "FM"}  # fmt: skip
-    of = S.drawn(units)
     hide = min(map(len, v.values())) < S.MIN_N
-    return "  ".join([cell(v["F"] + v["M"], of), *(cell([] if hide else v[s], of // 2) for s in "FM")])  # fmt: skip
+    return "  ".join([cell(v["F"] + v["M"]), *(cell([] if hide else v[s]) for s in "FM")])  # fmt: skip
 
 
 def show(units):
-    print("resonance dots, % brighter for noise: mean over speakers +- 95 % (speakers): all, women, men")  # fmt: skip
+    print("resonance dots, % brighter for noise: mean over speakers +- 95 % (speakers, down to tens): all, women, men")  # fmt: skip
     for r in (GATE, OLD_GATE, "N2:r12/0.01/6"):
         for k in S.KINDS:
             rows = {
@@ -104,15 +104,15 @@ def show(units):
             f = lambda u: of_sums(by_level(u, [k], a, b))
             t = lambda u: by_level(u, [k], a, b)
             g = lambda u: t(u)[5] / t(u)[4] if t(u)[4] >= MIN_DOTS else None
-            print(f"{k:7s} {a} to {b}: {by_sex(units, f)} | {cell([x for u in units if (x := g(u)) is not None], S.drawn(units))}")  # fmt: skip
-    print("the gate's shift by place (reported only)")
+            print(f"{k:7s} {a} to {b}: {by_sex(units, f)} | {cell([x for u in units if (x := g(u)) is not None])}")  # fmt: skip
+    print("the gate's shift by place (reported only; no counts)")
     for k in ("room", "babble"):
         by = collections.defaultdict(list)
         for u in units:
             by[u["conds"][f"{k} 20"]["rec"]].append(shift(u, GATE, parts(k)))
         for rec, v in sorted(by.items()):
             v = [x for x in v if x is not None]
-            print(f"{rec:13s} {cell(v, 0) if len(v) >= S.MIN_N else 'under 10'}")
+            print(f"{rec:13s} {cell(v, False)}")
 
 
 if __name__ == "__main__":
