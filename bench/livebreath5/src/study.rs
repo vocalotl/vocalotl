@@ -27,8 +27,9 @@ const BREATH_STREAM_S: f64 = 120.0;
 const ECHO_T60_S: f64 = 0.3;
 const ECHO_UNDER_DB: f64 = 5.0;
 
-/// ARTE recordings (confirm only) that are mostly voices; its others are rooms. DEMAND's are listed in round 4 (`BABBLE`).
-const ARTE_BABBLE: [&str; 6] = ["ARTE_CAFE1", "ARTE_CAFE2", "ARTE_DINNER", "ARTE_STATION", "ARTE_FOOD1", "ARTE_FOOD2"];
+/// ARTE recordings (confirm only) full of voices by the database's own descriptions; the others are rooms: a library, an open plan office,
+/// a church before the service, a living room with a loud television, a balcony over a busy road. DEMAND's are listed in round 4 (`BABBLE`).
+const ARTE_BABBLE: [&str; 7] = ["ARTE_CHURCH2", "ARTE_CAFE1", "ARTE_CAFE2", "ARTE_DINNER", "ARTE_STATION", "ARTE_FOOD1", "ARTE_FOOD2"];
 
 fn is_babble(name: &str) -> bool {
     BABBLE.contains(&name) || ARTE_BABBLE.contains(&name)

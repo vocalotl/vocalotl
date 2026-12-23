@@ -228,14 +228,12 @@ def show_places(units):
                     "   -" if len(q) < MIN_N else f"{m * st.fmean(q):4.1f}"
                     for q, m in zip(v, (100, 100, 1))
                 ]
-                row.append(
-                    " ".join(
-                        [
-                            *x,
-                            f"{100 * st.fmean(a > LATE_S for a in s):3.0f} {st.median(s):4.1f}",
-                        ]
-                    )
+                x.append(
+                    "  -    -"
+                    if len(s) < MIN_N
+                    else f"{100 * st.fmean(a > LATE_S for a in s):3.0f} {st.median(s):4.1f}"
                 )
+                row.append(" ".join(x))
             print(f"{rec:10s} {len(us):3d} | " + " | ".join(row))
 
 
