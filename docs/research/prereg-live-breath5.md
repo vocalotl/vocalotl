@@ -195,3 +195,4 @@ printed, by a cell's size, how many people were missing from it, at times under 
 (variants, 240 speakers), [51266252664](https://github.com/vocalotl/vocalotl/actions/runs/51266252664) (80 new speakers); resonance is the run named above. The last two gave the same
 figures; the first had been read on earlier streams and measures, and its rows now differ by up to a few points, no conclusion with them. The logs and files of the five were then deleted.
 Nothing else is changed.
+One figure above is too kind to a rule not taken: "Too noisy" kept for 10 or 20 s more hides 25 % (rooms) to 38 % (voices) of the clearly quiet time between spells; the 14 % is for 4 s.
