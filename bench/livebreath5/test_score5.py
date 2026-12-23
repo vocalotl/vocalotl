@@ -1,9 +1,12 @@
-"""Synthetic tests of score5.py and arte.py: python3 -I bench/livebreath5/test_score5.py"""
+"""Synthetic tests of score5.py, criteria5.py, guard5.py and arte.py: python3 -I bench/livebreath5/test_score5.py"""
 
-import contextlib, io, os, sys, unittest
+import contextlib, hashlib, io, os, sys, unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arte as A  # noqa: E402
+import criteria5 as C  # noqa: E402
+import guard5 as G  # noqa: E402
 import score5 as S  # noqa: E402
 
 
@@ -58,6 +61,97 @@ class Score(unittest.TestCase):
                     show([unit() for _ in range(n)])
                 rows = [l for l in out.getvalue().splitlines() if l.startswith(("loud", "X", "room"))]  # fmt: skip
                 self.assertEqual(any(c.isdigit() for l in rows for c in l.split("(")[-1].replace("under 10", "") if show != S.show_rules or "%" in l), n == 10, show)  # fmt: skip
+
+    def test_counts_give_no_small_group_away(self):
+        got = [S.people(n, 240) for n in (9, 10, 230, 231, 240)]
+        self.assertEqual(got, ["under 10", "10", "230", "over 230", "240"])
+
+
+def run(f, *a):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        return f(*a), out.getvalue()
+
+
+class Criteria(unittest.TestCase):
+    def units(self, n=C.N_CONFIRM):
+        """Speakers whose rules all do the same, but that the new one sets in time."""
+        us = []
+        for i in range(n):
+            u = unit() | {"sex": "FM"[i % 2]}
+            for c in u["conds"].values():
+                r = c["rules"].pop("R")
+                c["rules"] = {k: dict(r) for k in C.RULES}
+                if "set_s" in r:
+                    c["rules"][C.NEW] |= {"set_s": 12.0, "miss": [0, 100]}
+            us.append(u)
+        return us
+
+    def test_pass_and_fail(self):
+        us = self.units()
+        self.assertEqual(C.ready(us), [])
+        ok, text = run(C.judge, us)
+        self.assertTrue(ok, text)
+        self.assertRegex(run(C.power, us, 20)[1], r"every criterion +power 1\.000")
+        for u in us:
+            u["conds"]["change hum"]["rules"][C.NEW]["set_s"] = None
+        ok, text = run(C.judge, us)
+        self.assertEqual((ok, text.count(" FAIL")), (False, 1))
+
+    def test_what_cannot_be_judged(self):
+        us = self.units(231)
+        self.assertEqual(C.ready(us), [])
+        self.assertIn("over 230 speakers", run(C.judge, us)[1])
+        self.assertTrue(C.ready(us[:230]))
+        us[3]["conds"]["clean"]["mismatch"] = 1
+        self.assertTrue(C.ready(us))
+        self.assertFalse(run(C.judge, us)[0])
+        us[3]["conds"]["clean"]["mismatch"] = 0
+        del us[3]["conds"]["long"]
+        self.assertTrue(C.ready(us))
+
+    def test_figures(self):
+        # upper end of the one-sided 95 % Wilson interval: 8 of 124
+        self.assertAlmostEqual(C.value("share", [1.0] * 8 + [0.0] * 116), 0.1109, 3)
+        self.assertAlmostEqual(C.value("bound", [1.0, 2.0, 3.0, 2.0]), 2.6716, 3)
+
+
+class Guard(unittest.TestCase):
+    def state(self, **kw):
+        frozen = b'{"trees": {"a": "x"}}'
+        doc = f"`frozen5.json` sha256: `{hashlib.sha256(frozen).hexdigest()}`\n"
+        s = dict(attempt=1, artifacts={G.BEGUN: [], G.FIGURES: []}, assets=["locked.tsv"], started_by=None, results="")  # fmt: skip
+        return {**s, "prereg": doc, "frozen": frozen, "now": {"a": "x"}, **kw}
+
+    def test_guard(self):
+        ok = self.state()
+        self.assertEqual(G.refusals(ok), [])
+        for name, r in G.selftest(ok):
+            self.assertTrue(r, name)
+        for bad in (dict(prereg=""), dict(frozen=b""), dict(now={"a": None})):
+            self.assertTrue(G.refusals(self.state(**bad)), bad)
+        # the last named hash counts, so an amendment can freeze anew
+        old = "`frozen5.json` sha256: `" + "0" * 64 + "`\n"
+        self.assertEqual(G.refusals(self.state(prereg=old + ok["prereg"])), [])
+        self.assertTrue(G.refusals(self.state(prereg=ok["prereg"] + old)))
+
+    def test_recovery(self):
+        broke = dict(assets=["locked.tsv", G.STARTED], started_by="7")
+        begun = {G.BEGUN: [7], G.FIGURES: []}
+        s = self.state(**broke, artifacts=begun)
+        self.assertEqual(G.refusals(s, "7"), [])
+        self.assertTrue(G.refusals(s))
+        self.assertTrue(G.refusals(s, "8"))
+        self.assertTrue(G.refusals(s | {"artifacts": begun | {G.FIGURES: [7]}}, "7"))
+        self.assertTrue(G.refusals(s | {"assets": [G.STARTED, G.AGAIN]}, "7"))
+
+    def test_guard_fails_closed(self):
+        gone = G.subprocess.CompletedProcess([], 1, b"", b"gh: Not Found (HTTP 404)")
+        with mock.patch.dict(os.environ, GITHUB_REPOSITORY="a/b"):
+            with mock.patch.object(G, "gh", lambda *a, **k: gone):
+                self.assertEqual(G.on_main("x", optional=True), b"")
+                self.assertRaises(SystemExit, G.on_main, "x")
+                self.assertRaises(SystemExit, G.state, "1")
 
 
 class Arte(unittest.TestCase):

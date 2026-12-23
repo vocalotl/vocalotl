@@ -1,21 +1,22 @@
 # Live breathiness round 5 (bench/livebreath5/): a faster "Too noisy" rule, after round 4's failed one check on confirm.
 # old: round 4's rules on its stored traces (its explore and confirm speakers, now development data).
 # trace: this round's streams (set dev: those 240 speakers; set explore: 80 new ones). reso: what noise does to live resonance dots (round 4's
-# explore speakers). Per-speaker files go to the private release cv-livebreath5 only. sim, resoscore: pooled figures of a run's files.
+# explore speakers). confirm: 240 new speakers in the ARTE places, once, by the registered criteria (docs/research/prereg-live-breath5.md).
+# recover: the registration's recovery rule. guardtest: the guard on the real state; reads no audio. Per-speaker files go to the private release cv-livebreath5 only. sim, resoscore: pooled figures of a run's files.
 name: live-breath5
 on:
   workflow_dispatch:
     inputs:
       stage:
         type: choice
-        options: [old, trace, reso, sim, resoscore]
+        options: [old, trace, reso, sim, resoscore, confirm, recover, guardtest]
         required: true
       set:
         type: choice
         options: [dev, explore]
         default: dev
       trace_run:
-        description: "sim, resoscore: the run whose files are read"
+        description: "sim, resoscore: the runs whose files are read, by spaces; recover: the confirm run"
         default: ""
       rules:
         description: "old, sim: comma-separated rules"
@@ -23,6 +24,9 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: live-breath5-${{ (inputs.stage == 'confirm' || inputs.stage == 'recover') && 'confirm' || github.run_id }}
+  cancel-in-progress: false
 env:
   DATA_REPO: vocalotl/vocalotl-data
   REL: cv-livebreath5
@@ -53,6 +57,53 @@ jobs:
         with:
           name: live-breath5-old
           path: cause5.txt
+  guard:
+    if: inputs.stage == 'confirm' || inputs.stage == 'recover' || inputs.stage == 'guardtest'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Confirm runs once, on the frozen code (the guard is main's)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          STAGE: ${{ inputs.stage }}
+          TRACE_RUN: ${{ inputs.trace_run }}
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/bench/livebreath5/guard5.py?ref=main" > "$RUNNER_TEMP/guard5.py"
+          case "$STAGE" in
+            guardtest) python3 -I "$RUNNER_TEMP/guard5.py" selftest;;
+            recover) python3 -I "$RUNNER_TEMP/guard5.py" recover "$GITHUB_RUN_ATTEMPT" "$TRACE_RUN";;
+            *) python3 -I "$RUNNER_TEMP/guard5.py" check "$GITHUB_RUN_ATTEMPT";;
+          esac
+  places:
+    if: inputs.stage == 'confirm'
+    needs: guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The confirm places (ARTE), raw f32 at 16 kHz
+        run: |
+          set -euo pipefail
+          command -v 7z || (sudo apt-get update -qq || true; sudo apt-get install -y -qq p7zip-full)
+          python3 -m pip install --quiet numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0
+          python3 -I bench/livebreath5/arte.py noise
+          test "$(ls noise | wc -l)" = 12
+          sha256sum noise/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arte-noise
+          path: noise
+          retention-days: 7
   noise:
     if: inputs.stage == 'trace' || inputs.stage == 'reso'
     runs-on: ubuntu-latest
@@ -92,8 +143,8 @@ jobs:
           path: noise
           retention-days: 3
   trace:
-    if: inputs.stage == 'trace' || inputs.stage == 'reso'
-    needs: noise
+    if: ${{ !cancelled() && ((inputs.stage == 'confirm' && needs.guard.result == 'success' && needs.places.result == 'success') || ((inputs.stage == 'trace' || inputs.stage == 'reso') && needs.noise.result == 'success')) }}
+    needs: [guard, places, noise]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -113,7 +164,7 @@ jobs:
           cd bench/livebreath5 && cargo build --release --locked
       - uses: actions/download-artifact@v4
         with:
-          name: demand-noise
+          name: ${{ inputs.stage == 'confirm' && 'arte-noise' || 'demand-noise' }}
           path: noise
       - name: Speakers of this shard (private; counts only in the log)
         env:
@@ -126,6 +177,7 @@ jobs:
           FROM=cv-livebreath4; SPLITS="explore confirm"
           if [ "$SET" = explore ]; then FROM="$REL"; SPLITS=explore; fi
           if [ "$STAGE" = reso ]; then SPLITS=explore; fi
+          if [ "$STAGE" = confirm ]; then FROM="$REL"; SPLITS=confirm; SET=confirm; STAGE=trace; fi
           W="$RUNNER_TEMP/w"; mkdir -p "$W"
           for SPLIT in $SPLITS; do
             gh release download "$FROM" -R "$DATA_REPO" -p "$SPLIT.tar" -p locked.tsv -D "$W" --clobber
@@ -139,6 +191,77 @@ jobs:
             rm -rf "$W/clips"
           done
           rm -rf "$W"
+  judge:
+    if: ${{ !cancelled() && needs.guard.result == 'success' && ((inputs.stage == 'confirm' && needs.trace.result == 'success') || inputs.stage == 'recover') }}
+    needs: [guard, trace]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Again, confirm runs once, on the frozen code (the guard is main's)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          STAGE: ${{ inputs.stage }}
+          TRACE_RUN: ${{ inputs.trace_run }}
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/bench/livebreath5/guard5.py?ref=main" > "$RUNNER_TEMP/guard5.py"
+          case "$STAGE" in
+            guardtest) python3 -I "$RUNNER_TEMP/guard5.py" selftest;;
+            recover) python3 -I "$RUNNER_TEMP/guard5.py" recover "$GITHUB_RUN_ATTEMPT" "$TRACE_RUN";;
+            *) python3 -I "$RUNNER_TEMP/guard5.py" check "$GITHUB_RUN_ATTEMPT";;
+          esac
+      - run: cd bench/livebreath5 && cargo build --release --locked
+      - name: Every rule on every trace, and whether they can be judged (counts and names only; no figure is read)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          FROM_RUN: ${{ inputs.stage == 'recover' && inputs.trace_run || github.run_id }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          gh release download "$REL" -R "$DATA_REPO" -p "trace_confirm_confirm_*.r${FROM_RUN}.jsonl.gz" -D "$W"
+          test "$(ls "$W" | wc -l)" = 16
+          gunzip "$W"/*.gz
+          i=0
+          for f in "$W"/trace_*.jsonl; do
+            bench/livebreath5/target/release/vocalotl-breath5 sim --rules "$(python3 -I bench/livebreath5/criteria5.py rules)" --out "$W/sim_$i" "$f" > /dev/null 2> "$W/err" || { echo "sim failed"; exit 1; }
+            rm "$f"; i=$((i + 1))
+          done
+          python3 -I bench/livebreath5/criteria5.py ready "$W"/sim_*
+      - name: Scoring starts (written once; without --clobber a second one fails)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          MARK: ${{ inputs.stage == 'recover' && 'confirm_recovered.txt' || 'confirm_started.txt' }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$DATA_REPO" --jq .visibility)" = private
+          mkdir mark && echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA" > "mark/$MARK"
+          gh release upload "$REL" "mark/$MARK" -R "$DATA_REPO"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath5-confirm-started
+          path: mark
+          retention-days: 90
+      - name: The registered criteria on the confirm speakers (pooled figures only, to a file; nothing is shown if this breaks)
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"
+          {
+            python3 -I bench/livebreath5/criteria5.py judge "$W"/sim_*
+            for what in rules places off; do python3 -I bench/livebreath5/score5.py $what "$W"/sim_*; done
+          } > "$W/confirm5.txt" 2> "$W/err" || { echo "judging failed"; exit 1; }
+          mv "$W/confirm5.txt" confirm5.txt
+          rm -rf "$W"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath5-confirm
+          path: confirm5.txt
+          retention-days: 90
+      - run: cat confirm5.txt
   sim:
     if: inputs.stage == 'sim' || inputs.stage == 'resoscore'
     runs-on: ubuntu-latest
@@ -158,7 +281,8 @@ jobs:
         run: |
           set -euo pipefail
           W="$RUNNER_TEMP/w"; mkdir -p "$W" out
-          gh release download "$REL" -R "$DATA_REPO" -p "*.r${TRACE_RUN}.jsonl.gz" -D "$W"
+          for r in $TRACE_RUN; do gh release download "$REL" -R "$DATA_REPO" -p "*.r$r.jsonl.gz" -D "$W"; done
+          if ls "$W" | grep -q '^trace_confirm'; then echo "confirm lines are judged by confirm only"; exit 1; fi
           gunzip "$W"/*.gz
           if [ "$STAGE" = resoscore ]; then
             python3 -I bench/livebreath5/reso5.py "$W"/reso_*.jsonl | tee out/reso5.txt
@@ -168,6 +292,7 @@ jobs:
               bench/livebreath5/target/release/vocalotl-breath5 sim --rules "$RULES" --out "$W/sim_$i" "$f" > /dev/null 2> "$W/err" || { echo "sim failed"; exit 1; }
               rm "$f"; i=$((i + 1))
             done
+            python3 -I bench/livebreath5/criteria5.py power "$W"/sim_* > out/power.txt || echo "no power: other rules" >> out/power.txt
             for what in rules places off; do python3 -I bench/livebreath5/score5.py $what "$W"/sim_* > "out/$what.txt"; done
             cat out/rules.txt
           fi

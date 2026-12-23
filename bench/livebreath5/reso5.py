@@ -4,7 +4,10 @@ Percent = 100 (e^x - 1). "same": the same vowels with and without noise, by the 
 loud frames minus the median noise of the last 6 s, as score5.py). "dots": what a person would see, all dots of the shipped labeller in a
 noisy stream against all of the quiet one, by the noise's level under the voice's power."""
 
-import collections, json, math, statistics as st, sys
+import collections, json, math, os, statistics as st, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from score5 import drawn, people  # noqa: E402
 
 MIN_N, MIN_VOWELS = 10, 5
 KINDS = ["room", "babble", "hum", "tone"]
@@ -15,16 +18,17 @@ def pc(x):
     return 100 * (math.exp(x) - 1)
 
 
-def cell(v):
+def cell(v, of):
     if len(v) < MIN_N:
-        return f"{'-':>20s}"
+        return f"{'-':>25s}"
     m, se = st.fmean(v), st.stdev(v) / math.sqrt(len(v))
-    return f"{pc(m):+6.2f} +-{pc(1.96 * se):4.2f} ({len(v):3d})"
+    return f"{pc(m):+6.2f} +-{pc(1.96 * se):4.2f} ({people(len(v), of):>8s})"
 
 
 def main(paths):
     units = [json.loads(l) for p in paths for l in open(p, encoding="utf-8")]
-    print("speakers", len(units))
+    print("speakers", people(len(units), drawn(units)))
+    size = collections.Counter(u["sex"] for u in units) + collections.Counter(all=len(units))  # fmt: skip
     print(
         "same vowels, % brighter: mean over speakers +- 95 % (speakers): all, women, men"
     )
@@ -39,7 +43,7 @@ def main(paths):
             if len(by["all"]) >= MIN_N:
                 print(
                     f"{k:7s} {a} to {b}: "
-                    + "  ".join(cell(by[s]) for s in ("all", "F", "M"))
+                    + "  ".join(cell(by[s], size[s]) for s in ("all", "F", "M"))
                 )
     print(
         "dots of the shipped labeller, % brighter than in quiet: all, women, men; dots left; local level"
@@ -59,7 +63,7 @@ def main(paths):
         if len(by["all"]) >= MIN_N:
             print(
                 f"{c:10s} "
-                + "  ".join(cell(by[s]) for s in ("all", "F", "M"))
+                + "  ".join(cell(by[s], size[s]) for s in ("all", "F", "M"))
                 + f"  {st.fmean(by['left']):.2f}  {st.median(by['level']):.1f}"
             )
 

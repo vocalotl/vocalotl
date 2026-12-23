@@ -35,6 +35,18 @@ def load(paths):
     return out
 
 
+def people(n, of):
+    """How many of `of` speakers a figure is from, without giving away a group of fewer than MIN_N, counted or left out."""
+    if n < MIN_N:
+        return "under 10"
+    return f"over {of - MIN_N}" if 0 < of - n < MIN_N else f"{n}"
+
+
+def drawn(units):
+    """The size of the set the speakers are from: one that gave no line must not be told by the count either."""
+    return next((n for n in (80, 240, 320) if n >= len(units)), len(units))
+
+
 def ratio(a, b):
     return a / b if b else None
 
@@ -161,7 +173,9 @@ def values(units, f, rule):
 def show_rules(units):
     rules = list(units[0]["conds"]["clean"]["rules"])
     mis = sum(c["mismatch"] for u in units for c in u["conds"].values())
-    print(f"speakers {len(units)}; updates whose figure differs from the app's: {mis}")
+    print(
+        f"speakers {people(len(units), drawn(units))}; updates whose figure differs from the app's: {mis}"
+    )
     for i, r in enumerate(rules):
         print(f"  R{i} = {r}")
     print(f"mean over speakers (s: median). {'':22s}" + "".join(f"{'R' + str(i):>8s}" for i in range(len(rules))))  # fmt: skip
@@ -172,7 +186,7 @@ def show_rules(units):
             n = max(n, len(v))
             x = None if len(v) < MIN_N else st.median(v) if med else st.fmean(v)
             row.append(f"{'-':>8s}" if x is None else f"{100 * x:7.1f}%" if pc else f"{x:8.2f}")  # fmt: skip
-        who = f"{n}" if n >= MIN_N else "under 10"
+        who = people(n, drawn(units))
         print(f"{name:40s} ({who:>8s}) " + "".join(row))
 
 
@@ -195,7 +209,7 @@ def show_off(units):
                     o.append(t[2] / t[0])
             if len(m) >= MIN_N:
                 print(
-                    f"{k:7s} {a} to {b}: {st.fmean(m):+.2f} (SD {st.stdev(m):.2f}); {100 * st.fmean(o):4.1f} %; {len(m)}"
+                    f"{k:7s} {a} to {b}: {st.fmean(m):+.2f} (SD {st.stdev(m):.2f}); {100 * st.fmean(o):4.1f} %; {people(len(m), drawn(units))}"
                 )
 
 
