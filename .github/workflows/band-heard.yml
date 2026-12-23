@@ -1,0 +1,201 @@
+# Which measurements Heard as can use on a narrow-band recording (docs/research/prereg-band-heard.md): one long and one short
+# reading per development speaker (bench/bandheard/readings.py), narrow-band versions (versions.py), the app's own pipeline, model and
+# range on each (measure.mjs, in Node with the built WebAssembly), scored once by score.py. Public corpora (VCTK, LibriSpeech; CC BY
+# 4.0): per-take lines are artifacts. Common Voice (development session speakers, release cv-sessions of the private data repo): takes
+# and per-take lines stay in the job and the private release `cv-bandheard`; the log prints counts only, and only pooled figures leave
+# the score job. No locked list is read.
+name: band-heard
+on:
+  workflow_dispatch:
+    inputs:
+      cv_datasets:
+        description: Common Voice dataset slugs (comma-separated; a job per slug)
+        default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
+permissions:
+  contents: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cv: ${{ steps.m.outputs.cv }}
+    steps:
+      - id: m
+        env:
+          CV_DATASETS: ${{ inputs.cv_datasets }}
+        run: python3 -I -c "import json, os; print('cv=' + json.dumps([s for s in os.environ['CV_DATASETS'].split(',') if s]))" >> "$GITHUB_OUTPUT"
+      - name: The private release exists (once, before the parallel jobs)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          gh release view cv-bandheard -R $DATA_REPO >/dev/null 2>&1 || gh release create cv-bandheard -R $DATA_REPO --title cv-bandheard --notes "Narrow-band Heard as study: per-take values of Common Voice dev takes (hashed ids; private)" >/dev/null
+
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          [
+            vctk0,
+            vctk1,
+            vctk2,
+            dev-clean,
+            dev-other,
+            test-clean,
+            test-other,
+            train-clean-360
+          ]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Rust toolchain and the dsp WASM
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The app's code and data
+        working-directory: app
+        run: npm ci && npm run prepare-data
+      - name: Python, ffmpeg, CMUdict (pinned by sha256)
+        run: |
+          sudo python3 -m pip install --quiet --break-system-packages pyarrow "numpy>=2,<2.8"
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Takes
+        env:
+          CMUDICT: ${{ github.workspace }}/cmudict.dict
+          PART: ${{ matrix.part }}
+        run: |
+          set -euo pipefail
+          case "$PART" in
+            vctk*)
+              K=${PART#vctk}
+              sleep $((K * 30))  # stagger: the Hugging Face API answers 429 to parallel listings
+              python3 -I -c "
+          import json; p = 'bench/bandheard/speakers.json'; d = json.load(open(p))
+          l = sorted(d['vctk'])[$K::3]
+          json.dump({'vctk': {'explore': l, 'confirm': []}}, open('vl.json', 'w'))
+          json.dump({**d, 'vctk': {s: d['vctk'][s] for s in l}}, open(p, 'w'))"
+              for i in 1 2 3 4 5 6; do python3 -I bench/rejection/fetch_vctk.py vl.json vw 48000 > fetch.log 2>&1 && break; tail -2 fetch.log; sleep $((60 * i)); done
+              tail -1 fetch.log
+              python3 -I bench/bandheard/readings.py vctk vw work ;;
+            *)
+              for i in 1 2 3; do rm -rf work; python3 -I bench/bandheard/readings.py libri "$PART" work && break; sleep $((60 * i)); done ;;
+          esac
+          cat work/build.json
+      - name: Versions, the app's take pipeline and Heard as
+        run: |
+          bash bench/bandheard/run.sh work "results_${{ matrix.part }}.jsonl"
+          rm -rf work vw
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.part }}
+          path: results_${{ matrix.part }}.jsonl
+
+  commonvoice:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: ${{ fromJson(needs.plan.outputs.cv) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Data token present
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: test -n "$DATA_REPO_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
+      - name: Rust toolchain and the dsp WASM
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The app's code and data
+        working-directory: app
+        run: npm ci && npm run prepare-data
+      - name: Python, ffmpeg, CMUdict (pinned by sha256)
+        run: |
+          sudo python3 -m pip install --quiet --break-system-packages pyarrow "numpy>=2,<2.8"
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Dev session speakers of this dataset (private; counts only in the log)
+        timeout-minutes: 120
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          DATASET: ${{ matrix.dataset }}
+        run: |
+          set -euo pipefail
+          gh release download cv-sessions -R $DATA_REPO -p sessions_speakers_dev.txt -O speaker_list.txt --clobber
+          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "$DATASET" \
+            --sessions --speaker-list speaker_list.txt > adapter.log 2>&1 || { echo "adapter failed"; grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true; exit 1; }
+          grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true
+          rm -f speaker_list.txt adapter.log
+      - name: Takes, versions and the app's take pipeline (private; counts only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          CMUDICT: ${{ github.workspace }}/cmudict.dict
+          RUN_ID: ${{ github.run_id }}
+          DATASET: ${{ matrix.dataset }}
+        run: |
+          set -euo pipefail
+          if [ ! -s cvw/manifest.tsv ]; then echo "no listed speaker in this dataset"; rm -rf cvw; exit 0; fi
+          python3 -I bench/bandheard/readings.py cv cvw work > takes.log 2>&1 || { echo "readings.py failed"; exit 1; }
+          rm -rf cvw takes.log
+          TAG=$(printf '%s' "$DATASET" | sed 's/common-voice-scripted-speech-26-0-//')
+          OUT="bandheard_cv_${TAG}.r${RUN_ID}.jsonl"
+          bash bench/bandheard/run.sh work "$OUT" > run.log 2>&1 || { echo "run.sh failed"; exit 1; }
+          rm -f run.log
+          gh release upload cv-bandheard "$OUT" -R $DATA_REPO --clobber
+          rm -rf work "$OUT"
+          echo done
+
+  score:
+    needs: [public, commonvoice]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: in
+          merge-multiple: true
+      - name: Score (pooled rates only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p cv
+          gh release download cv-bandheard -R $DATA_REPO -p "bandheard_cv_*.r${RUN_ID}.jsonl" -D cv --clobber
+          sudo python3 -m pip install --quiet --break-system-packages "numpy>=2,<2.8"
+          test "$(ls in | wc -l)" = 8
+          python3 -I bench/bandheard/score.py bandheard.md bandheard.json in/*.jsonl cv/*.jsonl
+          rm -rf cv
+          sha256sum bandheard.md bandheard.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bandheard-score
+          path: |
+            bandheard.md
+            bandheard.json
