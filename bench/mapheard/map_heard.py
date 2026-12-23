@@ -179,7 +179,7 @@ def map_voices(rows):
         for corpus in MAP_CORPORA
         for r in rows
         if r["corpus"] == corpus
-        and math.isfinite(finite(r["cues"].get("f0_median_hz")))
+        and math.isfinite(finite(r["cues"].get("f0g_median_hz")))
         and math.isfinite(finite(r["cues"].get("scale")))
     ]
 

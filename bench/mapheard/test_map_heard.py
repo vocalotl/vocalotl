@@ -69,7 +69,7 @@ def row(corpus, speaker, sex, z, rng, frames=3000):
             "f2_norm_median": x[4],
             "s_peak_hz_median": math.exp(x[5]),
             "vowel_dispersion": x[6],
-            "f0_median_hz": float(100 * 2 ** (x[0] / 12)) if rng else 100.0,
+            "f0g_median_hz": float(100 * 2 ** (x[0] / 12)) if rng else 100.0,
         },
     }
 

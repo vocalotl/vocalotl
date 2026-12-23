@@ -103,8 +103,10 @@ for (const file of ['librispeech', 'vctk']) {
       continue;
     }
     const c = r.cues;
-    if (!Number.isFinite(c.f0_median_hz) || !Number.isFinite(c.scale)) continue;
-    f0.push(+c.f0_median_hz.toFixed(2));
+    // Pitch is the speech-gated, hum-cleaned median (f0g_*), as for the user and the model. f0_median_hz also counts hum and noise.
+    if (!Number.isFinite(c.f0g_median_hz) || !Number.isFinite(c.scale))
+      continue;
+    f0.push(+c.f0g_median_hz.toFixed(2));
     scale.push(+c.scale.toFixed(4));
     lo.push(+c.scale_ci95[0].toFixed(4));
     hi.push(+c.scale_ci95[1].toFixed(4));
