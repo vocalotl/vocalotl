@@ -265,7 +265,7 @@ def shown(rule, hold, w, m):
 
 
 RULES = ("halves", "most", "both", "noaw")
-DISPLAY = "both"
+DISPLAY = "noaw"
 
 
 # ---- decoders: lp (T, NC) -> segments (n, 2) in labeller frames [a, b) and weights over the ten vowels (n, 10) --------------------------------
@@ -596,6 +596,24 @@ def text_systems(gs, model, cmudict):
     return {k: (iv, w, measure(gs, iv, 0.03)) for k, (iv, w) in out.items()}
 
 
+def exercise(ss, model, old, cmudict):
+    """Decodes and measures every row once, the text rows too, so that nothing can break after the marker. Compares nothing with the truth."""
+    hs = [s for s in ss if s.arm.startswith("held")]
+    for n, f in (("old", old), ("new", model)) if hs else ():
+        d = rust_segments(hs, n, f)
+        m = measure(hs, [seg_time(x[0]) for x in d], 0.03)
+        assert all(len(a[0]) == len(b) for a, b in zip(d, m)), "pieces"
+    by = groups_of(ss)
+    for g, gs in by.items():
+        assert sum(map(len, Truth(gs).k)) > 0, "vowels"
+        text = 4 if any(any(s.text) for s in gs) else 1
+        n = len(systems(gs, model, old)), len(text_systems(gs, model, cmudict))
+        assert n == (8, text), "rows"
+    for a, b in zip(by.get("clean/clean", ()), by.get("clean/noise", ())):
+        same = len(a.start) == len(b.start) and np.allclose(a.start, b.start)
+        assert a.spk == b.spk and same, "noise and quiet times"
+
+
 def check(ss, arm, model, old, cv_list, cmudict):
     """Everything that can be wrong before scoring: the speakers are exactly the registered ones, every stream is whole, and both labellers give a
     finite posterior for every frame. Judges nothing and prints counts only."""
@@ -634,21 +652,8 @@ def check(ss, arm, model, old, cv_list, cmudict):
         if arm != "held":
             assert len(s.text) == len(s.u0) > 0 and all(s.text), "text"
             assert os.path.getsize(s.base + ".rec.f32") > 0, "recorded path"
-    if ran and arm == "held":
-        for n, f in ran:
-            d = rust_segments(ss, n, f)
-            m = measure(ss, [seg_time(x[0]) for x in d], 0.03)
-            assert all(len(a[0]) == len(b) for a, b in zip(d, m)), "pieces"
-    elif ran:
-        by = groups_of(ss)
-        for g, gs in by.items():  # every row is decoded and measured once; none is compared with the truth
-            assert sum(map(len, Truth(gs).k)) > 0, "vowels"
-            n = len(systems(gs, model, old)), len(text_systems(gs, model, cmudict))
-            assert n == (8, 1 if arm == "free" else 4), "rows"
-        if arm == "clean":
-            for a, b in zip(by["clean/clean"], by["clean/noise"]):
-                same = len(a.start) == len(b.start) and np.allclose(a.start, b.start)
-                assert a.spk == b.spk and same, "noise and quiet times"
+    if ran:
+        exercise(ss, model, old, cmudict)
     print("check: ok, streams", len(ss), "labellers", len(ran))
 
 
@@ -1044,6 +1049,7 @@ def main():
             return confirm_text(ss, new, a.cmudict, a.out)
         P = confirm(ss, new, old, a.out)
         if a.cmd == "power":  # explore speakers only (the workflow gives it no others)
+            exercise(ss, new, old, a.cmudict)
             W = {n: CR.power(P, n) for n in ("NEW", "OLD+")}
             json.dump(W, open(a.out[:-5] + "_power.json", "w"), indent=1)
         return
