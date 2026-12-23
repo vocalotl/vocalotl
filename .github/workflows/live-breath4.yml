@@ -58,12 +58,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - uses: actions/cache@v4
+        id: kept
+        with:
+          path: noise
+          key: demand-ch1-${{ hashFiles('bench/livebreath4/noise.sha256') }}
       - name: DEMAND channel 1 (ten rooms, five places full of voices; confirm also three new places), raw f32 at 16 kHz
-        env:
-          STAGE: ${{ inputs.stage }}
+        if: steps.kept.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet numpy scipy soundfile
+          python3 -m pip install --quiet numpy==2.5.5 scipy==1.18.1 soundfile==0.14.0
           mkdir -p noise
           for n in DKITCHEN DLIVING DWASHING OOFFICE STRAFFIC OHALLWAY NPARK NRIVER SPSQUARE TMETRO OMEETING PCAFETER PRESTO PSTATION NFIELD TBUS TCAR; do
             curl -sSL --fail --retry 8 --retry-all-errors -o z.zip "https://zenodo.org/records/1227121/files/${n}_16k.zip"
@@ -75,14 +79,19 @@ jobs:
           unzip -q -o -j z.zip '*ch01.wav' -d d && rm z.zip
           python3 -I -c "import soundfile as sf; from scipy.signal import resample_poly; x, fs = sf.read('d/ch01.wav', dtype='float32'); assert fs == 48000 and x.ndim == 1; resample_poly(x, 1, 3).astype('<f4').tofile('noise/SCAFE.f32')"
           rm -rf d
-          python3 -m pip freeze | grep -i -E "numpy|scipy|soundfile"
+      - name: The pinned files; the new places only for confirm
+        env:
+          STAGE: ${{ inputs.stage }}
+        run: |
+          set -euo pipefail
           sha256sum noise/* | tee sums.txt
           diff <(sort bench/livebreath4/noise.sha256) <(sort sums.txt) || { echo "noise files differ from the pinned ones"; exit 1; }
-          if [ "$STAGE" != confirm ]; then rm noise/NFIELD.f32 noise/TBUS.f32 noise/TCAR.f32; fi
+          mkdir use && cp noise/* use/
+          if [ "$STAGE" != confirm ]; then rm use/NFIELD.f32 use/TBUS.f32 use/TCAR.f32; fi
       - uses: actions/upload-artifact@v4
         with:
           name: demand-noise-${{ inputs.stage }}
-          path: noise
+          path: use
           retention-days: 7
   trace:
     needs: noise
