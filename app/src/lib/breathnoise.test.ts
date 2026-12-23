@@ -71,8 +71,11 @@ describe('"Too noisy" in the breathiness worker', () => {
       () => clock.ms,
     );
     const first = session(feed, 1, voice(90, 40, 65), clock, out);
-    const at = (from: number, noisy: boolean) =>
-      first.find((x) => x.t > from && x.r.too_noisy === noisy)!.t - from;
+    const at = (from: number, noisy: boolean) => {
+      const x = first.find((x) => x.t > from && x.r.too_noisy === noisy);
+      expect(x, `too_noisy never ${noisy} after ${from} s`).toBeDefined();
+      return x!.t - from;
+    };
     expect(first.some((x) => x.t < 40 && x.r.too_noisy)).toBe(false);
     // the page shows a state once it has held for 1 s
     expect(at(40, true)).toBeLessThan(19);

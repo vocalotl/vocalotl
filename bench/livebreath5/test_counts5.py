@@ -3,7 +3,9 @@ python3 -I bench/livebreath5/test_counts5.py
 The attack holds the tables of 240 speakers, of 80 others and of all 320 side by side, as the explore runs do. For every row it lists the
 counts that agree with what is printed: a count rounded down to tens may be any of ten; women and men make up all, the 240 and the 80 the
 320; a share of people must be a whole number of them; the mean of all lies between those of women and men by their numbers. A group found
-exactly, counted or left out, of under 10 is a leak. `attack` also takes printed files: test_counts5.py 80=DIR 240=DIR 320=DIR."""
+exactly, counted or left out, of under 10 is a leak. `attack` also takes printed files: test_counts5.py 80=DIR 240=DIR 320=DIR.
+`outcomes` tries the same for how many people were late, on the results document: from the group's size, the share in every table and the
+bound of the share. There it is a leak when every number that fits is 1 to 9. The tables of the frozen program are not held to this."""
 
 import contextlib, io, os, random, re, sys, unittest
 from unittest import mock
@@ -157,6 +159,77 @@ def tables(us):
         S.show_places(us)
         S.show_off(us)
     return out.getvalue()
+
+
+KINDS4 = ("rooms", "voices", "hum", "tone")
+RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../docs/research/live-breath5-results.md")  # fmt: skip
+
+
+def fits(printed, share):
+    """Whether `share` may be printed so, whichever way a half is rounded."""
+    word, _, x = printed.rpartition(" ")
+    if word == "under":
+        return share < float(x) / 100
+    if word == "over":
+        return share > float(x) / 100
+    assert not word, printed
+    return abs(share * 100 - float(x)) <= 0.5 + 1e-9
+
+
+def outcomes(doc):
+    """[what was worked out] about how many people were late, or were not, from the tables of a results document."""
+    size, said, bound, section = {}, {}, {}, None
+    for l in doc.splitlines():
+        c = [x.replace("**", "").strip() for x in l.strip().strip("|").split("|")]
+        if len(c) == 8:
+            if c[0] or c[1]:
+                section = c[0] if "20 s or never" in c[1] else None
+            if section:
+                who = section, c[2]
+                size[who] = int(c[3])
+                said.setdefault((*who, "R"), []).append(c[4])
+                bound[(*who, "R")] = c[5]
+        elif c[0].startswith("Later than 20 s"):
+            for rule, cell in zip(("V60", "N2", "R"), c[1:]):
+                for k, x in zip(KINDS4, cell.split(";")):
+                    said.setdefault(("A1", k, rule), []).append(x.strip())
+        elif c[0].startswith("People who rarely pause: late"):
+            size["A1", "rarely"] = 210
+            for rule, x in zip(("V60", "N2", "R"), c[1:]):
+                said["A1", "rarely", rule] = [x]
+    found = []
+    for (a, k, rule), shares in said.items():
+        n0 = size[a, k]
+        fit = [
+            (j, n - j)
+            for n in range(n0, min(n0 + 9, C.N_CONFIRM) + 1)
+            for j in range(n + 1)
+            if all(fits(x, j / n) for x in shares)
+            and ((a, k, rule) not in bound or fits(bound[a, k, rule], C.value("share", [1] * j + [0] * (n - j))))
+        ]  # fmt: skip
+        assert fit, (a, k, rule)
+        for i, what in enumerate(("late", "not late")):
+            if all(0 < x[i] < 10 for x in fit):
+                found.append(f"{a} {k} {rule}, {what}")
+    return found, len(said)
+
+
+class Outcomes(unittest.TestCase):
+    def test_the_results_document(self):
+        with open(RESULTS, encoding="utf-8") as f:
+            found, n = outcomes(f.read())
+        self.assertEqual((found, n), ([], 20))
+
+    def test_the_attack_works(self):
+        row = "| **A1** | Set later than 20 s or never, % | rooms | 200 | {} | {} | 25 | pass |\n"  # fmt: skip
+        side = "| Later than 20 s or never, % | 50 | 20 | {} |\n"
+        got = lambda *x: outcomes(row.format(*x[:2]) + side.format(x[2]))[0]
+        self.assertEqual(got("under 5", "under 10", "under 5"), [])
+        self.assertEqual(got("7", "10", "7"), [])
+        # a half rounded both ways, a share with its bound, and the few who were not late
+        self.assertEqual(got("5", "under 10", "4"), ["A1 rooms R, late"])
+        self.assertEqual(got("under 5", "5", "under 5"), ["A1 rooms R, late"])
+        self.assertEqual(got("97", "99", "97"), ["A1 rooms R, not late"])
 
 
 class Counts(unittest.TestCase):

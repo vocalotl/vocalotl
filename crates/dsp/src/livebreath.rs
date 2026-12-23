@@ -502,7 +502,7 @@ impl LiveBreath {
 /// The rules of voice over noise compared in `docs/research/prereg-live-breath-noise-real.md`: name, and the seconds of recent audio
 /// whose pauses give the floor (`checks::voice_over_recent_floor`, which looks back 2, 4, ... times as far when they hold no pause;
 /// the voice level is of the last minute either way), or none for
-/// `checks::voice_over_floor` of the last minute (`V60`, the app's until `roomnoise`).
+/// `checks::voice_over_floor` of the last minute (`V60`).
 pub const NOISE_RULES: [(&str, Option<f64>); 4] = [("V60", None), ("R3", Some(3.0)), ("R4", Some(4.0)), ("R6", Some(6.0))];
 
 /// Start (s) of the voiced run whose first frame is `ra`: half a hop before it, not before 0 (as `live::cut_run`).
@@ -1094,8 +1094,8 @@ pub(crate) mod tests {
     }
 
     /// How "Too noisy" sets and clears when the room changes: speech of 1.4 s with 0.7 s pauses, a quiet room (-65 dB), then a loud one
-    /// (-38 dB, 18 dB under the voice) for 63 s, then quiet again. With the floor of the whole minute (28 dB, the rule before
-    /// `roomnoise`) it sets about 50 s late. Times are of the audio; the screen adds its 1 s settle.
+    /// (-38 dB, 18 dB under the voice) for 63 s, then quiet again. With the floor of the whole minute and 28 dB
+    /// alone it would set about 50 s late. Times are of the audio; the screen adds its 1 s settle.
     #[test]
     fn too_noisy_sets_and_clears_after_the_room_changes() {
         let room = |x: &mut Vec<(f64, Option<f64>, Option<f64>)>, n: usize, db: f64| {

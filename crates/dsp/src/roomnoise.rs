@@ -12,10 +12,10 @@ use crate::checks::{pct, voice_over_floor, DIGITAL_SILENCE_DB, FRAME_S, PAUSE_FR
 use std::collections::VecDeque;
 
 /// Audio the voice level and the floor are read over (s).
-pub const MINUTE_S: f64 = 60.0;
+const MINUTE_S: f64 = 60.0;
 /// Too noisy under this voice over noise (dB), and no longer from [`CLEAR_DB`] on: 1 dB either side of the 28 dB of the gate study.
-pub const SET_DB: f64 = 27.0;
-pub const CLEAR_DB: f64 = 29.0;
+const SET_DB: f64 = 27.0;
+const CLEAR_DB: f64 = 29.0;
 /// Frames between two evaluations (0.2 s).
 const STEP: usize = 10;
 const PAUSES: usize = 3;
