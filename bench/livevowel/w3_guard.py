@@ -27,6 +27,7 @@ TREES = [
     "bench/livevowel/whole",
     "bench/livevowel/w3_eval.py",
     "bench/livevowel/w3_criteria.py",
+    "bench/livevowel/w3_groups.py",
     "bench/livevowel/w3_data.py",
     "bench/livevowel/w3_guard.py",
     "bench/livevowel/w3_speakers.json",
