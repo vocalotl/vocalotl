@@ -227,7 +227,7 @@ fn settle(raw: impl Iterator<Item = Shown>) -> Vec<Shown> {
 }
 
 /// One rule on one trace, on the shown states: over all `n` updates the numbers `noisy` and `reading` (the rest show nothing) and `flips`,
-/// every change of what is shown. Room changes also `set_s` and `clear_s` (from the rise to the first update shown as noisy, and from
+/// every change of what is shown (`noisy_flips`: to or from noisy). Room changes also `set_s` and `clear_s` (from the rise to the first update shown as noisy, and from
 /// the fall to the first shown reading; null: never), `early` (noisy, 30 s before the rise), `miss` (a reading, from 15 s after the rise to
 /// the fall) and `stay` (noisy, from 15 s after the fall on), each as [count, of the updates that show a state].
 fn judge(name: &str, st: &[(Option<f64>, bool)], speech: &[u8], value: &[u8]) -> String {
@@ -241,7 +241,8 @@ fn judge(name: &str, st: &[(Option<f64>, bool)], speech: &[u8], value: &[u8]) ->
     let v: Vec<(f64, Shown)> = settle(raw).into_iter().enumerate().map(|(i, s)| ((i + 1) as f64 * UPDATE_S, s)).collect();
     let count = |s: Shown| v.iter().filter(|x| x.1 == s).count();
     let flips = v.windows(2).filter(|w| w[0].1 != w[1].1).count();
-    let mut o = format!("\"n\":{},\"noisy\":{},\"reading\":{},\"flips\":{flips}", v.len(), count(Shown::Noisy), count(Shown::Reading));
+    let noisy_flips = v.windows(2).filter(|w| (w[0].1 == Shown::Noisy) != (w[1].1 == Shown::Noisy)).count();
+    let mut o = format!("\"n\":{},\"noisy\":{},\"reading\":{},\"flips\":{flips},\"noisy_flips\":{noisy_flips}", v.len(), count(Shown::Noisy), count(Shown::Reading));
     if name.contains("change") {
         let (rise, fall) = (PART_S, 2.0 * PART_S);
         let within = |a: f64, b: f64| v.iter().filter(move |x| x.0 > a + 1e-9 && x.0 <= b + 1e-9);
@@ -361,6 +362,7 @@ mod tests {
         let f = |k: &str| v.get(k).unwrap().as_f64().unwrap();
         assert!((f("set_s") - 11.2).abs() < 0.01 && (f("clear_s") - 6.2).abs() < 0.01, "{} {}", f("set_s"), f("clear_s"));
         assert_eq!((f("flips"), f("n"), f("noisy"), f("reading")), (3.0, 900.0, 275.0, 620.0));
+        assert_eq!(f("noisy_flips"), 2.0);
         let miss: Vec<f64> = v.get("miss").unwrap().as_arr().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
         assert_eq!(miss, [0.0, 225.0]);
     }

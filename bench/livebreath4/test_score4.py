@@ -12,7 +12,14 @@ import score4 as S  # noqa: E402
 
 def cond(truth, n=300, noisy=0, flips=0, reading=None, **change):
     reading = n - noisy if reading is None else reading
-    r = {"n": n, "noisy": noisy, "reading": reading, "flips": flips, **change}
+    r = {
+        "n": n,
+        "noisy": noisy,
+        "reading": reading,
+        "flips": flips,
+        "noisy_flips": flips,
+        **change,
+    }
     return {
         "truth": truth,
         "live": 15.5,

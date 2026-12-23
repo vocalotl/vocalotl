@@ -3,7 +3,7 @@ Input: `vocalotl-breath4 sim` (offset: also `offset`) lines, one per speaker (pr
 or a median over speakers and the spread (SD) between them; a cell with fewer than MIN_N speakers is left out.
 Every rule is read on what the app would show: nothing, "Too noisy" or a reading, each only after it has held for 1 s.
 Per speaker and rule:
-  flips   changes of what is shown, a minute, in steady rooms
+  flips   changes of what is shown, a minute, in steady rooms; blinks: only those to or from "Too noisy"
   wrong   of the updates that show a state, the share on the other side of 28 dB than check_audio of the whole steady stream; sure: only
           in rooms at least 3 dB from it
   noisy   of the updates that show a state, the share that shows "Too noisy"; shown: the share of all updates that show a state
@@ -41,8 +41,8 @@ def shown(r):
 
 
 def steady(u, rule, conds, sure=False):
-    """(flips a minute, wrong share, updates) of one speaker over some steady conditions."""
-    flips = n = seen = wrong = 0
+    """(flips a minute, wrong share, blinks a minute) of one speaker over some steady conditions."""
+    flips = blinks = n = seen = wrong = 0
     for c in conds:
         if c not in u["conds"]:
             continue
@@ -53,8 +53,10 @@ def steady(u, rule, conds, sure=False):
         n += r["n"]
         seen += shown(r)
         flips += r["flips"]
+        blinks += r["noisy_flips"]
         wrong += r["reading"] if t < SET_DB else r["noisy"]
-    return ratio(flips, n * UPDATE_S / 60), ratio(wrong, seen), n
+    minutes = n * UPDATE_S / 60
+    return ratio(flips, minutes), ratio(wrong, seen), ratio(blinks, minutes)
 
 
 def change(u, rule, cond):
@@ -72,8 +74,8 @@ def change(u, rule, cond):
 
 def noisy_share(u, rule, cond):
     """The share of the shown updates that is noisy; None where nothing is shown, or the room is not surely quiet."""
-    x = u["conds"][cond]
-    if x["truth"][0] is None or x["truth"][0] < SET_DB + SURE_DB:
+    x = u["conds"].get(cond)
+    if x is None or x["truth"][0] is None or x["truth"][0] < SET_DB + SURE_DB:
         return None
     return ratio(x["rules"][rule]["noisy"], shown(x["rules"][rule]))
 
@@ -91,12 +93,14 @@ def per_speaker(units, rule):
         kinds = [k for k in [*KINDS, "place"] if f"{k} 30" in have]
         for k in kinds:
             for s in SNRS:
-                f, w, _ = steady(u, rule, [f"{k} {s}"])
+                f, w, b = steady(u, rule, [f"{k} {s}"])
+                add(f"blinks {k} {s}", b)
                 add(f"flips {k} {s}", f)
                 add(f"wrong {k} {s}", w)
         for s in SNRS:
             conds = [f"{k} {s}" for k in KINDS]
-            f, w, _ = steady(u, rule, conds)
+            f, w, b = steady(u, rule, conds)
+            add(f"blinks {s} dB", b)
             add(f"flips {s} dB", f)
             add(f"wrong {s} dB", w)
         add(
@@ -110,6 +114,7 @@ def per_speaker(units, rule):
             *(c for c in have if "breath " in c and "change" not in c),
         ):
             add(f"flips {c}", steady(u, rule, [c])[0])
+            add(f"blinks {c}", steady(u, rule, [c])[2])
             add(f"noisy {c}", noisy_share(u, rule, c))
             add(
                 f"shown {c}",
