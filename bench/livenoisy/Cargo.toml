@@ -1,0 +1,18 @@
+[package]
+name = "vocalotl-livenoisy"
+version = "0.1.0"
+edition = "2021"
+description = "Tests only: the app's \"Too noisy\" rule against the one of live breathiness round 5, update by update."
+license = "MIT"
+publish = false
+
+[dependencies]
+vocalotl-breath4 = { path = "../livebreath4" }
+vocalotl-breath5 = { path = "../livebreath5" }
+vocalotl-dsp = { path = "../../crates/dsp" }
+
+[profile.release]
+opt-level = 3
+
+# Standalone, as the studies it reads, whose files are frozen.
+[workspace]

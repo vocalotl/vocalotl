@@ -48,7 +48,7 @@ class FakeWorker {
 }
 
 const RATE = 48000;
-const reading = { value: 1, noise: 40, speech_s: 3 };
+const reading = { value: 1, too_noisy: false, speech_s: 3 };
 
 function fakeMic() {
   let sink: ((b: Float32Array) => void) | undefined;

@@ -177,10 +177,10 @@ export interface ResoReading {
   chunks: number;
 }
 
-/** One reading of live breathiness: the value on the check-in scale (dB), the voice over the noise floor (dB) and the seconds of speech behind it; each null when there is none. */
+/** One reading of live breathiness: the value on the check-in scale (dB), whether the room is too noisy to show it (null: cannot be judged) and the seconds of speech behind it. */
 export interface BreathReading {
   value: number | null;
-  noise: number | null;
+  too_noisy: boolean | null;
   speech_s: number;
 }
 

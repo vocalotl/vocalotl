@@ -4,9 +4,6 @@ import type { BreathReading } from './dsp';
 import { BASELINE_N, VQ_BAND_DB, voiceQualityMeasure } from './voicequality';
 import type { Session } from './storage';
 
-/** Below this voice over noise (dB) breathiness is not shown: the cautious threshold of the gate study (the 20 dB condition's median, rounded up). */
-export const TOO_NOISY_DB = 28;
-
 export type OwnState = 'reading' | 'noisy' | 'none' | 'needbase';
 export type Verdict = 'higher' | 'lower' | 'usual';
 
@@ -19,16 +16,16 @@ export function usualBreath(newestFirst: Session[]): number | null {
 }
 
 /**
- * The state of the breathiness row. It fails closed: without a voice over noise figure (no pause of 0.6 s in the last 60 s of audio,
- * or no speech) the noise cannot be judged, so nothing is read.
+ * The state of the breathiness row. It fails closed: without a pause of 0.6 s in the last 60 s of audio,
+ * or without speech, the noise cannot be judged, so nothing is read.
  */
 export function breathState(
   r: BreathReading | null,
   usual: number | null,
 ): OwnState {
   if (usual === null) return 'needbase';
-  if (!r || r.noise === null) return 'none';
-  if (r.noise < TOO_NOISY_DB) return 'noisy';
+  if (!r || r.too_noisy === null) return 'none';
+  if (r.too_noisy) return 'noisy';
   return r.value === null ? 'none' : 'reading';
 }
 
