@@ -291,12 +291,11 @@ thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%
 .mrow:hover{background:var(--surface-2)}.mrow:focus-visible{outline-offset:-3px}.mrow>.i{color:var(--text-muted)}
 .mrow .ic{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r-sm);background:var(--surface-2);color:var(--text-muted);flex:none;align-self:flex-start}
 .mrow .t{flex:1;min-width:0;display:grid;gap:2px}.mrow .wk{display:flex;gap:6px;color:var(--text-muted)}.wk .i{margin-top:4px}
-.label{font:var(--fw-semibold) var(--fs-sm)/var(--lh-snug) var(--font-sans);text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted)}
 .top2{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--sp-1) var(--sp-2);margin:var(--sp-3) 0 var(--sp-4)}
 .val{font-family:var(--font-display);font-size:var(--fs-4xl);font-weight:var(--fw-semibold);line-height:1;letter-spacing:-.03em}
 .unit{font-size:var(--fs-lg);font-weight:var(--fw-medium);color:var(--text-muted)}
 .tx{max-width:36rem}.card .tx+.tx,.bars+.tx,.rl+.tx{margin-top:var(--sp-4)}h2+.tx{margin-top:var(--sp-2)}.tx+.bars,.tx+.dots,.val+.bars{margin-top:var(--sp-4)}
-.bars li{grid-template-columns:minmax(0,1fr) minmax(0,auto)}.nw{white-space:nowrap}.flag{display:flex;gap:var(--sp-2);align-items:flex-start;font-weight:600}.flag .i{margin-top:3px}
+.bars li{grid-template-columns:minmax(0,1fr) minmax(0,auto)}.bl{display:flex;gap:6px}.bl .i{margin-top:4px}.cap{margin-top:var(--sp-2)}.cap+.tx{margin-top:var(--sp-4)}.tx+.rl{margin-top:var(--sp-4)}.flag{display:flex;gap:var(--sp-2);align-items:flex-start;font-weight:600}.flag .i{margin-top:3px}
 .bh{margin:var(--sp-5) 0 var(--sp-3)}.bars{font-size:var(--fs-md)}
 .ban{display:flex;gap:var(--sp-3)}.ban>.i{color:var(--text-muted)}
 .ab{margin-top:var(--sp-3);display:grid;gap:var(--sp-3)}.ab>div{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:0 var(--sp-3)}.ab dt{color:var(--text-muted)}
@@ -319,18 +318,18 @@ const PRAAT={lo:-0.3,hi:1.0,voices:'1,966',overview:'19 of 20 voices were within
 const REFS=[['Voice collections','users',[
 ['librispeech','LibriSpeech','Test voices for Heard as, pitch, weight, breathiness and the live pitch line.','Panayotov, V., Chen, G., Povey, D., & Khudanpur, S. (2015). Librispeech: An ASR corpus based on public domain audio books. <i>IEEE ICASSP 2015</i>, 5206–5210.','https://doi.org/10.1109/ICASSP.2015.7178964'],
 ['commonvoice','Common Voice','Test voices for Heard as and live breathiness. People with several recordings, for pitch, resonance, weight and breathiness.','Ardila, R., Branson, M., Davis, K., Kohler, M., Meyer, J., Henretty, M., Morais, R., Saunders, L., Tyers, F., & Weber, G. (2020). Common Voice: A massively-multilingual speech corpus. <i>LREC 2020</i>, 4218–4222.','https://aclanthology.org/2020.lrec-1.520/'],
-['saa','Speech Accent Archive','Test voices for Heard as at each pitch.','Weinberger, S. (2015). <i>Speech Accent Archive</i>. George Mason University.','https://accent.gmu.edu/'],
+['saa','Speech Accent Archive','Test voices for Heard as, by pitch.','Weinberger, S. (2015). <i>Speech Accent Archive</i>. George Mason University.','https://accent.gmu.edu/'],
 ['ears','EARS','Test voices for Heard as, recorded in a room without echo.','Richter, J., Wu, Y.-C., Krenn, S., Welker, S., Lay, B., Watanabe, S., Richard, A., & Gerkmann, T. (2024). EARS: An anechoic fullband speech dataset benchmarked for speech enhancement and dereverberation. <i>Interspeech 2024</i>, 4873–4877.','https://doi.org/10.21437/Interspeech.2024-153'],
-['vctk','VCTK','Test voices for pitch, and for one short reading in Heard as.','Yamagishi, J., Veaux, C., & MacDonald, K. (2019). <i>CSTR VCTK Corpus: English multi-speaker corpus for CSTR voice cloning toolkit</i> (version 0.92). University of Edinburgh.','https://doi.org/10.7488/ds/2645'],
+['vctk','VCTK','Test voices for pitch, and for the one short reading in Heard as.','Yamagishi, J., Veaux, C., & MacDonald, K. (2019). <i>CSTR VCTK Corpus: English multi-speaker corpus for CSTR voice cloning toolkit</i> (version 0.92). University of Edinburgh.','https://doi.org/10.7488/ds/2645'],
 ['librittsp','LibriTTS-P','Listeners’ ratings of how feminine LibriSpeech voices sound.','Kawamura, M., Yamamoto, R., Shirahata, Y., Hasumi, T., & Tachibana, K. (2024). LibriTTS-P: A corpus with speaking style and speaker identity prompts for text-to-speech and style captioning. <i>Interspeech 2024</i>, 1850–1854.','https://doi.org/10.21437/Interspeech.2024-692']]],
 ['Listening studies','ear',[
 ['gelfer','Gelfer and Bennett 2013','Used 145, 155 and 165 Hz as pitches in an ambiguous range.','Gelfer, M. P., & Bennett, Q. E. (2013). Speaking fundamental frequency and vowel formant frequencies: Effects on perception of gender. <i>Journal of Voice, 27</i>(5), 556–566.','https://doi.org/10.1016/j.jvoice.2012.11.008'],
 ['hillenbrand','Hillenbrand and Clark 2009','Changing pitch or resonance alone usually did not change the sex that listeners heard. Changing both usually did.','Hillenbrand, J. M., & Clark, M. J. (2009). The role of f0 and formant frequencies in distinguishing the voices of men and women. <i>Attention, Perception, & Psychophysics, 71</i>(5), 1150–1166.','https://doi.org/10.3758/APP.71.5.1150']]],
 ['Programs and methods','ruler',[
 ['praat','Praat','The program we compared our pitch with.','Boersma, P., Weenink, D., & Shchupak, A. (2026). <i>Praat: Doing phonetics by computer</i> [Computer program].','https://praat.org'],
-['pyin','pYIN','The pitch method behind our full measurement.','Mauch, M., & Dixon, S. (2014). PYIN: A fundamental frequency estimator using probabilistic threshold distributions. <i>IEEE ICASSP 2014</i>, 659–663.','https://doi.org/10.1109/ICASSP.2014.6853678'],
+['pyin','pYIN','How we measure pitch from a whole recording.','Mauch, M., & Dixon, S. (2014). PYIN: A fundamental frequency estimator using probabilistic threshold distributions. <i>IEEE ICASSP 2014</i>, 659–663.','https://doi.org/10.1109/ICASSP.2014.6853678'],
 ['vtl','VocalTractLab','Made the computer voices for the resonance test.','Birkholz, P. (2013). Modeling consonant-vowel coarticulation for articulatory speech synthesis. <i>PLoS ONE, 8</i>(4), e60603.','https://doi.org/10.1371/journal.pone.0060603'],
-['iseli','Iseli and Alwan 2004','The correction in our weight measure.','Iseli, M., & Alwan, A. (2004). An improved correction formula for the estimation of harmonic magnitudes and its application to open quotient estimation. <i>IEEE ICASSP 2004, 1</i>, 669–672.','https://doi.org/10.1109/ICASSP.2004.1326074'],
+['iseli','Iseli and Alwan 2004','Part of how we measure weight.','Iseli, M., & Alwan, A. (2004). An improved correction formula for the estimation of harmonic magnitudes and its application to open quotient estimation. <i>IEEE ICASSP 2004, 1</i>, 669–672.','https://doi.org/10.1109/ICASSP.2004.1326074'],
 ['houde','Hillenbrand and Houde 1996','The kind of measure we use for breathiness, checked against listeners’ ratings.','Hillenbrand, J., & Houde, R. A. (1996). Acoustic correlates of breathy vocal quality: Dysphonic voices and continuous speech. <i>Journal of Speech, Language, and Hearing Research, 39</i>(2), 311–321.','https://doi.org/10.1044/jshr.3902.311']]],
 ['Background noise','volume-2',[
 ['demand','DEMAND','Noise for the live pitch line.','Thiemann, J., Ito, N., & Vincent, E. (2013). The Diverse Environments Multi-channel Acoustic Noise Database (DEMAND). <i>Proceedings of Meetings on Acoustics</i>, 035081.','https://doi.org/10.1121/1.4799597'],
@@ -338,48 +337,49 @@ const REFS=[['Voice collections','users',[
 const NAME=Object.fromEntries(REFS.flatMap(g=>g[2]).map(r=>[r[0],r[1]]));
 /* ---------- parts ---------- */
 const dots=(n,on,c='')=>`<div class="dots ${c}" aria-hidden="true">${Array.from({length:n},(_,i)=>`<i class="${i<on?'':'o'}"></i>`).join('')}</div>`;
-const bars=(rows,max)=>`<ul class="bars">${rows.map(([l,t,v,lo])=>`<li class="${lo?'lo':''}"><span>${l}${lo?' <span class="nw">· weakest</span>':''}</span><b>${t}</b><span class="t" aria-hidden="true"><i style="width:${(v/max*100).toFixed(1)}%"></i></span></li>`).join('')}</ul>`;
+const bars=(rows,max)=>`<ul class="bars">${rows.map(([l,t,v,lo])=>`<li class="${lo?'lo':''}"><span class="bl">${lo?icon('triangle-alert',16)+'<span class="sr">Weakest: </span>':''}<span>${l}</span></span><b>${t}</b><span class="t" aria-hidden="true"><i style="width:${(v/max*100).toFixed(1)}%"></i></span></li>`).join('')}</ul>`;
 const ruler=(lo,hi,max,unit)=>`<div class="rl" aria-hidden="true"><div class="rk"><span class="s" style="left:${(50+lo/max*50).toFixed(1)}%;right:${(50-hi/max*50).toFixed(1)}%"></span><span class="m"></span></div><div class="ax"><span>−${max}</span><span class="z">0</span><span>+${max} ${unit}</span></div></div>`;
-const val=(id,label,v,unit)=>`<h2 class="label" id="${id}">${label}</h2><p class="top2"><span class="val">${v}</span> <span class="unit">${unit}</span></p>`;
+const val=(id,label,v,unit)=>`<h2 id="${id}">${label}</h2><p class="top2"><span class="val">${v}</span>${unit?` <span class="unit">${unit}</span>`:''}</p>`;
 const card=(id,b,c='')=>`<section class="card ${c}" aria-labelledby="${id}">${b}</section>`;
 const about=(rows,refs)=>card('ab',`<h2 id="ab">About our tests</h2><dl class="ab">${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><h3 class="srch" id="srch">Sources</h3><ul class="srcs" aria-labelledby="srch">${refs.map(r=>`<li><a href="${url('references',{ref:r})}">${NAME[r]}</a></li>`).join('')}</ul>`);
 const pg=(t,b,o={})=>`<div class="page"><a class="back" href="${url(o.to||'overview')}">${icon('arrow-left',16)}${o.back||'How accurate is it?'}</a><div class="ph"><h1 id="h1" tabindex="-1">${t}</h1>${o.badge||''}</div>${b}</div>`;
 const testing=`<span class="badge a">${icon('flask-conical',12)}Still being tested</span>`;
 /* ---------- pages ---------- */
-const ROWS=[['heard','ear','Heard as','97 of 100 test voices were on the side of their dataset label. This is not a figure about you.','Pitch between 145 and 165 Hz'],
-['pitch','audio-lines','Pitch',PRAAT.overview,'A different device'],
-['resonance','waves','Resonance','The typical error was 1.6 % on computer-made voices.','Phone line sound'],
-['weight','scale','Weight and breathiness','We count a change only above 5.0 dB for weight and 2.6 dB for breathiness.','!Not compared with other voices: that test failed'],
-['live','activity','Live','98 of 100 points on the pitch line were within half a semitone of our full measurement.','Loud or changing noise']];
+const ROWS=[['heard','ear','Heard as','97 % of test voices matched their dataset label, male or female. This is not a figure about you.','Weakest: a pitch of 145 to 165 Hz'],
+['pitch','audio-lines','Pitch',PRAAT.overview,'Weakest: recordings from another device'],
+['resonance','waves','Resonance','On computer-made voices, the typical error was 1.6 %.','Weakest: sound over a phone line'],
+['weight','scale','Weight and breathiness','We report a change only above 5.0 dB in weight or 2.6 dB in breathiness.','!Not good enough to compare you with other people'],
+['live','activity','Live','98 % of points on the live pitch line were close to our full measurement.','Weakest: loud noise, or noise that comes and goes']];
 const overview=()=>pg('How accurate is it?',`
 ${card('u',`<h2 id="u">What we can’t tell you yet</h2><ul class="open2"><li>${icon('users',22)}<div><h3>Trans and non‑binary voices</h3><p>Accuracy for these voices is not established.</p></div></li><li>${icon('ear',22)}<div><h3>How people hear you</h3><p>We have not done a listening study of our own.</p></div></li></ul>`,'unk')}
-<section class="card list" aria-labelledby="w"><h2 id="w">What we tested</h2><ul>${ROWS.map(([v,i,n,t,w])=>`<li><a class="mrow" href="${url(v)}"><span class="ic">${icon(i)}</span><span class="t"><b>${n}</b><span>${t}</span><span class="wk">${w[0]==='!'?icon('ban',16)+`<span>${w.slice(1)}</span>`:icon('triangle-alert',16)+`<span>Weakest: ${w[0].toLowerCase()+w.slice(1)}</span>`}</span></span>${icon('chevron-right')}</a></li>`).join('')}</ul></section>
-<a class="mrow card solo" href="${url('references')}"><span class="ic">${icon('book-open')}</span><span class="t"><b>References</b><span>The voices, studies and programs we used</span></span>${icon('chevron-right')}</a>`,{to:'settings',back:'Settings'});
+<section class="card list" aria-labelledby="w"><h2 id="w">What we tested</h2><ul>${ROWS.map(([v,i,n,t,w])=>`<li><a class="mrow" href="${url(v)}"><span class="ic">${icon(i)}</span><span class="t"><b>${n}</b><span>${t}</span><span class="wk">${icon(w[0]==='!'?'ban':'triangle-alert',16)}<span>${w.replace('!','')}</span></span></span>${icon('chevron-right')}</a></li>`).join('')}</ul></section>
+<a class="mrow card solo" href="${url('references')}"><span class="ic">${icon('book-open')}</span><span class="t"><b>References</b><span>The voice collections, studies and programs we used</span></span>${icon('chevron-right')}</a>`,{to:'settings',back:'Settings'});
 const heard=()=>pg('Heard as',`
-${card('a',`<div class="hero"><div>${val('a','On the side of their dataset label','97 of 100','test voices')}<p class="tx">The labels are male and female. They do not say how listeners hear a voice, and this is not a figure about you.</p><p class="tx flag">${icon('users',18)}<span>Not established for trans and non‑binary voices.</span></p></div>${dots(100,97)}</div>`)}
-${card('b',`<h2 id="b">Weakest between 145 and 165 Hz</h2><p class="tx">Average gap between our estimate and the labels, in points of 100. Less is better.</p>${bars([['Below 145 Hz','1.2',1.2],['145 to 165 Hz','8.3',8.3,1],['165 Hz and above','0.8',.8]],10)}<p class="tx">A listening study calls this pitch range ambiguous. Listeners use resonance as well.</p>`)}
-<div class="two">${card('c',`<h2 id="c">Listeners’ ratings</h2><p class="tx">Agreement with other people’s ratings of how feminine 299 voices sound. 0 is none, 1 is full.</p>${bars([['All voices','Good, 0.83',.83],['Labelled male','Moderate, 0.41',.41],['Labelled female','Nearly none, 0.11',.11,1]],1)}`)}
-${card('d',`<h2 id="d">One short reading</h2><p class="tx">One reading says less than many. For about 2 in 10 voices, it could land near “Ambiguous”.</p>${dots(10,8,'ten')}`)}</div>
-${about([['Tested','16 December 2026. One short reading: a simulation, 22 December 2026.'],['Voices','1,254 speakers new to the model. For pitch, about 2,970 others. In a third collection, more than 9 in 10 were on the side of their label.'],['Not known','If each label is how that person describes themselves.']],['commonvoice','librispeech','saa','ears','librittsp','vctk','gelfer','hillenbrand'])}
+${card('a',`<div class="hero"><div>${val('a','Matches the dataset label','97 %')}<p class="tx"><b>This is not a figure about you.</b></p><p class="tx">Each test voice came with a label, male or female. This is the share of voices where our estimate fell on the same side. The label does not say how listeners hear the voice.</p><p class="tx flag">${icon('users',18)}<span>Not established for trans and non‑binary voices.</span></p></div>${dots(100,97)}</div>`)}
+${card('b',`<h2 id="b">Weakest at a pitch of 145 to 165 Hz</h2><p class="tx">The average gap between our estimates and the labels, in percentage points. Lower is better.</p>${bars([['Below 145 Hz','1.2',1.2],['145 to 165 Hz','8.3',8.3,1],['165 Hz and above','0.8',.8]],10)}<p class="tx">A listening study also treats this range as ambiguous. Listeners use resonance as well as pitch.</p>`)}
+${card('c',`<h2 id="c">Agreement with listeners</h2><p class="tx">Other people rated how feminine 299 of these voices sound. At 1, our estimate follows their ratings fully. At 0, it does not follow them at all.</p>${bars([['All voices','Good, 0.83',.83],['Labelled male','Moderate, 0.41',.41],['Labelled female','Nearly none, 0.11',.11,1]],1)}`)}
+${card('d',`<h2 id="d">One short reading is less certain</h2><p class="tx">In the main test, we combined all recordings of each voice. With one short reading, about 2 in 10 voices could come out near “Ambiguous”.</p>${dots(10,8,'ten')}`)}
+${about([['Date','Main test: 16 December 2026. One short reading: a simulation, 22 December 2026.'],['Voices','1,254 people whose voices were new to our model. The pitch test used about 2,970 other people.'],['Second check','In a collection recorded without echo, more than 9 in 10 voices matched their label.'],['Not known','If each label is how that person describes themselves.']],['commonvoice','librispeech','saa','ears','librittsp','vctk','gelfer','hillenbrand'])}
 <a class="lnk" href="${url('why')}">${icon('circle-help',18)}How the estimate works</a>`,{badge:testing});
+const REAL='even when nothing has changed. We report a change only when it is larger than this.';
 const pitch=()=>pg('Pitch',`
-${card('a',`${val('a','Difference from Praat, 19 of 20 voices',`−${Math.abs(PRAAT.lo).toFixed(1)} to +${PRAAT.hi.toFixed(1)}`,'semitones')}${ruler(PRAAT.lo,PRAAT.hi,6,'semitones')}<p class="tx">Praat is another program that measures pitch. It can be wrong too, so this shows agreement, not the exact error.</p>`)}
-${card('b',`${val('b','Smallest change we count','3.8','semitones')}${ruler(-3.8,3.8,6,'semitones')}<p class="tx">Between two recordings of one person, a smaller change can be chance. We count changes on the same microphone only.</p><p class="tx flag">${icon('triangle-alert',18)}<span>Another device can move pitch much more: ± 10.0 semitones in a small test of 10 people.</span></p>`)}
-${about([['Tested',`Praat: ${PRAAT.date}. Another recording: 17 December 2026.`],['Voices',`${PRAAT.voices} people reading aloud. About 70 people with more than one recording.`],['Not known','The exact error, and how phones and other rooms change it.']],['praat','librispeech','vctk','commonvoice'])}`);
+${card('a',`<h2 id="a">Compared with another program</h2><p class="tx">${PRAAT.overview.replace('another pitch program','another program that measures pitch')} A semitone is the step from one piano key to the next.</p>${ruler(PRAAT.lo,PRAAT.hi,6,'semitones')}<p class="cap">Shaded: 19 of 20 voices, from ${Math.abs(PRAAT.lo).toFixed(1)} below Praat to ${PRAAT.hi.toFixed(1)} above.</p><p class="tx">Praat can be wrong too, so this shows agreement, not our exact error.</p>`)}
+${card('b',`${val('b','Smallest pitch change we report','3.8','semitones')}<p class="tx">Your pitch differs between recordings, ${REAL}</p>${ruler(-3.8,3.8,6,'semitones')}<p class="cap">Shaded: too small to report.</p><p class="tx flag">${icon('triangle-alert',18)}<span>Use the same microphone. With another device, the limit would be about 10 semitones, from a small test of 10 people.</span></p>`)}
+${about([['Date',`Praat: ${PRAAT.date}. Repeat recordings: 17 December 2026.`],['Voices',`Praat: ${PRAAT.voices} people reading aloud. Repeat recordings: about 70 people with more than one recording.`],['Not known','Our exact error, and how phones and other rooms affect it.']],['praat','librispeech','vctk','commonvoice'])}`);
 const resonance=()=>pg('Resonance',`
-${card('a',`${val('a','Typical error, computer-made voices','1.6 %','')}${bars([['Clean sound','1.6 %',1.6],['Phone line','4.3 %',4.3,1]],10)}<p class="tx">We know the right answer for a computer-made voice. For a real voice nobody does, so the error there is not known.</p>`)}
-${card('b',`${val('b','Smallest change we count','7.6 %','')}${ruler(-7.6,7.6,10,'%')}<p class="tx">Between two recordings of one person, a smaller change can be chance.</p>`)}
-${about([['Tested','Computer-made voices: 15 December 2026. Another recording: 17 December 2026.'],['Voices','120 computer-made voices. About 70 people with more than one recording.'],['Not known','The error on real voices.']],['vtl','commonvoice'])}`);
+${card('a',`${val('a','Typical error on computer-made voices','1.6 %')}<p class="tx">We know the right answer for a computer-made voice. For a real voice nobody does, so our error there is not known.</p>${bars([['Clear sound','1.6 %',1.6],['Sound over a phone line','4.3 %',4.3,1]],10)}`)}
+${card('b',`${val('b','Smallest resonance change we report','7.6 %')}<p class="tx">Your resonance differs between recordings, ${REAL}</p>${ruler(-7.6,7.6,10,'%')}<p class="cap">Shaded: too small to report.</p>`)}
+${about([['Date','Computer-made voices: 15 December 2026. Repeat recordings: 17 December 2026.'],['Voices','120 computer-made voices. Repeat recordings: about 70 people with more than one recording.'],['Not known','Our error on real voices.']],['vtl','commonvoice'])}`);
 const weight=()=>pg('Weight and breathiness',`
-<div class="two">${card('a',`${val('a','Weight, smallest change we count','5.0','dB')}${ruler(-5,5,6,'dB')}`)}${card('b',`${val('b','Breathiness, smallest change we count','2.6','dB')}${ruler(-2.6,2.6,6,'dB')}`)}</div>
-<p class="tx lead">Between two recordings of one person, smaller changes can be chance.</p>
-${card('c',`<div class="ban">${icon('ban',22)}<div><h2 id="c">Not compared with other voices</h2><p class="tx">We tested that, and it failed: the values did not repeat closely enough. The app compares you only with yourself.</p></div></div>`)}
-${about([['Tested','Same person: 21 December 2026. Other voices: 17 December 2026.'],['Voices','Audiobook readers in different chapters: 91 for weight, 146 for breathiness.'],['Not known','If the numbers match what people hear, and how phones change them.']],['librispeech','commonvoice','iseli','houde'])}`);
+<div class="two">${card('a',`${val('a','Smallest weight change we report','5.0','dB')}${ruler(-5,5,6,'dB')}<p class="cap">Shaded: too small to report.</p>`)}${card('b',`${val('b','Smallest breathiness change we report','2.6','dB')}${ruler(-2.6,2.6,6,'dB')}<p class="cap">Shaded: too small to report.</p>`)}</div>
+<p class="tx">Both differ between recordings, ${REAL}</p>
+${card('c',`<div class="ban">${icon('ban',22)}<div><h2 id="c">Not compared with other people</h2><p class="tx">We tested if one person’s values stay steady enough to compare people. They do not. The app compares you only with your own recordings.</p></div></div>`)}
+${about([['Date','Repeat recordings: 21 December 2026. Comparing people: 17 December 2026.'],['Voices','People reading different chapters of audiobooks: 91 for weight, 146 for breathiness.'],['Not known','If the numbers match what people hear, and how phones affect them.']],['librispeech','commonvoice','iseli','houde'])}`);
 const live=()=>pg('Live',`
-${card('a',`${val('a','Pitch line, within half a semitone','98 of 100','points')}<p class="tx">Compared with our own full measurement of the same recording.</p><h3 class="bh">How much of your voice is drawn</h3>${bars([['Quiet room','83 of 100',83],['Loud noise','62 of 100',62,1]],100)}`)}
-${card('b',`${val('b','Breathiness, in steady noise','92 of 100','readings')}<p class="tx">These stayed within 1.3 dB of the same voice without noise.</p><h3 class="bh">Readings that stay close</h3>${bars([['Steady room noise','92 of 100',92],['One other person talking','82 of 100',82],['Noise that comes and goes','78 of 100',78,1]],100)}`)}
-<p class="tx lead flag">${icon('ban',18)}<span>Live resonance is not shown. It did not pass its noise test.</span></p>
-${about([['Tested','Pitch line: 22 December 2026. Breathiness: 23 December 2026.'],['Voices','24 people for the pitch line, 240 for breathiness. A computer added the noise.'],['Not known','How it does on phones, or when you speak up over noise.']],['librispeech','commonvoice','demand','arte','pyin'])}`);
+${card('a',`${val('a','Live pitch close to our full measurement','98 %')}<p class="tx">The share of points on the live line within half a semitone of the pitch we measure from the whole recording afterwards.</p><h3 class="bh">How much speech gets a line</h3>${bars([['Quiet','83 %',83],['Loud noise','62 %',62,1]],100)}`)}
+${card('b',`${val('b','Live breathiness steady in noise','92 %')}<p class="tx">The share of readings in steady noise that stayed within 1.3 dB of the same voice without noise.</p><h3 class="bh">The same share in other noise</h3>${bars([['Steady noise','92 %',92],['One other person talking','82 %',82],['Noise that comes and goes','78 %',78,1]],100)}`)}
+<p class="tx flag">${icon('ban',18)}<span>Live resonance is not shown. It did not pass our noise test.</span></p>
+${about([['Date','Pitch: 22 December 2026. Breathiness: 23 December 2026.'],['Voices','24 people for pitch, 240 for breathiness. We added the noise by computer.'],['Not known','How well it works on phones, or when you raise your voice over noise.']],['librispeech','commonvoice','demand','arte','pyin'])}`);
 const references=()=>pg('References',`
 ${card('o',`<h2 id="o">The results are our own</h2><p class="tx">We ran the tests. The people below made the voices, studies and programs we used. They have not checked our results.</p><a class="btn" href="https://github.com/vocalotl/vocalotl">${icon('external-link',18)}Our test data and code</a>`)}
 ${REFS.map(([g,i,rs],k)=>card('g'+k,`<div class="ch"><span class="ic">${icon(i,22)}</span><h2 id="g${k}">${g}</h2></div><ul class="refs">${rs.map(r=>`<li id="ref-${r[0]}" tabindex="-1" class="${Q.get('ref')===r[0]?'here':''}"><h3>${r[1]}</h3><p>${r[2]}</p><p class="cit">${r[3].replace('& P','&amp; P')}</p><a href="${r[4]}">${icon('external-link',16)}<span>${r[4].replace('https://','').replace(/\/$/,'')}</span></a></li>`).join('')}</ul>`)).join('')}`);
@@ -393,7 +393,7 @@ const why=()=>`<div class="page"><p class="ann">The foot of “How it works”. 
 /* ---------- numbers: [shown, file, exact text in the file, how] ---------- */
 const SOURCES=[
 [
-"97 of 100; 1,254",
+"97 %; 1,254",
 "bench/m3/results/locked/test1_locked_fold.txt",
 "Reliability (all speakers, 10 bins of P(F))",
 "the table under this heading; derived, see above; rounded down"
@@ -465,7 +465,7 @@ const SOURCES=[
 ""
 ],
 [
-"± 10.0; 10",
+"about 10; 10",
 "docs/research/pitch-sdc-locked-results.md",
 "| different native sample rate (device proxy) | 10.00 [2.03, 15.81] st (n 10) |",
 ""
@@ -525,7 +525,7 @@ const SOURCES=[
 ""
 ],
 [
-"98 of 100",
+"98 %",
 "docs/research/live-pitch-round4-results.md",
 "| **A3** within 50 cents, clean | 99.97 % | 98.2 % |",
 "half a semitone is 50 cents"
@@ -537,31 +537,31 @@ const SOURCES=[
 ""
 ],
 [
-"83 of 100",
+"83 %",
 "docs/research/live-pitch-round4-results.md",
 "| Missed voice, clean (reported) | 4.1 % | 17.2 % |",
 "100 − 17.2"
 ],
 [
-"62 of 100",
+"62 %",
 "docs/research/live-pitch-round4-results.md",
 "| Missed voice, 30 / 20 / 10 dB | 8.8 / 12.1 / 19.9 % | 19.4 / 24.2 / 38.1 % |",
 "100 − 38.1"
 ],
 [
-"92 of 100",
+"92 %",
 "docs/research/live-breath5-results.md",
 "| The same in steady noise, % | 7.7; 5.3; 0.3; 4.4 | 7.8; 5.6; 0.3; 4.4 | 7.8; 5.6; 0.3; 4.4 |",
 "100 − 7.8, last column"
 ],
 [
-"78 of 100",
+"78 %",
 "docs/research/live-breath5-results.md",
 "| the same: readings over 1.3 dB off, % | 22.8; 23.3 | 21.5; 21.9 | 21.2; 21.7 |",
 "100 − 21.7, the worse of two kinds"
 ],
 [
-"82 of 100",
+"82 %",
 "docs/research/live-breath5-results.md",
 "18 % of the readings are more than 1.3 dB off with all three",
 "100 − 18"
@@ -580,15 +580,15 @@ const notes=()=>`<main class="notes" style="padding-bottom:64px"><h1>Build notes
 <h2>Ways in</h2><ul><li>Main: Settings, Measurement. No navigation tab: it is read once, not used daily.</li><li>The end of “How this is measured” on a result opens the overview.</li><li>The button at the foot of “How it works” opens Heard as.</li></ul>
 <h2>Two pages, two questions</h2><ul><li><code>#/perception</code> (“How it works”) keeps what the estimate uses: cues, ranges, limits. It has no test results.</li><li><code>#/accuracy/heard-as</code> has the test results only, and links back to it.</li><li><code>#/perception/evidence</code> goes away. The old address opens <code>#/accuracy/heard-as</code>. <code>perceptionEvidence.ts</code> becomes <code>accuracy.ts</code>, the only file with these numbers.</li></ul>
 <h2>Left out on purpose</h2><ul><li>All result tables. The References page links to our public repository for them.</li><li>Tables with groups under 10 voices must not come back: ten score steps, EARS bands, five-band table, “less certain” by dataset, shifted-voice counts.</li></ul>
-<h2>Type</h2><ul><li>A figure is a labelled value, as in <code>MetricCard</code>: label, value, unit. The sentence under it is a full sentence in body type.</li><li>Labels are the card’s h2 in label style. Other cards use the ordinary h2.</li></ul>
+<h2>Type</h2><ul><li>A large value is only a number and its unit, in the <code>MetricCard</code> value style. What it is a share of is in the sentence below.</li><li>The name above it is the card’s ordinary h2, in normal case, and makes sense alone. A card without one clear number has no large value.</li></ul>
 <h2>Components</h2><ul><li>As they are: <code>Card</code>, <code>Badge</code>, <code>Button</code>, the Settings row, Lucide icons, tokens.</li><li>New, small, no library: <code>DotCount</code>, <code>BarList</code>, <code>ChanceRuler</code>, <code>AboutTests</code>.</li></ul>
 <h2>States</h2><ul><li>No loading, empty or error state: the text is in the app and works offline. Links to publishers need a connection.</li><li>The pages have nothing about the person. They are the same for everyone, also when the estimate is hidden.</li><li>Only things you can tap change on hover.</li></ul>
-<h2>Screen reader and focus</h2><ul><li>Dots, bars and rulers are <code>aria-hidden</code>. The text beside each says the same, for example “145 to 165 Hz · weakest, 8.3”.</li><li>On each page change, focus goes to the h1. From a source link, focus goes to that entry on References, marked with a bar at its side.</li><li>An overview row is one link: name, result, weakest point.</li><li>Weakest rows: the word, bold text and an ink bar, not colour alone. Missed dots are rings.</li></ul>
+<h2>Screen reader and focus</h2><ul><li>Dots, bars and rulers are <code>aria-hidden</code>. The text beside each says the same, for example “Weakest: 145 to 165 Hz, 8.3”.</li><li>On each page change, focus goes to the h1. From a source link, focus goes to that entry on References, marked with a bar at its side.</li><li>An overview row is one link: name, result, weakest point.</li><li>Weakest rows: a warning icon, bold text and an ink bar, not colour alone. The word “Weakest” is there for screen readers. Missed dots are rings.</li></ul>
 <h2>References</h2><ul><li>Each entry was checked on 23 December 2026 against the DOI record, the publisher or the project’s own page.</li><li>An entry says what we used it for. It is never given as the source of our own result.</li><li>LibriSpeech’s labels were given by the corpus authors, not by the speakers.</li></ul>
 <h2>Test for the numbers</h2><ul><li>Keep <code>SOURCES</code> beside the numbers. <code>accuracy.test.ts</code>: every quoted text must be in its file, and every number on the seven pages must be rebuilt from it by the rule in “How”.</li><li>A second test: no count from 0 to 9, no “n of m” that leaves 1 to 9, and no file name on a page.</li><li>The Praat comparison is one constant, <code>PRAAT</code>.</li></ul>
-<h2>Derived numbers</h2><ul><li><b>97 of 100</b> is not printed in the report. The ten score steps give count and share labelled female. Only one whole number of voices fits each step, so the sum is exact: 97.4 %. “Side” means a score under or over 0.5.</li><li><b>EARS</b> is done the same way and shown only as “more than 9 in 10”: the exact figure would give away a group under 10. For the same reason some rows below name a heading and not its text.</li><li>“2 in 10” is a simulation on map voices, each left out of the fit. It is not a test.</li></ul>
+<h2>Derived numbers</h2><ul><li><b>97 %</b> is not printed in the report. The ten score steps give count and share labelled female. Only one whole number of voices fits each step, so the sum is exact: 97.4 %. “Side” means a score under or over 0.5.</li><li><b>EARS</b> is done the same way and shown only as “more than 9 in 10”: the exact figure would give away a group under 10. For the same reason some rows below name a heading and not its text.</li><li>“2 in 10” is a simulation on map voices, each left out of the fit. It is not a test.</li></ul>
 <h2>Number sources</h2>${tb(['Shown','File','Text in the file','How'],SOURCES.map(r=>[r[0],r[1],r[2].replace(/</g,'&lt;'),r[3]||'as printed or rounded']))}
-<h2>Checked on this mockup</h2><ul><li>43 figures were rebuilt from the result files by a separate script and found on their pages. No file name, model statistic or “middle” is on a page.</li><li>No overflow at 320, 390, 768 and 1280 px, light and dark, or with text at 200 %. Text contrast is at least 4.5:1. Everything you can tap is at least 44 px.</li><li>Keyboard order follows the page and focus is always visible. Not done: a pass with a real screen reader.</li></ul>
+<h2>Checked on this mockup</h2><ul><li>44 figures were rebuilt from the result files by a separate script and found on their pages. No file name, model statistic or “middle” is on a page.</li><li>No overflow at 320, 390, 768 and 1280 px, light and dark, or with text at 200 %. Text contrast is at least 4.5:1. Everything you can tap is at least 44 px.</li><li>Keyboard order follows the page and focus is always visible. Not done: a pass with a real screen reader.</li></ul>
 
 </main>`;
 
