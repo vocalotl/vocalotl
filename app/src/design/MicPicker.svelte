@@ -52,7 +52,9 @@
         ><span class="sr-only">Microphone: </span
         >{label ? shortMicLabel(label) : 'Microphone'}</span
       >
-      <ChevronDown size={12} aria-hidden="true" />
+      {#if !disabled}
+        <ChevronDown size={12} aria-hidden="true" />
+      {/if}
     </button>
   {/snippet}
 </ActionMenu>
@@ -80,7 +82,6 @@
   }
   :global(.micpick:disabled) {
     cursor: default;
-    opacity: 0.7;
   }
   :global(.micpick svg) {
     flex: none;

@@ -22,6 +22,7 @@
     guide = null,
     gap = null,
     current = false,
+    prompt = true,
     label,
   }: {
     frames: Frame[];
@@ -32,6 +33,8 @@
     guide?: 'glide' | 'hold' | null;
     gap?: 'silent' | 'noise' | null;
     current?: boolean;
+    /** Ask to speak while there is no reading. */
+    prompt?: boolean;
     label: string;
   } = $props();
 
@@ -311,7 +314,7 @@
         data-testid="live-gap-label"
         >{gap === 'noise' ? 'Noise' : 'No voice'}</text
       >
-    {:else if !points.length}
+    {:else if !points.length && prompt}
       <text bind:this={emptyText} x={P.l + 8} y={emptyY} class="empty"
         >Speak and your pitch appears</text
       >

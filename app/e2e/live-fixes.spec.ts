@@ -768,11 +768,19 @@ const faults = (page: Page) =>
   });
 const broken = (page: Page, names: string[]) =>
   page.addInitScript(
-    (n) => void ((window as unknown as Broken).__broken = n),
+    // until `fix`, also over a reload
+    (n) =>
+      void (
+        sessionStorage.getItem('fixed') ||
+        ((window as unknown as Broken).__broken = n)
+      ),
     names,
   );
 const fix = (page: Page) =>
-  page.evaluate(() => void ((window as unknown as Broken).__broken = []));
+  page.evaluate(() => {
+    sessionStorage.setItem('fixed', '1');
+    (window as unknown as Broken).__broken = [];
+  });
 
 test('a breathiness worker that fails does not keep Live from starting, and is tried again at the next Start', async ({ page }) => {
   const voice = await installFakeVoice(page, { noise: ['white', 0.0005] });
@@ -805,17 +813,21 @@ test('a breathiness worker that fails does not keep Live from starting, and is t
   );
 });
 
-test('a pitch worker that fails ends Start: the microphone closed and an error; the next Start works', async ({ page }) => {
+test('a pitch worker that fails ends Start: the microphone closed, an error and Reload; then Start works', async ({ page }) => {
   const voice = await installFakeVoice(page);
   await faults(page);
   await broken(page, ['livepitch']);
   await page.goto('./#/live');
   await start(page);
-  await expect(page.getByTestId('error')).toContainText('could not start');
-  await expect(page.getByTestId('live-state')).toHaveText('Ready');
+  await expect(page.getByTestId('error')).toContainText('Live could not start');
+  await expect(page.getByTestId('error')).toContainText('Reload the page.');
+  await expect(page.getByTestId('live-state')).toHaveText('Not started');
   await expect.poll(async () => (await voice.tracks()).live).toBe(0);
-  await expect(page.getByTestId('live-start')).toBeEnabled();
+  await expect(page.getByTestId('live-start')).toHaveCount(0);
+  await expect(page.getByTestId('live-reload')).toBeFocused();
   await fix(page);
+  await page.getByTestId('live-reload').click();
+  await expect(page.getByTestId('live-state')).toHaveText('Ready');
   await start(page);
   await expect(page.getByTestId('live-state')).toHaveText('Listening');
   await expect(page.getByTestId('error')).toHaveCount(0);
@@ -835,7 +847,7 @@ test('the microphone goes away while Start is still waiting: Live does not say L
   await voice.unplug();
   await expect(page.getByTestId('error')).toContainText('Microphone lost');
   await page.waitForTimeout(2500);
-  await expect(page.getByTestId('live-state')).toHaveText('Ready');
+  await expect(page.getByTestId('live-state')).toHaveText('Stopped');
   await expect(page.getByTestId('live-stop')).toHaveCount(0);
 });
 

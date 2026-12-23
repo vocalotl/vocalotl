@@ -250,6 +250,13 @@ export class LiveSession {
     this.first = this.frames[0]?.i ?? 0;
   }
 
+  /** Calls `then` if the pitch worker fails while this session is in use. */
+  onFail(then: () => void) {
+    this.#pitch.failed.catch(() => {
+      if (!this.#stopped) then();
+    });
+  }
+
   /** Start listening, once the pitch worker is ready (breathiness joins when its own worker is). Rejects if the pitch worker
    *  fails; does nothing if the session was stopped meanwhile. */
   async start(onLevel?: (rms: number, clipped: number, n: number) => void) {

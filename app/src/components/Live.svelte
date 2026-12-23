@@ -2,11 +2,17 @@
   // Live (design: docs/design/mockups/live.html, live-target.html; docs/design/live.md). The microphone is read as it comes:
   // nothing is recorded or saved, the page makes no request, and the last 60 s of audio stay in memory for the replay
   // until the screen is left. Pitch and breathiness are on; the others sit behind flags (lib/livemeasures.ts).
-  import { onDestroy, onMount, untrack } from 'svelte';
-  import { explainError, MIC_LOST } from '../lib/errors';
+  import { onDestroy, onMount, tick as flushed, untrack } from 'svelte';
+  import {
+    LIVE_NOT_STARTED,
+    LIVE_STOPPED,
+    MIC_LOST,
+    NO_MIC_ACCESS,
+  } from '../lib/errors';
   import Mic from '@lucide/svelte/icons/mic';
   import Square from '@lucide/svelte/icons/square';
   import Repeat from '@lucide/svelte/icons/repeat';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Headphones from '@lucide/svelte/icons/headphones';
   import TrendingUp from '@lucide/svelte/icons/trending-up';
@@ -23,8 +29,9 @@
   import LiveLane from './LiveLane.svelte';
   import LiveTargetSheet from './LiveTargetSheet.svelte';
   import ClipButton from './ClipButton.svelte';
+  import ErrorMessage from './ErrorMessage.svelte';
   import Button from '../design/Button.svelte';
-  import { LiveMic } from '../lib/livemic.svelte';
+  import { LiveMic, startError } from '../lib/livemic.svelte';
   import LiveSwatch from './LiveSwatch.svelte';
   import { LiveSession, warmUp } from '../lib/liveclient';
   import { HOP_S, reading, type Frame } from '../lib/livepitch';
@@ -151,11 +158,15 @@
     } catch (e) {
       if (session !== s) return;
       stop();
-      pm.error = explainError(e);
+      pm.error = startError(e);
       return;
     }
     // stopped while waiting (the microphone went away, or the screen was left): `stop` has ended it, or another has started
     if (session !== s) return;
+    s.onFail(() => {
+      stop();
+      pm.error = LIVE_STOPPED;
+    });
     axisHeld = axisFor(target, startHz, own);
     t0 = performance.now();
     heardS = 0;
@@ -204,6 +215,44 @@
     held = [];
     heldBreath = null;
     done = false;
+  }
+  // A failure is brought into view, and the focus goes to the dock's button: the one that says what now.
+  let message: ErrorMessage | undefined = $state();
+  let dockEl: HTMLDivElement | undefined = $state();
+  const focusAction = () =>
+    void flushed().then(() =>
+      dockEl?.parentElement
+        ?.querySelector<HTMLElement>('[data-action]')
+        ?.focus({ preventScroll: true }),
+    );
+  $effect(() => {
+    if (!pm.error || starting) return;
+    untrack(() => {
+      void flushed().then(() => message?.reveal());
+      focusAction();
+    });
+  });
+  const retry = $derived(pm.error === LIVE_STOPPED || pm.error === MIC_LOST);
+  const word = $derived(
+    pm.error
+      ? retry
+        ? 'Stopped'
+        : 'Not started'
+      : listening
+        ? 'Listening'
+        : starting
+          ? 'Starting'
+          : done
+            ? 'Done'
+            : 'Ready',
+  );
+  // the target sheet keeps Listening and Stop while the microphone is opening or on
+  const running = $derived(listening || starting);
+  let stopped = $state(false);
+  function stopInSheet() {
+    stop();
+    stopped = true;
+    focusAction();
   }
   function again() {
     local.stop();
@@ -286,6 +335,7 @@
   }
   function openSheet() {
     draft = choice;
+    stopped = false;
     sheet = true;
   }
   function use() {
@@ -310,19 +360,20 @@
 <LiveShell
   title={sheet ? 'Target' : 'Live'}
   onclose={leave}
-  mic={sheet ? undefined : pm.label}
+  mic={pm.label}
   mics={pm.mics}
   micId={pm.id}
-  micLocked={listening}
-  onmic={sheet ? undefined : (id) => void pick(id)}
+  micLocked={listening || (sheet && starting)}
+  onmic={(id) => void pick(id)}
   onmics={() => void pm.refresh()}
+  tallDock={sheet && running}
 >
+  {#if pm.error}
+    <ErrorMessage bind:this={message} message={pm.error} />
+  {/if}
   {#if sheet}
     <LiveTargetSheet choice={draft} {goal} {startHz} axis={sheetAxis} ontarget={(c) => (draft = c)} />
   {:else}
-    {#if pm.error}
-      <p class="notice" role="alert" data-testid="error">{pm.error}</p>
-    {/if}
     <div class="lvgrid">
       <div class="lvctl" data-pop>
         <button type="button" class="tchip" data-testid="target-chip" aria-label={chipReady ? `Target: ${choiceName(choice, goal)}. Change` : 'Target. Change'} onclick={openSheet}>
@@ -365,7 +416,7 @@
             <span class="sr-only" role="status" data-testid="live-announce">{announced}</span>
           </div>
           <div class="num1"><span class="big" class:dim={hzNow === null} data-testid="pitch-hz">{hzNow === null ? '—' : Math.round(hzNow)}</span><span class="unit">Hz</span></div>
-          <LiveTrace {frames} {from} {target} {axis} {guide} {gap} current={listening} {label} />
+          <LiveTrace {frames} {from} {target} {axis} {guide} {gap} current={listening} {label} prompt={!pm.error} />
           {#each measures as m (m)}
             {#if m === 'breathiness'}
               <LiveLane id={m} state={breathNow} pos={breathValue !== null && usual !== null ? lanePos(breathValue, usual) : null} verdict={breathValue !== null && usual !== null ? verdict(breathValue, usual) : null} />
@@ -403,22 +454,37 @@
   {/if}
   {#snippet dock()}
     {#if sheet}
-      <div class="dockl"></div>
-      <Button variant="primary" size="lg" icon={Check} onclick={use} data-testid="target-use">Use</Button>
-    {:else}
-      <div class="dockl">
+      <div class="use" class:run={running}>
+        <Button variant="primary" size="lg" icon={Check} onclick={use} data-testid="target-use" data-action>Use</Button>
+      </div>
+    {/if}
+    <div class="dockl" class:off={sheet && !running} bind:this={dockEl}>
+      {#if sheet}
         <div>
-          <b data-testid="live-state">{listening ? 'Listening' : starting ? 'Starting' : done ? 'Done' : 'Ready'}</b>
+          <b role="status" class:sr-only={!running} data-testid="live-state">{running ? word : stopped || retry ? 'Stopped' : ''}</b>
+          {#if running}<div class="xs muted">Nothing is saved.</div>{/if}
+        </div>
+      {:else}
+        <div>
+          <b data-testid="live-state">{word}</b>
           <div class="xs muted">Nothing is saved.</div>
         </div>
-      </div>
-      {#if listening}
-        <button type="button" class="btn secondary lg stop" onclick={stop} data-testid="live-stop"><Square size={18} aria-hidden="true" />Stop</button>
-      {:else if done}
-        <Button variant="primary" size="lg" icon={Repeat} onclick={again} data-testid="live-again">Again</Button>
-      {:else}
-        <Button variant="primary" size="lg" icon={Mic} onclick={() => void start()} disabled={starting} data-testid="live-start">Start</Button>
       {/if}
+    </div>
+    {#if listening}
+      <button type="button" class="btn secondary lg stop" onclick={sheet ? stopInSheet : stop} data-testid="live-stop" data-action={sheet ? undefined : true}><Square size={18} aria-hidden="true" />Stop</button>
+    {:else if sheet}
+      {#if starting}
+        <div class="last">
+          <Button variant="primary" size="lg" icon={Mic} disabled data-testid="live-start">Start</Button>
+        </div>
+      {/if}
+    {:else if pm.error === LIVE_NOT_STARTED}
+      <Button variant="primary" size="lg" icon={RotateCw} onclick={() => location.reload()} data-testid="live-reload" data-action>Reload</Button>
+    {:else if retry || (done && !pm.error)}
+      <Button variant="primary" size="lg" icon={Repeat} onclick={again} data-testid="live-again" data-action>Again</Button>
+    {:else}
+      <Button variant="primary" size="lg" icon={Mic} onclick={() => void start()} disabled={starting || pm.error === NO_MIC_ACCESS} data-testid="live-start" data-action>Start</Button>
     {/if}
   {/snippet}
 </LiveShell>
@@ -666,11 +732,26 @@
   .stop {
     border: 2px solid var(--text);
   }
-  .notice {
-    margin: 0;
-    padding: var(--sp-3) var(--sp-4);
-    border-radius: var(--r-md);
-    background: var(--warn-soft);
+  /* the target sheet: Use comes first for the keyboard, and stands right of the state; below 640 px above it */
+  .dockl.off {
+    order: -1;
+  }
+  .use {
+    display: grid;
+  }
+  @media (max-width: 639px) {
+    .use.run {
+      width: 100%;
+    }
+  }
+  @media (min-width: 640px) {
+    .use {
+      order: 1;
+    }
+    .stop,
+    .last {
+      order: 2;
+    }
   }
   @media (min-width: 640px) {
     .exs {

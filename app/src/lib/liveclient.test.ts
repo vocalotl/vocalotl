@@ -280,3 +280,29 @@ describe('preload', () => {
     expect(workers('pitch')).toHaveLength(1);
   });
 });
+
+describe('while listening', () => {
+  it.each([
+    ['throws (error event)', (w: FakeWorker) => w.crash()],
+    ['says it failed', (w: FakeWorker) => w.say({ type: 'error' })],
+  ])('tells the screen when the pitch worker %s', async (_, fail) => {
+    const { s } = await listening();
+    const gone = vi.fn();
+    s.onFail(gone);
+    fail(pitch());
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(gone).toHaveBeenCalledOnce();
+  });
+
+  it('says nothing of a session already stopped', async () => {
+    const { s } = await listening();
+    const gone = vi.fn();
+    s.onFail(gone);
+    s.stop();
+    pitch().crash();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(gone).not.toHaveBeenCalled();
+  });
+});

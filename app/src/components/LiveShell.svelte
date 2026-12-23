@@ -14,6 +14,7 @@
     micLocked = false,
     onmic,
     onmics,
+    tallDock = false,
     children,
     dock,
   }: {
@@ -25,6 +26,8 @@
     micLocked?: boolean;
     onmic?: (id: string) => void;
     onmics?: () => void;
+    /** The dock has two rows on a narrow screen: more room under the page. */
+    tallDock?: boolean;
     children: Snippet;
     dock?: Snippet;
   } = $props();
@@ -47,6 +50,7 @@
 <main
   class="stack pmain"
   class:compact={media.compact}
+  class:tall={tallDock}
   id="main"
   tabindex="-1"
   bind:this={main}
@@ -55,7 +59,7 @@
 </main>
 {#if dock}
   <section class="dock" aria-label="Controls">
-    <div class="in">{@render dock()}</div>
+    <div class="in" class:two={tallDock}>{@render dock()}</div>
   </section>
 {/if}
 
@@ -74,6 +78,9 @@
   }
   .pmain.compact {
     padding: var(--sp-5) var(--sp-4) 150px;
+  }
+  .pmain.compact.tall {
+    padding-bottom: 210px;
   }
   .pmain:focus {
     outline: none;
@@ -112,6 +119,9 @@
     .in {
       gap: var(--sp-3);
       padding: var(--sp-3) var(--sp-4);
+    }
+    .in.two {
+      flex-wrap: wrap;
     }
   }
 </style>

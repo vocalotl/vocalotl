@@ -478,10 +478,8 @@ test.describe('phone 390', () => {
     });
     await page.goto('./#/live');
     await page.getByTestId('live-start').click();
-    await expect(page.getByTestId('error')).toContainText(
-      'microphone is blocked',
-    );
-    await expect(page.getByTestId('live-state')).toHaveText('Ready');
+    await expect(page.getByTestId('error')).toContainText('Microphone blocked');
+    await expect(page.getByTestId('live-state')).toHaveText('Not started');
   });
 
   test('reduced motion: nothing animates on the Live screen', async ({ page }) => {
