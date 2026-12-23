@@ -187,3 +187,11 @@ is a fail. Power: 4000 simulated studies of 240 speakers drawn from the 320.
 - Resonance was measured in DEMAND noise only, and not with another talker.
 
 `frozen5.json` sha256: `bc4bfded4b6aec672da82a59683a2bb79d87b42712775b7cfbd0be5b3f741c4f`
+
+## Note of 2026-12-23, before any review: run numbers
+Three analysis runs named above or used for it (51251929004, 51259796058, and 51260893773 on the 80 new speakers) and two of resonance (51254153823, 51254901422)
+printed, by a cell's size, how many people were missing from it, at times under 10. The printing was fixed and the runs repeated:
+[51266178802](https://github.com/vocalotl/vocalotl/actions/runs/51266178802) and [51266215769](https://github.com/vocalotl/vocalotl/actions/runs/51266215769)
+(variants, 240 speakers), [51266252664](https://github.com/vocalotl/vocalotl/actions/runs/51266252664) (80 new speakers); resonance is the run named above. The last two gave the same
+figures; the first had been read on earlier streams and measures, and its rows now differ by up to a few points, no conclusion with them. The logs and files of the five were then deleted.
+Nothing else is changed.
