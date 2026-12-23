@@ -22,6 +22,7 @@
     guide = null,
     gap = null,
     current = false,
+    crowded = false,
     label,
   }: {
     frames: Frame[];
@@ -32,12 +33,21 @@
     guide?: 'glide' | 'hold' | null;
     gap?: 'silent' | 'noise' | null;
     current?: boolean;
+    /** The resonance dots are under it: a low window gets a shorter chart, so the card stays clear of the dock. */
+    crowded?: boolean;
     label: string;
   } = $props();
 
   let W = $state(340);
   const compact = $derived(W < 500);
-  const H = $derived(compact ? 240 : 280);
+  let windowH = $state(900);
+  const H = $derived(
+    crowded && windowH < 700
+      ? 190
+      : compact || (crowded && windowH < 840)
+        ? 240
+        : 280,
+  );
   const P = { l: 34, r: 10, t: 10, b: 24 };
   const dom = $derived(axis);
   const lg = Math.log;
@@ -144,6 +154,8 @@
     ),
   );
 </script>
+
+<svelte:window bind:innerHeight={windowH} />
 
 <div class="trace" data-testid="live-trace" bind:clientWidth={W}>
   <svg viewBox="0 0 {W} {H}" role="img" aria-label={label}>

@@ -93,7 +93,7 @@
         height={b - a}
         fill={
           band.preset
-            ? bandFill(band.preset, true, 'ld')
+            ? bandFill(band.preset, false, 'ld')
             : 'var(--accent-soft)'
         }
       />

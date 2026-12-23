@@ -72,6 +72,7 @@
 
 <div
   class="lane"
+  class:attached={!m.own}
   data-testid="lane-{id}"
   data-state={m.own ? st : needsWords ? 'needswords' : 'dots'}
 >
@@ -165,6 +166,12 @@
     border-top: 1px solid var(--border);
     padding-top: var(--sp-3);
     margin-top: var(--sp-2);
+  }
+  /* the dots belong to the pitch trace above: they share its time axis, so no rule between them */
+  .lane.attached {
+    border-top: 0;
+    padding-top: 0;
+    margin-top: 0;
   }
   .hd {
     display: flex;

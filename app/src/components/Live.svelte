@@ -381,7 +381,7 @@
             <span class="sr-only" role="status" data-testid="live-announce">{announced}</span>
           </div>
           <div class="num1"><span class="big" class:dim={hzNow === null} data-testid="pitch-hz">{hzNow === null ? '—' : Math.round(hzNow)}</span><span class="unit">Hz</span></div>
-          <LiveTrace {frames} {from} {target} {axis} {guide} {gap} current={listening} {label} />
+          <LiveTrace {frames} {from} {target} {axis} {guide} {gap} current={listening} crowded={measures.includes('resonance')} {label} />
           {#each measures as m (m)}
             {#if m === 'breathiness'}
               <LiveLane id={m} state={breathNow} pos={breathValue !== null && usual !== null ? lanePos(breathValue, usual) : null} verdict={breathValue !== null && usual !== null ? verdict(breathValue, usual) : null} />

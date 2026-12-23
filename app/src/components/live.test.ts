@@ -235,6 +235,25 @@ describe('trace axis', () => {
       low.querySelectorAll('[data-testid=live-clamp]').length,
     ).toBeGreaterThan(0);
   });
+  it('is shorter on a low window only when the resonance dots are under it', () => {
+    const height = (crowded: boolean) => {
+      const c = render(LiveTrace, {
+        props: {
+          frames: [],
+          from: 0,
+          target: band,
+          axis: [85, 250],
+          label: 'Pitch',
+          crowded,
+        },
+      }).container;
+      return c.querySelector('svg')!.getAttribute('viewBox')!.split(' ')[3];
+    };
+    const was = window.innerHeight;
+    window.innerHeight = 640;
+    expect([height(false), height(true)]).toEqual(['240', '190']);
+    window.innerHeight = was;
+  });
   it('the Start label is drawn over the line, with a halo, so the line never crosses it', () => {
     const c = render(LiveTrace, {
       props: {
