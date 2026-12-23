@@ -44,7 +44,10 @@ def fault(c, any_place):
     for k in ("value", "local"):
         if len(c[k]) != n or not all(x is None or number(x) for x in c[k]):
             return k
-    if len(c["lv"]) // UPDATE_FRAMES != n or not all(map(number, c["lv"])):
+    # the levels after the last update: up to one update's
+    if not 0 <= len(c["lv"]) - UPDATE_FRAMES * n <= UPDATE_FRAMES or not all(
+        map(number, c["lv"])
+    ):  # fmt: skip
         return "lv"
     for d in c.get("dots", []):
         if len(d) != 4 or not all(map(number, d)) or not 0 <= d[0] < d[1] <= d[2]:

@@ -157,6 +157,8 @@ class Confirm(unittest.TestCase):
             lambda u, c: u.update(id="made-up 0"),
             lambda u, c: c["value"].pop(),
             lambda u, c: c["local"].append(1),
+            lambda u, c: c["lv"].pop(),
+            lambda u, c: c["lv"].extend([0] * 11),
             lambda u, c: c["lv"].__setitem__(9, None),
             lambda u, c: c["lv"].__setitem__(9, float("nan")),
             lambda u, c: c["value"].__setitem__(40, "3"),

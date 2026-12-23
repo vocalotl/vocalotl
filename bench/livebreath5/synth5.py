@@ -28,9 +28,10 @@ def under(name, t):
 
 def cond(name, i, rng, pool, secs):
     n = round(secs / UPDATE_S)
-    a = rng.randrange(len(pool) - 10 * n)
+    a = rng.randrange(len(pool) - 10 * n - 10)
+    more = rng.randrange(11) if name.startswith("breath") else 0
     lv = []
-    for j, r in enumerate(pool[a : a + 10 * n]):
+    for j, r in enumerate(pool[a : a + 10 * n + more]):
         t = j * 0.02
         noise = -2100 - round(100 * under(name, t)) + r // 8
         lv.append(max(-2000 - r, noise) if t % 4 < 3.2 else noise)
