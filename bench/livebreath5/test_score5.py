@@ -130,6 +130,11 @@ class Criteria(unittest.TestCase):
         self.assertIsNone(D.of_sums([19, 0.4, 40, 0.4, 0, 0]))
         self.assertAlmostEqual(C.value("size", [-1.0, -2.0, -3.0]), 2 + 1.96 / 3**0.5)
 
+    def test_no_small_group_by_subtraction(self):
+        us = [{"sex": "FM"[i < 11]} for i in range(20)]  # 9 women, 11 men
+        self.assertEqual(D.by_sex(us, lambda u: 0.01).count("("), 1)
+        self.assertEqual(D.by_sex([*us, {"sex": "F"}], lambda u: 0.01).count("("), 3)
+
     def test_a_faster_rule_must_also_be_low(self):
         us = self.units()
         for u in us:

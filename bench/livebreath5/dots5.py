@@ -72,12 +72,11 @@ def cell(v, of):
 
 
 def by_sex(units, f):
-    out = []
-    for s in ("all", "F", "M"):
-        us = [u for u in units if s in ("all", u["sex"])]
-        of = S.drawn(units) // (1 if s == "all" else 2)
-        out.append(cell([x for u in us if (x := f(u)) is not None], of))
-    return "  ".join(out)
+    """All, women, men. Where one sex is under 10, neither is shown: the other and all would give it away."""
+    v = {s: [x for u in units if u["sex"] == s and (x := f(u)) is not None] for s in "FM"}  # fmt: skip
+    of = S.drawn(units)
+    hide = min(map(len, v.values())) < S.MIN_N
+    return "  ".join([cell(v["F"] + v["M"], of), *(cell([] if hide else v[s], of // 2) for s in "FM")])  # fmt: skip
 
 
 def show(units):
