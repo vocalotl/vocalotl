@@ -166,7 +166,7 @@ V7 is met already: 1.39 MB; labeller with search p95 4.7–6.9 ms (run 512017053
 - **V4:** 0.08 is one more wrong dot in about 12. A dot scatters by 10 to 12 % anyway, so that is hard to see, while the number of right dots rises by more than half.
 - **V5:** 0.01 is 1 %, a tenth of one dot's scatter, so nobody sees it. It guards against a shift that would add up over a row of dots. 0.10 between women and men is one vowel in ten: more would make the row plainly worse for one group.
 - **V6:** a hold whose value is missing for more than two fifths of the time looks broken. One hold in ten without any dot is the most a person would put down to chance.
-- **V8:** with the wrong vowel the dot is off. For "ah" the neighbours read only 1 to 3 % darker, so a third of the hold may be wrong; for "ee" there is no excuse.
+- **V8:** with the wrong vowel the dot is off. For "ah" the neighbours read only 1 to 3 % darker, so two fifths of the hold may be wrong; for "ee" there is no excuse.
 
 ### Held "oo" does not work: a limit, not a criterion
 
@@ -178,7 +178,7 @@ The new labeller shows a value during 98 % of a held "oo", but with the right vo
 
 ### One correction to the code, not the text
 
-The bias in V5 is registered from medians. The code took means until 5cda1aa; it now takes medians, and the table above is from the medians.
+The bias in V5 is registered from medians. The code took means until a9a3de6; it now takes medians, and the table above is from the medians.
 
 ### Speakers
 
