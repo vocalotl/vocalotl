@@ -558,6 +558,10 @@ def confirm(ss, model, old, cmudict, path):
                 x["ci_dot_right_minus_today"] = boot(p, today, 4, 3)
             else:
                 today = p
+            if name == "OLD+":
+                oldp = p
+            elif name == "NEW":
+                x["ci_right_minus_oldplus"] = boot(p, oldp)
             x["by_length"] = by_length(gs, tr, iv, w, ms)
             print(
                 "   ",
