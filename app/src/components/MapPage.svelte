@@ -5,10 +5,9 @@
   import type { Reference } from '../lib/reference';
   import type { MapPast, MapUser } from '../lib/mapgeom';
   import VoiceMap from './VoiceMap.svelte';
-  import type { Cues } from '../lib/analysis';
+  import type { AnalysisResult } from '../lib/analysis';
   import { loadM3Model } from '../lib/m3';
-  import { perceptionView } from '../lib/perception';
-  import type { Heard } from '../lib/heard';
+  import { perceptionView, type YourHeard } from '../lib/perception';
   import { perception } from '../lib/perceptionStore.svelte';
   import { goalState } from '../lib/goalStore.svelte';
   import { startAndLatest } from '../lib/goal';
@@ -25,19 +24,20 @@
   let sessionsRead = $state(false);
   const focusVoice = mapVoiceOf(location.hash);
   // Your own result next to the voices', only while the estimate is shown everywhere
-  let cues = $state.raw<Cues | undefined>();
-  let you = $state.raw<Heard | null | undefined>();
+  let result = $state.raw<AnalysisResult | undefined>();
+  let you = $state.raw<YourHeard | undefined>();
   $effect(() => {
-    const c = cues;
+    const r = result;
     you = undefined;
-    if (perception.setting !== 'on' || !c) return;
+    if (perception.setting !== 'on' || !r) return;
     let stale = false;
     loadM3Model().then(
       (m) => {
-        const v = perceptionView(m, c);
+        const v = perceptionView(m, r);
         if (stale) return;
         if (v.kind === 'estimate') you = v.heard;
         else if (v.kind === 'less') you = null;
+        else if (v.kind === 'band') you = 'band';
       },
       () => {}, // no model file: your result is left out
     );
@@ -59,7 +59,7 @@
     const latest = all[at];
     if (latest) {
       const c = latest.result.cues;
-      cues = c;
+      result = latest.result;
       hasAudio = !!latest.audio;
       user = {
         id: latest.id,

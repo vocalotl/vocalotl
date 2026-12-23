@@ -30,6 +30,7 @@
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
+    BAND_NO_ESTIMATE,
     perceptionView,
     type CueView,
     type PerceptionView,
@@ -51,7 +52,7 @@
   });
   const v = $derived<PerceptionView | null>(
     model && perception.setting === 'on'
-      ? perceptionView(model, session.result.cues)
+      ? perceptionView(model, session.result)
       : null,
   );
   const tiles = $derived(checkTiles(session.result));
@@ -225,6 +226,7 @@
         </div>
       {:else}
         {@const short = v.kind === 'short'}
+        {@const band = v.kind === 'band'}
         <div class="lessrow">
           <span class="bigico warn">
             {#if short}
@@ -234,11 +236,15 @@
             {/if}
           </span>
           <div class="answer" role="status" data-testid="perception-answer">
-            {short ? 'Too little speech' : 'Too noisy'}
+            {#if band}
+              {BAND_NO_ESTIMATE.title}
+            {:else}
+              {short ? 'Too little speech' : 'Too noisy'}
+            {/if}
           </div>
         </div>
         <ul class="chk" aria-label="What was checked">
-          {#each [{ ok: v.voicedS >= 2, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: tile('noise')?.status !== 'warn', label: 'Noise', value: tile('noise')?.status === 'warn' ? (tile('noise')?.value ?? '') : 'Fine' }, { ok: tile('band')?.status !== 'warn', label: 'High sounds', value: tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }] as r (r.label)}
+          {#each [{ ok: v.voicedS >= 2, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: tile('noise')?.status !== 'warn', label: 'Noise', value: tile('noise')?.status === 'warn' ? (tile('noise')?.value ?? '') : 'Fine' }, { ok: !band && tile('band')?.status !== 'warn', label: 'High sounds', value: band ? 'missing' : tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }] as r (r.label)}
             <li class:bad={!r.ok}>
               {#if r.ok}
                 <CircleCheck size={18} aria-hidden="true" />
@@ -257,9 +263,13 @@
             data-testid="perception-new"
             >New recording</Button
           >
-          <span class="xs muted"
-            >{short ? 'Read the whole passage.' : 'Try a quieter room.'}</span
-          >
+          <span class="xs muted">
+            {#if band}
+              {BAND_NO_ESTIMATE.text}
+            {:else}
+              {short ? 'Read the whole passage.' : 'Try a quieter room.'}
+            {/if}
+          </span>
         </div>
       {/if}
     </div>
