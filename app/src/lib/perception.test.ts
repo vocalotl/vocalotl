@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Cues } from './analysis';
+import type { CheckReport, Finding } from './dsp';
 import type { M3Cue, M3Model } from './m3';
 import {
   BAND_TITLE,
@@ -65,6 +66,9 @@ function cuesOf(c: Case, drop: M3Cue[] = []): Cues {
     vowelDispersion: keep('vdisp', v.vdisp),
   } as Cues;
 }
+/** A recording with these cues and nothing wrong with its microphone. */
+const view = (cues: Cues, findings: Finding[] = []) =>
+  perceptionView(model, { cues, checks: { findings } as CheckReport });
 const full = (pred: (c: Case) => boolean) =>
   cases.find(
     (c) => Object.values(c.values).every((v) => v !== null) && pred(c),
@@ -85,7 +89,7 @@ describe('bands', () => {
     for (const p of [0.02, 0.2, 0.5, 0.8, 0.97]) {
       const c = full((x) => !x.less_certain && Math.abs(x.p_true - p) < 0.15);
       if (!c) continue;
-      const v = perceptionView(model, cuesOf(c));
+      const v = view(cuesOf(c));
       expect(v.kind).toBe('estimate');
       if (v.kind !== 'estimate') continue;
       const want =
@@ -106,7 +110,7 @@ describe('bands', () => {
   });
   it('shows no number of any probability', () => {
     const c = full((x) => !x.less_certain);
-    const v = perceptionView(model, cuesOf(c));
+    const v = view(cuesOf(c));
     expect(JSON.stringify(v.kind === 'estimate' ? v.title : '')).not.toMatch(
       /%|0\.\d/,
     );
@@ -122,7 +126,7 @@ describe('typicality (less certain)', () => {
     );
     expect(lc.length).toBeGreaterThan(3);
     for (const c of lc) {
-      const v = perceptionView(model, cuesOf(c));
+      const v = view(cuesOf(c));
       expect(v.kind).toBe('less');
       if (v.kind === 'less') expect(v.unusual.length).toBeLessThanOrEqual(2);
     }
@@ -132,14 +136,14 @@ describe('typicality (less certain)', () => {
         Object.values(c.values).filter((v) => v !== null).length >= 5,
     );
     for (const c of ok.slice(0, 20))
-      expect(perceptionView(model, cuesOf(c)).kind).toBe('estimate');
+      expect(view(cuesOf(c)).kind).toBe('estimate');
   });
 });
 
 describe('missing cues', () => {
   it('a cue that cannot be measured is listed as missing and the estimate still shows; it agrees with the marginalised model', () => {
     const c = full((x) => !x.less_certain);
-    const v = perceptionView(model, cuesOf(c, ['vdisp']));
+    const v = view(cuesOf(c, ['vdisp']));
     expect(v.kind).toBe('estimate');
     if (v.kind !== 'estimate') return;
     expect(v.missing.map((m) => m.meta.id)).toEqual(['vdisp']);
@@ -148,18 +152,41 @@ describe('missing cues', () => {
   });
   it('under 2 s of voicing is "short"; too few cues for another reason is "noisy"', () => {
     const c = full((x) => !x.less_certain);
-    const short = perceptionView(model, {
+    const short = view({
       ...cuesOf(c, ['vdisp']),
       f0VoicedSeconds: 1.4,
       scaleCi: [NaN, NaN],
     } as Cues);
     expect(short.kind).toBe('short');
-    const noisy = perceptionView(model, {
+    const noisy = view({
       ...cuesOf(c, ['f2n', 'ln_speak', 'vdisp']),
       f0SdSt: NaN,
       scaleCi: [NaN, NaN],
     } as Cues);
     expect(noisy.kind).toBe('noisy');
+  });
+});
+
+describe('a band the microphone cut off', () => {
+  const cues = () => cuesOf(full((x) => !x.less_certain));
+  const band = (status: Finding['status'], value: number): Finding => ({
+    id: 'bandlimit',
+    status,
+    value,
+    detail: '',
+  });
+  it('under 5 kHz gives no result, whether or not the check was sure', () => {
+    for (const status of ['suspect', 'inconclusive'] as const)
+      expect(view(cues(), [band(status, 4900)]).kind).toBe('band');
+  });
+  it('from 5 kHz, or a passing check, changes nothing', () => {
+    const clean = view(cues());
+    expect(view(cues(), [band('suspect', 5000)])).toEqual(clean);
+    expect(view(cues(), [band('pass', 4000)])).toEqual(clean);
+  });
+  it('comes before the other reasons', () => {
+    const short = { ...cues(), f0VoicedSeconds: 1 };
+    expect(view(short, [band('suspect', 3500)]).kind).toBe('band');
   });
 });
 
@@ -177,7 +204,7 @@ describe('cue effect wording', () => {
   });
   it('the top three cues are the largest effects, strongest first', () => {
     const c = full((x) => !x.less_certain);
-    const v = perceptionView(model, cuesOf(c));
+    const v = view(cuesOf(c));
     if (v.kind !== 'estimate') throw new Error('estimate expected');
     expect(v.top).toHaveLength(3);
     const mags = v.top.map((t) => t.effect.mag);

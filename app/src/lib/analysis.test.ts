@@ -11,6 +11,8 @@ import {
   type Engines,
 } from './analysis';
 import { parseWav } from './audio';
+import type { M3Model } from './m3';
+import { perceptionView } from './perception';
 
 const data = (f: string) => resolve(process.cwd(), 'public/data', f);
 const fixture = resolve(process.cwd(), 'tests/fixtures/fixture.wav');
@@ -297,6 +299,24 @@ describe('analyzeTake: what a take comes to', () => {
       scale: 'band',
       weight: 'band',
     });
+  });
+  it('the estimate: none with the band cut, and for the clean take what it always gave', () => {
+    const model = JSON.parse(
+      readFileSync(resolve(process.cwd(), '../bench/m3/m3_model.json'), 'utf8'),
+    ) as M3Model;
+    const view = (x: Float32Array) => {
+      const t = take(x);
+      if (t.fatal) throw new Error(t.fatal.reason);
+      return perceptionView(model, t.result);
+    };
+    for (const fc of [3000, 3900, 4500])
+      expect(view(lowpass(rec.samples, fc)).kind, `${fc} Hz`).toBe('band');
+    const v = view(rec.samples);
+    if (v.kind !== 'estimate') throw new Error(v.kind);
+    expect(v.title).toBe('May sound feminine');
+    expect(v.heard.at).toBeCloseTo(0.932045, 6);
+    expect(v.heard.lo).toBeCloseTo(0.432363, 6);
+    expect(v.heard.hi).toBeCloseTo(1.232059, 6);
   });
   it('the pause noise cut at 3.5 kHz but not the voice (lossy coding, noise reduction): nothing left out', () => {
     const checks = eng.dsp.check(rec.samples, rec.rate);

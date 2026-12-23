@@ -91,7 +91,7 @@ function session(
           find('noise', noisy ? 'suspect' : 'pass', noisy ? 6 : 31),
           find('gate'),
           find('agc-release'),
-          find('bandlimit', noisy ? 'suspect' : 'pass', 4000),
+          find('bandlimit', 'pass', 4000),
         ],
       },
       flags: [],

@@ -24,9 +24,9 @@
     heardOf,
     rangeText,
     rangeTitle,
-    type Heard,
     type HeardTable,
   } from '../lib/heard';
+  import type { YourHeard } from '../lib/perception';
   import Ear from '@lucide/svelte/icons/ear';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
@@ -72,7 +72,7 @@
     /** How the voices may be heard; absent when the estimate is hidden. */
     heard?: HeardTable;
     /** Your latest result (only while the estimate is shown everywhere), null when less certain. */
-    you?: Heard | null;
+    you?: YourHeard;
     /** "Heard in between" is on: those voices are drawn as rings. */
     highlight?: boolean;
     /** The goal's target bands. */
@@ -98,15 +98,16 @@
   const i = $derived(selected?.kind === 'ref' ? selected.index : -1);
   const voice = $derived(heardOf(heard, i));
   const ringed = $derived(highlight && crossesMiddle(heard, i));
+  const mineHeard = $derived(you === 'band' ? undefined : you);
   /** The voice above, you below, on one scale; one sentence for both. */
   const lanes = $derived.by((): Lane[] => {
     if (!voice) return [];
-    const mine = you ? [{ range: you, at: you.at }] : [];
+    const mine = mineHeard ? [{ range: mineHeard, at: mineHeard.at }] : [];
     return [{ range: voice, voice: true }, ...mine];
   });
   const lanesText = $derived(
     voice
-      ? `One take: ${rangeText(voice)}.${you ? ` You: ${rangeText(you)}.` : ''}`
+      ? `One take: ${rangeText(voice)}.${mineHeard ? ` You: ${rangeText(mineHeard)}.` : ''}`
       : '',
   );
   const female = $derived(i >= 0 && reference.label[i] === 'F');
@@ -253,7 +254,7 @@
   <HeardKey
     items={[
       { mark: 'voice', text: 'One take' },
-      ...(you ? [{ mark: 'you' as const, text: 'You' }] : []),
+      ...(mineHeard ? [{ mark: 'you' as const, text: 'You' }] : []),
     ]}
   />
 {/snippet}
