@@ -93,7 +93,7 @@ What it does not catch: a wrong sentence without a number, typed evidence figure
 - Names, units and limits in `perception.ts`, `goal.ts`, `change.ts` and `voicequality.ts`; both typed preset lists in Live; the typed figures of `perceptionEvidence.ts`, `PerceptionEvidence.svelte` and `ClaimsHow.svelte`.
 - The field picks in `map_heard.py`, and `heard.ts` reading a file in `bench/`.
 - Optional fields in `Cues` that exist only for old saved results.
-- About 47 MB of tables no code reads: v2 and v21, with their stats files, and `data/clips/selection.v1.json`.
+- About 47 MB of tables no code reads: v2 and v21, with their stats files.
 - About 8 MB of v1 tables, once clips are chosen from the current values. The finished checks in `data/validation/scripts` and `validate.yml` that read them go too; git keeps them.
 
 ## Saved sessions

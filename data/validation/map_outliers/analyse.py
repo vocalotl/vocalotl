@@ -4,9 +4,10 @@ and stays private (label doubt is a judgement about single speakers).
 
   analyse.py ART_DIR LS.utterances.v3.jsonl.gz VCTK.utterances.v3.jsonl.gz PROPOSAL.json OUT.pkl
 
-ART_DIR: the artifacts of map-outliers.yml (*.npz); PROPOSAL.json: output of clip_rule.py."""
+ART_DIR: the artifacts of map-outliers.yml (*.npz); PROPOSAL.json: output of clip_rule.py.
+Finished study: the clips are the ones of the time, read from git, and clip_rule.py is in git too (957f304)."""
 
-import glob, gzip, json, os, sys, math, numpy as np, pandas as pd
+import glob, gzip, json, os, subprocess, sys, math, numpy as np, pandas as pd
 
 R = (
     os.path.abspath(
@@ -130,7 +131,11 @@ ud = pd.DataFrame(
     columns="key utt status dur snr clip vconf f0 f0g nf s slo shi ceil ntok".split(),
 )
 
-sel = json.load(open(R + "data/clips/selection.v2.json"))["clips"]
+sel = json.loads(
+    subprocess.check_output(
+        ["git", "-C", R, "show", "957f304:data/clips/selection.v2.json"]
+    )
+)["clips"]
 du = ud.set_index("utt")
 v["cP"], v["cS"] = zip(*[clipval(du.loc[sel[k]["parts"]]) for k in v.index])
 v["dP"] = 12 * np.log2(v.cP / v.P)
@@ -439,7 +444,11 @@ for n, g in (
 pr = json.load(open(prop))
 ui = {(k, u): i for i, (k, u) in enumerate(zip(key, utt))}
 ro = []
-sel = json.load(open(R + "data/clips/selection.v2.json"))["clips"]
+sel = json.loads(
+    subprocess.check_output(
+        ["git", "-C", R, "show", "957f304:data/clips/selection.v2.json"]
+    )
+)["clips"]
 for k in v.index:
     r = {}
     for n, ps in (("old", sel[k]["parts"]), ("new", pr[k]["parts"])):

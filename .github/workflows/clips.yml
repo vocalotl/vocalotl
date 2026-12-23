@@ -97,8 +97,25 @@ jobs:
           path: out
           retention-days: 30
 
-  extract:
+  selection:
     if: inputs.step == 'clips'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: The committed selection is what the rule gives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download cues-v3 -p librispeech.utterances.v3.jsonl.gz -p vctk.utterances.v3.jsonl.gz
+          python3 -I data/clips/select.py librispeech.utterances.v3.jsonl.gz vctk.utterances.v3.jsonl.gz --out again.json
+          cmp again.json data/clips/selection.json
+
+  extract:
+    needs: selection
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

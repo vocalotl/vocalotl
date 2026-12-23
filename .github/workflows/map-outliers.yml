@@ -1,7 +1,7 @@
 # Audio audit of the map voices (docs/research/prereg-map-outliers.md): dev folds only, LibriSpeech and VCTK (CC BY 4.0). Exploratory.
 #   shard  the sampled utterances of data/validation/map_outliers/sample.tsv.gz: alignment (vocalotl-dump), three pitch trackers, Praat formants,
 #          band limit, speaker embeddings
-#   clips  the same trackers and embeddings on the published clip files (release clips-v2)
+#   clips  the same trackers and embeddings on the published clip files (release clips-v2; it held the clips of 957f304 when the study ran)
 # Logs hold counts only; artifacts hold measurements per utterance, no label and no listener judgement.
 name: map-outliers
 on:

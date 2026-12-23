@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   checkClips,
   compareClips,
+  compareMade,
   referencedClips,
 } from '../../scripts/clips.mjs';
 
@@ -71,6 +72,26 @@ describe('deployed clips', () => {
     );
     expect(c.m4a.unreferenced).toEqual(['x-1']);
   });
+  it('a released clip with other parts or another length than the selection is reported', () => {
+    const clip = (parts: string[], dur_s: number) => ({ parts, dur_s });
+    const ref = { clip: ['librispeech-1', 'vctk-p225', ''], dur: [14, 9, 0] };
+    const selection = {
+      clips: {
+        'librispeech/1': clip(['1-2-0003'], 14),
+        'vctk/p225': clip(['p225_006', 'p225_007'], 9),
+      },
+    };
+    const made = structuredClone(selection);
+    made.clips['librispeech/1'].dur_s = 14.03;
+    expect(compareMade(ref, selection, made)).toEqual([]);
+    made.clips['librispeech/1'].dur_s = 14.3;
+    made.clips['vctk/p225'].parts = ['p225_006'];
+    expect(compareMade(ref, selection, made)).toEqual([
+      'librispeech-1',
+      'vctk-p225',
+    ]);
+    expect(compareMade(ref, selection, { clips: {} }).length).toBe(2);
+  });
   it('the real build data: every referenced clip name is well formed', () => {
     const f = path.join(
       import.meta.dirname,
@@ -78,6 +99,8 @@ describe('deployed clips', () => {
     );
     if (!fs.existsSync(f)) return;
     const ref = JSON.parse(fs.readFileSync(f, 'utf8'));
+    expect(ref.clip).not.toContain('');
+    expect(Math.min(...ref.dur)).toBeGreaterThanOrEqual(8);
     expect(ref.clip.length).toBe(ref.n);
     for (const c of ref.clip)
       expect(c === '' || /^(librispeech|vctk)-[\w]+$/.test(c)).toBe(true);

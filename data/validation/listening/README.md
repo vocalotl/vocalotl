@@ -5,7 +5,7 @@ Purpose: the owner rates dev voices blind (no label, speaker id or corpus shown)
 
 ## Items (`items.v1.json`, seeded, committed before any rating)
 
-`select_items.py` (stdlib only; needs the release `cues-v1` utterance tables): `python3 -I data/validation/listening/select_items.py LS.utterances.v1.jsonl.gz VCTK.utterances.v1.jsonl.gz data/validation/listening/items.v1.json`.
+`select_items.py` (stdlib only; needs the release `cues-v1` utterance tables): `python3 -I data/validation/listening/select_items.py LS.utterances.v1.jsonl.gz VCTK.utterances.v1.jsonl.gz data/validation/listening/items.v1.json CLIPS.json`. `CLIPS.json` is the clip selection of the time (`git show 957f304:data/clips/selection.v2.json`).
 Pool: the app's reference speakers (dev folds, not excluded, status ok). Groups:
 
 - **cue**: own-label posterior below 0.05 under a logistic regression of the corpus label on (ln F0 median, ln s) fitted on the pool.

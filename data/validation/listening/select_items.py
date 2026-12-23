@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Choose the items of the blinded listening audit (data/validation/listening/README.md). DEV folds only, never the test fold.
 
-usage: select_items.py LIBRISPEECH.utterances.jsonl.gz VCTK.utterances.jsonl.gz OUT.json
+usage: select_items.py LIBRISPEECH.utterances.jsonl.gz VCTK.utterances.jsonl.gz OUT.json CLIPS.json
 
 Speaker pool: dev folds of data/splits/m3_speakers.json, not in data/validation/exclusions.json, status ok, finite F0 and scale
-(the app's reference table, `data/clips/select.py reference_speakers`).
+(the app's reference table, as `map_voices` of `data/clips/select.py`).
 Groups (a speaker can be in a and b; each speaker is one item):
   cue      own-label posterior < 0.05 under a logistic regression of the corpus label on (ln F0 median, ln s), fitted on the pool
            (ridge 1e-3 on standardised features; the noise-free part, as `table_checks.py flip_model`)
@@ -12,7 +12,7 @@ Groups (a speaker can be in a and b; each speaker is one item):
            label comes from VCTK's own speaker-info.txt, not from the LibriSpeech/LibriTTS-P chain, so "no LibriTTS-P" is not a weakness there.
   control  as many speakers as cue + nolabel together, drawn from the other pool speakers by seeded hash (sha256 "SEED:key:control").
   repeat   20% of the unique items (rounded), by seeded hash, are shown a second time (new item id, same audio) for test-retest.
-Utterance: not a part of the speaker's map clip (data/clips/selection.v2.json), clean (status ok, no clipped samples, SNR known) and SNR at
+Utterance: not a part of the speaker's map clip (the selection of the time, the last argument: `git show 957f304:data/clips/selection.v2.json`), clean (status ok, no clipped samples, SNR known) and SNR at
 least the speaker's median clean SNR minus 10 log10 2 dB (the clips v2 rule); consecutive utterances (LibriSpeech: same chapter; VCTK: consecutive
 numbers) are joined with a 0.3 s gap when the run is closer to 10 s than a single utterance; the run of at most 12 s closest to 10 s wins
 (then the higher mean SNR, then the lower id). Audio: LibriSpeech and VCTK only.
@@ -267,7 +267,7 @@ def build(speakers, utt_by_speaker, map_parts):
     }
 
 
-def main(ls_path, vctk_path, out_path):
+def main(ls_path, vctk_path, out_path, clips_path):
     sp = pool()
     groups, _ = select_speakers(sp)
     want = set(groups)
@@ -276,7 +276,7 @@ def main(ls_path, vctk_path, out_path):
         utt.update(utterances(path, corpus, want))
     map_parts = {
         k: v["parts"]
-        for k, v in json.load(open(f"{ROOT}/data/clips/selection.v2.json"))[
+        for k, v in json.load(open(clips_path))[
             "clips"
         ].items()
     }
@@ -286,4 +286,4 @@ def main(ls_path, vctk_path, out_path):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

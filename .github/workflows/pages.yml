@@ -49,7 +49,7 @@ jobs:
         run: |
           set -e
           mkdir -p app/public/clips/webm app/public/clips/m4a
-          gh release download clips-v2 --pattern 'clips-*.tar' --dir "$RUNNER_TEMP/clips"
+          gh release download clips-v2 --dir "$RUNNER_TEMP/clips"
           tar -xf "$RUNNER_TEMP/clips/clips-webm.tar" -C app/public/clips/webm
           tar -xf "$RUNNER_TEMP/clips/clips-m4a.tar" -C app/public/clips/m4a
           du -sh app/public/clips/webm app/public/clips/m4a
@@ -65,7 +65,7 @@ jobs:
           npm run check
           npm test
           npm run build
-          node scripts/clips.mjs check dist/clips
+          node scripts/clips.mjs check dist/clips "$RUNNER_TEMP/clips/clips.json"
       - name: End-to-end tests (Chromium, fake microphone)
         working-directory: app
         run: |
