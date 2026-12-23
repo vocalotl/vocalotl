@@ -1,0 +1,97 @@
+# Audio audit of the map voices (docs/research/prereg-map-outliers.md): dev folds only, LibriSpeech and VCTK (CC BY 4.0). Exploratory.
+#   shard  the sampled utterances of data/validation/map_outliers/sample.tsv.gz: alignment (vocalotl-dump), three pitch trackers, Praat formants,
+#          band limit, speaker embeddings
+#   clips  the same trackers and embeddings on the published clip files (release clips-v2)
+# Logs hold counts only; artifacts hold measurements per utterance, no label and no listener judgement.
+name: map-outliers
+on:
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: "plumbing test: LibriSpeech dev-clean only"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          inc = [dict(corpus="librispeech", subset="dev-clean", shard=0, shards=1)]
+          if "${{ inputs.smoke }}" != "true":
+              inc += [dict(corpus="librispeech", subset=s, shard=0, shards=1) for s in ("dev-other", "test-clean", "test-other")]
+              inc += [dict(corpus="librispeech", subset="train-clean-360", shard=k, shards=12) for k in range(12)]
+              inc += [dict(corpus="librispeech", subset="train-other-500", shard=k, shards=16) for k in range(16)]
+              inc += [dict(corpus="vctk", subset="all", shard=k, shards=5) for k in range(5)]
+          print("matrix=" + json.dumps({"include": inc}))
+          PY
+
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Tools
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          python3 -m pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install --quiet numpy scipy soundfile pyarrow praat-parselmouth speechbrain swift-f0==0.3.0 pyreaper==0.0.11
+      - name: Build vocalotl-dump
+        working-directory: crates/pipeline
+        run: cargo build --release --bin vocalotl-dump
+      - name: CMUdict (pinned by sha256)
+        run: |
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Fetch
+        run: python3 data/validation/map_outliers/measure.py fetch --corpus ${{ matrix.corpus }} --subset ${{ matrix.subset }} --shard ${{ matrix.shard }} --shards ${{ matrix.shards }} --work work
+      - name: Align
+        run: crates/pipeline/target/release/vocalotl-dump --manifest work/manifest.tsv --cmudict cmudict.dict --out work/dump.jsonl
+      - name: Measure
+        run: |
+          mkdir -p out
+          python3 data/validation/map_outliers/measure.py run --work work --dump work/dump.jsonl --out out/${{ matrix.corpus }}-${{ matrix.subset }}-${{ matrix.shard }}.npz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapout-${{ matrix.corpus }}-${{ matrix.subset }}-${{ matrix.shard }}of${{ matrix.shards }}
+          path: out
+          retention-days: 90
+
+  clips:
+    if: ${{ !inputs.smoke }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          python3 -m pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install --quiet numpy scipy soundfile praat-parselmouth speechbrain swift-f0==0.3.0 pyreaper==0.0.11
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p webm out
+          gh release download clips-v2 -p clips-webm.tar
+          tar -xf clips-webm.tar -C webm
+          python3 data/validation/map_outliers/measure.py clips --dir webm --work work --out out/clips.npz
+      - uses: actions/upload-artifact@v4
+        with: { name: mapout-clips, path: out, retention-days: 90 }
