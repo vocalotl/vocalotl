@@ -323,3 +323,12 @@ Free speech: 9 of the 41 listed confirm speakers talked with an explore speaker 
 The labeller and the confirm streams are the same as before; the code is new, `w3_groups.py` included.
 
 `w3_frozen.json` sha256: `2e6e2a59f34477fdd04d755e22c7cd18b0676bcf609715949d3463c0475d3884`
+
+## Note of 2026-12-23, after the second review, before any confirm score
+
+The review's verdict: run as registered. Nothing above, no limit and no frozen file is changed. This note says what a pass does not cover.
+
+1. **Noise: a pass covers the labelling only.** The criteria compare a noisy dot with the same noisy recording. Against the quiet recording, `NEW` would fail V5 on explore: men read 2.3 % too bright (limit 1 %) and the gap between the sexes is 1.7 points (limit 1.5). `live-resonance-raw.md` saw +2 to +3 % already with noise 20 dB below the voice. **So dots must not be shown without a "Too noisy" gate that works and is fast enough, and the app has none yet:** its rule takes about 55 s to notice a louder room, and the faster one failed its confirm (`live-breath4-results.md`).
+2. **A held piece in which either half has no value is not shown.** The scoring does this already (`w3_eval.py`, `halves`). The engine gives such a piece out with `formants: null`, so the app has to apply the rule.
+3. **The display rule also hides a few dots in running speech,** where touching vowels last 0.3 s: on explore 0.6 % (phone), 0.5 % (clean, quiet and noise) and 2.5 % (free). About half of them were right.
+4. **Pieces before the 0.3 s point, and those after a break in a hold, count as running speech and are shown unfiltered.** V9 also leaves out the first and last 0.1 s of a hold. A held "oo" can therefore still show a wrong dot or two at its start.
