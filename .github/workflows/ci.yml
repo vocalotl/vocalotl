@@ -100,7 +100,7 @@ jobs:
             (cd "$d" && cargo test --release && cargo build --release --target wasm32-unknown-unknown)
           done
       - name: Live breathiness round 4 (the "Too noisy" rules and their streams)
-        run: cd bench/livebreath4 && cargo test --release
+        run: cd bench/livebreath4 && cargo test --release && cd ../livebreath5 && cargo test --release --locked
       # overflow checks and debug assertions, which --release drops; optimised, because at opt-level 0 the tests take 15 min on 4 cores
       - name: Debug-check tests (dsp)
         run: cd crates/dsp && CARGO_PROFILE_DEV_OPT_LEVEL=3 cargo test

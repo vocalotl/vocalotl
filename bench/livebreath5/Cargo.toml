@@ -1,0 +1,28 @@
+[package]
+name = "vocalotl-breath5"
+version = "0.1.0"
+edition = "2021"
+description = "Research: a faster \"Too noisy\" rule for the live measures (round 5). Not part of the app."
+license = "MIT"
+publish = false
+
+[lib]
+name = "breath5"
+
+[[bin]]
+name = "vocalotl-breath5"
+path = "src/main.rs"
+
+[dependencies]
+vocalotl-align = { path = "../../crates/align" }
+vocalotl-breath4 = { path = "../livebreath4" }
+vocalotl-dsp = { path = "../../crates/dsp" }
+vocalotl-pipeline = { path = "../../crates/pipeline" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+# Standalone, like the other crates: crates/pipeline is pinned as a whole tree by earlier studies.
+[workspace]
