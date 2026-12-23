@@ -72,6 +72,19 @@ pub const V60: Rule = Rule {
     hyst_db: 0.0,
 };
 
+/// The rule under test (`docs/research/prereg-live-breath4.md`): each of the last 3 pauses of 0.3 s more than 6 dB louder than the
+/// minute's floor, and all but the quietest 1 % of the last 12 s more than 3 dB louder; the same 3 pauses may lower the floor.
+pub const N: Rule = Rule {
+    recent: Recent::Pauses { k: 3, min_pause_s: 0.3, tail_s: 4.0 },
+    jump_db: 6.0,
+    lower_db: Some(6.0),
+    quiet: Some(QuietTail { tail_s: 12.0, pct: 0.01, over_db: 3.0 }),
+    steady_db: None,
+    agree_db: None,
+    set_under_db: 1.0,
+    hyst_db: 2.0,
+};
+
 /// As `checks::pct`.
 fn pct(a: &[f64], p: f64) -> f64 {
     let mut s = a.to_vec();
@@ -358,12 +371,21 @@ mod tests {
             let lv = breather(20.0, every, false, false);
             assert_eq!(noisy_share(&lv, V60), 0.0);
             assert!(noisy_share(&lv, first) > 0.3);
-            // with closures down to the room in the phrases, the quietest frames tell a breath from a room
-            let lv = breather(20.0, every, true, false);
-            let quiet = Some(QuietTail { tail_s: 6.0, pct: 0.02, over_db: 3.0 });
-            assert!(noisy_share(&lv, first) > 0.3);
-            assert_eq!(noisy_share(&lv, Rule { quiet, ..first }), 0.0);
+            // N: silent edges at the breaths, or closures in the phrases, tell a breath from a room; without either no level can
+            assert!(noisy_share(&breather(20.0, every, true, false), N) < 0.01);
+            assert!(noisy_share(&breather(20.0, every, false, true), N) < 0.02);
+            assert!(noisy_share(&lv, N) > 0.2);
         }
+    }
+
+    #[test]
+    fn n_sees_a_louder_room_within_20_s() {
+        let lv = talk(180.0, |t| if (60.0..120.0).contains(&t) { -40.0 } else { -60.0 });
+        let s = states(&lv, N);
+        let set = first(&s, 60.0, true);
+        assert!((12.0..=20.0).contains(&set), "set after {set}");
+        assert!(first(&s, 120.0, false) <= 20.0);
+        assert!(s[..300].iter().all(|&x| x != Some(true)));
     }
 
     #[test]

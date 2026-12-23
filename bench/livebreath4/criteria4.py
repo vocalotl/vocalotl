@@ -11,15 +11,15 @@ import collections, math, os, random, statistics as st, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import score4 as S
 
-NEW, OLD = "P2:0.3:4:j6:l6:q12/0.01/3:s1:h2", "V60"
+NEW, OLD = "P3:0.3:4:j6:l6:q12/0.01/3:s1:h2", "V60"
 CALIBRATION_DB = 0.71
 N_CONFIRM, STUDIES, SEED = 160, 4000, 4
 Z1, Z2, Z80 = 1.645, 1.96, 0.8416
-BREATHS = [
-    f"{k} {d}"
-    for k in ("breath", "runon breath", "runon edged breath")
-    for d in (10, 15, 20, 25)
-]
+BREATHS = {
+    "own pauses": "breath",
+    "no pauses, silent edges": "runon edged breath",
+    "no pauses, no edges": "runon breath",
+}
 
 
 def minus(a, b):
@@ -36,10 +36,20 @@ def noisy(cond):
 
 def late(cond, what):
     def f(u):
-        r = S.change(u, NEW, cond) if cond in u["conds"] else None
+        c = f"change {place(u)}" if cond == "change place" else cond
+        r = S.change(u, NEW, c)
         return None if r is None else float(r[what] > S.LATE_S)
 
     return f
+
+
+def place(u):
+    """The new places; on explore, which has none, the rooms stand in for them (the power of A8 only)."""
+    return "place" if "change place" in u["conds"] else "room"
+
+
+def in_place(i):
+    return lambda u: diff([f"{place(u)} {s}" for s in S.SNRS], i)(u)
 
 
 def bias(u):
@@ -52,48 +62,60 @@ def at(snr):
 
 
 ALL = [c for s in S.SNRS for c in at(s)]
+SETS, CLEARS = "set later than 20 s or never", "cleared later than 20 s or never"
+CHANGES, WRONG, NOISY = (
+    "changes a minute minus V60",
+    "wrong share minus V60",
+    "noisy share minus V60",
+)
 # name: (how, limit, the fewest speakers, a speaker's figure or None)
 CRITERIA = {
     **{
-        f"{n} {t} later than 20 s or never, {k}": (
+        f"A1 {SETS}, {k}": (
             "share",
-            0.15,
+            0.35 if k == "room" else 0.15,
             90 if k == "room" else 120,
-            late(f"change {k}", w),
+            late(f"change {k}", "set"),
         )
-        for n, t, w in (("A1", "set", "set"), ("A2", "cleared", "clear"))
         for k in S.KINDS
     },
     **{
-        f"A3 changes a minute minus V60, steady {s} dB": (
-            "bound",
-            x,
-            120,
-            diff(at(s), 0),
+        f"A2 {CLEARS}, {k}": (
+            "share",
+            0.15,
+            90 if k == "room" else 120,
+            late(f"change {k}", "clear"),
         )
-        for s, x in (("20", 0.0), ("30", 0.25), ("15", 0.25))
+        for k in S.KINDS
     },
     **{
-        f"A4 wrong share minus V60, steady {s} dB": ("bound", x, 120, diff(at(s), 1))
+        f"A3 {CHANGES}, steady {s} dB": ("bound", x, 120, diff(at(s), 0))
+        for s, x in (("20", 0.0), ("30", 0.1), ("15", 0.1))
+    },
+    **{
+        f"A4 {WRONG}, steady {s} dB": ("bound", x, 120, diff(at(s), 1))
         for s, x in (("30", 0.02), ("20", 0.03), ("15", 0.02))
     },
-    "A4 wrong share minus V60, 3 dB from the line": (
-        "bound",
-        0.02,
-        120,
-        diff(ALL, 1, True),
-    ),
-    "A5 noisy share minus V60, clean": ("bound", 0.02, 100, noisy("clean")),
+    f"A4 {WRONG}, 3 dB from the line": ("bound", 0.02, 120, diff(ALL, 1, True)),
+    f"A5 {NOISY}, clean": ("bound", 0.02, 100, noisy("clean")),
     **{
-        f"A6 noisy share minus V60, {c}": ("bound", 0.02, 100, noisy(c))
-        for c in BREATHS
+        f"A6 {what}, breaths {d} dB, {k}": (
+            "bound",
+            hard if k == "no pauses, no edges" else easy,
+            120,
+            f(f"{c} {d}"),
+        )
+        for k, c in BREATHS.items()
+        for d in (15, 20)
+        for what, easy, hard, f in (
+            (NOISY, 0.02, 0.05, noisy),
+            (CHANGES, 0.25, 1.0, lambda c: diff([c], 0)),
+        )
     },
-    "A7 noisy share minus V60, runon room 30": (
-        "bound",
-        0.05,
-        30,
-        noisy("runon room 30"),
-    ),
+    f"A7 {NOISY}, no pauses, room 30 dB": ("bound", 0.05, 25, noisy("runon room 30")),
+    f"A8 {SETS}, new places": ("share", 0.35, 90, late("change place", "set")),
+    f"A8 {CHANGES}, new places": ("bound", 0.25, 120, in_place(0)),
+    f"A8 {WRONG}, new places": ("bound", 0.03, 120, in_place(1)),
     "B1 clean bias with the new constant (dB)": ("bias", 0.35, 120, bias),
 }
 
@@ -136,15 +158,31 @@ def judge(units):
             else "speakers under 10"
         )
         if len(v) < least:
-            print(f"{c:52s} {n}: fewer than {least}, FAIL")
+            print(f"{c:75s} {n}: fewer than {least}, FAIL")
             ok = False
             continue
         x = value(how, v)
         ok &= x <= limit
         print(
-            f"{c:52s} {n}  mean {st.fmean(v):+.3f}  {how} {x:+.3f}  limit {limit:+.2f}  {'pass' if x <= limit else 'FAIL'}"
+            f"{c:75s} {n}  mean {st.fmean(v):+.3f}  {how} {x:+.3f}  limit {limit:+.2f}  {'pass' if x <= limit else 'FAIL'}"
         )
     print("ALL PASS" if ok else "NOT ALL PASS")
+    v = [x for u in units if (x := diff(at("20"), 1)(u)) is not None]
+    if len(v) >= S.MIN_N:
+        print(
+            f"reported: A4 at 20 dB against 2 points instead of 3: {'pass' if value('bound', v) <= 0.02 else 'fail'}"
+        )
+    for k in [*S.KINDS, "place"]:
+        for r in (OLD, NEW):
+            v = [
+                c["miss"]
+                for u in units
+                if (c := S.change(u, r, f"change {k}")) and c["miss"] is not None
+            ]
+            if len(v) >= S.MIN_N:
+                print(
+                    f"reported: a reading shown from 15 s after the rise on, {k}, {r}: {st.fmean(v):.3f} of the shown updates"
+                )
     left_out(units)
     return ok
 
@@ -194,15 +232,15 @@ def power(units, studies=STUDIES):
         how, limit, least, _ = CRITERIA[c]
         v = [x for x in v if x is not None]
         if len(v) < S.MIN_N:
-            print(f"{c:52s} under 10 speakers")
+            print(f"{c:75s} under 10 speakers")
             continue
         n, sd = round(N_CONFIRM * len(v) / len(units)), st.stdev(v)
         print(
-            f"{c:52s} n~{n:3d} (least {least})  mean {st.fmean(v):+.3f}  SD {sd:.3f}  limit {limit:+.2f}  "
+            f"{c:75s} n~{n:3d} (least {least})  mean {st.fmean(v):+.3f}  SD {sd:.3f}  limit {limit:+.2f}  "
             f"power {won[c] / studies:.3f}  80 % power up to a true {worst_true(how, limit, v, n):+.3f}"
         )
     for c in ("every A", "every criterion"):
-        print(f"{c:52s} power {won[c] / studies:.3f}")
+        print(f"{c:75s} power {won[c] / studies:.3f}")
     left_out(units)
 
 

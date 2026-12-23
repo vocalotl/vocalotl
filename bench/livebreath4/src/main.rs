@@ -336,6 +336,8 @@ mod tests {
         let p = Rule { recent: Recent::Pauses { k: 2, min_pause_s: 0.6, tail_s: 4.0 }, jump_db: 3.0, hyst_db: 1.0, ..V60 };
         assert_eq!(rule("P2:0.6:4:j3:h1"), Some(p));
         assert_eq!(rule("Q5:j3"), Some(Rule { recent: Recent::Quiet { tail_s: 5.0 }, jump_db: 3.0, ..V60 }));
+        // the name in criteria4.py
+        assert_eq!(rule("P3:0.3:4:j6:l6:q12/0.01/3:s1:h2"), Some(breath4::room::N));
         let q = QuietTail { tail_s: 6.0, pct: 0.02, over_db: 3.0 };
         assert_eq!(rule("V60:q6/0.02/3:t4:a5"), Some(Rule { quiet: Some(q), steady_db: Some(4.0), agree_db: Some(5.0), ..V60 }));
         for bad in ["V60:q6/0.02", "", "P2", "P2:0.6", "R3", "V60:x1", "V60:"] {

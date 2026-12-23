@@ -35,7 +35,7 @@ def unit(sex="F", hi=20.0):
     for k in S.KINDS:
         c |= {f"{k} 30": cond([35.0]), f"{k} 20": cond([29.0], noisy=30, flips=3)}
         c[f"{k} 15"] = cond([20.0], noisy=270, flips=1)
-    c |= {k: cond([38.0]) for k in C.BREATHS}
+    c |= {f"{k} {d}": cond([38.0]) for k in C.BREATHS.values() for d in (15, 20)}
     late = dict(set_s=None, clear_s=4.0, early=[0, 100], miss=[25, 100], stay=[0, 100])
     for x in [*(f"change {k}" for k in S.KINDS), "runon change room"]:
         c[x] = cond([35.0, hi], **late)

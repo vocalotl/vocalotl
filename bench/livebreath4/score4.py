@@ -60,7 +60,9 @@ def steady(u, rule, conds, sure=False):
 
 
 def change(u, rule, cond):
-    x = u["conds"][cond]
+    x = u["conds"].get(cond)
+    if x is None:
+        return None
     lo, hi = x["truth"]
     if lo is None or hi is None or lo < SET_DB or hi >= SET_DB:
         return None
