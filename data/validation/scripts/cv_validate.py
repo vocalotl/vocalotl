@@ -2,7 +2,8 @@
 """Label-free split-integrity and channel checks of Common Voice, in ONE job (workflow cv-validate.yml), straight from the private releases.
 Usage: cv_validate.py OUT.json --speakers SPLIT.json --datasets slug1,slug2,... [--per-speaker 4] [--limit-speakers N] [--work DIR]
 Why one job: ECAPA embeddings of Common Voice speakers must not leave the job (biometric-like derived data of people who agreed not to be identified; the
-MDC terms), so duplicates are found inside it and only pairs of hashed speaker ids with their cosine, and per-speaker band-limit counts, are written. No audio,
+MDC terms), so duplicates are found inside it and only pairs of hashed speaker ids with their cosine, and per-speaker band-limit counts, are written. OUT.json is private: it goes
+to vocalotl/vocalotl-data and never into this repository, its artifacts or its logs. Printed: counts only, none under 10. No audio,
 no embeddings, no cue values are read or written; the split file is used only to know which speaker ids exist (test-fold speakers are included on purpose: the
 duplicate check is how test leakage is found, as in data/validation/README.md for LibriSpeech and VCTK).
 Method (same as the LibriSpeech/VCTK check): ECAPA-TDNN (speechbrain/spkrec-ecapa-voxceleb), 4 clips per speaker by smallest sha256 of the clip file name (never by
@@ -19,6 +20,10 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "../../../crates/pipeline/adapters"))
 import audio_lib as L
 import commonvoice as cv
+
+
+def few(n):
+    return "none" if n == 0 else "fewer than 10" if n < 10 else str(n)
 
 
 def to16k(x, fs):
@@ -67,11 +72,11 @@ def samples(slug, wanted, per, args):
                     print(
                         slug,
                         "conflicting-gender client_ids (label changes between clips):",
-                        drop["label_changes"],
+                        few(drop["label_changes"]),
                         "undeclared:",
-                        drop["undeclared"],
+                        few(drop["undeclared"]),
                         "speakers with a label:",
-                        len(info),
+                        few(len(info)),
                     )
                     plan = {}
                     for cid, i in info.items():
@@ -143,7 +148,7 @@ def main():
             emb[s].append((p, e / np.linalg.norm(e)))
             seen_in.setdefault(s, slug)
             n += 1
-        print(slug, "clips embedded:", n, flush=True)
+        print(slug, "clips embedded:", few(n), flush=True)
     ids = sorted(s for s in emb if len(emb[s]) >= 2)
     mean = lambda es: L.unit(np.mean([e for _, e in es], 0))
     halves = {}
@@ -203,9 +208,9 @@ def main():
     )
     print(
         "pairs at Bayes threshold:",
-        len(res["pairs_at_threshold"]),
+        few(len(res["pairs_at_threshold"])),
         "at 0.758:",
-        len(res["pairs_at_0.758"]),
+        few(len(res["pairs_at_0.758"])),
     )
 
 

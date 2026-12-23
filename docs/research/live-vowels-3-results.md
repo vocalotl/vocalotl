@@ -221,3 +221,7 @@ Those of the registration, its amendments and its note hold. The main ones: "rig
 ## In the app
 
 `crates/align/models/livevowel3.bin` is served as `data/livevowel.bin` in place of the first labeller, behind the calls that were there. Resonance stays `available: false` and no screen loads it, so nobody downloads it yet. The display rule is `isShown` (`app/src/lib/livevowel.ts`). The first labeller stays in the repository as the baseline of the studies. `LiveResonance`, the older average over 10 s, was checked with the first labeller only.
+
+## Note (2026-12-23): two input files moved
+
+`data/validation/groups_commonvoice.json` and `data/validation/results/cv_validation.json`, read by the speaker check of the registration ("Same voice under two ids", run 51241658372), are now in the private repository. The originals stand at commit fe56eb7. `bench/livevowel/w3_groups.py` and `.github/workflows/live-vowel3.yml` now read them there, so these two differ from the git objects in `w3_frozen.json`, which is unchanged; the frozen versions are at the same commit. All four arms had been scored before. No result changes and nothing was run again.

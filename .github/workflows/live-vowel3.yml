@@ -311,7 +311,10 @@ jobs:
           W="$RUNNER_TEMP/w"; mkdir "$W"
           gh release download $REL -R $DATA_REPO -p lv3_speakers.txt -D "$W"
           gh release download cv-livereso2 -R $DATA_REPO -p livereso2_speakers_v2.txt -D "$W"
-          python3 -I bench/livevowel/w3_groups.py "$W/lv3_speakers.txt" "$W/livereso2_speakers_v2.txt" 2> err.txt || { echo "failed: $(grep -oE '^[A-Za-z]*Error' err.txt)"; exit 1; }
+          for f in groups_commonvoice.json cv_validation.json; do
+            gh api -H "Accept: application/vnd.github.raw" "repos/$DATA_REPO/contents/$f" > "$W/$f" 2> /dev/null || { echo "$f cannot be read from the private repository"; exit 1; }
+          done
+          python3 -I bench/livevowel/w3_groups.py "$W/lv3_speakers.txt" "$W/livereso2_speakers_v2.txt" "$W" 2> err.txt || { echo "failed: $(grep -oE '^[A-Za-z]*Error' err.txt)"; exit 1; }
           rm -rf "$W"
 
   bench:
