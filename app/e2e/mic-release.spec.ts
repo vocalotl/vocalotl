@@ -1,6 +1,7 @@
 // A start that fails or is abandoned after the microphone opened, in Live and in recording: every track has ended and
 // every audio context the app made is closed.
 import { expect, test, type Page } from '@playwright/test';
+import { untilFixtureEnds } from './support/fixture';
 
 interface Probe {
   __tracks: MediaStreamTrack[];
@@ -202,38 +203,6 @@ const dropped = async (page: Page) => {
   expect(await saved(page)).toBe(0);
 };
 
-const LEAVES: [string, (page: Page) => Promise<unknown>][] = [
-  ['Back', (page) => page.goBack()],
-  [
-    'a changed address',
-    (page) => page.evaluate(() => (location.hash = '#/map')),
-  ],
-];
-for (const [how, leave] of LEAVES)
-  test(`${how} while recording ends the track`, async ({ page }) => {
-    await probe(page);
-    await page.goto('./#/progress');
-    await page.goto('./#/');
-    await toReading(page);
-    await leave(page);
-    await expect(page.getByTestId('start-reading')).toHaveCount(0);
-    await released(page);
-    await page.evaluate(() => (location.hash = '#/'));
-    await dropped(page);
-  });
-
-test('Forward while recording ends the track', async ({ page }) => {
-  await probe(page);
-  await page.goto('./#/');
-  await page.goto('./#/progress');
-  await page.goBack();
-  await toReading(page);
-  await page.goForward();
-  await released(page);
-  await page.goBack();
-  await dropped(page);
-});
-
 test('Back on the sound check and on the passage ends the track', async ({ page }) => {
   await probe(page);
   await page.goto('./#/progress');
@@ -316,4 +285,144 @@ test('Skip while the sound check is analysed stays on the passage', async ({ pag
   await page.waitForTimeout(500);
   await expect(page.getByTestId('start-reading')).toBeVisible();
   await expect(page.getByTestId('check-result')).toHaveCount(0);
+});
+
+// A take that is recording goes on while the person is on another page: the navigation's Stop with the timer, and on a
+// phone the "REC" badge, say so (docs/design/design-system.md).
+const stopButton = (page: Page) =>
+  page.getByRole('button', { name: /^Stop recording, \d+:\d\d$/ });
+const badge = (page: Page) =>
+  page.getByRole('status').filter({ hasText: /^REC \d+:\d\d$/ });
+const WIDTHS = [
+  { width: 'phone', size: { width: 390, height: 844 }, phone: true },
+  { width: 'desktop', size: { width: 1280, height: 800 }, phone: false },
+];
+const runsElsewhere = async (page: Page, phone: boolean) => {
+  await expect(stopButton(page)).toBeVisible();
+  await expect(badge(page)).toHaveCount(phone ? 1 : 0);
+  const at = await stopButton(page).getAttribute('aria-label');
+  await expect
+    .poll(() => stopButton(page).getAttribute('aria-label'))
+    .not.toBe(at);
+  expect((await held(page)).live).toBe(1);
+};
+const runsAtHome = async (page: Page) => {
+  await expect(page.getByTestId('stop-reading')).toBeVisible();
+  expect((await held(page)).live).toBe(1);
+};
+
+for (const w of WIDTHS)
+  test(`${w.width}: a recording goes on through a link, Back, Forward and an address; Stop there saves it`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize(w.size);
+    await probe(page);
+    await page.goto('./#/progress');
+    await page.goto('./#/');
+    const t0 = Date.now();
+    await page.getByTestId('start-mic').click();
+    await expect(page.getByTestId('check-result')).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByTestId('continue').click();
+    await page.getByTestId('start-reading').click();
+    await page.goBack();
+    await runsElsewhere(page, w.phone);
+    await page.getByTestId('nav-map').click();
+    await runsElsewhere(page, w.phone);
+    await page.getByTestId('nav-home').click();
+    await runsAtHome(page);
+    await page.goBack();
+    await runsElsewhere(page, w.phone);
+    await page.goForward();
+    await runsAtHome(page);
+    await page.goto('./#/settings');
+    await runsElsewhere(page, w.phone);
+    await page.getByRole('button', { name: 'Vocalotl, go to Home' }).click();
+    await runsAtHome(page);
+    await page.goto('./#/progress');
+    await runsElsewhere(page, w.phone);
+    await untilFixtureEnds(page, t0);
+    await stopButton(page).click();
+    await expect(page).toHaveURL(/#\/session\//, { timeout: 90_000 });
+    await expect(page.getByTestId('storage-status')).toContainText(
+      'Recording and results saved to this browser.',
+    );
+    await expect(stopButton(page)).toHaveCount(0);
+    await expect(badge(page)).toHaveCount(0);
+    expect(await saved(page)).toBe(1);
+    await released(page);
+  });
+
+for (const w of WIDTHS)
+  test(`${w.width}: a microphone unplugged while the recording is on another page ends the take there`, async ({ page }) => {
+    await page.setViewportSize(w.size);
+    await probe(page);
+    await page.goto('./#/progress');
+    await page.goto('./#/');
+    await toReading(page);
+    await page.goBack();
+    await expect(stopButton(page)).toBeVisible();
+    await unplug(page);
+    await expect(page.getByTestId('error')).toHaveText(
+      'Microphone lost. Reconnect it, then press Start.',
+    );
+    await expect(page.getByTestId('error')).toBeInViewport();
+    await expect(page).toHaveURL(/#\/progress$/);
+    await expect(stopButton(page)).toHaveCount(0);
+    await expect(badge(page)).toHaveCount(0);
+    await released(page);
+    await page.getByTestId('nav-home').click();
+    await dropped(page);
+  });
+
+// Live and the goal screens draw no navigation, so no Stop: a recording is not left for them.
+for (const hash of ['#/live', '#/goal'])
+  test(`${hash} opened during a recording comes back to the running take`, async ({ page }) => {
+    await probe(page);
+    await page.goto('./#/progress');
+    await page.goto('./#/');
+    await toReading(page);
+    await page.goBack();
+    await page.goto(`./${hash}`);
+    await expect(page).toHaveURL(/#\/$/);
+    await runsAtHome(page);
+    expect((await held(page)).opened).toBe(1);
+  });
+
+test('hiding the page during a recording (another tab or app, a locked phone) leaves it running', async ({ page }) => {
+  await probe(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __pagehides: number };
+    w.__pagehides = 0;
+    window.addEventListener('pagehide', () => w.__pagehides++);
+  });
+  await page.goto('./#/');
+  await toReading(page);
+  const visibility = (state: 'hidden' | 'visible') =>
+    page.evaluate((v) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => v,
+      });
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => v === 'hidden',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  const cdp = await page.context().newCDPSession(page);
+  await visibility('hidden');
+  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+  await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+  await visibility('visible');
+  const other = await page.context().newPage();
+  await other.bringToFront();
+  await page.bringToFront();
+  await other.close();
+  await runsAtHome(page);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __pagehides: number }).__pagehides,
+    ),
+  ).toBe(0);
 });

@@ -94,10 +94,15 @@
   const recording = $derived(flow.step === 'recording');
   const clock = $derived(fmtClock(flow.elapsed));
 
-  // The one place where leaving the screens of a take releases the microphone: every way to another route (a link,
-  // Back, Forward, a changed address) changes `router.route`. A page put away is covered by `pagehide` below.
+  // Another route, by a link, Back, Forward or a changed address: the one place that decides about the microphone of a
+  // take. Live and the goal screens draw no navigation, so a running take could not be seen there: it is not left for
+  // them. A page put away is covered by `pagehide` below.
   $effect(() => {
-    if (router.route !== 'home') untrack(flow.leaveHome);
+    if (router.route === 'home') return;
+    untrack(() => {
+      if (flow.step === 'recording' && ownHeader) location.replace('#/');
+      else flow.leaveHome();
+    });
   });
   // The question belongs to the take's screen.
   $effect(() => {
@@ -133,7 +138,7 @@
   );
   onMount(() => {
     const onHide = () => {
-      flow.leaveHome();
+      flow.release();
       void commitDelete();
     };
     window.addEventListener('pagehide', onHide);
@@ -268,7 +273,7 @@
         {recording}
         time={clock}
         settings={router.route === 'settings'}
-        onhome={flow.reset}
+        onhome={flow.home}
       />
     {:else}
       <AppNav
@@ -276,7 +281,7 @@
         live={recording}
         time={clock}
         onrecord={flow.record}
-        onhome={flow.reset}
+        onhome={flow.home}
       />
     {/if}
 
@@ -412,7 +417,7 @@
         live={recording}
         time={clock}
         onrecord={flow.record}
-        onhome={flow.reset}
+        onhome={flow.home}
       />
     {/if}
   {/if}

@@ -27,6 +27,7 @@ import {
   type Fatal,
   type Flag,
 } from './quality';
+import { router } from './router.svelte';
 import {
   bumpSessions,
   justSaved,
@@ -166,30 +167,47 @@ export class TakeFlow {
     this.#closeMic();
   };
 
-  /** The screens of a take were left (another route, or the page put away): the microphone is released, or one still being
-   *  opened abandoned, and a take not yet finished is dropped. One being analysed is finished and goes on. */
+  /** Another route was opened. A take that is recording goes on: the navigation shows its Stop and timer there, the top bar
+   *  its badge. Any other microphone would be on unseen, and is released. */
   leaveHome = () => {
+    if (this.step !== 'recording') this.release();
+  };
+
+  /** The microphone is released, or one still being opened abandoned, and a take not yet finished is dropped. One being
+   *  analysed is finished and goes on. */
+  release = () => {
     const unfinished =
       this.step === 'checking' ||
       this.step === 'check-result' ||
       this.step === 'passage' ||
       this.step === 'recording' ||
       (this.step === 'not-saved' && this.#mic !== null);
+    if (unfinished) this.#dropTake();
+    else this.#closeMic();
+  };
+
+  /** The brand button, "go to Home": a take that is recording is gone back to, not dropped. */
+  home = () => {
+    if (this.step === 'recording') location.hash = '#/';
+    else this.reset();
+  };
+
+  /** To the start of Home without going there: the person may be on another page. */
+  #dropTake() {
     this.#closeMic();
-    if (!unfinished) return;
     this.#stopTake();
     this.#level = 0;
     this.elapsed = 0;
     this.notSaved = null;
     this.step = 'start';
-  };
+  }
 
   /** The input went away on its own: what was cut off is neither saved nor scored. */
   #micLost(mic: Mic) {
     if (this.#mic !== mic) return;
     // the take had ended before it went
     if (this.step === 'analyzing') return this.#closeMic();
-    if (isFocusStep(this.step)) this.reset();
+    if (isFocusStep(this.step)) this.#dropTake();
     else this.#closeMic();
     this.error = MIC_LOST;
   }
@@ -426,6 +444,9 @@ export class TakeFlow {
   async #finish(audio: Float32Array, rate: number, file?: File) {
     // taken now: it may be released while the take is analysed
     const mic = file ? undefined : (this.#mic ?? undefined);
+    const processed = !file && this.#settingsFlags().length > 0;
+    // stopped from another page: nothing there would show a microphone kept for another try
+    if (router.route !== 'home') this.#closeMic();
     this.step = 'analyzing';
     this.error = '';
     try {
@@ -435,12 +456,7 @@ export class TakeFlow {
         : {
             passage: this.passage,
             // processing left on by the browser: weight is then not compared
-            take: await analyze(
-              audio,
-              rate,
-              this.passage,
-              this.#settingsFlags().length > 0,
-            ),
+            take: await analyze(audio, rate, this.passage, processed),
           };
       this.passage = passage;
       memoryAudio.clear();

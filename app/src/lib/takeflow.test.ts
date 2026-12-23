@@ -6,6 +6,7 @@ import { saveTake } from './destination';
 import type { CheckReport } from './dsp';
 import { justSaved } from './sessionsStore.svelte';
 import { updateSettings } from './settingsStore.svelte';
+import { parseHash, router } from './router.svelte';
 import { memoryAudio } from './storage';
 import {
   isFocusStep,
@@ -340,10 +341,19 @@ const slowAnalysis = () => {
   return { answer: () => answer(), fail: () => fail() };
 };
 
+/** Every take that shows no Stop on other pages. */
+const unseen = takes.filter(([name]) => name !== 'the recording');
+const left = (hash = '#/progress') => {
+  location.hash = hash;
+  router.route = parseHash(hash);
+};
+
 describe('leaving Home during a take', () => {
-  it.each(takes)('in %s: releases the microphone', async (_, reach) => {
+  afterEach(() => left('#/'));
+
+  it.each(unseen)('in %s: releases the microphone', async (_, reach) => {
     await reach();
-    location.hash = '#/progress';
+    left();
     flow.leaveHome();
     expect(first.close).toHaveBeenCalledOnce();
     expect(flow.step).toBe('start');
@@ -352,6 +362,62 @@ describe('leaving Home during a take', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(flow.step).toBe('start');
     expect(saveTake).not.toHaveBeenCalled();
+  });
+
+  it('while recording: the take goes on, and Record stops and saves it from there', async () => {
+    await toReading();
+    left();
+    flow.leaveHome();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(flow.step).toBe('recording');
+    expect(flow.elapsed).toBeGreaterThan(4);
+    expect(first.close).not.toHaveBeenCalled();
+    flow.record();
+    await vi.waitFor(() => expect(saveTake).toHaveBeenCalledOnce());
+    expect(first.close).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'fails a hard check',
+      () =>
+        vi.mocked(analyze).mockResolvedValue({
+          fatal: { reason: 'speech' } as never,
+        }),
+    ],
+    [
+      'cannot be analysed',
+      () => vi.mocked(analyze).mockRejectedValue(new Error('x')),
+    ],
+  ])(
+    'stopped from another page, a take that %s keeps no microphone',
+    async (_, broken) => {
+      broken();
+      await toReading();
+      left();
+      await flow.stopReading();
+      expect(first.close).toHaveBeenCalledOnce();
+      expect(saveTake).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(takes)(
+    'a page put away in %s: releases the microphone',
+    async (_, reach) => {
+      await reach();
+      flow.release();
+      expect(first.close).toHaveBeenCalledOnce();
+      expect(flow.step).toBe('start');
+    },
+  );
+
+  it('the brand button goes back to a running take', async () => {
+    await toReading();
+    left();
+    flow.home();
+    expect(location.hash).toBe('#/');
+    expect(flow.step).toBe('recording');
+    expect(first.close).not.toHaveBeenCalled();
   });
 
   it('during the analysis: the finished take is still saved, from the microphone', async () => {
@@ -392,6 +458,17 @@ describe('a microphone that goes away', () => {
       expect(saveTake).not.toHaveBeenCalled();
     },
   );
+
+  it('while the recording is on another page: ends it there, without going Home', async () => {
+    await toReading();
+    location.hash = '#/progress';
+    unplug(first);
+    expect(first.close).toHaveBeenCalledOnce();
+    expect(flow.step).toBe('start');
+    expect(flow.error).not.toBe('');
+    expect(location.hash).toBe('#/progress');
+    expect(saveTake).not.toHaveBeenCalled();
+  });
 
   it('during the analysis of a finished take: released, and the take is saved', async () => {
     const analysis = slowAnalysis();
