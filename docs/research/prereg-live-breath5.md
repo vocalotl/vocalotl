@@ -196,3 +196,95 @@ printed, by a cell's size, how many people were missing from it, at times under 
 figures; the first had been read on earlier streams and measures, and its rows now differ by up to a few points, no conclusion with them. The logs and files of the five were then deleted.
 Nothing else is changed.
 One figure above is too kind to a rule not taken: "Too noisy" kept for 10 or 20 s more hides 25 % (rooms) to 38 % (voices) of the clearly quiet time between spells; the 14 % is for 4 s.
+
+## Amendment of 2026-12-23, after the independent review and before any confirm run
+Nothing of the confirm speakers or places has been opened since. The text above stays as it was. **Where this differs from it, this holds.** All new figures: 320 speakers, run
+[51278669875](https://github.com/vocalotl/vocalotl/actions/runs/51278669875), unless another is named.
+
+### 1. The judging step could have passed on a crash
+- bash ignores `set -e` inside a group followed by `||`. A crash inside the group would have ended with exit 0, a partial file uploaded and the set used up. The reviewer found it.
+- Judging is now `bench/livebreath5/judge5.sh`, plain commands only. It makes its file only when every step ended well and both verdict lines and the last line are there; the workflow
+  checks these again before the upload. `recover` runs the same steps. No other stage had the pattern.
+- `test_confirm5.py` (in ci) runs the workflow's own shell block on made-up speakers: good input exits 0; a missing field, or a crash of any one command, exits non-zero and leaves
+  nothing to upload. Put back, the old block fails this test.
+
+### 2. Before the start marker
+- The review advised a silent rehearsal on the real confirm traces. **Not done: a locked set is never scored as a rehearsal, seen or not.**
+- Instead the whole judging runs on made-up traces of the same form and number (`synth5.py`, 240 speakers). The real traces are checked for their form only (`schema5.py`): every
+  speaker once, every stream and field, types, lengths, finite numbers.
+- So the check that every figure equals the app's own, and running the rules, move to **after** the marker. If a figure differs, both verdicts fail.
+
+### 3. A2, the first draft's limit back for voices, hum and tone
+The drop of at least 50 points against V60 stays for all four kinds. **New, and also required: a reading in at most 10 % of clearly loud time from 15 s after the rise on, for voices, hum
+and tone** (`bound`, at least 150 speakers). Explore: 4.7, 0.1 and 0.1 % (bounds 5.7, 0.1, 0.2). Rooms keep only the 50 points.
+
+### 4. Power and forecast, breathiness
+| Drawn from | all pass, places as in explore | places drawn too |
+|---|---|---|
+| 320 speakers | 0.98 | 0.57 (0.66 before the new limits) |
+| the 240 R was picked on (run [51278652873](https://github.com/vocalotl/vocalotl/actions/runs/51278652873)) | 0.97 | 0.58 (0.70 before) |
+| **the 80 R was not picked on** (run [51278636081](https://github.com/vocalotl/vocalotl/actions/runs/51278636081); before, 51266252664) | **0.59** | **0.19** (0.21 before) |
+
+- On those 80, extra changes with breaths (C2, power 0.71) and late rooms (A1, 0.86) are the weak points.
+- **Our forecast falls from 65 to 45 %.** The 80 are the only speakers that say how R does on people it was not picked on, and we had put the pooled figure first. We do not go down to
+  0.19: 80 speakers are few, a place has only about 6 of them (16 with voices), and drawing from so few adds chance of its own. The 0.57 leans the other way: three quarters of it are
+  speakers R was picked on.
+- The first draft's 0.73 (A2) and 0.46 (all) above are from run [51262925172](https://github.com/vocalotl/vocalotl/actions/runs/51262925172).
+
+### 5. What a pass will show, and what not
+- **It shows a gain for noise that rises and stays:** "Too noisy" after about 13 s instead of nearly a minute, and fewer badly wrong readings in that minute.
+- **It shows practically no gain for noise that comes and goes.** Readings more than 1.3 dB off, R against V60: 3.7 against 3.8 % in rooms, 12.1 against 12.7 % with voices, for 15 to 20
+  times more switching (1.8 and 2.5 changes a minute against 0.1).
+- **Part of a pass is the new definition of an error.** N2, which failed round 4, would probably pass these criteria too. By round 4's measure R is no better than N2.
+- **Correction: "either state is defensible" is wrong for 24 to 26 dB.** 10.9 % of the readings there are more than 1.3 dB off, nearly as many as at 22 to 24 (12.3 %). A reading there
+  has a real cost that no criterion counts, except A3 in the room changes. It is fair from 26 dB (4.9 %) on. The bounds are not moved, as they were set on these speakers.
+
+### 6. Resonance, a verdict of its own
+**The resonance figures above are not of what the app shows.** They used the older labeller (`livevowel.bin`), its frame labels joined into runs, and no display rule. Explore was redone
+with what the app does now (`src/dots.rs`): the served labeller `livevowel3.bin` (`sep320a`) with its phone search, one value per whole vowel or piece of a held one, the pitch frames as
+the app gets them, and `isShown` of `app/src/lib/livevowel.ts`. A dot is shown if the rule's state, as displayed at that moment, is not "Too noisy". New traces: runs
+[51272316247](https://github.com/vocalotl/vocalotl/actions/runs/51272316247) and [51272334426](https://github.com/vocalotl/vocalotl/actions/runs/51272334426).
+
+**Can the confirm audio carry this? Yes.** Same speakers and streams; the speakers whose Common Voice clips trained the labeller were left out of the draw, and its training noise holds neither
+DEMAND nor ARTE.
+
+The rule is R at 30 dB (`N2:r12/0.01/6:c30`). **The run prints two verdicts, breathiness and resonance. Neither changes the other.**
+
+| | Measure | Limit | Fewest |
+|---|---|---|---|
+| **R1** | Shift of the shown dots, each kind of noise; everyone, women, men | \|mean\| + 1.96 SE ≤ 1 % | 120; 60; 60 |
+| **R2** | "Too noisy" in clearly quiet time, minus V60 at 30 dB, each kind | `bound` ≤ +2 points | 150 |
+
+- **Shift** of a speaker: mean value of the dots shown in noise minus the mean of the dots of the same voice without noise at the times the rule was open. So a vowel taken for another
+  counts too. At least 20 dots on each side.
+- It is taken over the steady streams at 25, 20 and 15 dB and the louder minute of the room change. The 30 dB stream and the quiet minutes are left out, as they would thin the shift out;
+  they are printed apart. This was fixed before the new figures were seen, and the 1 % before that.
+- **R2, set after seeing explore:** 2 points are 1.2 s more a minute without dots in a quiet place. Dots come a few a second and are read as a cloud, so nobody would miss that; much more would
+  look broken to someone who did nothing wrong. It is B2's limit.
+- By place, and what the dots would do without a rule: printed only.
+
+| Explore, R at 30 dB, percent brighter, mean ± 95 % | everyone | women | men | power: everyone; women; men |
+|---|---|---|---|---|
+| rooms | +0.81 ± 0.18 | +0.83 ± 0.26 | +0.79 ± 0.24 | 0.47; 0.27; 0.36 |
+| **voices** | **+1.37 ± 0.29** | **+1.06 ± 0.44** | **+1.72 ± 0.35** | **0.00; 0.03; 0.00** |
+| hum | -0.03 ± 0.16 | -0.08 ± 0.22 | +0.04 ± 0.23 | 1.00; 1.00; 1.00 |
+| tone | +0.21 ± 0.27 | -0.19 ± 0.36 | +0.65 ± 0.40 | 1.00; 0.95; 0.35 |
+| R2, points | rooms +1.0 | voices +0.4 | hum +0.4; tone +0.1 | 0.97; 1.00; 0.95; 1.00 |
+
+- **We expect the resonance verdict to fail: power for all of it is 0.00, and our forecast is under 2 %.** With voices in the background even the mean is over 1 %. The limit stays.
+- Why: most of it is the louder minute (voices +2.2 %, men +3.0 %), in the seconds before the rule notices and wherever it lets a loud place through. In steady noise 30 dB under the voice the shift
+  is small (voices +0.45 %, rooms +0.27 %).
+- Taken over everything, the quiet streams included, the shift is +0.61 ± 0.14 % for voices and +0.44 ± 0.10 % for rooms, and would be under 1 %. **That is not the criterion**, and if the run
+  prints it under 1 % it opens nothing.
+- V60 at 30 dB does worse: voices +1.68, rooms +0.97 %.
+
+### 7. What ships, changed
+- **Breathiness:** as above, on its own verdict.
+- **Resonance:** a pass makes R at 30 dB the gate proposed for the live dots; a fail means this run opens no gate for them. This replaces "The same rule with 30 dB is then the proposal".
+
+### 8. Runs and freeze
+- Run 51275667582 stopped at the new form check (a stream may end between two updates; the check now allows it). Run 51277982342 printed a table from which a count under 10 could be worked
+  out by subtraction; the tables were fixed, the run repeated (51278636081) and its file deleted.
+- `frozen5.json` now also holds `dots5.py`, `schema5.py`, `synth5.py` and `judge5.sh`. The last hash named is the one that counts:
+
+`frozen5.json` sha256: `8591921ae4387d45fde9802cf563ff86abfb7f11e7529f9d7c5ae98cf0fc6301`
