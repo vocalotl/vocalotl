@@ -1,0 +1,31 @@
+{
+  "note": "sep320a (run 51132678198, artifact w3-model-sep320a), by the rule of the registration; confirm streams of run 51204222538",
+  "model_sha256": "a7bfb3e9447ae5cf6266a41cf0f8a7923bca0796a2c2892c58fad8e9d69fc4dd",
+  "trees": {
+    "crates/align/src": "0a3f12317e18c9b6e02d562e1130d58b0d74eb44",
+    "crates/align/models": "d1488256717ae570d760ef15a9bc59202f9c6e2d",
+    "crates/align/Cargo.toml": "341eb5ed94775e6cacd3a1ffec1dd987d84e7b38",
+    "crates/align/train/classes.json": "104670e57625903ec349facf23f8fb9c52a93cb6",
+    "crates/dsp/src": "9c35aa2bbc0d44032450665fe56ec591e941d667",
+    "crates/dsp/Cargo.toml": "8960b557c8e0e4abe7da66cef752a820cc28db23",
+    "crates/pipeline/src": "8293dd3a6b30aef92bf3b2590a0bc1cd45f42c34",
+    "crates/pipeline/Cargo.toml": "ccdc413d2f87647ea5525bceede8d5b601967a3d",
+    "bench/livevowel/whole": "7bb09a94bbd5d8dab14aab46787046598c08d0de",
+    "bench/livevowel/w3_eval.py": "5ca2e16707a3f1839d525a907f2d3f7bb6be3693",
+    "bench/livevowel/w3_criteria.py": "e5b7b3014b2c15378f6aafe9f969f0f9f7f87b43",
+    "bench/livevowel/w3_data.py": "c85d36cf37a307c29391a83db1723eb87eba495f",
+    "bench/livevowel/w3_guard.py": "746cbdc8f86742195cbc6749f1d72c37ddc976b6",
+    "bench/livevowel/w3_speakers.json": "4970448397ca40e87dc233499bb6b404a4ef3a2d",
+    ".github/workflows/live-vowel3.yml": "dfd91efb37f1a1b8dd46fec8a13585d3271e2ec3"
+  },
+  "streams": {
+    "streams_confirm_clean.tar": "sha256:e926535f005e8d46520afb1a954159bb1396d874ab5d39e8ec6cac6a157a71cb",
+    "streams_confirm_free.tar": "sha256:cb08d22b3d004540095483c7400544b42b65f66cee84d7b75684c341bc969f4e",
+    "streams_confirm_held.tar": "sha256:b2103e9504513c86c5af7bc20a36916eb71e8cb3db1237dedb4ccb6bcb5ec7f4",
+    "streams_confirm_phone_americ-079c33be.tar": "sha256:9b4de02d67da88e7ef59da70a67641ea3c51d16f6258158204d328c6e87e92c5",
+    "streams_confirm_phone_americ-34c3c133.tar": "sha256:b4c024394e1fa2f95dbe811ad2ef3625ca81f75aa1c213c9fc7ddf97b468f9ef",
+    "streams_confirm_phone_austra-c6a1c1a1.tar": "sha256:2d3ccd0a3d0652aec162b00d7489c454d8d541676c7a39c03fe9a2c7c5d89950",
+    "streams_confirm_phone_britis-0fe481c3.tar": "sha256:911b9b9125d5a48aadf1f5de25d437683622498fe78f3d33ddcb50eaf622d2b8",
+    "streams_confirm_phone_south-9d6029b6.tar": "sha256:81cab18ed2a655f27714aebe22577e2e3cde2183d95f24f14971f0e0a0b251df"
+  }
+}

@@ -127,3 +127,67 @@ Preparation may be repeated if it breaks before any score exists; that is report
 - Read sentences in the clean and phone arms; the free arm is accented English in video calls, not phones.
 - "Phone" means people's own unknown devices. The phone explore arm has no text, so its ceilings are first seen on confirm.
 - The held sessions come from a clinical recording set, one long vowel each, the 5 s holds stretched from them.
+
+## Amendment of 2026-12-23, before any confirm score
+
+The text above stays as registered (65862d2). Written after the second training leg and more explore scoring. The confirm streams exist (run 51204222538) and only their speakers, labels and sizes were checked (run 51227594782): no labeller has run on them and nothing was measured. **Where this differs from the text above, this holds.** An independent reviewer reads it before confirm.
+
+### The labeller
+
+By the registered rule the labeller is **`sep320a`** (run 51132678198, sha256 a7bfb3e9…c4dd). The second leg `sep320b` (run 51203537277) has a mean `right` over phone and free of 0.5780 against 0.5784. That is a tie: it is 0.006 better on phone and 0.007 worse in free speech. It is also a little better on clean speech and on the labels of held "ah" (83 against 75 % of a hold alone). The rule was fixed beforehand and is kept. The dilated network (`dil256a`) was no better: 0.624 phone, 0.514 free (run 51215798418).
+
+### Criteria: power, reasons, and three changes
+
+Code: `bench/livevowel/w3_criteria.py`. Power: 1,000 simulated studies of the confirm size (60 speakers; free 34; held 40), drawn by sex from the explore speakers (held: from all 20). "80 % up to" is the worst true value at which a study still passes 80 % of the time. Run 51234933532; the frozen code differs only in drawing 2,000 instead of 1,000 bootstrap samples.
+
+|        | Measure                                                  | Limit              | Explore: phone / clean / noise / free      | Lowest power | 80 % up to                     |
+| ------ | -------------------------------------------------------- | ------------------ | ------------------------------------------ | ------------ | ------------------------------ |
+| V1     | right over `TODAY`, lower bound                          | ≥ 0.15 (free 0.10) | +0.326 / +0.302 / +0.310 / +0.317          | 1.00         | +0.163 to +0.166 (free +0.118) |
+| V2     | given                                                    | ≥ 0.80 (free 0.75) | 0.864 / 0.914 / 0.902 / 0.793              | 1.00         | 0.803 to 0.806 (free 0.756)    |
+| V3     | right over `OLD+`, lower bound                           | > 0                | +0.047 / – / – / +0.045                    | 1.00         | +0.015, free +0.018            |
+| V4     | dot right over `TODAY`                                   | **≥ −0.08**        | −0.024 / −0.042 / −0.050 / −0.004          | 1.00         | −0.072 to −0.076               |
+| V5     | size of the bias                                         | ≤ 0.01             | 0.000 / 0.000 / 0.002 / 0.002              | 1.00         | 0.008 to 0.009                 |
+| V5     | women against men, right                                 | ≤ 0.10             | 0.019 / 0.016 / 0.003 / 0.040              | 0.99         | 0.073 to 0.090                 |
+| V6     | held "ah", "ee": share of the hold shown                 | ≥ 0.60             | alone 0.99, 1.00; after talking 0.99, 1.00 | 1.00         | 0.602                          |
+| V6     | ... holds without a value                                | ≤ 0.10             | none                                       | 1.00         | 0.10                           |
+| **V8** | held "ah" / "ee": share of the hold with the right label | ≥ 0.60 / ≥ 0.90    | alone 0.75, 1.00; after talking 0.86, 1.00 | 1.00         | 0.644 / 0.900                  |
+
+1. **V4 was −0.05 and is now −0.08.** At −0.05 its power in noise was 0.54 (run 51227580706): explore itself sits at −0.050. The limit was raised on explore for that reason.
+2. **V8 is new**: V6 counted any value, also under a wrong label.
+3. The outcome table reads "V6 and V8" where it says V6.
+
+V7 is met already: 1.39 MB; labeller with search p95 4.7–6.9 ms (run 51201705353), and 5.1–11.7 ms for the same network on three other runners (run 51233785472).
+
+**Why a person would notice each limit**
+
+- **V1:** 0.15 is one or two more right dots in every ten vowels. Today's rule gives a right dot for only 2 to 4 of ten; less than this and the row would still look half empty, which is the complaint this study answers.
+- **V2:** below 0.80 more than one vowel in five leaves no dot, and a person who says a word and looks for its dot misses it often. Free speech has 0.75 because accents and unclear vowels leave more out.
+- **V3:** any sure gain. The new labeller costs 0.9 MB more download and 0.2 s more delay; without a gain those buy nothing.
+- **V4:** 0.08 is one more wrong dot in about 12. A dot scatters by 10 to 12 % anyway, so that is hard to see, while the number of right dots rises by more than half.
+- **V5:** 0.01 is 1 %, a tenth of one dot's scatter, so nobody sees it. It guards against a shift that would add up over a row of dots. 0.10 between women and men is one vowel in ten: more would make the row plainly worse for one group.
+- **V6:** a hold whose value is missing for more than two fifths of the time looks broken. One hold in ten without any dot is the most a person would put down to chance.
+- **V8:** with the wrong vowel the dot is off. For "ah" the neighbours read only 1 to 3 % darker, so a third of the hold may be wrong; for "ee" there is no excuse.
+
+### Held "oo" does not work: a limit, not a criterion
+
+The new labeller shows a value during 98 % of a held "oo", but with the right vowel for only 21 % of it alone and 5 % after talking. Those values are **off by −0.26 and −0.33 (23 to 28 % too dark)**, far more than a real change of voice. Before, a held "oo" mostly showed nothing, so this is worse for the user. The value of "oo" is unreliable even when the vowel is known (`live-resonance-raw.md`), so a better label alone would not repair it.
+
+- No confirm result can clear held "oo", and passing this study does not mean it may be shown.
+- Dropping dots whose two halves differ by more than 15 % hides most of it: 14 % of the hold is left (still off by −0.15 to −0.31), while "ah" and "ee" keep 80 to 86 %. In running speech that filter keeps about 60 % of the dots. Confirm prints both; the lead decides.
+- Any screen needs that filter, or a rule or a hint about holding "oo", before held vowels are shown.
+
+### One correction to the code, not the text
+
+The bias in V5 is registered from medians. The code took means until 5cda1aa; it now takes medians, and the table above is from the medians.
+
+### Speakers
+
+Phone 30 F + 30 M; clean 30 + 30; free 17 + 17 (seven of the 41 had under 30 s or nothing that aligned); held 20 + 20, of whom 36 have the sentence that "after sentences" needs. Checked against the lists on the stored streams.
+
+### The guard
+
+`bench/livevowel/w3_guard.py`, taken from main, runs at the start of the scoring job and again just before a marker (`w3_confirm_started_ARM.txt`) is written, once, to the private release. The marker comes before anything is judged. The guard refuses when a marker, a score's artifact or a recorded result of the arm exists, on a second attempt, and when the labeller, the code, a confirm stream or `w3_frozen.json` differs from what is frozen. Between the two guard runs, `w3_eval.py check` compares speakers, sexes and conditions with the lists and requires whole streams and finite posteriors. A failure there leaves no marker and may be repaired; it is reported. After the marker nothing is repeated.
+
+`w3_frozen.json` no longer holds this file (it could not name its own hash); this file names it instead:
+
+`w3_frozen.json` sha256: `65dc2b9a9e17a54988be299466c488927878eade8dd988a023bac70a9db876ad`
