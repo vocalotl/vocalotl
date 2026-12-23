@@ -191,3 +191,135 @@ Phone 30 F + 30 M; clean 30 + 30; free 17 + 17 (seven of the 41 had under 30 s o
 `w3_frozen.json` no longer holds this file (it could not name its own hash); this file names it instead:
 
 `w3_frozen.json` sha256: `65dc2b9a9e17a54988be299466c488927878eade8dd988a023bac70a9db876ad`
+
+## Second amendment of 2026-12-23, after independent review, before any confirm score
+
+The text above stays as it was. No confirm figure exists. **Where this differs from anything above, this holds.** All figures here are from the explore speakers (runs 51242633728, 51243934002).
+
+### What is shown
+
+- **Running speech: every vowel, unfiltered.** Missed vowels are what this study is for.
+- **Held vowels: a piece is shown only when its two halves are within 15 % and its label is not "aw".** Held means vowels that touch (diphthongs included) and together last 0.3 s, or one vowel of 0.3 s; `vowelseg::Piece::hold` marks it as the pieces come. Before that point a piece counts as running speech.
+
+Four rules were compared, for `NEW`: (a) the halves agree; (b) more than half of the hold's pieces so far agree; (c) both; (d) the halves agree and the label is not "aw", which is what a held "oo" is mostly taken for (69 % of its pieces alone, 88 % after talking). Share of the hold shown, and in brackets the share shown with a value over 5 % off:
+
+| Holds                                             | Vowel | Everything  | (a)         | (b)         | (c)         | **(d)**         |
+| ------------------------------------------------- | ----- | ----------- | ----------- | ----------- | ----------- | --------------- |
+| 5 s alone                                         | "ah"  | 1.00 (0.19) | 0.81 (0.08) | 0.90 (0.15) | 0.79 (0.08) | **0.81 (0.08)** |
+|                                                   | "ee"  | 1.00 (0.00) | 0.86 (0.00) | 0.88 (0.00) | 0.83 (0.00) | **0.86 (0.00)** |
+|                                                   | "oo"  | 1.00 (0.78) | 0.14 (0.09) | 0.06 (0.06) | 0.04 (0.04) | **0.06 (0.01)** |
+| 5 s after sentences                               | "ah"  | 1.00 (0.12) | 0.87 (0.07) | 0.90 (0.09) | 0.85 (0.06) | **0.87 (0.07)** |
+|                                                   | "ee"  | 1.00 (0.00) | 0.86 (0.00) | 0.87 (0.00) | 0.82 (0.00) | **0.86 (0.00)** |
+|                                                   | "oo"  | 1.00 (0.94) | 0.15 (0.13) | 0.09 (0.08) | 0.05 (0.05) | **0.03 (0.02)** |
+| as recorded, one vowel after another (not judged) | "ah"  | 1.00 (0.28) | 0.77 (0.11) | 0.73 (0.11) | 0.68 (0.08) | **0.77 (0.11)** |
+|                                                   | "ee"  | 0.99 (0.00) | 0.83 (0.00) | 0.81 (0.00) | 0.79 (0.00) | **0.83 (0.00)** |
+|                                                   | "oo"  | 0.99 (0.48) | 0.20 (0.08) | 0.19 (0.06) | 0.16 (0.05) | **0.16 (0.04)** |
+
+(d) has the least wrong "oo" and keeps at least three quarters of "ah" and "ee" in all three. **Its price:** a real held "aw" is never shown, and our recordings hold no "aw" to measure that on. A held "oo" is mostly blank, not repaired.
+
+V1, V2, V4, V5 and V10 are judged on this display, for `NEW` and `OLD+` alike. The unfiltered (`-ALL`) and fully filtered (`-FILTER`) versions are printed beside it.
+
+### Criteria
+
+Code: `w3_criteria.py`. Power as before: 1,000 studies of the confirm size drawn from the explore speakers. It says what the limits can detect if the confirm speakers are like these. It is not a forecast; the predictions below are.
+
+|         | Measure                                             | Limit                            | Explore: phone / clean / noise / free      | Lowest power | 80 % up to                     |
+| ------- | --------------------------------------------------- | -------------------------------- | ------------------------------------------ | ------------ | ------------------------------ |
+| V1      | right over `TODAY`, lower bound                     | ≥ 0.15 (free 0.10)               | +0.324 / +0.300 / +0.308 / +0.313          | 1.00         | +0.164 to +0.166 (free +0.118) |
+| V2      | given                                               | ≥ 0.80 (free 0.75)               | 0.861 / 0.911 / 0.899 / 0.785              | 1.00         | 0.803 to 0.806 (free 0.757)    |
+| V3      | right over `OLD+`, lower bound                      | > 0; decides in phone only       | +0.047 / – / – / +0.043                    | 1.00         | +0.015                         |
+| V4      | dot right over `TODAY`                              | ≥ −0.05; **noise only: ≥ −0.08** | −0.023 / −0.041 / −0.049 / −0.002          | 0.97 (clean) | −0.042 to −0.046; noise −0.075 |
+| V5      | bias, women                                         | within 0.01                      | +0.002 / +0.001 / −0.002 / −0.001          | 0.96 (free)  | 0.009; free 0.004              |
+| V5      | bias, men                                           | within 0.01                      | −0.001 / −0.001 / −0.001 / +0.003          | 1.00         | 0.007 to 0.009                 |
+| V5      | bias, women minus men                               | within 0.015                     | +0.003 / +0.002 / −0.002 / −0.004          | 0.99         | 0.010 to 0.014                 |
+| V5      | right, women against men                            | within 0.10                      | 0.019 / 0.014 / 0.005 / 0.041              | 0.99         | 0.073 to 0.090                 |
+| V6      | held "ah", "ee": share of the hold shown            | ≥ 0.60                           | alone 0.81, 0.86; after talking 0.87, 0.86 | 1.00         | 0.632                          |
+| V6      | ... holds without a value                           | ≤ 0.10                           | at most 0.05                               | 0.89         | 0.067                          |
+| V8      | held "ah" / "ee": right label, **of what is shown** | **≥ 0.75** / ≥ 0.90              | alone 0.86, 1.00; after talking 0.90, 1.00 | 0.98         | 0.784 / 0.900                  |
+| **V9**  | held "oo": share of the hold shown                  | ≤ 0.20                           | alone 0.06; after talking 0.03             | 1.00         | 0.185                          |
+| **V10** | dot right                                           | ≥ 0.60 (free 0.50)               | 0.655 / 0.751 / 0.732 / 0.534              | 0.99 (free)  | 0.604 to 0.613 (free 0.509)    |
+
+- **V4** is back at the registered −0.05, except in noise, where explore itself is at −0.049.
+- **V5, by sex:** one figure over everybody can hide two opposite shifts. 0.01 is a tenth of one dot's scatter. The difference may be 0.015, since two errors add up in it. Explore bias by sex is in the table.
+- **V8** was the share of the hold with the right label; with pieces hidden that would mix "hidden" with "wrong", so it is now the share of what is shown. "ah" goes up from 0.60 to 0.75: three of four pieces.
+- **V9:** at most a fifth of the hold. More than that and a person sees a row of mostly wrong dots.
+- **V10:** most dots must be right, not only as many as today. With **no vowel label at all** (the mean over the ten) 0.35 / 0.39 / 0.38 / 0.34 of the same dots count as right, and 0.41 / 0.44 / 0.44 / 0.42 of the true vowels with their true boundaries. So "right" starts near 0.4, not at zero. Free speech gets 0.50, every second dot; its ceiling (`RECORDED`) is 0.69.
+
+**More right dots also means more wrong dots.** Same explore recordings, today and `NEW`:
+
+|              | Vowels | Right dots    | Wrong dots  |
+| ------------ | ------ | ------------- | ----------- |
+| phone        | 5,983  | 1,582 → 3,261 | 753 → 1,718 |
+| clean, quiet | 5,999  | 2,357 → 3,978 | 621 → 1,322 |
+| clean, noise | 5,999  | 2,084 → 3,649 | 586 → 1,337 |
+| free         | 3,190  | 564 → 1,410   | 489 → 1,231 |
+
+**By vowel** (`NEW`, explore; mean error, share over 5 % too dark, too bright). Most have about as many too dark as too bright. The uneven ones: "uh" (book) phone −0.024, 30 %, 15 %, free −0.042, 47 %, 14 %; "oo" phone −0.016, 23 %, 12 %, free −0.025, 29 %, 9 %; "aw" phone −0.025, 22 %, 5 %; "ah" free +0.033, 9 %, 30 %. Confirm prints all ten; cells under ten are left out.
+
+**Noise.** "Right" compares a dot with the true vowel's value in the _same noisy recording_. Against the quiet recording of the same speech (new reported row, `against quiet`), 0.574 instead of 0.716 of the vowels are right, and the dots read 1.5 % too bright (women 0.6 %, men 2.3 %). This is why Live hides the dots while the room is "Too noisy".
+
+### Outcomes, all of them (`w3_criteria.py outcome`)
+
+"Core" is V1, V2, V4, V5 and V10. A lost arm (the run broke and no second one is allowed) counts as not passed. V3 in free speech is reported only.
+
+| Result                                                                     | What follows                                                                           |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `NEW` meets the core in phone and clean (quiet and noise), V3 in phone, V7 | the new labeller goes in behind the existing calls, still hidden                       |
+| otherwise, `OLD+` meets the core in phone and clean                        | the shipped labeller stays and its search is used (before: only if V3 was what failed) |
+| neither                                                                    | nothing changes                                                                        |
+| phone and clean pass, free fails or is lost                                | goes in for reading aloud; free speech is stated as not good enough                    |
+| free passes, phone or clean fails or is lost                               | nothing goes in: phones are the main use                                               |
+| held: V6, V8 or V9 fails for the labeller that goes in, or the arm is lost | held pieces are not shown at all; dots in running speech can still ship                |
+
+On explore `OLD+` fails V4 in all four arms (−0.076 / −0.070 / −0.087 / −0.064), V10 in free speech and V6, so the second row is unlikely.
+
+**V1 credits mostly the search, V3 the labeller.** In phone, +0.277 of the +0.324 over today comes from the search and shorter pieces, which the shipped labeller has too (`OLD+`), and +0.047 from the new labeller.
+
+### Predictions
+
+They replace those above only where given here. `NEW` right and given: unchanged. Dot right: phone 0.65, clean 0.75, noise 0.73, free 0.53 (± 0.03). Held "oo" shown: 0.03 to 0.12.
+
+| Event                                     | Chance                                       |
+| ----------------------------------------- | -------------------------------------------- |
+| core holds in phone and clean             | 75 % (V4 in clean speech is the closest one) |
+| core holds in free                        | 65 % (V2 and V10 are close)                  |
+| V3 in phone                               | 95 %                                         |
+| V6, V8 and V9                             | 75 %                                         |
+| the new labeller goes in                  | 70 %                                         |
+| the shipped labeller with its search does | 2 %                                          |
+
+### Procedure
+
+- **Before the marker** every row, the text rows too, is decoded and measured once on the arm's streams. Only counts are printed.
+- **After it** the figures go to a file, the file is uploaded, and only then printed. The text rows and `RECORDED` come after that, in an artifact of their own, so a fault there cannot cost the score.
+- **If a run breaks after the marker** and no confirm figure became visible to anyone, the same frozen judge may run once more on the same streams, on the lead's word; the lead removes the marker, and all of it is reported. If any figure was visible, there is no second run and the arm is lost.
+- Cells under ten are not printed.
+
+### Same voice under two ids
+
+Run 51241658372, counts only (`w3_groups.py`): the 60 phone confirm speakers were compared by voice (`data/validation/groups_commonvoice.json`, cosine ≥ 0.758) with the 1,180 training and the 40 explore speakers, and with those scored in the last study. **No match, so nobody is dropped.** The survey is not sensitive: one speaker's own clips agree at 0.75 on average, so it would miss about half of such pairs.
+
+Free speech: 9 of the 41 listed confirm speakers talked with an explore speaker (EdAcc records pairs, one microphone each). The explore speakers trained nothing; settings were chosen on them. A faint voice of the partner may be heard on a confirm recording, which cannot teach the labeller anything. Confirm prints the free result without these speakers too.
+
+### Corrections to the text above
+
+- "No labeller has run on them and nothing was measured" is wrong. Preparing the streams ran the **recorded path** (the saved check-in's aligner) on them and stored its segments. They were not scored or looked at.
+- "Never used before" is wrong for the clean arm: **59 of its 60 confirm speakers were in the multi-day voice-quality study** (`bench/vq_multiday/speakers.json`). None was in a live-vowel study, in the training of a live labeller, or in anything tuned here.
+- **V2's reason:** the share is of vowels that can be measured (87 % on explore phones), and diphthongs never give a dot. So at 0.80 a person sees a dot for clearly fewer than four of five vowels they say.
+- **V8's reason** ("the neighbours read only 1 to 3 % darker") does not hold for single pieces: 24 % of a held "ah" alone had a wrong label and 19 % was over 5 % off. A wrong label usually is a wrong dot.
+- **Files changed since the older freezes** (`rt_frozen.json`, `pf_frozen.json`, `bench/livebreath*/`), by this study: in `crates/align` `src/{cnn,decode,features,ffi,lib,live,livevowel,vowelseg}.rs`, `src/bin/livevowel_cli.rs`, `models/{phone_bigram.bin,vocalotl_align.wasm}`, `web/`, `train/`, `tests/`; in `crates/dsp` `src/{ffi,lib,livereso,livevowel}.rs`. Other work changed `crates/dsp/src/livebreath.rs` and, since `pf_frozen.json`, more. `align.bin` and `livevowel.bin` are the same files, and `shipped_models_are_unchanged` (`crates/align/tests/livevowel.rs`) now holds their output to what commit 7295175 gave.
+
+### More limits
+
+- "Right" is agreement with **our own measurement** given the true vowel. It does not say the value is a person's real resonance.
+- The labels come from one aligner (MFA), and the new labeller was trained on that aligner's labels. It can agree with its mistakes; `TODAY` and `OLD+` were trained on them as well.
+- 34 speakers of free speech with many accents support no claim about any one accent.
+- The held voices are German speakers in a clinic; the 5 s holds are stretched from shorter ones.
+- The delay (about 0.4 s after a vowel) follows from the design. It was not measured in the app.
+- The display rule for held vowels was chosen on 20 explore speakers.
+
+### Freeze
+
+The labeller and the confirm streams are the same as before; the code is new, `w3_groups.py` included.
+
+`w3_frozen.json` sha256: `2e6e2a59f34477fdd04d755e22c7cd18b0676bcf609715949d3463c0475d3884`

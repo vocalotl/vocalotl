@@ -9,16 +9,17 @@ Waits for the owner's approval; no app code. Source `mockups/live-reso.html` (st
 - Your start is a dashed line with the target side shaded, as on pitch. A preset shows its band instead.
 - A value off the scale is an open arrow at the edge.
 
-| State                        | Shown                                                   |
-| ---------------------------- | ------------------------------------------------------- |
-| Before Start                 | "Each vowel is a dot"                                   |
-| Steady                       | Dots on both sides of the start line                    |
-| Voice changing               | Most dots on one side                                   |
-| Few vowels, silence          | Few or no dots, hatched while silent                    |
-| Held vowel                   | A tight row of dots; needs the next labeller            |
-| Held vowel, today's labeller | "Needs words"                                           |
-| Too noisy                    | Hatched, no dots, "Too noisy" (noise reads as brighter) |
-| No start value               | No start line; the preset's band                        |
+| State                        | Shown                                                                |
+| ---------------------------- | -------------------------------------------------------------------- |
+| Before Start                 | "Each vowel is a dot"                                                |
+| Steady                       | Dots on both sides of the start line                                 |
+| Voice changing               | Most dots on one side                                                |
+| Few vowels, silence          | Few or no dots, hatched while silent                                 |
+| Held vowel                   | A tight row of dots; needs the next labeller                         |
+| Held "oo" or "aw"            | Few or no dots: "oo" is mostly taken for "aw" and reads far too dark |
+| Held vowel, today's labeller | "Needs words"                                                        |
+| Too noisy                    | Hatched, no dots, "Too noisy" (noise reads as brighter)              |
+| No start value               | No start line; the preset's band                                     |
 
 ## Not picked: a strip without time
 
@@ -42,7 +43,7 @@ Left as is: at 320×640 breathiness is below the fold; pitch and resonance fit. 
 ## Needed to build
 
 1. `livereso.rs`: give out one value per vowel (time, vowel, both halves), not only the 10 s reading; report a long vowel in 150 ms pieces from its start.
-2. Drop a vowel whose halves differ by more than 15 %.
+2. Running speech: show every vowel, unfiltered. Held vowels (vowels that touch, 0.3 s or more; `hold` in `LiveVowel`): show a piece only when its halves are within 15 % and it is not labelled "aw". If the held part of the confirm fails (`prereg-live-vowels-3.md`), show no held pieces.
 3. Run the labeller in the Live worker. Its cost on a phone is not measured yet.
 4. "Too noisy" from the breathiness gate. It can lag by up to about 50 s when a room gets louder; resonance needs it faster, or a few dots read too bright.
 5. Start line from the saved resonance, preset bands from the target.

@@ -1,22 +1,23 @@
 {
-  "note": "sep320a (run 51132678198, artifact w3-model-sep320a), by the rule of the registration; confirm streams of run 51204222538",
+  "note": "sep320a (run 51132678198, artifact w3-model-sep320a), by the rule of the registration; confirm streams of run 51204222538; frozen again after independent review (second amendment of 2026-12-23), confirm not run",
   "model_sha256": "a7bfb3e9447ae5cf6266a41cf0f8a7923bca0796a2c2892c58fad8e9d69fc4dd",
   "trees": {
-    "crates/align/src": "0a3f12317e18c9b6e02d562e1130d58b0d74eb44",
-    "crates/align/models": "d1488256717ae570d760ef15a9bc59202f9c6e2d",
+    "crates/align/src": "e3b6b5ceb5c1f5d7dfa294033748c3531c263140",
+    "crates/align/models": "5607a1b28347c29cb6fd1d55a3079c6c7783f176",
     "crates/align/Cargo.toml": "341eb5ed94775e6cacd3a1ffec1dd987d84e7b38",
     "crates/align/train/classes.json": "104670e57625903ec349facf23f8fb9c52a93cb6",
-    "crates/dsp/src": "9c35aa2bbc0d44032450665fe56ec591e941d667",
+    "crates/dsp/src": "eab15212224f5662fb499246ae7bfb9ad98e5e6f",
     "crates/dsp/Cargo.toml": "8960b557c8e0e4abe7da66cef752a820cc28db23",
     "crates/pipeline/src": "8293dd3a6b30aef92bf3b2590a0bc1cd45f42c34",
     "crates/pipeline/Cargo.toml": "ccdc413d2f87647ea5525bceede8d5b601967a3d",
-    "bench/livevowel/whole": "7bb09a94bbd5d8dab14aab46787046598c08d0de",
-    "bench/livevowel/w3_eval.py": "5ca2e16707a3f1839d525a907f2d3f7bb6be3693",
-    "bench/livevowel/w3_criteria.py": "e5b7b3014b2c15378f6aafe9f969f0f9f7f87b43",
-    "bench/livevowel/w3_data.py": "c85d36cf37a307c29391a83db1723eb87eba495f",
-    "bench/livevowel/w3_guard.py": "746cbdc8f86742195cbc6749f1d72c37ddc976b6",
+    "bench/livevowel/whole": "e88a5fcf828c30edc1c915d460f7ec9955b21839",
+    "bench/livevowel/w3_eval.py": "48226b1d1887494934e120013deacb147c085370",
+    "bench/livevowel/w3_criteria.py": "bd36bac45627b4a5cbb131b33f33ed19ab8e5ef1",
+    "bench/livevowel/w3_groups.py": "878de8084cb86a3ef7439707bcc2781bd5395af7",
+    "bench/livevowel/w3_data.py": "db18f94a583d24f2e0e63e7bbc9c6923fbcb66ec",
+    "bench/livevowel/w3_guard.py": "a67ec5d3774b404a4b6955a3a7e46205989c52b2",
     "bench/livevowel/w3_speakers.json": "4970448397ca40e87dc233499bb6b404a4ef3a2d",
-    ".github/workflows/live-vowel3.yml": "dfd91efb37f1a1b8dd46fec8a13585d3271e2ec3"
+    ".github/workflows/live-vowel3.yml": "f492523404ff569c4e5597fa067b3ee0609c2bb8"
   },
   "streams": {
     "streams_confirm_clean.tar": "sha256:e926535f005e8d46520afb1a954159bb1396d874ab5d39e8ec6cac6a157a71cb",
