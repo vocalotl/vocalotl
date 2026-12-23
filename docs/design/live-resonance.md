@@ -45,7 +45,7 @@ Left as is: at 320×640 breathiness is below the fold; pitch and resonance fit. 
 1. `livereso.rs`: give out one value per vowel (time, vowel, both halves), not only the 10 s reading; report a long vowel in 150 ms pieces from its start.
 2. Running speech: show every vowel, unfiltered. Held vowels (vowels that touch, 0.3 s or more; `hold` in `LiveVowel`): show a piece only (`isShown` in `app/src/lib/livevowel.ts`) when both halves have a value (`formants` is not null), they are within 15 %, and it is not labelled "aw". Pieces before the 0.3 s point count as running speech. The confirm passed (`live-vowels-3-results.md`).
 3. Run the labeller in the Live worker (`LiveVowels`) and add its 1.39 MB to the idle preload (`app/src/lib/preload.ts`), or Live needs the network. Its cost on a phone is not measured yet.
-4. A "Too noisy" gate that is fast enough. **No dots before it exists:** noise reads up to 2 to 3 % too bright. The breathiness gate lags by about 55 s when a room gets louder, and its faster rule failed (`live-breath4-results.md`).
+4. A "Too noisy" gate that is fast enough. **No dots before it exists:** noise reads up to 2 to 3 % too bright. The breathiness gate lags by about 55 s when a room gets louder, and its faster rule failed (`live-breath4-results.md`). Round 5's rule passed for breathiness, but at 30 dB it failed for resonance: dots 1.3 to 1.4 % too bright in rooms and voices, 2 % for men (`live-breath5-results.md`).
 5. Start line from the saved resonance, preset bands from the target.
 6. Done: the labeller for held vowels is in the app, hidden. "Needs words" is no longer needed for "ah" and "ee"; a held "oo" or "aw" still shows nothing and may need a hint.
 7. Redraw at 4 Hz or less with reduced motion.
