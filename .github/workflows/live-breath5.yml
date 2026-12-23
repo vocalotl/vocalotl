@@ -1,0 +1,45 @@
+# Live breathiness round 5 (bench/livebreath5/): a faster "Too noisy" rule, after round 4's failed one check on confirm.
+# old: rules on round 4's stored traces (its explore and confirm speakers, now development data); pooled figures only.
+name: live-breath5
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        options: [old]
+        required: true
+      rules:
+        description: "comma-separated rules"
+        default: V60
+permissions:
+  contents: read
+  actions: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+jobs:
+  old:
+    if: inputs.stage == 'old'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - run: cd bench/livebreath4 && cargo build --release --locked
+      - name: Rules on round 4's traces (pooled figures only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RULES: ${{ inputs.rules }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"
+          gh release download cv-livebreath4 -R "$DATA_REPO" -p "trace_explore_*.r51208244636.jsonl.gz" -p "trace_confirm_*.r51222303584.jsonl.gz" -D "$W"
+          gunzip "$W"/*.gz
+          bench/livebreath4/target/release/vocalotl-breath4 sim --rules "$RULES" --out "$W/sim" "$W"/trace_*.jsonl 2> "$W/err" || { echo "sim failed"; exit 1; }
+          python3 -I bench/livebreath5/cause5.py "$W/sim" | tee cause5.txt
+          rm -rf "$W"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-breath5-old
+          path: cause5.txt
