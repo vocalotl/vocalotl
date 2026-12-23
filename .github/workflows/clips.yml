@@ -2,16 +2,103 @@
 # (clips-webm.tar, clips-m4a.tar, clips.json). pages.yml downloads that release into the site. Audio is never committed.
 # Phases: extract (the selected utterances of LibriSpeech parquet shards and the VCTK zip, raw FLAC), encode (join the parts of
 # each clip, loudnorm, Opus and AAC; 12 hash shards of the speakers), publish.
-# Run: gh workflow run clips.yml
+# Run: gh workflow run clips.yml -f step=match, commit its match.json and the selection.json made from it, then -f step=clips
 name: clips
 on:
   workflow_dispatch:
+    inputs:
+      step:
+        description: "match: measure whether candidate parts sound like their voice; clips: make and publish the clips"
+        type: choice
+        options: [match, clips]
+        default: match
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  candidates:
+    if: inputs.step == 'match'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: The best runs of every voice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download cues-v3 -p librispeech.utterances.v3.jsonl.gz -p vctk.utterances.v3.jsonl.gz
+          python3 -I data/clips/select.py librispeech.utterances.v3.jsonl.gz vctk.utterances.v3.jsonl.gz --candidates 6 --out candidates.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidates
+          path: candidates.json
+          retention-days: 7
+
+  match:
+    needs: candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        source:
+          - librispeech dev-clean 0 1
+          - librispeech dev-other 0 1
+          - librispeech test-clean 0 1
+          - librispeech test-other 0 1
+          - librispeech train-clean-360 0 8
+          - librispeech train-clean-360 1 8
+          - librispeech train-clean-360 2 8
+          - librispeech train-clean-360 3 8
+          - librispeech train-clean-360 4 8
+          - librispeech train-clean-360 5 8
+          - librispeech train-clean-360 6 8
+          - librispeech train-clean-360 7 8
+          - librispeech train-other-500 0 10
+          - librispeech train-other-500 1 10
+          - librispeech train-other-500 2 10
+          - librispeech train-other-500 3 10
+          - librispeech train-other-500 4 10
+          - librispeech train-other-500 5 10
+          - librispeech train-other-500 6 10
+          - librispeech train-other-500 7 10
+          - librispeech train-other-500 8 10
+          - librispeech train-other-500 9 10
+          - vctk all 0 2
+          - vctk all 1 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          python3 -m pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install --quiet numpy scipy soundfile pyarrow speechbrain
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidates
+      - name: Measure
+        run: |
+          read -r corpus subset shard shards <<< "${{ matrix.source }}"
+          mkdir -p work out
+          python3 -I data/clips/match.py measure --corpus "$corpus" --subset "$subset" --shard "$shard" --shards "$shards" \
+            --candidates candidates.json --work work --out "out/$corpus-$subset-$shard.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: match-${{ strategy.job-index }}
+          path: out
+          retention-days: 30
+
   extract:
+    if: inputs.step == 'clips'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -97,6 +184,8 @@ jobs:
   publish:
     needs: encode
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

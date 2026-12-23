@@ -112,7 +112,7 @@ def encode(audio, ext, base, out):
 
 
 def selection():
-    return json.load(open(os.path.join(HERE, "selection.v2.json")))
+    return json.load(open(os.path.join(HERE, "selection.json")))
 
 
 def librispeech(a):

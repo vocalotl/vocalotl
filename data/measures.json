@@ -1,0 +1,151 @@
+{
+  "about": "Every measurement the app shows, defined once (docs/architecture.md). Read through data/measures.py and app/src/lib/measures.ts. table: the field of data/cues/*.v3 (pitch fields are already in the model's units); app: the field of your own result; model: the model's units (st re 100 Hz, natural log, or the value); show: shown value = factor x the value; least: what a value needs; blank: fields of data/validation/exclusions.json that empty it; noise: the smallest change between two recordings that is more than noise, with the line of the study that gives it.",
+  "f0_frame_s": 0.01,
+  "measures": {
+    "f0_med": {
+      "table": "f0g_median_st_re100",
+      "app": "f0MedianHz",
+      "model": "st",
+      "unit": "Hz",
+      "decimals": 0,
+      "least": {
+        "voiced_s": 2
+      },
+      "noise": {
+        "value": 3.8,
+        "unit": "st",
+        "experimental": false,
+        "document": "docs/research/pitch-sdc-locked-results.md",
+        "quote": "Two-session rule, frozen 3.8 st: under 10 of the 70 locked pairs exceed it = **under 5%**, within the limit. Target at most 5%."
+      }
+    },
+    "f0_p90": {
+      "table": "f0g_p90_st_re100",
+      "app": "f0P90Hz",
+      "model": "st",
+      "unit": "Hz",
+      "decimals": 0,
+      "least": {
+        "voiced_s": 2
+      },
+      "noise": {
+        "value": 6.8,
+        "unit": "st",
+        "experimental": true,
+        "document": "docs/research/cue-repeatability-results.md",
+        "quote": "| F0 p90 | st | 3.49 | 6.84 | 6.8 st | fail (F pass, M fail) | number, Experimental, noise band |"
+      }
+    },
+    "f0_sd": {
+      "table": "f0g_sd_st",
+      "app": "f0SdSt",
+      "model": "value",
+      "unit": "st",
+      "decimals": 1,
+      "least": {
+        "voiced_s": 2
+      },
+      "noise": {
+        "value": 2.6,
+        "unit": "st",
+        "experimental": true,
+        "document": "docs/research/cue-repeatability-results.md",
+        "quote": "| F0 SD | st | 1.93 | 2.57 | 2.6 st | fail | number, Experimental, noise band |"
+      }
+    },
+    "ln_s": {
+      "table": "scale",
+      "app": "scale",
+      "model": "ln",
+      "show": 100,
+      "unit": "%",
+      "decimals": 0,
+      "noise": {
+        "value": 7.6,
+        "unit": "%",
+        "experimental": false,
+        "document": "docs/research/pitch-sdc-locked-results.md",
+        "quote": "Two-session rule, frozen 7.6%: under 10 of the 70 locked pairs exceed it = **under 5%**, within the limit. Target at most 5%."
+      }
+    },
+    "f2n": {
+      "table": "f2_norm_median",
+      "app": "f2NormMedian",
+      "model": "value",
+      "unit": "",
+      "decimals": 2,
+      "signed": true,
+      "noise": {
+        "value": 0.11,
+        "unit": "",
+        "experimental": true,
+        "document": "docs/research/cue-repeatability-results.md",
+        "quote": "| Normalised F2 | f2n (ln units) | 0.079 | 0.106 | 0.11 f2n | fail (F pass, M fail) | number, Experimental, noise band |"
+      }
+    },
+    "ln_speak": {
+      "table": "s_peak_hz_median",
+      "app": "sPeakHzMedian",
+      "model": "ln",
+      "show": 0.001,
+      "unit": "kHz",
+      "decimals": 1,
+      "blank": {
+        "cue_blanks": [
+          "s_peak_hz_median",
+          "s_cog_hz_median",
+          "s_peak_edge_frac"
+        ]
+      },
+      "noise": {
+        "value": 1.24,
+        "unit": "×/÷",
+        "experimental": true,
+        "document": "docs/research/cue-repeatability-results.md",
+        "quote": "| /s/ peak | Hz | x/÷ 1.17 (about 1,000 Hz at 5,980 Hz) | x/÷ 1.24 (about 1,170 Hz at 4,890 Hz) | x/÷ 1.24, about 1,200 Hz | fail (F fail, M pass) | number, Experimental, noise band |"
+      }
+    },
+    "vdisp": {
+      "table": "vowel_dispersion",
+      "app": "vowelDispersion",
+      "model": "value",
+      "unit": "",
+      "decimals": 2,
+      "least": {
+        "vowel_categories": 3
+      },
+      "noise": {
+        "value": 0.14,
+        "unit": "",
+        "experimental": true,
+        "tested_with": {
+          "vowel_categories": 5
+        },
+        "document": "docs/research/cue-repeatability-results.md",
+        "quote": "| Vowel spread | dispersion | 0.138 | 0.129 | 0.14 | fail | number, Experimental, noise band |"
+      }
+    },
+    "weight": {
+      "unit": "dB",
+      "decimals": 1,
+      "noise": {
+        "value": 5.0,
+        "unit": "dB",
+        "experimental": false,
+        "document": "docs/research/vq-multiday-results.md",
+        "quote": "| rule 3: B = largest upper 95% end (all 4.42, F 4.36, M 4.94 / all 2.39, F 2.40, M 2.56), rounded up | **5.0 dB** (was 10.9) | **2.6 dB** (was 2.74) |"
+      }
+    },
+    "breath": {
+      "unit": "dB",
+      "decimals": 1,
+      "noise": {
+        "value": 2.6,
+        "unit": "dB",
+        "experimental": false,
+        "document": "docs/research/vq-multiday-results.md",
+        "quote": "| rule 3: B = largest upper 95% end (all 4.42, F 4.36, M 4.94 / all 2.39, F 2.40, M 2.56), rounded up | **5.0 dB** (was 10.9) | **2.6 dB** (was 2.74) |"
+      }
+    }
+  }
+}
