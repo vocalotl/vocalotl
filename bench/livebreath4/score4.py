@@ -175,7 +175,8 @@ def show_recordings(units):
                     if (c := change(u, r, f"change {kind}"))
                 ]
                 blinks = [steady(u, r, [f"{kind} 20"])[2] for u in us]
-                if rec and len(us) >= MIN_N:
+                blinks = [b for b in blinks if b is not None]
+                if rec and min(len(us), len(blinks)) >= MIN_N:
                     x = fmt(st.fmean(late)) if len(late) >= MIN_N else "-"
                     print(
                         f"recording {rec:9s} speakers {len(us)}  {r:36s} set late {x}  changes to or from noisy at 20 dB {fmt(st.fmean(blinks))}"

@@ -75,11 +75,17 @@ class Score(unittest.TestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 S.show_rules([unit()] * n)
+                rec = [unit() for _ in range(n)]
+                for u in rec:
+                    u["conds"]["room 20"]["rec"] = "X"
+                rec[0]["conds"]["room 20"]["truth"] = [None]
+                S.show_recordings(rec + [unit()])
                 us = [unit() for _ in range(n)]
                 for i, u in enumerate(us):
                     u["offset"]["saved"] += i / 10
                 S.show_offset(us, "x")
             self.assertEqual("  R " in out.getvalue(), there)
+            self.assertNotIn("recording X", out.getvalue())  # 9 at most count
             self.assertEqual("(saved)" in out.getvalue(), there)
 
     def test_criteria(self):
