@@ -1,0 +1,140 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Three small fixes (2026-12-23), no app code. Query (all take ?theme=dark):
+     f=live  s=start   Live could not start: Reload takes the place of Start (recommended)
+             s=notice  the same with the button in the message (alternative)
+             s=stopped | offline | blocked | nomic | inuse | lost | nobrowser   the other errors: no reload, each says its own fix
+     f=map   z=min | mid | max   zoom buttons at their limits; focus=1 shows the keyboard focus on the button at its limit
+     f=home  one session, no goal: the goal is a row in the start card (recommended); alt=1 two equal rows; n=many several sessions
+     Build notes, accessibility:
+     - Live: the message is role=alert and is scrolled into view (at 320 x 640 it lands above the screen today); focus moves to the button that took the place of Start; the prompt "Speak and your pitch appears" is not drawn.
+     - Zoom: at a limit use aria-disabled, not disabled, so a keyboard user who reaches 12x keeps the focus (today it drops to the page).
+       The icon and border fade, not the button, so the focus ring stays at full strength.
+     - Home: the start card is not a link and does not react to the pointer; only the goal row does. -->
+<title>Small fixes (vocalotl mockup)</title>
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="assets/ui.css">
+<script>window.FX=new URLSearchParams(location.search);window.F=FX.get('f')||'live';
+const need=F==='live'?['icons','goals-icons','practice-icons','claims-icons','passages-icons','shell','goals','charts','practice','live']:['icons','goals-icons','practice-icons','claims-icons','shell','reference-sample','charts'];
+if(F==='live')for(const c of ['goals','practice','live'])document.write(`<link rel="stylesheet" href="assets/${c}.css">`);
+for(const s of need)document.write(`<script src="assets/${s}.js"><\/script>`);</script>
+<style>
+/* 1 Live: message */
+.msg{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-md);background:var(--warn-soft);border-left:6px solid var(--warn)}
+.msg>.i{color:var(--warn)}
+.msg b{display:block}
+.msg .btn{margin-left:auto;flex:none}
+.micpick{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--sp-3);border:0;border-radius:var(--r-full);background:var(--surface-2);color:var(--text-muted);font:inherit;font-size:var(--fs-xs);font-weight:var(--fw-medium);cursor:pointer}.micpick:hover{background:var(--surface-3)}
+.lv .fhead h1{font-size:var(--fs-lg)}
+@media (min-width:1024px){.lv .dock .in{max-width:1040px}}
+/* 2 Zoom: faded, flat. Same 45% as Button, RoundButton and Switch */
+.iconbtn.boxed{color:var(--text)}
+.iconbtn.boxed[aria-disabled="true"]{cursor:default;box-shadow:none;background:transparent;border-color:color-mix(in srgb,var(--border) 45%,transparent)}
+.iconbtn.boxed[aria-disabled="true"]>.i{opacity:.45}
+.iconbtn.boxed[aria-disabled="true"]:hover{background:transparent;color:var(--text)}
+.mapcard{position:relative;padding:var(--sp-3)}
+.maptools{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-1) var(--sp-2) var(--sp-3);margin-bottom:var(--sp-2);border-bottom:1px solid var(--border)}
+.filters{display:flex;gap:var(--sp-2);overflow-x:auto;padding:4px;margin:-4px}.filters .chip{flex:none;min-height:44px}
+.ctrls{display:flex;gap:var(--sp-1);margin-left:auto}
+.ov{width:88px;border:2px solid var(--text);border-radius:var(--r-xs);overflow:hidden;background:var(--surface-2)}
+.ov svg{display:block;width:100%;height:auto}
+.mapcard svg text{font-family:var(--font-sans);font-size:12px;fill:var(--text-muted)} .gl{stroke:var(--grid)} .ax{stroke:var(--axis)}
+/* 3 Home */
+.today{display:flex;align-items:center;gap:var(--sp-6);padding:var(--sp-6) var(--sp-8);background:color-mix(in srgb,var(--accent-soft) 55%,var(--surface))}
+.today h1{margin-bottom:var(--sp-1)}
+.latest,.startcard{display:flex;flex-direction:column}
+.lrow{display:grid;grid-template-columns:170px 1fr;gap:var(--sp-4);align-items:center;padding:var(--sp-3) 0}.lrow+.lrow{border-top:1px solid var(--border)}.lrow .strip{min-width:0}
+.lrow .strip text{font-family:var(--font-sans);font-size:12px;fill:var(--text-muted)}
+.mini{gap:var(--sp-2)}.mini .val{font-size:var(--fs-3xl)}
+.latest .legend{margin-top:auto;padding-top:var(--sp-4);font-size:var(--fs-xs);align-items:center}
+.latest .legend a{display:inline-flex;align-items:center;gap:2px;min-height:44px;font-size:var(--fs-sm);font-weight:var(--fw-semibold)}
+.track{flex:1;display:grid;align-content:center;gap:var(--sp-5);padding:var(--sp-5) 0}
+.tl{display:grid;grid-template-columns:auto minmax(24px,1fr) auto;column-gap:var(--sp-3);max-width:420px;width:100%;margin:0 auto;text-align:center}
+.tl .dia{display:grid;place-items:center;height:48px}
+.tl .ln{align-self:center;border-top:2px dashed var(--border-strong)}
+.tl .lb b{display:block}
+.gorow{display:flex;align-items:center;gap:var(--sp-3);min-height:56px;color:var(--text);font-weight:var(--fw-semibold)}
+.gorow .tile{display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--accent-link,var(--accent));flex:none}
+.gorow>.i{margin-left:auto;color:var(--text-muted)}
+.startcard .gorow{margin:0 calc(-1*var(--sp-3)) calc(-1*var(--sp-2));padding:var(--sp-2) var(--sp-3);border-radius:var(--r-md)}
+.startcard .cut{height:1px;background:var(--border);margin-bottom:var(--sp-2)}
+.gorow:hover{background:var(--surface-2)}
+.liverow{padding:var(--sp-3) var(--sp-5);border:1px solid var(--border);border-radius:var(--r-lg)}
+.liverow .tx{display:block}.liverow .tx span{display:block;font-weight:400}
+.liverow>.i:first-child{margin-left:0;color:var(--text-muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-5)}
+.trend{display:flex;align-items:center;gap:var(--sp-3)}.trend .ic{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-md);background:var(--surface-2);color:var(--text-muted);flex:none}.trend b{display:block}.trend .sp{width:84px;flex:none;margin-left:auto}
+.gorow:focus-visible,.latest a:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+@media (max-width:899px){.two{grid-template-columns:1fr}}
+@media (max-width:639px){.today{flex-direction:column;align-items:stretch;padding:var(--sp-5)}.lrow{grid-template-columns:1fr;gap:var(--sp-1)}
+ .mapcard{padding:var(--sp-2)}.maptools{flex-wrap:wrap;row-gap:var(--sp-2);padding:0 0 var(--sp-2)}.main .wrap{gap:var(--sp-5)}.pagehead h1{font-size:var(--fs-xl)}}
+</style></head><body><div class="app" id="app"></div>
+<script>
+const app=document.getElementById('app'),phone=innerWidth<640;
+// the app's navigation today: Live, not Practice
+function nav(page){document.body.dataset.page=page;app.innerHTML='<main class="main"><div class="wrap" id="w"></div></main>';shell();
+ for(const a of document.querySelectorAll('.navlink,.tab'))if(/Practice/.test(a.textContent))a.innerHTML=a.classList.contains('tab')?`<span class="pill">${icon('audio-lines',22)}</span>Live`:`${icon('audio-lines',22)}<span class="lbl">Live</span>`;
+ return document.getElementById('w');}
+
+if(F==='live'){
+ document.body.className='focus lv';const s=FX.get('s')||'start';
+ // icon, title, what to do, dock state, dock button [icon, label, disabled]
+ const RELOAD=['rotate-cw','Reload'],START=['mic','Start'],AGAIN=['repeat','Again'];
+ const E={start:['triangle-alert','Live could not start','Reload the page.','Not started',RELOAD],
+  notice:['triangle-alert','Live could not start','Reload the page.','Not started',START],
+  stopped:['triangle-alert','Live stopped','Press Again to go on.','Stopped',AGAIN],
+  offline:['wifi-off','You are offline','Connect, then press Start.','Not started',START],
+  blocked:['mic-off','Microphone blocked','Allow it in your browser, then press Start.','Not started',START],
+  nomic:['mic-off','No microphone','Connect one, then press Start.','Not started',START],
+  inuse:['mic-off','Microphone in use','Close the other app, then press Start.','Not started',START],
+  lost:['mic-off','Microphone lost','Reconnect it, then press Again.','Stopped',AGAIN],
+  nobrowser:['mic-off','No microphone access','Try another browser.','Not started',[...START,true]]}[s];
+ const [ic,t,d,st,b]=E;
+ app.innerHTML=`<header class="fhead"><button class="iconbtn" aria-label="Close Live">${icon('x',22)}</button><h1>Live</h1><span class="spacer"></span><button class="micpick" aria-label="Microphone: Built-in. Change">${icon('mic',14)}Built-in${icon('chevron-down',14)}</button></header>
+ <main class="focusmain"><div class="msg" role="alert">${icon(ic,24)}<div><b>${t}</b><span class="sm">${d}</span></div>${s==='notice'?`<button class="btn btn-primary">${icon('rotate-cw',18)}Reload</button>`:''}</div>
+ <div class="lvgrid"><div class="lvctl"><button class="chip tchip" aria-label="Target: Feminine. Change"><span class="sw fem" aria-hidden="true"></span><span class="t">Feminine</span>${icon('chevron-down',16)}</button><button class="ibtn" aria-label="Hear it: a tone or an example voice">${icon('headphones',20)}<span class="lbl">Hear it</span></button><button class="ibtn" aria-label="Guide on the trace: off">${icon('trending-up',20)}<span class="lbl">Guide</span></button></div>
+ <section class="card" aria-label="Live meter"><div class="phead"><span class="ico">${icon('audio-lines',20)}</span><b>Pitch</b></div><div class="num1"><span class="big dim">—</span><span class="unit">Hz</span></div><div class="trace" id="tc"></div>
+ <div class="lane" style="margin-top:var(--sp-3);border-top:1px solid var(--border);padding-top:var(--sp-3)"><div class="hd"><span class="ico">${icon('wind',20)}</span><b>Breathiness</b><span class="own">${icon('user-round',14)}${innerWidth<360?'':'vs you'}</span><span class="pillx neu">Needs 3 takes</span></div><div style="height:24px;border-radius:4px;background:var(--surface-2)"></div></div></section></div></main>
+ <section class="dock" aria-label="Controls"><div class="in"><div class="dockl"><div><b>${st}</b><div class="xs muted">Nothing is saved.</div></div></div><button class="btn btn-primary btn-lg" id="go" ${b[2]?'disabled':''}>${icon(b[0],20)}${b[1]}</button></div></section>`;
+ trace3(document.getElementById('tc'),{aim:'fem',data:[],h:phone?225:270,aria:'Pitch, last 10 seconds. No reading.'});
+ for(const x of document.querySelectorAll('#tc text'))if(/Speak/.test(x.textContent))x.remove();
+}
+
+if(F==='map'){
+ const z=FX.get('z')||'min',w=nav('map'),k={min:'1.0',mid:'3.4',max:'12.0'}[z];
+ const ib=(i,l,off,sz=20)=>`<button class="iconbtn boxed" aria-label="${l}" ${off?'aria-disabled="true"':''}>${icon(i,sz)}</button>`;
+ w.innerHTML=`<div class="pagehead"><h1>Map</h1><span class="seg" role="group" aria-label="View"><button aria-pressed="true">${icon('map',16)}Map</button><button aria-pressed="false">${icon('list',16)}List</button></span></div>
+ <div class="filters"><button class="chip" aria-pressed="true">${icon('check',14)}Gender labels</button><button class="chip" aria-pressed="true">${icon('check',14)}LibriSpeech <span class="count">1,871</span></button><button class="chip" aria-pressed="true">${icon('check',14)}VCTK <span class="count">105</span></button></div>
+ <p class="xs muted row">${icon('tag',14)}Labels from the datasets. Not used for your goal.</p>
+ <section class="card mapcard" aria-label="Voice map"><div class="maptools"><span class="ov desk-only" id="ov"></span><span class="badge">${icon('zoom-in',12)}${k}×</span><span class="xs muted phone-only">${{min:'1,976',mid:'655',max:'38'}[z]} in view</span><span class="xs muted desk-only">Drag to move the map. Scroll or pinch to zoom.</span>
+ <div class="ctrls" role="group" aria-label="Zoom">${ib('plus','Zoom in',z==='max')}${ib('minus','Zoom out',z==='min')}${ib('rotate-ccw','Reset view',z==='min',18)}${ib('locate-fixed','Find me',false,18)}</div></div><div id="m"></div></section><div class="legend"><span><span class="mk f"></span>Female (label)</span><span><span class="mk m"></span>Male (label)</span><span><span class="mk you"></span>&nbsp;You (dashed line: 95% range)</span></div>`;
+ const you={f0:178,sc:1.02,f0ci:[173,183],scci:[1.0,1.05]},v={min:{},mid:{xd:[130,240],yd:[.94,1.12]},max:{xd:[167,190],yd:[.997,1.043]}}[z];
+ scatter(document.getElementById('m'),{h:phone?300:380,regions:z==='min',you,r:z==='min'?2:4,op:z==='min'?.3:.45,...v,...(z==='min'?{}:{xticks:z==='mid'?[140,160,180,200,220]:[170,175,180,185]})});
+ if(!phone)scatter(document.getElementById('ov'),{w:88,h:52,bare:true,r:1,op:.5});
+ if(FX.get('focus')){const b=document.querySelector(z==='max'?'[aria-label="Zoom in"]':'[aria-label="Zoom out"]');b.classList.add('is-focus');}
+}
+
+if(F==='home'){
+ const many=FX.get('n')==='many',alt=FX.get('alt'),w=nav('home');
+ const goal=`<a class="gorow" href="#/goal"><span class="tile">${icon('target',22)}</span>Set a goal${icon('chevron-right',20)}</a>`;
+ const start=`<section class="card startcard" aria-labelledby="ch"><div class="card-head"><span class="ico">${icon('chart-spline',18)}</span><h2 id="ch">Your start</h2></div>
+  <div class="track"><div class="tl"><div class="dia"><svg width="36" height="36" aria-hidden="true"><circle cx="18" cy="18" r="16" fill="var(--you-halo)"/><path d="M18 8L28 18L18 28L8 18Z" fill="var(--you)" stroke="var(--you-ring)" stroke-width="2"/></svg></div><div class="ln"></div><div class="dia"><svg width="36" height="36" aria-hidden="true"><path d="M18 7L29 18L18 29L7 18Z" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="4 3"/></svg></div>
+   <div class="lb"><b>First</b><span class="sm muted">Dec 22</span></div><div></div><div class="lb"><b>Next</b><span class="sm muted">Another day</span></div></div>
+   <p class="sm muted" style="text-align:center">Record again to see change.</p></div>
+  ${alt?'':`<div class="cut"></div>${goal}`}</section>`;
+ const since=`<section class="card link startcard" aria-labelledby="ch"><div class="card-head"><span class="ico">${icon('chart-spline',18)}</span><h2 id="ch">Since you started · Nov 11</h2><span class="spacer"></span><span class="muted">${icon('chevron-right',20)}</span></div>
+  <div class="col" style="gap:var(--sp-4);flex:1;padding-bottom:var(--sp-5)"><div class="trend"><span class="ic">${icon('equal',20)}</span><div><b>Pitch: no clear change</b><span class="sm muted">168 → 193 Hz · +2.4 st</span></div><span class="sp" id="s1"></span></div><div class="trend"><span class="ic">${icon('equal',20)}</span><div><b>Resonance: no clear change</b><span class="sm muted">95 → 101 %</span></div><span class="sp" id="s2"></span></div><div id="cal" style="max-width:360px"></div></div>
+  <div class="cut"></div>${goal}</section>`;
+ const live=`<a class="gorow liverow" href="#/live">${icon('audio-lines',20)}<span class="tx">Live<span class="sm muted">Your pitch as you speak</span></span></a>`;
+ const f0=many?193:178,sc=many?101:102;
+ w.innerHTML=`<section class="card today"><div style="flex:1"><div class="muted sm">Wed, Dec 23 · last session yesterday</div><h1>Record today’s session</h1><p class="muted">It takes about a minute. For the best comparison, use the same passage, the same room and the same microphone each time.</p></div>
+  <div class="col"><button class="btn btn-secondary btn-lg">${icon('mic',20)}New recording</button><button class="btn btn-ghost">${icon('upload',18)}Use a file</button></div></section>
+ <div class="grid2"><section class="card link latest" aria-labelledby="lt"><div class="card-head"><span class="ico">${icon('history',18)}</span><h2 id="lt">Latest · Tue, Dec 22</h2><span class="spacer"></span><span class="badge ok">${icon('circle-check',12)}Checks fine</span><span class="muted">${icon('chevron-right',20)}</span></div>
+  <div class="lrow"><div class="metric mini"><div class="label">${icon('audio-lines',14)}Pitch</div><div class="top"><span class="val">${f0}</span><span class="unit">Hz</span><span class="pillval">${note(f0)}</span></div><div class="xs muted">95% range ${f0-5}–${f0+5}</div></div><div class="strip" id="a"></div></div>
+  <div class="lrow"><div class="metric mini"><div class="label">${icon('waves',14)}Resonance</div><div class="top"><span class="val">${sc}</span><span class="unit">%</span></div><div class="xs muted">95% range ${sc-2}–${sc+3} %</div></div><div class="strip" id="b"></div></div>
+  <div class="legend"><span><span class="mk f"></span>Female</span><span><span class="mk m"></span>Male</span><span><span class="mk you"></span>&nbsp;You</span><span class="spacer"></span><a href="#">Open session${icon('chevron-right',14)}</a></div></section>
+ ${many?since:start}</div>
+ ${alt?`<div class="two"><a class="gorow liverow" href="#/goal">${icon('target',20)}<span class="tx">Set a goal<span class="sm muted">Pick your aim</span></span></a>${live}</div>`:live}`;
+ strip(document.getElementById('a'),{metric:'f0',you:f0,lo:f0-5,hi:f0+5,labels:false,aria:`Pitch ${f0} hertz`});
+ if(many){sparkline(document.getElementById('s1'),'f0');sparkline(document.getElementById('s2'),'sc');calendar(document.getElementById('cal'),{weeks:9});}
+ strip(document.getElementById('b'),{metric:'scale',you:sc/100,lo:sc/100-.02,hi:sc/100+.03,labels:false,aria:`Resonance ${sc} percent`});
+}
+</script></body></html>
