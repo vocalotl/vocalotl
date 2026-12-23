@@ -198,13 +198,6 @@
         stroke-width="2"
         stroke-dasharray="6 4"
       />
-      <text
-        x={P.l + 6}
-        y={startLabelY(ys, target.kind === 'above')}
-        class="bl"
-        data-testid="start-label"
-        >Start {target.start}</text
-      >
     {:else if target.kind === 'band' && !target.preset}
       <rect
         x={P.l}
@@ -331,6 +324,16 @@
         stroke-linejoin="round"
       />
     {/each}
+    {#if target.kind === 'above' || target.kind === 'below'}
+      <!-- over the line, with a halo, so the line never crosses it -->
+      <text
+        x={P.l + 6}
+        y={startLabelY(y(target.start), target.kind === 'above')}
+        class="bl h"
+        data-testid="start-label"
+        >Start {target.start}</text
+      >
+    {/if}
     {#if last && !gap && current}
       <circle cx={x(last.t)} cy={y(last.f)} r="11" fill="var(--you-halo)" />
       <circle

@@ -1,4 +1,4 @@
-// What both live workers (livepitch.worker.ts, livebreath.worker.ts) do around their feed: load the dsp WASM at once, say when it
+// What the live workers (livepitch, livebreath and livevowel.worker.ts) do around their feed: load the dsp WASM at once, say when it
 // is loaded and with how many bytes, hand each message to the feed, and say so when anything fails. A rejected promise in a worker
 // raises no `error` event on the page's side, so failures are posted (liveclient.ts).
 import { loadDsp, type Dsp } from './dsp';
@@ -10,9 +10,11 @@ export interface WorkerScope {
   onmessage: ((e: MessageEvent<LiveIn>) => void) | null;
 }
 
+type Feed = { handle(m: LiveIn): void };
+
 export function liveWorker(
   scope: WorkerScope,
-  make: (d: Dsp, post: (m: object) => void) => { handle(m: LiveIn): void },
+  make: (d: Dsp, post: (m: object) => void, data: URL) => Feed | Promise<Feed>,
 ) {
   const base = new URL(
     'data/',
@@ -26,7 +28,7 @@ export function liveWorker(
       return r.arrayBuffer();
     })
     .then(loadDsp);
-  const feed = dsp.then((d) => make(d, post));
+  const feed = dsp.then((d) => make(d, post, base));
   void feed.then(
     () =>
       post({

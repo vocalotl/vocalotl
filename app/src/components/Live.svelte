@@ -1,7 +1,7 @@
 <script lang="ts">
   // Live (design: docs/design/mockups/live.html, live-target.html; docs/design/live.md). The microphone is read as it comes:
   // nothing is recorded or saved, the page makes no request, and the last 60 s of audio stay in memory for the replay
-  // until the screen is left. Pitch and breathiness are on; the others sit behind flags (lib/livemeasures.ts).
+  // until the screen is left. Pitch and breathiness are on; the others sit behind flags (lib/livemeasures.ts), resonance with its dots built.
   import { onDestroy, onMount, untrack } from 'svelte';
   import { explainError, MIC_LOST } from '../lib/errors';
   import Mic from '@lucide/svelte/icons/mic';
@@ -42,6 +42,7 @@
   import { ReplayBuffer } from '../lib/livereplay';
   import { breathState, lanePos, usualBreath, verdict, type OwnState } from '../lib/liveown';
   import type { BreathReading } from '../lib/dsp';
+  import { dotTarget, needsWords, type Dot } from '../lib/livedots';
   import { liveTarget } from '../lib/livetargetStore.svelte';
   import {
     choiceName,
@@ -75,6 +76,8 @@
   let own = $state<[number, number] | null>(null);
   let usual = $state<number | null>(null);
   let heldBreath = $state<BreathReading | null>(null);
+  let heldDots = $state.raw<Dot[]>([]);
+  let startScale = $state<number | null>(null);
   let breathShown = $state<OwnState>('none');
   let sessionsLoaded = $state(false);
   let axisHeld = $state<[number, number] | null>(null);
@@ -101,6 +104,7 @@
         (all) => {
           const f = startAndLatest(goal, all).base?.result?.cues.f0MedianHz;
           if (f && Number.isFinite(f)) startHz = f;
+          startScale = startAndLatest(goal, all).base?.result?.cues.scale ?? null;
           const medians = all.map((a) => a.result?.cues.f0MedianHz).filter((v): v is number => !!v && Number.isFinite(v));
           if (medians.length) own = [Math.min(...medians), Math.max(...medians)];
           usual = usualBreath(all);
@@ -170,7 +174,7 @@
     starting = false;
     timer = setInterval(() => {
       heardS = (performance.now() - t0) / 1000;
-      tick++;
+      changed();
     }, slow ? 250 : 200);
   }
   function stop() {
@@ -178,6 +182,7 @@
     if (session) {
       held = session.frames.slice();
       heldBreath = session.breath;
+      heldDots = session.vowels?.dots.slice() ?? [];
       session.stop();
       const pcm = buffer?.take() ?? new Int16Array(0);
       if (pcm.length) {
@@ -203,6 +208,7 @@
     lastHz = null;
     held = [];
     heldBreath = null;
+    heldDots = [];
     done = false;
   }
   function again() {
@@ -245,6 +251,16 @@
     return session ? session.breath : heldBreath;
   });
   const breathRaw = $derived(breathState(breath, usual));
+  const dots = $derived.by(() => {
+    void tick;
+    return session?.vowels ? session.vowels.dots.slice() : heldDots;
+  });
+  const wordsNeeded = $derived.by(() => {
+    void tick;
+    return listening && !gap && !!session?.vowels && needsWords(frames, session.vowels.dots, session.vowels.heardS);
+  });
+  // where the silence began, on the trace's 10 s
+  const dotGap = $derived(gap ? ((frames.filter((f) => f.f > 0 && f.st !== 'gap').at(-1)?.i ?? from) - from) * HOP_S : null);
   $effect(() => {
     void tick;
     if (listening && sessionsLoaded) breathShown = breathSettle.update(untrack(() => breathRaw), performance.now());
@@ -258,7 +274,7 @@
     if (!listening) return;
     const now = performance.now();
     shown = settle.update(untrack(() => status), now);
-    const text = gap ? GAP_TEXT[gap] : shown ? STATUS_TEXT[shown] : '';
+    const text = gap ? GAP_TEXT[gap] : wordsNeeded ? 'Resonance needs words' : shown ? STATUS_TEXT[shown] : '';
     const said = announcer.update(text, now);
     if (said !== null) announced = said;
   });
@@ -369,6 +385,12 @@
           {#each measures as m (m)}
             {#if m === 'breathiness'}
               <LiveLane id={m} state={breathNow} pos={breathValue !== null && usual !== null ? lanePos(breathValue, usual) : null} verdict={breathValue !== null && usual !== null ? verdict(breathValue, usual) : null} />
+            {:else if m === 'resonance'}
+              <LiveLane
+                id={m}
+                needsWords={wordsNeeded}
+                dots={{ dots, from, target: dotTarget(choice, goal, startScale), gapFrom: dotGap === null ? null : Math.max(0, dotGap), ready: !listening && !done }}
+              />
             {:else}
               <LiveLane id={m} />
             {/if}

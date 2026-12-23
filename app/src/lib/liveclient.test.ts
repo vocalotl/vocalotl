@@ -14,9 +14,13 @@ class FakeWorker {
   got: Sent[] = [];
   ended = false;
   #on = new Map<string, Set<(e: unknown) => void>>();
-  readonly kind: 'pitch' | 'breath';
+  readonly kind: 'pitch' | 'breath' | 'vowel';
   constructor(url: URL) {
-    this.kind = url.href.includes('livebreath') ? 'breath' : 'pitch';
+    this.kind = url.href.includes('livebreath')
+      ? 'breath'
+      : url.href.includes('livevowel')
+        ? 'vowel'
+        : 'pitch';
     FakeWorker.all.push(this);
   }
   addEventListener(t: string, f: (e: unknown) => void) {
@@ -67,7 +71,7 @@ function fakeMic() {
   return { mic: mic as unknown as Mic, started: mic.start, push };
 }
 
-const workers = (kind: 'pitch' | 'breath') =>
+const workers = (kind: FakeWorker['kind']) =>
   FakeWorker.all.filter((w) => w.kind === kind);
 const pitch = () => workers('pitch').at(-1)!;
 const breath = () => workers('breath').at(-1)!;
@@ -278,5 +282,88 @@ describe('preload', () => {
     client.warmUp();
     expect(breath()).not.toBe(first);
     expect(workers('pitch')).toHaveLength(1);
+  });
+});
+
+const vowel = () => workers('vowel').at(-1)!;
+/** Resonance is hidden; only these tests switch it on, and only here. */
+const resonance = async () => {
+  const { MEASURES } = await import('./livemeasures');
+  MEASURES.resonance.available = true;
+};
+
+describe('resonance, while it is not available', () => {
+  it('has no worker: nothing of the labeller is fetched, at preload or in a session', async () => {
+    const { MEASURES } = await import('./livemeasures');
+    expect(MEASURES.resonance.available).toBe(false);
+    void client.warmLive();
+    client.warmUp();
+    const { s, push } = await listening();
+    push(1);
+    expect(s.vowels).toBeNull();
+    expect(FakeWorker.all.map((w) => w.kind).sort()).toEqual([
+      'breath',
+      'pitch',
+    ]);
+  });
+});
+
+describe('the resonance dots, switched on', () => {
+  const dot = { t: 0.5, v: 0.02 };
+
+  it('preloads their worker', async () => {
+    await resonance();
+    const all = client.warmLive();
+    pitch().say({ type: 'loaded', bytes: 1 });
+    breath().say({ type: 'loaded', bytes: 2 });
+    vowel().say({ type: 'loaded', bytes: 4 });
+    await expect(all).resolves.toBe(7);
+  });
+
+  it('puts each dot on the session timeline, though the worker joined late', async () => {
+    await resonance();
+    const { s, push } = await listening();
+    push(1);
+    ready(vowel());
+    push(1);
+    expect(vowel().of('block')).toHaveLength(10);
+    vowel().say({
+      type: 'vowels',
+      dots: [dot],
+      session: vowel().session,
+      upto: RATE,
+    });
+    expect(s.vowels!.dots).toEqual([{ t: 1.5, v: 0.02 }]);
+    expect(s.vowels!.heardS).toBe(2);
+    // the audio pitch reads is whole
+    expect(pitch().of('block').at(-1)!.audio).toHaveLength(4800);
+    s.stop();
+    expect(vowel().of('reset')).toHaveLength(1);
+    vowel().say({ type: 'vowels', dots: [dot], session: 1, upto: RATE });
+    expect(s.vowels!.dots).toHaveLength(1);
+  });
+
+  it('starts a new stream when the worker falls behind, and claims to have heard nothing meanwhile', async () => {
+    await resonance();
+    const { s, push } = await listening();
+    ready(vowel());
+    const first = vowel().session;
+    push(3.5);
+    expect(vowel().of('reset')).toHaveLength(1);
+    expect(vowel().session).not.toBe(first);
+    expect(s.vowels!.heardS).toBeNull();
+  });
+
+  it('runs on without a failed worker', async () => {
+    await resonance();
+    const { s, push } = await listening();
+    ready(vowel());
+    vowel().say({ type: 'error' });
+    await Promise.resolve();
+    await Promise.resolve();
+    push(0.5);
+    expect(s.vowels!.heardS).toBeNull();
+    expect(vowel().of('block')).toHaveLength(0);
+    expect(pitch().of('block')).toHaveLength(5);
   });
 });

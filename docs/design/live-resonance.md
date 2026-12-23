@@ -1,6 +1,6 @@
 # Live with resonance (mockup, 2026-12-22)
 
-Waits for the owner's approval; no app code. Source `mockups/live-reso.html` (states and options in its header), drawing in `mockups/assets/live-reso.js`, checks in `mockups/live-reso.test.cjs`, PNGs `png/live-reso-*`. Voices are synthetic, with the scatter, delay and response measured in `docs/research/live-resonance-raw.md`. The dot rate is the one expected from the next labeller, about twice today's on phones (`?r=now` shows today's).
+Approved; built and hidden (see "Built"). Source `mockups/live-reso.html` (states and options in its header), drawing in `mockups/assets/live-reso.js`, checks in `mockups/live-reso.test.cjs`, PNGs `png/live-reso-*`. Voices are synthetic, with the scatter, delay and response measured in `docs/research/live-resonance-raw.md`. The dot rate is the one expected from the next labeller, about twice today's on phones (`?r=now` shows today's).
 
 ## Picked: a dot per vowel, under the pitch line
 
@@ -40,12 +40,12 @@ Checked at 320, 390 and 1280 px, light and dark, every state: axe (WCAG 2.1 A an
 
 Left as is: at 320×640 breathiness is below the fold; pitch and resonance fit. The pitch line can cross its own labels; that is the shipped chart.
 
-## Needed to build
+## Built (hidden)
 
-1. `livereso.rs`: give out one value per vowel (time, vowel, both halves), not only the 10 s reading; report a long vowel in 150 ms pieces from its start.
-2. Running speech: show every vowel, unfiltered. Held vowels (vowels that touch, 0.3 s or more; `hold` in `LiveVowel`): show a piece only (`isShown` in `app/src/lib/livevowel.ts`) when both halves have a value (`formants` is not null), they are within 15 %, and it is not labelled "aw". Pieces before the 0.3 s point count as running speech. The confirm passed (`live-vowels-3-results.md`).
-3. Run the labeller in the Live worker (`LiveVowels`) and add its 1.39 MB to the idle preload (`app/src/lib/preload.ts`), or Live needs the network. Its cost on a phone is not measured yet.
-4. A "Too noisy" gate that is fast enough. **No dots before it exists:** noise reads up to 2 to 3 % too bright. The breathiness gate lags by about 55 s when a room gets louder, and its faster rule failed (`live-breath4-results.md`). Round 5's rule passed for breathiness, but at 30 dB it failed for resonance: dots 1.3 to 1.4 % too bright in rooms and voices, 2 % for men (`live-breath5-results.md`).
-5. Start line from the saved resonance, preset bands from the target.
-6. Done: the labeller for held vowels is in the app, hidden. "Needs words" is no longer needed for "ah" and "ee"; a held "oo" or "aw" still shows nothing and may need a hint.
-7. Redraw at 4 Hz or less with reduced motion.
+The dots are in the app and off: `MEASURES.resonance.available` is false (`app/src/lib/livemeasures.ts`), so there is no row, no vowel worker is made and neither it nor the model (`data/livevowel.bin`, 1.39 MB) is downloaded.
+
+- Its own worker (`app/src/lib/livevowel.worker.ts`, `vowelfeed.ts`), as breathiness, so the labeller never delays the pitch display. Audio goes in as in the study: 16 kHz, the app's `PitchStream` F0 on 128-sample quanta, the labeller every 100 ms. `dotstream.ts` puts the dots on the session's timeline.
+- Which dots, what they are held against and "Needs words": `livedots.ts`; the drawing: `LiveDots.svelte`. The preload takes the worker in when the measure is available.
+- **Not built: "Too noisy".** Before the dots can be switched on they need a noise gate: noise reads up to 2 to 3 % too bright, and round 5's rule failed for resonance (`live-breath5-results.md`). The mockup's hatched noise state comes with that gate.
+- A held "oo" or "aw" still shows no dot; after 3 s it reads "Needs words".
+- The labeller's cost on a phone is not measured yet.

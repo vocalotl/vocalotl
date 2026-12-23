@@ -5,18 +5,11 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAligner } from '@align/align.js';
 import { analyzeRecording, createEngines, type Engines } from './analysis';
 import { parseWav } from './audio';
-import { loadDsp, type Dsp, type ResoReading } from './dsp';
+import { loadDsp, type Dsp } from './dsp';
 import { PitchStream } from './livepitch';
-import {
-  GROUPS,
-  isShown,
-  LiveResonance,
-  LiveVowels,
-  labelsOf,
-  RATE,
-  VOWELS,
-  type LiveVowel,
-} from './livevowel';
+import type { Dot } from './livedots';
+import { VowelFeed } from './vowelfeed';
+import { isShown, LiveVowels, RATE, VOWELS, type LiveVowel } from './livevowel';
 
 const data = (f: string) => resolve(process.cwd(), 'public/data', f);
 const fixture = resolve(process.cwd(), 'tests/fixtures/fixture.wav');
@@ -68,17 +61,6 @@ function stream(
   return Float32Array.from(all);
 }
 
-/** The fixture through a live resonance session: PitchStream on worklet blocks, and LiveResonance every 100 ms with the F0 frames
- *  finished by then (as the research's `APP` row, `app_run`). */
-async function session(): Promise<ResoReading[]> {
-  const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
-  const live = new LiveResonance(lab, dsp);
-  const out: ResoReading[] = [];
-  blocks((x, f0) => out.push(live.push(x, f0)!));
-  live.close();
-  return out;
-}
-
 /** The fixture in 100 ms blocks, each with the F0 frames finished by then. */
 function blocks(push: (x: Float32Array, f0: Float32Array) => void): void {
   let f0: number[] = [];
@@ -97,25 +79,33 @@ function blocks(push: (x: Float32Array, f0: Float32Array) => void): void {
   if (start < rec.samples.length) flush(rec.samples.length);
 }
 
+/** The fixture through the worker's feed, in blocks of `size` samples at `rate`. */
+async function fed(samples: Float32Array, rate: number, size: number) {
+  const dots: Dot[] = [];
+  let upto = 0;
+  const feed = new VowelFeed(
+    dsp,
+    await loadAligner(data('align.wasm'), data('livevowel.bin')),
+    (m) => {
+      const r = m as { type: string; dots?: Dot[]; upto?: number };
+      if (r.type !== 'vowels') return;
+      dots.push(...r.dots!);
+      upto = r.upto!;
+    },
+  );
+  feed.handle({ type: 'init', rate, session: 1 });
+  for (let i = 0; i < samples.length; i += size)
+    feed.handle({
+      type: 'block',
+      audio: samples.slice(i, i + size),
+      sent: 0,
+      session: 1,
+    });
+  feed.handle({ type: 'reset', session: 1 });
+  return { dots, upto };
+}
+
 describe('live vowel labels', () => {
-  it('labels a frame only when one vowel reaches the threshold', () => {
-    const g = new Float32Array(3 * GROUPS);
-    g[7] = 0.9; // frame 0: IY
-    g[GROUPS + 2] = 0.4; // frame 1: AH below 0.5
-    g[GROUPS + 10] = 0.6;
-    g[2 * GROUPS + 10] = 1; // frame 2: other
-    expect(Array.from(labelsOf(g))).toEqual([7, -1, -1]);
-  });
-
-  it('labels the arg-max vowel, not the first one over the threshold', () => {
-    const g = new Float32Array(2 * GROUPS);
-    g[2] = 0.3; // frame 0: AH reaches 0.3, IY is larger
-    g[7] = 0.6;
-    g[GROUPS + 2] = 0.35; // frame 1: other (0.4) is larger than any vowel
-    g[GROUPS + 10] = 0.4;
-    expect(Array.from(labelsOf(g, 0.3))).toEqual([7, -1]);
-  });
-
   it('ships a causal labeller with 29 frames of look-ahead', async () => {
     const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
     // lv_start returns -1 unless the model normalises causally, else its look-ahead in frames
@@ -139,18 +129,6 @@ describe('live vowel labels', () => {
     expect(at(1.2, 'AA', null, 0)).toBe(false);
     expect(at(0, 'AA', 0.5, 0)).toBe(false); // a hold from the first moment
     expect(at(1.2, 'AO', 0, 0)).toBe(false);
-  });
-
-  it('reads the fixture on the check-in scale within the change threshold', async () => {
-    expect(rec.rate).toBe(RATE);
-    const saved = analyzeRecording(eng, rec.samples, rec.rate).cues.scale;
-    const live = await session();
-    const values = live
-      .map((r) => r.scale)
-      .filter((v): v is number => v !== null);
-    expect(values.length).toBeGreaterThan(50);
-    const lnMean = values.reduce((a, v) => a + Math.log(v), 0) / values.length;
-    expect(Math.abs(lnMean - Math.log(saved))).toBeLessThan(Math.log(1.076));
   });
 
   it('gives one value per vowel, in order, soon after it ended', async () => {
@@ -184,6 +162,46 @@ describe('live vowel labels', () => {
     expect(Math.abs(mid - Math.log(saved.scale))).toBeLessThan(Math.log(1.076));
   });
 
+  it('gives the worker the dots of the study path: the same audio, F0 frames and order', async () => {
+    const live = new LiveVowels(
+      await loadAligner(data('align.wasm'), data('livevowel.bin')),
+      dsp,
+    );
+    const want: Dot[] = [];
+    // the feed pushes whole blocks of 100 ms only
+    let end = 0;
+    blocks((x, f0) => {
+      end += x.length;
+      if (end % 1600) return;
+      for (const v of live.push(x, f0))
+        if (isShown(v)) want.push({ t: (v.start + v.end) / 2, v: v.value });
+    });
+    live.close();
+    const got = await fed(rec.samples, RATE, QUANTUM);
+    expect(got.dots).toEqual(want);
+    expect(got.dots.length).toBeGreaterThan(50);
+    expect(got.upto).toBe(rec.samples.length);
+  });
+
+  it('reads a 48 kHz microphone on the same scale and timeline', async () => {
+    const x = new Float32Array(rec.samples.length * 3);
+    for (let i = 0; i < x.length; i++) {
+      const a = rec.samples[Math.floor(i / 3)];
+      const b = rec.samples[Math.floor(i / 3) + 1] ?? a;
+      x[i] = a + ((b - a) * (i % 3)) / 3;
+    }
+    const at16 = await fed(rec.samples, RATE, QUANTUM);
+    const at48 = await fed(x, 3 * RATE, QUANTUM);
+    const med = (d: Dot[]) => d.map((v) => v.v).sort()[d.length >> 1];
+    expect(Math.abs(med(at48.dots) - med(at16.dots))).toBeLessThan(0.02);
+    expect(Math.abs(at48.dots.length - at16.dots.length)).toBeLessThan(
+      0.15 * at16.dots.length,
+    );
+    expect(Math.abs(at48.dots.at(-1)!.t - at16.dots.at(-1)!.t)).toBeLessThan(
+      0.1,
+    );
+  });
+
   it('releases the same F0 frames on worklet blocks as the Rust port (app_f0)', () => {
     const f0 = stream();
     // every 10 ms frame up to the tracker's look-ahead, except the up to 3 that wait for a fourth (PitchStream tracks >= 4 new frames)
@@ -199,20 +217,18 @@ describe('live vowel labels', () => {
     expect(Array.from(f0)).toEqual(Array.from(want));
   });
 
-  it('gives no reading before any vowel and stops after close', async () => {
-    const lab = await loadAligner(data('align.wasm'), data('livevowel.bin'));
-    const live = new LiveResonance(lab, dsp);
-    const silence = new Float32Array(1600);
-    expect(live.push(silence, new Float32Array(10))).toEqual({
-      scale: null,
-      chunks: 0,
-    });
+  it('measures nothing after close', async () => {
+    const live = new LiveVowels(
+      await loadAligner(data('align.wasm'), data('livevowel.bin')),
+      dsp,
+    );
     live.close();
     expect(
-      dsp.vowelPush(silence, new Float32Array(10), new Int32Array(0)),
-    ).toBeNull();
-    expect(
-      dsp.resoPush(silence, new Float32Array(10), new Int32Array(10)),
+      dsp.vowelPush(
+        new Float32Array(1600),
+        new Float32Array(10),
+        new Int32Array(0),
+      ),
     ).toBeNull();
   });
 });

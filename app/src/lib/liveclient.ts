@@ -3,6 +3,7 @@
 // Breathiness is optional: only the pitch worker is needed to start, and a breathiness worker that fails gives no reading and is
 // made anew at the next Start.
 import type { Mic, Recorder } from './capture';
+import { DotStream } from './dotstream';
 import type { BreathReading } from './dsp';
 import { Classifier, HOP_S, type Frame } from './livepitch';
 import { MEASURES } from './livemeasures';
@@ -77,10 +78,20 @@ const breathKept = keeper(
 /** The live breathiness worker (its own, so that a reading never delays the pitch display), when breathiness is available. */
 const breathWorker = (): Live | null =>
   MEASURES.breathiness.available ? breathKept() : null;
+const vowelKept = keeper(
+  () =>
+    new Worker(new URL('./livevowel.worker.ts', import.meta.url), {
+      type: 'module',
+    }),
+);
+/** The worker of the resonance dots, when resonance is available: nothing of it is fetched otherwise. */
+const vowelWorker = (): Live | null =>
+  MEASURES.resonance.available ? vowelKept() : null;
 
 /** Create the live workers, which starts loading the dsp WASM at once. They stay (each holds only the dsp, about 0.4 MB) so the next visit needs no network offline. */
 export function warmUp() {
   breathWorker();
+  vowelWorker();
   pitchWorker();
 }
 /** Start the workers and resolve with the bytes they fetched; rejects if either fails. */
@@ -88,8 +99,9 @@ export async function warmLive(): Promise<number> {
   const bytes = await Promise.all([
     pitchWorker().loaded,
     breathWorker()?.loaded ?? 0,
+    vowelWorker()?.loaded ?? 0,
   ]);
-  return bytes[0] + bytes[1];
+  return bytes[0] + bytes[1] + bytes[2];
 }
 
 let sessions = 0;
@@ -106,6 +118,8 @@ export class LiveSession {
   readonly #id = ++sessions;
   readonly #pitch: Live;
   readonly #breathW: Live | null;
+  /** The resonance dots of this session; null while resonance is not available. */
+  readonly vowels: DotStream | null;
   /** The id of the breathiness stream: a new one after a backlog, so that nothing of the dropped one is taken. */
   #breathId = this.#id;
   /** Whether the breathiness worker has answered `init`: until then no audio is sent to it. */
@@ -128,6 +142,8 @@ export class LiveSession {
   ) {
     this.#pitch = pitchWorker();
     this.#breathW = breathWorker();
+    const vowels = vowelWorker();
+    this.vowels = vowels && new DotStream(vowels, mic.rate, onChange, keepS);
     if (this.#breathW) {
       this.#breathListener = (e: MessageEvent) => this.#breathMessage(e);
       this.#breathW.w.addEventListener('message', this.#breathListener);
@@ -262,6 +278,7 @@ export class LiveSession {
         this.onBlock?.(audio);
         // before the pitch post, which takes the block's buffer away
         this.#breathBlock(audio);
+        this.vowels?.block(audio);
         this.#pitch.w.postMessage(
           { type: 'block', audio, sent: performance.now(), session: this.#id },
           [audio.buffer],
@@ -282,6 +299,7 @@ export class LiveSession {
     this.#pitch.w.postMessage({ type: 'reset', session: this.#id });
     this.#breathW?.w.removeEventListener('message', this.#breathListener);
     this.#breathW?.w.postMessage({ type: 'reset', session: this.#breathId });
+    this.vowels?.stop();
   }
 }
 

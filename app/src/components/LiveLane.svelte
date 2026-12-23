@@ -1,7 +1,7 @@
 <script lang="ts">
   // A further measure under pitch (resonance, weight, breathiness). Rendered only for a measure whose availability flag is
-  // on (lib/livemeasures.ts); `value` is its reading, null while there is none. Weight and breathiness are read against
-  // your own usual and carry no target, so their pill is neutral.
+  // on (lib/livemeasures.ts). Weight and breathiness are read against your own usual and carry no target, so their pill is
+  // neutral. Resonance is a dot per vowel (LiveDots.svelte), with no reading of its own.
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Waves from '@lucide/svelte/icons/waves';
   import Scale from '@lucide/svelte/icons/scale';
@@ -11,18 +11,25 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import Equal from '@lucide/svelte/icons/equal';
   import Gauge from '@lucide/svelte/icons/gauge';
+  import Ear from '@lucide/svelte/icons/ear';
+  import LiveDots from './LiveDots.svelte';
+  import type { ComponentProps } from 'svelte';
   import { MEASURES, type MeasureId } from '../lib/livemeasures';
   import { BASELINE_N, type OwnState, type Verdict } from '../lib/liveown';
 
   let {
     id,
-    value = null,
+    dots,
+    needsWords = false,
     state: st = 'none',
     pos = null,
     verdict = null,
   }: {
     id: Exclude<MeasureId, 'pitch'>;
-    value?: number | null;
+    /** The resonance lane's drawing. */
+    dots?: ComponentProps<typeof LiveDots>;
+    /** Resonance: a long voice without a vowel to measure. */
+    needsWords?: boolean;
     state?: OwnState;
     pos?: number | null;
     verdict?: Verdict | null;
@@ -45,42 +52,28 @@
     usual: { Ic: Equal, t: 'Usual' },
   };
   const pill = $derived(
-    !m.own
-      ? null
-      : st === 'noisy'
-        ? { Ic: Gauge, t: 'Too noisy' }
-        : st === 'reading' && verdict
-          ? VERDICT[verdict]
-          : null,
+    st === 'noisy'
+      ? { Ic: Gauge, t: 'Too noisy' }
+      : st === 'reading' && verdict
+        ? VERDICT[verdict]
+        : null,
   );
-  const at = $derived(
-    m.own
-      ? st === 'reading'
-        ? pos
-        : null
-      : value === null
-        ? null
-        : (value - 80) / 42,
-  );
+  const at = $derived(st === 'reading' ? pos : null);
   const label = $derived(
-    m.own
-      ? st === 'needbase'
-        ? `${m.name}: needs ${BASELINE_N} takes`
-        : st === 'noisy'
-          ? `${m.name}: too noisy`
-          : pill
-            ? `${m.name}: ${pill.t.toLowerCase()}`
-            : `${m.name}, no reading`
-      : value === null
-        ? `${m.name}, no reading`
-        : `${m.name}: about ${Math.round(value)} percent`,
+    st === 'needbase'
+      ? `${m.name}: needs ${BASELINE_N} takes`
+      : st === 'noisy'
+        ? `${m.name}: too noisy`
+        : pill
+          ? `${m.name}: ${pill.t.toLowerCase()}`
+          : `${m.name}, no reading`,
   );
 </script>
 
 <div
   class="lane"
   data-testid="lane-{id}"
-  data-state={m.own ? st : value === null ? 'none' : 'reading'}
+  data-state={m.own ? st : needsWords ? 'needswords' : 'dots'}
 >
   <div class="hd">
     <span class="ico"><Icon size={20} aria-hidden="true" /></span
@@ -93,11 +86,21 @@
       >
     {/if}
     <span class="slot" aria-hidden="true">
-      {#if pill}
+      {#if !m.own}
+        {#if needsWords}
+          <span class="pillx neu" data-testid="lane-pill-{id}"
+            ><Ear size={16} aria-hidden="true" />Needs words</span
+          >
+        {:else}
+          <span class="key"
+            ><ArrowUp size={14} aria-hidden="true" />Brighter</span
+          >
+        {/if}
+      {:else if pill}
         <span class="pillx neu" data-testid="lane-pill-{id}"
           ><pill.Ic size={16} aria-hidden="true" />{pill.t}</span
         >
-      {:else if m.own && st === 'needbase'}
+      {:else if st === 'needbase'}
         <span class="pillx neu" data-testid="lane-pill-{id}"
           >Needs {BASELINE_N} takes</span
         >
@@ -106,45 +109,51 @@
       {/if}
     </span>
   </div>
-  <div class="strip" bind:clientWidth={w}>
-    <svg
-      viewBox="0 0 {W} 36"
-      width={W}
-      height="36"
-      role="img"
-      aria-label={label}
-    >
-      <rect
-        x="4"
-        y="4"
-        width={W - 8}
-        height="24"
-        rx="4"
-        fill="var(--surface-2)"
-      />
-      {#if m.own && st !== 'needbase'}
+  {#if !m.own}
+    {#if dots}
+      <LiveDots {...dots} />
+    {/if}
+  {:else}
+    <div class="strip" bind:clientWidth={w}>
+      <svg
+        viewBox="0 0 {W} 36"
+        width={W}
+        height="36"
+        role="img"
+        aria-label={label}
+      >
         <rect
-          x={x(USUAL[0])}
+          x="4"
           y="4"
-          width={x(USUAL[1]) - x(USUAL[0])}
+          width={W - 8}
           height="24"
-          fill="var(--accent-soft)"
-          stroke="var(--accent-data)"
-          stroke-width="2"
+          rx="4"
+          fill="var(--surface-2)"
         />
-        <text x={x(USUAL[0]) + 6} y="20">Usual</text>
-      {/if}
-      {#if at !== null}
-        <path
-          d="M{x(at)} 3l6 13l-6 13l-6 -13z"
-          fill="var(--you)"
-          stroke="var(--you-ring)"
-          stroke-width="2"
-          stroke-linejoin="round"
-        />
-      {/if}
-    </svg>
-  </div>
+        {#if st !== 'needbase'}
+          <rect
+            x={x(USUAL[0])}
+            y="4"
+            width={x(USUAL[1]) - x(USUAL[0])}
+            height="24"
+            fill="var(--accent-soft)"
+            stroke="var(--accent-data)"
+            stroke-width="2"
+          />
+          <text x={x(USUAL[0]) + 6} y="20">Usual</text>
+        {/if}
+        {#if at !== null}
+          <path
+            d="M{x(at)} 3l6 13l-6 13l-6 -13z"
+            fill="var(--you)"
+            stroke="var(--you-ring)"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+        {/if}
+      </svg>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -202,6 +211,15 @@
   }
   .pillx.ph {
     background: transparent;
+  }
+  .key {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
+    white-space: nowrap;
   }
   .strip {
     min-width: 0;

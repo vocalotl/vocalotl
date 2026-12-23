@@ -189,3 +189,25 @@ test('audio contexts: resumed inside the tap, never more than 2 open over 10 mic
   if (c.created.some((x) => !x.sticky))
     expect(c.resumes.some((r) => r.state === 'suspended')).toBe(true);
 });
+
+// Resonance is built but not available (lib/livemeasures.ts): no row, and neither its worker nor its model is ever asked for.
+test('while resonance is hidden, Live has no row for it and downloads nothing of it', async ({ page, context }) => {
+  const seen = watch(context);
+  const voice = await installFakeVoice(page);
+  await preloaded(page);
+  await page.goto('./#/live');
+  await page.getByTestId('live-start').click();
+  await voice.room();
+  await voice.set(190);
+  await expect(page.getByTestId('pitch-hz')).not.toHaveText('—');
+  await expect(page.getByTestId('lane-resonance')).toHaveCount(0);
+  await expect(page.getByText(/resonance|needs words/i)).toHaveCount(0);
+  await page.getByTestId('live-stop').click();
+  // the other live workers are seen, so a vowel worker or its model would be too
+  expect(seen.some((r) => /livebreath\.worker/.test(r.url.pathname))).toBe(
+    true,
+  );
+  expect(
+    seen.filter((r) => /livevowel/i.test(r.url.pathname)).map((r) => r.url),
+  ).toEqual([]);
+});

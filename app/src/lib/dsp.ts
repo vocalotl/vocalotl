@@ -140,16 +140,6 @@ interface Exports {
     nf: number,
   ): number;
   vl_breath_audio(pcm: number, n: number): void;
-  vl_reso_open(): void;
-  vl_reso_close(): void;
-  vl_reso_push(
-    pcm: number,
-    n: number,
-    f0: number,
-    nf: number,
-    labels: number,
-    nl: number,
-  ): number;
   vl_vowel_open(): void;
   vl_vowel_close(): void;
   vl_vowel_push(
@@ -169,12 +159,6 @@ export interface VowelMeasure {
   harmonics: number;
   /** Median pitch, Hz. */
   f0: number;
-}
-
-/** One reading of live resonance: the scale on the check-in scale (null with too little vowel material in the 10 s window) and the vowel chunks behind it. */
-export interface ResoReading {
-  scale: number | null;
-  chunks: number;
 }
 
 /** One reading of live breathiness: the value on the check-in scale (dB), whether the room is too noisy to show it (null: cannot be judged) and the seconds of speech behind it. */
@@ -203,14 +187,6 @@ export interface Dsp {
   /** Microphone samples between readings (no reading): the session measures ahead what it can, so a reading has less to do; the readings are the same. */
   breathAudio(pcm: Float32Array): void;
   breathClose(): void;
-  /** Live resonance of one 16 kHz stream (crates/dsp/src/livereso.rs): open, push samples with the pitch frames and vowel labels finished since the last push, close. */
-  resoOpen(): void;
-  resoPush(
-    pcm16k: Float32Array,
-    f0: Float32Array,
-    labels: Int32Array,
-  ): ResoReading | null;
-  resoClose(): void;
   /** Resonance of single vowels of one 16 kHz stream (crates/dsp/src/livevowel.rs): push samples and finished pitch frames, and measure pieces of vowels (5 numbers each, `liveVowelPieces`): one value or null per piece. */
   vowelOpen(): void;
   vowelPush(
@@ -321,22 +297,6 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
         ),
       ),
     breathAudio: (pcm) => withPcm(pcm, (p) => w.vl_breath_audio(p, pcm.length)),
-    resoOpen: () => w.vl_reso_open(),
-    resoClose: () => w.vl_reso_close(),
-    resoPush: (pcm, f0, labels) =>
-      JSON.parse(
-        dec.decode(
-          withPcm(pcm, (p) =>
-            withPcm(f0, (a) =>
-              withI32(labels, (b) =>
-                readResult(
-                  w.vl_reso_push(p, pcm.length, a, f0.length, b, labels.length),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     vowelOpen: () => w.vl_vowel_open(),
     vowelClose: () => w.vl_vowel_close(),
     vowelPush: (pcm, f0, pieces) =>

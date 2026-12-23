@@ -173,10 +173,6 @@ describe('lanes for further measures', () => {
     render(LiveLane, { props: { id: 'breathiness', state: 'needbase' } });
     expect(screen.getByText('Needs 3 takes')).toBeInTheDocument();
   });
-  it('resonance has no status pill', () => {
-    render(LiveLane, { id: 'resonance', value: 100 });
-    expect(screen.queryByText(/Higher|Lower|Usual|In range/)).toBeNull();
-  });
 });
 
 describe('trace axis', () => {
@@ -238,6 +234,23 @@ describe('trace axis', () => {
     expect(
       low.querySelectorAll('[data-testid=live-clamp]').length,
     ).toBeGreaterThan(0);
+  });
+  it('the Start label is drawn over the line, with a halo, so the line never crosses it', () => {
+    const c = render(LiveTrace, {
+      props: {
+        frames: frames(rep(172, 60)),
+        from: 0,
+        target: { kind: 'above', start: 168 },
+        axis: [85, 250],
+        label: 'Pitch',
+      },
+    }).container;
+    const label = c.querySelector('[data-testid=start-label]')!;
+    expect(label).toHaveClass('h');
+    const line = [...c.querySelectorAll('path[data-run]')].at(-1)!;
+    expect(
+      line.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
   it('the Start label stays inside the plot even for a start at the edge', () => {
     const c = render(LiveTrace, {
