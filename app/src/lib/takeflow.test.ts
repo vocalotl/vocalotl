@@ -6,7 +6,7 @@ import { saveTake } from './destination';
 import type { CheckReport } from './dsp';
 import { justSaved } from './sessionsStore.svelte';
 import { updateSettings } from './settingsStore.svelte';
-import { parseHash, router } from './router.svelte';
+import { parseHash, router, startRouter } from './router.svelte';
 import { memoryAudio } from './storage';
 import {
   isFocusStep,
@@ -70,6 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   flow.dispose();
   justSaved.id = null;
+  justSaved.unseen = false;
   memoryAudio.clear();
   vi.useRealTimers();
   vi.clearAllMocks();
@@ -927,5 +928,223 @@ describe('small guards', () => {
     expect(first.stop).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(5000);
     expect(flow.elapsed).toBeLessThan(3);
+  });
+});
+
+/** A worker that never says anything (`silent`) or answers each call, as the real one does. */
+class FakeWorker {
+  static silent = 0;
+  static made = 0;
+  onmessage: ((e: unknown) => void) | null = null;
+  onerror: (() => void) | null = null;
+  readonly deaf = FakeWorker.made++ < FakeWorker.silent;
+  terminate() {}
+  postMessage(m: { id: number; type: string }) {
+    if (this.deaf) return;
+    const take = { fatal: null, result };
+    queueMicrotask(() =>
+      this.onmessage?.({
+        data: {
+          id: m.id,
+          ok: true,
+          result:
+            m.type === 'check'
+              ? report()
+              : m.type === 'detect'
+                ? { passage: 'rainbow', take }
+                : take,
+        },
+      }),
+    );
+  }
+}
+
+describe('an analysis worker that stops answering', () => {
+  beforeEach(async () => {
+    vi.resetModules(); // a client with no worker yet
+    const real = await vi.importActual<typeof import('./client')>('./client');
+    vi.stubGlobal('Worker', FakeWorker);
+    FakeWorker.made = 0;
+    FakeWorker.silent = 0;
+    vi.mocked(analyze).mockImplementation(real.analyze);
+    vi.mocked(analyzeFile).mockImplementation(real.analyzeFile);
+    vi.mocked(decodeFile).mockResolvedValue({
+      samples: new Float32Array(1600),
+      rate: 16000,
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const recording = async () => {
+    await toReading();
+    await vi.advanceTimersByTimeAsync(1000);
+    return () => flow.stopReading();
+  };
+  const file = async () => () =>
+    flow.chooseFile(chosen(new File(['x'], 'a.wav')));
+  const sources = [
+    ['a recording', recording],
+    ['a file', file],
+  ] as const;
+
+  it.each(sources)('%s: tried once more, and saved', async (_, ready) => {
+    FakeWorker.silent = 1;
+    const done = (await ready())();
+    await vi.advanceTimersByTimeAsync(200_000);
+    await done;
+    expect(saveTake).toHaveBeenCalledOnce();
+    expect(flow.step).toBe('start');
+    expect(flow.error).toBe('');
+  });
+
+  it.each(sources)(
+    '%s: silent twice says so, and a new take can start',
+    async (source, ready) => {
+      FakeWorker.silent = 2;
+      const done = (await ready())();
+      await vi.advanceTimersByTimeAsync(300_000);
+      await done;
+      expect(flow.error).not.toBe('');
+      // neither analysing nor recording, so no question on leaving
+      expect(flow.step).toBe(source === 'a file' ? 'start' : 'passage');
+      if (source === 'a file') await checkDone();
+      flow.startReading();
+      await vi.advanceTimersByTimeAsync(1000);
+      await flow.stopReading();
+      expect(saveTake).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('stopped on Home after leaving for Live: silent twice leaves no microphone on', async () => {
+    FakeWorker.silent = 2;
+    const stop = await recording();
+    const done = stop();
+    onPage('#/live');
+    flow.leaveHome();
+    await vi.advanceTimersByTimeAsync(300_000);
+    await done;
+    expect(first.close).toHaveBeenCalled();
+    expect(flow.step).toBe('start');
+    onPage('#/');
+  });
+});
+
+describe('a saved result whose recording is only in memory', () => {
+  let stopRouter: () => void;
+  beforeEach(() => {
+    stopRouter = startRouter(
+      () => flow.step === 'recording' || flow.step === 'analyzing',
+    );
+  });
+  afterEach(async () => {
+    stopRouter();
+    await go('#/');
+    onPage('#/');
+  });
+  const go = async (hash: string) => {
+    location.hash = hash;
+    await vi.advanceTimersByTimeAsync(10);
+  };
+  const lost = {
+    ...saved,
+    recordingSaved: false,
+    recordingFailed: true,
+  };
+  const finishOn = async (hash: string) => {
+    const analysis = slowAnalysis();
+    await toReading();
+    await vi.advanceTimersByTimeAsync(1000);
+    const stopped = flow.stopReading();
+    await go(hash);
+    flow.leaveHome();
+    analysis.answer();
+    await stopped;
+    await vi.advanceTimersByTimeAsync(10);
+    return justSaved.id!;
+  };
+
+  it.each([
+    ['#/live', lost],
+    ['#/goal', lost],
+    ['#/live', { ...saved, recordingSaved: false }], // recordings are not kept
+  ])(
+    'finished on %s: its page opens on the way back to Home',
+    async (hash, outcome) => {
+      vi.mocked(saveTake).mockResolvedValue(outcome);
+      const id = await finishOn(hash);
+      expect(location.hash).toBe(hash);
+      await go('#/');
+      await vi.advanceTimersByTimeAsync(10);
+      expect(location.hash).toBe(sessionHash(id));
+      expect(justSaved.id).toBe(id);
+      expect(justSaved.note !== '').toBe(!!outcome.recordingFailed);
+      expect(memoryAudio.has(id)).toBe(true);
+      // once shown, it ends as any result does
+      await go('#/');
+      expect(location.hash).toBe('#/');
+      expect(justSaved.id).toBeNull();
+      expect(memoryAudio.size).toBe(0);
+    },
+  );
+
+  it('left unopened by another way, it is kept until shown', async () => {
+    vi.mocked(saveTake).mockResolvedValue(lost);
+    const id = await finishOn('#/live');
+    await go('#/progress');
+    await go('#/');
+    expect(location.hash).toBe('#/');
+    expect(memoryAudio.has(id)).toBe(true);
+    await go(sessionHash(id));
+    expect(justSaved.note).not.toBe('');
+    await go('#/progress');
+    expect(memoryAudio.size).toBe(0);
+  });
+
+  it('a stored recording is not waited for', async () => {
+    await finishOn('#/live');
+    await go('#/');
+    expect(location.hash).toBe('#/');
+    expect(justSaved.id).toBeNull();
+  });
+
+  it.each([
+    ['reset', () => flow.reset()],
+    [
+      'a new take',
+      async () => {
+        vi.mocked(saveTake).mockResolvedValue(saved);
+        vi.mocked(analyze).mockResolvedValue({ fatal: null, result });
+        await flow.startMic();
+        flow.startReading();
+        await vi.advanceTimersByTimeAsync(1000);
+        await flow.stopReading();
+      },
+    ],
+  ])('%s replaces it', async (_, replace) => {
+    vi.mocked(saveTake).mockResolvedValue(lost);
+    const id = await finishOn('#/live');
+    await replace();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(memoryAudio.has(id)).toBe(false);
+    await go('#/live');
+    await go('#/');
+    expect(location.hash).toBe('#/');
+  });
+});
+
+describe('a double tap on Stop', () => {
+  afterEach(() => onPage('#/'));
+  it('from another page is not also Record', async () => {
+    await toReading();
+    await vi.advanceTimersByTimeAsync(1000);
+    onPage('#/progress');
+    flow.record();
+    await vi.advanceTimersByTimeAsync(200);
+    onPage('#/progress'); // the result may have taken them elsewhere
+    flow.record();
+    expect(location.hash).toBe('#/progress');
+    expect(openMic).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(400);
+    flow.record();
+    expect(location.hash).toBe('#/');
   });
 });

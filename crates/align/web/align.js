@@ -32,10 +32,10 @@ export const DEFAULTS = {
 // Live tracker settings (C2 of docs/research/prereg-live-passage-tracking.md); see bench/livetrack/frozen.json.
 export const LIVE = { loud: 0, jump: 40, hyst: 15 };
 
-export async function loadAligner(wasmUrl, modelUrl) {
+export async function loadAligner(wasmUrl, modelUrl, get = (u) => fetch(u)) {
   const [w, m] = await Promise.all([
-    fetch(wasmUrl).then((r) => r.arrayBuffer()),
-    fetch(modelUrl).then((r) => r.arrayBuffer()),
+    get(wasmUrl).then((r) => r.arrayBuffer()),
+    get(modelUrl).then((r) => r.arrayBuffer()),
   ]);
   const { instance } = await WebAssembly.instantiate(w, {});
   const x = instance.exports;

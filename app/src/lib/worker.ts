@@ -46,20 +46,42 @@ function dataBytes(): number {
     .reduce((a, r) => a + (r as PerformanceResourceTiming).decodedBodySize, 0);
 }
 
+/// The page's watchdog (client.ts) takes silence for a stall: say that bytes are arriving.
+const arriving = () => self.postMessage({ progress: true });
+
+async function counted(url: string): Promise<Response> {
+  const r = await fetch(url);
+  arriving();
+  if (!r.body) return r;
+  const body = r.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, out) {
+        arriving();
+        out.enqueue(chunk);
+      },
+    }),
+  );
+  return new Response(body, { status: r.status, headers: r.headers });
+}
+
 function load(): Promise<Engines> {
-  engines ??= createEngines({
-    dsp: new URL('dsp.wasm', base).href,
-    alignWasm: new URL('align.wasm', base).href,
-    alignModel: new URL('align.bin', base).href,
-    // every passage's graph (about 1 KB each), so the choice on the reading screen needs no request at analysis time
-    graphs: Object.fromEntries(
-      PASSAGES.map((p) => [p.id, new URL(p.graph, base).href]),
-    ),
-  });
+  engines ??= createEngines(
+    {
+      dsp: new URL('dsp.wasm', base).href,
+      alignWasm: new URL('align.wasm', base).href,
+      alignModel: new URL('align.bin', base).href,
+      // every passage's graph (about 1 KB each), so the choice on the reading screen needs no request at analysis time
+      graphs: Object.fromEntries(
+        PASSAGES.map((p) => [p.id, new URL(p.graph, base).href]),
+      ),
+    },
+    counted,
+  );
   engines.catch(() => (engines = null)); // a failed load is tried again at the next use
   return engines;
 }
 
+arriving(); // the script is here; from now on a silence is short
 // The engines load as soon as the worker starts (the page starts it when it is idle, after load), so an analysis needs no network.
 void load().then(
   () => self.postMessage({ warm: true, bytes: dataBytes() }),
@@ -92,6 +114,7 @@ self.onmessage = async (e: MessageEvent<Request>) => {
   const m = e.data;
   try {
     const eng = await load();
+    self.postMessage({ id: m.id, started: true });
     const result =
       m.type === 'check'
         ? withHeldVoice(

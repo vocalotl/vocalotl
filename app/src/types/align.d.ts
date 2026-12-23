@@ -50,5 +50,6 @@ declare module '@align/align.js' {
   export function loadAligner(
     wasmUrl: string,
     modelUrl: string,
+    get?: (url: string) => Promise<Response>,
   ): Promise<Aligner>;
 }

@@ -636,3 +636,27 @@ test('the phone badge says once that it records; the ticking time is not read ou
   await page.waitForTimeout(2000);
   expect(await read()).toBe('Recording');
 });
+
+test('results kept, recordings not: finished on Live, its page with the recording opens when Live is closed', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'vocalotl-storage',
+      JSON.stringify({
+        keepRecordings: false,
+        keepProgress: true,
+        destinationId: 'browser',
+        introduced: true,
+      }),
+    ),
+  );
+  await holdAnalysis(page);
+  await analyseAFile(page);
+  await go(page, '#/live');
+  await release(page);
+  await expect.poll(() => saved(page)).toBe(1);
+  expect(page.url()).toContain('#/live');
+  await go(page, '#/');
+  await expect(page).toHaveURL(/#\/session\//);
+  await expect(page.getByTestId('waveform')).toBeVisible();
+  await expect(page.getByTestId('no-recording')).toHaveCount(0);
+});

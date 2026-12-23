@@ -144,18 +144,21 @@ export function parseGraph(text: string): number[][][] {
     );
 }
 
-export async function createEngines(urls: {
-  dsp: string;
-  alignWasm: string;
-  alignModel: string;
-  /** Word graph file of each passage, by passage id. */
-  graphs: Record<string, string>;
-}): Promise<Engines> {
+export async function createEngines(
+  urls: {
+    dsp: string;
+    alignWasm: string;
+    alignModel: string;
+    /** Word graph file of each passage, by passage id. */
+    graphs: Record<string, string>;
+  },
+  get: (url: string) => Promise<Response> = (url) => fetch(url),
+): Promise<Engines> {
   const ids = Object.keys(urls.graphs);
   const [dspBytes, graphTexts, aligner] = await Promise.all([
-    fetch(urls.dsp).then((r) => r.arrayBuffer()),
-    Promise.all(ids.map((id) => fetch(urls.graphs[id]).then((r) => r.text()))),
-    loadAligner(urls.alignWasm, urls.alignModel),
+    get(urls.dsp).then((r) => r.arrayBuffer()),
+    Promise.all(ids.map((id) => get(urls.graphs[id]).then((r) => r.text()))),
+    loadAligner(urls.alignWasm, urls.alignModel, get),
   ]);
   return {
     dsp: await loadDsp(dspBytes),

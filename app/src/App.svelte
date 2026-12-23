@@ -216,7 +216,9 @@
   // Drive: sync when the app opens, when the page is visible again and when the connection returns (only with a token).
   onMount(() => (FEATURES.cloudStorage ? startLiveSync() : undefined));
   onMount(() => {
-    const stopRouter = startRouter();
+    const stopRouter = startRouter(
+      () => flow.step === 'recording' || flow.step === 'analyzing',
+    );
     const stopMedia = startMedia();
     applyTheme(theme);
     const loads: Promise<unknown>[] = [];

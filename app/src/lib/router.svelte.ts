@@ -105,8 +105,11 @@ export const router = $state<{
   id: typeof location === 'undefined' ? null : sessionIdOf(location.hash),
 });
 
-/// Start listening to hash changes; returns the stop function.
-export function startRouter(): () => void {
+export const sessionHash = (id: string) =>
+  `#/session/${encodeURIComponent(id)}`;
+
+/// Start listening to hash changes; returns the stop function. `busy`: a take is being recorded or analysed.
+export function startRouter(busy: () => boolean = () => false): () => void {
   // Each event is judged by its own target address (not the address at the time the handler runs), so a quick
   // there-and-back never skips the departure. The result state belongs to the session just recorded and ends at the
   // first navigation to anything else.
@@ -116,9 +119,16 @@ export function startRouter(): () => void {
       location.replace('#/live');
       return;
     }
+    const from = router.route;
     router.route = parseHash(h);
     router.id = sessionIdOf(h);
-    if (justSaved.id !== null && router.id !== justSaved.id) {
+    if (justSaved.unseen) {
+      if (router.id === justSaved.id) justSaved.unseen = justSaved.open = false;
+      else if (router.route === 'home') {
+        if (justSaved.open && drawsOwnHeader(from) && !busy())
+          location.hash = sessionHash(justSaved.id!);
+      } else if (!drawsOwnHeader(router.route)) justSaved.open = false; // it can be opened, or deleted, from there
+    } else if (justSaved.id !== null && router.id !== justSaved.id) {
       justSaved.id = null;
       justSaved.note = '';
       memoryAudio.clear(); // the recording of a take that was not stored is gone once its result is left
@@ -130,9 +140,9 @@ export function startRouter(): () => void {
 }
 
 /// `#/goal/edit?new=1`: the details step of the first set-up (a step header with Back, not Cancel).
+export const goalNewOf = (hash: string): boolean =>
+  mapParam(hash, 'new') === '1';
+
 /** Live and the goal screens draw their own header: no navigation, so no Stop and no notices. */
 export const drawsOwnHeader = (r: Route) =>
   r === 'live' || r === 'goal' || r === 'goaledit';
-
-export const goalNewOf = (hash: string): boolean =>
-  mapParam(hash, 'new') === '1';

@@ -27,7 +27,7 @@ import {
   type Fatal,
   type Flag,
 } from './quality';
-import { drawsOwnHeader, router } from './router.svelte';
+import { drawsOwnHeader, router, sessionHash } from './router.svelte';
 import {
   bumpSessions,
   justSaved,
@@ -37,6 +37,8 @@ import { storageSettings, updateSettings } from './settingsStore.svelte';
 import { memoryAudio, type Session } from './storage';
 import { sessionOf, storedStatus, withAudio } from './takeresult';
 import type { Thresholds } from './thresholds';
+
+export { sessionHash };
 
 export type Step =
   | 'start'
@@ -68,9 +70,6 @@ export const stepperOf = (s: Step): { steps: string[]; current: number } => ({
       : ['Sound check', 'Read', 'Result'],
   current: s === 'not-saved' ? 2 : s === 'passage' || s === 'recording' ? 1 : 0,
 });
-
-export const sessionHash = (id: string) =>
-  `#/session/${encodeURIComponent(id)}`;
 
 export class TakeFlow {
   step = $state<Step>('start');
@@ -126,6 +125,7 @@ export class TakeFlow {
   /** The take or file in hand. Work that awaits keeps the number it started with and, once it is old, changes nothing. */
   #take = 0;
   #readingSince = 0;
+  #stoppedAt = -Infinity;
   /** A file chosen before "Before you start" was shown waits for it, like the first microphone recording. */
   #pendingFile: File | null = null;
   /** Microphones whose check passed earlier in this page visit: their check is not asked again. */
@@ -158,6 +158,7 @@ export class TakeFlow {
     this.error = '';
     this.unsaved = null;
     justSaved.id = null;
+    justSaved.unseen = false;
     location.hash = '#/';
   };
 
@@ -238,6 +239,8 @@ export class TakeFlow {
       this.pressStop();
       return;
     }
+    // the second tap of a double tap on Stop, which is now Record again
+    if (performance.now() - this.#stoppedAt < 500) return;
     if (this.#showAnalysis()) return;
     location.hash = '#/';
     if (!isFocusStep(this.step)) void this.startMic();
@@ -420,7 +423,10 @@ export class TakeFlow {
   };
   /** Stop as pressed. A second press right after the start, as in a double tap, is not one. */
   pressStop = () => {
-    if (performance.now() - this.#readingSince >= 500) void this.stopReading();
+    const now = performance.now();
+    if (now - this.#readingSince < 500) return;
+    this.#stoppedAt = now;
+    void this.stopReading();
   };
   /** Drop the take so far and wait for the next press of Record. */
   restartReading = () => {
@@ -489,6 +495,7 @@ export class TakeFlow {
       if (id === this.#take) {
         this.passage = passage;
         memoryAudio.clear();
+        justSaved.unseen = false; // this take takes the place of one not yet seen
       }
       if (take.fatal) {
         if (id !== this.#take) return;
@@ -564,6 +571,8 @@ export class TakeFlow {
       if (saved.progressSaved) {
         justSaved.id = s.id;
         justSaved.status = storedStatus(saved);
+        justSaved.unseen = justSaved.open =
+          !saved.recordingSaved && drawsOwnHeader(router.route);
         justSaved.note = saved.recordingFailed
           ? 'Your result is saved, but the recording is not. There was not enough space. Delete old recordings in Settings to free space.'
           : '';
