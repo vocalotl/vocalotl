@@ -22,6 +22,7 @@ import Dock from './Dock.svelte';
 import Empty from './Empty.svelte';
 import Field from './Field.svelte';
 import Legend from './Legend.svelte';
+import Metric from './Metric.svelte';
 import Mark from './Mark.svelte';
 import NumberField from './NumberField.svelte';
 import TextLink from './TextLink.svelte';
@@ -132,6 +133,40 @@ describe('IconButton', () => {
     flushSync();
     await waitFor(() => expect(screen.getByText('+')).toBeInTheDocument());
     expect(document.querySelector('.tip')).toHaveTextContent('Zoom in');
+  });
+});
+
+describe('Metric', () => {
+  it('writes name, number, unit and range, and says what the range is', () => {
+    const { container } = render(Metric, {
+      id: 'm',
+      label: 'Pitch',
+      value: '192',
+      unit: 'Hz',
+      range: '170–216 Hz',
+      verdict: { groups: ['female'], text: 'Female range' },
+    });
+    expect(container.querySelector('#m')).toHaveTextContent('Pitch');
+    expect(container.querySelector('.top')).toHaveTextContent(
+      '192 Hz Female range',
+    );
+    expect(container.querySelector('.rg')).toHaveTextContent(
+      '95% range 170–216 Hz',
+    );
+    expect(container.querySelector('.metric')).toHaveClass('lg');
+    expect(container.querySelector('.verdict')).toHaveClass('f');
+  });
+  it('without a number says what is missing, and nothing about a range', () => {
+    const { container } = render(Metric, {
+      label: 'Pitch',
+      size: 'md',
+      unit: 'Hz',
+      range: '170–216 Hz',
+      missing: { headline: 'No pitch', line: 'Too little voice.', testid: 'x' },
+    });
+    expect(screen.getByTestId('x')).toHaveTextContent('No pitch');
+    expect(container).toHaveTextContent('Too little voice.');
+    expect(container.querySelector('.top, .ci')).toBeNull();
   });
 });
 
