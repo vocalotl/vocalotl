@@ -1,5 +1,6 @@
 // The latest recording's resonance is rejected (a cut band, or noise): the number is still printed on its own page and in
-// lists, and no screen places, ranks, compares or draws by it. An earlier clean session is there to compare with.
+// lists, and no screen places, ranks or compares by
+// it; Progress draws it hollow, marked "Not compared". An earlier clean session is there to compare with.
 // HEARD_SHOTS=<dir> also writes screenshots.
 import { expect, test, type Page } from '@playwright/test';
 import { openMap, SESSION, start } from './support/heardSeed';
@@ -86,7 +87,10 @@ for (const [why, said] of [
 
       await page.goto('./#/progress');
       await expect(page.getByTestId('pt-pitch')).toHaveCount(2);
-      await expect(page.getByTestId('pt-scale')).toHaveCount(1);
+      // shown, hollow, with its reason (the approved design), and no line to it
+      await expect(page.getByTestId('pt-scale')).toHaveCount(2);
+      await expect(page.getByTestId('hollow-scale')).toHaveCount(1);
+      await expect(page.getByTestId('hollow-label-scale')).toHaveText(said);
 
       await page.goto('./#/goal/edit');
       const map = page.getByTestId('goal-map');
