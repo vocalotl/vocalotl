@@ -1,4 +1,5 @@
 // What a finished take becomes: the session record, and what is said about storing it. Pure.
+import { MAX_USER_AGENT } from './drive/validate';
 import type { AnalysisResult } from './analysis';
 import type { Mic } from './capture';
 import type { TakeOutcome } from './destination';
@@ -29,7 +30,7 @@ export function sessionOf(t: Take): Session {
     passage: t.passage,
     fileName: t.fileName,
     device: {
-      userAgent: navigator.userAgent,
+      userAgent: navigator.userAgent.slice(0, MAX_USER_AGENT),
       label: t.mic?.label,
       settings: t.mic?.settings as Record<string, unknown> | undefined,
       sampleRate: t.rate,

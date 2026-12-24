@@ -22,7 +22,7 @@ import {
   DRIVE_STATE_KEY,
 } from './state';
 import { driveUi, refreshDriveUi, syncView } from './store.svelte';
-import { decide, pendingCount } from './sync';
+import { decide, enroll, pendingCount } from './sync';
 import {
   installFetch,
   installGis,
@@ -644,52 +644,75 @@ describe('view, delete and reset', () => {
     expect(hasToken()).toBe(false);
   });
 
-  it('a damaged saved session does not come back after Delete everything, and no second device takes it', async () => {
-    const damaged = () => {
-      const row = mkSession('bad', '2026-01-02T00:00:00Z');
-      delete (row.result as Partial<typeof row.result>).quality;
-      return row;
-    };
-    const stored = async () =>
-      (await (await db()).getAllKeys('sessions')).sort();
+  const damage = async (id: string) => {
+    const row = (await (await db()).get('sessions', id)) as ReturnType<
+      typeof mkSession
+    >;
+    delete (row.result as Partial<typeof row.result>).quality;
+    await saveSession(row);
+  };
+  const stored = async () => (await (await db()).getAllKeys('sessions')).sort();
+  const inDrive = (id: string) =>
+    dec.decode(g.drive('A').props('progress', id)!.bytes);
+
+  it('a damaged row never overwrites the good copy in Drive: the copy repairs it', async () => {
+    await queue('s1');
+    await syncNow({ interactive: true });
+    const copy = inDrive('s1');
+    await damage('s1');
+    expect(await countDamaged()).toBe(1);
+    await syncNow();
+    expect(inDrive('s1')).toBe(copy);
+    expect(await countDamaged()).toBe(0);
+    expect((await listSessions()).map((s) => s.id)).toEqual(['s1']);
+  });
+
+  it('a damaged row is not enrolled, uploaded or counted as waiting, nor is its recording', async () => {
+    await saveSession({
+      ...mkSession('bad', '2026-01-02T00:00:00Z'),
+      audio: { rate: 16000, samples: 800, bytes: 1600 },
+    });
+    await (
+      await db()
+    ).put('audio', { id: 'bad', rate: 16000, pcm: new Int16Array(800) });
+    await damage('bad');
     await queue('good');
-    await saveSession(damaged());
     await signIn();
     await moveAllToDrive();
-    // it goes up as it is, being the person's own data
-    expect(g.drive('A').count('progress', false)).toBe(2);
-
-    // a second device with the same account takes the good one only
-    await wipeLocal();
-    clearDriveState();
-    await syncNow({ interactive: true });
-    expect(await stored()).toEqual(['good']);
-    expect(await countDamaged()).toBe(0);
-
-    // the first device again, with its damaged row, then Delete everything there and in Drive
-    await saveSession(damaged());
+    expect(g.drive('A').count('progress')).toBe(1);
+    expect(g.drive('A').count('recording')).toBe(0);
+    // also when it was on the list before it was damaged
+    enroll('progress', 'bad');
+    enroll('recording', 'bad', true);
     await syncNow();
-    expect(await countDamaged()).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(1);
+    expect(g.drive('A').count('recording')).toBe(0);
+    expect(await pendingCount(true)).toBe(0);
     await deleteAllVocalotlData();
     await deleteDriveData();
-    expect(g.drive('A').files.size).toBe(0);
     await signIn();
     await syncNow();
     expect(await stored()).toEqual([]);
   });
 
-  it('a Delete everything that leaves files in Drive still brings no damaged session back', async () => {
-    const row = mkSession('bad', '2026-01-02T00:00:00Z');
-    delete (row.result as Partial<typeof row.result>).quality;
-    await saveSession(row);
-    await signIn();
-    await moveAllToDrive();
+  it('a damaged copy already in Drive is taken by no device, also after a Delete everything that leaves it there', async () => {
+    await queue('s1');
+    await syncNow({ interactive: true });
+    const row = JSON.parse(inDrive('s1'));
+    delete row.result.quality; // as an earlier version would have uploaded it
+    g.drive('A').props('progress', 's1')!.bytes = enc.encode(
+      JSON.stringify(row),
+    );
+    await wipeLocal();
+    clearDriveState();
+    await syncNow();
+    expect(await stored()).toEqual([]);
     g.fail({ when: 'DELETE', status: 403, times: Infinity });
     await deleteAllVocalotlData();
     await expect(deleteDriveData()).rejects.toThrow(/not deleted/);
     g.faults = [];
     await syncNow({ interactive: true });
-    expect(await (await db()).getAllKeys('sessions')).toEqual([]);
+    expect(await stored()).toEqual([]);
   });
 
   it('refuses to start the Drive part offline', async () => {
