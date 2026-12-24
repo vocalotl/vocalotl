@@ -5,7 +5,7 @@
 </script>
 
 <div class="analysing">
-  <IconBadge icon={AudioLines} name="audio-lines" pulse size={96} />
+  <IconBadge icon={AudioLines} name="audio-lines" pulse />
   <h1>Analysing</h1>
   <p role="status" data-testid="analyzing">
     Measuring your recording. This takes a few seconds.

@@ -101,7 +101,7 @@ test('the level words agree with the audio check: a take that passes the level c
   const seen: string[] = [];
   await expect(page.getByTestId('phase')).toHaveText('Say “aaah”');
   for (let i = 0; i < 10; i++) {
-    const badge = page.locator('.zone-badge');
+    const badge = page.getByTestId('zone');
     if (await badge.count()) {
       const t = await badge
         .first()

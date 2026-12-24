@@ -15,9 +15,11 @@
     children,
     ...rest
   }: {
-    kind?: 'ok' | 'warn' | 'danger' | 'accent' | 'neutral';
-    /** Overrides the default status icon (ok, warn and danger have one; accent and neutral have none). */
-    icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
+    /** `record`: a recording that runs, with its red dot. */
+    kind?: 'ok' | 'warn' | 'danger' | 'accent' | 'neutral' | 'record';
+    /** Overrides the default status icon (ok, warn and danger have one; accent and neutral have none). `false`: the word
+     *  alone says it. */
+    icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }> | false;
     large?: boolean;
     plain?: boolean;
     /** In place of an icon: a small drawing of its own, such as a text's mark. */
@@ -28,7 +30,8 @@
   } = $props();
   const DEFAULT = { ok: CircleCheck, warn: TriangleAlert, danger: CircleAlert };
   const Icon = $derived(
-    icon ?? (kind in DEFAULT ? DEFAULT[kind as keyof typeof DEFAULT] : null),
+    icon ??
+      (kind in DEFAULT ? DEFAULT[kind as keyof typeof DEFAULT] : undefined),
   );
 </script>
 
@@ -38,6 +41,8 @@
 >
   {#if picture}
     {@render picture()}
+  {:else if kind === 'record'}
+    <span class="rec-mark" aria-hidden="true"></span>
   {:else if Icon}
     <Icon size={16} aria-hidden="true" />
   {/if}
@@ -77,7 +82,14 @@
     background: var(--warn-soft);
     color: var(--warn);
   }
-  .danger {
+  .rec-mark {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--r-full);
+    background: var(--record);
+  }
+  .danger,
+  .record {
     background: var(--danger-soft);
     color: var(--danger);
   }

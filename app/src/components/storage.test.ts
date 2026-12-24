@@ -86,11 +86,11 @@ describe('Before you record', () => {
       destinations: [browserDestination],
     });
     const card = screen.getByTestId('where-card');
-    expect(card).not.toHaveClass('off');
+    expect(card).not.toHaveAttribute('data-off');
     await fireEvent.click(
       screen.getByRole('switch', { name: 'Keep progress' }),
     );
-    expect(card).toHaveClass('off');
+    expect(card).toHaveAttribute('data-off');
     expect(
       screen.getByText('Turn on Keep recordings or Keep progress first.'),
     ).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('Before you record', () => {
     await fireEvent.click(
       screen.getByRole('switch', { name: 'Keep recordings' }),
     );
-    expect(card).not.toHaveClass('off');
+    expect(card).not.toHaveAttribute('data-off');
     expect(screen.getByRole('radio', { name: /This browser/ })).toBeEnabled();
   });
 

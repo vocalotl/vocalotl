@@ -125,10 +125,10 @@ test.describe('first use: Before you record', () => {
     await expect(
       page.getByText('Turn on Keep recordings or Keep progress first.'),
     ).toBeVisible();
-    await expect(card).toHaveClass(/off/);
+    await expect(card).toHaveAttribute('data-off');
     await expect(radio).toBeDisabled();
     await page.getByRole('switch', { name: 'Keep recordings' }).click();
-    await expect(card).not.toHaveClass(/off/);
+    await expect(card).not.toHaveAttribute('data-off');
     await expect(radio).toBeEnabled();
   });
 

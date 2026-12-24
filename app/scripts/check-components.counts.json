@@ -9,9 +9,6 @@
     "hover-style": 1,
     "typed-space": 3
   },
-  "components/Analysing.svelte": {
-    "typed-size": 1
-  },
   "components/CalendarStrip.svelte": {
     "raw-control": 1,
     "look": 23,
@@ -38,18 +35,6 @@
   "components/DistStrip.svelte": {
     "look": 19,
     "typed-type": 2
-  },
-  "components/DriveChip.svelte": {
-    "raw-control": 1,
-    "look": 10
-  },
-  "components/ErrorMessage.svelte": {
-    "look": 1
-  },
-  "components/FirstUse.svelte": {
-    "raw-control": 1,
-    "look": 9,
-    "typed-size": 2
   },
   "components/History.svelte": {
     "raw-control": 2,
@@ -200,12 +185,6 @@
     "hover-style": 1,
     "typed-size": 2
   },
-  "components/NotSaved.svelte": {
-    "look": 20,
-    "typed-shadow": 1,
-    "typed-space": 1,
-    "typed-size": 1
-  },
   "components/PerceptionCard.svelte": {
     "look": 40,
     "typed-type": 1,
@@ -237,18 +216,6 @@
     "typed-radius": 1,
     "typed-space": 1
   },
-  "components/Reading.svelte": {
-    "raw-control": 2,
-    "drawn-mark": 2,
-    "look": 55,
-    "hover-style": 2,
-    "typed-colour": 2,
-    "typed-type": 2,
-    "typed-motion": 2,
-    "typed-space": 2,
-    "typed-size": 5,
-    "text-switch": 2
-  },
   "components/RecordingChecks.svelte": {
     "raw-control": 2,
     "look": 18,
@@ -274,27 +241,12 @@
     "raw-control": 1,
     "look": 1
   },
-  "components/SoundCheck.svelte": {
-    "look": 43,
-    "typed-type": 1,
-    "typed-size": 7,
-    "text-switch": 3
-  },
   "components/Sparkline.svelte": {
     "look": 12
   },
   "components/StartCard.svelte": {
     "drawn-mark": 2,
     "look": 5
-  },
-  "components/StatusLine.svelte": {
-    "look": 3
-  },
-  "components/StorageDecisions.svelte": {
-    "headless-import": 1,
-    "look": 30,
-    "typed-space": 2,
-    "typed-size": 2
   },
   "components/TimeChart.svelte": {
     "raw-control": 1,
