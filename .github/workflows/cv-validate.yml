@@ -39,6 +39,10 @@ jobs:
           command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
           python3 -m pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           python3 -m pip install --quiet numpy scipy soundfile speechbrain
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Embeddings, duplicates, band limits
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}

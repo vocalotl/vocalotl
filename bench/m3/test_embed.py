@@ -63,7 +63,7 @@ def test_run_schema_mean_and_privacy():
     root = tempfile.mkdtemp()
     try:
         m = _manifest(
-            root, {("commonvoice", "000bb7d84e6aa46b"): 30, ("vctk", "s5"): 3}
+            root, {("commonvoice", "0123456789abcdef"): 30, ("vctk", "s5"): 3}
         )
         seen = []
         rng = np.random.default_rng(0)
@@ -78,7 +78,7 @@ def test_run_schema_mean_and_privacy():
         out = os.path.join(root, "o", "emb.jsonl")
         meta = embed.run(m, out, max_utts=20, embed=stub)
         recs = [json.loads(l) for l in open(out)]
-        assert [r["speaker"] for r in recs] == ["000bb7d84e6aa46b", "s5"]
+        assert [r["speaker"] for r in recs] == ["0123456789abcdef", "s5"]
         assert set(recs[0]) == {
             "corpus",
             "speaker",
@@ -97,7 +97,7 @@ def test_run_schema_mean_and_privacy():
             assert round(x, 5) == x
         # the 20 chosen are the smallest sha256 of the utterance id, and the vector is the mean of the unit vectors
         chosen = embed.select_utts(["u%d" % i for i in range(30)], 20)
-        files = ["000bb7d84e6aa46b_%s.wav" % u for u in chosen]
+        files = ["0123456789abcdef_%s.wav" % u for u in chosen]
         assert sorted(seen[:20]) == sorted(files)
         v = np.stack([table[os.path.join(root, "wav", f)] for f in files])
         want = (v / np.linalg.norm(v, axis=1, keepdims=True)).mean(axis=0)

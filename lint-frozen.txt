@@ -89,7 +89,6 @@ bench/real/lists.py
 bench/real/m3b_dev_list.json
 bench/real/m3b_fetch.py
 bench/real/m3b_test_list_v3.json
-bench/real/m3b_test_list_v3_commonvoice.json
 bench/real/test_list.json
 bench/real/test_list_v2.json
 bench/real/test_list_v3.json

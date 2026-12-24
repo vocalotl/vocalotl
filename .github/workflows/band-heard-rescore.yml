@@ -25,6 +25,10 @@ jobs:
             gh run download "$r" -R "$GITHUB_REPOSITORY" -p 'results-*' -D "in/$r"
           done
           ls in/51461951483 in/51472965052 in/51483796126 | grep -c results
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Score (tables only)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
