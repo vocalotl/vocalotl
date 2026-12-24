@@ -1,0 +1,207 @@
+# The narrower band check, tested once on new speakers (docs/research/prereg-band-check-2.md): bench/bandcheck/rule2.py, judge2.py.
+# LibriSpeech speakers of bench/bandcheck/speakers2.json; Common Voice speakers drawn in the plan job. Common Voice takes, the list and
+# per-take lines stay in the jobs and the private release `cv-bandcheck2`. No locked list is read.
+name: band-check-2
+on:
+  workflow_dispatch:
+    inputs:
+      cv_datasets:
+        description: Common Voice dataset slugs (comma-separated; a job per slug)
+        default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
+permissions:
+  contents: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cv: ${{ steps.m.outputs.cv }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - id: m
+        env:
+          CV_DATASETS: ${{ inputs.cv_datasets }}
+        run: python3 -I -c "import json, os; print('cv=' + json.dumps([s for s in os.environ['CV_DATASETS'].split(',') if s]))" >> "$GITHUB_OUTPUT"
+      - name: The private release exists (once, before the parallel jobs)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          gh release view cv-bandcheck2 -R $DATA_REPO >/dev/null 2>&1 || gh release create cv-bandcheck2 -R $DATA_REPO --title cv-bandcheck2 --notes "Second band check test: speaker list and per-take values of Common Voice dev takes (hashed ids; private)" >/dev/null
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
+      - name: Common Voice speakers (private list; counts in tens only in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download cv-sessions -R $DATA_REPO -p sessions_table.tsv -p sessions_speakers_dev.txt -D w
+          gh release download cv-r3 -R $DATA_REPO -p drop_clients.json -D w
+          python3 -I bench/bandcheck/speakers2.py cv w/sessions_table.tsv w/sessions_speakers_dev.txt w/drop_clients.json w/speakers2_cv.txt
+          gh release upload cv-bandcheck2 w/speakers2_cv.txt -R $DATA_REPO --clobber
+          rm -rf w
+
+  public:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [fresh0, fresh1, fresh2, fresh3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Rust toolchain and the dsp WASM
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The app's code and data
+        working-directory: app
+        run: npm ci && npm run prepare-data
+      - name: Python, ffmpeg, CMUdict (pinned by sha256)
+        run: |
+          sudo python3 -m pip install --quiet --break-system-packages pyarrow "numpy>=2,<2.8" "scipy>=1.13,<2"
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq ffmpeg libavcodec-extra
+          test "$(ffmpeg -hide_banner -encoders 2>/dev/null | grep -cE 'libopencore_amrnb|libvo_amrwbenc|libgsm |libopus')" = 4
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Takes
+        env:
+          CMUDICT: ${{ github.workspace }}/cmudict.dict
+          PART: ${{ matrix.part }}
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do rm -rf work; python3 -I bench/bandheard/readings.py libri "$PART" work && break; sleep $((60 * i)); done
+          cat work/build.json
+      - name: Versions, the app's take pipeline and Heard as
+        run: |
+          export FEATURES=$PWD/feats
+          bash bench/bandheard/run.sh work rows.jsonl ../bandcheck/make2.py
+          python3 -I bench/bandcheck/join.py rows.jsonl feats "results_${{ matrix.part }}.jsonl"
+          rm -rf work
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.part }}
+          path: results_${{ matrix.part }}.jsonl
+
+  commonvoice:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: ${{ fromJson(needs.plan.outputs.cv) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Data token present
+        env:
+          DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: test -n "$DATA_REPO_TOKEN" || { echo "DATA_REPO_TOKEN not set"; exit 1; }
+      - name: Rust toolchain and the dsp WASM
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The app's code and data
+        working-directory: app
+        run: npm ci && npm run prepare-data
+      - name: Python, ffmpeg, CMUdict (pinned by sha256)
+        run: |
+          sudo python3 -m pip install --quiet --break-system-packages pyarrow "numpy>=2,<2.8" "scipy>=1.13,<2"
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq ffmpeg libavcodec-extra
+          test "$(ffmpeg -hide_banner -encoders 2>/dev/null | grep -cE 'libopencore_amrnb|libvo_amrwbenc|libgsm |libopus')" = 4
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: The listed speakers of this dataset (private; no counts in the log)
+        timeout-minutes: 120
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          DATASET: ${{ matrix.dataset }}
+        run: |
+          set -euo pipefail
+          gh release download cv-bandcheck2 -R $DATA_REPO -p speakers2_cv.txt -O speaker_list.txt --clobber
+          python3 -I crates/pipeline/adapters/commonvoice.py --subset cv --work cvw --datasets "$DATASET" \
+            --sessions --speaker-list speaker_list.txt > adapter.log 2>&1 || { echo "adapter failed"; exit 1; }
+          rm -f speaker_list.txt adapter.log
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
+      - name: Takes, versions and the app's take pipeline (private; no counts in the log)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          CMUDICT: ${{ github.workspace }}/cmudict.dict
+          RUN_ID: ${{ github.run_id }}
+          DATASET: ${{ matrix.dataset }}
+        run: |
+          set -euo pipefail
+          if [ ! -s cvw/manifest.tsv ]; then rm -rf cvw; echo done; exit 0; fi
+          python3 -I bench/bandheard/readings.py cv cvw work > takes.log 2>&1 || { echo "readings.py failed"; exit 1; }
+          rm -rf cvw takes.log
+          TAG=$(printf '%s' "$DATASET" | sed 's/common-voice-scripted-speech-26-0-//')
+          OUT="bandcheck_cv_${TAG}.r${RUN_ID}.jsonl"
+          export FEATURES=$PWD/feats
+          { bash bench/bandheard/run.sh work rows.jsonl ../bandcheck/make2.py && python3 -I bench/bandcheck/join.py rows.jsonl feats "$OUT"; } > run.log 2>&1 || { echo "run failed"; exit 1; }
+          rm -f run.log
+          gh release upload cv-bandcheck2 "$OUT" -R $DATA_REPO --clobber
+          rm -rf work feats rows.jsonl "$OUT"
+          echo done
+
+  score:
+    needs: [public, commonvoice]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: in
+          merge-multiple: true
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
+      - name: Score (pooled rates only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p cv
+          gh release download cv-bandcheck2 -R $DATA_REPO -p "bandcheck_cv_*.r${RUN_ID}.jsonl" -D cv --clobber
+          sudo python3 -m pip install --quiet --break-system-packages "numpy>=2,<2.8" "scipy>=1.13,<2"
+          test "$(ls in | wc -l)" = 4
+          python3 -I bench/bandcheck/judge2.py bandcheck.md bandcheck.json in/*.jsonl cv/*.jsonl
+          rm -rf cv
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py bandcheck.md bandcheck.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bandcheck-score
+          path: |
+            bandcheck.md
+            bandcheck.json
