@@ -96,8 +96,8 @@ describe('the drawn scale and its words', () => {
       'the masculine end',
       'the masculine side',
       'the masculine side',
-      'the middle',
-      'the middle',
+      'ambiguous',
+      'ambiguous',
       'the feminine side',
       'the feminine side',
       'the feminine end',
@@ -106,14 +106,14 @@ describe('the drawn scale and its words', () => {
       'the feminine side, 20 % of the scale',
     );
     expect(rangeText({ lo: 0, hi: 0.85 })).toBe(
-      'the middle to the feminine side, 28 % of the scale',
+      'from ambiguous to the feminine side, 28 % of the scale',
     );
   });
   it('counts exactly 0.2 as the middle in the headline as in the words', () => {
-    expect(place(0.2)).toBe('the middle');
-    expect(place(-0.2)).toBe('the middle');
-    expect(rangeTitle({ lo: 0.2, hi: 1.1 })).toBe('Middle to feminine');
-    expect(rangeTitle({ lo: -1.1, hi: -0.2 })).toBe('Masculine to middle');
+    expect(place(0.2)).toBe('ambiguous');
+    expect(place(-0.2)).toBe('ambiguous');
+    expect(rangeTitle({ lo: 0.2, hi: 1.1 })).toBe('Ambiguous to feminine');
+    expect(rangeTitle({ lo: -1.1, hi: -0.2 })).toBe('Masculine to ambiguous');
   });
   it('never headlines away a side the bar covers beyond 0.2', () => {
     const omits: string[] = [];
@@ -121,9 +121,15 @@ describe('the drawn scale and its words', () => {
       for (let b = a; b <= 60; b++) {
         const r = { lo: a / 20, hi: b / 20 };
         const t = rangeTitle(r);
-        if (r.lo < -0.2 && /^(May sound feminine|Middle to feminine)$/.test(t))
+        if (
+          r.lo < -0.2 &&
+          /^(May sound feminine|Ambiguous to feminine)$/.test(t)
+        )
           omits.push(`${r.lo} ${r.hi} ${t}`);
-        if (r.hi > 0.2 && /^(May sound masculine|Masculine to middle)$/.test(t))
+        if (
+          r.hi > 0.2 &&
+          /^(May sound masculine|Masculine to ambiguous)$/.test(t)
+        )
           omits.push(`${r.lo} ${r.hi} ${t}`);
       }
     expect(omits.slice(0, 5)).toEqual([]);
@@ -146,15 +152,15 @@ describe('the drawn scale and its words', () => {
     expect(title(-0.7, 0.75)).not.toBe('Wide range');
     expect(title(0.21, 1.1)).toBe('May sound feminine');
     expect(title(-1.1, -0.21)).toBe('May sound masculine');
-    expect(title(0.19, 1.1)).toBe('Middle to feminine');
-    expect(title(-0.2, 0.41)).toBe('Middle to feminine'); // two thirds
-    expect(title(-0.2, 0.39)).toBe('Around the middle');
-    expect(title(-0.41, 0.2)).toBe('Masculine to middle'); // two thirds
-    expect(title(-0.39, 0.2)).toBe('Around the middle');
+    expect(title(0.19, 1.1)).toBe('Ambiguous to feminine');
+    expect(title(-0.2, 0.41)).toBe('Ambiguous to feminine'); // two thirds
+    expect(title(-0.2, 0.39)).toBe('Ambiguous');
+    expect(title(-0.41, 0.2)).toBe('Masculine to ambiguous'); // two thirds
+    expect(title(-0.39, 0.2)).toBe('Ambiguous');
     // most of the bar on one side, but it reaches past the middle on the other
-    expect(title(-0.3, 0.9)).toBe('Around the middle');
-    expect(title(-0.9, 0.3)).toBe('Around the middle');
-    expect(title(-0.4, 0.4)).toBe('Around the middle');
+    expect(title(-0.3, 0.9)).toBe('Ambiguous');
+    expect(title(-0.9, 0.3)).toBe('Ambiguous');
+    expect(title(-0.4, 0.4)).toBe('Ambiguous');
     expect(title(1.7, 2.4)).toBe('May sound feminine'); // wholly past an end
     expect(title(-2.4, -1.7)).toBe('May sound masculine');
   });
@@ -201,7 +207,7 @@ describe('takeSpan (one take of your own recording)', () => {
     expect(middle.hi).toBeGreaterThan(0);
     const lop = span(0.68);
     expect(lop.lo).toBeGreaterThan(middle.lo);
-    expect(rangeTitle(lop)).toBe('Middle to feminine');
+    expect(rangeTitle(lop)).toBe('Ambiguous to feminine');
     const clear = span(0.95);
     expect(rangeTitle(clear)).toBe('May sound feminine');
     expect(share(middle)).toBeLessThan(40);
@@ -270,5 +276,22 @@ describe('llrScorer and typicalLlr', () => {
       expect(t.F).toBeGreaterThan(0);
       expect(t.M).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('the words for a range', () => {
+  it('say "ambiguous", never "middle", wherever the bar lies', () => {
+    const points = [-1.6, -1.1, -0.5, -0.2, 0, 0.2, 0.5, 1.1, 1.6];
+    const said = points.flatMap((lo) =>
+      points
+        .filter((hi) => hi >= lo)
+        .flatMap((hi) => [
+          rangeTitle({ lo, hi }),
+          rangeText({ lo, hi }),
+          takeText({ lo, hi, at: (lo + hi) / 2 }),
+        ]),
+    );
+    expect(said.join('\n')).toMatch(/ambiguous/i);
+    expect(said.join('\n')).not.toMatch(/middle|in between|either/i);
   });
 });

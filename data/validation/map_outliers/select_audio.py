@@ -37,7 +37,9 @@ def main(ls, vctk, out, proposal=None):
     want = set(map_voices())
     splits = V.load_splits()
     assert all(V.is_dev(splits[tuple(k.split("/"))]) for k in want)
-    clips = json.load(open(os.path.join(V.REPO, "data/clips/selection.v2.json")))["clips"]
+    clips = json.load(open(os.path.join(V.REPO, "data/clips/selection.v2.json")))[
+        "clips"
+    ]
     spk_re = re.compile(rb'"speaker":"([^"]+)"')
     rows = []
     for corpus, path in (("librispeech", ls), ("vctk", vctk)):
@@ -56,9 +58,18 @@ def main(ls, vctk, out, proposal=None):
             rest = spread([x for x in pool[key] if x[1] not in parts], N[corpus])
             rows += [(corpus, key.split("/")[1], u, "clip") for u in parts]
             rows += [(corpus, key.split("/")[1], u, "body") for u in rest]
-            rows += [(corpus, key.split("/")[1], u, "newclip") for u in new.get(key, {"parts": []})["parts"] if u not in parts and u not in rest]
+            rows += [
+                (corpus, key.split("/")[1], u, "newclip")
+                for u in new.get(key, {"parts": []})["parts"]
+                if u not in parts and u not in rest
+            ]
     with gzip.GzipFile(out, "wb", mtime=0) as f:
-        f.write(("corpus\tspeaker\tutt\trole\n" + "".join("\t".join(r) + "\n" for r in rows)).encode())
+        f.write(
+            (
+                "corpus\tspeaker\tutt\trole\n"
+                + "".join("\t".join(r) + "\n" for r in rows)
+            ).encode()
+        )
     print(len(want), "voices", len(rows), "utterances")
 
 

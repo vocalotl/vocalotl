@@ -3,7 +3,7 @@
 // one Gaussian per class on standardised cues; ln s carries its measurement variance; a new device has corpus offset 0 and
 // extra variance tau2 on the corpus-effect cues; missing cues are marginalised exactly (the observed sub-vector).
 // Parity with the Python model is tested in m3.test.ts against a committed fixture (bench/m3/gen_parity_fixture.py).
-import { semitones } from './units';
+import { CUE_IDS, MEASURES, toModel } from './measures';
 import type { Cues } from './analysis';
 
 export interface M3Model {
@@ -71,8 +71,6 @@ export type M3Result =
 
 const num = (x: unknown): number =>
   typeof x === 'number' && Number.isFinite(x) ? x : NaN;
-const st = (hz: number) => (hz > 0 ? semitones(hz, 100) : NaN);
-const ln = (x: number) => (x > 0 ? Math.log(x) : NaN);
 const Z95 = 1.959963984540054;
 
 /** Variance of ln s from its 95% interval (features.measurement_var_ln_s); NaN when unusable. */
@@ -92,20 +90,16 @@ export function cueVector(
   // F0 cues are missing under 2 s of voicing (features.py F3); ln s with an unusable interval is missing as well (no corpus median to borrow).
   const f0ok = num(c.f0VoicedSeconds) >= model.f0_min_voiced_s;
   const v = measurementVarLnS(c.scaleCi);
-  const lnS = ln(num(c.scale));
-  const sOk = Number.isFinite(lnS) && Number.isFinite(v);
-  return {
-    values: {
-      f0_med: f0ok ? st(num(c.f0MedianHz)) : NaN,
-      f0_p90: f0ok ? st(num(c.f0P90Hz)) : NaN,
-      f0_sd: f0ok ? num(c.f0SdSt) : NaN,
-      ln_s: sOk ? lnS : NaN,
-      f2n: num(c.f2NormMedian),
-      ln_speak: ln(num(c.sPeakHzMedian)),
-      vdisp: num(c.vowelDispersion),
-    },
-    vLnS: sOk ? v : 0,
-  };
+  const values = {} as Record<M3Cue, number>;
+  for (const id of CUE_IDS) {
+    const { app, least } = MEASURES[id];
+    values[id] =
+      least?.voiced_s !== undefined && !f0ok
+        ? NaN
+        : toModel(id, num(c[app as keyof M3Input]));
+  }
+  if (!Number.isFinite(v)) values.ln_s = NaN;
+  return { values, vLnS: Number.isFinite(values.ln_s) ? v : 0 };
 }
 
 // ---------- linear algebra on the observed sub-vector ----------

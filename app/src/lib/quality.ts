@@ -14,9 +14,6 @@ export interface Flag {
   effect: string;
 }
 
-/// Least uncensored voiced time (s) for a pitch number: the minimum of the voice check (crates/dsp/src/checks.rs MIN_VOICE_S) and of the corpus tables.
-export const MIN_F0_VOICED_S = 2;
-
 /// Passage-level limits. PROVISIONAL (hand-picked, not derived).
 export const PASSAGE_LIMITS = {
   /// Fewer found words than this share of the script: the read is too incomplete to trust.
@@ -355,6 +352,19 @@ export interface RecordingInput {
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+/// The microphone cut off the high sounds: a band edge under `bandMeasureHz`. Resonance and weight are then not compared, and
+/// the perception estimate gives no result (`perception.ts`).
+export function bandCut(findings: Finding[]): boolean {
+  const f = findings.find((g) => g.id === 'bandlimit');
+  return (
+    !!f &&
+    (f.status === 'suspect' || f.status === 'inconclusive') &&
+    f.value !== null &&
+    Number.isFinite(f.value) &&
+    f.value < RECORDING_RULE.bandMeasureHz
+  );
+}
+
 /// The one rule: every fatal reason (in `FATAL_ORDER`), the first of which is shown, the per-measure exclusions and the notes.
 export function assessRecording(i: RecordingInput): {
   fatal: Fatal | null;
@@ -427,15 +437,7 @@ export function assessRecording(i: RecordingInput): {
     : null;
 
   const excluded: Quality['excluded'] = {};
-  const bf = find('bandlimit');
-  const edge =
-    bf &&
-    (bf.status === 'suspect' || bf.status === 'inconclusive') &&
-    bf.value !== null &&
-    Number.isFinite(bf.value)
-      ? bf.value
-      : null;
-  const lowBand = edge !== null && edge < R.bandMeasureHz;
+  const lowBand = bandCut(fs);
   const isolation = suspect('voice-isolation');
   // breathiness: its own noise rule (CPPS is the most noise-sensitive measure), then the Voice Isolation signature
   if (snr !== null && snr < R.measureSnrDb) excluded.breath = 'noise';

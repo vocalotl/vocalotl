@@ -45,7 +45,7 @@ const inspector = (index: number, extra: Record<string, unknown> = {}) =>
     onpick: () => {},
     ...extra,
   });
-const chip = () => screen.queryByRole('button', { name: /Heard in between/ });
+const chip = () => screen.queryByRole('button', { name: /Heard as ambiguous/ });
 const bars = (in_: Element) =>
   [...in_.querySelectorAll<HTMLElement>('[data-testid="heard-bar"]')].map(
     (b) => [
@@ -67,11 +67,11 @@ describe('heard-as in the inspector', () => {
   it('shows the headline and both bars on one scale, said once to a screen reader', () => {
     inspector(0, { you });
     const s = screen.getByRole('region', { name: 'Heard as' });
-    expect(s).toHaveTextContent('Middle to feminine');
+    expect(s).toHaveTextContent('Ambiguous to feminine');
     expect(s).toHaveTextContent('Experimental');
     const img = within(s).getByRole('img');
     expect(img).toHaveAccessibleName(
-      'One take: the middle to the feminine side, 33 % of the scale. You: the middle to the feminine end, 47 % of the scale.',
+      'One take: from ambiguous to the feminine side, 33 % of the scale. You: from ambiguous to the feminine end, 47 % of the scale.',
     );
     // the voice first, you below, with the diamond on your lane only
     expect(bars(img)).toEqual([
@@ -90,7 +90,7 @@ describe('heard-as in the inspector', () => {
     // the voice's lane is in the voice colour, yours is not
     expect(voiceLanes(img)).toEqual([true, false]);
     expect(within(s).getByTestId('heard-ends')).toHaveTextContent(
-      /Masculine\s+Middle\s+Feminine/,
+      /Masculine\s+Ambiguous\s+Feminine/,
     );
   });
   it('draws a stub with an arrow for a voice wholly past an end, without you when you have no result', () => {
@@ -112,7 +112,7 @@ describe('heard-as in the inspector', () => {
   it('has the headline, both bars and the key in the phone sheet', () => {
     inspector(0, { sheet: true, you });
     const row = screen.getByTestId('heard');
-    expect(row).toHaveTextContent(/Heard as:\s*Middle to feminine/);
+    expect(row).toHaveTextContent(/Heard as:\s*Ambiguous to feminine/);
     expect(within(row).getByRole('img')).toHaveAccessibleName(
       /^One take: .+\. You: .+\.$/,
     );
@@ -134,14 +134,14 @@ describe('heard-as on the map', () => {
     expect(rows[0]).toHaveAttribute('data-testid', 'list-you');
     expect(rows[0]).toHaveTextContent('You');
     expect(rows[0]).toHaveTextContent(
-      'Heard as: Middle to feminine. This take: the feminine side. Possible range: the middle to the feminine end, 47 % of the scale.',
+      'Heard as: Ambiguous to feminine. This take: the feminine side. Possible range: from ambiguous to the feminine end, 47 % of the scale.',
     );
     expect(within(rows[0]).getByTestId('heard-ends')).toHaveTextContent(
       /^\s*Masculine\s+Feminine\s*$/,
     );
     expect(within(rows[0]).queryByTestId('heard-take')).toBeNull();
     expect(t).toHaveTextContent(
-      'Heard as: Middle to feminine. One take: the middle to the feminine side, 33 % of the scale',
+      'Heard as: Ambiguous to feminine. One take: from ambiguous to the feminine side, 33 % of the scale',
     );
     expect(t).toHaveTextContent('Heard as: Less certain');
     expect(t).toHaveTextContent('Heard as: May sound masculine');
@@ -167,7 +167,7 @@ describe('heard-as on the map', () => {
     expect(screen.queryByRole('table')).toBeNull();
     const list = screen.getByTestId('map-list');
     const mine = within(list).getByTestId('list-you');
-    expect(mine).toHaveTextContent('Heard as: Middle to feminine.');
+    expect(mine).toHaveTextContent('Heard as: Ambiguous to feminine.');
     expect(within(mine).getByTestId('heard-ends')).toBeInTheDocument();
     expect(list).toHaveTextContent('Heard as: Less certain');
     width.mockRestore();
@@ -205,7 +205,7 @@ describe('heard-as on the map', () => {
         expect(screen.getByTestId('list-you')).toHaveTextContent('Heard as:'),
       );
     });
-  it('announces a ringed voice as heard in between, only while the chip is on', async () => {
+  it('announces a ringed voice as heard as ambiguous, only while the chip is on', async () => {
     render(VoiceMap, { reference: ref, user });
     const plot = screen.getByRole('application');
     const said = () => screen.getByRole('status').textContent ?? '';
@@ -227,19 +227,19 @@ describe('heard-as on the map', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: 'Gender labels' }),
     );
-    expect((await everyVoice()).join(' ')).not.toMatch(/in between/i);
+    expect((await everyVoice()).join(' ')).not.toMatch(/heard as ambiguous/i);
     await fireEvent.click(chip()!);
     const heard = await everyVoice();
     // voice 0 (200 Hz) alone crosses the middle; 1 is less certain, 2 is masculine
     expect(heard.some((s) => s.startsWith('200 Hz'))).toBe(true);
     for (const s of heard.filter((s) => s.startsWith('200 Hz')))
-      expect(s).toMatch(/\. Heard in between$/);
+      expect(s).toMatch(/\. Heard as ambiguous$/);
     for (const s of heard.filter((s) => !s.startsWith('200 Hz')))
-      expect(s).not.toMatch(/in between/i);
+      expect(s).not.toMatch(/heard as ambiguous/i);
     await fireEvent.click(chip()!);
-    expect((await everyVoice()).join(' ')).not.toMatch(/in between/i);
+    expect((await everyVoice()).join(' ')).not.toMatch(/heard as ambiguous/i);
   });
-  it('offers "Heard in between" on the label-free plot, ringing the bars that cross the middle', async () => {
+  it('offers "Heard as ambiguous" on the label-free plot, ringing the bars that cross the middle', async () => {
     render(VoiceMap, { reference: ref, user });
     expect(chip()).toBeNull();
     await fireEvent.click(
@@ -253,9 +253,9 @@ describe('heard-as on the map', () => {
       screen.getByTestId('map-between').querySelectorAll('circle'),
     ).toHaveLength(1);
     const legend = screen.getByRole('list', { name: 'Legend' });
-    expect(legend).toHaveTextContent('Heard in between');
+    expect(legend).toHaveTextContent('Heard as ambiguous');
     expect(screen.getByRole('application')).toHaveAccessibleName(
-      /^Voices heard in between are highlighted\./,
+      /^Voices heard as ambiguous are highlighted\./,
     );
     await fireEvent.click(
       screen.getByRole('button', { name: 'Gender labels' }),

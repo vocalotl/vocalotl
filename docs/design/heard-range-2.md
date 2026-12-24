@@ -65,6 +65,8 @@ Map figures use the shipped model on the map's own voices (in sample), as explor
 
 Changed 2026-12-22 (review of the build): "Middle to feminine" and "Masculine to middle" only when the bar does not reach past 0.2 on the other side, else "Around the middle"; exactly 0.2 counts as the middle; a range wholly past an end is read as "past the feminine end" or "past the masculine end", without a share; the take's line under Cues and evidence no longer says the usual result may be anywhere on the bar, which is a 90 % range.
 
+Changed 2026-12-23 (owner): the middle of the scale is worded "Ambiguous" (the label under the scale, the headlines "Ambiguous to feminine", "Masculine to ambiguous" and "Ambiguous", the screen-reader sentences and the chip "Heard as ambiguous"), wherever this page says "middle" for a result.
+
 ## What the build needs
 
 - **App:** `takeSpan` keeps the position of each draw instead of its band, and returns two numbers. `bandScorer` already computes the ratio. The divisor (expected ratio of a typical voice for the cues present) is a short closed formula from the model file. No new recording data.

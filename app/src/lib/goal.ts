@@ -1,16 +1,11 @@
-// Goals (M4b). A goal is a list of parts (pitch, upper pitch, pitch movement, resonance); each part has one objective:
+// Goals (M4b). A goal is a list of parts (pitch, upper pitch, pitch variation, resonance); each part has one objective:
 // ignore, keep, raise, lower or a target range. Raise, Lower and Keep are measured from a start session and have no end
 // point. New measures (perceived gender after M3, weight) become new parts, not a new layout.
 // The goal never uses the perception estimate. Verdicts come from `change.ts`; nothing here sets a threshold.
 // Stored on this device, exported with the sessions, and synced through the Drive destination (lib/drive/goalsync.ts).
 import { semitones } from './units';
-import {
-  reliableChange,
-  SDC_F0_REL,
-  SDC_SCALE_REL,
-  setupOf,
-  type Reading,
-} from './change';
+import { reliableChange, setupOf, type Reading } from './change';
+import { MEASURES, noiseRel, TEXT } from './measures';
 import type { Cues } from './analysis';
 import type { Reference } from './reference';
 import { passageOf } from './passages';
@@ -42,59 +37,53 @@ export interface PartMeta {
   step: number;
 }
 
+/** A part's name, unit, decimals and icon are those of its measurement (`measures.ts`). */
+function part(
+  id: PartId,
+  of: 'f0_med' | 'f0_p90' | 'f0_sd' | 'ln_s',
+  own: Pick<PartMeta, 'help' | 'log' | 'dom' | 'sdec' | 'step'>,
+): PartMeta {
+  const m = MEASURES[of];
+  return {
+    id,
+    name: TEXT[of].name,
+    icon: TEXT[of].icon,
+    unit: m.unit as PartMeta['unit'],
+    dec: m.decimals,
+    k: m.show ?? 1,
+    ...own,
+  };
+}
+
 export const PARTS: Record<PartId, PartMeta> = {
-  f0: {
-    id: 'f0',
-    name: 'Pitch',
+  f0: part('f0', 'f0_med', {
     help: 'Middle of your speaking pitch',
-    unit: 'Hz',
     log: true,
     dom: [120, 260],
-    dec: 0,
-    k: 1,
     sdec: 0,
-    icon: 'audio-lines',
     step: 1,
-  },
-  p90: {
-    id: 'p90',
-    name: 'Upper pitch',
+  }),
+  p90: part('p90', 'f0_p90', {
     help: 'Your highest 10%',
-    unit: 'Hz',
     log: true,
     dom: [150, 330],
-    dec: 0,
-    k: 1,
     sdec: 0,
-    icon: 'trending-up',
     step: 1,
-  },
-  var: {
-    id: 'var',
-    name: 'Pitch movement',
+  }),
+  var: part('var', 'f0_sd', {
     help: 'How much it moves',
-    unit: 'st',
     log: false,
     dom: [1, 5],
-    dec: 1,
-    k: 1,
     sdec: 1,
-    icon: 'activity',
     step: 0.1,
-  },
-  sc: {
-    id: 'sc',
-    name: 'Resonance',
+  }),
+  sc: part('sc', 'ln_s', {
     help: 'Higher is brighter',
-    unit: '%',
     log: false,
     dom: [0.82, 1.2],
-    dec: 0,
-    k: 100,
     sdec: 2,
-    icon: 'waves',
     step: 0.01,
-  },
+  }),
 };
 
 export const unitOf = (p: PartMeta) => p.unit;
@@ -386,12 +375,12 @@ export function diffText(part: PartId, base: number, now: number): string {
 }
 
 const SDC: Partial<Record<PartId, number>> = {
-  f0: SDC_F0_REL,
-  sc: SDC_SCALE_REL,
+  f0: noiseRel('f0_med'),
+  sc: noiseRel('ln_s'),
 };
 
 /// One row per part that is not ignored (every part in Explore), comparing the start session with the latest. Resonance and pitch
-/// verdicts go through `reliableChange` (change.ts); upper pitch and pitch movement have no registered rule, so they show the
+/// verdicts go through `reliableChange` (change.ts); upper pitch and pitch variation have no registered rule, so they show the
 /// difference only. A target is compared by the estimate; its 95% range is shown next to it.
 export function goalRows(
   g: Goal | null,

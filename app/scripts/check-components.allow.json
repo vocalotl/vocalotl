@@ -49,9 +49,14 @@
     "why": "the text link that covers the card"
   },
   "components/Live.svelte": {
-    "raw-button": 5,
-    "raw-primitive": 3,
+    "raw-button": 4,
+    "raw-primitive": 2,
     "why": "Live is being rebuilt"
+  },
+  "components/LiveDock.svelte": {
+    "raw-button": 1,
+    "raw-primitive": 1,
+    "why": "Live is being rebuilt: its Stop button"
   },
   "components/LiveTargetSheet.svelte": {
     "raw-button": 3,

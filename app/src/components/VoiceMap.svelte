@@ -22,7 +22,8 @@
   import MapInspector from './MapInspector.svelte';
   import MapOverview from './MapOverview.svelte';
   import MapList from './MapList.svelte';
-  import { crossesMiddle, type Heard } from '../lib/heard';
+  import { crossesMiddle } from '../lib/heard';
+  import type { YourHeard } from '../lib/perception';
   import { perception } from '../lib/perceptionStore.svelte';
   import { goalState, setGoal } from '../lib/goalStore.svelte';
   import { targetBand, toggleFav } from '../lib/goal';
@@ -64,8 +65,8 @@
     focusVoice?: string | null;
     /** Where you started (the goal's start session). */
     start?: { f0: number; scale: number } | null;
-    /** How your shown session may be heard, null when less certain (the caller passes it only while shown everywhere). */
-    you?: Heard | null;
+    /** How your shown session may be heard (the caller passes it only while shown everywhere). */
+    you?: YourHeard;
   } = $props();
   // The table arrives as deep reactive state from the app; the map reads it thousands of times per frame, so it works on a
   // plain copy.
@@ -154,7 +155,8 @@
     if (selected.kind === 'you' && user)
       return `You: ${user.f0.toFixed(0)} Hz, resonance ${fmtRes(user.scale)}. Pitch${fmtCi(user.f0Ci, 0)}; resonance${fmtResCi(user.ci)}`;
     const i = selected.index;
-    const ringed = rings && crossesMiddle(heard, i) ? '. Heard in between' : '';
+    const ringed =
+      rings && crossesMiddle(heard, i) ? '. Heard as ambiguous' : '';
     return `${reference.f0[i].toFixed(0)} Hz, resonance ${fmtRes(reference.scale[i])}. ${describeVoice(i)}${ringed}`;
   });
   const n = (v: number) => v.toLocaleString('en');
@@ -327,7 +329,7 @@
                 stroke="var(--text)"
                 stroke-width="2"
               /></svg
-            >Heard in between
+            >Heard as ambiguous
           </li>
           <li>
             <svg width="10" height="10" aria-hidden="true">

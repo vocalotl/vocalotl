@@ -3,11 +3,11 @@
   // from docs/research/pitch-sdc-locked-results.md and docs/design/progress-drive-vq-review-1.md.
   import Collapsible from '../design/Collapsible.svelte';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
-  import { SDC_F0_ST, SDC_SCALE_REL } from '../lib/change';
+  import { MEASURES } from '../lib/measures';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
-  const st = SDC_F0_ST.toFixed(1);
-  const res = (SDC_SCALE_REL * 100).toFixed(1);
+  const st = MEASURES.f0_med.noise.value.toFixed(1);
+  const res = MEASURES.ln_s.noise.value.toFixed(1);
   // how often a real change of this size shows as clear in our tests
   const RATES = [
     { label: 'Pitch 2 st', pct: 14 },

@@ -22,13 +22,13 @@
   import HeardKey from './HeardKey.svelte';
   import { takeText } from '../lib/heard';
   import { CUE_ICON } from './perceptionIcons';
+  import { fmtCue, MEASURES, MIN_VOICED_S, noiseFigure } from '../lib/measures';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
+    BAND_NO_ESTIMATE,
     CUES,
-    NOISE_BAND,
     PULL_WORDS,
     effectWords,
-    fmtCue,
     likelyRange,
     perceptionView,
     type CueView,
@@ -54,7 +54,7 @@
     if (id) void listSessions().then((l) => (session = id === sessionId ? (l.find((s) => s.id === id) ?? null) : session));
   });
 
-  const view = $derived(model && session && perception.setting === 'on' ? perceptionView(model, session.result.cues) : null);
+  const view = $derived(model && session && perception.setting === 'on' ? perceptionView(model, session.result) : null);
   const cues = $derived<CueView[]>(
     view && 'cues' in view
       ? view.cues
@@ -69,8 +69,6 @@
               range,
               rangeText: [fmtCue(meta.id, range.lo), fmtCue(meta.id, range.hi)] as [string, string],
               effect: { dir: 0 as const, mag: 0 as const },
-              noise: '',
-              experimental: false,
             };
           })
         : [],
@@ -123,6 +121,13 @@
     </Card>
   {/if}
 
+  {#if view?.kind === 'band'}
+    <Card as="section" aria-labelledby="cb" data-testid="perception-band">
+      <h2 id="cb">No estimate: {BAND_NO_ESTIMATE.title.toLowerCase()}</h2>
+      <p class="line">{BAND_NO_ESTIMATE.text}</p>
+    </Card>
+  {/if}
+
   <Card as="section" aria-labelledby="c1">
     <h2 id="c1">Seven cues</h2>
     <p class="key">
@@ -132,7 +137,8 @@
     <ul class="qcues" aria-label="Cues" data-testid="perception-cues">
       {#each cues as c (c.meta.id)}
         {@const Icon = CUE_ICON[c.meta.icon]}
-        {@const exp = NOISE_BAND[c.meta.id].experimental}
+        {@const exp = MEASURES[c.meta.id].noise.experimental}
+        {@const noise = noiseFigure(c.meta.id, session?.result.cues)}
         <li class="qcue" data-testid="perception-cue-{c.meta.id}">
           <div class="qh">
             <span class="ic"><Icon size={20} aria-hidden="true" /></span>
@@ -160,7 +166,7 @@
             <summary>Details<ChevronDown size={16} aria-hidden="true" /></summary>
             <dl>
               <div><dt>What</dt><dd>{c.meta.what}</dd></div>
-              <div><dt>Noise band</dt><dd>{NOISE_BAND[c.meta.id].text}</dd></div>
+              {#if noise}<div><dt>Noise band</dt><dd>{noise}</dd></div>{/if}
               <div><dt>Likely range</dt><dd>{c.rangeText[0]} to {c.rangeText[1]}</dd></div>
               <div><dt>Pull</dt><dd>{PULL_WORDS[c.meta.pull]}</dd></div>
               {#if hasValues}
@@ -179,7 +185,7 @@
     <div class="limits">
       <ul class="yes" aria-label="Works best with">
         <li><Check size={16} aria-hidden="true" />English, read aloud</li>
-        <li><Check size={16} aria-hidden="true" />2 s or more of voice</li>
+        <li><Check size={16} aria-hidden="true" />{MIN_VOICED_S} s or more of voice</li>
         <li><Check size={16} aria-hidden="true" />Quiet room, mic a hand away</li>
       </ul>
       <ul class="no" aria-label="Cannot">

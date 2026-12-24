@@ -6,12 +6,11 @@ import { dateText } from './dates';
 import {
   direction,
   reliableChange,
-  SDC_F0_REL,
-  SDC_SCALE_REL,
   setupOf,
   type Change,
   type NotComparable,
 } from './change';
+import { noiseRel } from './measures';
 import { fmtRes, resPct } from './resonance';
 import { excludedReason, REASON_TEXT } from './quality';
 import type { Session } from './storage';
@@ -62,7 +61,7 @@ export function claimsFor(a: Session, b: Session): Claims {
   const sc = reliableChange(
     { value: ca.scale, ci: ca.scaleCi, setup: setups.a },
     { value: cb.scale, ci: cb.scaleCi, setup: setups.b },
-    SDC_SCALE_REL,
+    noiseRel('ln_s'),
   );
   const pitchOk =
     Number.isFinite(ca.f0MedianHz) && Number.isFinite(cb.f0MedianHz);
@@ -70,7 +69,7 @@ export function claimsFor(a: Session, b: Session): Claims {
     ? reliableChange(
         { value: ca.f0MedianHz, ci: ca.f0MedianCi, setup: setups.a },
         { value: cb.f0MedianHz, ci: cb.f0MedianCi, setup: setups.b },
-        SDC_F0_REL,
+        noiseRel('f0_med'),
       )
     : null;
   const v = (c: Change | null): Verdict => (c ? direction(c) : 'none');

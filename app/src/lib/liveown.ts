@@ -1,7 +1,8 @@
 // Measures read against your own usual (breathiness; weight when its check passes): which state the row is in, and where
 // the reading sits against your usual. Breathiness: the live estimator of crates/dsp/src/livebreath.rs, docs/research/live-vq-gate-results.md.
 import type { BreathReading } from './dsp';
-import { BASELINE_N, VQ_BAND_DB, voiceQualityMeasure } from './voicequality';
+import { MEASURES } from './measures';
+import { BASELINE_N, voiceQualityMeasure } from './voicequality';
 import type { Session } from './storage';
 
 export type OwnState = 'reading' | 'noisy' | 'none' | 'needbase';
@@ -32,7 +33,7 @@ export function breathState(
 export const verdict = (
   value: number,
   usual: number,
-  band = VQ_BAND_DB.breath,
+  band = MEASURES.breath.noise.value,
 ): Verdict =>
   value > usual + band ? 'higher' : value < usual - band ? 'lower' : 'usual';
 
@@ -40,7 +41,7 @@ export const verdict = (
 export const lanePos = (
   value: number,
   usual: number,
-  band = VQ_BAND_DB.breath,
+  band = MEASURES.breath.noise.value,
 ): number =>
   Math.max(0.02, Math.min(0.98, 0.5 + ((value - usual) / band) * 0.15));
 

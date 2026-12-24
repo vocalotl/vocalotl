@@ -91,7 +91,7 @@ function session(
           find('noise', noisy ? 'suspect' : 'pass', noisy ? 6 : 31),
           find('gate'),
           find('agc-release'),
-          find('bandlimit', noisy ? 'suspect' : 'pass', 4000),
+          find('bandlimit', 'pass', 4000),
         ],
       },
       flags: [],
@@ -200,9 +200,9 @@ for (const vp of sizes)
       await seed(page, 'on');
       for (const [id, headline] of [
         ['b1', /masculine|Wide/i],
-        ['b2', /masculine|Middle|middle|Wide/],
-        ['b3', /Middle|middle|Wide|sound/],
-        ['b4', /feminine|Middle|middle|Wide/],
+        ['b2', /masculine|Ambiguous|ambiguous|Wide/],
+        ['b3', /Ambiguous|ambiguous|Wide|sound/],
+        ['b4', /feminine|Ambiguous|ambiguous|Wide/],
         ['b5', /feminine|Wide/i],
       ] as const) {
         await page.goto(`./#/session/${id}`);
@@ -377,9 +377,7 @@ test('the estimate never reaches Home, Progress verdicts or the goal text', asyn
     await page.goto(h);
     await page.waitForTimeout(300);
     const text = (await page.locator('body').innerText()).toLowerCase();
-    const m = text.match(
-      /may sound|may lean|could be either|less certain|heard as/,
-    );
+    const m = text.match(/may sound|may lean|ambiguous|less certain|heard as/);
     expect(
       m ? text.slice(Math.max(0, m.index! - 60), m.index! + 60) : null,
       h,

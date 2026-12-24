@@ -8,20 +8,10 @@
 /** z for a 95% interval. */
 export const Z95 = 1.96;
 
-/// Cross-session SDC of the resonance scale (method 2, fuse), as a relative change: 7.6%. Frozen on 507 Common Voice
-/// dev speakers (SDC 6.88%, upper end of the 95% interval 7.52% rounded up) and confirmed on the locked set: 2.7% of
-/// locked pairs exceed it with no intervention, at most 5% required (docs/research/pitch-sdc-locked-results.md). It
-/// replaces 5.08% (29 speakers with longer sessions), which falsely alerted 12.2% of the locked pairs.
-export const SDC_SCALE_REL = 0.076;
-
-/// Cross-session SDC of the pitch (median F0), as a relative change: 3.8 st = 2^(3.8/12) - 1 = 24.54%. Frozen on dev
-/// (SDC 3.32 st, upper interval end 3.78 st rounded up) and confirmed on the locked set: 4.1% of locked pairs exceed it
-/// with no intervention, at most 5% required (docs/research/pitch-sdc-locked-results.md). It only confirms large changes
-/// (a sustained 2 st change alerts about 14% of pairs).
-export const SDC_F0_REL = 2 ** (3.8 / 12) - 1;
-export const SDC_F0_ST = semitones(1 + SDC_F0_REL, 1);
-
-import { semitones } from './units';
+// The smallest change that can be told from noise (the `sdc` of `reliableChange`) is `noiseRel` of `measures.ts`, from
+// data/measures.json with the study that gives it (docs/research/pitch-sdc-locked-results.md). Resonance: it replaces 5.08%
+// (29 speakers with longer sessions), which falsely alerted 12.2% of the locked pairs. Pitch: it only confirms large changes
+// (a sustained 2 st change alerts about 14% of pairs).
 
 import { DEFAULT_PASSAGE, type PassageId } from './passages';
 

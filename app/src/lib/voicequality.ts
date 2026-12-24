@@ -6,7 +6,8 @@
 // Baseline: the mean of the first 3 recordings with a usable reading on one setup (`setupOf`). The baseline setup is the first
 // setup to collect 3. A later recording is compared only on that setup and only at a pitch close to the baseline's.
 import { semitones } from './units';
-import { SDC_F0_ST, setupOf } from './change';
+import { setupOf } from './change';
+import { MEASURES, noiseRel } from './measures';
 import { excludedReason, type Reason } from './quality';
 import type { Session } from './storage';
 import { trackerWorstErrorDb } from './voice';
@@ -16,16 +17,12 @@ export type VqKind = 'weight' | 'breath';
 /** Recordings that make the baseline. */
 export const BASELINE_N = 3;
 
-/// Noise band (dB): how far two readings of one voice on one setup can differ by chance. The card compares a recording with a
-/// baseline from earlier days, so the band must include day-to-day variation. Both bands are the registered multi-day bands
-/// (docs/research/vq-multiday-results.md): LibriSpeech readers, one chapter per "day", reading 4 minus the mean of readings 1-3
-/// as here; band = upper 95% end of 1.96 SD over all, F and M speakers, rounded up (weight 4.94 -> 5.0, breathiness 2.56 -> 2.6).
-/// They replace the Common Voice cross-session SDCs (10.9 and 2.74 dB, which include device changes) and are not provisional
-/// under that registration's rule 4. Measured on home microphones, not phones.
-export const VQ_BAND_DB: Record<VqKind, number> = {
-  weight: 5.0,
-  breath: 2.6,
-};
+// The noise band of each measure (dB), how far two readings of one voice on one setup can differ by chance, is its noise limit
+// in data/measures.json. The card compares a recording with a baseline from earlier days, so the band must include day-to-day
+// variation. Both bands are the registered multi-day bands (docs/research/vq-multiday-results.md): LibriSpeech readers, one
+// chapter per "day", reading 4 minus the mean of readings 1-3 as here; band = upper 95% end of 1.96 SD over all, F and M
+// speakers, rounded up. They replace the Common Voice cross-session SDCs (10.9 and 2.74 dB, which include device changes) and
+// are not provisional under that registration's rule 4. Measured on home microphones, not phones.
 export const VQ_BAND_PROVISIONAL: Record<VqKind, boolean> = {
   weight: false,
   breath: false,
@@ -43,7 +40,7 @@ export function provisionalNote(
 
 /// A recording is compared only when its pitch is within the registered pitch SDC (3.8 st) of the baseline's median pitch:
 /// the weight measure moves with pitch, and a clear pitch change is exactly what the pitch rule calls clear.
-export const VQ_F0_RANGE_ST = SDC_F0_ST;
+export const VQ_F0_RANGE_ST = semitones(1 + noiseRel('f0_med'), 1);
 
 export type VqState =
   /** Not enough recordings for a baseline yet: only the plain value is shown. `n` of 3 on this setup. */
@@ -114,7 +111,7 @@ export function voiceQualityMeasure(
   oldestFirst: Vq[],
   kind: VqKind,
 ): VqMeasure {
-  const bandDb = VQ_BAND_DB[kind];
+  const bandDb = MEASURES[kind].noise.value;
   const rows = oldestFirst.map((s) => ({
     s,
     t: Date.parse(s.createdAt),
@@ -239,7 +236,7 @@ export function spanFor(bandDb: number, changes: number[]): number {
 
 /// The stated limit of a plain reading (before a baseline exists), as a short line: chance spread, and tracker error for weight.
 export function limitText(kind: VqKind, f0Hz: number | null): string {
-  const chance = `\u00b1${VQ_BAND_DB[kind].toFixed(1)} dB by chance`;
+  const chance = `\u00b1${MEASURES[kind].noise.value.toFixed(1)} dB by chance`;
   const e = kind === 'weight' ? trackerWorstErrorDb(f0Hz) : null;
   return e === null
     ? chance

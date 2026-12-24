@@ -17,9 +17,12 @@
   export function reveal() {
     box?.scrollIntoView?.({ block: 'nearest' });
   }
+  export function focus() {
+    box?.focus({ preventScroll: true });
+  }
 </script>
 
-<div class="msg" role="alert" data-testid="error" bind:this={box}>
+<div class="msg" role="alert" tabindex="-1" data-testid="error" bind:this={box}>
   <span class="ico"><Icon size={24} aria-hidden="true" /></span>
   <div>
     {#if message.title}
