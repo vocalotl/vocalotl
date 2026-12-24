@@ -18,13 +18,18 @@ export interface Definition {
   decimals: number;
   /** Shown with its sign. */
   signed?: boolean;
-  least?: { voiced_s?: number; vowel_categories?: number };
+  least?: {
+    voiced_s?: number;
+    vowel_categories?: number;
+    vowel_frames?: number;
+    cpps_frames?: number;
+  };
   noise: {
     value: number;
     unit: string;
     /** Did not repeat closely enough to carry a progress claim. */
     experimental: boolean;
-    tested_with?: { vowel_categories: number };
+    tested_with?: { vowel_categories?: number; s_tokens?: number };
   };
 }
 
@@ -32,6 +37,8 @@ export const MEASURES = data.measures as unknown as Record<
   Measured,
   Definition
 >;
+/** What a whole reading needs (data/measures.json "passage"). */
+export const PASSAGE = data.passage;
 /** The model's measurements, in its order. */
 export const CUE_IDS = (Object.keys(MEASURES) as Measured[]).filter(
   (id): id is M3Cue => MEASURES[id].model !== undefined,
@@ -122,10 +129,16 @@ export function noiseRel(id: 'f0_med' | 'ln_s'): number {
 /// on. Without a recording (`of` absent) it describes the measurement.
 export function noiseFigure(
   id: M3Cue,
-  of?: { vowelCategories?: number },
+  of?: { vowelCategories?: number; sTokens?: number },
 ): string | null {
-  const least = MEASURES[id].noise.tested_with?.vowel_categories;
-  if (least !== undefined && of && !((of.vowelCategories ?? 0) >= least))
+  const tested = MEASURES[id].noise.tested_with;
+  const short = (have: number | undefined, least: number | undefined) =>
+    least !== undefined && !((have ?? 0) >= least);
+  if (
+    of &&
+    (short(of.vowelCategories, tested?.vowel_categories) ||
+      short(of.sTokens, tested?.s_tokens))
+  )
     return null;
   return noiseText(id);
 }

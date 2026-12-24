@@ -5,21 +5,13 @@
 // (no evidence yet that they respond reliably to the intended change). A reading that cannot stand on its frames is stored
 // without a value and with the reason, so nothing downstream can draw a number from it.
 import type { AnalysisJson } from './dsp';
+import { MEASURES } from './measures';
 import type { Flag } from './quality';
 
 /** Name of what produced the numbers, saved with every result (the dsp crate's own names). */
 export const WEIGHT_METHOD = 'harmonics-iseli-alwan-2007-z';
 /** CPPS as Praat 6.4 `PowerCepstrogram: Get CPPS` with default settings (crates/dsp/src/cpps.rs); the trend fit is stored with it. */
 export const CPPS_METHOD = 'praat-6.4-compatible';
-
-/// PROVISIONAL limits (hand-picked, like PASSAGE_LIMITS; to be derived from the same-device repeat data before any claim).
-export const VOICE_LIMITS = {
-  /// Voiced vowel frames (10 ms apart) a weight reading needs: 1.5 s. The Rainbow Passage fixture gives 456.
-  minWeightFrames: 150,
-  /// CPPS frames (2 ms apart) a CPPS reading needs: 2 s. The fixture gives 4255.
-  minCppsFrames: 1000,
-  provisional: true,
-} as const;
 
 /// Worst |error| (dB) of the corrected H1-H2 against the synthetic source with the crate's tracked formants, by F0 band
 /// (crates/dsp/README.md "Weight measures": 100 Hz 0.71, 150 4.1, 200 5.0, 250 9.9, 300 8.2). A stated limit of the formant
@@ -124,7 +116,9 @@ export function voiceMeasures(
   const f0 =
     fin(an.f0.median_hz) && an.f0.n_voiced > 0 ? an.f0.median_hz : null;
   const noPitch = f0 === null;
-  const { minWeightFrames: mw, minCppsFrames: mc } = VOICE_LIMITS;
+  // PROVISIONAL minima (hand-picked; to be derived from the same-device repeat data before any claim)
+  const mw = MEASURES.weight.least!.vowel_frames!;
+  const mc = MEASURES.breath.least!.cpps_frames!;
   return {
     weight: {
       h1h2Star: reading(w.h1h2_star_db, w.n_frames_corrected, mw, noPitch),

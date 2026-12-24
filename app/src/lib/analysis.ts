@@ -105,6 +105,8 @@ export interface Cues {
   vowelDispersion?: number | null;
   /** Different vowels the spread was taken over. */
   vowelCategories?: number;
+  /** "s" sounds behind the "s" peak. */
+  sTokens?: number;
   /** [h1h2] Corrected H1*-H2*, dB. */
   h1h2StarDb?: number | null;
   /** [cpps] Praat-compatible CPPS over the vowel frames, dB. */
@@ -345,6 +347,7 @@ export function analyzeRecording(
     sPeakHzMedian: an.cues.s_peak_hz_median,
     vowelDispersion: an.cues.vowel_dispersion,
     vowelCategories: an.cues.vowel_n_categories,
+    sTokens: an.cues.s_n_tokens,
     h1h2StarDb: an.weight.h1h2_star_db,
     cppsDb: an.weight.cpps_praat_vowels_db,
   };

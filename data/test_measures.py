@@ -80,6 +80,7 @@ class SourcesOfTheLimits(unittest.TestCase):
         self.assertIn("if n < %d {" % vdisp["least"]["vowel_categories"], read("crates", "dsp", "src", "cues.rs"))
         limits = json.loads(read("bench", "cue_repeatability_limits.json"))
         self.assertEqual(vdisp["noise"]["tested_with"]["vowel_categories"], limits["min_vowel_categories"])
+        self.assertEqual(measures.MEASURES["ln_speak"]["noise"]["tested_with"]["s_tokens"], limits["min_s_tokens"])
 
 
 if __name__ == "__main__":

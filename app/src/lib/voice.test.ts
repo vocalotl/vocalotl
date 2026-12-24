@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { VOICE_LIMITS, trackerWorstErrorDb, voiceMeasures } from './voice';
+import { MEASURES } from './measures';
+import { trackerWorstErrorDb, voiceMeasures } from './voice';
+
+const MW = MEASURES.weight.least!.vowel_frames!;
+const MC = MEASURES.breath.least!.cpps_frames!;
 
 const base = (): Parameters<typeof voiceMeasures>[0] => ({
   f0: { median_hz: 120, n_voiced: 2500 } as never,
@@ -42,13 +46,13 @@ describe('voiceMeasures', () => {
 
   it('suppresses a reading with too few frames, and says why; the others stay', () => {
     const a = base();
-    a.weight.n_frames_h1a3_star = VOICE_LIMITS.minWeightFrames - 1;
-    a.weight.cpps_praat_vowels_frames = VOICE_LIMITS.minCppsFrames - 1;
+    a.weight.n_frames_h1a3_star = MW - 1;
+    a.weight.cpps_praat_vowels_frames = MC - 1;
     const v = voiceMeasures(a, []);
     expect(v.weight.h1a3Star).toMatchObject({
       value: null,
       suppressed: 'too-few-frames',
-      usable: VOICE_LIMITS.minWeightFrames - 1,
+      usable: MW - 1,
     });
     expect(v.cpps.vowels).toMatchObject({
       value: null,
@@ -59,7 +63,7 @@ describe('voiceMeasures', () => {
 
   it('the limit itself is enough, one frame less is not', () => {
     const a = base();
-    a.weight.n_frames_corrected = VOICE_LIMITS.minWeightFrames;
+    a.weight.n_frames_corrected = MW;
     expect(voiceMeasures(a, []).weight.h1h2Star.value).toBe(5.5);
     a.weight.n_frames_corrected -= 1;
     expect(voiceMeasures(a, []).weight.h1h2Star.value).toBeNull();

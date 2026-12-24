@@ -25,7 +25,7 @@ import {
   saveLastPassage,
   type PassageId,
 } from './passages';
-import { PASSAGE_LIMITS } from './quality';
+import { PASSAGE } from './measures';
 
 const root = resolve(process.cwd(), '..');
 const align = (f: string) => resolve(root, 'crates/align/data', f);
@@ -150,8 +150,8 @@ describe.skipIf(!espeak)('synthetic readings (espeak-ng)', () => {
       return {
         pass:
           a.passage.wordsFound / a.passage.wordsInScript >=
-            PASSAGE_LIMITS.minWordsFoundFrac &&
-          a.passage.garbageFrac <= PASSAGE_LIMITS.maxGarbageFrac,
+            PASSAGE.min_words_found_frac &&
+          a.passage.garbageFrac <= PASSAGE.max_garbage_frac,
         found: a.passage.wordsFound / a.passage.wordsInScript,
         flags: a.flags.map((f) => f.id),
       };

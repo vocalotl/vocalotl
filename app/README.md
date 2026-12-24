@@ -46,7 +46,7 @@ Live: https://vocalotl.github.io/vocalotl/ (GitHub Pages, deployed from `main` b
 ## Provisional thresholds
 
 Every audio-check limit (`crates/dsp/src/checks.rs`, `THRESHOLDS_JSON`, shown to the user as "provisional") and the passage
-limits (`src/lib/quality.ts`, `PASSAGE_LIMITS`) are spike-level hand choices, not yet derived from how much each problem
+limits (`data/measures.json`, `passage`) are spike-level hand choices, not yet derived from how much each problem
 shifts the measures (`docs/plan.md`, "check every recording"). Band-limit, digital-zero and tilt bounds have stated
 derivations; they are checked on the stored real-device spectra of `spikes/raw-audio/device-results/`.
 

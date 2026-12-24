@@ -1,6 +1,14 @@
 {
-  "about": "Every measurement the app shows, defined once (docs/architecture.md). Read through data/measures.py and app/src/lib/measures.ts. table: the field of data/cues/*.v3 (pitch fields are already in the model's units); app: the field of your own result; model: the model's units (st re 100 Hz, natural log, or the value); show: shown value = factor x the value; least: what a value needs; blank: fields of data/validation/exclusions.json that empty it; noise: the smallest change between two recordings that is more than noise, with the line of the study that gives it.",
+  "about": "Every measurement the app shows, defined once (docs/architecture.md). Read through data/measures.py and app/src/lib/measures.ts. table: the field of data/cues/*.v3 (pitch fields are already in the model's units); app: the field of your own result; model: the model's units (st re 100 Hz, natural log, or the value); show: shown value = factor x the value; least: what a value needs (vowel_frames are 10 ms apart, cpps_frames 2 ms); passage: what a whole reading needs, hand-picked and not derived (words found as a share of the script, unmatched audio as a share of the recording, usable vowel sounds for resonance, mean alignment confidence of the vowels, and the creaky share from which a note is shown); blank: fields of data/validation/exclusions.json that empty it; noise: the smallest change between two recordings that is more than noise, with the line of the study that gives it.",
   "f0_frame_s": 0.01,
+  "passage": {
+    "provisional": true,
+    "min_words_found_frac": 0.8,
+    "max_garbage_frac": 0.25,
+    "min_vowel_tokens": 20,
+    "min_vowel_conf": 0.5,
+    "creak_note_frac": 0.05
+  },
   "measures": {
     "f0_med": {
       "table": "f0g_median_st_re100",
@@ -101,6 +109,9 @@
         "value": 1.24,
         "unit": "×/÷",
         "experimental": true,
+        "tested_with": {
+          "s_tokens": 8
+        },
         "document": "docs/research/cue-repeatability-results.md",
         "quote": "| /s/ peak | Hz | x/÷ 1.17 (about 1,000 Hz at 5,980 Hz) | x/÷ 1.24 (about 1,170 Hz at 4,890 Hz) | x/÷ 1.24, about 1,200 Hz | fail (F fail, M pass) | number, Experimental, noise band |"
       }
@@ -128,6 +139,9 @@
     "weight": {
       "unit": "dB",
       "decimals": 1,
+      "least": {
+        "vowel_frames": 150
+      },
       "noise": {
         "value": 5.0,
         "unit": "dB",
@@ -139,6 +153,9 @@
     "breath": {
       "unit": "dB",
       "decimals": 1,
+      "least": {
+        "cpps_frames": 1000
+      },
       "noise": {
         "value": 2.6,
         "unit": "dB",

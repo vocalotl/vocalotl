@@ -3,6 +3,7 @@
 // PROVISIONAL: the limits behind every "suspect" (crates/dsp/src/checks.rs) and the passage limits below are
 // spike-level choices, not yet derived from how much each problem shifts the measures in the benchmark
 // (docs/plan.md, "check every recording"). The app says so wherever it shows a problem.
+import { PASSAGE } from './measures';
 import type { CheckReport, Finding } from './dsp';
 
 export interface Flag {
@@ -13,22 +14,6 @@ export interface Flag {
   fix: string;
   effect: string;
 }
-
-/// Passage-level limits. PROVISIONAL (hand-picked, not derived).
-export const PASSAGE_LIMITS = {
-  /// Fewer found words than this share of the script: the read is too incomplete to trust.
-  minWordsFoundFrac: 0.8,
-  /// More garbage (audio the aligner could not match to the script) than this share of the recording.
-  maxGarbageFrac: 0.25,
-  /// Fewer usable vowel sounds (long enough to track formants) than this and the scale has little to stand on.
-  /// The only passage read seen so far (synthetic fixture) gave 38 of 105 vowel intervals.
-  minVowelTokens: 20,
-  /// Mean aligner posterior of the vowels below this: the alignment is unsure.
-  minVowelConf: 0.5,
-  /// Creaky share of the voiced frames from which a note is shown (information only). Same status as the others.
-  creakNoteFrac: 0.05,
-  provisional: true,
-} as const;
 
 /// Band edge (Hz) from which a band-limit finding is not a problem and nothing is shown: an edge at or above this (Chrome's
 /// 12 kHz default, a 5-8 kHz recording) is the same as no limit (docs/design/bad-recordings.md, "Band limit").
@@ -213,8 +198,8 @@ export function passesGate(p: {
   garbageFrac: number;
 }): boolean {
   return (
-    p.wordsFound / p.wordsInScript >= PASSAGE_LIMITS.minWordsFoundFrac &&
-    p.garbageFrac <= PASSAGE_LIMITS.maxGarbageFrac
+    p.wordsFound / p.wordsInScript >= PASSAGE.min_words_found_frac &&
+    p.garbageFrac <= PASSAGE.max_garbage_frac
   );
 }
 
@@ -224,7 +209,7 @@ export function passesGate(p: {
 /// another text match here and there over the whole script, never densely from the start.
 export function stoppedEarly(p: Pick<PassageLike, 'wordsAt'>): boolean {
   const at = p.wordsAt;
-  const f = PASSAGE_LIMITS.minWordsFoundFrac;
+  const f = PASSAGE.min_words_found_frac;
   // at is ascending: at[k] < L for the first k + 1 words, so the best prefix ending at a found word is L = at[k] + 1, count k + 1
   return at.some((w, k) => k + 1 >= f * (w + 1) && k + 1 >= f * at.length);
 }
@@ -232,8 +217,7 @@ export function stoppedEarly(p: Pick<PassageLike, 'wordsAt'>): boolean {
 /// Flags of a read passage: the audio checks plus how well the reading matched the script.
 export function assessPassage(p: PassageLike, checks: CheckReport): Flag[] {
   const flags = findingsToFlags(checks.findings);
-  const L = PASSAGE_LIMITS;
-  if (p.wordsFound / p.wordsInScript < L.minWordsFoundFrac) {
+  if (p.wordsFound / p.wordsInScript < PASSAGE.min_words_found_frac) {
     flags.push({
       id: 'incomplete-read',
       level: 'problem',
@@ -242,7 +226,7 @@ export function assessPassage(p: PassageLike, checks: CheckReport): Flag[] {
       effect: 'With fewer words, the resonance number is less exact.',
     });
   }
-  if (p.garbageFrac > L.maxGarbageFrac) {
+  if (p.garbageFrac > PASSAGE.max_garbage_frac) {
     flags.push({
       id: 'unmatched-speech',
       level: 'problem',
@@ -252,7 +236,7 @@ export function assessPassage(p: PassageLike, checks: CheckReport): Flag[] {
         'Sounds that do not match the passage are not used, so the result is less exact.',
     });
   }
-  if (p.vowelTokens < L.minVowelTokens) {
+  if (p.vowelTokens < PASSAGE.min_vowel_tokens) {
     flags.push({
       id: 'few-vowels',
       level: 'problem',
@@ -262,7 +246,7 @@ export function assessPassage(p: PassageLike, checks: CheckReport): Flag[] {
         'The resonance number uses only a few sounds, so it is less exact.',
     });
   }
-  if ((p.creakFrac ?? 0) >= L.creakNoteFrac) {
+  if ((p.creakFrac ?? 0) >= PASSAGE.creak_note_frac) {
     flags.push({
       id: 'creaky',
       level: 'note',
@@ -272,7 +256,7 @@ export function assessPassage(p: PassageLike, checks: CheckReport): Flag[] {
       effect: '',
     });
   }
-  if (p.vowelConfMean < L.minVowelConf) {
+  if (p.vowelConfMean < PASSAGE.min_vowel_conf) {
     flags.push({
       id: 'unsure-alignment',
       level: 'problem',
@@ -386,7 +370,7 @@ export function assessRecording(i: RecordingInput): {
   // The gate failed: "Too short" when the reader stopped early (few words, and those at the start), else "Didn't match the text".
   const gate = p !== null && !passesGate(p);
   const early =
-    p !== null && words < PASSAGE_LIMITS.minWordsFoundFrac && stoppedEarly(p);
+    p !== null && words < PASSAGE.min_words_found_frac && stoppedEarly(p);
   const short = i.error === 'too-short' || (gate && early);
   const text = gate && !early;
   const speech = i.error === 'no-alignment' || i.error === 'no-vowels';
@@ -403,9 +387,9 @@ export function assessRecording(i: RecordingInput): {
       ? {
           label: 'Words',
           value: clamp01(words),
-          need: PASSAGE_LIMITS.minWordsFoundFrac,
+          need: PASSAGE.min_words_found_frac,
           right: `${p.wordsFound} / ${p.wordsInScript}`,
-          sr: `${p.wordsFound} of ${p.wordsInScript} words heard; ${Math.ceil(PASSAGE_LIMITS.minWordsFoundFrac * p.wordsInScript)} needed.`,
+          sr: `${p.wordsFound} of ${p.wordsInScript} words heard; ${Math.ceil(PASSAGE.min_words_found_frac * p.wordsInScript)} needed.`,
         }
       : null;
   const meterOf: Record<FatalReason, () => Meter | null> = {
@@ -445,7 +429,7 @@ export function assessRecording(i: RecordingInput): {
   // resonance: 11-20 dB, a band under 5 kHz, fewer than 20 vowels
   if (snr !== null && snr < R.measureSnrDb) excluded.scale = 'noise';
   else if (lowBand) excluded.scale = 'band';
-  else if (p && p.vowelTokens < PASSAGE_LIMITS.minVowelTokens)
+  else if (p && p.vowelTokens < PASSAGE.min_vowel_tokens)
     excluded.scale = 'few-vowels';
   // weight: a band under 5 kHz (the phone-band row), browser processing
   if (lowBand) excluded.weight = 'band';
@@ -455,9 +439,8 @@ export function assessRecording(i: RecordingInput): {
   for (const id of ['clipping', 'gate', 'nr-hangover', 'agc-release', 'hum'])
     if (suspect(id)) notes.push(id);
   if (p && snr === null) notes.push('no-snr');
-  if (p && (p.creakFrac ?? 0) >= PASSAGE_LIMITS.creakNoteFrac)
-    notes.push('creaky');
-  if (p && p.vowelConfMean < PASSAGE_LIMITS.minVowelConf)
+  if (p && (p.creakFrac ?? 0) >= PASSAGE.creak_note_frac) notes.push('creaky');
+  if (p && p.vowelConfMean < PASSAGE.min_vowel_conf)
     notes.push('unsure-alignment');
   return { fatal, fatals, quality: { excluded, notes } };
 }

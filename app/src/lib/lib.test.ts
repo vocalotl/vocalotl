@@ -1,3 +1,4 @@
+import { PASSAGE } from './measures';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { parseWav } from './audio';
 import { describePitch, describeScale, noteName } from './describe';
@@ -14,7 +15,6 @@ import {
   findingsToFlags,
   settingsFlag,
   BLOCKING,
-  PASSAGE_LIMITS,
 } from './quality';
 import { describeShare, shareBelow, type Reference } from './reference';
 import {
@@ -115,7 +115,7 @@ describe('quality copy', () => {
       'unmatched-speech',
       'unsure-alignment',
     ]);
-    expect(PASSAGE_LIMITS.provisional).toBe(true);
+    expect(PASSAGE.provisional).toBe(true);
   });
 });
 

@@ -92,5 +92,9 @@ describe('noise limits', () => {
     expect(noiseFigure('vdisp', {})).toBeNull();
     expect(noiseFigure('vdisp')).toBe('0.14');
     expect(noiseFigure('f0_med', { vowelCategories: 0 })).toBe('3.8 st');
+    expect(noiseFigure('ln_speak', { sTokens: 8 })).toBe('×/÷ 1.24');
+    expect(noiseFigure('ln_speak', { sTokens: 7 })).toBeNull();
+    expect(noiseFigure('ln_speak', {})).toBeNull();
+    expect(noiseFigure('ln_speak')).toBe('×/÷ 1.24');
   });
 });
