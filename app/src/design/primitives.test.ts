@@ -1389,7 +1389,7 @@ describe('Row that opens one thing', () => {
     expect(row.querySelector('.ico')).toBeNull();
     expect(row.querySelector('.end .go')).not.toBeNull();
     await rerender({ selected: true });
-    expect(row).toHaveClass('selected');
+    expect(row).toHaveClass('is-hover');
   });
 });
 

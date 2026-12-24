@@ -117,6 +117,7 @@
         width={Math.max(0, x(ci[1]) - x(ci[0]))}
         height="14"
         rx="7"
+        stroke-dasharray={hollow ? '4 3' : undefined}
         data-testid="you-range"
       />
     {/if}
@@ -203,7 +204,6 @@
     fill: none;
     stroke: var(--text-muted);
     stroke-width: 1.5;
-    stroke-dasharray: 4 3;
   }
   .at {
     stroke: var(--you);

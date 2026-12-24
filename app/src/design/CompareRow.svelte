@@ -22,7 +22,7 @@
   {@render mark()}
   <span>{@render children()}</span>
   {#if note}
-    <span class="note">{note}</span>
+    <span class="note muted">{note}</span>
   {/if}
 </div>
 
@@ -36,9 +36,6 @@
   /* "Not compared · reason" is one line on wider screens (session-claim-nocomp-1440) */
   .wide {
     grid-column: span 2;
-  }
-  .note {
-    color: var(--text-muted);
   }
   .compare-row :global(b) {
     font-variant-numeric: tabular-nums;

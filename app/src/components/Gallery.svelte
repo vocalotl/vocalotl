@@ -704,7 +704,7 @@
       <Row
         words={rowWords}
         picture={rowPicture}
-        link={{ href: '#/gallery', label: 'Open the take' }}
+        link={{ href: '#/gallery', label: 'Open Dec 1 microphone' }}
         selected={on}
         data-testid="g-linked"
       >

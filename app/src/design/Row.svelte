@@ -70,7 +70,7 @@
       dim && 'dim',
       short && 'short',
       link && 'linked',
-      selected && 'selected',
+      selected && 'is-hover',
       cls,
     ]}
   >
@@ -229,11 +229,11 @@
     transition: background var(--dur-instant);
   }
   .linked:hover,
-  .linked.selected {
+  .linked.is-hover {
     background: var(--surface-2);
   }
   .linked:hover :global(.badge.num),
-  .linked.selected :global(.badge.num) {
+  .linked.is-hover :global(.badge.num) {
     background: transparent;
   }
   .linked .words {
@@ -281,7 +281,7 @@
     color: var(--text-muted);
   }
   .linked:hover .go,
-  .linked.selected .go {
+  .linked.is-hover .go {
     color: var(--text);
   }
   @media (max-width: 639px) {

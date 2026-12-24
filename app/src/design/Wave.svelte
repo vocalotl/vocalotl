@@ -30,7 +30,7 @@
     fill: var(--border-strong);
     transition: fill var(--dur-instant) var(--ease-standard);
   }
-  svg:hover rect:not(.played) {
+  :global(.lined:hover) rect:not(.played) {
     fill: var(--text-muted);
   }
   rect.played {

@@ -110,7 +110,7 @@
           />
         {/snippet}
         {#snippet words()}
-          <b>{day(s)}</b>
+          <b class="main-t">{day(s)}</b>
           <span>{s.source === 'file' ? 'from a file' : 'microphone'}</span>
         {/snippet}
         <Row
@@ -203,6 +203,9 @@
     display: flex;
     flex-direction: column;
     container-type: inline-size;
+  }
+  .list :global(.main-t) {
+    white-space: nowrap;
   }
   .spacer {
     flex: 1;
