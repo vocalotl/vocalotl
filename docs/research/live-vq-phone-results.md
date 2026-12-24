@@ -75,3 +75,5 @@ The voice-over-noise figure of the clean streams (median 179 dB) is meaningless:
 - Noise was mixed digitally (no Lombard effect, no device noise suppression acting on it); the "Too noisy" threshold uses the whole stream's voice over noise, where the app would use a running window.
 - Same audio for live and reference; the F0 track is computed over the whole stream.
 - Criterion 9 is the first study's bench (same code), not re-run.
+
+**Note (2026-12-24):** the job logs named above are now kept privately (`vocalotl/vocalotl-data`, `study-logs/`), because they showed counts of under 10 Common Voice speakers. So is the scorer output (`study-scores/`).

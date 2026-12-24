@@ -1,8 +1,9 @@
 """python3 -I bench/test_private_out.py"""
 
-import os, sys, tempfile, unittest
+import os, re, sys, tempfile, unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import private_out as P  # noqa: E402
 
 
@@ -53,6 +54,22 @@ class PrivateOut(unittest.TestCase):
                 with open(p, "w") as f:
                     f.write(body)
                 self.assertEqual(len(P.faults(p)), n, name)
+
+    def test_workflows_with_private_data_check_what_they_upload(self):
+        folder = os.path.join(HERE, "..", ".github", "workflows")
+        with open(os.path.join(HERE, "private-studies.md"), encoding="utf-8") as f:
+            listed = set(re.findall(r"`([\w-]+\.yml)`", f.read()))
+        without = set()
+        for name in os.listdir(folder):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                s = f.read()
+            if (
+                "DATA_REPO_TOKEN" in s
+                and "upload-artifact" in s
+                and "private_out.py" not in s
+            ):
+                without.add(name)
+        self.assertEqual(without, listed)
 
 
 if __name__ == "__main__":

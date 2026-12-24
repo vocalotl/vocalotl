@@ -33,7 +33,6 @@ jobs:
             --out-dev work/sessions_speakers_dev.txt --out-locked work/sessions_speakers_locked.locked.txt --counts out/session_counts.json
           gh release view cv-sessions -R vocalotl/vocalotl-data >/dev/null 2>&1 || gh release create cv-sessions -R vocalotl/vocalotl-data --title cv-sessions --notes "Per-session Common Voice cues (hashed speaker ids): speaker lists and outputs" >/dev/null
           gh release upload cv-sessions work/sessions_table.tsv work/sessions_speakers_dev.txt work/sessions_speakers_locked.locked.txt -R vocalotl/vocalotl-data --clobber
-          cat out/session_counts.json
           rm -rf work
       - name: Nothing private in what is uploaded
         run: python3 -I bench/private_out.py out/session_counts.json

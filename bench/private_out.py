@@ -9,9 +9,10 @@ The range is what the whole would be with 0 and with 9 private people there, so 
 
     python3 -I bench/private_out.py FILE_OR_FOLDER...     # before every upload: stops when a file holds what a scorer must not hand out
 
-It stops at a file of rows, at a number with more than 3 decimals (an unrounded median is one person's value) and at a named count of 1 to 9 in a JSON."""
+It stops at a file of rows, at a number with more than 3 decimals (an unrounded median is one person's value) and at a named count of 1 to 9 in a JSON.
+The job log is as public as the file. So a scorer never prints its table: this check prints the file's hash instead."""
 
-import json, os, re, sys
+import hashlib, json, os, re, sys
 
 SMALL = 10
 COUNTS = {
@@ -117,8 +118,13 @@ def main():
         inside = [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs]
         files += sorted(inside) if os.path.isdir(p) else [p]
     bad = [f"{os.path.basename(p)} {x}" for p in files for x in faults(p)]
+    for p in files:
+        with open(p, "rb") as f:
+            print("written", os.path.basename(p), hashlib.sha256(f.read()).hexdigest())
     print(f"{len(files)} files, {len(bad)} places that must not be published")
-    print("\n".join(bad[:20]))
+    print(
+        "\n".join(sorted({re.sub(r"[-+]?\d+\.\d+", "a number", x) for x in bad})[:20])
+    )
     sys.exit(bool(bad) or not files)
 
 
