@@ -31,6 +31,8 @@ async function tabs(page: Page, width: number, percent: number, hash: string) {
         written += n.textContent!.trim();
       }
       return {
+        box: [r.left, r.top, r.right, r.bottom],
+        texts: words.map((w) => [w.left, w.top, w.right, w.bottom]),
         top: r.top,
         width: r.width,
         height: r.height,
@@ -61,6 +63,15 @@ for (const width of [320, 390])
         }
       }
       expect(bar.tabs.map((t) => t.written).filter(Boolean)).toEqual([current]);
+      // the word may be wider than its tab: it takes nothing from what the others can be tapped on
+      for (const [i, t] of bar.tabs.entries())
+        for (const [left, top, right, bottom] of t.texts)
+          for (const [j, o] of bar.tabs.entries())
+            if (i !== j)
+              expect(
+                Math.min(right, o.box[2]) - Math.max(left, o.box[0]) > 1 &&
+                  Math.min(bottom, o.box[3]) - Math.max(top, o.box[1]) > 1,
+              ).toBe(false);
       expect(bar.height).toBeLessThan(100);
       const nav = page.getByRole('navigation', { name: 'Main (mobile)' });
       for (const name of NAMES)
