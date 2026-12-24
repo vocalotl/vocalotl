@@ -684,7 +684,7 @@
   }
   .cmp {
     display: grid;
-    grid-template-columns: 90px 1fr 64px;
+    grid-template-columns: 5.625rem minmax(0, 1fr) 4rem;
     align-items: center;
     gap: var(--sp-2);
     font-size: var(--fs-sm);
@@ -797,5 +797,9 @@
   }
   .favbtn.on :global(svg) {
     fill: currentColor;
+  }
+  :global([data-large-text]) .hh,
+  :global([data-large-text]) .less {
+    flex-wrap: wrap;
   }
 </style>

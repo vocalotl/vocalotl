@@ -333,7 +333,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--sp-2);
   }
   .chk {
@@ -377,7 +377,8 @@
       font-size: var(--fs-sm);
     }
     .live {
-      grid-template-columns: 1fr 1fr;
+      /* two across; one when the text is too large for two */
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
     }
     .sc {
       gap: var(--sp-5);
@@ -387,5 +388,18 @@
     .live {
       grid-template-columns: 1fr 1fr;
     }
+  }
+  :global([data-large-text]) .ph {
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+  }
+  :global([data-large-text]) .phases {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  }
+  :global([data-large-text]) .scale {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
   }
 </style>

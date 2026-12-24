@@ -116,6 +116,7 @@
 <style>
   .page-home {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-5);
   }
   .loading {
@@ -179,7 +180,7 @@
   }
   @media (max-width: 899px) {
     .grid2 {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 639px) {

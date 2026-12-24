@@ -429,7 +429,8 @@
   }
   @media (max-width: 459px) {
     .opts {
-      grid-template-columns: repeat(2, 1fr);
+      /* two across; one when the text is too large for two */
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
     }
   }
   .pk {

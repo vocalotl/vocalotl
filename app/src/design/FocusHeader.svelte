@@ -111,7 +111,7 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: var(--sp-3);
-    height: 64px;
+    min-height: 64px;
     padding: 0 var(--sp-6);
     background: color-mix(in srgb, var(--bg) 90%, transparent);
     backdrop-filter: blur(12px);
@@ -184,7 +184,7 @@
       padding: 0 var(--sp-2) 0 var(--sp-2);
     }
     .fhead {
-      grid-template-columns: auto 1fr minmax(0, 9.5rem);
+      grid-template-columns: auto 1fr minmax(0, min(9.5rem, 152px));
       gap: var(--sp-2);
     }
     .lbl {
@@ -195,5 +195,31 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
+  }
+  /* Large text on a phone: the microphone takes a second row, and the title or steps the rest of the first. */
+  @media (max-width: 639px) {
+    :global([data-large-text]) .ttl,
+    :global([data-large-text]) .stepper {
+      grid-column: 2 / -1;
+      min-width: 0;
+    }
+    :global([data-large-text]) .ln {
+      width: 8px;
+    }
+    :global([data-large-text]) .end {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    :global([data-large-text]) .end:empty {
+      display: none;
+    }
+  }
+  /* a long microphone name wraps rather than being cut when large text leaves it too little room */
+  :global([data-large-text]) .end :global(.micpick) {
+    height: auto;
+    min-height: var(--touch);
+  }
+  :global([data-large-text]) .end :global(.micpick span) {
+    white-space: normal;
   }
 </style>

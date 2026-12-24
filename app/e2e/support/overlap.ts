@@ -11,10 +11,17 @@ export async function overlaps(root: Locator, onTop = ''): Promise<string[]> {
   return root.evaluateAll((roots, onTop) => {
     const CONTROL = 'button, a[href], input, select, textarea, [role="button"]';
     const GRAPHIC = 'svg, img, canvas, [role="img"]';
-    const POPUP = '[role="tooltip"], [role="menu"], .ctip, .chooser';
+    const POPUP =
+      '[role="tooltip"], [role="menu"], .ctip, .chooser, [data-testid="hear-pop"]';
     const out = new Set<string>();
+    // a label clipped to nothing is read out, not seen
+    const unseen = (e: Element | null): boolean =>
+      !!e &&
+      (getComputedStyle(e).clipPath === 'inset(50%)' ||
+        unseen(e.parentElement));
     const shown = (e: Element) =>
       !e.closest(`.sr-only, ${POPUP}`) &&
+      !unseen(e) &&
       e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const layer = (e: Element | null): Element | null => {
       for (; e; e = e.parentElement)
@@ -56,11 +63,14 @@ export async function overlaps(root: Locator, onTop = ''): Promise<string[]> {
     for (const root of roots) {
       const things = [...root.querySelectorAll(`${CONTROL}, ${GRAPHIC}`)]
         .filter((e) => shown(e) && !e.parentElement?.closest('svg'))
-        .map((e) => ({
-          e,
-          box: clip(e.getBoundingClientRect(), e),
-          at: layer(e),
-        }));
+        // a link that wraps is its lines, not the block around them
+        .flatMap((e) =>
+          [...e.getClientRects()].map((r) => ({
+            e,
+            box: clip(r, e),
+            at: layer(e),
+          })),
+        );
       const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n = texts.nextNode(); n; n = texts.nextNode()) {
         const el = n.parentElement!;
@@ -80,6 +90,7 @@ export async function overlaps(root: Locator, onTop = ''): Promise<string[]> {
       controls.forEach((a, i) => {
         for (const b of controls.slice(i + 1))
           if (
+            a.e !== b.e &&
             !a.e.contains(b.e) &&
             !b.e.contains(a.e) &&
             a.at === b.at &&

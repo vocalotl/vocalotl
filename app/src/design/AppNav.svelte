@@ -52,6 +52,18 @@
         : 'progress',
   );
   const current = (id: Route) => (section === id ? 'page' : undefined);
+
+  // Pages leave room for the tab bar (--tabbar-h). One that has taken a second row says how tall it is now.
+  let tabbar = $state<HTMLElement>();
+  let tabbarHeight = $state(0);
+  $effect(() => {
+    if (!tabbar || !tabbarHeight) return;
+    const inner =
+      tabbarHeight - parseFloat(getComputedStyle(tabbar).paddingBottom);
+    const root = document.documentElement.style;
+    if (inner > 65) root.setProperty('--tabbar-h', `${inner}px`);
+    return () => root.removeProperty('--tabbar-h');
+  });
 </script>
 
 {#if where === 'side'}
@@ -110,7 +122,12 @@
     </div>
   </nav>
 {:else}
-  <nav class="tabbar" aria-label="Main (mobile)">
+  <nav
+    class="tabbar"
+    aria-label="Main (mobile)"
+    bind:offsetHeight={tabbarHeight}
+    bind:this={tabbar}
+  >
     {#each NAV_ROUTES.slice(0, 2) as r (r.id)}
       {@const Ic = ICONS[r.id]}
       <a
@@ -292,19 +309,24 @@
 
   /* ---------- tab bar (< 640 px) ---------- */
   .tabbar {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    /* five equal tabs; when their words do not fit in one row (large text), they take a second one */
+    display: flex;
+    flex-wrap: wrap;
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: var(--z-nav);
-    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    min-height: calc(64px + env(safe-area-inset-bottom));
     padding: 0 var(--sp-1) env(safe-area-inset-bottom);
     background: var(--surface);
     border-top: 1px solid var(--border);
   }
   .tab {
+    flex: 1 1 0;
+    padding-inline: 0; /* a button's own padding would widen its share */
+    min-width: max-content;
+    min-height: 63px;
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -115,7 +115,7 @@
   }
   .hero {
     display: grid;
-    grid-template-columns: 1.1fr 0.9fr;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
     gap: var(--sp-8);
     align-items: center;
     background: linear-gradient(160deg, var(--accent-soft), var(--surface) 60%);
@@ -129,6 +129,10 @@
     gap: var(--sp-2);
     flex-wrap: wrap;
     margin-bottom: var(--sp-5);
+  }
+  .trust :global(.badge) {
+    max-width: 100%;
+    white-space: normal;
   }
   .hero h1 {
     display: block;
@@ -172,7 +176,7 @@
   }
   .steps {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--sp-4);
   }
   .step {
@@ -195,10 +199,10 @@
   }
   @media (max-width: 899px) {
     .steps {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .hero {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       padding: var(--sp-6);
       text-align: center;
     }

@@ -47,7 +47,7 @@
     width: 100%;
     max-width: 880px;
     margin: 0 auto;
-    padding: var(--sp-8) var(--sp-6) 160px;
+    padding: var(--sp-8) var(--sp-6) 10rem;
     display: flex;
     flex-direction: column;
     gap: var(--sp-5);
@@ -59,7 +59,7 @@
     margin-top: 0;
   }
   .gmain.compact {
-    padding: var(--sp-5) var(--sp-4) 150px;
+    padding: var(--sp-5) var(--sp-4) 9.375rem;
   }
   .gmain:focus {
     outline: none;

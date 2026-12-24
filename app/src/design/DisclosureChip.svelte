@@ -42,7 +42,7 @@
     font-size: var(--fs-sm);
     font-weight: var(--fw-medium);
     cursor: pointer;
-    white-space: nowrap;
+    text-align: left;
   }
   .chip:hover:where(:not(:disabled)) {
     background: var(--surface-2);

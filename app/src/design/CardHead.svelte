@@ -65,4 +65,7 @@
   .spacer {
     flex: 1;
   }
+  :global([data-large-text]) .card-head {
+    flex-wrap: wrap;
+  }
 </style>

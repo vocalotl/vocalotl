@@ -160,7 +160,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--sp-2);
   }
   .chk {
@@ -207,12 +207,15 @@
   }
   @media (max-width: 1100px) {
     .checks {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 639px) {
     .checks {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
+  }
+  :global([data-large-text]) .chk {
+    flex-wrap: wrap;
   }
 </style>

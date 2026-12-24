@@ -334,7 +334,7 @@
   /* The picker: one radio tile per text; dots = your sessions with it (docs/design/mockups/passage-pick.html). */
   .picker {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr));
     gap: var(--sp-2);
     max-width: var(--measure);
     margin: 0 auto var(--sp-4);
@@ -566,5 +566,17 @@
     .time {
       min-width: 0;
     }
+  }
+  :global([data-large-text]) .in,
+  :global([data-large-text]) .sessctl {
+    flex-wrap: wrap;
+  }
+  :global([data-large-text]) .lv {
+    min-width: min-content;
+  }
+  :global([data-large-text]) .scale {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
   }
 </style>

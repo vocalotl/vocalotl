@@ -479,7 +479,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    height: 32px;
+    min-height: 32px;
     padding: 0 var(--sp-3);
     border-radius: var(--r-full);
     background: var(--surface-2);
