@@ -47,6 +47,7 @@ Screens place things; `app/src/design` draws them. A screen that needs a new loo
 | `Metric`                | label, value, unit, range; 36 and 48 px                                                 | read as one sentence                                        | Latest, session, Live and map numbers                |
 | `PageHead`              | title, back link, actions                                                               | one `h1`                                                    | five page heads                                      |
 | `Dock`                  | bottom of a focus screen                                                                | reachable at 200 % text                                     | goal, Live and Reading docks                         |
+| `FitHeadings`           | wraps a page whose titles hold long words                                               | titles stay whole at 200 % text in a narrow box             | the accuracy pages                                   |
 | `AppNav`, `FocusHeader` | as now                                                                                  | landmarks; the current page is marked                       | `TopBar`                                             |
 | `LevelMeter`            | input level; amount against a need                                                      | meter                                                       | the bars in Not saved, Live and Sound check          |
 

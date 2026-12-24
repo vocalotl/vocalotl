@@ -185,3 +185,26 @@ test('only what can be clicked changes under the pointer', async ({ page }) => {
     }
   }
 });
+
+test('an unknown page or entry still shows a page with its title in focus', async ({ page }) => {
+  for (const hash of ['constructor', '__proto__', 'toString']) {
+    await page.goto(`./#/accuracy/${hash}`);
+    await expect(h1(page)).toHaveText('How accurate is it?');
+  }
+  await page.goto('./#/accuracy/references?ref=unknown');
+  await expect(h1(page)).toBeFocused();
+});
+
+test('opened from the Map, Back says Map', async ({ page }) => {
+  await page.goto('./#/map');
+  await expect(page.locator('main h1, main h2').first()).toBeVisible();
+  await page.evaluate(() => (location.hash = '#/accuracy'));
+  await expect(back(page)).toHaveText('Map');
+});
+
+test('on a wide screen the cards are as wide as the design draws them', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('./#/accuracy');
+  const box = await page.locator('.acc .card').first().boundingBox();
+  expect(Math.round(box!.width)).toBe(720);
+});

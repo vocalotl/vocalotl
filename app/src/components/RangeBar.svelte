@@ -30,14 +30,16 @@
   {#if has}
     <span class="you" style="left:{posOf(range, value)}%"></span>
   {/if}
-  <span class="lbl" style="left:{l}%">{rangeText[0]}</span>
-  <span class="lbl" style="right:{100 - h}%">{rangeText[1]}</span>
+  <span class="ends">
+    <span class="lbl lo" style:--at="{l}%">{rangeText[0]}</span>
+    <span class="lbl hi" style:--at="{100 - h}%">{rangeText[1]}</span>
+  </span>
 </div>
 
 <style>
   .qrange {
+    container-type: inline-size;
     position: relative;
-    height: 34px;
     min-width: 0;
   }
   .rail {
@@ -67,12 +69,33 @@
     border-radius: 2px;
     background: var(--text);
   }
+  /* as tall as its words, so large text makes its own room */
+  .ends {
+    display: block;
+    position: relative;
+    height: calc(22px + 1.6em);
+    font-size: var(--fs-xs);
+  }
   .lbl {
     position: absolute;
     top: 22px;
-    font-size: var(--fs-xs);
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .lo {
+    left: var(--at);
+  }
+  .hi {
+    right: var(--at);
+  }
+  /* large text on a narrow screen: the two numbers go to the ends, clear of each other */
+  @container (max-width: 16rem) {
+    .lo {
+      left: 0;
+    }
+    .hi {
+      right: 0;
+    }
   }
 </style>
