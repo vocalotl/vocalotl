@@ -7,6 +7,7 @@ import { reliableChange, setupOf, direction, type Change } from './change';
 import { noiseRel } from './measures';
 import {
   excludedReason,
+  REASON_TEXT,
   resonanceOf,
   resonanceShownNotCompared,
   type Reason,
@@ -306,4 +307,25 @@ export function timeAxis(domain: [number, number], pw: number): AxisTick[] {
   // the left-edge month is named when the first month line is more than 40 px away
   const gap = out.length ? ((out[0].t - t0) / (t1 - t0)) * pw : pw;
   return gap > 40 ? [{ t: t0, label: first, line: false }, ...out] : out;
+}
+
+/**
+ * A chart's left-out points: one reason is written on it, so that neighbours cannot print on each other (the selected
+ * point's, else the latest); every other one is said, with its date, in the chart's accessible text.
+ */
+export function leftOut<
+  T extends { id: string; t: number; why?: keyof typeof REASON_TEXT | null },
+>(pts: T[], selected: string | null = null) {
+  const out = pts.filter((p) => p.why);
+  const written =
+    out.find((p) => p.id === selected) ??
+    (out[out.length - 1] as T | undefined);
+  const said = out
+    .filter((p) => p.id !== selected)
+    .map(
+      (p) =>
+        ` ${dateText(p.t, { year: 'always' })}. Not compared: ${REASON_TEXT[p.why!]}.`,
+    )
+    .join('');
+  return { written, said };
 }
