@@ -65,6 +65,7 @@ function paths(words, robust, strict) {
       shifts.push(Math.abs(Math.round((s[k] - q[k]) / HOP)));
   }
   return {
+    words,
     skips: words - once.size,
     repeats: visited.length - once.size,
     runs,
@@ -102,7 +103,7 @@ const differs = (x) =>
   );
 console.log(`\n### What the robust path does (${all.length} takes)\n`);
 console.log(
-  '| takes | n | with a skip | with a repeat | with garbage | garbage runs, median / 90 % / longest (frames) | with another pronunciation | with a moved phone edge | share of edges moved | largest move, median / longest (frames) |\n|---|---|---|---|---|---|---|---|---|---|',
+  '| takes | n | with a skip | skipped words, median / most | with a repeat | with garbage | garbage runs, median / 90 % / longest (frames) | with another pronunciation | with a moved phone edge | share of edges moved | largest move, median / longest (frames) |\n|---|---|---|---|---|---|---|---|---|---|---|',
 );
 for (const [name, set] of [
   ['differ by over 0.1', all.filter(differs)],
@@ -112,7 +113,7 @@ for (const [name, set] of [
   const runs = set.flatMap((x) => x.p.runs);
   const sum = (f) => set.reduce((a, x) => a + f(x), 0);
   console.log(
-    `| ${name} | ${set.length} | ${n((x) => x.p.skips)} | ${n((x) => x.p.repeats)} | ${n((x) => x.p.runs.length)} | ${quantile(runs, 0.5)} / ${quantile(runs, 0.9)} / ${quantile(runs, 1)} | ${n((x) => x.p.other)} | ${n((x) => x.p.moved)} | ${(sum((x) => x.p.moved) / sum((x) => x.p.edges)).toFixed(3)} | ${quantile(set.map((x) => x.p.most), 0.5)} / ${quantile(set.map((x) => x.p.most), 1)} |`,
+    `| ${name} | ${set.length} | ${n((x) => x.p.skips)} | ${quantile(set.map((x) => x.p.skips), 0.5)} / ${quantile(set.map((x) => x.p.skips), 1)} of ${quantile(set.map((x) => x.p.words), 0.5)} | ${n((x) => x.p.repeats)} | ${n((x) => x.p.runs.length)} | ${quantile(runs, 0.5)} / ${quantile(runs, 0.9)} / ${quantile(runs, 1)} | ${n((x) => x.p.other)} | ${n((x) => x.p.moved)} | ${(sum((x) => x.p.moved) / sum((x) => x.p.edges)).toFixed(3)} | ${quantile(set.map((x) => x.p.most), 0.5)} / ${quantile(set.map((x) => x.p.most), 1)} |`,
   );
 }
 

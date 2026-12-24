@@ -120,7 +120,9 @@ export function difference(id, cues, take) {
   const p = theirs.get(take);
   const { app: field, table, model: unit } = MEASURES[id];
   const x = toModel(id, cues[field] ?? NaN);
-  const y = unit === 'ln' ? Math.log(p[table]) : p[table];
+  // the pipeline writes null where it has no value: not zero
+  const raw = p[table] ?? NaN;
+  const y = unit === 'ln' ? Math.log(raw) : raw;
   return { x, y, d: Math.abs(x - y), signed: x - y };
 }
 /** One take's error (standard deviation) of a measurement, in the model's units. */
