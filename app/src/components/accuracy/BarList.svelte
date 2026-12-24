@@ -37,6 +37,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
+    container-type: inline-size;
   }
   li {
     display: grid;
@@ -78,6 +79,12 @@
   @media (forced-colors: active) {
     i {
       forced-color-adjust: none;
+    }
+  }
+  /* large text or a narrow card: the value stands under its label */
+  @container (max-width: 14rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

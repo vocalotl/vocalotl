@@ -36,6 +36,7 @@ async function look(page: Page, view: View) {
 async function shot(page: Page, name: string, view: View, fullPage = true) {
   await textSize(page, view.text);
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(500); // the charts and textSize.ts answer a size a few frames later
   await expect
     .soft(page)
     .toHaveScreenshot(`${name}-${view.width}-${view.scheme}-${view.text}.png`, {
