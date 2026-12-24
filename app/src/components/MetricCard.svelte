@@ -63,12 +63,16 @@
       {unit}
       value={measured ? format(value) : undefined}
       range={ci ? `${format(ci[0])}–${format(ci[1])} ${unit}` : undefined}
-      verdict={where
-        ? { groups: verdictGroups(where), text: VERDICT_LABEL[where] }
-        : undefined}
-      missing={missing
-        ? { ...missing, testid: `${rest['data-testid']}-missing` }
-        : undefined}
+      verdict={
+        where
+          ? { groups: verdictGroups(where), text: VERDICT_LABEL[where] }
+          : undefined
+      }
+      missing={
+        missing
+          ? { ...missing, testid: `${rest['data-testid']}-missing` }
+          : undefined
+      }
       {children}
       after={noteName ? note : undefined}
       more={p90 !== undefined ? high : undefined}
