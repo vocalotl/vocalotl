@@ -37,7 +37,7 @@
   },
   "changes": {
     "people": 70,
-    "false_alarm_one_in": "25",
+    "false_alarm_under_one_in": "20",
     "other_device_st": "10",
     "other_device_people": 10,
     "pitch_shown": [
@@ -93,6 +93,10 @@
   },
   "dates": {
     "main_test": "16 December 2026",
+    "main_test_record": {
+      "commit": "826504d7233e0ce6213b4b5aea7adf8099da06fc",
+      "committed_utc": "2026-12-16T18:12:30Z"
+    },
     "one_reading": "22 December 2026",
     "praat": "23 December 2026",
     "repeat_recordings": "17 December 2026",

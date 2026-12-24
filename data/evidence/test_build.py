@@ -90,9 +90,31 @@ class Refused(unittest.TestCase):
             build.plain({"n": 4})
 
 
+class Sources(unittest.TestCase):
+    def test_a_design_document_is_refused(self):
+        for path in (
+            "docs/design/progress-drive-vq-review-1.md",
+            "docs/design/design-system.md",
+            "docs/research/../design/live.md",
+        ):
+            with self.assertRaises(build.Leak, msg=path):
+                build.read(path)
+
+
 class Built(unittest.TestCase):
     def test_the_committed_file_is_current(self):
         build.main(["--check"])
+
+    def test_false_alarms_are_the_results_bound(self):
+        # the locked results say "under 5%", which is under 1 in 20
+        changes = json.loads(build.build())["changes"]
+        self.assertEqual(changes["false_alarm_under_one_in"], "20")
+        self.assertNotIn("false_alarm_one_in", changes)
+
+    def test_the_main_test_is_dated_by_the_commit_of_its_results(self):
+        dates = json.loads(build.build())["dates"]
+        self.assertEqual(dates["main_test_record"], {"commit": build.T1_FIRST[0], "committed_utc": "2026-12-16T18:12:30Z"})
+        self.assertEqual(dates["main_test"], "16 December 2026")
 
     def test_what_is_not_published(self):
         text = build.build()

@@ -22,13 +22,16 @@ T2 = "bench/m3/results/locked/test2_ears.txt"
 T3 = "bench/m3/results/locked/test3_saa.txt"
 T4 = "bench/m3/results/locked/test4_perception.txt"
 SDC = "docs/research/pitch-sdc-locked-results.md"
-RATES_DOC = "docs/design/progress-drive-vq-review-1.md"
 OOF = "docs/research/map-heard-oof.md"
 PRAAT = "data/validation/results/pitch_vs_praat.v3.json"
 RESO = "bench/RESULTS_v3.md"
 VQ = "docs/research/vq-multiday-results.md"
 LIVE_PITCH = "docs/research/live-pitch-round4-results.md"
 LIVE_BREATH = "docs/research/live-breath5-results.md"
+# No Actions run scored test 1 (the scorer was run off CI), so its day is that of the first commit of its results file:
+# gh api repos/vocalotl/vocalotl/commits/826504d7 --jq .commit.committer.date
+T1_FIRST = ("826504d7233e0ce6213b4b5aea7adf8099da06fc", "2026-12-16T18:12:30Z")
+DESIGN = os.path.join("docs", "design")
 
 
 class Leak(Exception):
@@ -94,6 +97,8 @@ def fixed(x, places):
 
 
 def read(path, repo=REPO):
+    if os.path.normpath(path).startswith(DESIGN + os.sep):
+        raise Leak(f"{path}: a design document is not a source")
     with open(os.path.join(repo, path), encoding="utf-8") as f:
         return f.read()
 
@@ -203,14 +208,18 @@ def heard(c):
 def dates(c):
     """When each test was run, as the report or its record says."""
 
-    def day(path, pattern):
-        y, m, d = find(pattern, read(path), f"a date in {path}")[1].split("-")
+    def named(iso):
+        y, m, d = iso.split("-")
         need(m == "12", "the months are named")
         return f"{int(d)} December {y}"
 
+    def day(path, pattern):
+        return named(find(pattern, read(path), f"a date in {path}")[1])
+
+    commit, utc = T1_FIRST
     return {
-        # no report dates test 1; this is the day its scoring code was recorded
-        "main_test": day("bench/m3/DECISIONS.md", r"^## Locked and external scoring \(implementer, (\d{4}-\d\d-\d\d)"),
+        "main_test": named(utc[:10]),
+        "main_test_record": {"commit": commit, "committed_utc": utc},
         "one_reading": day(OOF, r"(\d{4}-\d\d-\d\d)"),
         "praat": day(PRAAT, r'"date": "(\d{4}-\d\d-\d\d)"'),
         "repeat_recordings": day(SDC, r"(\d{4}-\d\d-\d\d)"),
@@ -234,13 +243,12 @@ def changes(c):
         m = find(rf"^- A sustained {size} change in one session of each pair alerts (\d+)% of pairs", sdc, size)
         return pct_share(c, "shifted pairs", m[1])
 
-    # no results file gives the false alarm rate itself, only "under 5%": the words are the design review's
-    need(len(re.findall(r"^Two-session rule, frozen .* = \*\*under 5%\*\*", sdc, re.M)) == 2, "false alarms under 5%")
-    alarm = find(r"a false \"clear change\" appears about 1 in (\d+) times", read(RATES_DOC), "the false alarm rate")
+    bounds = re.findall(r"^Two-session rule, frozen .* = \*\*under (\d+)%\*\*", sdc, re.M)
+    need(len(bounds) == 2 and bounds[0] == bounds[1] and 100 % int(bounds[0]) == 0, "one false alarm bound, 1 in a whole number")
     device = find(r"\| different native sample rate \(device proxy\) \| ([\d.]+) \[[^\]]*\] st \(n (\d+)\)", sdc, "device")
     return {
         "people": c.show("repeat speakers", pairs, tens=True),
-        "false_alarm_one_in": alarm[1],
+        "false_alarm_under_one_in": str(100 // int(bounds[0])),
         "other_device_st": fixed(device[1], 0),
         "other_device_people": c.show("device speakers", int(device[2]), tens=True),
         "pitch_shown": [{"st": s, "pct": rate(f"{s}.0 st")} for s in ("2", "3")],
