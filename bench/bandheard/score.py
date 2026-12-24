@@ -143,11 +143,6 @@ def judge(cells):
     """Criteria 1 to 3 over {"F": cell, "M": cell} of one length."""
     if any("push" not in c for c in cells.values()):
         return {"judged": False, "ok": False}
-    n = sum(c["n"] for c in cells.values())
-    if n * CROSS_ALL < SMALL or any(
-        c["n"] * CROSS_GROUP < SMALL for c in cells.values()
-    ):
-        return {"judged": False, "ok": False}
     inside = all(
         1 - c["outside"] / c["n"] >= INSIDE and c["inside_low"] >= INSIDE_LOW
         for c in cells.values()
@@ -155,6 +150,17 @@ def judge(cells):
     push = all(
         max(abs(c["push"][1]), abs(c["push"][2])) <= PUSH for c in cells.values()
     )
+    n = sum(c["n"] for c in cells.values())
+    if n * CROSS_ALL < SMALL or any(
+        c["n"] * CROSS_GROUP < SMALL for c in cells.values()
+    ):
+        # criterion 3 cannot be judged; a set that fails 1 or 2 has failed all the same (Amendment 1)
+        return {
+            "judged": not (inside and push),
+            "inside": inside,
+            "push": push,
+            "ok": False,
+        }
     cross = sum(c["cross"] for c in cells.values()) / n <= CROSS_ALL and all(
         c["cross"] / c["n"] <= CROSS_GROUP for c in cells.values()
     )
