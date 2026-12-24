@@ -1,6 +1,6 @@
 # Components: one way to draw each thing
 
-Status: 2026-12-24. The check runs now. The target set and the visible changes wait for the owner.
+Status: 2026-12-24. The check runs now. The three voice parts are approved and being built; the rest of the target set and the visible changes wait for the owner.
 
 Screens place things; `app/src/design` draws them. A screen that needs a new look gets it as a variant there, after the owner has seen a mockup. This is the "Show" layer of [the architecture](../architecture.md). Colours, type and spacing are in [the design system](design-system.md).
 
@@ -32,40 +32,40 @@ Screens place things; `app/src/design` draws them. A screen that needs a new loo
 
 ### Surfaces and text
 
-| Primitive               | Variants and sizes                                                 | Accessibility                         | Takes in                                        |
-| ----------------------- | ------------------------------------------------------------------ | ------------------------------------- | ----------------------------------------------- |
-| `Card`                  | plain, section, link, with one action; normal, tight, wide padding | a section is named by its head        | hand-made cards; `CardHead` stays its first row |
-| `Row`                   | plain, link, with an action at the end                             | list item; one main target            | the ten kinds of list rows                      |
-| `MeasureRow`            | value, unit and `VoiceRange`; closed, open with `VoiceShapes`      | a `Row` that opens; the value is text | the map panel's rows, the session's voice rows  |
-| `Collapsible`           | card, plain, in a line of text                                     | native details                        | seven hand-made disclosures                     |
-| `Dialog`                | confirm, with content                                              | alert dialog, focus stays inside      | `ConfirmDialog`, "Delete everything", import    |
-| `Sheet`                 | side, bottom                                                       | dialog, Escape closes                 | none                                            |
-| `Toast`                 | message, with an action, failure                                   | status                                | none                                            |
-| `Notice`                | information, note, problem                                         | icon and words, never colour alone    | `.notice`, `ErrorMessage`, `Findings`, checks   |
-| `Empty`                 | page, card                                                         | icon is decoration                    | five empty states, `IconBadge` with fixed sizes |
-| `Badge`                 | neutral, fine, note, problem, accent; 24 and 32 px                 | icon and word                         | `ValuePill`, nine hand-made pills               |
-| `Metric`                | label, value, unit, range; 36 and 48 px                            | read as one sentence                  | Latest, session, Live and map numbers           |
-| `PageHead`              | title, back link, actions                                          | one `h1`                              | five page heads                                 |
-| `Dock`                  | bottom of a focus screen                                           | reachable at 200 % text               | goal, Live and Reading docks                    |
-| `AppNav`, `FocusHeader` | as now                                                             | landmarks; the current page is marked | `TopBar`                                        |
-| `LevelMeter`            | input level; amount against a need                                 | meter                                 | the bars in Not saved, Live and Sound check     |
+| Primitive               | Variants and sizes                                                                      | Accessibility                                               | Takes in                                             |
+| ----------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------- |
+| `Card`                  | plain, section, link, with one action; normal, tight, wide padding                      | a section is named by its head                              | hand-made cards; `CardHead` stays its first row      |
+| `Row`                   | plain, link, with an action at the end                                                  | list item; one main target                                  | the ten kinds of list rows                           |
+| `MeasureRow`            | closed: name, small `VoiceShapes` and `VoiceRange`; open: the full ones and the numbers | one button at least 52 px high that says whether it is open | the map panel's rows, later the session's voice rows |
+| `Collapsible`           | card, plain, in a line of text                                                          | native details                                              | seven hand-made disclosures                          |
+| `Dialog`                | confirm, with content                                                                   | alert dialog, focus stays inside                            | `ConfirmDialog`, "Delete everything", import         |
+| `Sheet`                 | side, bottom                                                                            | dialog, Escape closes                                       | none                                                 |
+| `Toast`                 | message, with an action, failure                                                        | status                                                      | none                                                 |
+| `Notice`                | information, note, problem                                                              | icon and words, never colour alone                          | `.notice`, `ErrorMessage`, `Findings`, checks        |
+| `Empty`                 | page, card                                                                              | icon is decoration                                          | five empty states, `IconBadge` with fixed sizes      |
+| `Badge`                 | neutral, fine, note, problem, accent; 24 and 32 px                                      | icon and word                                               | `ValuePill`, nine hand-made pills                    |
+| `Metric`                | label, value, unit, range; 36 and 48 px                                                 | read as one sentence                                        | Latest, session, Live and map numbers                |
+| `PageHead`              | title, back link, actions                                                               | one `h1`                                                    | five page heads                                      |
+| `Dock`                  | bottom of a focus screen                                                                | reachable at 200 % text                                     | goal, Live and Reading docks                         |
+| `AppNav`, `FocusHeader` | as now                                                                                  | landmarks; the current page is marked                       | `TopBar`                                             |
+| `LevelMeter`            | input level; amount against a need                                                      | meter                                                       | the bars in Not saved, Live and Sound check          |
 
 ### Chart parts
 
 One definition each, as svg and as a legend mark, for the map, the strips, Progress, Live and Heard as.
 
-| Part          | Means                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `Mark`        | you (diamond), earlier you (hollow), start, this voice, female (circle), male (triangle); small and large                 |
-| `VoiceRange`  | one value and how sure it is: a taper with the point cut out; two sizes. In the map's voice panel, Heard as and their key |
-| `Range`       | your 95 % range on a time chart (bar) and on the map (outline)                                                            |
-| `VoiceShapes` | how the female and male voices are spread; small, full, and the strip that `DistStrip` draws now                          |
-| `TargetBand`  | what the goal or Live aims at                                                                                             |
-| `Axis`        | lines, ticks and names, in the 12 px type step                                                                            |
-| `Legend`      | `Mark` and a word, one gap                                                                                                |
-| `Tip`         | the box beside a picked point: map and Progress                                                                           |
+| Part          | Means                                                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Mark`        | you (diamond), earlier you (hollow), start, this voice, female (circle), male (triangle); small and large                                                                     |
+| `VoiceRange`  | one value and its range: a thick middle half, a thin usual range, the value cut out as a hole; two sizes, for this voice and for you. In the map's rows, Heard as and the key |
+| `Range`       | your 95 % range on a time chart (bar) and on the map (outline)                                                                                                                |
+| `VoiceShapes` | how the female and male voices are spread, with room for `VoiceRange` below; small and full. The strip that `DistStrip` draws can become a third size                         |
+| `TargetBand`  | what the goal or Live aims at                                                                                                                                                 |
+| `Axis`        | lines, ticks and names, in the 12 px type step                                                                                                                                |
+| `Legend`      | `Mark` and a word, one gap                                                                                                                                                    |
+| `Tip`         | the box beside a picked point: map and Progress                                                                                                                               |
 
-`VoiceRange`, `VoiceShapes` and `MeasureRow` come from the [map panel mockup](mockups/map-measures-5.html), which waits for the owner. They are built once, here, when it is approved; `HeardRange` keeps its scale and words and draws `VoiceRange`.
+`VoiceRange`, `VoiceShapes` and `MeasureRow` are approved ([mockup](mockups/map-measures-final.html), build notes under `?view=notes`) and are being built with the map's voice panel. `HeardRange` keeps its scale and words and draws `VoiceRange`; `HeardKey` goes. Other screens take them from there.
 
 The map, the pitch chart, the strips and the calendar stay in `components/` and are made of these.
 
@@ -159,6 +159,6 @@ Each step leaves `main` released, starts and ends with the pictures, and lowers 
 | 3. Recording            | Reading, sound check, first use, storage choice, not saved, top bar, notices                                                                                        | 301      |
 | 4. Progress and session | `Progress`, `History`, `Session*`, charts, strips, voice quality, recording checks, player                                                                          | 442      |
 | 5. Live                 | `Live*`, `PullBar`                                                                                                                                                  | 280      |
-| 6. Map                  | `Map*`, `VoiceMap`, `NearVoices`, `SessionMapCard`, `Heard*`; with the new voice panel, once it is approved                                                         | 367      |
+| 6. Map                  | `Map*`, `VoiceMap`, `NearVoices`, `SessionMapCard`, `Heard*`; what the new voice panel leaves                                                                       | 367      |
 | 7. Home and the rest    | Home, Latest, Settings, "How you may sound", accuracy pages, `App.svelte`                                                                                           | 387      |
 | 8. End                  | Delete `textSize.ts`, the counts file and the code for it: every rule is then simply zero.                                                                          | 0        |
