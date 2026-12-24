@@ -1,3 +1,5 @@
+<svelte:options namespace="svg" />
+
 <script lang="ts">
   // What a goal aims at, inside a chart's svg, in the svg's units: the range to reach on a strip (`band`) or on a map
   // (`area`), the place to stay (`near`), the way to go (`toward`).

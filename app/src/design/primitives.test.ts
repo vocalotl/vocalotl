@@ -8,6 +8,7 @@ import Star from '@lucide/svelte/icons/star';
 import { startRouter } from '../lib/router.svelte';
 import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
 import AppNav from './AppNav.svelte';
+import Axis from './Axis.svelte';
 import Badge from './Badge.svelte';
 import Button from './Button.svelte';
 import Card from './Card.svelte';
@@ -935,6 +936,32 @@ describe('TargetBand', () => {
       width,
     });
     expect(container.querySelector('path')).toHaveAttribute('d', d);
+  });
+});
+
+describe('Axis', () => {
+  it.each(['grid', 'rule', 'track'] as const)('%s is a line', (part) => {
+    const { container } = render(Axis, { part, x1: 1, x2: 9, y1: 2, y2: 2 });
+    const l = container.querySelector('line')!;
+    expect(l).toHaveClass(part);
+    expect(l).toHaveAttribute('x2', '9');
+  });
+  it.each(['tick', 'name', 'note'] as const)('%s is words', (part) => {
+    const { container } = render(Axis, {
+      part,
+      x: 3,
+      y: 4,
+      'text-anchor': 'end',
+      'data-testid': 't',
+      children: createRawSnippet(() => ({
+        render: () => '<tspan>200</tspan>',
+      })),
+    });
+    const t = container.querySelector('text')!;
+    expect(t).toHaveClass(part);
+    expect(t).toHaveTextContent('200');
+    expect(t).toHaveAttribute('text-anchor', 'end');
+    expect(t).toHaveAttribute('data-testid', 't');
   });
 });
 

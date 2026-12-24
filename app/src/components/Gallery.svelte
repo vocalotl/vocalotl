@@ -9,6 +9,7 @@
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import ActionMenu from '../design/ActionMenu.svelte';
   import AppNav from '../design/AppNav.svelte';
+  import Axis from '../design/Axis.svelte';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
@@ -141,6 +142,14 @@
   };
   let range = $state({ lo: 180, hi: 220 });
   let single = $state(40);
+  const AXIS: Every<ComponentProps<typeof Axis>, 'part'> = {
+    grid: 'Gridline',
+    rule: 'Gridline over time',
+    track: 'Track',
+    tick: '200',
+    name: 'Pitch (Hz)',
+    note: 'brighter',
+  };
   const CHOICES: Every<
     ComponentProps<typeof Choice<ChoiceOption>>,
     'look',
@@ -379,6 +388,29 @@
         {name}
       </p>
     {/each}
+  </section>
+
+  <section aria-labelledby="g-axis">
+    <h2 id="g-axis">Axis</h2>
+    {#each entries(AXIS) as [part, name] (part)}
+      <p class="line">
+        <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+          {#if part === 'grid' || part === 'rule' || part === 'track'}
+            <Axis {part} x1={8} x2={88} y1={22} y2={22} />
+          {:else}
+            <Axis {part} x={48} y={26} text-anchor="middle">{name}</Axis>
+          {/if}
+        </svg>
+        {name}
+      </p>
+    {/each}
+    <p class="line">
+      <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+        <Axis part="track" thin x1={8} x2={88} y1={30} y2={30} />
+        <Axis part="tick" strong x={48} y={16} text-anchor="middle">Start</Axis>
+      </svg>
+      Thin track, strong tick
+    </p>
   </section>
 
   <section aria-labelledby="g-textlink">
