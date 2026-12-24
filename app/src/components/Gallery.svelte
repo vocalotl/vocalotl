@@ -122,6 +122,7 @@
     'you-label': 'You',
     span: 'Range of voices',
     value: 'A value',
+    favourite: 'A favourite voice',
   };
   const PICTURES: Every<ComponentProps<typeof StartPicture>, 'kind'> = {
     higher: 'Higher',
@@ -709,6 +710,7 @@
       <Mark kind="you" x={140} y={20} />
       <Mark kind="you" hollow x={160} y={20} />
       <Mark kind="value" x={180} y={20} />
+      <Mark kind="favourite" x={200} y={20} />
       <Mark kind="voice" letter="C" x={250} y={20} from={{ x: 215, y: 30 }} />
       <Mark kind="you-range" x={10} y={60} width={60} height={30} />
       <Mark kind="you-range" x={90} y={75} width={60} />

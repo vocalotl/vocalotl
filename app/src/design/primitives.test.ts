@@ -1082,6 +1082,10 @@ describe('Mark in a chart', () => {
     expect(at({ kind: 'voice' }).querySelector('line')).toBeNull();
   });
   it('the other shapes stand where they are put', () => {
+    expect(at({ kind: 'favourite' }).querySelector('g')).toHaveAttribute(
+      'transform',
+      'translate(42 32) scale(.6667)',
+    );
     expect(at({ kind: 'start' }).querySelector('path')).toHaveClass('past');
     expect(
       at({ kind: 'start-line', height: 32 }).querySelector('line'),
