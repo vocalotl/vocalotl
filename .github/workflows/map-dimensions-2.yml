@@ -76,6 +76,10 @@ jobs:
             unzip -o -q a.zip -d "$RUNNER_TEMP/emb/$id"
             find "$RUNNER_TEMP/emb/$id" -name '*.jsonl' | while read -r f; do mv "$f" "$RUNNER_TEMP/priv/emb/$id-$(basename "$f")"; done
           done < ids.txt
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Reference tables (Common Voice v3 table with the ids of the private inputs, under the loader's name; runner only)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}

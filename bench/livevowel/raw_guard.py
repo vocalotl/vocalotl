@@ -27,6 +27,11 @@ def main(a):
             ]
         )
     if a:
+        cv = os.path.join(HERE, "../real/m3b_test_list_v3_commonvoice.json")
+        if not os.path.exists(cv):
+            raise SystemExit(
+                "first run data/private_files.py: a locked list is private"
+            )
         with open(a[0], encoding="utf-8") as h:
             rows = [l.rstrip("\n").split("\t") for l in h if l.strip()]
         if any(r[5] != "explore" for r in rows):

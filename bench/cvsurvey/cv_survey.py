@@ -333,16 +333,18 @@ def older(slugs, work):
 
 
 def known_ids():
-    """Hashed ids of every committed Common Voice speaker list: the roster and the locked and dev lists."""
+    """Hashed ids of every Common Voice speaker list: the roster and the locked and dev lists (private: data/private_files.py)."""
     with open(
         os.path.join(REPO, "data/splits/rosters_commonvoice.tsv"), encoding="utf-8"
     ) as f:
         out = {l.split("\t")[1] for l in f if l.startswith("commonvoice\t")}
     folder = os.path.join(REPO, "bench/real")
-    for n in sorted(os.listdir(folder)):
-        if n.endswith("_commonvoice.json"):
-            with open(os.path.join(folder, n), encoding="utf-8") as f:
-                out |= set(re.findall(r"\b[0-9a-f]{16}\b", f.read()))
+    lists = [n for n in sorted(os.listdir(folder)) if n.endswith("_commonvoice.json")]
+    if not lists:
+        raise FileNotFoundError("a *_commonvoice.json list; run data/private_files.py")
+    for n in lists:
+        with open(os.path.join(folder, n), encoding="utf-8") as f:
+            out |= set(re.findall(r"\b[0-9a-f]{16}\b", f.read()))
     return out
 
 

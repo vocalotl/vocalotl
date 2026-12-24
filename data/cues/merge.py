@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Merges the shard JSONLs of one corpus into a versioned table. Standard library only.
 Usage: merge.py CORPUS IN_DIR OUT_DIR VERSION [--rosters ../splits/rosters.tsv] [--drop DROP_CLIENTS.json] [--ids PUBLIC_IDS.json]
-Writes OUT_DIR/<corpus>.speakers.<version>.jsonl (speaker lines, committed), OUT_DIR/<corpus>.utterances.<version>.jsonl.gz (release asset, not committed)
+Writes OUT_DIR/<corpus>.speakers.<version>.jsonl (speaker lines; committed, but for Common Voice), OUT_DIR/<corpus>.utterances.<version>.jsonl.gz (release asset, not committed)
 and OUT_DIR/<corpus>.stats.<version>.json (counts, hours, failures by reason, pipeline versions, sha256 of both tables).
 A speaker present twice (Common Voice: the same client in two accent subsets) is kept once: the line with more usable utterances (ties: first by file name).
 Common Voice only: also OUT_DIR/commonvoice.speakers.<version>.public.jsonl, the speaker lines without hum keys and accents, with random ids
-and in the order of those ids (public_ids.py; the full table stays private). It needs --ids, the private id map: speakers without a public id get a new one and the file is updated in place.
+and in the order of those ids (public_ids.py; both tables stay private). It needs --ids, the private id map: speakers without a public id get a new one and the file is updated in place.
 --drop: the R3 list of hashed Common Voice client ids (private, from the release cv-r3): their speaker and utterance lines are removed (counted in stats `dropped_r3`), so one list applies to shards
 extracted with an older list too. Speaker lines get libritts_p_sum and libritts_p_majority from the roster file when it has them (LibriSpeech; no relabelling, `meta.sex` stays the corpus label)."""
 

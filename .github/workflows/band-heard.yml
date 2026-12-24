@@ -151,6 +151,10 @@ jobs:
             --sessions --speaker-list speaker_list.txt > adapter.log 2>&1 || { echo "adapter failed"; grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true; exit 1; }
           grep -E '^(speakers kept|session mode|manifest:)' adapter.log || true
           rm -f speaker_list.txt adapter.log
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Takes, versions and the app's take pipeline (private; counts only in the log)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
@@ -186,6 +190,10 @@ jobs:
           pattern: results-*
           path: in
           merge-multiple: true
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Score (pooled rates only)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}

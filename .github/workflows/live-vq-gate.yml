@@ -45,6 +45,10 @@ jobs:
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=live-vq-gate-score-confirm&per_page=100" --jq '.artifacts' > artifacts.json
           python3 -I bench/livevq/gate_guard.py "$SPLIT" "$GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ID" docs/research/live-vq-gate-results.md artifacts.json
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Speaker list (private) and counts
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
