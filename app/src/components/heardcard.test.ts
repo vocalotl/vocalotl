@@ -64,20 +64,16 @@ describe('your own result card', () => {
   it('draws one bar with this take, headlined from the range, and says it to a screen reader', async () => {
     setPerception('on');
     render(PerceptionCard, { session, onnew: () => {} });
-    const img = await waitFor(() => screen.getByRole('img', { name: /take/ }));
+    const img = await waitFor(() => screen.getByRole('img', { name: /^You:/ }));
     expect(screen.getByTestId('perception-answer')).toHaveTextContent(
       'Ambiguous',
     );
     expect(img).toHaveAccessibleName(
-      /^This take: (ambiguous|the \w+ side)\. Possible range: from the masculine side to the feminine side, \d+ % of the scale\.$/,
+      /^You: (ambiguous|the \w+ side), other recordings usually the masculine side to the feminine side\.$/,
     );
-    expect(screen.getAllByTestId('heard-bar')).toHaveLength(1);
-    expect(screen.getByTestId('heard-take')).toBeInTheDocument();
+    expect(screen.getAllByTestId('voice-range')).toHaveLength(1);
     expect(screen.getByTestId('heard-ends')).toHaveTextContent(
       /Masculine\s+Ambiguous\s+Feminine/,
-    );
-    expect(screen.getByTestId('heard-key')).toHaveTextContent(
-      /This take\s+Possible range/,
     );
     expect(screen.getByTestId('perception-card')).toHaveTextContent(
       'Not your gender.',

@@ -57,7 +57,7 @@ for (const width of [320, 1280])
         'No high sounds',
       );
       await expect(card).toContainText(SENTENCE);
-      await expect(card.getByTestId('heard-bar')).toHaveCount(0);
+      await expect(card.getByTestId('heard-range')).toHaveCount(0);
       await expect(card.getByTestId('perception-cue')).toHaveCount(0);
       await shot(page, `result-${tag}`, 'perception-card');
       await sound(page, `result ${tag}`);
@@ -65,7 +65,7 @@ for (const width of [320, 1280])
       await page.goto(`./#/perception?session=${SESSION.id}`);
       const why = page.getByTestId('perception-band');
       await expect(why).toContainText(SENTENCE);
-      await expect(page.getByTestId('heard-bar')).toHaveCount(0);
+      await expect(page.getByTestId('heard-range')).toHaveCount(0);
       await shot(page, `why-${tag}`, 'perception-band');
       await sound(page, `why ${tag}`);
 
@@ -74,7 +74,7 @@ for (const width of [320, 1280])
       const you = page.getByTestId('list-you');
       await expect(you.getByTestId('you-band')).toHaveText('No high sounds');
       await expect(you).toContainText(SENTENCE);
-      await expect(you.getByTestId('heard-bar')).toHaveCount(0);
+      await expect(you.getByTestId('heard-range')).toHaveCount(0);
       await shot(page, `map-${tag}`, 'list-you');
       await sound(page, `map ${tag}`);
     });

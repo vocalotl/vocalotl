@@ -14,6 +14,7 @@ const SESSION = (id: string, at: string, f0: number, scale: number) => ({
     cues: {
       f0MedianHz: f0,
       f0MedianCi: [f0 - 8, f0 + 8],
+      f0VoicedSeconds: 25,
       scale,
       scaleCi: [scale - 0.04, scale + 0.04],
     },
@@ -243,12 +244,17 @@ test.describe('desktop', () => {
     await page.mouse.click(pos.x, pos.y);
     const panel = page.getByRole('complementary', { name: 'Selected voice' });
     await expect(panel).toContainText(/(Female|Male) voice/);
-    const cmp = panel.getByRole('region', { name: 'Compared with you' });
-    await expect(cmp.getByTestId('cmp-pitch')).toHaveText(
-      /^[+−0][\d.]* st$|^0 st$/,
+    const measures = panel.getByRole('region', { name: 'Measurements' });
+    await expect(measures.getByTestId('measure')).toHaveCount(7);
+    await expect(
+      measures.getByRole('button', { name: /^Pitch\s*:/ }),
+    ).toHaveAccessibleName(
+      /^Pitch ?: \d+ Hz ?, (\d+ hertz (higher|lower) than you|the same as you)$/,
     );
-    await expect(cmp.getByTestId('cmp-res')).toHaveText(
-      /^[+−]?\d+ pts$|^0 pts$/,
+    await expect(
+      measures.getByRole('button', { name: /^Resonance\s*:/ }),
+    ).toHaveAccessibleName(
+      /^Resonance ?: \d+ % ?, (\d+ points (brighter|darker) than you|the same as you)$/,
     );
   });
 

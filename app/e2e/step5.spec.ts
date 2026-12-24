@@ -123,7 +123,7 @@ test.describe('desktop 1440', () => {
     expect(b.x + b.width).toBe(1440);
     await expect(inspector(page)).toContainText(/(Female|Male) voice/);
     await expect(
-      inspector(page).getByRole('region', { name: 'Compared with you' }),
+      inspector(page).getByRole('region', { name: 'Measurements' }),
     ).toBeVisible();
     await expect(
       inspector(page).getByRole('region', { name: 'Near this voice' }),
@@ -276,7 +276,7 @@ test.describe('phone 390', () => {
     await expect(sheet).toBeHidden();
     await selectByKeyboard(page);
     await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText(/vs you/);
+    await expect(sheet).toContainText(/than you|as you/);
     const sb = (await sheet.boundingBox())!;
     expect(sb.width).toBe(390);
     await page.getByRole('button', { name: 'Zoom in' }).click();

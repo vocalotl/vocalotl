@@ -12,13 +12,10 @@
     clip,
     what,
     source = shared,
-    large = false,
   }: {
     clip: string;
     what: string;
     source?: PlaySource;
-    /** 56 px ring with the time left under it (the map inspector). */
-    large?: boolean;
   } = $props();
   const R = 19;
   const C = 2 * Math.PI * R;
@@ -54,7 +51,7 @@
   );
 </script>
 
-<span class="clip" class:large>
+<span class="clip">
   <button
     type="button"
     class="ring"
@@ -108,18 +105,6 @@
     transition:
       background-color var(--dur-instant) var(--ease-standard),
       transform var(--dur-instant) var(--ease-standard);
-  }
-  .large {
-    flex-direction: column;
-    gap: var(--sp-1);
-  }
-  .large .ring {
-    width: 56px;
-    height: 56px;
-  }
-  .large .left {
-    font-size: var(--fs-xs);
-    min-width: 0;
   }
   .ring:hover {
     background: var(--surface-3);

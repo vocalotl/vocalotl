@@ -12,12 +12,12 @@
   import { goalState } from '../lib/goalStore.svelte';
   import { startAndLatest } from '../lib/goal';
   import { resonanceOf } from '../lib/quality';
+  import { yourValues } from '../lib/voicePanel';
 
   let { reference }: { reference: Reference | null } = $props();
   // The map shows you from your latest saved session, and the earlier ones as a faded trail.
   let user = $state<MapUser | undefined>();
   let past = $state<MapPast[]>([]);
-  let hasAudio = $state(false);
   // where you started: the goal's start session
   let start = $state<{ f0: number; scale: number } | null>(null);
   // The plot's scales come from the reference voices, you and your trail, so the map is drawn only once all three are
@@ -62,7 +62,6 @@
       const c = latest.result.cues;
       const r = resonanceOf(latest.result);
       result = latest.result;
-      hasAudio = !!latest.audio;
       user = {
         id: latest.id,
         date: latest.createdAt,
@@ -93,7 +92,15 @@
 </script>
 
 {#if reference && sessionsRead}
-  <VoiceMap {reference} {user} {past} {hasAudio} {focusVoice} {start} {you} />
+  <VoiceMap
+    {reference}
+    {user}
+    {past}
+    measured={result && yourValues(result)}
+    {focusVoice}
+    {start}
+    {you}
+  />
 {:else}
   <div class="loading" data-testid="map-loading">
     <h1>Map</h1>

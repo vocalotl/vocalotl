@@ -111,12 +111,22 @@ function faults(page: Page) {
       scrollTo(0, document.documentElement.scrollHeight);
       const top = Math.min(...bars.map((b) => b.getBoundingClientRect().top));
       const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      // a fixed panel that scrolls (the map's sheet on a phone) reaches its own end: not part of the page's
+      const scrollsItself = (el: Element) => {
+        for (let p: Element | null = el; p && p !== main; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (s.position === 'fixed' && /auto|scroll/.test(s.overflowY))
+            return true;
+        }
+        return false;
+      };
       let under = 0;
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const el = n.parentElement!;
         if (
           !n.textContent!.trim() ||
           !shown(el) ||
+          scrollsItself(el) ||
           bars.some((b) => b.contains(el))
         )
           continue;

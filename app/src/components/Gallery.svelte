@@ -14,6 +14,12 @@
   import CardHead from '../design/CardHead.svelte';
   import Chip from '../design/Chip.svelte';
   import Collapsible from '../design/Collapsible.svelte';
+  import HeardRange from '../design/HeardRange.svelte';
+  import MeasureRow from '../design/MeasureRow.svelte';
+  import ShapeNames from '../design/ShapeNames.svelte';
+  import VoiceKey from '../design/VoiceKey.svelte';
+  import VoiceRange from '../design/VoiceRange.svelte';
+  import VoiceShapes from '../design/VoiceShapes.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import DisclosureChip from '../design/DisclosureChip.svelte';
   import FitHeadings from '../design/FitHeadings.svelte';
@@ -102,6 +108,26 @@
     position: () => ({ t: 2.2, d: 5.5 }),
     progress: () => 0.4,
   });
+
+  // made-up voices for the measurement pieces
+  const bell = (at: number) =>
+    Array.from({ length: 61 }, (_, i) => Math.exp(-(((i - at) / 8) ** 2)));
+  const CURVES = {
+    axis: [0, 60],
+    F: bell(42),
+    M: bell(18),
+    all: bell(30),
+  };
+  const VOICE = [34, 38, 42, 46, 52];
+  const YOU = [20, 24, 28, 32, 38];
+  const TAKES = [
+    { who: 'This voice', value: '192 Hz', range: '170 to 216' },
+    { who: 'You', value: '148 Hz', range: '131 to 167' },
+  ];
+  const HEARD = { lo: 0.4, at: 0.8, hi: 1.2, mid: { lo: 0.6, hi: 1 } };
+  const HEARD_YOU = { lo: -0.6, at: -0.2, hi: 0.3, mid: { lo: -0.4, hi: 0 } };
+  const MARKS_WIDTH = 120;
+  let measureOpen = $state(false);
 </script>
 
 <div class="gallery" data-testid="gallery">
@@ -305,10 +331,76 @@
     </Card>
   </section>
 
+  <section aria-labelledby="g-measure">
+    <h2 id="g-measure">
+      MeasureRow, VoiceShapes, VoiceRange, VoiceKey, ShapeNames
+    </h2>
+    <VoiceKey you />
+    <ShapeNames
+      names={[
+        { text: 'Male', at: 0.3, tone: 'male' },
+        { text: 'Female', at: 0.7, tone: 'female' },
+      ]}
+    />
+    <VoiceShapes curves={CURVES} labels voice={VOICE} you={YOU} />
+    <VoiceShapes curves={CURVES} labels={false} voice={VOICE} />
+    <svg
+      width={MARKS_WIDTH}
+      height="34"
+      role="img"
+      aria-label="The two range marks"
+    >
+      <VoiceRange
+        points={[10, 35, 55, 75, 110]}
+        y={9}
+        width={120}
+        who="voice"
+        size="large"
+      />
+      <VoiceRange
+        points={[20, 40, 60, 90, 130]}
+        y={26}
+        width={120}
+        who="you"
+        size="large"
+      />
+    </svg>
+    <ul>
+      <MeasureRow
+        name="Pitch"
+        number="192"
+        unit="Hz"
+        diff={{ text: '+44 Hz', spoken: '44 hertz higher than you' }}
+        curves={CURVES}
+        labels
+        voice={VOICE}
+        you={YOU}
+        takes={TAKES}
+        means="How high the voice is."
+        picture="Typical female and male voices."
+        heading
+        open={measureOpen}
+        ontoggle={() => (measureOpen = !measureOpen)}
+      />
+    </ul>
+  </section>
+
+  <section aria-labelledby="g-heard">
+    <h2 id="g-heard">HeardRange</h2>
+    <HeardRange
+      lanes={[{ range: HEARD, voice: true }, { range: HEARD_YOU }]}
+      label="Two voices from masculine to feminine"
+    />
+    <HeardRange small ends="two" lanes={[{ range: HEARD }]} />
+  </section>
+
   <section aria-labelledby="g-collapsible">
     <h2 id="g-collapsible">Collapsible</h2>
     <Collapsible title="Closed" icon={Star}>Text</Collapsible>
     <Collapsible title="Open" open>Text</Collapsible>
+    <Collapsible plain title="More measurements" openTitle="Fewer measurements">
+      <p>Text</p>
+    </Collapsible>
   </section>
 
   <section aria-labelledby="g-toast">

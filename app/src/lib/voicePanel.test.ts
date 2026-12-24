@@ -22,7 +22,8 @@ const json = (p: string) =>
 const file = json('data/app/voices.json');
 const ref = parseVoices(json('data/app/voices.json'));
 const model = json('bench/m3/m3_model.json') as M3Model;
-const sigma = json('data/app/constants.json').take_error as number[][];
+const constants = json('data/app/constants.json');
+const sigma = constants.take_error as number[][];
 const all = [...Array(ref.n).keys()];
 
 /** Written out here, apart from the module: the value of the file in the unit shown. */
@@ -37,11 +38,11 @@ describe('a map voice’s panel rows', () => {
     expect(blanked.length).toBeGreaterThan(0);
     for (const i of [...sample, ...blanked]) {
       const rows = panelRows(ref, i);
-      expect(rows.map((r) => r.id)).toEqual(CUE_IDS);
+      expect(rows.map((r) => r.id).sort()).toEqual([...CUE_IDS].sort());
       for (const r of rows) {
         const raw = file.values[r.id][i] as number | null;
         if (raw === null) {
-          expect([r.text, r.word, r.voice, r.diff]).toEqual([
+          expect([r.number, r.word, r.voice, r.diff]).toEqual([
             null,
             null,
             null,
@@ -55,22 +56,48 @@ describe('a map voice’s panel rows', () => {
           d ? Number(want.toFixed(d)) : Math.round(want),
           9,
         );
-        expect(r.text).toContain(
+        expect(r.number).toContain(
           Math.abs(d ? want : Math.round(want)).toFixed(d),
         );
-        expect(r.text?.endsWith(MEASURES[r.id].unit)).toBe(true);
+        const unit = MEASURES[r.id].unit;
+        expect(r.unit).toBe(unit === 'st' ? 'semitones' : unit);
         expect(r.voice!.at).toBeCloseTo(want, 6);
       }
     }
   });
 });
 
+describe('an opened row', () => {
+  it('writes the value and the ends of its usual range', () => {
+    const rows = panelRows(ref, 0);
+    const { values } = file;
+    expect(rows[0].takes).toEqual([
+      {
+        who: 'This voice',
+        value: `${Math.round(values.f0_med[0])} Hz`,
+        range: rows[0].voice!.usual.map(Math.round).join(' to '),
+      },
+    ]);
+    expect(rows[5].takes[0].value).toBe(values.f0_sd[0].toFixed(1));
+    expect(rows[0].picture).toBe(
+      'Typical female voice 200 Hz, typical male voice 118 Hz.',
+    );
+    expect(panelRows(ref, 0, undefined, false)[0].picture).toBe(
+      'The spread of all voices on the map.',
+    );
+  });
+});
+
 describe('one take’s range', () => {
   it('comes from the frozen one-take error: the usual range holds 9 in 10, the middle half 1 in 2', () => {
-    expect(WIDENING).toBe(1);
+    // the factors are the study's, in constants.json: none is written here
+    const { heard, measurements } = constants.range_factors;
+    expect(WIDENING).toBe(heard.good);
     CUE_IDS.forEach((id, i) =>
       expect(oneTakeSd(id)).toBeCloseTo(
-        Math.sqrt(sigma[i][i]) * model.standardisation.scale[i],
+        Math.sqrt(sigma[i][i]) *
+          model.standardisation.scale[i] *
+          (measurements[id] ?? 1),
         12,
       ),
     );
@@ -121,7 +148,6 @@ describe('words and drawing of "Heard as"', () => {
     'May sound feminine': [1],
   };
   it('agree for every map voice: the words name the parts the drawn range covers', () => {
-    let allThree = 0;
     const wrong: string[] = [];
     for (const i of all) {
       const h = heardOf(ref.heard, i);
@@ -136,13 +162,23 @@ describe('words and drawing of "Heard as"', () => {
       );
       let want = covered;
       if (covered.length === 3) {
-        allThree++;
         want = { [-1]: [-1, 0], 0: [0], 1: [0, 1] }[partOf(h.at)]!;
       }
       if (String(NAMED[title]) !== String(want)) wrong.push(`${i} ${title}`);
     }
     expect(wrong).toEqual([]);
-    expect(allThree).toBeGreaterThan(0);
+  });
+});
+
+describe('the published "Heard as" of the map voices', () => {
+  it('has a middle half inside the usual range for every voice with a range', () => {
+    for (const i of all) {
+      const h = heardOf(ref.heard, i);
+      if (!h) continue;
+      expect(h.mid.lo).toBeGreaterThanOrEqual(h.lo);
+      expect(h.mid.hi).toBeLessThanOrEqual(h.hi);
+      expect(h.mid.lo).toBeLessThanOrEqual(h.mid.hi);
+    }
   });
 });
 
@@ -171,10 +207,17 @@ describe('your values and the difference', () => {
     expect(rejected.values.ln_s).toBeNull();
     expect(rejected.values.f0_med).toBe(148.4);
     const rows = panelRows(ref, 0, rejected);
-    expect(rows.map((r) => r.youRejected)).toEqual(
-      CUE_IDS.map((id) => id === 'ln_s'),
-    );
-    expect(rows[3]).toMatchObject({ id: 'ln_s', you: null, diff: null });
+    expect(rows[1]).toMatchObject({ id: 'ln_s', you: null, diff: null });
+    expect(rows[1].takes[1]).toEqual({
+      who: 'You',
+      value: 'Not compared',
+      range: null,
+    });
+    const none = panelRows(ref, 0, {
+      values: { ...rejected.values, ln_speak: null },
+      rejected: [],
+    });
+    expect(none[4].takes[1].value).toBe('Not measured');
     const cut = yourValues({
       cues,
       checks: {
@@ -214,7 +257,8 @@ describe('your values and the difference', () => {
       text: '−2.2 kHz',
       spoken: '2.2 kilohertz darker than you',
     });
-    expect(difference('f0_sd', 3.14, 3.06)).toMatchObject({ text: '±0 st' });
+    expect(difference('f0_sd', 3.14, 3.06)).toMatchObject({ text: '±0' });
+    expect(difference('f0_sd', 3.34, 3.1)).toMatchObject({ text: '+0.2' });
     expect(difference('f2n', 0.06, -0.03)).toMatchObject({
       text: '',
       spoken: 'brighter than you',

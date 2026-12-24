@@ -66,22 +66,81 @@ export function shownNumber(id: M3Cue, value: number | null): number {
   return decimals ? Number(x.toFixed(decimals)) : Math.round(x);
 }
 
-/** The words of each measurement: which way a difference points, and its unit said aloud. A measurement without a unit
- *  says nothing as a bare number, so it is put in words. */
-const WORDS: Record<M3Cue, { less: string; more: string; spoken?: string }> = {
-  f0_med: { less: 'lower', more: 'higher', spoken: 'hertz' },
-  f0_p90: { less: 'lower', more: 'higher', spoken: 'hertz' },
-  f0_sd: { less: 'less', more: 'more', spoken: 'semitones' },
-  ln_s: { less: 'darker', more: 'brighter', spoken: 'points' },
-  f2n: { less: 'darker', more: 'brighter' },
-  ln_speak: { less: 'darker', more: 'brighter', spoken: 'kilohertz' },
-  vdisp: { less: 'narrower', more: 'wider' },
+/** The words of each measurement: which way a difference points, its unit said aloud, and what it is. A measurement
+ *  without a unit says nothing as a bare number, so it is put in words. */
+const WORDS: Record<
+  M3Cue,
+  { less: string; more: string; spoken?: string; means: string }
+> = {
+  f0_med: {
+    less: 'lower',
+    more: 'higher',
+    spoken: 'hertz',
+    means: 'How high the voice is.',
+  },
+  f0_p90: {
+    less: 'lower',
+    more: 'higher',
+    spoken: 'hertz',
+    means: 'How high the voice goes in its highest moments.',
+  },
+  f0_sd: {
+    less: 'less',
+    more: 'more',
+    spoken: 'semitones',
+    means: 'How much the pitch moves up and down.',
+  },
+  ln_s: {
+    less: 'darker',
+    more: 'brighter',
+    spoken: 'points',
+    means:
+      'How bright the voice sounds. Smaller throats and mouths sound brighter.',
+  },
+  f2n: {
+    less: 'darker',
+    more: 'brighter',
+    means: 'How bright the vowels sound. 0 is our reference voice.',
+  },
+  ln_speak: {
+    less: 'darker',
+    more: 'brighter',
+    spoken: 'kilohertz',
+    means: 'How sharp the “s” sounds are.',
+  },
+  vdisp: {
+    less: 'narrower',
+    more: 'wider',
+    means: 'How different the vowels are from each other.',
+  },
 };
+/** The order of the panel's rows. */
+const ORDER: M3Cue[] = [
+  'f0_med',
+  'ln_s',
+  'f0_p90',
+  'f2n',
+  'ln_speak',
+  'f0_sd',
+  'vdisp',
+];
+/** The unit as the panel writes it. */
+const unitOf = (id: M3Cue) =>
+  MEASURES[id].unit === 'st' ? 'semitones' : MEASURES[id].unit;
+/** A shown number written without its unit. */
+const bare = (id: M3Cue, shown: number) => {
+  const { unit } = MEASURES[id];
+  const text = fmtCue(id, shown);
+  return unit ? text.slice(0, -unit.length - 1) : text;
+};
+const withUnit = (id: M3Cue, shown: number) =>
+  [bare(id, shown), unitOf(id)].filter(Boolean).join(' ');
 
 export interface Difference {
   /** The voice minus you, from the two values as shown. */
   n: number;
-  /** Signed, in the measurement's unit ("+44 Hz", "±0 %"); '' for a measurement without a unit. */
+  /** Signed, in the measurement's unit ("+44 Hz", "±0 %"; semitones without the word); '' for a measurement without a
+   *  unit. */
   text: string;
   /** For a screen reader: "44 hertz higher than you", "the same as you". */
   spoken: string;
@@ -101,7 +160,9 @@ export function difference(
   const sign = n > 0 ? '+' : n < 0 ? '−' : '±';
   return {
     n,
-    text: spoken ? `${sign}${n ? size : 0}${unit ? ` ${unit}` : ''}` : '',
+    text: spoken
+      ? `${sign}${n ? size : 0}${unit && unit !== 'st' ? ` ${unit}` : ''}`
+      : '',
     spoken: !n
       ? 'the same as you'
       : `${spoken ? `${size} ${spoken} ` : ''}${n > 0 ? more : less} than you`,
@@ -120,35 +181,87 @@ export function wordFor(id: M3Cue, value: number | null): string | null {
   return `${word[0].toUpperCase()}${word.slice(1)} than most`;
 }
 
+/** One line of an opened row's table. */
+export interface Take {
+  who: 'This voice' | 'You';
+  /** The value and its usual range as written, or why there is none. */
+  value: string;
+  range: string | null;
+}
+
 export interface PanelRow {
   id: M3Cue;
   name: string;
   /** The voice's value as written; null when it was not measured. */
-  text: string | null;
+  number: string | null;
+  unit: string;
   /** The value in words, for a measurement without a unit. */
   word: string | null;
+  diff: Difference | null;
   voice: Spread | null;
   you: Spread | null;
-  /** Your value is left out because the recording cannot be compared by it. */
-  youRejected: boolean;
-  diff: Difference | null;
+  takes: Take[];
+  /** What the measurement is. */
+  means: string;
+  curves: (typeof shapes.measurements)[M3Cue];
+  /** The full picture, said to a screen reader. */
+  picture: string;
 }
 
-/** All seven rows, in the model's order. `you` is absent without a recording. */
-export function panelRows(ref: Reference, i: number, you?: Yours): PanelRow[] {
+/** All seven rows. `you` is absent without a recording; `labels` off names no group. */
+export function panelRows(
+  ref: Reference,
+  i: number,
+  you?: Yours,
+  labels = true,
+): PanelRow[] {
   const voice = voiceValues(ref, i);
-  return CUE_IDS.map((id) => {
+  return ORDER.map((id) => {
     const v = voice[id];
     const mine = you?.values[id] ?? null;
+    const curves = shapes.measurements[id];
+    const take = (who: Take['who'], value: number | null): Take => {
+      const s = spreadOf(id, value);
+      if (!s)
+        return {
+          who,
+          value:
+            who === 'You' && you?.rejected.includes(id)
+              ? 'Not compared'
+              : 'Not measured',
+          range: null,
+        };
+      // the pitch variation's unit does not fit a narrow table; its row says it
+      const write = id === 'f0_sd' ? bare : withUnit;
+      return {
+        who,
+        value: write(id, shownNumber(id, value)),
+        range: s.usual.map((x) => bare(id, x)).join(' to '),
+      };
+    };
+    const { F, M } = curves.median;
+    const typical = (x: number) => withUnit(id, shownNumber(id, x));
+    const spread = spreadOf(id, v);
     return {
       id,
       name: TEXT[id].name,
-      text: v === null ? null : fmtCue(id, shownNumber(id, v)),
+      number: v === null ? null : bare(id, shownNumber(id, v)),
+      unit: unitOf(id),
       word: wordFor(id, v),
-      voice: spreadOf(id, v),
-      you: spreadOf(id, mine),
-      youRejected: !!you?.rejected.includes(id),
       diff: difference(id, v, mine),
+      voice: spread,
+      you: spreadOf(id, mine),
+      takes: [take('This voice', v), ...(you ? [take('You', mine)] : [])],
+      means:
+        WORDS[id].means +
+        (id === 'ln_speak' && v === null
+          ? ' High sounds are cut off in this voice’s recordings.'
+          : ''),
+      curves,
+      picture:
+        labels && F !== null && M !== null
+          ? `Typical female voice ${typical(F)}, typical male voice ${typical(M)}.`
+          : 'The spread of all voices on the map.',
     };
   });
 }

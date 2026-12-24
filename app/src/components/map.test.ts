@@ -9,6 +9,15 @@ const ref = {
   n: 8,
   f0: [150, 150, 110, 120, 200, 220, 230, 300],
   scale: [1, 1, 0.9, 0.95, 1.1, 1.15, 1.2, 1.3],
+  values: {
+    f0_med: [150, 150, 110, 120, 200, 220, 230, 300],
+    ln_s: [1, 1, 0.9, 0.95, 1.1, 1.15, 1.2, 1.3],
+    f0_p90: Array(8).fill(null),
+    f0_sd: Array(8).fill(null),
+    f2n: Array(8).fill(null),
+    ln_speak: Array(8).fill(null),
+    vdisp: Array(8).fill(null),
+  },
   lo: [],
   hi: [],
   label: ['M', 'M', 'M', 'M', 'F', 'F', 'F', 'F'],
@@ -83,13 +92,28 @@ describe('Map v2 component', () => {
     expect(panel).toHaveTextContent('VCTK');
   });
 
-  it('a click on a single voice selects it; the inspector shows pitch, resonance, group, dataset, play and how it compares with you', async () => {
+  it('a click on a single voice selects it; the inspector shows pitch, resonance, group, dataset, play and your difference', async () => {
     const toggle = vi.spyOn(player, 'toggle').mockImplementation(() => {});
-    render(VoiceMap, { reference: ref, user });
+    render(VoiceMap, {
+      reference: ref,
+      user,
+      measured: {
+        values: {
+          f0_med: 170,
+          ln_s: 1.02,
+          f0_p90: null,
+          f0_sd: null,
+          f2n: null,
+          ln_speak: null,
+          vdisp: null,
+        },
+        rejected: [],
+      },
+    });
     await click(screen.getByTestId('plot'), sc.x(220), sc.y(1.15) + 5);
     const panel = screen.getByRole('complementary', { name: 'Selected voice' });
     expect(panel).toHaveTextContent('220 Hz');
-    expect(panel).toHaveTextContent('115');
+    expect(panel).toHaveTextContent('115 %');
     expect(panel).toHaveTextContent('Female voice');
     expect(panel).toHaveTextContent('LibriSpeech');
     expect(
@@ -102,15 +126,13 @@ describe('Map v2 component', () => {
       }),
     );
     expect(toggle).toHaveBeenCalledWith('e');
-    // 200 Hz vs 170 Hz: 12 log2(200/170) = 2.8 semitones; scale 1.1 vs 1.02: +8 points
-    const cmp = within(panel).getByRole('region', {
-      name: 'Compared with you',
-    });
-    expect(within(cmp).getByTestId('cmp-pitch')).toHaveTextContent('+2.8 st');
-    expect(within(cmp).getByTestId('cmp-res')).toHaveTextContent('+8 pts');
-    expect(cmp).toHaveTextContent(
-      'Higher pitch and brighter resonance than you.',
-    );
+    // 200 Hz and 170 Hz, 110 % and 102 %, from the numbers as shown
+    expect(
+      within(panel).getByRole('button', { name: /^Pitch\s*:/ }),
+    ).toHaveTextContent('+30 Hz');
+    expect(
+      within(panel).getByRole('button', { name: /^Resonance\s*:/ }),
+    ).toHaveTextContent('+8 %');
   });
 
   it('keyboard only: shift+arrows select, Enter plays, plus and minus zoom, 0 resets, Escape clears', async () => {
