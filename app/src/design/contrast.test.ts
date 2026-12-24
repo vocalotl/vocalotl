@@ -47,6 +47,7 @@ describe.each(Object.entries(themes))('%s theme meets WCAG AA', (_n, t) => {
     ['accent-link', 'accent-soft', 4.5],
     ['on-accent', 'accent', 4.5],
     ['on-danger', 'danger', 4.5],
+    ['on-record', 'record', 4.5],
     ['warn', 'bg', 4.5],
     ['warn', 'warn-soft', 4.5],
     ['text', 'warn-soft', 4.5],

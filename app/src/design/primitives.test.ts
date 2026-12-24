@@ -91,6 +91,38 @@ describe('Button', () => {
   });
 });
 
+describe('Button record', () => {
+  it('is an icon with its words as the name, and the ring shows how far it is', async () => {
+    const onclick = vi.fn();
+    const { container, rerender } = render(Button, {
+      variant: 'record',
+      icon,
+      onclick,
+      children: text('Stop and measure'),
+    });
+    const b = button('Stop and measure');
+    expect(b).toHaveClass('btn', 'record');
+    expect(b.querySelector('.sr-only')).toHaveTextContent('Stop and measure');
+    expect(container.querySelector('.track')).not.toBeNull();
+    expect(container.querySelector('.arc')).toBeNull();
+    await fireEvent.click(b);
+    expect(onclick).toHaveBeenCalledOnce();
+    const drawn = () => {
+      const arc = container.querySelector('.arc')!;
+      return (
+        Number(arc.getAttribute('stroke-dashoffset')) /
+        Number(arc.getAttribute('stroke-dasharray'))
+      );
+    };
+    await rerender({ progress: 0.25 });
+    expect(drawn()).toBeCloseTo(0.75);
+    await rerender({ progress: 3 });
+    expect(drawn()).toBe(0);
+    await rerender({ cue: true });
+    expect(b).toHaveClass('cue');
+  });
+});
+
 describe('IconButton', () => {
   it('takes its name from the label, and passes its state on', async () => {
     const onclick = vi.fn();

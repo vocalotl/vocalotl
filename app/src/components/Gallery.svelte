@@ -12,6 +12,8 @@
   import Axis from '../design/Axis.svelte';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
+  import Square from '@lucide/svelte/icons/square';
+  import Mic from '@lucide/svelte/icons/mic';
   import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
   import Chip from '../design/Chip.svelte';
@@ -73,6 +75,7 @@
     ghost: 'Ghost',
     danger: 'Danger',
     'danger-outline': 'Danger outline',
+    record: 'Record',
   };
   const SIZES: Every<ComponentProps<typeof Button>, 'size'> = {
     md: 'Medium',
@@ -250,7 +253,7 @@
   <section aria-labelledby="g-button">
     <h2 id="g-button">Button</h2>
     {#each entries(SIZES) as [size, sizeName] (size)}
-      {#each entries(BUTTONS) as [variant, name] (variant)}
+      {#each entries(BUTTONS).filter(([v]) => v !== 'record') as [variant, name] (variant)}
         <div class="line">
           <Button {variant} {size}>{name}</Button>
           <Button {variant} {size} icon={Star}>{sizeName}</Button>
@@ -260,6 +263,18 @@
         </div>
       {/each}
     {/each}
+    <div class="line">
+      <Button variant="record" icon={Mic}>Start recording</Button>
+      <Button variant="record" icon={Square} progress={0.4}
+        >Stop and measure</Button
+      >
+      <Button variant="record" icon={Square} progress={1} cue
+        >{BUTTONS.record}, pointed at</Button
+      >
+      <Button variant="record" icon={Mic} disabled
+        >{BUTTONS.record}, disabled</Button
+      >
+    </div>
   </section>
 
   <section aria-labelledby="g-iconbutton">
