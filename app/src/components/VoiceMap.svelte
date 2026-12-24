@@ -190,9 +190,13 @@
     if (i >= 0) pick(i);
   });
   onMount(() => () => (focused = false));
+  let list: MapList | undefined = $state();
+  // focus returns to where the voice was opened: the map, or its row in the list
   const closeInspector = () => {
+    const i = selected?.kind === 'ref' ? selected.index : -1;
     selected = null;
-    plot?.focus();
+    if (view === 'plot') plot?.focus();
+    else void tick().then(() => list?.focusVoice(i));
   };
 </script>
 
@@ -431,6 +435,7 @@
       </ul>
     {:else}
       <MapList
+        bind:this={list}
         {reference}
         {mask}
         user={near}
@@ -442,7 +447,11 @@
         onfav={toggleStar}
         onshow={(i) => {
           view = 'plot';
-          pick(i);
+          // the row's button goes with the list
+          void tick().then(() => {
+            plot?.focus();
+            pick(i);
+          });
         }}
       />
     {/if}
