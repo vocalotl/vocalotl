@@ -51,7 +51,7 @@ def align(y, x):
     return y[lag:]
 
 
-def variants(x, rate):
+def variants(x, rate, take=None):
     n = len(x)
     c16 = resample(x, rate, 16000)
     c8 = resample(c16, 16000, 8000)
@@ -73,7 +73,7 @@ def variants(x, rate):
     }
 
 
-def main():
+def main(make=variants):
     src, out, k, n = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
     os.makedirs(os.path.join(out, "wav"), exist_ok=True)
     lines = [l for l in open(os.path.join(src, "manifest.jsonl")) if l.strip()][k::n]
@@ -81,7 +81,7 @@ def main():
         for i, line in enumerate(lines):
             t = json.loads(line)
             rate, x = read_wav(t["wav"])
-            for j, (v, y) in enumerate(variants(x, rate).items()):
+            for j, (v, y) in enumerate(make(x, rate, t).items()):
                 p = os.path.abspath(os.path.join(out, "wav", f"{i}.{j}.wav"))
                 write_wav(p, y, rate)
                 mf.write(json.dumps({**t, "variant": v, "rate": rate, "wav": p}) + "\n")
