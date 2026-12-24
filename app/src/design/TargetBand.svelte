@@ -141,6 +141,7 @@
     stroke: var(--accent-data);
   }
   .over-time {
+    fill: var(--accent-soft);
     stroke: none;
   }
   .time-edge {

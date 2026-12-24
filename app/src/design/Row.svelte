@@ -238,7 +238,8 @@
   }
   .linked .words {
     flex: none;
-    min-width: 6rem;
+    /* in one column down the list, and beside its picture while that fits */
+    min-width: min(6rem, 100% - 4rem);
     color: inherit;
     font-weight: inherit;
     text-decoration: none;
