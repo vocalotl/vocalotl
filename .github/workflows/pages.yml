@@ -15,6 +15,7 @@ on:
         "bench/map_dimensions_frozen.json",
         "data/heard/**",
         "data/measures.json",
+        "data/app/**",
         ".github/workflows/pages.yml"
       ]
   workflow_dispatch:

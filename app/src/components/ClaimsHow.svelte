@@ -1,19 +1,23 @@
 <script lang="ts">
-  // "How we decide": the rule and the registered rates, in one disclosure (owner round 2: the rates only here). Numbers are
-  // from docs/research/pitch-sdc-locked-results.md and docs/design/progress-drive-vq-review-1.md.
+  // "How we decide": the rule and the registered rates, in one disclosure (owner round 2: the rates only here).
   import Collapsible from '../design/Collapsible.svelte';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
   import { MEASURES } from '../lib/measures';
+  import evidence from '../../../data/app/evidence.json';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
   const st = MEASURES.f0_med.noise.value.toFixed(1);
   const res = MEASURES.ln_s.noise.value.toFixed(1);
   // how often a real change of this size shows as clear in our tests
   const RATES = [
-    { label: 'Pitch 2 st', pct: 14 },
-    { label: 'Pitch 3 st', pct: 27 },
-    { label: 'Resonance 3%', pct: 8 },
-    { label: 'Resonance 5%', pct: 20 },
+    ...evidence.changes.pitch_shown.map((r) => ({
+      label: `Pitch ${r.st} st`,
+      pct: Number(r.pct),
+    })),
+    ...evidence.changes.resonance_shown.map((r) => ({
+      label: `Resonance ${r.pct_change}%`,
+      pct: Number(r.pct),
+    })),
   ];
 </script>
 
@@ -35,7 +39,10 @@
         </li>
       {/each}
     </ul>
-    <p class="cap">Same microphone only. False alarms: about 1 in 25.</p>
+    <p class="cap">
+      Same microphone only. False alarms: about 1 in
+      {evidence.changes.false_alarm_one_in}.
+    </p>
   </Collapsible>
 </div>
 

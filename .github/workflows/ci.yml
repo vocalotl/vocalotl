@@ -55,6 +55,8 @@ jobs:
         run: python3 -m pip install --quiet numpy && python3 bench/test_voice_quality_compare.py
       - name: The measurement definitions against the frozen feature code and the studies they quote
         run: python3 -m pip install --quiet numpy pandas && python3 data/test_measures.py
+      - name: The app's test figures are the results files' (data/app/evidence.json), with no group under 10
+        run: python3 -I data/evidence/build.py --check && python3 -I data/evidence/test_build.py
       - name: Map dimensions script on synthetic sessions
         run: python3 bench/test_map_dimensions.py
       - name: Map dimensions round 2 script on synthetic sessions

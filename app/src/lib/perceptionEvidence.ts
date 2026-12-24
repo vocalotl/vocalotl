@@ -1,51 +1,92 @@
-// Evidence for the perception estimate, as shown on the in-app evidence page. Every number comes from the scored reports in
-// bench/m3/results/locked/ (test1_locked_fold.txt, test2_ears.txt, test3_saa.txt, test4_perception.txt); perception.test.ts
-// checks them against those files. No group of under 10 speakers is shown or can be worked out: small score bands are added
-// together, counts are rounded down to tens where a small rest could be read, and the re-runs are given in words.
+// The rows of the in-app evidence page. Every figure comes from data/app/evidence.json, which data/evidence/build.py makes
+// from the results files and which shows no group of under 10 speakers; only the words are here.
 // The model score runs from 0 (masculine-sounding reference voices) to 1 (feminine-sounding):
 // it is shown here for reference voices only, never for a person's own recording.
+import evidence from '../../../data/app/evidence.json';
 
-export const BAND_RANGE = ['below 0.10', '0.10 to 0.90', '0.90 and above'];
+const heard = evidence.heard;
+export const count = (n: number) => n.toLocaleString('en-US');
+const [low, high] = heard.bands.cuts;
 
-/** test1: per band n (down to tens) and the share labelled female; the three middle bands of the report are one. */
-export const TEST1_BANDS = [
-  { n: '830', f: 'under 5 %' },
-  { n: '50', f: '28 %' },
-  { n: '360', f: '97 %' },
-] as const;
+export const BAND_RANGE = [
+  `below ${low}`,
+  `${low} to ${high}`,
+  `${high} and above`,
+];
 
-export const TEST1_GROUPS = [
-  ['All held-out voices', '1,250', '0.993', '0.026', '1.2 %'],
-  ['Common Voice', '940', '0.992', '0.033', ''],
-  ['LibriSpeech', '300', '0.993', '0.012', ''],
-] as const;
+export const TEST1_BANDS = heard.bands.rows.map((b) => ({
+  n: count(b.n),
+  f: b.female_under_pct ? `under ${b.female_under_pct} %` : `${b.female_pct} %`,
+}));
+
+const NAMES: Record<string, string> = {
+  all: 'All held-out voices',
+  commonvoice: 'Common Voice',
+  librispeech: 'LibriSpeech',
+};
+export const TEST1_GROUPS = heard.groups.map((g) => [
+  NAMES[g.id],
+  count(g.n),
+  g.auc,
+  g.ece,
+  g.less_certain_pct ? `${g.less_certain_pct} %` : '',
+]);
 
 export const EARS_SUMMARY = [
-  ['AUC', '0.998'],
-  ['Calibration error', '0.057'],
-  ['… classes weighted equally', '0.047'],
-  ['Limit set in advance', '0.10'],
-] as const;
+  ['AUC', heard.ears.auc],
+  ['Calibration error', heard.ears.ece],
+  ['… classes weighted equally', heard.ears.ece_balanced],
+  ['Limit set in advance', heard.ears.ece_limit],
+];
 
-export const SAA_GROUPS = [
-  ['English first language', '650', '0.994', '0.013'],
-  ['Other first languages', '2,310', '0.996', '0.012'],
-  ['All speakers', '2,970', '0.995', '0.007'],
-] as const;
-export const SAA_PITCH = [
-  ['Below 145 Hz', '1,270', '10', '0.872', '0.012'],
-  ['145 to 165 Hz', '200', '50', '0.931', '0.083'],
-  ['165 Hz and above', '1,490', '1,440', '0.966', '0.008'],
-] as const;
+const LANGUAGES: Record<string, string> = {
+  english_l1: 'English first language',
+  other_l1: 'Other first languages',
+  all: 'All speakers',
+};
+export const SAA_GROUPS = heard.saa.groups.map((g) => [
+  LANGUAGES[g.id],
+  count(g.n),
+  g.auc,
+  g.ece,
+]);
+const PITCH: Record<string, string> = {
+  below145: 'Below 145 Hz',
+  '145to165': '145 to 165 Hz',
+  from165: '165 Hz and above',
+};
+export const SAA_PITCH = heard.saa.pitch.map((g) => [
+  PITCH[g.id],
+  count(g.n),
+  count(g.female),
+  g.auc,
+  g.ece,
+]);
 
-export const LISTENERS = [
-  ['All rated voices', '299', '0.83', '0.80 to 0.86'],
-  ['Labelled female', '139', '0.11', '−0.08 to 0.29'],
-  ['Labelled male', '160', '0.41', '0.25 to 0.53'],
-] as const;
+const RATED: Record<string, string> = {
+  all: 'All rated voices',
+  F: 'Labelled female',
+  M: 'Labelled male',
+};
+export const LISTENERS = heard.listeners.map((g) => [
+  RATED[g.id],
+  count(g.n),
+  g.rho,
+  `${g.low} to ${g.high}`,
+]);
 
+// which way the score moved; build.py checks each against the report
 export const RERUNS = [
   ['Pitch and resonance shifted together', 'most changed side'],
   ['Median pitch 116 to 207 Hz', 'most rise'],
   ['Blend toward the other voice: pitch / resonance / both', 'most rise'],
-] as const;
+];
+
+/** The voices behind each card. */
+export const VOICES = {
+  test1: TEST1_GROUPS[0][1],
+  ears: count(heard.ears.n),
+  saa: SAA_GROUPS[2][1],
+  listeners: LISTENERS[0][1],
+  reruns: count(heard.reruns.voices),
+};

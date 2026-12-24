@@ -16,6 +16,7 @@
     SAA_PITCH,
     TEST1_BANDS,
     TEST1_GROUPS,
+    VOICES,
   } from '../lib/perceptionEvidence';
   import { loadM3Model } from '../lib/m3';
 
@@ -38,7 +39,7 @@
   <p class="sub">{version}</p>
 
   <Card as="section" aria-labelledby="e1">
-    <h2 id="e1">1,250 held-out voices</h2>
+    <h2 id="e1">{VOICES.test1} held-out voices</h2>
     <EvTable
       id="e1"
       head={['Band', 'Score', 'Voices', 'Labelled female']}
@@ -61,7 +62,7 @@
   </Card>
 
   <Card as="section" aria-labelledby="e2">
-    <h2 id="e2">EARS: 100 speakers, another setting</h2>
+    <h2 id="e2">EARS: {VOICES.ears} speakers, another setting</h2>
     <EvTable
       id="e2"
       head={['Measure', 'Result']}
@@ -70,7 +71,7 @@
   </Card>
 
   <Card as="section" aria-labelledby="e3">
-    <h2 id="e3">Speech Accent Archive: 2,970 speakers</h2>
+    <h2 id="e3">Speech Accent Archive: {VOICES.saa} speakers</h2>
     <EvTable
       id="e3"
       head={['Group', 'Voices', 'AUC', 'Calibration error']}
@@ -91,7 +92,7 @@
   </Card>
 
   <Card as="section" aria-labelledby="e4">
-    <h2 id="e4">Agreement with listeners: 299 rated voices</h2>
+    <h2 id="e4">Agreement with listeners: {VOICES.listeners} rated voices</h2>
     <EvTable
       id="e4"
       head={['Group', 'Voices', 'Agreement', '95 % range']}
@@ -101,7 +102,7 @@
   </Card>
 
   <Card as="section" aria-labelledby="e5">
-    <h2 id="e5">Re-runs of listening studies: 20 voices</h2>
+    <h2 id="e5">Re-runs of listening studies: {VOICES.reruns} voices</h2>
     <EvTable
       id="e5"
       head={['Change', 'Score moved']}
