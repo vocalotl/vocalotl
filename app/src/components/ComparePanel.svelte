@@ -29,7 +29,7 @@
         why={claims.why}
         from={pair.from.passage}
         to={pair.to.passage}
-        size={28}
+        size="sm"
       />
       <span><b>Not compared</b></span>
       <span class="muted">{reasonText(claims.why)}</span>
@@ -40,7 +40,7 @@
         class="m"
         data-testid={c.kind === 'pitch' ? 'compare-pitch' : 'compare-resonance'}
       >
-        <ClaimMark verdict={c.verdict} size={28} />
+        <ClaimMark verdict={c.verdict} size="sm" />
         <span
           >{c.name} <b>{c.words}</b></span
         >

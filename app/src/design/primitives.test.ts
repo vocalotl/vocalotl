@@ -29,6 +29,9 @@ import TextLink from './TextLink.svelte';
 import Notice from './Notice.svelte';
 import PageHead from './PageHead.svelte';
 import PlayButton from './PlayButton.svelte';
+import Plot from './Plot.svelte';
+import Range from './Range.svelte';
+import Trend from './Trend.svelte';
 import RangeSlider from './RangeSlider.svelte';
 import Row from './Row.svelte';
 import Tip from './Tip.svelte';
@@ -1165,5 +1168,97 @@ describe('disabled controls do not answer the pointer', () => {
     const hovers = [...src.matchAll(/^\s*([^\n{}/]*:hover[^\n{}]*)[,{]/gm)];
     for (const [, selector] of hovers)
       expect(selector).toMatch(/:not\((:disabled|\[disabled\])\)/);
+  });
+});
+
+describe('Range', () => {
+  const session = (top: number, bottom: number) =>
+    render(Range, { kind: 'session', x: 9, top, bottom, height: 100 })
+      .container;
+  it('is a capsule, with an arrow where it leaves the plot', () => {
+    const c = session(20, 60);
+    expect(c.querySelector('rect')).toHaveAttribute('height', '40');
+    expect(c.querySelector('path')).toBeNull();
+    expect(session(-5, 130).querySelectorAll('path')).toHaveLength(2);
+  });
+  it('a spread is two lines in the group colour, or an arrow toward it', () => {
+    const spread = (middle: [number, number]) =>
+      render(Range, {
+        kind: 'spread',
+        group: 'male',
+        x: 9,
+        usual: [10, 90],
+        middle,
+        height: 100,
+      }).container;
+    expect(spread([30, 60]).querySelectorAll('line.male')).toHaveLength(2);
+    // partly off the plot is still a range, cut at its edge
+    expect(spread([80, 130]).querySelector('line.thick')).toHaveAttribute(
+      'y2',
+      '100',
+    );
+    expect(spread([-30, 20]).querySelector('path')).toBeNull();
+    expect(spread([130, 160]).querySelector('path')).toHaveClass(
+      'chev',
+      'male',
+    );
+  });
+});
+
+describe('Trend', () => {
+  it.each(['line', 'small', 'ghost', 'area'] as const)(
+    '%s is a path',
+    (part) => {
+      const { container } = render(Trend, { part, d: 'M0 0L1 1' });
+      expect(container.querySelector('path')).toHaveClass(
+        part === 'line' ? 'trend' : part,
+      );
+    },
+  );
+  it.each(['guide', 'zero'] as const)('%s is a line', (part) => {
+    const { container } = render(Trend, { part, x1: 0, x2: 1, y1: 0, y2: 0 });
+    expect(container.querySelector('line')).toHaveClass(part);
+  });
+  it('a point says when it appears', () => {
+    const { container } = render(Trend, { part: 'point', order: 3 });
+    expect(container.querySelector('g')!.style.getPropertyValue('--i')).toBe(
+      '3',
+    );
+  });
+});
+
+describe('Mark in a time chart', () => {
+  const at = (props: Record<string, unknown>) =>
+    render(Mark, { x: 50, y: 40, ...props } as never).container
+      .firstElementChild!;
+  it('draws a session, hollow where it is not compared', () => {
+    expect(at({ kind: 'session', r: 7 })).toHaveAttribute('r', '7');
+    expect(at({ kind: 'session', r: 7, hollow: true })).toHaveClass('other');
+  });
+  it('the start line lies across where it has a width', () => {
+    const l = at({ kind: 'start-line', width: 30 });
+    expect(l).toHaveAttribute('x2', '80');
+    expect(l).toHaveAttribute('y2', '40');
+  });
+  it('centres the square of another microphone', () => {
+    expect(at({ kind: 'other-mic-session' })).toHaveAttribute('x', '44');
+  });
+});
+
+describe('Plot', () => {
+  it('is one named stop for the keyboard, and says where a click opens', async () => {
+    const onkeydown = vi.fn();
+    const { rerender } = render(Plot, {
+      'aria-label': 'Pitch over time',
+      onkeydown,
+      children: text('x'),
+    });
+    const p = screen.getByRole('group', { name: 'Pitch over time' });
+    expect(p).toHaveAttribute('tabindex', '0');
+    expect(p).not.toHaveClass('link');
+    await fireEvent.keyDown(p, { key: 'ArrowLeft' });
+    expect(onkeydown).toHaveBeenCalledOnce();
+    await rerender({ link: true });
+    expect(p).toHaveClass('link');
   });
 });

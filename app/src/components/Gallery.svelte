@@ -40,6 +40,8 @@
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
+  import Plot from '../design/Plot.svelte';
+  import Range from '../design/Range.svelte';
   import RangeSlider from '../design/RangeSlider.svelte';
   import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
@@ -51,6 +53,7 @@
   import TextLink from '../design/TextLink.svelte';
   import Tip from '../design/Tip.svelte';
   import Toast from '../design/Toast.svelte';
+  import Trend from '../design/Trend.svelte';
   import TopBar from '../design/TopBar.svelte';
   import VoiceKey from '../design/VoiceKey.svelte';
   import VoiceRange from '../design/VoiceRange.svelte';
@@ -119,6 +122,7 @@
   const NOTICES: Every<ComponentProps<typeof Notice>, 'kind'> = {
     warn: 'Something to look at',
     info: 'Good to know',
+    idle: 'Nothing to show yet',
   };
   /** Marks that only a chart draws. */
   const CHART_MARKS = {
@@ -126,6 +130,8 @@
     span: 'Range of voices',
     value: 'A value',
     favourite: 'A favourite voice',
+    picked: 'The picked session',
+    period: 'The first recordings',
   };
   const PICTURES: Every<ComponentProps<typeof StartPicture>, 'kind'> = {
     higher: 'Higher',
@@ -165,6 +171,7 @@
     area: 'To reach, on a map',
     near: 'To stay near',
     toward: 'The way to go',
+    'over-time': 'To reach, over time',
   };
   let range = $state({ lo: 180, hi: 220 });
   let single = $state(40);
@@ -461,6 +468,52 @@
     </p>
   </section>
 
+  <section aria-labelledby="g-timechart">
+    <h2 id="g-timechart">Range, Trend</h2>
+    <svg class="chart" viewBox="0 0 320 120" aria-hidden="true">
+      <Range kind="session" x={20} top={30} bottom={70} height={110} />
+      <Range kind="session" x={40} top={-10} bottom={130} height={110} />
+      {#each ['female', 'male'] as const as group, i (group)}
+        <Range
+          kind="spread"
+          {group}
+          x={60 + i * 12}
+          usual={[20, 90]}
+          middle={[40, 70]}
+          height={110}
+        />
+        <Range
+          kind="spread"
+          {group}
+          x={90 + i * 12}
+          usual={[130, 180]}
+          middle={[140, 160]}
+          height={110}
+        />
+      {/each}
+      <Trend part="line" d="M120 90L150 60L180 70" />
+      <Trend part="area" d="M190 80L220 50L250 60V90L190 100Z" />
+      <Trend part="small" d="M190 90L220 70L250 75" />
+      <Trend part="ghost" d="M260 90C270 90 290 40 310 40" />
+      <Trend part="guide" x1={270} x2={270} y1={0} y2={110} />
+      <Trend part="zero" x1={120} x2={250} y1={105} y2={105} />
+      <Trend part="point">
+        <Mark kind="session" x={300} y={90} r={5.5} />
+      </Trend>
+    </svg>
+  </section>
+
+  <section aria-labelledby="g-plot">
+    <h2 id="g-plot">Plot</h2>
+    {#each [false, true] as link (link)}
+      <Plot {link} aria-label={link ? 'A chart that opens' : 'A chart'}>
+        <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+          <Axis part="rule" x1={8} x2={88} y1={22} y2={22} />
+        </svg>
+      </Plot>
+    {/each}
+  </section>
+
   <section aria-labelledby="g-divided">
     <h2 id="g-divided">Divided, StartPicture</h2>
     <Divided>
@@ -527,6 +580,10 @@
       <Chip>Off</Chip>
       <Chip pressed>On</Chip>
       <Chip icon={Star}>With an icon</Chip>
+      {#snippet picture()}
+        <span aria-hidden="true">Aa</span>
+      {/snippet}
+      <Chip {picture} count={3}>With a picture</Chip>
       <Chip icon={Star} pressed count="1,918">With a count</Chip>
       <Chip group="female" count={986}>Female</Chip>
       <Chip group="female" count={986} pressed>Female</Chip>
@@ -539,14 +596,18 @@
     <h2 id="g-disclosure">Chip that opens a panel</h2>
     <div class="line">
       {#each entries(DISCLOSURES) as [tone, name] (tone)}
-        <Chip {tone} icon={tone === 'more' ? Star : undefined} controls="g-panel"
+        <Chip
+          {tone}
+          icon={tone === 'more' ? Star : undefined}
+          controls="g-panel"
           >{name}</Chip
         >
         <Chip
           {tone}
           icon={tone === 'more' ? Star : undefined}
           open
-          controls="g-panel">{name}, open</Chip
+          controls="g-panel"
+          >{name}, open</Chip
         >
       {/each}
     </div>
@@ -744,6 +805,18 @@
       <Mark kind="you-range" x={90} y={75} width={60} />
       <Mark kind="you-range" hollow x={170} y={75} width={60} />
       <Mark kind="you-label" x={250} y={80}>{CHART_MARKS['you-label']}</Mark>
+      <Mark kind="period" x={10} y={96} width={60} height={20} />
+      <Mark kind="start-line" x={80} y={108} width={50} />
+      <Mark kind="female" x={145} y={108} />
+      <Mark kind="male" x={160} y={108} />
+      <Mark kind="session" x={180} y={108} r={5.5} />
+      <Mark kind="session" x={198} y={108} r={7} hollow />
+      <Mark kind="picked" x={198} y={108} />
+      <Mark kind="inside" x={220} y={108} />
+      <Mark kind="outside" x={236} y={108} />
+      <Mark kind="other-mic" x={252} y={108} />
+      <Mark kind="other-mic-session" x={272} y={108} />
+      <Mark kind="not-compared" x={292} y={108} />
     </svg>
     <Legend size="xs" gap={3} near={1} above={2}>
       <li><Mark kind="you" />Small</li>

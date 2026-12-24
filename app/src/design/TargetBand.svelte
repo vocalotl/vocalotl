@@ -2,7 +2,8 @@
 
 <script lang="ts">
   // What a goal aims at, inside a chart's svg, in the svg's units: the range to reach on a strip (`band`) or on a map
-  // (`area`), the place to stay (`near`), the way to go (`toward`).
+  // (`area`), the place to stay (`near`), the way to go (`toward`), and on a chart over time the range between two
+  // dotted edges (`over-time`).
   let {
     look,
     x,
@@ -11,7 +12,7 @@
     height = 0,
     ...rest
   }: {
-    look: 'band' | 'area' | 'near' | 'toward';
+    look: 'band' | 'area' | 'near' | 'toward' | 'over-time';
     x: number;
     /** The top edge; for `toward` the centre line. */
     y: number;
@@ -29,6 +30,17 @@
     <line x1={x} x2={tip} y1={y} y2={y} />
     <path d="M{back} {y - 8}L{tip} {y}L{back} {y + 8}" />
   </g>
+{:else if look === 'over-time'}
+  <rect
+    {...rest}
+    class="over-time"
+    {x}
+    {y}
+    {width}
+    height={Math.max(1, height)}
+  />
+  <line class="edge" x1={x} x2={x + width} y1={y} y2={y} />
+  <line class="edge" x1={x} x2={x + width} y1={y + height} y2={y + height} />
 {:else}
   <rect
     {...rest}
@@ -45,6 +57,13 @@
   rect {
     fill: var(--accent-soft);
     stroke: var(--accent-data);
+  }
+  .over-time {
+    stroke: none;
+  }
+  .edge {
+    stroke: var(--accent-data);
+    stroke-dasharray: 2 3;
   }
   .band {
     stroke-width: 1.5;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import CardHead from '../design/CardHead.svelte';
   import Card from '../design/Card.svelte';
-  import GroupMark from '../design/GroupMark.svelte';
+  import Chip from '../design/Chip.svelte';
   import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import { listSessions, type Session } from '../lib/storage';
@@ -220,15 +220,16 @@
       data-testid="passage-filter"
     >
       {#each present as p (p.id)}
-        <button
-          type="button"
-          aria-pressed={p.id === chosen}
+        {#snippet mark()}
+          <PassageMark id={p.id} size={24} />
+        {/snippet}
+        <Chip
+          pressed={p.id === chosen}
+          picture={mark}
+          count={counts[p.id]}
           onclick={() => (picked = p.id)}
-          data-testid="filter-{p.id}"
+          data-testid="filter-{p.id}">{p.name}</Chip
         >
-          <PassageMark id={p.id} size={24} />{p.name
-          }<span class="c">{counts[p.id]}</span>
-        </button>
       {/each}
     </div>
   {/if}
@@ -236,7 +237,7 @@
     <div class="trends" class:one={!claims?.comparable} data-testid="trend">
       {#if claims && !claims.comparable}
         <Card class="tcard" data-testid="trend-nocomp">
-          <NcIcon why={claims.why} from={chosen} to={chosen} size={44} />
+          <NcIcon why={claims.why} from={chosen} to={chosen} size="lg" />
           <div>
             <b>Not compared</b>
             <div class="sm muted">
@@ -251,7 +252,7 @@
             class="tcard"
             data-testid="trend-{c.kind === 'pitch' ? 'pitch' : 'scale'}"
           >
-            <ClaimMark verdict={c.verdict} size={44} />
+            <ClaimMark verdict={c.verdict} size="lg" />
             <div>
               <b>{c.name}: {c.words}</b>
               {#if c.verdict !== 'missing'}
@@ -328,8 +329,7 @@
       {/if}
       {#if reference}
         <li>
-          <GroupMark group="female" /><GroupMark group="male" />&nbsp;Typical
-          female / male range
+          <Mark kind="female" /><Mark kind="male" />Typical female / male range
         </li>
       {/if}
     </Legend>
@@ -389,8 +389,7 @@
 {/if}
 
 <style>
-  /* The text control (docs/design/qa2-review-1.md, O5 option A): the texts you have sessions with as chips in a 2-column grid
-     (mark, name, count); four texts are all visible at 390 px. */
+  /* docs/design/qa2-review-1.md, O5 option A: the texts in a 2-column grid; four are all visible at 390 px */
   .pfilter {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -400,33 +399,6 @@
     .pfilter {
       grid-template-columns: repeat(4, max-content);
     }
-  }
-  .pfilter button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: var(--sp-2);
-    min-height: 44px;
-    white-space: nowrap;
-    padding: 0 var(--sp-3);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-medium);
-    cursor: pointer;
-  }
-  .pfilter button[aria-pressed="true"] {
-    border: 2px solid var(--accent);
-    background: var(--accent-soft);
-    padding: 0 calc(var(--sp-3) - 1px);
-  }
-  .pfilter .c {
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted);
-    font-weight: var(--fw-regular);
   }
   .trends {
     display: grid;
@@ -440,9 +412,6 @@
     display: flex;
     gap: var(--sp-3);
     align-items: flex-start;
-  }
-  .sm {
-    font-size: var(--fs-sm);
   }
   .charts {
     display: flex;

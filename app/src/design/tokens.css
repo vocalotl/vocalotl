@@ -88,6 +88,7 @@
   --dur-chart: 450ms; /* chart domain change (zoom buttons, filter), point drop-in */
   --dur-count: 600ms; /* number tween on a new result */
   --dur-pulse: 1.6s; /* the slow ring while the microphone opens */
+  --dur-stagger: 30ms; /* between the points of a chart as they appear */
 
   /* On something chosen: with its 1 px border an edge of 2 px. */
   --edge-chosen: inset 0 0 0 1px var(--accent);

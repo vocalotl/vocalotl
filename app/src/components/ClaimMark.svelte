@@ -8,15 +8,19 @@
   import EqualNot from '@lucide/svelte/icons/equal-not';
   import type { Verdict } from '../lib/claims';
 
-  let { verdict, size = 40 }: { verdict: Verdict | 'nocomp'; size?: number } =
-    $props();
+  /** 28 px in a line of words, 40 px in a card, 44 px heading a page. */
+  const PX = { sm: 28, md: 40, lg: 44 };
+  let {
+    verdict,
+    size = 'md',
+  }: { verdict: Verdict | 'nocomp'; size?: keyof typeof PX } = $props();
 </script>
 
 <span
   class="mark"
   class:clear={verdict === 'up' || verdict === 'down'}
   class:nc={verdict === 'nocomp' || verdict === 'excluded'}
-  style:--sz="{size}px"
+  style:--sz="{PX[size]}px"
 >
   {#if verdict === 'up'}
     <MoveUpRight size={20} aria-hidden="true" />

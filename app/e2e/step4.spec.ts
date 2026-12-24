@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fixture } from './support/fixture';
+import { seed as seedAt, SIX as SIX_AT } from './support/seed';
 
 const DAY = 86_400_000;
 
@@ -339,3 +340,41 @@ test('a take that cannot be saved says so, with the error name', async ({ page }
     { timeout: 90_000 },
   );
 });
+
+for (const width of [320, 390]) {
+  for (const text of [100, 200]) {
+    test(`progress charts at ${width} px, ${text} % text: no group mark lies on a label`, async ({ page }) => {
+      const now = Date.parse('2026-12-01T12:00:00Z'); // a date label falls at the right end of the axis
+      await page.setViewportSize({ width, height: 900 });
+      await page.clock.setFixedTime(now);
+      await page.addInitScript((size) => {
+        addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = `${size}%`;
+        });
+      }, text);
+      await seedAt(page, SIX_AT, now);
+      await page.goto('./#/progress');
+      await expect(page.getByTestId('pt-scale')).toHaveCount(6);
+      for (const kind of ['pitch', 'scale']) {
+        const chart = page.getByTestId(`chart-${kind}`);
+        await expect(chart.getByTestId(`group-female-${kind}`)).toBeVisible();
+        await expect(chart.getByTestId(`group-male-${kind}`)).toBeVisible();
+        const covered = await chart.locator('.plot > svg').evaluate((svg) => {
+          const box = (e: Element) => e.getBoundingClientRect();
+          const on = (a: DOMRect, b: DOMRect) =>
+            a.left < b.right &&
+            b.left < a.right &&
+            a.top < b.bottom &&
+            b.top < a.bottom;
+          const marks = [...svg.querySelectorAll('[data-testid^="group-"]')];
+          return [...svg.querySelectorAll('text')].flatMap((t) =>
+            marks
+              .filter((m) => on(box(m), box(t)))
+              .map((m) => `${m.getAttribute('data-testid')}: ${t.textContent}`),
+          );
+        });
+        expect(covered).toEqual([]);
+      }
+    });
+  }
+}

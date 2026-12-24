@@ -1,7 +1,13 @@
 <script lang="ts">
   import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
+  import Axis from '../design/Axis.svelte';
+  import Mark from '../design/Mark.svelte';
+  import Plot from '../design/Plot.svelte';
+  import Range from '../design/Range.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
   import Tip from '../design/Tip.svelte';
+  import Trend from '../design/Trend.svelte';
   import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import type { Component } from 'svelte';
@@ -251,8 +257,6 @@
     Math.max(0, Math.min(w - tipW, tipLeft ? tipX - 14 - tipW : tipX + 14)),
   );
   const tipAbove = $derived(tipY + 18 + 120 > H + 40);
-  const glyph = (cx: number, cy: number, r: number) =>
-    `M${cx} ${cy - r}L${cx + r * 0.95} ${cy + r * 0.7}L${cx - r * 0.95} ${cy + r * 0.7}Z`;
 </script>
 
 <Card
@@ -264,17 +268,12 @@
   <CardHead icon={Icon} iconSize={16} {title} id="ch-{kind}" gap={1}>
     <span class="xs muted">{sub}</span>
   </CardHead>
-  <!-- A focusable group: the arrow keys move between sessions (one tab stop per chart, not one per dot). -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-  <div
-    class="plot"
-    class:link={!!sel}
-    role="group"
-    tabindex="0"
+  <Plot
+    link={!!sel}
     aria-label={label}
     onkeydown={onkey}
     {onfocus}
-    bind:clientWidth={w}
+    bind:width={w}
   >
     <svg
       width={w}
@@ -287,155 +286,117 @@
     >
       <g transform="translate({ML} {MT})">
         {#each y.ticks as t (t)}
-          <line class="gl" x1="0" x2={pw} y1={ys(t)} y2={ys(t)} />
-          <text class="tick" x="-8" y={ys(t)} text-anchor="end" dy="0.32em"
-            >{kind === 'scale' ? resPct(t) : t}</text
+          <Axis part="rule" x1="0" x2={pw} y1={ys(t)} y2={ys(t)} />
+          <Axis part="tick" x="-8" y={ys(t)} text-anchor="end" dy="0.32em"
+            >{kind === 'scale' ? resPct(t) : t}</Axis
           >
         {/each}
         {#each axis as a (a.t)}
           {#if a.line}
-            <line class="gl" x1={x(a.t)} x2={x(a.t)} y1="0" y2={PH} />
+            <Axis part="rule" x1={x(a.t)} x2={x(a.t)} y1="0" y2={PH} />
           {/if}
-          <text class="tick" x={x(a.t) + 4} y={PH + 20 * zoom}>{a.label}</text>
+          <Axis part="tick" x={x(a.t) + 4} y={PH + 20 * zoom}>{a.label}</Axis>
         {/each}
         {#if tband}
-          <rect
-            class="target"
-            data-testid="target-{kind}"
-            x="0"
-            width={pw}
+          <TargetBand
+            look="over-time"
+            x={0}
             y={bandTop}
-            height={Math.max(1, bandBot - bandTop)}
+            width={pw}
+            height={bandBot - bandTop}
+            data-testid="target-{kind}"
           />
-          <line class="tedge" x1="0" x2={pw} y1={bandTop} y2={bandTop} />
-          <line class="tedge" x1="0" x2={pw} y1={bandBot} y2={bandBot} />
         {/if}
         {#if baseline}
-          <line class="base" x1="0" x2={pw} y1={startY} y2={startY} />
+          <Mark kind="start-line" x={0} y={startY} width={pw} />
         {/if}
-        {#each [{ g: female, off: 0, c: 'female' }, { g: male, off: 12, c: 'male' }] as r (r.c)}
+        <!-- the groups' marks head their ranges, clear of the dates under the plot -->
+        {#each [{ g: female, off: 0, c: 'female' }, { g: male, off: 12, c: 'male' }] as const as r (r.c)}
           {#if r.g}
-            {@const lo = ys(r.g.p75) > PH}
-            {@const hi = ys(r.g.p25) < 0}
-            {#if lo || hi}
-              {@const yy = lo ? PH - 4 : 4}
-              {@const d = lo ? 1 : -1}
-              <path
-                class="chev"
-                d="M{mx + r.off - 5} {yy - 5 * d}L{mx + r.off} {yy}L{mx +
-                  r.off +
-                  5} {yy - 5 * d}"
-                stroke="var(--{r.c})"
-              />
-            {:else}
-              <line
-                class="thin"
-                x1={mx + r.off}
-                x2={mx + r.off}
-                y1={clamp(ys(r.g.p95))}
-                y2={clamp(ys(r.g.p05))}
-                stroke="var(--{r.c})"
-              />
-              <line
-                class="thick"
-                x1={mx + r.off}
-                x2={mx + r.off}
-                y1={clamp(ys(r.g.p75))}
-                y2={clamp(ys(r.g.p25))}
-                stroke="var(--{r.c})"
-              />
-            {/if}
-            {#if r.c === 'female'}
-              <circle cx={mx} cy={PH + 14} r="4" fill="var(--female)" />
-            {:else}
-              <path d={glyph(mx + 12, PH + 14, 5)} fill="var(--male)" />
-            {/if}
+            <Range
+              kind="spread"
+              group={r.c}
+              x={mx + r.off}
+              usual={[ys(r.g.p95), ys(r.g.p05)]}
+              middle={[ys(r.g.p75), ys(r.g.p25)]}
+              height={PH}
+            />
+            <Mark
+              kind={r.c}
+              x={mx + r.off}
+              y={-7}
+              data-testid="group-{r.c}-{kind}"
+            />
           {/if}
         {/each}
         {#if baseline && !tight}
-          <text
-            class="mlab"
+          <Axis
+            part="name"
             x={mx + 24}
             y={startLabY}
             dy="0.32em"
             data-testid="lab-start-{kind}"
-            >Start</text
+            >Start</Axis
           >
         {/if}
         {#if tband && !tight}
-          <text
-            class="mlab tl"
+          <Axis
+            part="name"
+            aim
             x={mx + 24}
             y={targetLabY}
             dy="0.32em"
             data-testid="lab-target-{kind}"
-            >Target</text
+            >Target</Axis
           >
         {/if}
         {#if sel}
-          <line class="guide" x1={x(sel.t)} x2={x(sel.t)} y1="0" y2={PH} />
+          <Trend part="guide" x1={x(sel.t)} x2={x(sel.t)} y1="0" y2={PH} />
         {/if}
         {#each faint as p (p.id)}
-          <rect
-            class="faint"
-            x={x(p.t) - 5}
-            y={clamp(ys(p.v)) - 5}
-            width="10"
-            height="10"
-            rx="2"
+          <Mark
+            kind="not-compared"
+            x={x(p.t)}
+            y={clamp(ys(p.v))}
             aria-hidden="true"
             data-testid="faint-{kind}"
           />
         {/each}
-        <path class="trend" d={line} pathLength="1" />
+        <Trend part="line" d={line} />
         {#each pts as p, i (p.id)}
-          {@const top = ys(p.hi ?? p.v)}
-          <g class="pt" style:--i={Math.min(i, 12)} data-testid="pt-{kind}">
+          <Trend part="point" order={Math.min(i, 12)} data-testid="pt-{kind}">
             {#if p.lo !== null && p.hi !== null}
-              <rect
-                class="bar"
-                x={x(p.t) - 4}
-                y={Math.max(0, top)}
-                width="8"
-                height={Math.max(8, Math.min(PH, ys(p.lo)) - Math.max(0, top))}
-                rx="4"
+              <Range
+                kind="session"
+                x={x(p.t)}
+                top={ys(p.hi)}
+                bottom={ys(p.lo)}
+                height={PH}
               />
-              {#if top < 0}
-                <path
-                  class="clip"
-                  d="M{x(p.t) - 5} 6L{x(p.t)} 0L{x(p.t) + 5} 6"
-                />
-              {/if}
-              {#if ys(p.lo) > PH}
-                <path
-                  class="clip"
-                  d="M{x(p.t) - 5} {PH - 6}L{x(p.t)} {PH}L{x(p.t) + 5} {PH - 6}"
-                />
-              {/if}
             {/if}
             {#if p.id === selected}
-              <circle class="ring" cx={x(p.t)} cy={ys(p.v)} r="10" />
+              <Mark kind="picked" x={x(p.t)} y={ys(p.v)} />
             {/if}
-            <circle
-              class="dot"
-              class:other={other.has(p.id) || !!p.why}
-              cx={x(p.t)}
-              cy={ys(p.v)}
+            <Mark
+              kind="session"
+              x={x(p.t)}
+              y={ys(p.v)}
               r={i === pts.length - 1 ? 7 : 5.5}
+              hollow={other.has(p.id) || !!p.why}
               data-testid={p.why ? `hollow-${kind}` : undefined}
             />
             {#if p.why && p === left.written}
-              <text
-                class="hlab"
+              <Axis
+                part="tick"
                 x={Math.min(x(p.t), pw - 4)}
                 y={ys(p.v) < 22 ? ys(p.v) + 24 : ys(p.v) - 14}
                 text-anchor={x(p.t) > pw - 40 ? 'end' : 'middle'}
                 aria-hidden="true"
                 data-testid="hollow-label-{kind}"
-                >{REASON_TEXT[p.why]}</text
+                >{REASON_TEXT[p.why]}</Axis
               >
             {/if}
-          </g>
+          </Trend>
         {/each}
       </g>
     </svg>
@@ -466,135 +427,10 @@
         </div>
       </Tip>
     {/if}
-  </div>
+  </Plot>
 </Card>
 
 <style>
-  .xs {
-    font-size: var(--fs-xs);
-  }
-  .plot {
-    position: relative;
-    border-radius: var(--r-md);
-    touch-action: pan-y;
-  }
-  .plot.link {
-    cursor: pointer;
-  }
-  .plot:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-  svg {
-    display: block;
-    overflow: visible;
-  }
-  .gl {
-    stroke: var(--border);
-    stroke-width: 1;
-  }
-  .tick,
-  .mlab {
-    font-size: var(--fs-xs);
-    fill: var(--text-muted);
-  }
-  .mlab {
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    fill: var(--text);
-  }
-  .mlab.tl {
-    fill: var(--accent-link);
-  }
-  .target {
-    fill: var(--accent-soft);
-  }
-  .tedge {
-    stroke: var(--accent-data);
-    stroke-dasharray: 2 3;
-  }
-  .base {
-    stroke: var(--text-muted);
-    stroke-width: 1.5;
-    stroke-dasharray: 6 4;
-  }
-  .guide {
-    stroke: var(--text);
-    stroke-opacity: 0.35;
-  }
-  .thin {
-    stroke-width: 2;
-    stroke-opacity: 0.5;
-  }
-  .thick {
-    stroke-width: 6;
-    stroke-linecap: round;
-  }
-  .chev {
-    fill: none;
-    stroke-width: 2.5;
-    stroke-linecap: round;
-  }
-  .trend {
-    fill: none;
-    stroke: var(--accent-data);
-    stroke-width: 2.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-dasharray: 1;
-    animation: draw var(--dur-chart) var(--ease-standard) backwards;
-  }
-  @keyframes draw {
-    from {
-      stroke-dashoffset: 1;
-    }
-  }
-  .bar {
-    fill: var(--accent-data);
-    fill-opacity: 0.28;
-  }
-  .clip {
-    fill: none;
-    stroke: var(--accent-data);
-    stroke-width: 1.5;
-  }
-  .dot {
-    fill: var(--accent-data);
-    stroke: var(--surface);
-    stroke-width: 2;
-  }
-  .faint {
-    fill: none;
-    stroke: var(--warn);
-    stroke-width: 1.5;
-    stroke-dasharray: 2 2;
-    opacity: 0.8;
-    pointer-events: none;
-  }
-  .hlab {
-    fill: var(--text-muted);
-    font-size: 11px;
-    pointer-events: none;
-  }
-  .dot.other {
-    fill: var(--surface);
-    stroke: var(--text-muted);
-    stroke-dasharray: 3 2;
-  }
-  .ring {
-    fill: none;
-    stroke: var(--accent-data);
-    stroke-width: 2;
-  }
-  .pt {
-    animation: pop var(--dur-chart) var(--ease-standard) backwards;
-    animation-delay: calc(var(--i) * 30ms);
-  }
-  @keyframes pop {
-    from {
-      opacity: 0;
-    }
-  }
   .none {
     position: absolute;
     inset: 0;

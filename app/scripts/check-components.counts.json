@@ -29,8 +29,7 @@
   },
   "components/ComparePanel.svelte": {
     "look": 7,
-    "typed-space": 1,
-    "typed-size": 2
+    "typed-space": 1
   },
   "components/DeleteEverythingDialog.svelte": {
     "look": 3
@@ -277,12 +276,6 @@
     "typed-breakpoint": 1,
     "text-switch": 1
   },
-  "components/Progress.svelte": {
-    "raw-control": 1,
-    "look": 14,
-    "typed-space": 1,
-    "typed-size": 2
-  },
   "components/PullBar.svelte": {
     "look": 9,
     "typed-radius": 1,
@@ -336,9 +329,6 @@
     "typed-size": 7,
     "text-switch": 3
   },
-  "components/Sparkline.svelte": {
-    "look": 12
-  },
   "components/StartCard.svelte": {
     "drawn-mark": 2,
     "look": 5
@@ -352,12 +342,6 @@
     "typed-space": 2,
     "typed-size": 2
   },
-  "components/TimeChart.svelte": {
-    "raw-control": 1,
-    "look": 65,
-    "typed-type": 1,
-    "typed-motion": 1
-  },
   "components/VoiceMap.svelte": {
     "raw-control": 1,
     "drawn-mark": 6,
@@ -370,12 +354,6 @@
     "look": 21,
     "typed-space": 1,
     "text-switch": 1
-  },
-  "components/VoiceQualityProgress.svelte": {
-    "raw-control": 1,
-    "look": 25,
-    "typed-type": 1,
-    "typed-size": 3
   },
   "components/Waveform.svelte": {
     "raw-control": 2,

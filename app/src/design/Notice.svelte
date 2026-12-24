@@ -9,7 +9,7 @@
     children,
     ...rest
   }: {
-    kind?: 'warn' | 'info';
+    kind?: 'warn' | 'info' | 'idle';
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     as?: 'div' | 'p' | 'li';
     /** The element, to bring it into view or give it the focus. */
@@ -26,7 +26,9 @@
   class={['notice', kind, Icon && 'iconed']}
 >
   {#if Icon}
-    <span class="ico"><Icon size={24} aria-hidden="true" /></span>
+    <span class="ico"
+      ><Icon size={kind === 'idle' ? 20 : 24} aria-hidden="true"
+    /></span>
     <div>{@render children()}</div>
   {:else}
     {@render children()}
@@ -44,6 +46,11 @@
     border-left-color: var(--accent);
     background: var(--accent-soft);
   }
+  .idle {
+    border-left: 0;
+    background: var(--surface-2);
+    font-size: var(--fs-sm);
+  }
   .iconed {
     display: flex;
     align-items: center;
@@ -52,6 +59,9 @@
   .ico {
     display: grid;
     color: var(--warn);
+  }
+  .idle .ico {
+    color: var(--text-muted);
   }
   .info .ico {
     color: var(--accent-link);

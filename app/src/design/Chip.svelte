@@ -14,6 +14,7 @@
     group,
     count,
     icon: Icon,
+    picture,
     controls,
     open = false,
     tone = 'ok',
@@ -25,6 +26,8 @@
     count?: number | string;
     /** A filter shows it while off (a check takes its place when it is on); a `more` chip shows it always. */
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
+    /** In place of an icon: a small drawing of its own, such as a text's mark. */
+    picture?: Snippet;
     controls?: string;
     open?: boolean;
     tone?: 'ok' | 'warn' | 'more';
@@ -61,7 +64,9 @@
     onclick={() => (pressed = !pressed)}
     {...rest}
   >
-    {#if group}
+    {#if picture}
+      {@render picture()}
+    {:else if group}
       <GroupMark {group} />
     {:else if pressed}
       <Check size={16} aria-hidden="true" />
