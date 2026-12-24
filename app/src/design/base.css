@@ -62,6 +62,10 @@ details > summary {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+/* the page takes the focus when it opens, so that the keyboard starts there: nothing to see */
+main[tabindex="-1"]:focus {
+  outline: none;
+}
 .muted {
   color: var(--text-muted);
 }

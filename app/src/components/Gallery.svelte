@@ -9,6 +9,7 @@
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import ActionMenu from '../design/ActionMenu.svelte';
   import AppNav from '../design/AppNav.svelte';
+  import Axis from '../design/Axis.svelte';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
@@ -18,6 +19,7 @@
   import Collapsible from '../design/Collapsible.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import Dialog from '../design/Dialog.svelte';
+  import Divided from '../design/Divided.svelte';
   import DisclosureChip from '../design/DisclosureChip.svelte';
   import Dock from '../design/Dock.svelte';
   import Empty from '../design/Empty.svelte';
@@ -38,12 +40,15 @@
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
+  import RangeSlider from '../design/RangeSlider.svelte';
   import RoundButton from '../design/RoundButton.svelte';
   import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
   import ShapeNames from '../design/ShapeNames.svelte';
   import Sheet from '../design/Sheet.svelte';
+  import StartPicture from '../design/StartPicture.svelte';
   import Switch from '../design/Switch.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
   import TextLink from '../design/TextLink.svelte';
   import Tip from '../design/Tip.svelte';
   import Toast from '../design/Toast.svelte';
@@ -112,7 +117,27 @@
     warn: 'Something to look at',
     info: 'Good to know',
   };
-  const MARKS: Every<ComponentProps<typeof Mark>, 'kind'> = {
+  /** Marks that only a chart draws. */
+  const CHART_MARKS = {
+    'you-label': 'You',
+    span: 'Range of voices',
+    value: 'A value',
+  };
+  const PICTURES: Every<ComponentProps<typeof StartPicture>, 'kind'> = {
+    higher: 'Higher',
+    lower: 'Lower',
+    mix: 'A mix',
+    custom: 'Custom',
+  };
+  let aim = $state('ignore');
+  const AIMS = ['Ignore', 'Keep', 'Raise', 'Lower', 'Target'].map((label) => ({
+    id: label.toLowerCase(),
+    label,
+  }));
+  const MARKS: Record<
+    Exclude<ComponentProps<typeof Mark>['kind'], keyof typeof CHART_MARKS>,
+    string
+  > = {
     you: 'You',
     female: 'Female',
     male: 'Male',
@@ -130,6 +155,22 @@
     'target-outline': 'Target on the map',
     voice: 'A voice with a letter',
     voices: 'Other voices',
+  };
+  const TARGETS: Every<ComponentProps<typeof TargetBand>, 'look'> = {
+    band: 'To reach, on a strip',
+    area: 'To reach, on a map',
+    near: 'To stay near',
+    toward: 'The way to go',
+  };
+  let range = $state({ lo: 180, hi: 220 });
+  let single = $state(40);
+  const AXIS: Every<ComponentProps<typeof Axis>, 'part'> = {
+    grid: 'Gridline',
+    rule: 'Gridline over time',
+    track: 'Track',
+    tick: '200',
+    name: 'Pitch (Hz)',
+    note: 'brighter',
   };
   const CHOICES: Every<
     ComponentProps<typeof Choice<ChoiceOption>>,
@@ -299,6 +340,110 @@
     </p>
   </section>
 
+  <section aria-labelledby="g-slider">
+    <h2 id="g-slider">RangeSlider</h2>
+    <RangeSlider
+      class="slide"
+      min={100}
+      max={300}
+      gap={2}
+      y={22}
+      thumbs={[
+        {
+          id: 'lo',
+          value: range.lo,
+          label: 'Lower end',
+          text: `${range.lo} Hz`,
+        },
+        {
+          id: 'hi',
+          value: range.hi,
+          label: 'Upper end',
+          text: `${range.hi} Hz`,
+        },
+      ]}
+      onchange={(id, v) => (range = { ...range, [id]: v })}
+    >
+      <p class="track">{range.lo} to {range.hi} Hz</p>
+    </RangeSlider>
+    <RangeSlider
+      class="slide"
+      min={0}
+      max={100}
+      y={22}
+      thumbs={[
+        {
+          id: 'at',
+          value: single,
+          label: 'Position',
+          text: `${single} s`,
+        },
+      ]}
+      onchange={(_, v) => (single = v)}
+    >
+      <p class="track">{single} s</p>
+    </RangeSlider>
+    <RangeSlider
+      class="slide"
+      min={0}
+      max={100}
+      y={22}
+      disabled
+      thumbs={[{ id: 'off', value: 70, label: 'Disabled', text: '70' }]}
+      onchange={none}
+    >
+      <p class="track">Disabled</p>
+    </RangeSlider>
+  </section>
+
+  <section aria-labelledby="g-target">
+    <h2 id="g-target">TargetBand</h2>
+    {#each entries(TARGETS) as [look, name] (look)}
+      <p class="line">
+        <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+          {#if look === 'toward'}
+            <TargetBand {look} x={8} y={22} width={80} />
+          {:else}
+            <TargetBand {look} x={8} y={10} width={80} height={24} />
+          {/if}
+        </svg>
+        {name}
+      </p>
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-axis">
+    <h2 id="g-axis">Axis</h2>
+    {#each entries(AXIS) as [part, name] (part)}
+      <p class="line">
+        <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+          {#if part === 'grid' || part === 'rule' || part === 'track'}
+            <Axis {part} x1={8} x2={88} y1={22} y2={22} />
+          {:else}
+            <Axis {part} x={48} y={26} text-anchor="middle">{name}</Axis>
+          {/if}
+        </svg>
+        {name}
+      </p>
+    {/each}
+    <p class="line">
+      <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+        <Axis part="track" thin x1={8} x2={88} y1={30} y2={30} />
+        <Axis part="tick" strong x={48} y={16} text-anchor="middle">Start</Axis>
+      </svg>
+      Thin track, strong tick
+    </p>
+  </section>
+
+  <section aria-labelledby="g-divided">
+    <h2 id="g-divided">Divided, StartPicture</h2>
+    <Divided>
+      {#each entries(PICTURES) as [kind, name] (kind)}
+        <p class="line"><StartPicture {kind} />{name}</p>
+      {/each}
+    </Divided>
+  </section>
+
   <section aria-labelledby="g-textlink">
     <h2 id="g-textlink">TextLink</h2>
     <div class="line">
@@ -387,6 +532,13 @@
         bind:value={segment}
         options={OPTIONS.map(({ id, label }) => ({ id, label }))}
       />
+      <Segmented
+        label="Radio group that fills a narrow row"
+        radio
+        fill
+        options={AIMS}
+        bind:value={aim}
+      />
       <Segmented label="With icons" bind:value={segment} options={OPTIONS} />
     </div>
   </section>
@@ -429,6 +581,29 @@
       <IconBadge icon={Star} name="star" />
       <IconBadge icon={Star} name="star" pulse />
     </div>
+    <p class="line">
+      <IconBadge icon={Star} name="star" tile="accent" />
+      <IconBadge icon={Star} name="star" tile="quiet" />
+    </p>
+    <Card>
+      <Row href="#/gallery" icon={Star} title="The way on" />
+    </Card>
+    <p class="line">
+      <Badge plain kind="ok">Plain verdict</Badge>
+      <Badge plain>Plain words</Badge>
+      <IconButton
+        icon={Star}
+        label="Filled when pressed"
+        fill
+        aria-pressed="true"
+      />
+      <NumberField
+        label="With decimals"
+        value="3.0"
+        step={0.1}
+        onchange={none}
+      />
+    </p>
   </section>
 
   <section aria-labelledby="g-level">
@@ -525,6 +700,21 @@
       {/each}
     </Legend>
     <Mark kind="you" large />
+    <Mark kind="voice" large letter="B" />
+    <svg class="chart" viewBox="0 0 320 120" aria-hidden="true">
+      <Mark kind="voices" d="M10 10h0M18 16h0M14 24h0" />
+      <Mark kind="span" x={30} y={6} width={50} height={30} />
+      <Mark kind="start" x={100} y={20} />
+      <Mark kind="start-line" x={120} y={20} height={32} />
+      <Mark kind="you" x={140} y={20} />
+      <Mark kind="you" hollow x={160} y={20} />
+      <Mark kind="value" x={180} y={20} />
+      <Mark kind="voice" letter="C" x={250} y={20} from={{ x: 215, y: 30 }} />
+      <Mark kind="you-range" x={10} y={60} width={60} height={30} />
+      <Mark kind="you-range" x={90} y={75} width={60} />
+      <Mark kind="you-range" hollow x={170} y={75} width={60} />
+      <Mark kind="you-label" x={250} y={80}>{CHART_MARKS['you-label']}</Mark>
+    </svg>
     <Legend size="xs" gap={3} near={1} above={2}>
       <li><Mark kind="you" />Small</li>
       <li><Mark kind="target-outline" />Tight</li>
@@ -752,6 +942,22 @@
 />
 
 <style>
+  section > :global(.slide) {
+    max-width: 320px;
+    margin: 0 var(--sp-3);
+    height: 44px;
+  }
+  .chart {
+    width: 100%;
+    max-width: 320px;
+  }
+  .aim {
+    width: 96px;
+    height: 44px;
+  }
+  .track {
+    padding-top: var(--sp-8);
+  }
   .gallery,
   section {
     display: grid;

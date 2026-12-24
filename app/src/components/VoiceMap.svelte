@@ -5,7 +5,7 @@
   // The map page body (design v3 step 5): title and view switch, filter chips, the zoomable plot with its toolbar (overview,
   // zoom, reset, find me), the legend, the inspector (side panel or phone sheet) and the table view. `variant="preview"` is
   // the static embed (click opens #/map).
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { type Hit, type MapPast, type MapUser } from '../lib/mapgeom';
   import {
     ALL_ON,
@@ -38,6 +38,7 @@
   import Minus from '@lucide/svelte/icons/minus';
   import Reset from '@lucide/svelte/icons/rotate-ccw';
   import Locate from '@lucide/svelte/icons/locate-fixed';
+  import { player } from '../lib/player.svelte';
 
   let {
     reference: given_ref,
@@ -105,7 +106,9 @@
     perception.setting === 'off' ? undefined : reference.heard,
   );
   const yours = $derived(
-    heard && near && perception.setting === 'on' ? you : undefined,
+    heard && (near || measured) && perception.setting === 'on'
+      ? you
+      : undefined,
   );
   let between = $state(false);
   const goal = $derived(goalState.goal);
@@ -166,6 +169,14 @@
   });
   const n = (v: number) => v.toLocaleString('en');
 
+  // The play buttons of the voice shown go with it: its clip must not play on without one.
+  $effect(() => {
+    const clip =
+      selected?.kind === 'ref' ? reference.clip?.[selected.index] : undefined;
+    untrack(() => {
+      if (player.current && player.current !== clip) player.stop();
+    });
+  });
   function pick(i: number) {
     selected = { kind: 'ref', index: i };
     void tick().then(() => plot?.locate(i));
@@ -179,9 +190,13 @@
     if (i >= 0) pick(i);
   });
   onMount(() => () => (focused = false));
+  let list: MapList | undefined = $state();
+  // focus returns to where the voice was opened: the map, or its row in the list
   const closeInspector = () => {
+    const i = selected?.kind === 'ref' ? selected.index : -1;
     selected = null;
-    plot?.focus();
+    if (view === 'plot') plot?.focus();
+    else void tick().then(() => list?.focusVoice(i));
   };
 </script>
 
@@ -420,6 +435,7 @@
       </ul>
     {:else}
       <MapList
+        bind:this={list}
         {reference}
         {mask}
         user={near}
@@ -431,7 +447,11 @@
         onfav={toggleStar}
         onshow={(i) => {
           view = 'plot';
-          pick(i);
+          // the row's button goes with the list
+          void tick().then(() => {
+            plot?.focus();
+            pick(i);
+          });
         }}
       />
     {/if}

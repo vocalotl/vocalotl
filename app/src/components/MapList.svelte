@@ -49,6 +49,15 @@
     onshow: (i: number) => void;
   } = $props();
 
+  let root = $state<HTMLElement>();
+  /** Focus goes back to the row voice `i` was opened from, or to the list's heading when it has no row. */
+  export function focusVoice(i: number) {
+    (
+      root?.querySelector<HTMLElement>(`[data-show="${i}"]`) ??
+      root?.querySelector<HTMLElement>('h2')
+    )?.focus();
+  }
+
   const anchor = $derived(
     user ?? {
       id: undefined,
@@ -122,10 +131,10 @@
   {/if}
 {/snippet}
 
-<div class="ml" bind:clientWidth={cardW}>
+<div class="ml" bind:this={root} bind:clientWidth={cardW}>
 <Card as="section" class="tablecard" aria-labelledby="lt" data-testid="map-list">
   <div class="head">
-    <h2 id="lt">{user ? 'Closest to you' : 'Typical voices'}</h2>
+    <h2 id="lt" tabindex="-1">{user ? 'Closest to you' : 'Typical voices'}</h2>
     <span class="xs muted">{mask.filter(Boolean).length.toLocaleString('en')} voices</span>
     {@render key()}
   </div>
@@ -190,7 +199,7 @@
             </td>
             {#if labels}<td>{r.label}</td>{/if}
             <td class="muted">{r.corpus}</td>
-            <td><IconButton icon={Locate} size={18} label="Show {r.f0.toFixed(0)} Hz, resonance {resPct(r.scale)} % on the map" onclick={() => onshow(r.i)} /></td>
+            <td><IconButton icon={Locate} size={18} label="Show {r.f0.toFixed(0)} Hz, resonance {resPct(r.scale)} % on the map" data-show={r.i} onclick={() => onshow(r.i)} /></td>
           </tr>
         {/each}
       </tbody>
@@ -233,7 +242,7 @@
                 <IconButton icon={Star} size={18} label={favs.has(r.clip) ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={favs.has(r.clip)} disabled={!r.clip} onclick={() => onfav(r.clip)} />
               </span>
             {/if}
-            <IconButton icon={Locate} size={18} label="Show {r.f0.toFixed(0)} Hz, resonance {resPct(r.scale)} % on the map" onclick={() => onshow(r.i)} />
+            <IconButton icon={Locate} size={18} label="Show {r.f0.toFixed(0)} Hz, resonance {resPct(r.scale)} % on the map" data-show={r.i} onclick={() => onshow(r.i)} />
           </div>
         </div>
       {/each}

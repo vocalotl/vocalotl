@@ -1,7 +1,7 @@
 <script lang="ts">
   // Icon-only button: `label` is both the accessible name and the tooltip text (design system: tooltip names the action
   // and its shortcut; appears after 400 ms, leaves after 100 ms;
-  // focus shows it only for the keyboard, so a sheet that opens on its close button does not open with a tooltip). `boxed` is the map-control look.
+  // focus shows it only for the keyboard, so a sheet that opens on its close button does not open with a tooltip). `boxed` is the map-control look; with `fill` a pressed one is filled in the accent.
   import { Tooltip } from 'bits-ui';
   import type { Component } from 'svelte';
   let {
@@ -9,6 +9,7 @@
     label,
     shortcut,
     boxed = false,
+    fill = false,
     size = 20,
     ...rest
   }: {
@@ -16,6 +17,7 @@
     label: string;
     shortcut?: string;
     boxed?: boolean;
+    fill?: boolean;
     size?: number;
     [k: string]: unknown;
   } = $props();
@@ -28,7 +30,7 @@
 >
   <Tooltip.Root>
     <Tooltip.Trigger
-      class="iconbtn {boxed ? 'boxed' : ''}"
+      class="iconbtn {boxed ? 'boxed' : ''} {fill ? 'fill' : ''}"
       aria-label={label}
       {...rest}
     >
@@ -94,6 +96,12 @@
     background: transparent;
     border-color: color-mix(in srgb, var(--border) 45%, transparent);
     box-shadow: none;
+  }
+  :global(.iconbtn.fill[aria-pressed="true"]:not(:disabled)) {
+    color: var(--accent-link);
+  }
+  :global(.iconbtn.fill[aria-pressed="true"] svg) {
+    fill: currentColor;
   }
   /* Tooltip: inverted surface, radius 4, elevation 2; fades in (150 ms), out (100 ms). */
   :global(.tip) {
