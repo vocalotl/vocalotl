@@ -1,14 +1,16 @@
 # Components: one way to draw each thing
 
-Status: 2026-12-24. The check runs now. The three voice parts are approved and being built; the rest of the target set and the visible changes wait for the owner.
+Status: 2026-12-24. The check runs. Step 1 is done where the look stays the same: the missing primitives exist and the hand-made parts that looked like them use them. The three voice parts are approved and being built. The visible changes wait for the owner.
 
 Screens place things; `app/src/design` draws them. A screen that needs a new look gets it as a variant there, after the owner has seen a mockup. This is the "Show" layer of [the architecture](../architecture.md). Colours, type and spacing are in [the design system](design-system.md).
 
 ## Today
 
-- 22 primitives. The screens still draw by hand: 76 controls, 33 small svg marks, 29 boxes with a primitive's class, 30 hover styles.
-- The same thing drawn more than once: pills (9 places), rows (10), text links (9), card heads (8), disclosures (7), legends (7), choice cards (5), warnings (4), number fields (2), your mark (12).
-- `goals.css` is shared by six goal screens.
+- 36 primitives. The screens still draw by hand: 60 controls, 17 small svg marks, 5 boxes with a primitive's class, 22 hover styles.
+- Built with step 1: `Choice`, `Dialog`, `Dock`, `Empty`, `Field` (text), `Legend`, `Mark`, `Notice`, `PageHead`, `PlayButton`, `Row`, `Tip`; more looks for `Card` and `Collapsible`. `TopBar` and `FileButton` moved in.
+- Where the same thing had several looks, the primitive has them all, each with a name (`Choice`: card, tile, preset, row). The visible changes below make them one.
+- Not built: `TextLink`, the number `Field`, one `Badge`, `Metric`, `TargetBand`, `Axis`, `Range`, `RangeSlider`, the round `IconButton`.
+- `goals.css` is shared by five goal screens.
 
 ## Target set
 
@@ -56,7 +58,7 @@ One definition each, as svg and as a legend mark, for the map, the strips, Progr
 
 | Part          | Means                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Mark`        | you (diamond), earlier you (hollow), start, this voice, female (circle), male (triangle); small and large                                                                     |
+| `Mark`        | you (diamond; small in text and legends without a halo, large on maps with one), earlier you (hollow), start, this voice, female (circle), male (triangle)                    |
 | `VoiceRange`  | one value and its range: a thick middle half, a thin usual range, the value cut out as a hole; two sizes, for this voice and for you. In the map's rows, Heard as and the key |
 | `Range`       | your 95 % range on a time chart (bar) and on the map (outline)                                                                                                                |
 | `VoiceShapes` | how the female and male voices are spread, with room for `VoiceRange` below; small and full. The strip that `DistStrip` draws can become a third size                         |
@@ -79,13 +81,13 @@ For screens (outside `src/design`):
 
 | Rule              | Not allowed                                                                                      | Now   | Zero after |
 | ----------------- | ------------------------------------------------------------------------------------------------ | ----- | ---------- |
-| `raw-control`     | a button, link, input, details or anything else that takes the focus                             | 76    | 7          |
-| `headless-import` | `bits-ui`                                                                                        | 3     | 7          |
-| `raw-primitive`   | the class of a primitive on another element (the classes are read from `src/design`)             | 29    | 7          |
-| `drawn-mark`      | a small svg of a fixed size                                                                      | 33    | 7          |
-| `look`            | any style that does not place something: colour, type, border, shadow, motion, cursor; svg paint | 1,643 | 7          |
-| `hover-style`     | `:hover` and `:active`                                                                           | 30    | 7          |
-| `css-import`      | a stylesheet                                                                                     | 6     | 2          |
+| `raw-control`     | a button, link, input, details or anything else that takes the focus                             | 60    | 7          |
+| `headless-import` | `bits-ui`                                                                                        | 1     | 7          |
+| `raw-primitive`   | the class of a primitive on another element (the classes are read from `src/design`)             | 5     | 7          |
+| `drawn-mark`      | a small svg of a fixed size                                                                      | 17    | 7          |
+| `look`            | any style that does not place something: colour, type, border, shadow, motion, cursor; svg paint | 1,417 | 7          |
+| `hover-style`     | `:hover` and `:active`                                                                           | 22    | 7          |
+| `css-import`      | a stylesheet                                                                                     | 5     | 2          |
 | `leaking-style`   | a selector that matches in other components                                                      | 0     | now        |
 
 For every component and stylesheet:
@@ -93,14 +95,14 @@ For every component and stylesheet:
 | Rule               | Not allowed                                                        | Now | Zero after |
 | ------------------ | ------------------------------------------------------------------ | --- | ---------- |
 | `typed-colour`     | a colour outside `tokens.css`                                      | 12  | 7          |
-| `typed-type`       | a size, weight, line height or tracking outside `tokens.css`       | 38  | 7          |
+| `typed-type`       | a size, weight, line height or tracking outside `tokens.css`       | 37  | 7          |
 | `typed-radius`     | a corner outside `tokens.css`                                      | 11  | 7          |
 | `typed-shadow`     | a shadow outside `tokens.css`                                      | 15  | 7          |
 | `typed-motion`     | a duration or curve outside `tokens.css`                           | 4   | 4          |
-| `typed-space`      | a margin, padding or gap outside `tokens.css`                      | 72  | 7          |
-| `typed-size`       | a size in pixels other than the icon sizes 16, 20 and 24           | 118 | 7          |
+| `typed-space`      | a margin, padding or gap outside `tokens.css`                      | 71  | 7          |
+| `typed-size`       | a size in pixels other than the icon sizes 16, 20 and 24           | 112 | 7          |
 | `typed-breakpoint` | a width other than 640, 900 and 1024                               | 7   | 7          |
-| `text-switch`      | a layout that a script switches for large text (`data-large-text`) | 28  | 7          |
+| `text-switch`      | a layout that a script switches for large text (`data-large-text`) | 26  | 7          |
 | `token-name`       | an unknown or old token, or a fallback for a token                 | 0   | now        |
 | `unstyled-class`   | a class that no style reaches                                      | 4   | 7          |
 
@@ -109,6 +111,7 @@ Step 7 stands for the last of steps 2 to 7. There are no exceptions. What is not
 - More than counted fails, with the lines. A new file has no count, so it must be clean.
 - Fewer than counted fails too, until `npm run check:lower` has lowered the count. The command never raises one.
 - Every push compares the totals with the ones before it (`pages.yml`), so a count raised by hand fails too. A new rule starts at zero.
+- A style that moves unchanged from a screen into a primitive takes its count along, by hand; the total cannot rise.
 - `npm run check:list -- Live.svelte` lists what is left in a file.
 
 The check stays a script because it needs what Svelte knows: which style reaches which element, and which part of a selector is global. Sudsy's patterns see one file and one language at a time.
@@ -132,18 +135,18 @@ VISUAL_DIR=/tmp/before npx playwright test visual --update-snapshots   # before 
 VISUAL_DIR=/tmp/before npx playwright test visual                      # after it: every changed pixel fails
 ```
 
-They cover the gallery and 14 screens, light and dark, 320 and 1280 px, 100 and 200 % text. They are made on one machine and never committed.
+They cover the gallery, 14 screens and 15 states that no address opens (first use, sound check, recording, not saved, Live while it runs, sheets, dialogs, opened details), each at rest, hovered and focused, light and dark, 320 and 1280 px, 100 and 200 % text. The screens come from the built app, because the workers do not run on the development server. Drive is not in them; `drive.spec.ts` covers it. They are made on one machine and never committed.
 
 ## Changes to see first
 
-Everything else keeps its pixels. These make several versions equal, so they need the owner's yes before step 1:
+Everything else keeps its pixels. These make several versions equal, so they need the owner's yes before they are built:
 
 1. Pills: one look, 24 px in cards and 32 px beside a heading.
 2. Choices: one card, 1 px border, 2 px accent when chosen, 20 px dot.
 3. Segmented control: 44 px high everywhere.
 4. Text links: one gap, one arrow for back, one for onward.
 5. Number fields: 44 px high, 12 px corner.
-6. Your mark: one diamond, small and large, always with the same halo.
+6. Your mark: one diamond. Small in text and legends, without a halo; large on maps, with one. `VoiceRange` keeps its own point, cut out of the bar.
 7. Warnings: 4 px edge, 12 px corner.
 8. Icons: only 16, 20 and 24 px, as the design system says.
 9. The soft button's word gets darker under the pointer: it is 4.2 : 1 today and needs 4.5 : 1.
@@ -152,13 +155,13 @@ Everything else keeps its pixels. These make several versions equal, so they nee
 
 Each step leaves `main` released, starts and ends with the pictures, and lowers the counts. Step 1 comes first. Steps 2 to 7 share no files and can run side by side. A step that needs a change to a primitive makes it in its own small push.
 
-| Step                    | Files                                                                                                                                                               | Findings |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| 1. Primitives           | `src/design`, `tokens.css`, the gallery. Build the missing ones, merge, name the last sizes. The Record button's name must hold the words it shows ("Stop · 0:12"). | 43       |
-| 2. Goal                 | `Goal*`, `goals.css`                                                                                                                                                | 309      |
-| 3. Recording            | Reading, sound check, first use, storage choice, not saved, top bar, notices                                                                                        | 301      |
-| 4. Progress and session | `Progress`, `History`, `Session*`, charts, strips, voice quality, recording checks, player                                                                          | 442      |
-| 5. Live                 | `Live*`, `PullBar`                                                                                                                                                  | 280      |
-| 6. Map                  | `Map*`, `VoiceMap`, `NearVoices`, `SessionMapCard`, `Heard*`; what the new voice panel leaves                                                                       | 367      |
-| 7. Home and the rest    | Home, Latest, Settings, "How you may sound", accuracy pages, `App.svelte`                                                                                           | 387      |
-| 8. End                  | Delete `textSize.ts`, the counts file and the code for it: every rule is then simply zero.                                                                          | 0        |
+| Step                    | Files                                                                                                                                                                                                                                   | Findings |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 1. Primitives           | `src/design`, `tokens.css`, the gallery. Build the missing ones, merge, name the last sizes. Done where nothing looks different; the rest waits for the changes above and for the map, session and Live files that others are changing. | 64       |
+| 2. Goal                 | `Goal*`, `goals.css`                                                                                                                                                                                                                    | 214      |
+| 3. Recording            | Reading, sound check, first use, storage choice, not saved, top bar, notices                                                                                                                                                            | 226      |
+| 4. Progress and session | `Progress`, `History`, `Session*`, charts, strips, voice quality, recording checks, player                                                                                                                                              | 350      |
+| 5. Live                 | `Live*`, `PullBar`                                                                                                                                                                                                                      | 252      |
+| 6. Map                  | `Map*`, `VoiceMap`, `NearVoices`, `SessionMapCard`, `Heard*`; what the new voice panel leaves                                                                                                                                           | 365      |
+| 7. Home and the rest    | Home, Latest, Settings, "How you may sound", accuracy pages, `App.svelte`                                                                                                                                                               | 355      |
+| 8. End                  | Delete `textSize.ts`, the counts file and the code for it: every rule is then simply zero.                                                                                                                                              | 0        |

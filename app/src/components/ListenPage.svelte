@@ -9,6 +9,7 @@
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
+  import Notice from '../design/Notice.svelte';
   import Switch from '../design/Switch.svelte';
   import { chooseFormat } from '../lib/player.svelte';
   import {
@@ -174,7 +175,7 @@
   {#if !loaded}
     <p role="status">Loading</p>
   {:else if error && mode !== 'rating'}
-    <p class="notice" role="alert">{error}</p>
+    <Notice as="p" role="alert">{error}</Notice>
   {:else if mode === 'start'}
     <Card>
       <div class="body">
@@ -229,7 +230,7 @@
           <Switch bind:checked={autoReplay} label="Replay automatically" />
         </div>
         {#if error}
-          <p class="notice" role="alert">{error}</p>
+          <Notice as="p" role="alert">{error}</Notice>
         {/if}
         <div
           class="scale"

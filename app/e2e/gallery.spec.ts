@@ -15,11 +15,9 @@ import { seed } from './support/seed';
 // The component gallery (#/gallery) is a development tool: it is not in the production build, so these tests run
 // against the dev server (Playwright project "dev"). The production build must show Home instead (privacy.spec.ts).
 
-/// Faults of two primitives that the first full gallery found. Each goes with the step that fixes it
-/// (docs/design/components.md, "Changes to see first" and step 1); the lists are exact, so a fixed fault fails here until it is taken off.
-const STOP_NAME =
-  'label-content-name-mismatch: .live.btn-record[aria-label="Stop recording, 0:12"]';
-const TONAL_HOVER = /^color-contrast: (\.tonal\.(md|lg)[^|]*( \| )?){6}$/;
+/// A fault that the first full gallery found. It goes with the step that fixes it (docs/design/components.md, "Changes to
+/// see first"); the list is exact, so once it is fixed this fails until it is taken off.
+const TONAL_HOVER = /^color-contrast: ([^|]*\.tonal\b[^|]*( \| )?){6}$/;
 
 async function axe(page: Page) {
   const r = await new AxeBuilder({ page })
@@ -52,7 +50,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 800 });
       await page.emulateMedia({ colorScheme: scheme });
       await openGallery(page);
-      expect(await axe(page)).toEqual(width === 1440 ? [STOP_NAME] : []);
+      expect(await axe(page)).toEqual([]);
     });
 
   test(`axe: no violations at 320 px with text at 200 %, ${scheme}`, async ({ page }) => {

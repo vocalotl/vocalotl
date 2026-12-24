@@ -6,6 +6,7 @@
   import { downloadRecording } from '../lib/download';
   import { formatBytes } from '../lib/pcm';
   import ActionMenu, { type MenuAction } from '../design/ActionMenu.svelte';
+  import Card from '../design/Card.svelte';
   import ValuePill from '../design/ValuePill.svelte';
   import CardHead from '../design/CardHead.svelte';
   import Badge from '../design/Badge.svelte';
@@ -95,77 +96,79 @@
   ];
 </script>
 
-<section class="card sess" aria-labelledby="sl">
-  <CardHead icon={List} title="Sessions" id="sl" />
-  <ul class="list" data-testid="sessions">
-    {#each sessions as s, i (s.id)}
-      <li
-        class="li"
-        class:is-hover={s.id === selected}
-        data-testid="session-row"
-        title="Open session"
-      >
-        <PassageMark
-          id={s.passage}
-          size={28}
-          label={passageInfo(s.passage).name}
-        />
-        <a
-          class="open"
-          href={href(s)}
-          onclick={top}
-          data-testid="open-session"
-          aria-label="Open session, {day(s)} {s.source === 'file' ? 'from a file' : 'microphone'}"
+<Card as="section" pad="list" aria-labelledby="sl">
+  <div class="sess">
+    <CardHead icon={List} title="Sessions" id="sl" />
+    <ul class="list" data-testid="sessions">
+      {#each sessions as s, i (s.id)}
+        <li
+          class="li"
+          class:is-hover={s.id === selected}
+          data-testid="session-row"
+          title="Open session"
         >
-          <span class="main-t sm">{day(s)}</span>
-          <span class="xs muted"
-            >{s.source === 'file' ? 'from a file' : 'microphone'}</span
+          <PassageMark
+            id={s.passage}
+            size={28}
+            label={passageInfo(s.passage).name}
+          />
+          <a
+            class="open"
+            href={href(s)}
+            onclick={top}
+            data-testid="open-session"
+            aria-label="Open session, {day(s)} {s.source === 'file' ? 'from a file' : 'microphone'}"
           >
-        </a>
-        <ValuePill class="num"
-          ><span class="sr-only">Pitch </span
-          >{
-            Number.isFinite(s.result.cues.f0MedianHz)
-              ? s.result.cues.f0MedianHz.toFixed(0) + ' Hz'
-              : 'No pitch'
-          }</ValuePill
-        >
-        <ValuePill class="num"
-          ><span class="sr-only">Resonance </span
-          >{fmtRes(s.result.cues.scale)}</ValuePill
-        >
-        <span class="spacer"></span>
-        {#if s.audio}
-          <span
-            class="muted ic"
-            title="Recording saved"
-            data-testid="has-recording"
-          >
-            <FileAudio size={16} aria-hidden="true" />
-            <span class="sr-only">Recording saved</span>
-          </span>
-        {/if}
-        {#if i === 0}
-          <Badge kind="accent">Latest</Badge>
-        {/if}
-        <ActionMenu items={actions(s)}>
-          {#snippet trigger({ props })}
-            <button
-              type="button"
-              {...props}
-              class="more"
-              aria-label="Actions for {day(s)}"
-              data-testid="row-menu"
+            <span class="main-t sm">{day(s)}</span>
+            <span class="xs muted"
+              >{s.source === 'file' ? 'from a file' : 'microphone'}</span
             >
-              <Ellipsis size={20} aria-hidden="true" />
-            </button>
-          {/snippet}
-        </ActionMenu>
-        <span class="go"><ChevronRight size={18} aria-hidden="true" /></span>
-      </li>
-    {/each}
-  </ul>
-</section>
+          </a>
+          <ValuePill class="num"
+            ><span class="sr-only">Pitch </span
+            >{
+              Number.isFinite(s.result.cues.f0MedianHz)
+                ? s.result.cues.f0MedianHz.toFixed(0) + ' Hz'
+                : 'No pitch'
+            }</ValuePill
+          >
+          <ValuePill class="num"
+            ><span class="sr-only">Resonance </span
+            >{fmtRes(s.result.cues.scale)}</ValuePill
+          >
+          <span class="spacer"></span>
+          {#if s.audio}
+            <span
+              class="muted ic"
+              title="Recording saved"
+              data-testid="has-recording"
+            >
+              <FileAudio size={16} aria-hidden="true" />
+              <span class="sr-only">Recording saved</span>
+            </span>
+          {/if}
+          {#if i === 0}
+            <Badge kind="accent">Latest</Badge>
+          {/if}
+          <ActionMenu items={actions(s)}>
+            {#snippet trigger({ props })}
+              <button
+                type="button"
+                {...props}
+                class="more"
+                aria-label="Actions for {day(s)}"
+                data-testid="row-menu"
+              >
+                <Ellipsis size={20} aria-hidden="true" />
+              </button>
+            {/snippet}
+          </ActionMenu>
+          <span class="go"><ChevronRight size={18} aria-hidden="true" /></span>
+        </li>
+      {/each}
+    </ul>
+  </div>
+</Card>
 
 <ConfirmDialog
   bind:open={confirmOpen}
@@ -188,8 +191,6 @@
 <style>
   .sess {
     position: relative;
-    padding: var(--sp-3);
-    min-width: 0;
   }
   .sess > :global(.card-head) {
     padding: var(--sp-2) var(--sp-3) 0;

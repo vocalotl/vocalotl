@@ -38,8 +38,9 @@
     map: MapIcon,
     live: AudioLines,
   };
+  // begins with the words on the button, so that it can be said to a voice control (WCAG 2.5.3)
   const recLabel = $derived(
-    live ? `Stop recording, ${time}` : opening ? 'Starting' : 'Record',
+    live ? `Stop · ${time}, recording` : opening ? 'Starting' : 'Record',
   );
   // A session's page belongs to Progress; the result right after a recording belongs to Home.
   const section = $derived<Route>(

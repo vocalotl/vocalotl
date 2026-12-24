@@ -9,7 +9,7 @@
     size = 96,
     pulse = false,
   }: {
-    icon: Component<{ size?: number; 'aria-hidden'?: boolean | 'true' }>;
+    icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     name: string;
     size?: number;
     pulse?: boolean;

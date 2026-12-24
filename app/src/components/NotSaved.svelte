@@ -11,6 +11,7 @@
   import Repeat from '@lucide/svelte/icons/repeat';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
+  import Card from '../design/Card.svelte';
   import type { Fatal, FatalReason } from '../lib/quality';
 
   let { fatal, onretake }: { fatal: Fatal; onretake: () => void } = $props();
@@ -43,60 +44,66 @@
   const Icon = $derived(c.icon);
 </script>
 
-<section
-  class="card c"
-  aria-live="polite"
-  data-testid="not-saved"
-  data-reason={fatal.reason}
->
-  <span class="big" aria-hidden="true"><Icon size={34} /></span>
-  <h1 class="h" tabindex="-1" data-autofocus data-testid="not-saved-reason">
-    {c.head}
-  </h1>
-  <Badge kind="warn" icon={SaveOff}>Not saved</Badge>
-  <span class="sr-only">Nothing from this take was saved.</span>
-  {#if fatal.meter}
-    {@const m = fatal.meter}
-    <div
-      class="meter"
-      role="img"
-      aria-label={m.sr}
-      data-testid="not-saved-meter"
-    >
-      <div class="top">
-        <span>{m.label}</span><b>{m.right}</b>
-      </div>
-      <div class="bar" aria-hidden="true">
-        <span class="fill" style:width="{m.value * 100}%"></span>
-        <span class="tick" style:left="{m.need * 100}%"></span>
-      </div>
-      <div class="need" aria-hidden="true">
-        <span style:left="{m.need * 100}%">Needed</span>
-      </div>
-    </div>
-  {/if}
-  <p class="fixline">{c.fix}</p>
-  <Button
-    variant="primary"
-    size="lg"
-    icon={Repeat}
-    onclick={onretake}
-    data-testid="retake"
-    >Again</Button
+<div class="place">
+  <Card
+    as="section"
+    pad="wide"
+    aria-live="polite"
+    data-testid="not-saved"
+    data-reason={fatal.reason}
   >
-</section>
+    <div class="c">
+      <span class="big" aria-hidden="true"><Icon size={34} /></span>
+      <h1 class="h" tabindex="-1" data-autofocus data-testid="not-saved-reason">
+        {c.head}
+      </h1>
+      <Badge kind="warn" icon={SaveOff}>Not saved</Badge>
+      <span class="sr-only">Nothing from this take was saved.</span>
+      {#if fatal.meter}
+        {@const m = fatal.meter}
+        <div
+          class="meter"
+          role="img"
+          aria-label={m.sr}
+          data-testid="not-saved-meter"
+        >
+          <div class="top">
+            <span>{m.label}</span><b>{m.right}</b>
+          </div>
+          <div class="bar" aria-hidden="true">
+            <span class="fill" style:width="{m.value * 100}%"></span>
+            <span class="tick" style:left="{m.need * 100}%"></span>
+          </div>
+          <div class="need" aria-hidden="true">
+            <span style:left="{m.need * 100}%">Needed</span>
+          </div>
+        </div>
+      {/if}
+      <p class="fixline">{c.fix}</p>
+      <Button
+        variant="primary"
+        size="lg"
+        icon={Repeat}
+        onclick={onretake}
+        data-testid="retake"
+        >Again</Button
+      >
+    </div>
+  </Card>
+</div>
 
 <style>
-  .card.c {
+  .place {
+    width: 100%;
+    max-width: 420px;
+    margin: var(--sp-8) auto 0;
+  }
+  .c {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--sp-4);
     text-align: center;
-    max-width: 420px;
-    width: 100%;
-    margin: var(--sp-8) auto 0;
-    padding: var(--sp-6);
   }
   .big {
     display: grid;

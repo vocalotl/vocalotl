@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { summarize, type HomeSummary } from '../lib/summary';
 import { mkSession } from '../lib/testkit';
 import Analysing from './Analysing.svelte';
-import FileLink from './FileLink.svelte';
+import FileButton from '../design/FileButton.svelte';
 import HomeFirst from './HomeFirst.svelte';
 import LatestCard from './LatestCard.svelte';
 import SinceCard from './SinceCard.svelte';
-import TopBar from './TopBar.svelte';
+import TopBar from '../design/TopBar.svelte';
 
 const a = mkSession('a', '2026-12-01T10:00:00Z', { f0MedianHz: 180 });
 const b = mkSession('b', '2026-12-05T10:00:00Z', { f0MedianHz: 200 });
@@ -35,7 +35,7 @@ describe('TopBar', () => {
   });
 });
 
-describe('Analysing, FileLink and HomeFirst', () => {
+describe('Analysing, FileButton and HomeFirst', () => {
   it('says that it is working', () => {
     render(Analysing);
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -44,7 +44,7 @@ describe('Analysing, FileLink and HomeFirst', () => {
   });
   it('the file link is a labelled audio file input', async () => {
     const onfile = vi.fn();
-    render(FileLink, { onfile });
+    render(FileButton, { onfile });
     const input = screen.getByLabelText('Use a file');
     expect(input).toHaveAttribute('accept', 'audio/*');
     await fireEvent.change(input);

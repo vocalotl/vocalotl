@@ -4,6 +4,7 @@
   // e2e/visual.spec.ts compares its pictures. A variant that is added to a primitive and not here fails the type check
   // (the `Record`s below); a primitive that is missing fails design/primitives.test.ts.
   import type { ComponentProps } from 'svelte';
+  import type { Option as ChoiceOption } from '../design/Choice.svelte';
   import Star from '@lucide/svelte/icons/star';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import ActionMenu from '../design/ActionMenu.svelte';
@@ -13,20 +14,34 @@
   import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
   import Chip from '../design/Chip.svelte';
+  import Choice from '../design/Choice.svelte';
   import Collapsible from '../design/Collapsible.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
+  import Dialog from '../design/Dialog.svelte';
   import DisclosureChip from '../design/DisclosureChip.svelte';
+  import Dock from '../design/Dock.svelte';
+  import Empty from '../design/Empty.svelte';
+  import Field from '../design/Field.svelte';
+  import FileButton from '../design/FileButton.svelte';
   import FocusHeader from '../design/FocusHeader.svelte';
   import GroupMark from '../design/GroupMark.svelte';
   import IconBadge from '../design/IconBadge.svelte';
   import IconButton from '../design/IconButton.svelte';
+  import Legend from '../design/Legend.svelte';
   import LevelMeter from '../design/LevelMeter.svelte';
+  import Mark from '../design/Mark.svelte';
   import MicPicker from '../design/MicPicker.svelte';
+  import Notice from '../design/Notice.svelte';
+  import PageHead from '../design/PageHead.svelte';
+  import PlayButton from '../design/PlayButton.svelte';
   import RoundButton from '../design/RoundButton.svelte';
+  import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
   import Sheet from '../design/Sheet.svelte';
   import Switch from '../design/Switch.svelte';
+  import Tip from '../design/Tip.svelte';
   import Toast from '../design/Toast.svelte';
+  import TopBar from '../design/TopBar.svelte';
   import ValuePill from '../design/ValuePill.svelte';
   import ClipButton from './ClipButton.svelte';
   import type { PlaySource } from '../lib/player.svelte';
@@ -75,6 +90,47 @@
     'bit-loud': 0.9,
     loud: 1,
   };
+  const PADS: Every<ComponentProps<typeof Card>, 'pad'> = {
+    normal: 'Normal',
+    none: 'None: rows bring their own',
+    row: 'Row',
+    line: 'Line',
+    even: 'Even',
+    list: 'List',
+    wide: 'Wide',
+    tall: 'Tall',
+  };
+  const NOTICES: Every<ComponentProps<typeof Notice>, 'kind'> = {
+    warn: 'Something to look at',
+    info: 'Good to know',
+  };
+  const MARKS: Every<ComponentProps<typeof Mark>, 'kind'> = {
+    you: 'You',
+    'you-range': 'Your range',
+    start: 'Start',
+    'start-line': 'Start in a time chart',
+    session: 'Session and its range',
+    inside: 'Inside the noise',
+    outside: 'Outside it',
+    'other-mic': 'Other microphone',
+    'other-mic-session': 'Session with another microphone',
+    'not-compared': 'Not compared',
+    'noise-band': 'Noise',
+    target: 'Target',
+    'target-outline': 'Target on the map',
+    voice: 'A voice with a letter',
+    voices: 'Other voices',
+  };
+  const CHOICES: Every<
+    ComponentProps<typeof Choice<ChoiceOption>>,
+    'look',
+    boolean
+  > = { card: true, tile: true, preset: true, row: false };
+  const CHOICE_OPTIONS: ChoiceOption[] = [
+    { id: 'one', name: 'One', text: 'A line about it', hint: 'And a hint' },
+    { id: 'two', name: 'Two', text: 'A line about it' },
+    { id: 'three', name: 'Three' },
+  ];
   const MICS = [
     { id: 'a', label: 'Built-in microphone' },
     { id: 'b', label: 'A USB microphone with a long name (2 channels)' },
@@ -88,7 +144,10 @@
   const none = () => {};
 
   let segment = $state('two');
+  let word = $state('');
   let sheet = $state(false);
+  let typing = $state(false);
+  let several = $state(false);
   let dialog = $state(false);
   let question = $state(false);
 
@@ -148,6 +207,50 @@
       <ClipButton clip="x" what="still" source={still(false)} />
       <ClipButton clip="x" what="playing" source={still(true)} />
     </div>
+  </section>
+
+  <section aria-labelledby="g-playbutton">
+    <h2 id="g-playbutton">PlayButton, FileButton</h2>
+    <div class="line">
+      <PlayButton label="Play" on={false} onclick={none} />
+      <PlayButton
+        label="Stop"
+        on
+        progress={0.4}
+        left="4 s left"
+        onclick={none}
+      />
+      <PlayButton
+        label="Stop, large"
+        on
+        progress={0.4}
+        left="4 s left"
+        large
+        onclick={none}
+      />
+      <PlayButton label="Play, failed" on={false} failed onclick={none} />
+      <FileButton onfile={none} />
+    </div>
+  </section>
+
+  <section aria-labelledby="g-choice">
+    <h2 id="g-choice">Choice</h2>
+    {#each entries(CHOICES) as [look, pictures] (look)}
+      <Choice
+        {look}
+        aria-label="Choice, {look}"
+        options={CHOICE_OPTIONS}
+        value={segment}
+        onpick={(id) => (segment = id)}
+        picture={pictures ? star : undefined}
+      />
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-field">
+    <h2 id="g-field">Field</h2>
+    <Field id="g-name" label="Text" bind:value={word} />
+    <Field id="g-word" label="A word to copy" code bind:value={word} />
   </section>
 
   <section aria-labelledby="g-menu">
@@ -297,10 +400,93 @@
     </Card>
   </section>
 
+  <section aria-labelledby="g-pads">
+    <h2 id="g-pads">Card, padding</h2>
+    {#each entries(PADS) as [pad, name] (pad)}
+      <Card {pad}>{name}</Card>
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-row">
+    <h2 id="g-row">Row</h2>
+    <Card pad="none">
+      <Row icon={Star} title="Name" text="A word on it">
+        <Button>Action</Button>
+        <Button variant="danger-outline">Second</Button>
+      </Row>
+      <Row icon={Star} title="Name" short><Button>Short</Button></Row>
+      <Row icon={Star} title="Nothing to act on" dim>
+        <Button disabled>Disabled</Button>
+      </Row>
+      <Row icon={Star} title="Danger" danger>
+        <Button variant="danger">Delete</Button>
+      </Row>
+      <Row icon={Star}>
+        {#snippet words()}
+          <b>Own words</b><span role="status">Changes while you look</span>
+        {/snippet}
+      </Row>
+      <Row text="More on the row above" />
+    </Card>
+  </section>
+
+  <section aria-labelledby="g-notice">
+    <h2 id="g-notice">Notice, Empty</h2>
+    {#each entries(NOTICES) as [kind, name] (kind)}
+      <Notice {kind}>{name}</Notice>
+      <Notice {kind} icon={CircleAlert}>{name}</Notice>
+    {/each}
+    <Empty
+      icon={Star}
+      name="star"
+      title="Nothing here yet"
+      text="What will stand here."
+    >
+      {#snippet picture()}
+        <LevelMeter level={0} zone="quiet" />
+      {/snippet}
+      <Button>What brings it</Button>
+    </Empty>
+  </section>
+
+  <section aria-labelledby="g-legend">
+    <h2 id="g-legend">Legend, Mark</h2>
+    <Legend>
+      {#each entries(MARKS) as [kind, name] (kind)}
+        <li><Mark {kind} />{name}</li>
+      {/each}
+    </Legend>
+    <Legend size="xs" gap={3} near={1} above={2}>
+      <li><Mark kind="you" />Small</li>
+      <li><Mark kind="target-outline" />Tight</li>
+    </Legend>
+    <Legend size="xs" near={2}>
+      <li><Mark kind="inside" />Small</li>
+      <li><Mark kind="outside" />Wide</li>
+    </Legend>
+  </section>
+
+  <section aria-labelledby="g-tip">
+    <h2 id="g-tip">Tip</h2>
+    <div class="frame tips">
+      <Tip x={0} y={0}>A point</Tip>
+      <Tip x={0} y={150} above open="click or Enter">A session</Tip>
+    </div>
+  </section>
+
   <section aria-labelledby="g-collapsible">
     <h2 id="g-collapsible">Collapsible</h2>
     <Collapsible title="Closed" icon={Star}>Text</Collapsible>
     <Collapsible title="Open" open>Text</Collapsible>
+    <Collapsible title="Fine" icon={Star} tone="ok">Text</Collapsible>
+    <Collapsible title="A note" icon={Star} tone="warn">
+      {#snippet after()}
+        <Badge kind="warn">1 note</Badge>
+      {/snippet}
+      Text
+    </Collapsible>
+    <Collapsible title="Plain" look="plain" open>Text</Collapsible>
+    <Collapsible title="Line" look="line" open>Text</Collapsible>
   </section>
 
   <section aria-labelledby="g-toast">
@@ -311,11 +497,13 @@
   </section>
 
   <section aria-labelledby="g-over">
-    <h2 id="g-over">Sheet, ConfirmDialog</h2>
+    <h2 id="g-over">Sheet, ConfirmDialog, Dialog</h2>
     <div class="line">
       <Button onclick={() => (sheet = true)}>Open the sheet</Button>
       <Button onclick={() => (question = true)}>Open the question</Button>
       <Button onclick={() => (dialog = true)}>Open the warning</Button>
+      <Button onclick={() => (typing = true)}>Open the dialog</Button>
+      <Button onclick={() => (several = true)}>Open the answers</Button>
     </div>
   </section>
 
@@ -340,8 +528,34 @@
     </div>
   </section>
 
+  <section aria-labelledby="g-page">
+    <h2 id="g-page">PageHead, Dock</h2>
+    <PageHead title="Page" />
+    <PageHead title="Page" sub="A short line">
+      <Button>Action</Button>
+    </PageHead>
+    <div class="frame dock">
+      <Dock label="One action"><Button variant="primary">Go on</Button></Dock>
+    </div>
+    <div class="frame dock">
+      <Dock label="With a row above" wide>
+        {#snippet above()}
+          <Switch label="Save" checked />
+        {/snippet}
+        <span>State</span>
+        <Button>Stop</Button>
+      </Dock>
+    </div>
+  </section>
+
   <section aria-labelledby="g-nav">
-    <h2 id="g-nav">AppNav</h2>
+    <h2 id="g-nav">AppNav, TopBar</h2>
+    <div class="frame">
+      <TopBar recording={false} time="" settings onhome={none} />
+    </div>
+    <div class="frame">
+      <TopBar recording time="0:12" settings={false} onhome={none} />
+    </div>
     {#each [{}, { opening: true }, { live: true, time: '0:12' }] as state, i (i)}
       <div class="frame tabs">
         <AppNav where="tabs" onrecord={none} {...state} />
@@ -353,7 +567,33 @@
   </section>
 </div>
 
+{#snippet star()}
+  <Star size={20} aria-hidden="true" />
+{/snippet}
+
 <Sheet bind:open={sheet} title="Sheet">Text</Sheet>
+<Dialog
+  bind:open={typing}
+  title="Delete everything?"
+  icon={Star}
+  text="This cannot be undone."
+  cancel="Cancel"
+  cancelVariant="secondary"
+>
+  <Field id="g-confirm" label="Type DELETE to confirm" code bind:value={word} />
+  {#snippet actions()}
+    <Button variant="danger" onclick={none}>Delete everything</Button>
+  {/snippet}
+</Dialog>
+<Dialog bind:open={several} title="Sign out?" cancel="Cancel" stacked>
+  {#snippet description()}
+    <b>2 sessions waiting</b>
+  {/snippet}
+  {#snippet actions()}
+    <Button variant="primary" onclick={none}>Sync now</Button>
+    <Button onclick={none}>Sign out</Button>
+  {/snippet}
+</Dialog>
 <ConfirmDialog
   bind:open={question}
   title="Start again?"
@@ -401,6 +641,12 @@
   }
   .tabs {
     height: 120px;
+  }
+  .tips {
+    height: 160px;
+  }
+  .dock {
+    height: 140px;
   }
   .side {
     width: var(--sidebar-w);

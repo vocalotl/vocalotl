@@ -34,7 +34,10 @@
   import { claimsFor, comparableDay, otherSetupIds } from '../lib/claims';
   import ClaimMark from './ClaimMark.svelte';
   import ClaimsHow from './ClaimsHow.svelte';
-  import IconBadge from '../design/IconBadge.svelte';
+  import Empty from '../design/Empty.svelte';
+  import Legend from '../design/Legend.svelte';
+  import Mark from '../design/Mark.svelte';
+  import PageHead from '../design/PageHead.svelte';
   import Segmented from '../design/Segmented.svelte';
   import ChartSpline from '@lucide/svelte/icons/chart-spline';
   import Button from '../design/Button.svelte';
@@ -89,9 +92,7 @@
   const present = $derived(PASSAGES.filter((p) => counts[p.id] > 0));
   let picked = $state<PassageId | null>(null);
   const chosen = $derived<PassageId>(
-    picked && counts[picked] > 0
-      ? picked
-      : openingPassage(sessions ?? []),
+    picked && counts[picked] > 0 ? picked : openingPassage(sessions ?? []),
   );
   const oldest = $derived(allOldest.filter((s) => passageOf(s) === chosen));
   const elsewhere = $derived(allOldest.filter((s) => passageOf(s) !== chosen));
@@ -133,7 +134,9 @@
     )?.result.cues.scale ?? null,
   );
   const claims = $derived(
-    ready ? claimsFor(startSession ?? oldest[0], oldest[oldest.length - 1]) : null,
+    ready
+      ? claimsFor(startSession ?? oldest[0], oldest[oldest.length - 1])
+      : null,
   );
   const sameSince = $derived(comparableDay(oldest));
   const other = $derived(otherSetupIds(oldest));
@@ -141,8 +144,15 @@
   const byId = $derived(new Map(oldest.map((s) => [s.id, s])));
 
   const dayStr = (t: number, year = false) =>
-    dateText(t, year ? { year: 'always' } : { weekday: true, year: 'if-not-this-year' });
-  const since = $derived(allOldest.length ? dateText(allOldest[0].createdAt, { year: 'if-not-this-year' }) : '');
+    dateText(
+      t,
+      year ? { year: 'always' } : { weekday: true, year: 'if-not-this-year' },
+    );
+  const since = $derived(
+    allOldest.length
+      ? dateText(allOldest[0].createdAt, { year: 'if-not-this-year' })
+      : '',
+  );
   const range2 = (lo: number, hi: number, d: number) =>
     `${lo.toFixed(d)}–${hi.toFixed(d)}`;
   function tipOf(id: string) {
@@ -177,28 +187,39 @@
   };
 </script>
 
-{#if sessions !== null}
-  <div class="pagehead">
-    <h1>Progress</h1>
-    {#if sessions.length}
-      <span class="sub"
-        >{sessions.length}
-        {sessions.length === 1 ? 'session' : 'sessions'} since {since}</span
-      >
-    {/if}
-    <span class="spacer"></span>
-    {#if ready}
-      <Segmented label="Time range" bind:value={range} options={RANGES} />
-      <Button
-        variant="secondary"
-        icon={Target}
-        href={goal ? '#/goal/edit' : '#/goal'}
-        data-testid="set-target">Goal</Button
-      >
-    {/if}
+{#snippet picture()}
+  <div class="ghostchart" aria-hidden="true">
+    <Sparkline points={NO_POINTS} label="" />
   </div>
+{/snippet}
+
+{#if sessions !== null}
+  <PageHead
+    title="Progress"
+    sub={
+      sessions.length
+        ? `${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'} since ${since}`
+        : undefined
+    }
+    children={ready ? tools : undefined}
+  />
+  {#snippet tools()}
+    <Segmented label="Time range" bind:value={range} options={RANGES} />
+    <Button
+      variant="secondary"
+      icon={Target}
+      href={goal ? '#/goal/edit' : '#/goal'}
+      data-testid="set-target"
+      >Goal</Button
+    >
+  {/snippet}
   {#if present.length > 1}
-    <div class="pfilter" role="group" aria-label="Text" data-testid="passage-filter">
+    <div
+      class="pfilter"
+      role="group"
+      aria-label="Text"
+      data-testid="passage-filter"
+    >
       {#each present as p (p.id)}
         <button
           type="button"
@@ -206,7 +227,8 @@
           onclick={() => (picked = p.id)}
           data-testid="filter-{p.id}"
         >
-          <PassageMark id={p.id} size={24} />{p.name}<span class="c">{counts[p.id]}</span>
+          <PassageMark id={p.id} size={24} />{p.name
+          }<span class="c">{counts[p.id]}</span>
         </button>
       {/each}
     </div>
@@ -219,13 +241,17 @@
           <div>
             <b>Not compared</b>
             <div class="sm muted">
-              {reasonText(claims.why)}{#if sameSince}&nbsp;· same mic since {sameSince}{/if}
+              {reasonText(claims.why)
+              }{sameSince ? `\u00a0· same mic since ${sameSince}` : ''}
             </div>
           </div>
         </Card>
       {:else if claims}
         {#each [claims.pitch, claims.scale] as c (c.kind)}
-          <Card class="tcard" data-testid="trend-{c.kind === 'pitch' ? 'pitch' : 'scale'}">
+          <Card
+            class="tcard"
+            data-testid="trend-{c.kind === 'pitch' ? 'pitch' : 'scale'}"
+          >
             <ClaimMark verdict={c.verdict} size={44} />
             <div>
               <b>{c.name}: {c.words}</b>
@@ -280,101 +306,49 @@
         bind:origin
       />
     </div>
-    <div class="legend" data-testid="legend">
-      <span
-        ><svg width="18" height="14" aria-hidden="true">
-          <rect
-            x="5"
-            y="0"
-            width="8"
-            height="14"
-            rx="4"
-            fill="var(--accent-data)"
-            fill-opacity=".28"
-          />
-          <circle cx="9" cy="7" r="4" fill="var(--accent-data)" /></svg
-        >Session, 95% range</span
-      >
-      <span
-        ><svg width="22" height="6" aria-hidden="true">
-          <line
-            x1="0"
-            x2="22"
-            y1="3"
-            y2="3"
-            stroke="var(--text-muted)"
-            stroke-dasharray="6 4"
-          /></svg
-        >Start</span
-      >
+    <Legend above={4} data-testid="legend">
+      <li><Mark kind="session" />Session, 95% range</li>
+      <li><Mark kind="start-line" />Start</li>
       {#if other.size}
-        <span
-          ><svg width="16" height="16" aria-hidden="true">
-            <circle
-              cx="8"
-              cy="8"
-              r="5"
-              fill="var(--surface)"
-              stroke="var(--text-muted)"
-              stroke-width="2"
-              stroke-dasharray="3 2"
-            /></svg
-          >Other mic</span
-        >
+        <li><Mark kind="other-mic" />Other mic</li>
       {/if}
       {#if faintReson.length || faintPitch.length}
-        <span data-testid="legend-faint"
-          ><svg width="14" height="14" aria-hidden="true">
-            <rect
-              x="2"
-              y="2"
-              width="10"
-              height="10"
-              rx="2"
-              fill="none"
-              stroke="var(--warn)"
-              stroke-width="1.5"
-              stroke-dasharray="2 2"
-            /></svg
-          >{[...new Set(elsewhere.map((s) => passageInfo(s.passage).name))].join(', ')} · not compared</span
-        >
+        <li data-testid="legend-faint">
+          <Mark kind="not-compared" />{
+            [
+              ...new Set(
+                elsewhere.map((s) => passageInfo(s.passage).name),
+              ),
+            ].join(', ')
+          }
+          · not compared
+        </li>
       {/if}
       {#if hasTarget}
-        <span
-          ><svg width="18" height="12" aria-hidden="true">
-            <rect
-              width="18"
-              height="12"
-              rx="2"
-              fill="var(--accent-soft)"
-              stroke="var(--accent-data)"
-              stroke-dasharray="2 2"
-            /></svg
-          >Target</span
-        >
+        <li><Mark kind="target" />Target</li>
       {/if}
       {#if reference}
-        <span
-          ><GroupMark group="female" /><GroupMark group="male" />&nbsp;Typical
-          female / male range</span
-        >
+        <li>
+          <GroupMark group="female" /><GroupMark group="male" />&nbsp;Typical
+          female / male range
+        </li>
       {/if}
-    </div>
+    </Legend>
     <VoiceQualityProgress {oldest} />
   {:else if oldest.length === 1 && sessions.length > 0}
-    <section class="card empty" data-testid="one-session">
-      <IconBadge icon={ChartSpline} name="chart-spline" size={80} />
-      <div class="ghostchart" aria-hidden="true">
-        <Sparkline points={NO_POINTS} label="" />
-      </div>
-      <p class="lead">Make a new recording on another day to see a trend</p>
-      <p class="muted">
-        {#if sessions.length === 1}
-          You have one session so far. Charts appear after your second session.
-        {:else}
-          One session of this text so far. Charts appear after the second.
-        {/if}
-      </p>
+    <Empty
+      icon={ChartSpline}
+      name="chart-spline"
+      iconSize={80}
+      title="Make a new recording on another day to see a trend"
+      text={
+        sessions.length === 1
+          ? 'You have one session so far. Charts appear after your second session.'
+          : 'One session of this text so far. Charts appear after the second.'
+      }
+      {picture}
+      data-testid="one-session"
+    >
       <Button
         variant="secondary"
         icon={MicIcon}
@@ -382,18 +356,16 @@
         data-testid="one-record"
         >New recording</Button
       >
-    </section>
+    </Empty>
   {:else}
-    <section class="card empty" data-testid="no-sessions">
-      <IconBadge icon={ChartSpline} name="chart-spline" size={88} />
-      <div class="ghostchart" aria-hidden="true">
-        <Sparkline points={NO_POINTS} label="" />
-      </div>
-      <p class="lead">No sessions yet.</p>
-      <p class="muted">
-        Record on two different days to see a trend. Your sessions will be
-        listed here.
-      </p>
+    <Empty
+      icon={ChartSpline}
+      name="chart-spline"
+      title="No sessions yet."
+      text="Record on two different days to see a trend. Your sessions will be listed here."
+      {picture}
+      data-testid="no-sessions"
+    >
       <Button
         variant="secondary"
         icon={MicIcon}
@@ -401,7 +373,7 @@
         data-testid="empty-record"
         >New recording</Button
       >
-    </section>
+    </Empty>
   {/if}
   {#if sessions.length}
     <div class="lower">
@@ -418,27 +390,6 @@
 {/if}
 
 <style>
-  .pagehead {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--sp-4);
-    flex-wrap: wrap;
-  }
-  .pagehead h1 {
-    display: block;
-    margin: 0;
-    font-size: var(--fs-2xl);
-  }
-  .sub {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-  }
-  .spacer {
-    flex: 1;
-  }
-  .pagehead:has(:global(.seg)) {
-    align-items: center;
-  }
   /* The text control (docs/design/qa2-review-1.md, O5 option A): the texts you have sessions with as chips in a 2-column grid
      (mark, name, count); four texts are all visible at 390 px. */
   .pfilter {
@@ -468,7 +419,7 @@
     font-weight: var(--fw-medium);
     cursor: pointer;
   }
-  .pfilter button[aria-pressed='true'] {
+  .pfilter button[aria-pressed="true"] {
     border: 2px solid var(--accent);
     background: var(--accent-soft);
     padding: 0 calc(var(--sp-3) - 1px);
@@ -499,18 +450,6 @@
     flex-direction: column;
     gap: var(--sp-5);
   }
-  .legend {
-    display: flex;
-    gap: var(--sp-4);
-    flex-wrap: wrap;
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-  }
-  .legend span {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-icon);
-  }
   .lower {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -519,22 +458,6 @@
   }
   .lower > :global(*) {
     min-width: 0;
-  }
-  .empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: var(--sp-2);
-    padding: var(--sp-8) var(--sp-5);
-  }
-  .empty p {
-    margin: 0;
-  }
-  .lead {
-    font-family: var(--font-display);
-    font-size: var(--fs-lg);
-    font-weight: var(--fw-semibold);
   }
   .ghostchart {
     width: 100%;
@@ -547,12 +470,6 @@
     }
   }
   @media (max-width: 639px) {
-    .pagehead {
-      gap: var(--sp-3);
-    }
-    .pagehead > .spacer {
-      display: none;
-    }
     .trends > :global(.tcard) {
       padding: var(--sp-3);
     }

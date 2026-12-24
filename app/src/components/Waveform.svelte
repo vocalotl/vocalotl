@@ -1,6 +1,7 @@
 <script lang="ts">
   import { clock } from '../lib/level';
   import { onDestroy } from 'svelte';
+  import Card from '../design/Card.svelte';
   import ClipButton from './ClipButton.svelte';
   import { localPlayer, type LocalPlayer } from '../lib/localplayer.svelte';
   import { isRemoteAudio, loadAudio } from '../lib/storage';
@@ -113,52 +114,58 @@
 </script>
 
 {#if pk}
-  <div class="wave card" data-testid="waveform">
-    <ClipButton clip={id} what="your recording" {source} />
-    <div class="track">
-      <div
-        class="scrub"
-        bind:this={box}
-        role="slider"
-        tabindex="0"
-        aria-label="Position in your recording"
-        aria-valuemin="0"
-        aria-valuemax={Math.round(dur)}
-        aria-valuenow={Math.round(pos * dur)}
-        aria-valuetext="{clock(pos * dur)} of {clock(dur)}"
-        data-pos={pos.toFixed(3)}
-        onpointerdown={down}
-        onpointermove={move}
-        onpointerup={up}
-        onpointercancel={up}
-        onkeydown={key}
-      >
-        <svg
-          viewBox="0 0 {W} {H}"
-          preserveAspectRatio="none"
-          aria-hidden="true"
+  <Card pad="line" data-testid="waveform">
+    <div class="wave">
+      <ClipButton clip={id} what="your recording" {source} />
+      <div class="track">
+        <div
+          class="scrub"
+          bind:this={box}
+          role="slider"
+          tabindex="0"
+          aria-label="Position in your recording"
+          aria-valuemin="0"
+          aria-valuemax={Math.round(dur)}
+          aria-valuenow={Math.round(pos * dur)}
+          aria-valuetext="{clock(pos * dur)} of {clock(dur)}"
+          data-pos={pos.toFixed(3)}
+          onpointerdown={down}
+          onpointermove={move}
+          onpointerup={up}
+          onpointercancel={up}
+          onkeydown={key}
         >
-          {#each pk as p, i (i)}
-            <rect
-              class:played={(i + 0.5) / bins <= pos}
-              x={i * bw + bw * 0.18}
-              width={bw * 0.64}
-              y={H / 2 - Math.max(2, p * (H / 2 - 2))}
-              height={Math.max(4, p * (H - 4))}
-              rx={bw * 0.3}
-            />
-          {/each}
-        </svg>
-        <span class="head" style:left="{pos * 100}%" aria-hidden="true"></span>
+          <svg
+            viewBox="0 0 {W} {H}"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {#each pk as p, i (i)}
+              <rect
+                class:played={(i + 0.5) / bins <= pos}
+                x={i * bw + bw * 0.18}
+                width={bw * 0.64}
+                y={H / 2 - Math.max(2, p * (H / 2 - 2))}
+                height={Math.max(4, p * (H - 4))}
+                rx={bw * 0.3}
+              />
+            {/each}
+          </svg>
+          <span
+            class="head"
+            style:left="{pos * 100}%"
+            aria-hidden="true"
+          ></span>
+        </div>
       </div>
+      <span class="num small muted times" data-testid="wave-time"
+        >{clock(pos * dur)} / {clock(dur)}
+        {#if where}
+          <span> · {where}</span>
+        {/if}
+      </span>
     </div>
-    <span class="num small muted times" data-testid="wave-time"
-      >{clock(pos * dur)} / {clock(dur)}
-      {#if where}
-        <span> · {where}</span>
-      {/if}
-    </span>
-  </div>
+  </Card>
 {:else if remote}
   <p class="small muted" role="status" data-testid="audio-loading">
     Loading from Google Drive…
@@ -178,7 +185,7 @@
   .wave {
     display: flex;
     align-items: center;
-    gap: var(--sp-3);
+    gap: var(--sp-4);
   }
   .track {
     flex: 1;
@@ -228,13 +235,8 @@
     flex: none;
     white-space: nowrap;
   }
-  .wave {
-    padding: var(--sp-4) var(--sp-5);
-    gap: var(--sp-4);
-  }
   @media (max-width: 639px) {
     .wave {
-      padding: var(--sp-3);
       gap: var(--sp-3);
     }
   }

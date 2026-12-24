@@ -14,6 +14,8 @@
   } from '../lib/voicequality';
   import { REASON_TEXT } from '../lib/quality';
   import CardHead from '../design/CardHead.svelte';
+  import Legend from '../design/Legend.svelte';
+  import Mark from '../design/Mark.svelte';
   import Card from '../design/Card.svelte';
   import Badge from '../design/Badge.svelte';
   import VoiceQualityHow from './VoiceQualityHow.svelte';
@@ -37,7 +39,10 @@
   ];
   // Recordings counted for the "you have n" text: the most on one setup, either measure.
   const have = $derived(
-    Math.max(0, ...[vq.weight, vq.breath].flatMap((m) => m.points.map((p) => p.nOnSetup))),
+    Math.max(
+      0,
+      ...[vq.weight, vq.breath].flatMap((m) => m.points.map((p) => p.nOnSetup)),
+    ),
   );
   const ready = $derived(!!vq.weight.baseline || !!vq.breath.baseline);
   let howOpen = $state(false);
@@ -52,7 +57,10 @@
   const W = 720;
   function chart(m: VqMeasure) {
     const shown = m.points.filter(
-      (p) => p.state === 'compared' || p.state === 'device' || p.state === 'excluded',
+      (p) =>
+        p.state === 'compared' ||
+        p.state === 'device' ||
+        p.state === 'excluded',
     );
     // the strip under the chart holds the points that have no change from the baseline: other mic, or left out with no baseline on this setup
     const strip = (p: (typeof shown)[number]) =>
@@ -68,7 +76,9 @@
     const step = (W - L - R) / Math.max(n, 1);
     const x = (i: number) => L + step * (i + 0.5);
     const y = (v: number) =>
-      T + (H - T - B) * (1 - (Math.max(-span, Math.min(span, v)) + span) / (2 * span));
+      T +
+      (H - T - B) *
+        (1 - (Math.max(-span, Math.min(span, v)) + span) / (2 * span));
     const every = Math.max(1, Math.ceil(n / 7));
     const nb = shown.filter((p) => p.inBaseline).length;
     const hidden = m.points.filter(
@@ -89,7 +99,11 @@
     {#each CHARTS as ch (ch.kind)}
       {@const m = vq[ch.kind]}
       {@const c = chart(m)}
-      <Card as="section" aria-labelledby="vqp-{ch.kind}" data-testid="vq-chart-{ch.kind}">
+      <Card
+        as="section"
+        aria-labelledby="vqp-{ch.kind}"
+        data-testid="vq-chart-{ch.kind}"
+      >
         <CardHead
           icon={ch.icon}
           iconSize={16}
@@ -131,11 +145,25 @@
                 fill="var(--accent-soft)"
                 fill-opacity=".5"
               />
-              <text x={c.x(0) - c.step / 2 + (c.step * c.nb) / 2} y={T + 11} text-anchor="middle">Baseline</text>
+              <text
+                x={c.x(0) - c.step / 2 + (c.step * c.nb) / 2}
+                y={T + 11}
+                text-anchor="middle"
+                >Baseline</text
+              >
             {/if}
-            <line x1={L} x2={W - R} y1={c.y(0)} y2={c.y(0)} stroke="var(--text-muted)" stroke-width="1.5" />
+            <line
+              x1={L}
+              x2={W - R}
+              y1={c.y(0)}
+              y2={c.y(0)}
+              stroke="var(--text-muted)"
+              stroke-width="1.5"
+            />
             {#each [-c.span, 0, c.span] as t (t)}
-              <text x={L - 6} y={c.y(t) + 4} text-anchor="end">{mark(t)}{Math.abs(t)}</text>
+              <text x={L - 6} y={c.y(t) + 4} text-anchor="end"
+                >{mark(t)}{Math.abs(t)}</text
+              >
             {/each}
             <text x={L - 6} y={c.H - c.B + 22} text-anchor="end">dB</text>
             {#each c.shown as p, i (p.id)}
@@ -151,7 +179,13 @@
                   stroke-dasharray="3 2"
                 />
                 {#if p.state === 'excluded' && p.why}
-                  <text x={c.x(i)} y={c.H - c.B - 4} text-anchor="middle" data-testid="vq-hollow-label">{REASON_TEXT[p.why]}</text>
+                  <text
+                    x={c.x(i)}
+                    y={c.H - c.B - 4}
+                    text-anchor="middle"
+                    data-testid="vq-hollow-label"
+                    >{REASON_TEXT[p.why]}</text
+                  >
                 {/if}
               {:else if p.state === 'excluded' && p.why}
                 <!-- left out of the baseline and every comparison: hollow, dashed, named -->
@@ -165,7 +199,13 @@
                   stroke-dasharray="3 2"
                   data-testid="vq-hollow"
                 />
-                <text x={c.x(i)} y={c.y(p.change as number) - 12} text-anchor="middle" data-testid="vq-hollow-label">{REASON_TEXT[p.why]}</text>
+                <text
+                  x={c.x(i)}
+                  y={c.y(p.change as number) - 12}
+                  text-anchor="middle"
+                  data-testid="vq-hollow-label"
+                  >{REASON_TEXT[p.why]}</text
+                >
               {:else}
                 <circle
                   cx={c.x(i)}
@@ -177,27 +217,36 @@
                 />
               {/if}
               {#if i % c.every === 0}
-                <text x={c.x(i)} y={c.H - 6} text-anchor="middle">{day(p.t)}</text>
+                <text x={c.x(i)} y={c.H - 6} text-anchor="middle"
+                  >{day(p.t)}</text
+                >
               {/if}
             {/each}
           </svg>
           <div class="vqnum" data-testid="vq-caption-{ch.kind}">
-            {chartCaption(m)}{#if c.hidden}{chartCaption(m) ? ' · ' : ''}{c.hidden} not shown{/if}
+            {chartCaption(m)}
+            {#if c.hidden}
+              {chartCaption(m) ? ' · ' : ''}{c.hidden} not shown
+            {/if}
           </div>
         {/if}
       </Card>
     {/each}
-    <div class="legend">
-      <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="2" /></svg>Within noise</span>
-      <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="var(--accent-data)" /></svg>Outside band</span>
-      <span><svg width="22" height="14" aria-hidden="true"><rect x="1" y="2" width="20" height="10" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-dasharray="3 2" /></svg>Noise band</span>
-      {#if vq.weight.points.concat(vq.breath.points).some((p) => p.state === 'excluded')}
-        <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="3 2" /></svg>Not compared</span>
+    <Legend size="xs" near={2}>
+      <li><Mark kind="inside" />Within noise</li>
+      <li><Mark kind="outside" />Outside band</li>
+      <li><Mark kind="noise-band" />Noise band</li>
+      {#if vq.weight.points
+        .concat(vq.breath.points)
+        .some((p) => p.state === 'excluded')}
+        <li><Mark kind="other-mic" />Not compared</li>
       {/if}
-      {#if vq.weight.points.concat(vq.breath.points).some((p) => p.state === 'device')}
-        <span><svg width="16" height="16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="3 2" /></svg>Other mic</span>
+      {#if vq.weight.points
+        .concat(vq.breath.points)
+        .some((p) => p.state === 'device')}
+        <li><Mark kind="other-mic-session" />Other mic</li>
       {/if}
-    </div>
+    </Legend>
     <button type="button" class="linkbtn" onclick={() => (howOpen = true)}>
       <Info size={14} aria-hidden="true" />How this is measured
     </button>
@@ -258,18 +307,6 @@
   .vqgrey :global(svg) {
     color: var(--text-muted);
     flex: none;
-  }
-  .legend {
-    display: flex;
-    gap: var(--sp-4);
-    flex-wrap: wrap;
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-  }
-  .legend span {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
   }
   .linkbtn {
     display: inline-flex;

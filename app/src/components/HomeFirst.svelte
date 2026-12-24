@@ -5,7 +5,7 @@
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import IconBadge from '../design/IconBadge.svelte';
-  import FileLink from './FileLink.svelte';
+  import FileButton from '../design/FileButton.svelte';
   import MapPlot from './MapPlot.svelte';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import BookOpen from '@lucide/svelte/icons/book-open';
@@ -72,7 +72,7 @@
         data-testid="start-mic"
         >Start recording</Button
       >
-      <FileLink {onfile} />
+      <FileButton {onfile} />
     </div>
   </div>
   <div class="art">

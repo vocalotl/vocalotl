@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Collapsible from '../design/Collapsible.svelte';
+  import Notice from '../design/Notice.svelte';
   import type { Flag } from '../lib/quality';
   // `caveat`: the one place that says the checks are still being tested (the sound check result).
   let { flags, caveat = false }: { flags: Flag[]; caveat?: boolean } = $props();
@@ -7,18 +9,17 @@
 </script>
 
 {#if problems.length === 0}
-  <p class="notice info" role="status">No problems found.</p>
+  <Notice as="p" kind="info" role="status">No problems found.</Notice>
 {:else}
   <ul class="flags" data-testid="problems">
     {#each problems as f (f.id)}
-      <li class="notice">
+      <Notice as="li">
         <strong>{f.title}</strong>
         <p>{f.fix}</p>
-        <details class="small">
-          <summary>How this affects your numbers</summary>
+        <Collapsible look="line" title="How this affects your numbers">
           {f.effect}
-        </details>
-      </li>
+        </Collapsible>
+      </Notice>
     {/each}
   </ul>
 {/if}

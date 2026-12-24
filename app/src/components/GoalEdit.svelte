@@ -20,7 +20,11 @@
   import ClipButton from './ClipButton.svelte';
   import Button from '../design/Button.svelte';
   import Collapsible from '../design/Collapsible.svelte';
+  import Choice from '../design/Choice.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
+  import Field from '../design/Field.svelte';
+  import Legend from '../design/Legend.svelte';
+  import Mark from '../design/Mark.svelte';
   import Sheet from '../design/Sheet.svelte';
   import IconButton from '../design/IconButton.svelte';
   import {
@@ -159,15 +163,12 @@
     </div>
     <div class="twocol">
       <div class="col" style="gap: var(--sp-5)">
-        <Card as="section" aria-labelledby="gn">
+        <Card as="section" aria-label="Name">
           <div class="fieldrow">
-            <div class="col" style="gap: 4px; flex: 1; min-width: 240px">
-              <label for="goal-name" class="sm" id="gn" style="font-weight: 600"
-                >Name</label
-              >
-              <input
+            <div class="name">
+              <Field
                 id="goal-name"
-                class="textin"
+                label="Name"
                 maxlength="60"
                 bind:value={g.name}
                 data-testid="goal-name"
@@ -239,43 +240,20 @@
             h={260}
             label="Your goal on the map. {goalBands.f0 ? `Target pitch ${goalBands.f0[0]} to ${goalBands.f0[1]} Hz. ` : ''}{goalBands.sc ? `Target resonance ${goalBands.sc[0]} to ${goalBands.sc[1]}. ` : ''}"
           />
-          <ul class="legend xs">
+          <Legend size="xs" gap={3} near={1} above={2}>
             {#if nowV}
-              <li><span class="mk you"></span>Now</li>
+              <li><Mark kind="you" />Now</li>
             {/if}
             {#if baseV}
-              <li>
-                <svg width="12" height="12" aria-hidden="true">
-                  <path
-                    d="M6 1L11 6L6 11L1 6Z"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  /></svg
-                >Start
-              </li>
+              <li><Mark kind="start" />Start</li>
             {/if}
             {#if goalBands.f0 || goalBands.sc}
-              <li>
-                <svg width="16" height="12" aria-hidden="true">
-                  <rect
-                    x="1"
-                    y="1"
-                    width="14"
-                    height="10"
-                    rx="2"
-                    fill="none"
-                    stroke="var(--accent-data)"
-                    stroke-width="1.5"
-                    stroke-dasharray="3 2"
-                  /></svg
-                >Target
-              </li>
+              <li><Mark kind="target-outline" />Target</li>
             {/if}
             {#if favVoices.length}
               <li><Star size={12} aria-hidden="true" />Favourite</li>
             {/if}
-          </ul>
+          </Legend>
         </Card>
         <Card as="section" aria-labelledby="gb">
           <CardHead icon={Flag} title="Start point" id="gb" />
@@ -311,12 +289,11 @@
           </div>
         </Card>
         <Card as="section" aria-labelledby="gf">
-          <div class="card-head">
-            <span class="ico"><Star size={18} aria-hidden="true" /></span>
-            <h2 id="gf">Favourite voices</h2>
-            <span class="spacer"></span>
-            <span class="xs muted">{favVoices.length} of 10</span>
-          </div>
+          <CardHead icon={Star} title="Favourite voices" id="gf" wrap={false}>
+            {#snippet end()}
+              <span class="xs muted">{favVoices.length} of 10</span>
+            {/snippet}
+          </CardHead>
           {#if favVoices.length}
             <div class="list">
               {#each favVoices.slice(0, 3) as v, i (v.clip)}
@@ -382,29 +359,19 @@
 </GoalShell>
 
 <Sheet bind:open={sheet} title="Start point">
-  <div class="list" role="radiogroup" aria-label="Start session">
-    {#each [...sessions].reverse() as s (s.id)}
-      <button
-        type="button"
-        class="pick"
-        role="radio"
-        aria-checked={s.id === sl.base?.id}
-        onclick={() => pickBase(s.id)}
-        data-testid="base-{s.id}"
-      >
-        <span class="rd" aria-hidden="true"></span>
-        <span class="num">{day(s.createdAt)}</span>
-        <span class="muted num"
-          >{
-            Number.isFinite(s.result.cues.f0MedianHz)
-              ? `${s.result.cues.f0MedianHz.toFixed(0)} Hz`
-              : ''
-          }
-          · {resPct(s.result.cues.scale)} %</span
-        >
-      </button>
-    {/each}
-  </div>
+  <Choice
+    look="row"
+    press
+    aria-label="Start session"
+    options={[...sessions].reverse().map((s) => ({
+      id: s.id,
+      name: day(s.createdAt),
+      text: `${Number.isFinite(s.result.cues.f0MedianHz) ? `${s.result.cues.f0MedianHz.toFixed(0)} Hz` : ''} · ${resPct(s.result.cues.scale)} %`,
+      testid: `base-${s.id}`,
+    }))}
+    value={sl.base?.id}
+    onpick={pickBase}
+  />
 </Sheet>
 <ConfirmDialog
   bind:open={removing}
@@ -454,25 +421,13 @@
     align-items: center;
     flex-wrap: wrap;
   }
-  .textin {
-    height: var(--touch);
-    padding: 0 var(--sp-3);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--r-sm);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-weight: var(--fw-medium);
-    min-width: 260px;
-    width: 100%;
+  .name {
+    flex: 1;
+    min-width: 240px;
   }
-  .textin:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-  @media (max-width: 639px) {
-    .textin {
-      min-width: 0;
+  @media (min-width: 640px) {
+    .name {
+      min-width: 260px;
     }
   }
   .chosen {
@@ -492,42 +447,6 @@
     display: inline-flex;
     align-items: center;
     padding: 0 var(--sp-2);
-  }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-3);
-  }
-  .card-head h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-  }
-  .ico {
-    color: var(--text-muted);
-    display: grid;
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-3);
-    list-style: none;
-    margin: var(--sp-2) 0 0;
-    padding: 0;
-    color: var(--text-muted);
-  }
-  .legend li {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-  }
-  .mk.you {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    background: var(--you);
-    transform: rotate(45deg) scale(0.8);
-    border: 2px solid var(--you-ring);
   }
   .list {
     display: flex;
@@ -554,37 +473,5 @@
   .side :global(.compare) {
     margin-top: var(--sp-2);
     width: 100%;
-  }
-  .pick {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    min-height: var(--touch);
-    padding: 0 var(--sp-2);
-    border: 0;
-    border-top: 1px solid var(--border);
-    background: transparent;
-    font: inherit;
-    color: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .pick .rd {
-    width: 20px;
-    height: 20px;
-    border-radius: var(--r-full);
-    border: 2px solid var(--border-strong);
-    display: grid;
-    place-items: center;
-  }
-  .pick[aria-checked="true"] .rd {
-    border-color: var(--accent);
-  }
-  .pick[aria-checked="true"] .rd::after {
-    content: "";
-    width: 9px;
-    height: 9px;
-    border-radius: var(--r-full);
-    background: var(--accent);
   }
 </style>

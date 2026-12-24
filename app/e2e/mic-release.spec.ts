@@ -298,7 +298,7 @@ test('Skip while the sound check is analysed stays on the passage', async ({ pag
 // A take that is recording goes on while the person is on another page: the navigation's Stop with the timer, and on a
 // phone the "REC" badge, say so (docs/design/design-system.md).
 const stopButton = (page: Page) =>
-  page.getByRole('button', { name: /^Stop recording, \d+:\d\d$/ });
+  page.getByRole('button', { name: /^Stop · \d+:\d\d, recording$/ });
 const badge = (page: Page) =>
   page.getByRole('status').filter({ hasText: /REC \d+:\d\d$/ });
 const WIDTHS = [

@@ -2,6 +2,7 @@
   // Focus-mode frame of the goal screens: header (close or back, steps or a title), a centred column, a dock with the one
   // main action. Mockups: docs/design/mockups/goal-start.html, goal-edit.html.
   import { onMount, type Snippet } from 'svelte';
+  import Dock from '../design/Dock.svelte';
   import FocusHeader from '../design/FocusHeader.svelte';
   import { media } from '../lib/media.svelte';
   let {
@@ -38,9 +39,9 @@
 >
   {@render children()}
 </main>
-<section class="dock" aria-label="Actions">
-  <div class="in">{@render dock()}</div>
-</section>
+<Dock label="Actions">
+  <div class="act">{@render dock()}</div>
+</Dock>
 
 <style>
   .gmain {
@@ -64,33 +65,10 @@
   .gmain:focus {
     outline: none;
   }
-  .dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: var(--z-nav);
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    box-shadow: var(--elev-3);
-  }
-  .in {
-    max-width: 760px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-5);
-    padding: var(--sp-4) var(--sp-6);
-  }
-  .in > :global(.btn) {
-    flex: 1;
+  .act {
+    display: grid;
+    width: 100%;
     max-width: 420px;
     margin: 0 auto;
-  }
-  @media (max-width: 639px) {
-    .in {
-      gap: var(--sp-3);
-      padding: var(--sp-3) var(--sp-4);
-    }
   }
 </style>

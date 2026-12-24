@@ -37,7 +37,6 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import History from '@lucide/svelte/icons/history';
-  import { AlertDialog } from 'bits-ui';
   import Unplug from '@lucide/svelte/icons/unplug';
   import WifiOff from '@lucide/svelte/icons/wifi-off';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -68,6 +67,9 @@
   import { registeredDestinations } from '../lib/destination';
   import { storageSettings, updateSettings } from '../lib/settingsStore.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
+  import Dialog from '../design/Dialog.svelte';
+  import PageHead from '../design/PageHead.svelte';
+  import Row from '../design/Row.svelte';
   import type { Theme } from '../design/theme';
   import { downloadExport } from '../lib/download';
   import { localPlayer } from '../lib/localplayer.svelte';
@@ -283,7 +285,13 @@
     void sessionsRev.n;
     if (cloud) void refreshDriveUi();
   });
-  const SYNC_ICON = { ok: CloudCheck, pending: CloudUpload, failed: CloudOff, reconnect: Unplug, offline: WifiOff };
+  const SYNC_ICON = {
+    ok: CloudCheck,
+    pending: CloudUpload,
+    failed: CloudOff,
+    reconnect: Unplug,
+    offline: WifiOff,
+  };
   const driveSignedOut = $derived(driveUi.signedOut);
   const view = $derived(syncView());
   const SyncIcon = $derived(SYNC_ICON[view.key]);
@@ -296,7 +304,10 @@
       if (!hasToken()) await signIn();
       return await f();
     } catch (e) {
-      onMessage(e instanceof Error ? e.message : 'Google Drive did not answer.', 'error');
+      onMessage(
+        e instanceof Error ? e.message : 'Google Drive did not answer.',
+        'error',
+      );
     } finally {
       driveBusy = false;
       await refreshDriveUi();
@@ -308,12 +319,19 @@
   }
   async function doMove() {
     const r = await moveAllToDrive();
-    onMessage(r === 'done' ? 'Moved to Google Drive.' : 'Not moved yet. Sync again when you are signed in.');
+    onMessage(
+      r === 'done'
+        ? 'Moved to Google Drive.'
+        : 'Not moved yet. Sync again when you are signed in.',
+    );
     bumpSessions();
   }
   const moveText = $derived.by(() => {
     const { sessions: s, recordings: r } = driveUi.movable;
-    const parts = [r ? plural(r, 'recording') : '', s ? plural(s, 'session') : ''].filter(Boolean);
+    const parts = [
+      r ? plural(r, 'recording') : '',
+      s ? plural(s, 'session') : '',
+    ].filter(Boolean);
     return `Move ${parts.join(' · ')}`;
   });
   const showMove = $derived(
@@ -353,9 +371,7 @@
   const totalBytes = $derived(sorted.reduce((n, x) => n + x.bytes, 0));
   const dayText = (id: string) => {
     const s = sessions.find((x) => x.id === id);
-    return s
-      ? dateText(s.createdAt, { year: 'always' })
-      : id.slice(0, 8);
+    return s ? dateText(s.createdAt, { year: 'always' }) : id.slice(0, 8);
   };
   const saveBlob = (blob: Blob, name: string) => {
     const a = document.createElement('a');
@@ -368,19 +384,38 @@
     const bytes = await withDrive(() => fetchRemote(kind, id));
     if (!bytes) return;
     if (kind === 'progress')
-      saveBlob(new Blob([bytes as BlobPart], { type: 'application/json' }), `vocalotl-session-${id}.json`);
+      saveBlob(
+        new Blob([bytes as BlobPart], { type: 'application/json' }),
+        `vocalotl-session-${id}.json`,
+      );
     else {
-      const pcm = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      const pcm = new Int16Array(
+        bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength,
+        ),
+      );
       const rate = sessions.find((x) => x.id === id)?.audio?.rate ?? STORE_RATE;
-      saveBlob(new Blob([encodeWav(pcm, rate) as BlobPart], { type: 'audio/wav' }), `vocalotl-recording-${id}.wav`);
+      saveBlob(
+        new Blob([encodeWav(pcm, rate) as BlobPart], { type: 'audio/wav' }),
+        `vocalotl-recording-${id}.wav`,
+      );
     }
   }
   // Delete in the list removes the Drive copy only, and always asks: "Stays on this device." (a recording that exists only
   // in Drive says it is the only copy).
   let driveDelOpen = $state(false);
-  let driveDel = $state<{ kind: 'progress' | 'recording'; id: string; only: boolean } | null>(null);
+  let driveDel = $state<{
+    kind: 'progress' | 'recording';
+    id: string;
+    only: boolean;
+  } | null>(null);
   async function deleteOne(kind: 'progress' | 'recording', id: string) {
-    driveDel = { kind, id, only: kind === 'recording' && (await recordingOnlyInDrive(id)) };
+    driveDel = {
+      kind,
+      id,
+      only: kind === 'recording' && (await recordingOnlyInDrive(id)),
+    };
     driveDelOpen = true;
   }
   async function doDeleteOne(kind: 'progress' | 'recording', id: string) {
@@ -392,7 +427,11 @@
     localPlayer.forget(id);
     bumpSessions();
     await loadItems(true);
-    onMessage(kind === 'recording' ? 'Deleted the recording from Drive.' : 'Deleted from Drive.');
+    onMessage(
+      kind === 'recording'
+        ? 'Deleted the recording from Drive.'
+        : 'Deleted from Drive.',
+    );
   }
   // keep the list current after a change elsewhere (a sync, a delete of recordings)
   $effect(() => {
@@ -418,7 +457,9 @@
   }
   const waitingText = $derived.by(() => {
     const { sessions: s, recordings: r } = driveUi.pendingParts;
-    return [s ? plural(s, 'session') : '', r ? plural(r, 'recording') : ''].filter(Boolean).join(', ');
+    return [s ? plural(s, 'session') : '', r ? plural(r, 'recording') : '']
+      .filter(Boolean)
+      .join(', ');
   });
   async function syncFromDialog() {
     outOpen = false;
@@ -433,7 +474,9 @@
     if (n === undefined) return;
     for (const s of sessions) localPlayer.forget(s.id);
     clearAudioCache();
-    onMessage(`Deleted ${plural(n, 'recording')} from Google Drive. Your results are kept.`);
+    onMessage(
+      `Deleted ${plural(n, 'recording')} from Google Drive. Your results are kept.`,
+    );
     bumpSessions();
     if (viewOpen) await loadItems(true);
   }
@@ -456,25 +499,23 @@
     map: 'Voices on the map, not your results',
     off: 'Not shown',
   };
-  const perceptionShown = $derived(perception.setting === 'ask' ? 'map' : perception.setting);
+  const perceptionShown = $derived(
+    perception.setting === 'ask' ? 'map' : perception.setting,
+  );
 </script>
 
 <div class="set" data-testid="settings">
-  <header class="pagehead"><h1>Settings</h1></header>
+  <PageHead title="Settings" />
 
-  <Card as="section" class="group" aria-labelledby="g-appearance">
+  <Card as="section" pad="none" aria-labelledby="g-appearance">
     <h2 id="g-appearance">Appearance</h2>
-    <div class="srow">
-      <span class="ic"><SunMoon size={20} aria-hidden="true" /></span>
-      <div class="t">
-        <b>Theme</b><span>{themeNote}</span>
-      </div>
+    <Row icon={SunMoon} title="Theme" text={themeNote}>
       <Segmented
         label="Theme"
         options={THEMES}
         bind:value={() => theme, (v) => onTheme(v as Theme)}
       />
-    </div>
+    </Row>
   </Card>
 
   <h2 class="sr-only">Your data</h2>
@@ -490,132 +531,215 @@
     idPrefix="set"
   />
 
-
   {#if cloud && driveUi.linked}
-    <Card as="section" class="group" aria-labelledby="g-drive" data-testid="drive-group">
+    <Card
+      as="section"
+      pad="none"
+      aria-labelledby="g-drive"
+      data-testid="drive-group"
+    >
       <h2 id="g-drive">{cloud.displayName}</h2>
-      <div class="srow">
-        <span class="ic"><Cloud size={20} aria-hidden="true" /></span>
-        <div class="t"></div>
-        <div class="btns">
-          <Button variant="secondary" icon={LogOut} onclick={askSignOut} data-testid="sign-out">Sign out</Button>
-        </div>
-      </div>
+      <Row icon={Cloud}>
+        <Button
+          variant="secondary"
+          icon={LogOut}
+          onclick={askSignOut}
+          data-testid="sign-out"
+          >Sign out</Button
+        >
+      </Row>
       {#if driveUi.conflicts > 0}
         <div class="notice" role="status" data-testid="drive-conflict">
           <span class="nic"><GitFork size={20} aria-hidden="true" /></span>
           <div class="t">
             <b>{driveUi.conflicts} changed on two devices</b>
             <span>
-              Drive copy kept{#if conflictNames.length}: {conflictNames.join(', ')}{/if}
+              Drive copy kept
+              {#if conflictNames.length}
+                : {conflictNames.join(', ')}
+              {/if}
             </span>
           </div>
-          <Button variant="ghost" onclick={() => void dismissConflicts()} data-testid="conflict-ok">Got it</Button>
+          <Button
+            variant="ghost"
+            onclick={() => void dismissConflicts()}
+            data-testid="conflict-ok"
+            >Got it</Button
+          >
         </div>
       {/if}
-      <div class="srow" data-testid="sync-row" data-sync={view.key}>
-        <span class="ic"><SyncIcon size={20} aria-hidden="true" /></span>
-        <div class="t">
+      <Row icon={SyncIcon} data-testid="sync-row" data-sync={view.key}>
+        {#snippet words()}
           <b role="status" data-testid="sync-title">{view.title}</b>
           <span data-testid="sync-detail">{view.detail}</span>
-        </div>
-        <div class="btns">
-          {#if view.key === 'reconnect'}
-            <Button
-              variant="primary"
-              icon={Cloud}
-              disabled={framed || driveBusy || driveUi.busy}
-              onclick={doSync}
-              aria-label="Sign in with Google"
-              data-testid="sync-signin">Sign in</Button
-            >
-          {:else}
-            <Button
-              variant={view.key === 'ok' || view.key === 'offline' ? 'secondary' : 'primary'}
-              icon={RefreshCw}
-              disabled={driveBusy || driveUi.busy}
-              onclick={doSync}
-              data-testid="sync-now"
-              >{driveUi.busy ? 'Syncing' : view.key === 'failed' ? 'Retry' : 'Sync now'}</Button
-            >
-          {/if}
-          {#if view.key === 'failed'}
-            <Button
-              variant="secondary"
-              icon={Info}
-              onclick={() => (showDetails = !showDetails)}
-              aria-expanded={showDetails}
-              data-testid="sync-details">Details</Button
-            >
-          {/if}
-        </div>
-      </div>
+        {/snippet}
+        {#if view.key === 'reconnect'}
+          <Button
+            variant="primary"
+            icon={Cloud}
+            disabled={framed || driveBusy || driveUi.busy}
+            onclick={doSync}
+            aria-label="Sign in with Google"
+            data-testid="sync-signin"
+            >Sign in</Button
+          >
+        {:else}
+          <Button
+            variant={
+              view.key === 'ok' || view.key === 'offline'
+                ? 'secondary'
+                : 'primary'
+            }
+            icon={RefreshCw}
+            disabled={driveBusy || driveUi.busy}
+            onclick={doSync}
+            data-testid="sync-now"
+            >{
+              driveUi.busy
+                ? 'Syncing'
+                : view.key === 'failed'
+                  ? 'Retry'
+                  : 'Sync now'
+            }</Button
+          >
+        {/if}
+        {#if view.key === 'failed'}
+          <Button
+            variant="secondary"
+            icon={Info}
+            onclick={() => (showDetails = !showDetails)}
+            aria-expanded={showDetails}
+            data-testid="sync-details"
+            >Details</Button
+          >
+        {/if}
+      </Row>
       {#if view.key === 'failed' && showDetails}
-        <div class="srow detail" data-testid="sync-detail-more">
-          <span class="ic"></span>
-          <div class="t">
-            <span>{driveUi.error?.message} Nothing lost: it uploads at the next sync.</span>
-          </div>
-        </div>
+        <Row class="detail" data-testid="sync-detail-more">
+          {#snippet words()}
+            <span
+              >{driveUi.error?.message} Nothing lost: it uploads at the next
+              sync.</span
+            >
+          {/snippet}
+        </Row>
       {/if}
       {#if showMove}
-        <div class="srow" data-testid="move-row">
-          <span class="ic"><HardDriveDownload size={20} aria-hidden="true" /></span>
-          <div class="t"><b>{moveText}</b></div>
-          <div class="btns">
-            <Button variant="primary" disabled={driveBusy || driveUi.busy} onclick={doMove} data-testid="move">Move</Button>
-            <Button variant="secondary" onclick={() => void keepHere()} data-testid="keep-here">Keep here</Button>
-          </div>
-        </div>
+        <Row icon={HardDriveDownload} title={moveText} data-testid="move-row">
+          <Button
+            variant="primary"
+            disabled={driveBusy || driveUi.busy}
+            onclick={doMove}
+            data-testid="move"
+            >Move</Button
+          >
+          <Button
+            variant="secondary"
+            onclick={() => void keepHere()}
+            data-testid="keep-here"
+            >Keep here</Button
+          >
+        </Row>
       {/if}
-      <div class="srow">
-        <span class="ic"><FolderLock size={20} aria-hidden="true" /></span>
-        <div class="t"><b>Saved copies</b></div>
-        <Button variant="secondary" aria-expanded={viewOpen} disabled={driveBusy && !viewOpen} onclick={toggleView} data-testid="drive-view">{viewOpen ? 'Hide' : 'View'}</Button>
-      </div>
+      <Row icon={FolderLock} title="Saved copies">
+        <Button
+          variant="secondary"
+          aria-expanded={viewOpen}
+          disabled={driveBusy && !viewOpen}
+          onclick={toggleView}
+          data-testid="drive-view"
+          >{viewOpen ? 'Hide' : 'View'}</Button
+        >
+      </Row>
       {#if viewOpen}
         <div class="lhead" data-testid="drive-list-head">
           <b>
-            {#if items}{items.length} · {size(totalBytes)}{:else}Saved in Drive{/if}
+            {#if items}
+              {items.length} · {size(totalBytes)}
+            {:else}
+              Saved in Drive
+            {/if}
           </b>
-          <Button variant="ghost" icon={RefreshCw} disabled={driveBusy} onclick={() => loadItems()} data-testid="drive-refresh">Refresh</Button>
+          <Button
+            variant="ghost"
+            icon={RefreshCw}
+            disabled={driveBusy}
+            onclick={() => loadItems()}
+            data-testid="drive-refresh"
+            >Refresh</Button
+          >
         </div>
-        <ul class="items" aria-label="Saved in Google Drive" data-testid="drive-items">
+        <ul
+          class="items"
+          aria-label="Saved in Google Drive"
+          data-testid="drive-items"
+        >
           {#if loadError}
-            <li class="srow" data-testid="drive-error">
-              <span class="ic"><CloudOff size={20} aria-hidden="true" /></span>
-              <div class="t"><b>Could not load</b></div>
-              <Button variant="primary" icon={RefreshCw} onclick={() => loadItems()} data-testid="drive-retry">Retry</Button>
-            </li>
+            <Row
+              as="li"
+              icon={CloudOff}
+              title="Could not load"
+              data-testid="drive-error"
+            >
+              <Button
+                variant="primary"
+                icon={RefreshCw}
+                onclick={() => loadItems()}
+                data-testid="drive-retry"
+                >Retry</Button
+              >
+            </Row>
           {:else if items === null}
-            <li class="srow" data-testid="drive-loading" aria-busy="true">
-              <span class="ic"><LoaderCircle size={20} aria-hidden="true" /></span>
-              <div class="t"><b>Loading</b></div>
-            </li>
+            <Row
+              as="li"
+              icon={LoaderCircle}
+              title="Loading"
+              data-testid="drive-loading"
+              aria-busy="true"
+            />
           {:else if items.length === 0}
-            <li class="srow" data-testid="drive-empty">
-              <span class="ic"><Cloud size={20} aria-hidden="true" /></span>
-              <div class="t"><b>Nothing saved</b></div>
-            </li>
+            <Row
+              as="li"
+              icon={Cloud}
+              title="Nothing saved"
+              data-testid="drive-empty"
+            />
           {:else}
             {#each shown as it (it.kind + it.id)}
-              <li class="srow" data-testid="drive-item" data-kind={it.kind}>
-                <span class="ic">
-                  {#if it.kind === 'recording'}<AudioLines size={20} aria-hidden="true" />{:else}<History size={20} aria-hidden="true" />{/if}
-                </span>
-                <div class="t">
-                  <b>{it.kind === 'recording' ? 'Recording' : 'Session'} · {dayText(it.id)}</b>
-                  <span>{size(it.bytes)}</span>
-                </div>
-                <div class="btns">
-                  <Button variant="secondary" icon={Download} aria-label="Download {it.kind === 'recording' ? 'recording' : 'session'}, {dayText(it.id)}" disabled={driveBusy} onclick={() => downloadItem(it.kind, it.id)}>Download</Button>
-                  <Button variant="danger-outline" icon={Trash2} aria-label="Delete {it.kind === 'recording' ? 'recording' : 'session'}, {dayText(it.id)}" disabled={driveBusy || framed} onclick={() => deleteOne(it.kind, it.id)}>Delete</Button>
-                </div>
-              </li>
+              <Row
+                as="li"
+                icon={it.kind === 'recording' ? AudioLines : History}
+                title="{it.kind === 'recording' ? 'Recording' : 'Session'} · {dayText(it.id)}"
+                text={size(it.bytes)}
+                data-testid="drive-item"
+                data-kind={it.kind}
+              >
+                <Button
+                  variant="secondary"
+                  icon={Download}
+                  aria-label="Download {it.kind === 'recording' ? 'recording' : 'session'}, {dayText(it.id)}"
+                  disabled={driveBusy}
+                  onclick={() => downloadItem(it.kind, it.id)}
+                  >Download</Button
+                >
+                <Button
+                  variant="danger-outline"
+                  icon={Trash2}
+                  aria-label="Delete {it.kind === 'recording' ? 'recording' : 'session'}, {dayText(it.id)}"
+                  disabled={driveBusy || framed}
+                  onclick={() => deleteOne(it.kind, it.id)}
+                  >Delete</Button
+                >
+              </Row>
             {/each}
             {#if !showAll && sorted.length > SHOWN}
-              <li class="srow more">
-                <Button variant="ghost" onclick={() => (showAll = true)} data-testid="drive-more">Show {sorted.length - SHOWN} more</Button>
+              <li class="more">
+                <Button
+                  variant="ghost"
+                  onclick={() => (showAll = true)}
+                  data-testid="drive-more"
+                  >Show {sorted.length - SHOWN} more</Button
+                >
               </li>
             {/if}
           {/if}
@@ -623,24 +747,39 @@
       {/if}
     </Card>
   {:else if cloud && driveSignedOut}
-    <Card as="section" class="group" aria-labelledby="g-drive" data-testid="drive-signedout">
+    <Card
+      as="section"
+      pad="none"
+      aria-labelledby="g-drive"
+      data-testid="drive-signedout"
+    >
       <h2 id="g-drive">{cloud.displayName}</h2>
-      <div class="srow">
-        <span class="ic"><Unplug size={20} aria-hidden="true" /></span>
-        <div class="t">
+      <Row icon={Unplug}>
+        {#snippet words()}
           <b>Signed out</b>
-          {#if driveUi.pending > 0}<span data-testid="signedout-waiting">{waitingText} waiting on this device</span>{/if}
-        </div>
-        <Button variant="primary" icon={Cloud} disabled={framed || driveBusy} onclick={() => void doSync()} aria-label="Sign in with Google" data-testid="signedout-signin">Sign in</Button>
-      </div>
+          {#if driveUi.pending > 0}
+            <span data-testid="signedout-waiting"
+              >{waitingText} waiting on this device</span
+            >
+          {/if}
+        {/snippet}
+        <Button
+          variant="primary"
+          icon={Cloud}
+          disabled={framed || driveBusy}
+          onclick={() => void doSync()}
+          aria-label="Sign in with Google"
+          data-testid="signedout-signin"
+          >Sign in</Button
+        >
+      </Row>
     </Card>
   {/if}
 
-  <Card as="section" class="group" id="del" aria-labelledby="g-delete">
+  <Card as="section" pad="none" id="del" aria-labelledby="g-delete">
     <h2 id="g-delete">Delete</h2>
-    <div class="srow">
-      <span class="ic"><HardDrive size={20} aria-hidden="true" /></span>
-      <div class="t" data-testid="storage">
+    <Row icon={HardDrive} data-testid="storage">
+      {#snippet words()}
         <b>Recordings on this device</b>
         <span data-testid="storage-summary">
           {#if stats}
@@ -650,7 +789,7 @@
             This browser does not allow saving.
           {/if}
         </span>
-      </div>
+      {/snippet}
       <Button
         variant="danger-outline"
         aria-label="Delete recordings on this device"
@@ -658,25 +797,20 @@
         data-testid="delete-recordings"
         >Delete</Button
       >
-    </div>
+    </Row>
     {#if cloud}
-      <div class="srow" class:dis={!driveUi.linked}>
-        <span class="ic"><Cloud size={20} aria-hidden="true" /></span>
-        <div class="t"><b>Drive recordings</b></div>
+      <Row icon={Cloud} title="Drive recordings" dim={!driveUi.linked}>
         <Button
           variant="danger-outline"
           aria-label="Delete recordings in {cloud.displayName}"
           disabled={!driveUi.linked || framed || driveBusy}
           onclick={() => (cloudRecOpen = true)}
-          data-testid="delete-cloud-recordings">Delete</Button
+          data-testid="delete-cloud-recordings"
+          >Delete</Button
         >
-      </div>
+      </Row>
     {/if}
-    <div class="srow danger-row">
-      <span class="ic"><Trash2 size={20} aria-hidden="true" /></span>
-      <div class="t">
-        <b>Everything</b>
-      </div>
+    <Row icon={Trash2} title="Everything" danger>
       <Button
         variant="danger"
         disabled={framed}
@@ -684,114 +818,135 @@
         data-testid="delete-everything"
         >Delete everything</Button
       >
-    </div>
+    </Row>
   </Card>
 
-  <Card as="section" class="group" aria-labelledby="g-export">
+  <Card as="section" pad="none" aria-labelledby="g-export">
     <h2 id="g-export">Export and import</h2>
-    <div class="srow">
-      <span class="ic"><Download size={20} aria-hidden="true" /></span>
-      <div class="t"><b>Export</b></div>
+    <Row icon={Download} title="Export">
       <div class="ctl">
         <Switch bind:checked={withRecordings} label="Include recordings" />
         <Button icon={Download} onclick={doExport} data-testid="export"
           >Export</Button
         >
       </div>
-    </div>
-    <div class="srow">
-      <span class="ic"><FileUp size={20} aria-hidden="true" /></span>
-      <div class="t"><b>Import</b></div>
+    </Row>
+    <Row icon={FileUp} title="Import">
       <Button
         icon={Upload}
         onclick={() => fileInput?.click()}
         data-testid="import"
         >Import</Button
       >
-    </div>
+    </Row>
   </Card>
 
-  <Card as="section" class="group" aria-labelledby="g-perception" data-testid="perception-settings">
+  <Card
+    as="section"
+    pad="none"
+    aria-labelledby="g-perception"
+    data-testid="perception-settings"
+  >
     <h2 id="g-perception">Perception estimate</h2>
-    <div class="srow perc">
-      <span class="ic"><Ear size={20} aria-hidden="true" /></span>
-      <div class="t">
+    <Row icon={Ear} class="perc">
+      {#snippet words()}
         <b>Show how a recording may sound</b>
-        <span role="status" data-testid="perception-note">{PERCEPTION_NOTE[perceptionShown]}</span>
-      </div>
+        <span role="status" data-testid="perception-note"
+          >{PERCEPTION_NOTE[perceptionShown]}</span
+        >
+      {/snippet}
       <Segmented
         label="Show how a recording may sound"
         options={PERCEPTION_OPTIONS}
         bind:value={() => perceptionShown, (v) => setPerception(v as 'on' | 'map' | 'off')}
       />
-    </div>
-    <div class="srow inline">
-      <span class="ic"><FlaskConical size={20} aria-hidden="true" /></span>
-      <div class="t"><b>How the estimate works</b><span>Its cues and limits</span></div>
-      <Button href="#/perception" data-testid="perception-settings-link" aria-label="Read how the estimate works">Read</Button>
-    </div>
+    </Row>
+    <Row
+      icon={FlaskConical}
+      title="How the estimate works"
+      text="Its cues and limits"
+      short
+    >
+      <Button
+        href="#/perception"
+        data-testid="perception-settings-link"
+        aria-label="Read how the estimate works"
+        >Read</Button
+      >
+    </Row>
   </Card>
 
-  <Card as="section" class="group" aria-labelledby="g-method">
+  <Card as="section" pad="none" aria-labelledby="g-method">
     <h2 id="g-method">Measurement</h2>
-    <div class="srow inline">
-      <span class="ic"><Gauge size={20} aria-hidden="true" /></span>
-      <div class="t"><b>How accurate is it?</b><span>What we tested and what we don’t know</span></div>
-      <Button href="#/accuracy" data-testid="accuracy-link" aria-label="Read how accurate it is">Read</Button>
-    </div>
-    <div class="srow">
-      <span class="ic"><Ruler size={20} aria-hidden="true" /></span>
-      <div class="t">
+    <Row
+      icon={Gauge}
+      title="How accurate is it?"
+      text="What we tested and what we don’t know"
+      short
+    >
+      <Button
+        href="#/accuracy"
+        data-testid="accuracy-link"
+        aria-label="Read how accurate it is"
+        >Read</Button
+      >
+    </Row>
+    <Row icon={Ruler}>
+      {#snippet words()}
         <b>Measurement method {METHOD_VERSION}</b>
-      </div>
-    </div>
+      {/snippet}
+    </Row>
   </Card>
 
-  <Card as="section" class="group" aria-labelledby="g-about">
+  <Card as="section" pad="none" aria-labelledby="g-about">
     <h2 id="g-about">About</h2>
-    <div class="srow">
-      <span class="ic"><Info size={20} aria-hidden="true" /></span>
-      <div class="t">
+    <Row icon={Info}>
+      {#snippet words()}
         <b>Early version {version}</b
-        ><span
-          >Pitch, resonance, live, listener estimate.</span
-        >
-      </div>
-    </div>
-    <div class="srow">
-      <span class="ic"><Users size={20} aria-hidden="true" /></span>
-      <details class="t cred">
-        <summary><b>Credits</b><span class="chev"><ChevronDown size={18} aria-hidden="true" /></span></summary>
-        <div class="credits">
-          <span class="muted">Vocalotl software</span>
-          <span>MIT licence, © 2026 Vocalotl contributors</span>
-          <span class="muted">Comparison voices</span>
-          <span
-            >LibriSpeech (CC&nbsp;BY&nbsp;4.0), VCTK (CC&nbsp;BY&nbsp;4.0)</span
+        ><span>Pitch, resonance, live, listener estimate.</span>
+      {/snippet}
+    </Row>
+    <Row icon={Users}>
+      {#snippet words()}
+        <details class="cred">
+          <summary>
+            <b>Credits</b
+            ><span class="chev"
+              ><ChevronDown size={18} aria-hidden="true"
+            /></span>
+          </summary>
+          <div class="credits">
+            <span class="muted">Vocalotl software</span>
+            <span>MIT licence, © 2026 Vocalotl contributors</span>
+            <span class="muted">Comparison voices</span>
+            <span
+              >LibriSpeech (CC&nbsp;BY&nbsp;4.0), VCTK
+              (CC&nbsp;BY&nbsp;4.0)</span
+            >
+            <span class="muted">Icons</span>
+            <span>Lucide (ISC)</span>
+            <span class="muted">Display font</span>
+            <span>Outfit (SIL&nbsp;OFL&nbsp;1.1)</span>
+            <span class="muted">Licence texts</span>
+            <span
+              ><a
+                href="./THIRD-PARTY-NOTICES.txt"
+                target="_blank"
+                rel="noreferrer"
+                >Third-party notices<span class="sr-only">
+                  (opens in a new tab)</span
+                ></a
+              ></span
+            >
+          </div>
+          <span class="xs"
+            >Comparison voices: LibriSpeech (Panayotov et al., 2015) and VCTK
+            (Yamagishi et al., University of Edinburgh). Female and Male are the
+            labels those collections give. A person may describe themselves
+            differently.</span
           >
-          <span class="muted">Icons</span>
-          <span>Lucide (ISC)</span>
-          <span class="muted">Display font</span>
-          <span>Outfit (SIL&nbsp;OFL&nbsp;1.1)</span>
-          <span class="muted">Licence texts</span>
-          <span
-            ><a
-              href="./THIRD-PARTY-NOTICES.txt"
-              target="_blank"
-              rel="noreferrer"
-              >Third-party notices<span class="sr-only">
-                (opens in a new tab)</span
-              ></a
-            ></span
-          >
-        </div>
-        <span class="xs"
-          >Comparison voices: LibriSpeech (Panayotov et al., 2015) and VCTK
-          (Yamagishi et al., University of Edinburgh). Female and Male are the
-          labels those collections give. A person may describe themselves
-          differently.</span
-        >
-      </details>
+        </details>
+      {/snippet}
       <span class="links">
         <a
           class="src"
@@ -808,7 +963,7 @@
           >Privacy</a
         >
       </span>
-    </div>
+    </Row>
   </Card>
 </div>
 
@@ -850,30 +1005,38 @@
   }}
   testid="confirm-delete-drive-item"
 />
-<AlertDialog.Root bind:open={outOpen}>
-  <AlertDialog.Portal>
-    <AlertDialog.Overlay class="overlay" />
-    <AlertDialog.Content class="dialog" data-testid="confirm-sign-out">
-      <AlertDialog.Title class="dialog-title">Sign out?</AlertDialog.Title>
-      <AlertDialog.Description>
-        <span class="waiting">
-          <CloudUpload size={20} aria-hidden="true" />
-          <span data-testid="waiting-list">{waitingText} waiting</span>
-        </span>
-      </AlertDialog.Description>
-      <p class="muted so-note">Stays on this device.</p>
-      <div class="so-actions">
-        <Button variant="primary" icon={RefreshCw} disabled={!driveUi.online || driveUi.busy} onclick={syncFromDialog} data-testid="so-sync">Sync now</Button>
-        <Button variant="secondary" icon={LogOut} onclick={doSignOut} data-testid="so-out">Sign out</Button>
-        <AlertDialog.Cancel>
-          {#snippet child({ props })}
-            <Button variant="ghost" {...props}>Cancel</Button>
-          {/snippet}
-        </AlertDialog.Cancel>
-      </div>
-    </AlertDialog.Content>
-  </AlertDialog.Portal>
-</AlertDialog.Root>
+<Dialog
+  bind:open={outOpen}
+  title="Sign out?"
+  cancel="Cancel"
+  stacked
+  testid="confirm-sign-out"
+>
+  {#snippet description()}
+    <span class="waiting">
+      <CloudUpload size={20} aria-hidden="true" />
+      <span data-testid="waiting-list">{waitingText} waiting</span>
+    </span>
+  {/snippet}
+  <p class="muted so-note">Stays on this device.</p>
+  {#snippet actions()}
+    <Button
+      variant="primary"
+      icon={RefreshCw}
+      disabled={!driveUi.online || driveUi.busy}
+      onclick={syncFromDialog}
+      data-testid="so-sync"
+      >Sync now</Button
+    >
+    <Button
+      variant="secondary"
+      icon={LogOut}
+      onclick={doSignOut}
+      data-testid="so-out"
+      >Sign out</Button
+    >
+  {/snippet}
+</Dialog>
 <ConfirmDialog
   bind:open={cloudRecOpen}
   title="Delete recordings in Google Drive?"
@@ -886,7 +1049,7 @@
 
 <style>
   /* the chosen one has an edge besides its fill */
-  .perc :global(.seg button[aria-pressed='true']) {
+  .set :global(.perc .seg button[aria-pressed="true"]) {
     box-shadow:
       inset 0 0 0 2px var(--border-strong),
       var(--elev-1);
@@ -900,15 +1063,7 @@
     flex-direction: column;
     gap: var(--sp-5);
   }
-  .pagehead h1 {
-    margin: 0;
-    font-size: var(--fs-2xl);
-  }
-  .set > :global(.group) {
-    padding: 0;
-    overflow: hidden;
-  }
-  .set :global(.group > h2) {
+  h2:not(.sr-only) {
     margin: 0;
     padding: var(--sp-4) var(--sp-5) var(--sp-2);
     font-size: var(--fs-sm);
@@ -917,25 +1072,6 @@
     text-transform: uppercase;
     letter-spacing: var(--tracking-label);
     color: var(--text-muted);
-  }
-  .srow {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-4);
-    padding: var(--sp-3) var(--sp-5);
-    min-height: 64px;
-  }
-  .srow + .srow {
-    border-top: 1px solid var(--border);
-  }
-  .btns {
-    display: flex;
-    gap: var(--sp-2);
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .dis {
-    opacity: 0.6;
   }
   .notice {
     display: flex;
@@ -962,7 +1098,12 @@
     font-variant-numeric: tabular-nums;
   }
   .more {
+    display: flex;
     justify-content: center;
+    padding: var(--sp-3) var(--sp-5);
+    border-top: 1px solid var(--border);
+  }
+  .set :global(.detail) {
     min-height: 0;
   }
   .waiting {
@@ -974,37 +1115,11 @@
   .so-note {
     margin: 0;
   }
-  .so-actions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-    margin-top: var(--sp-3);
-  }
-  .so-actions > :global(.btn) {
-    width: 100%;
-  }
   .items {
     list-style: none;
     margin: 0;
     padding: 0;
     border-top: 1px solid var(--border);
-  }
-  .detail {
-    min-height: 0;
-  }
-  .ic {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    color: var(--text-muted);
-    flex: none;
-  }
-  .danger-row .ic {
-    background: var(--danger-soft);
-    color: var(--danger);
   }
   .t {
     flex: 1;
@@ -1018,10 +1133,6 @@
     font-size: var(--fs-sm);
     color: var(--text-muted);
   }
-  .t > .xs {
-    font-size: var(--fs-xs);
-    margin-top: var(--sp-1);
-  }
   .ctl {
     display: flex;
     align-items: center;
@@ -1029,8 +1140,11 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .xs {
+  .cred > .xs {
+    display: block;
+    margin-top: var(--sp-1);
     font-size: var(--fs-xs);
+    color: var(--text-muted);
   }
   .cred summary {
     cursor: pointer;
@@ -1083,54 +1197,23 @@
   }
   @media (max-width: 639px) {
     /* the three choices take the whole row */
-    .srow.perc > :global(.seg) {
+    .set :global(.perc .end),
+    .set :global(.perc .seg) {
       width: 100%;
       margin-left: 0;
     }
-    .perc :global(.seg button) {
+    .set :global(.perc .seg button) {
       flex: 1;
       justify-content: center;
       min-height: var(--touch);
       white-space: nowrap;
       padding: 0 var(--sp-1); /* all three fit 320 px in a wide system font too */
     }
-    .srow {
-      flex-wrap: wrap;
-      align-items: flex-start;
-      padding: var(--sp-3) var(--sp-4);
-    }
     .t {
       min-width: calc(100% - 52px);
     }
-    .srow > :global(.btn),
-    .srow > .btns,
-    .srow > :global(.seg),
-    .srow > :global(.badge),
-    .srow > .ctl,
-    .links {
-      margin-left: 52px;
-    }
     .ctl {
       justify-content: flex-start;
-    }
-    /* A switch stays at the end of its row, centred on the label, as in the mockup (perception-settings-390). */
-    .srow:has(> :global(.swrow)) {
-      flex-wrap: nowrap;
-      align-items: center;
-    }
-    .srow:has(> :global(.swrow)) .t {
-      min-width: 0;
-    }
-    /* a short label and its button stay on one line */
-    .srow.inline {
-      flex-wrap: nowrap;
-      align-items: center;
-    }
-    .srow.inline .t {
-      min-width: 0;
-    }
-    .srow.inline > :global(.btn) {
-      margin-left: 0;
     }
     .credits {
       grid-template-columns: 1fr;

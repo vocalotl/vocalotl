@@ -8,7 +8,7 @@
     level = 2,
     iconSize = 18,
     gap = 3,
-    wrap = false,
+    wrap,
     children,
     end,
   }: {
@@ -20,13 +20,14 @@
     iconSize?: number;
     /** Space under the row, as a step of the spacing scale. */
     gap?: 0 | 1 | 2 | 3;
+    /** What does not fit goes under the title: always, never, or (left out) with large text. */
     wrap?: boolean;
     children?: Snippet;
     end?: Snippet;
   } = $props();
 </script>
 
-<div class="card-head gap{gap}" class:wrap>
+<div class="card-head gap{gap}" class:wrap class:keep={wrap === false}>
   <span class="ico"><Icon size={iconSize} aria-hidden="true" /></span>
   <svelte:element this={`h${level}`} {id} class="title">{title}</svelte:element>
   {@render children?.()}
@@ -65,7 +66,7 @@
   .spacer {
     flex: 1;
   }
-  :global([data-large-text]) .card-head {
+  :global([data-large-text]) .card-head:not(.keep) {
     flex-wrap: wrap;
   }
 </style>
