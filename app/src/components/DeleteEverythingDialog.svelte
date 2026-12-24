@@ -97,6 +97,7 @@
   }
   .dh :global(.dialog-title) {
     margin: 0;
+    min-width: 0;
   }
   .danger-badge :global(.badge) {
     background: var(--danger-soft);
@@ -149,5 +150,8 @@
     gap: var(--sp-3);
     justify-content: flex-end;
     padding-top: var(--sp-4);
+  }
+  :global([data-large-text]) .foot {
+    flex-wrap: wrap;
   }
 </style>

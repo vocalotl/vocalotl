@@ -1,13 +1,13 @@
-// Reference speakers for the map: dev-fold speakers of data/splits/m3_speakers.json (never the locked test fold),
-// built by scripts/prepare-data.mjs from data/cues/*.speakers.v1.jsonl.
+// The map voices: data/app/voices.json, built by data/reference/build.py from dev-fold speakers only (never the locked
+// test fold). `parseVoices` accepts exactly that shape.
 import type { HeardTable } from './heard';
+import type { M3Cue } from './m3';
+import { CUE_IDS, MEASURES } from './measures';
 
 export interface Reference {
   n: number;
   f0: number[];
   scale: number[];
-  lo: number[];
-  hi: number[];
   label: string[];
   /** Corpus of each speaker (LibriSpeech or VCTK). */
   corpus: string[];
@@ -15,14 +15,73 @@ export interface Reference {
   clip?: string[];
   /** Length in seconds of each speaker's clip, 0 when not recorded. */
   dur?: number[];
-  /** How each voice may be heard (out of fold, from data/heard/map_heard.v1.json). */
+  /** How each voice may be heard (out of fold, from data/reference/heard.json). */
   heard?: HeardTable;
+  /** All seven measurements in the units of your own result; null where one is left out. */
+  values?: Record<M3Cue, (number | null)[]>;
+}
+
+/** The measurements a voice is placed by, never empty. */
+const PLACING: M3Cue[] = ['f0_med', 'ln_s'];
+/** A measurement may be empty where data/measures.json gives it a reason to be: a blank rule or a least evidence. */
+const mayBeEmpty = (id: M3Cue) =>
+  !PLACING.includes(id) && !!(MEASURES[id].blank || MEASURES[id].least);
+
+function keys(o: unknown, want: readonly string[], what: string) {
+  if (typeof o !== 'object' || o === null || Array.isArray(o))
+    throw new Error(`voices: ${what} is not an object`);
+  const got = Object.keys(o).sort().join(',');
+  if (got !== [...want].sort().join(','))
+    throw new Error(`voices: ${what} has the keys ${got}`);
+  return o as Record<string, unknown>;
+}
+
+/** The file as the map's table. Anything but the exact shape throws. */
+export function parseVoices(json: unknown): Reference {
+  const file = keys(
+    json,
+    'schema,source,labels,n,label,corpus,clip,dur,values,heard'.split(','),
+    'the file',
+  );
+  const n = file.n;
+  if (file.schema !== 'vocalotl-voices/1' || !Number.isInteger(n))
+    throw new Error('voices: unknown schema or count');
+  const column = <T>(
+    v: unknown,
+    what: string,
+    ok: (x: unknown) => boolean,
+  ): T[] => {
+    if (!Array.isArray(v) || v.length !== n || !v.every(ok))
+      throw new Error(`voices: bad column ${what}`);
+    return v as T[];
+  };
+  const text = (x: unknown) => typeof x === 'string';
+  const num = (x: unknown) => Number.isFinite(x);
+  const orEmpty = (x: unknown) => x === null || Number.isFinite(x);
+  const values = keys(file.values, CUE_IDS, 'values');
+  for (const id of CUE_IDS)
+    column(values[id], id, mayBeEmpty(id) ? orEmpty : num);
+  const heard = keys(file.heard, ['less', 'at', 'lo', 'hi'], 'heard');
+  column(heard.less, 'heard.less', (x) => x === 0 || x === 1);
+  for (const k of ['at', 'lo', 'hi']) column(heard[k], `heard.${k}`, orEmpty);
+  const all = values as unknown as NonNullable<Reference['values']>;
+  return {
+    n: n as number,
+    f0: all.f0_med as number[],
+    scale: all.ln_s as number[],
+    label: column(file.label, 'label', (x) => x === 'F' || x === 'M'),
+    corpus: column(file.corpus, 'corpus', text),
+    clip: column(file.clip, 'clip', text),
+    dur: column(file.dur, 'dur', num),
+    heard: heard as unknown as HeardTable,
+    values: all,
+  };
 }
 
 export async function loadReference(url: string): Promise<Reference> {
   const r = await fetch(url);
   if (!r.ok) throw new Error('reference table missing');
-  return (await r.json()) as Reference;
+  return parseVoices(await r.json());
 }
 
 /// Share of reference speakers strictly below a value (0 to 1).

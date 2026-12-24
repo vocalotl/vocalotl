@@ -1,8 +1,8 @@
 // "Heard as" (docs/design/heard-range-2.md): where a voice lies between a typical masculine and a typical feminine one, and
 // the range one take of it can land in. Position 0: both sides of the model fit equally; -1 and 1: typical voices. The map
-// voices' results are precomputed out of fold (data/heard/map_heard.v1.json, merged into reference.json by
-// scripts/prepare-data.mjs); your own recording's are computed here the same way (bench/mapheard/map_heard.py).
-import { sigma_e } from '../../../bench/map_dimensions_frozen.json';
+// voices' results are precomputed out of fold (data/reference/heard.json, joined into data/app/voices.json by
+// data/reference/build.py); your own recording's are computed here the same way (bench/mapheard/map_heard.py).
+import { take_error } from '../../../data/app/constants.json';
 import {
   cholesky,
   llrScorer,
@@ -121,13 +121,13 @@ function quantile(sorted: Float64Array, q: number): number {
   return sorted[i] + (at - i) * (next - sorted[i]);
 }
 
-/** The 5th to 95th percentile position of this recording's cues plus one session's cross-session error (Σ_e, frozen in
- *  bench/map_dimensions_frozen.json, in the model's standardised units), less-certain draws left out; null if none is left. */
+/** The 5th to 95th percentile position of this recording's cues plus one session's cross-session error (Σ_e, `take_error` of
+ *  data/app/constants.json, in the model's standardised units), less-certain draws left out; null if none is left. */
 export function takeSpan(
   m: M3Model,
   values: Record<M3Cue, number>,
   vLnS: number,
-  sigma: number[][] = sigma_e,
+  sigma: number[][] = take_error,
 ): Range | null {
   const cues = m.cues as M3Cue[];
   const { center, scale } = m.standardisation;

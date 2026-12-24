@@ -1,0 +1,4 @@
+{
+  "about": "A corrected value or a voice taken off the map, read by data/reference/build.py only. voices: {\"corpus/speaker\": {\"reason\": \"...\", \"remove\": true}} or {\"reason\": \"...\", \"values\": {\"f0_med\": 12.3}} (model units, null to blank). Each with its reason and study.",
+  "voices": {}
+}

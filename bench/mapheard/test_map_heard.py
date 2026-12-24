@@ -149,7 +149,8 @@ def test_out_of_fold_and_dev_only():
         r = v["oof"]
         assert (r["lo"] is None) == (r["at"] is None) == r["less"]
         assert r["less"] or r["lo"] <= r["hi"]
-    out = H.voice_file(voices)
+    out = H.voice_file(voices, "hash")
+    assert out["inputs"] == "hash"
     assert out["n"] == len(out["key"]) == len(out["at"]) == len(out["lo"]) == 150
     assert "band" not in out
     for v, at, lo in zip(voices, out["at"], out["lo"]):
@@ -179,12 +180,12 @@ def test_common_voice_needs_the_private_table():
 
 def test_missing_cues():
     r = row("vctk", "p", "F", np.zeros(7), True)
-    values, v = H.user_cues(r, CFG)
+    values, v = H.user_cues(r)
     assert np.isfinite(values).all() and v > 0
     r["cues"]["f0g_uncensored_frames"] = 199  # under 2 s of voicing
     r["cues"]["scale_ci95"] = None  # no interval: ln s missing, nothing borrowed
     r["_blanks"] = {"s_peak_hz_median"}
-    values, v = H.user_cues(r, CFG)
+    values, v = H.user_cues(r)
     assert (
         np.isnan(values[[0, 1, 2, 3, 5]]).all()
         and np.isfinite(values[[4, 6]]).all()
@@ -251,16 +252,18 @@ def test_app_range_fixture_matches():
         assert max(abs(lo - c["lo"]), abs(hi - c["hi"])) < 1e-6, i
 
 
-def test_committed_file_lists_the_map_voices():
-    out = json.loads((REPO / "data" / "heard" / "map_heard.v1.json").read_text())
-    keys = [
-        "%s/%s" % (r["corpus"], r["speaker"])
-        for r in H.map_voices(H.load_dev(H.data.Paths(), corpora=H.MAP_CORPORA))
+def test_committed_file_is_the_map_voices():
+    """data/reference/heard.json lists the map's voices in order and was computed from their present values."""
+    voices = H.build.map_voices(list(H.build.dev_rows()))
+    heard = H.build.heard_of(
+        voices
+    )  # stops when the voices, their values or the model have changed
+    assert all(len(heard[k]) == len(voices) for k in ("less", "at", "lo", "hi"))
+    # the loader's rows and build.py's are the same voices
+    loaded = H.build.map_voices(H.load_dev(H.data.Paths(), corpora=H.MAP_CORPORA))
+    assert [(r["corpus"], str(r["speaker"])) for r in loaded] == [
+        (r["corpus"], str(r["speaker"])) for r in voices
     ]
-    assert out["key"] == keys, (
-        "data/heard/map_heard.v1.json is stale: run python3 bench/mapheard/map_heard.py"
-    )
-    assert all(len(out[k]) == out["n"] == len(keys) for k in ("less", "at", "lo", "hi"))
 
 
 if __name__ == "__main__":

@@ -19,8 +19,8 @@ describe('preset ranges', () => {
   it('are the middle 80% of each reference group, with Androgynous the gap between them', () => {
     expect(PITCH_PRESETS).toEqual({
       masc: [95, 145],
-      andro: [145, 170],
-      fem: [170, 230],
+      andro: [145, 175],
+      fem: [175, 230],
     });
     expect(PITCH_PRESETS.masc[1]).toBe(PITCH_PRESETS.andro[0]);
     expect(PITCH_PRESETS.andro[1]).toBe(PITCH_PRESETS.fem[0]);
@@ -105,7 +105,7 @@ describe('resolving a choice', () => {
     expect(resolvePitch({ kind: 'preset', id: 'andro' }, g, 170)).toEqual({
       kind: 'band',
       lo: 145,
-      hi: 170,
+      hi: 175,
       preset: 'andro',
     });
     expect(resolvePitch({ kind: 'none' }, g, 170)).toEqual({ kind: 'none' });
@@ -148,10 +148,10 @@ describe('status', () => {
   const band = resolvePitch({ kind: 'preset', id: 'fem' }, null, null);
   it('a band: in range, above, below; the edges are inside', () => {
     expect(pitchStatus(band, 200)).toBe('in');
-    expect(pitchStatus(band, 170)).toBe('in');
+    expect(pitchStatus(band, 175)).toBe('in');
     expect(pitchStatus(band, 230)).toBe('in');
     expect(pitchStatus(band, 231)).toBe('above');
-    expect(pitchStatus(band, 169)).toBe('below');
+    expect(pitchStatus(band, 174)).toBe('below');
   });
   it('a direction: above or below the start', () => {
     expect(pitchStatus({ kind: 'above', start: 168 }, 176)).toBe('abovestart');

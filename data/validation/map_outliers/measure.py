@@ -241,7 +241,7 @@ def run(a):
 def clips(a):
     jobs, keys = [], []
     want = set(
-        json.load(open(os.path.join(V.REPO, "data/heard/map_heard.v1.json")))["key"]
+        json.load(open(os.path.join(V.REPO, "data/reference/heard.json")))["key"]
     )
     os.makedirs(a.work, exist_ok=True)
     for k in sorted(want):

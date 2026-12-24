@@ -383,7 +383,7 @@
   }
   dl div {
     display: grid;
-    grid-template-columns: 110px 1fr;
+    grid-template-columns: 6.875rem minmax(0, 1fr);
     gap: var(--sp-3);
   }
   dt {
@@ -459,5 +459,8 @@
       grid-template-columns: 1fr;
       gap: 0;
     }
+  }
+  :global([data-large-text]) .pull {
+    flex-wrap: wrap;
   }
 </style>

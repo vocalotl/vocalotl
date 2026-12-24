@@ -1,6 +1,6 @@
 """Heard-as result of every map voice from a model that was not fitted on it (docs/research/map-heard-oof.md).
 
-  python3 bench/mapheard/map_heard.py --cv-table PRIVATE.jsonl [--out data/heard/map_heard.v1.json]
+  python3 bench/mapheard/map_heard.py --cv-table PRIVATE.jsonl [--out data/reference/heard.json]
 
 Five refits of the frozen M3 core model (bench/m3, same config and code), each without one dev fold; each LibriSpeech / VCTK map
 voice is scored by the refit that did not see its fold, as app/src/lib/m3.ts scores a user: unknown device (offset 0 plus tau2),
@@ -28,8 +28,12 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "bench"))
 sys.path.insert(0, str(REPO / "bench" / "m3"))
 sys.path.insert(0, str(REPO / "bench" / "real"))
+sys.path.insert(0, str(REPO / "data"))
+sys.path.insert(0, str(REPO / "data" / "reference"))
 
+import build  # noqa: E402  (data/reference: which voices are on the map, and their values)
 import lists  # noqa: E402
+import measures  # noqa: E402
 from export_app import BANDS, MIN_CORE_CUES  # noqa: E402
 from m3 import data, features  # noqa: E402
 from m3.model import F, M, Fit, class_loglik, fit_model  # noqa: E402
@@ -48,33 +52,16 @@ BAND_NAMES = [
 ]
 
 
-def user_cues(row, cfg):
-    """(cue values in model units, variance of ln s) as m3.ts cueVector: an unusable ln s interval makes ln s missing. Cues the
-    project blanks for this voice (band-limited /s/, data/validation) are missing too."""
+def user_cues(row):
+    """(cue values in model units, variance of ln s) as m3.ts cueVector: an unusable ln s interval makes ln s missing. The values
+    are data/measures.py's, blanked and corrected as on the map."""
     c = row["cues"]
-    num = features._num
-    min_frames = cfg["min_uncensored_voiced_s"] / cfg["f0_frame_hop_s"]
-    f0ok = num(c.get("f0g_uncensored_frames")) >= min_frames
-
-    def f0(key):
-        return num(c.get(key)) if f0ok else math.nan
-
+    values = build.voice_values(row)
     v = features.measurement_var_ln_s(c.get("scale"), c.get("scale_ci95"))
-    ln_s = features._ln(c.get("scale"))
-    s_ok = math.isfinite(ln_s) and math.isfinite(v)
-    blank = row.get("_blanks", set())
-    values = [
-        f0("f0g_median_st_re100"),
-        f0("f0g_p90_st_re100"),
-        f0("f0g_sd_st"),
-        ln_s if s_ok else math.nan,
-        num(c.get("f2_norm_median")),
-        math.nan
-        if "s_peak_hz_median" in blank
-        else features._ln(c.get("s_peak_hz_median")),
-        num(c.get("vowel_dispersion")),
-    ]
-    return np.array(values), v if s_ok else 0.0
+    s_ok = math.isfinite(values["ln_s"]) and math.isfinite(v)
+    if not s_ok:
+        values["ln_s"] = math.nan
+    return np.array([values[n] for n in measures.CUES]), v if s_ok else 0.0
 
 
 def score(fit, thr, values, v_ln_s):
@@ -171,26 +158,13 @@ def load_dev(paths, cv_table=None, corpora=ALL_CORPORA):
         return data.load_rows(VERSION, corpora=corpora, locked=False, paths=p)
 
 
-def map_voices(rows):
-    """The rows the map shows (app/scripts/prepare-data.mjs), in its order."""
-    finite = features._num
-    return [
-        r
-        for corpus in MAP_CORPORA
-        for r in rows
-        if r["corpus"] == corpus
-        and math.isfinite(finite(r["cues"].get("f0g_median_hz")))
-        and math.isfinite(finite(r["cues"].get("scale")))
-    ]
-
-
 def run(paths, cfg, model_json, sigma_e_json, draws=DRAWS, log=print, cv_table=None):
     """(voices, refits): per voice the in-sample (shipped model) and out-of-fold results."""
     rows = load_dev(paths, cv_table)
     df = features.build_features(rows, cfg)
     folds = df["fold"].to_numpy()
-    voices = map_voices(rows)
-    cues = [user_cues(r, cfg) for r in voices]
+    voices = build.map_voices(rows)
+    cues = [user_cues(r) for r in voices]
     X = np.array([c[0] for c in cues])
     V = np.array([c[1] for c in cues])
     shipped = shipped_model(model_json)
@@ -397,12 +371,13 @@ def rounded(x):
     return None if x is None else round(x, 3) + 0.0  # no "-0.0"
 
 
-def voice_file(voices):
+def voice_file(voices, inputs):
     return {
         "schema": "vocalotl-map-heard/1",
         "source": "bench/mapheard/map_heard.py; data/cues/*.speakers.v3.jsonl (LibriSpeech, VCTK, CC BY 4.0), dev folds",
         "note": "Model estimate of how a voice is heard, from a model not fitted on that voice. Not the speaker's gender.",
-        "order": "the rows of reference.json",
+        "inputs": inputs,  # build.heard_inputs: build.py stops when the map's voices no longer give it
+        "order": "the rows of data/app/voices.json",
         "n": len(voices),
         "key": [v["key"] for v in voices],
         "less": [int(v["oof"]["less"]) for v in voices],
@@ -433,7 +408,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--out", default=str(REPO / "data" / "heard" / "map_heard.v1.json"))
+    ap.add_argument("--out", default=str(REPO / build.HEARD))
     ap.add_argument(
         "--cv-table",
         required=True,
@@ -455,7 +430,17 @@ def main(argv=None):
         cv_table=a.cv_table,
     )
     print(report(voices))
-    Path(a.out).write_text(json.dumps(voice_file(voices), separators=(",", ":")) + "\n")
+    mapped = build.map_voices(list(build.dev_rows()))
+    if [r["_key"] for r in mapped] != [v["key"] for v in voices]:
+        raise SystemExit(
+            "the voices scored are not the map's (data/reference/build.py)"
+        )
+    Path(a.out).write_text(
+        json.dumps(
+            voice_file(voices, build.heard_inputs(mapped)), separators=(",", ":")
+        )
+        + "\n"
+    )
     print("wrote", a.out, len(voices), "voices")
 
 

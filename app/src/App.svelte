@@ -247,7 +247,7 @@
     applyTheme(theme);
     const loads: Promise<unknown>[] = [];
     loads.push(
-      loadReference(`${base}data/reference.json`).then(
+      loadReference(`${base}data/voices.json`).then(
         (r) => (reference = r),
         () => (flow.error = NO_VOICES),
       ),
@@ -603,12 +603,12 @@
   }
   .page.focusmain {
     max-width: 760px;
-    padding: var(--sp-8) var(--sp-6) 160px; /* room for the reading dock */
+    padding: var(--sp-8) var(--sp-6) 10rem; /* room for the reading dock */
   }
   .compact .page {
     padding: var(--sp-4) var(--sp-4) calc(var(--tabbar-h) + var(--sp-8));
   }
   .compact .page.focusmain {
-    padding: var(--sp-5) var(--sp-4) 150px;
+    padding: var(--sp-5) var(--sp-4) 9.375rem;
   }
 </style>

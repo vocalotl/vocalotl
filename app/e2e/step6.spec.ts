@@ -244,7 +244,7 @@ test('Map: "Play mine, then this voice" plays your recording, then the voice cli
     { id: 'me', daysAgo: 1, f0: 190, scale: 1.0, pcm: tone(1) },
   ]);
   const clip = await page.evaluate(async () => {
-    const r = await (await fetch('./data/reference.json')).json();
+    const r = await (await fetch('./data/voices.json')).json();
     const i = r.clip.findIndex((c: string) => !!c);
     return r.clip[i] as string;
   });

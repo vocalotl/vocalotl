@@ -144,7 +144,7 @@
     align-items: center;
     gap: var(--sp-4);
     flex: 1;
-    min-width: 0;
+    min-width: min-content;
   }
   .xs {
     font-size: var(--fs-xs);

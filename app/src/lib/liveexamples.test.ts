@@ -27,8 +27,6 @@ function ref(): Reference {
     n: f0.length,
     f0,
     scale,
-    lo: scale,
-    hi: scale,
     label: f0.map(() => 'F'),
     corpus: f0.map(() => 'VCTK'),
     clip,

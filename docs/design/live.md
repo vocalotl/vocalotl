@@ -61,11 +61,11 @@ Visual language: three faint bands always behind the trace (Fem on top, hatched 
 
 ## Preset ranges
 
-Source: the 1,976 dev-fold reference speakers behind the map (960 labelled F, 1,016 M; LibriSpeech and VCTK; `data/cues/*.speakers.v3.jsonl`, folds of `data/splits/m3_speakers.json`, exclusions applied; the locked test fold is not used). Rule: the same "typical range" as the map and result verdicts (`verdict()` in `sessionview.ts`): the middle 80% (10th to 90th percentile) of each group. Androgynous is the space between the two typical ranges. Resonance rounded to whole points. The pitch presets were set from the older, ungated pitch (M 96.4–144.6, F 172.1–230.4, to the nearest 5 Hz but for 172.1→170). The computed column is now the speech-gated pitch the map shows; the presets have not been changed.
+Source: the 1,976 dev-fold reference speakers behind the map (960 labelled F, 1,016 M; LibriSpeech and VCTK; `data/cues/*.speakers.v3.jsonl`, folds of `data/splits/m3_speakers.json`, exclusions applied; the locked test fold is not used). Rule: the same "typical range" as the map and result verdicts (`verdict()` in `sessionview.ts`): the middle 80% (10th to 90th percentile) of each group. Androgynous is the space between the two typical ranges. Resonance rounded to whole points. `data/reference/build.py` generates both rows into `data/app/constants.json`: pitch to the nearest 5 Hz, resonance to the nearest point, of the values the map shows.
 
 | Measure                          | Masculine | Androgynous | Feminine | Computed                                          |
 | -------------------------------- | --------- | ----------- | -------- | ------------------------------------------------- |
-| Pitch, median (Hz)               | 95–145    | 145–170     | 170–230  | M 96.2–145.1; F 173.1–230.8                       |
+| Pitch, median (Hz)               | 95–145    | 145–175     | 175–230  | M 96.2–145.1; F 173.1–230.8                       |
 | Resonance (% of reference voice) | 87–98     | 98–103      | 103–115  | M 87.4–98.0; F 102.8–114.6                        |
 | Weight                           | none      | none        | none     | no norms (plan: never compared with other voices) |
 | Breathiness                      | none      | none        | none     | same                                              |

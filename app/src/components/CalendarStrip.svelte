@@ -146,6 +146,7 @@
     align-items: center;
     width: max-content;
     max-width: 100%;
+    padding-top: calc(1.125rem - 18px);
   }
   .roomy .grid {
     grid-template-columns: 22px repeat(var(--weeks, 12), var(--cell));
@@ -158,8 +159,10 @@
     overflow: visible;
   }
   .month {
-    height: 18px;
-    line-height: 18px;
+    height: 1.125rem;
+    line-height: 1.125rem;
+    /* larger text grows upwards, away from the first row of days */
+    margin-top: calc(18px - 1.125rem);
   }
   .wd {
     font-size: 0.75rem;

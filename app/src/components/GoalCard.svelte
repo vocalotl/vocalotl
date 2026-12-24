@@ -112,7 +112,7 @@
   }
   /* home-goal.html: in the card the state sits under the numbers */
   .goalcard .g-row {
-    grid-template-columns: 24px 120px minmax(0, 1fr);
+    grid-template-columns: 24px 7.5rem minmax(0, 1fr);
   }
   .goalcard .g-row > :global(div:nth-child(2)) {
     grid-row: span 2;

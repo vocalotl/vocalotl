@@ -1078,6 +1078,7 @@
   }
   .links {
     display: inline-flex;
+    flex-wrap: wrap;
     gap: var(--sp-4);
   }
   @media (max-width: 639px) {

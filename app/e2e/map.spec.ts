@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { voicesFile } from './support/voicesFile';
 import { expect, test, type Page } from '@playwright/test';
 
 // Map v2: zoom, picking, filters, keyboard, mobile Explore, frame time. The synthetic reference is served through a route so
@@ -282,11 +283,8 @@ test('two voices 3 px apart open the chooser; picking one selects it', async ({ 
     const f0b = 180 * Math.exp((3 * L) / (w - 78)); // 3 px to the right
     const f0 = [180, f0b, lo, hi, 130, 250];
     return {
-      n: 6,
       f0,
       scale: [1.1, 1.1, 0.9, 1.3, 1.0, 1.2],
-      lo: f0.map(() => 0),
-      hi: f0.map(() => 0),
       label: ['F', 'F', 'M', 'F', 'M', 'F'],
       corpus: [
         'LibriSpeech',
@@ -299,7 +297,9 @@ test('two voices 3 px apart open the chooser; picking one selects it', async ({ 
       clip: ['a', 'b', 'c', '', 'e', ''],
     };
   };
-  await page.route('**/data/reference.json', (r) => r.fulfill({ json: mk() }));
+  await page.route('**/data/voices.json', (r) =>
+    r.fulfill({ json: voicesFile(mk()) }),
+  );
   await openMap(page);
   w = Number(await page.getByTestId('plot').getAttribute('width'));
   await page.reload();

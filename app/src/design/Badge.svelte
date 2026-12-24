@@ -32,7 +32,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    height: 24px;
+    min-height: 24px;
     padding: 0 var(--sp-2);
     border-radius: var(--r-full);
     background: var(--surface-2);

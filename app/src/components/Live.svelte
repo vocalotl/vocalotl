@@ -522,16 +522,18 @@
   .lvctl {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
     gap: var(--sp-2);
     align-items: center;
   }
   .tchip {
     flex: 1;
-    min-width: 0;
+    /* large text: the two buttons go under the target's name instead of cutting it */
+    min-width: min(9rem, 100%);
     display: inline-flex;
     align-items: center;
     justify-content: flex-start;
-    height: 44px;
+    min-height: 44px;
     padding: 0 var(--sp-4);
     gap: var(--sp-2);
     border: 1px solid var(--border-strong);
@@ -680,6 +682,10 @@
     align-items: baseline;
     gap: var(--sp-2);
     min-height: 48px;
+  }
+  /* the digits' box grows with the text; this keeps it off the trace below */
+  .num1 {
+    padding-bottom: calc(0.75rem - 12px);
   }
   .big {
     font-family: var(--font-display);

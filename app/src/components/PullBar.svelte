@@ -24,7 +24,7 @@
     position: relative;
     display: block;
     height: 20px;
-    min-width: 72px;
+    min-width: min(72px, 100%);
   }
   .div::before {
     content: "";

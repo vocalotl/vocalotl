@@ -62,7 +62,7 @@ describe('reference table', () => {
   it('holds dev-fold speakers only', () => {
     const root = resolve(process.cwd(), '..');
     const ref = JSON.parse(
-      readFileSync(resolve(root, 'app/public/data/reference.json'), 'utf8'),
+      readFileSync(resolve(root, 'data/app/voices.json'), 'utf8'),
     );
     const split = JSON.parse(
       readFileSync(resolve(root, 'data/splits/m3_speakers.json'), 'utf8'),
