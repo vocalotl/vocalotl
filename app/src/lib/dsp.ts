@@ -62,6 +62,7 @@ export interface AnalysisJson {
     scale_ci95: [number, number];
     ceiling: number;
     tokens_used: number;
+    n_values: number;
     tokens_skipped: number;
     method: string;
     /** Which criterion the scale comes from: "fuse" (scale_method 2), or "m0avg" (method 1, or the fallback of method 2). */

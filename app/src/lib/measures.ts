@@ -86,6 +86,9 @@ export interface CueText<I extends IconKey = IconKey> {
   cut?: string;
 }
 
+/** Said for a measurement of yours that the recording cannot give: the "s" above a low band end. */
+export const LEFT_OUT_BAND = 'Left out: this microphone cuts high sounds.';
+
 const noPitch = `Under ${MIN_VOICED_S} s of voiced speech.`;
 
 export const TEXT = {

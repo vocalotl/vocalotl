@@ -16,6 +16,27 @@ export const num: Check = (v, at) => {
 export const empty: Check = (v, at) => {
   if (v !== null) num(v, at);
 };
+export const positive: Check = (v, at) => {
+  num(v, at);
+  if ((v as number) <= 0) fail(at, 'is not above zero');
+};
+/** Empty (null, or NaN as a result holds it) or what `check` asks. */
+export const orEmpty =
+  (check: Check): Check =>
+  (v, at) => {
+    if (v !== null && !Number.isNaN(v)) check(v, at);
+  };
+/** A pitch statistic: empty only with too little voice for a pitch number. */
+export const pitchStat = (voicedSeconds: number, check: Check): Check =>
+  voicedSeconds >= MIN_VOICED_S ? check : orEmpty(check);
+/** A range: two values of `of`, the low one first. */
+export const range =
+  (of: Check): Check =>
+  (v, at) => {
+    list(of, 2)(v, at);
+    const [lo, hi] = v as [number | null, number | null];
+    if (lo !== null && hi !== null && lo > hi) fail(at, 'is reversed');
+  };
 export const count: Check = (v, at) => {
   if (!Number.isInteger(v) || (v as number) < 0) fail(at, 'is not a count');
 };
@@ -55,16 +76,14 @@ export const object = (
 
 /** One F0 summary. Its statistics may be empty only with too little voice for a pitch number. */
 const pitch: Check = (v, at) => {
-  const enough =
-    Number((v as { n_uncensored?: number } | null)?.n_uncensored) *
-      F0_FRAME_S >=
-    MIN_VOICED_S;
-  const stat = enough ? num : empty;
+  const voiced =
+    Number((v as { n_uncensored?: number } | null)?.n_uncensored) * F0_FRAME_S;
+  const stat = pitchStat(voiced, num);
   object(
     v,
     at,
     {
-      median_hz: stat,
+      median_hz: pitchStat(voiced, positive),
       median_st_re100: stat,
       p90_st_re100: stat,
       sd_st: stat,
@@ -90,10 +109,10 @@ const hum: Check = (v, at) =>
     n_hit_blocks: count,
   });
 
-/** The resonance scale and its range are empty only when no vowel could be used. */
+/** The resonance scale and its range are empty only when no vowel could be used, or none gave a value (a whisper). */
 const formants: Check = (v, at) => {
-  const scale =
-    (v as { tokens_used?: unknown } | null)?.tokens_used === 0 ? empty : num;
+  const f = v as { tokens_used?: unknown; n_values?: unknown } | null;
+  const scale = f?.tokens_used === 0 || f?.n_values === 0 ? empty : positive;
   object(
     v,
     at,
@@ -104,7 +123,7 @@ const formants: Check = (v, at) => {
       scores: list(empty),
       ceiling: num,
       scale,
-      scale_ci95: list(scale, 2),
+      scale_ci95: range(scale),
       scale_ci95_raw: list(scale, 2),
       ci_inflation: num,
       ceiling_weights: list(empty),
@@ -147,7 +166,7 @@ const cues: Check = (v, at) =>
     vowel_dispersion: empty,
     vowel_hull_area: empty,
     vowel_n_categories: count,
-    s_peak_hz_median: empty,
+    s_peak_hz_median: orEmpty(positive),
     s_cog_hz_median: empty,
     s_n_tokens: count,
     s_peak_edge_frac: empty,

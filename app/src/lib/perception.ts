@@ -106,6 +106,8 @@ export const PULL_WORDS = {
 export interface CueView {
   meta: CueMeta;
   missing: boolean;
+  /** Missing because the recording cannot give it (`heardUse`), not because it was not there. */
+  leftOut: boolean;
   /** Display value (unit shown); NaN when missing. */
   value: number;
   text: string;
@@ -160,6 +162,7 @@ function view(
   m: M3Model,
   r: M3Result & { status: 'ok' },
   values: Record<M3Cue, number>,
+  leftOut: M3Cue[],
 ): CueView[] {
   return CUES.map((meta) => {
     const raw = values[meta.id];
@@ -169,6 +172,7 @@ function view(
     return {
       meta,
       missing,
+      leftOut: leftOut.includes(meta.id),
       value,
       text: missing ? '' : fmtCue(meta.id, value),
       range,
@@ -206,7 +210,7 @@ export function perceptionView(
       modelSha,
     };
   }
-  const cv = view(m, r, values);
+  const cv = view(m, r, values, use.leftOut);
   if (r.lessCertain) {
     // The cues furthest from what both classes expect (|z| > 2 under the class that fits better), at most two.
     const { center, scale } = m.standardisation;

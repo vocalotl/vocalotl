@@ -26,10 +26,10 @@
   import PullBar from './PullBar.svelte';
   import HeardRange from '../design/HeardRange.svelte';
   import { heardText } from '../lib/heard';
-  import { MIN_VOICED_S } from '../lib/measures';
+  import { LEFT_OUT_BAND, MIN_VOICED_S } from '../lib/measures';
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
-  import { heardUse } from '../lib/quality';
+  import { HEARD_LIMITS, heardUse } from '../lib/quality';
   import {
     NO_ESTIMATE,
     perceptionView,
@@ -173,14 +173,20 @@
             {@render cuerow(c)}
           {/each}
         </ul>
-        {#if v.missing.length}
+        {@const gone = v.missing.filter((c) => !c.leftOut)}
+        {#if gone.length}
           <p class="miss" data-testid="perception-missing">
             <Minus size={16} aria-hidden="true" />{
-              v.missing.map((c) => c.meta.name).join(', ')
+              gone.map((c) => c.meta.name).join(', ')
 
             }: not measured
           </p>
         {/if}
+        {#each v.missing.filter((c) => c.leftOut) as c (c.meta.id)}
+          <p class="miss" data-testid="perception-left-out">
+            <Minus size={16} aria-hidden="true" />{c.meta.name}. {LEFT_OUT_BAND}
+          </p>
+        {/each}
         <div class="foot">
           <Button href={whyHref} icon={ListChecks} data-testid="perception-why"
             >Cues and evidence</Button
@@ -218,7 +224,8 @@
       {:else}
         {@const short = v.kind === 'short'}
         {@const band = v.kind === 'band'}
-        {@const noise = v.kind === 'noise'}
+        {@const snr = session.result.passage.snrDb}
+        {@const noisy = snr !== null && snr < HEARD_LIMITS.snrDb}
         {@const none =
           v.kind === 'short' || v.kind === 'noisy'
             ? null
@@ -240,7 +247,7 @@
           </div>
         </div>
         <ul class="chk" aria-label="What was checked">
-          {#each [{ ok: v.voicedS >= MIN_VOICED_S, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: !noise && tile('noise')?.status !== 'warn', label: 'Noise', value: tile('noise')?.status === 'warn' ? (tile('noise')?.value ?? '') : noise ? `${Math.round(session.result.passage.snrDb ?? 0)} dB` : 'Fine' }, { ok: !band && tile('band')?.status !== 'warn', label: 'High sounds', value: band ? 'missing' : tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }, ...(heardUse(session.result).vowelsShort ? [{ ok: false, label: 'Clear vowels', value: `${session.result.passage.vowelTokens}` }] : [])] as r (r.label)}
+          {#each [{ ok: v.voicedS >= MIN_VOICED_S, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: !noisy, label: 'Noise', value: noisy ? `${Math.floor(snr!)} dB` : 'Fine' }, { ok: !band && tile('band')?.status !== 'warn', label: 'High sounds', value: band ? 'missing' : tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }, ...(heardUse(session.result).vowelsShort ? [{ ok: false, label: 'Clear vowels', value: `${session.result.passage.vowelTokens}` }] : [])] as r (r.label)}
             <li class:bad={!r.ok}>
               {#if r.ok}
                 <CircleCheck size={18} aria-hidden="true" />

@@ -7,13 +7,15 @@ import {
   list,
   num,
   object,
+  orEmpty,
+  pitchStat,
+  positive,
+  range,
   text,
   type Check,
 } from './parseAnalysis';
 
-const empty: Check = (v, at) => {
-  if (v !== null && !Number.isNaN(v)) num(v, at);
-};
+const empty = orEmpty(num);
 const oneOf =
   (...of: string[]): Check =>
   (v, at) => {
@@ -32,26 +34,34 @@ const shape =
   (v, at) =>
     void object(v, at, fields, optional);
 
-/** `sTokens` and `vowelCategories` are counts that were added after the measurements they count. */
-const cues = shape(
-  {
-    f0MedianHz: empty,
-    f0MedianCi: orNull(list(num, 2)),
-    f0P90Hz: empty,
-    f0SdSt: empty,
-    f0VoicedSeconds: num,
-    scale: num,
-    scaleCi: list(num, 2),
-    ceilingHz: num,
-    vowelTokens: count,
-    f2NormMedian: empty,
-    sPeakHzMedian: empty,
-    vowelDispersion: empty,
-    h1h2StarDb: empty,
-    cppsDb: empty,
-  },
-  { vowelCategories: count, sTokens: count },
-);
+/** `sTokens` and `vowelCategories` are counts that were added after the measurements they count. The pitch and range rules
+ *  are those of a fresh analysis (parseAnalysis.ts). */
+const cues: Check = (v, at) => {
+  const voiced = Number(
+    (v as { f0VoicedSeconds?: unknown } | null)?.f0VoicedSeconds,
+  );
+  object(
+    v,
+    at,
+    {
+      f0MedianHz: pitchStat(voiced, positive),
+      f0MedianCi: orNull(range(positive)),
+      f0P90Hz: pitchStat(voiced, positive),
+      f0SdSt: pitchStat(voiced, num),
+      f0VoicedSeconds: num,
+      scale: positive,
+      scaleCi: range(positive),
+      ceilingHz: num,
+      vowelTokens: count,
+      f2NormMedian: empty,
+      sPeakHzMedian: orEmpty(positive),
+      vowelDispersion: empty,
+      h1h2StarDb: empty,
+      cppsDb: empty,
+    },
+    { vowelCategories: count, sTokens: count },
+  );
+};
 
 /** `wordsAt` is only used while a take is judged, and was added after the recording rule. */
 const passage = shape(
@@ -70,6 +80,18 @@ const passage = shape(
   { wordsAt: list(count) },
 );
 
+const finding: Check = (v, at) => {
+  const f = object(v, at, {
+    id: text,
+    status: oneOf('pass', 'suspect', 'inconclusive'),
+    value: empty,
+    detail: text,
+  });
+  // where the high sounds end decides what a recording is good for
+  if (f.id === 'bandlimit' && f.status === 'suspect')
+    num(f.value, `${at}.value`);
+};
+
 /** `speech_band_db` is only used by the band check itself, and was added after the recording rule. */
 const checks = shape(
   {
@@ -85,14 +107,7 @@ const checks = shape(
     pause_floor_change_db: empty,
     pause_runs: list(list(num, 2)),
     band_db: list(empty),
-    findings: list(
-      shape({
-        id: text,
-        status: oneOf('pass', 'suspect', 'inconclusive'),
-        value: empty,
-        detail: text,
-      }),
-    ),
+    findings: list(finding),
     thresholds: (v, at) => {
       if (typeof v !== 'object' || v === null) fail(at, 'is not an object');
     },
@@ -137,7 +152,13 @@ const voice = shape({
 });
 
 const flags = list(flag);
-const result = shape({ cues, passage, checks, flags, quality, voice });
+const parts = shape({ cues, passage, checks, flags, quality, voice });
+const result: Check = (v, at) => {
+  parts(v, at);
+  const r = v as Record<'cues' | 'passage', { vowelTokens: number }>;
+  if (r.cues.vowelTokens !== r.passage.vowelTokens)
+    fail(`${at}.passage.vowelTokens`, 'differs from the count of the cues');
+};
 
 /** Throws when a saved result is not of exactly this shape. */
 export const parseSavedResult = (v: unknown): void => result(v, 'result');

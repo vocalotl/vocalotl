@@ -99,3 +99,43 @@ export function mkSession(
     },
   };
 }
+
+/** A whispered copy of speech: each 20 ms keeps its spectral envelope (linear prediction) and is driven by noise instead
+ *  of the voice, so there are formants and no pitch. `bw` under 1 blurs the formants. Synthetic, from a fixed generator. */
+export function whisper(x: Float32Array, rate = 16000, bw = 1): Float32Array {
+  const N = Math.round(rate * 0.02);
+  const P = 18;
+  const y = new Float32Array(x.length);
+  let seed = 1;
+  const noise = () => {
+    seed = (seed * 48271) % 2147483647;
+    return (seed / 2147483647) * 2 - 1;
+  };
+  for (let s = 0; s + N <= x.length; s += N) {
+    const r = Array.from({ length: P + 1 }, (_, k) => {
+      let v = 0;
+      for (let i = s + k; i < s + N; i++) v += x[i] * x[i - k];
+      return v;
+    });
+    if (r[0] <= 0) continue;
+    r[0] *= 1.0001;
+    // Levinson-Durbin
+    let a = [1];
+    let err = r[0];
+    for (let m = 1; m <= P; m++) {
+      let k = r[m];
+      for (let i = 1; i < m; i++) k += a[i] * r[m - i];
+      k = -k / err;
+      a = [...a.map((v, i) => (i ? v + k * a[m - i] : 1)), k];
+      err *= 1 - k * k;
+    }
+    // uniform noise in [-1, 1] has variance 1/3
+    const gain = Math.sqrt((3 * err) / N);
+    for (let i = s; i < s + N; i++) {
+      let v = gain * noise();
+      for (let j = 1; j <= P && i - j >= 0; j++) v -= a[j] * bw ** j * y[i - j];
+      y[i] = v;
+    }
+  }
+  return y;
+}

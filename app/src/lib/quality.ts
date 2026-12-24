@@ -409,7 +409,7 @@ export type NoEstimate = 'band' | 'noise' | 'vowels';
 
 export interface HeardUse {
   /** No estimate, and why; null when there is one. */
-  none: NoEstimate | null;
+  none: NoEstimate | 'short' | null;
   /** Measurements of yours that nothing uses: the "s" of a recording whose band ends under `sBandHz`. */
   leftOut: M3Cue[];
   /** By how much one take's error grows for this recording (data/app/constants.json `range_factors.heard`). */
@@ -421,6 +421,7 @@ export interface HeardUse {
 /** The one decision on what your recording is good for. Noise and vowels are looked at apart (`assessRecording` names
  *  only the first), and two shortcomings that were not measured together give no estimate. */
 export function heardUse(result: {
+  cues: { f0MedianHz: number | null };
   checks?: { findings?: Finding[] };
   passage: Pick<PassageLike, 'snrDb' | 'vowelTokens'>;
 }): HeardUse {
@@ -432,14 +433,21 @@ export function heardUse(result: {
   const narrow = end !== null && end < L.sBandHz;
   const noisy = snr < L.snrDb;
   const few = vowelTokens < L.vowels;
-  const none: NoEstimate | null =
+  // the fault that rules the estimate out by itself is named; noise first when both do, or when neither does alone
+  const none: HeardUse['none'] =
     end !== null && end < L.noBandHz
       ? 'band'
-      : snr < L.noSnrDb || (noisy && (few || narrow))
+      : snr < L.noSnrDb
         ? 'noise'
-        : vowelTokens < L.noVowels || (few && narrow)
+        : vowelTokens < L.noVowels
           ? 'vowels'
-          : null;
+          : noisy && (few || narrow)
+            ? 'noise'
+            : few && narrow
+              ? 'vowels'
+              : Number.isFinite(result.cues.f0MedianHz)
+                ? null
+                : 'short';
   const factors = range_factors.heard;
   return {
     none,

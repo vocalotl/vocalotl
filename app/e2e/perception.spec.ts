@@ -122,10 +122,6 @@ const STATES: Record<string, ReturnType<typeof session>> = {
     1,
     {
       ...cuesOf(pick(0.9, 1.01), ['f2n', 'ln_speak', 'vdisp']),
-      f0MedianHz: NaN,
-      f0MedianCi: null,
-      f0P90Hz: NaN,
-      f0SdSt: NaN,
     },
     true,
   ),
