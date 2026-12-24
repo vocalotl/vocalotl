@@ -11,7 +11,7 @@
   import Chip from '../design/Chip.svelte';
   import TextLink from '../design/TextLink.svelte';
   import Badge from '../design/Badge.svelte';
-  import PassageMark from './PassageMark.svelte';
+  import PassageMark from '../design/PassageMark.svelte';
   import SessionDelete from './SessionDelete.svelte';
   import SessionMenu from './SessionMenu.svelte';
   import SessionNav from './SessionNav.svelte';

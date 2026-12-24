@@ -118,6 +118,12 @@
       box-shadow var(--dur-fast) var(--ease-standard),
       transform var(--dur-instant) var(--ease-standard);
   }
+  :global(.btn:not(.record)[data-button-root] > svg.lucide),
+  .btn-hold > span > :global(svg.lucide) {
+    flex: none;
+    width: var(--icon-md);
+    height: var(--icon-md);
+  }
   :global(.btn.lg) {
     min-height: 56px;
     padding: 0 var(--sp-6);

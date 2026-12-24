@@ -28,6 +28,7 @@ import NumberField from './NumberField.svelte';
 import TextLink from './TextLink.svelte';
 import Notice from './Notice.svelte';
 import PageHead from './PageHead.svelte';
+import PassageMark from './PassageMark.svelte';
 import PlayButton from './PlayButton.svelte';
 import RangeSlider from './RangeSlider.svelte';
 import Row from './Row.svelte';
@@ -639,6 +640,44 @@ describe('Choice', () => {
       expect(onpick).toHaveBeenLastCalledWith('a');
     },
   );
+  it('puts a heading above a group and what belongs to an option under it, and the arrows pass both', async () => {
+    const onpick = vi.fn();
+    render(Choice, {
+      look: 'card',
+      options: [
+        { id: 'a', name: 'First' },
+        { id: 'b', name: 'Second', heading: 'Elsewhere' },
+      ],
+      value: 'a',
+      onpick,
+      after: createRawSnippet((o: () => { id: string }) => ({
+        render: () => `<button type="button">For ${o().id}</button>`,
+      })),
+    });
+    expect(screen.getByText('Elsewhere')).toBeInTheDocument();
+    expect(button('For b')).toBeInTheDocument();
+    await fireEvent.keyDown(radio('First'), { key: 'ArrowDown' });
+    expect(onpick).toHaveBeenLastCalledWith('b');
+    await waitFor(() => expect(radio('Second')).toHaveFocus());
+  });
+  it('chooses nothing while disabled', async () => {
+    const onpick = vi.fn();
+    render(Choice, {
+      look: 'card',
+      options,
+      value: 'a',
+      onpick,
+      disabled: true,
+      'aria-label': 'Which',
+    });
+    expect(screen.getByRole('radiogroup')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(radio('Third')).toBeDisabled();
+    radio('Third').click();
+    expect(onpick).not.toHaveBeenCalled();
+  });
   it('with `press` the arrow keys only move the focus; without a choice the first takes it', async () => {
     const onpick = vi.fn();
     render(Choice, {
@@ -732,6 +771,27 @@ describe('TextLink, NumberField', () => {
     await fireEvent.change(input, { target: { value: '' } });
     expect(onchange).toHaveBeenCalledOnce();
     expect(input).toHaveValue(185);
+  });
+});
+
+describe('PassageMark', () => {
+  it('is decoration beside its name, and takes the label as its name alone', async () => {
+    const { container, rerender } = render(PassageMark, { id: 'wind' });
+    const mark = () => container.querySelector<HTMLElement>('.pmark')!;
+    expect(mark()).toHaveAttribute('aria-hidden', 'true');
+    expect(mark()).toHaveAttribute('data-passage', 'wind');
+    await rerender({ id: 'wind', label: 'North wind' });
+    expect(screen.getByRole('img', { name: 'North wind' })).toBe(mark());
+  });
+  it('follows the text size beside words, and not as the large picture', async () => {
+    const { container, rerender } = render(PassageMark, {
+      id: 'wind',
+      size: 24,
+    });
+    const mark = () => container.querySelector<HTMLElement>('.pmark')!;
+    expect(mark().style.width).toBe('1.5rem');
+    await rerender({ id: 'wind', large: true });
+    expect(mark().style.width).toBe('36px');
   });
 });
 
@@ -1097,7 +1157,7 @@ describe('variants for the goal screens', () => {
     });
     const t = container.querySelector<HTMLElement>('.badge')!;
     expect(t).toHaveClass('tile', 'quiet');
-    expect(t.style.width).toBe('36px');
+    expect(t.style.width).toBe('2.25rem');
   });
   it('an icon button that fills says so', () => {
     render(IconButton, {

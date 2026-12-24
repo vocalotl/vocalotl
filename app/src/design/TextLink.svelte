@@ -45,6 +45,11 @@
     font-weight: var(--fw-semibold);
     text-decoration: none;
   }
+  .textlink > :global(svg.lucide) {
+    flex: none;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+  }
   .textlink:hover {
     text-decoration: underline;
   }

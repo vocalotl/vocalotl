@@ -95,6 +95,13 @@
       background-color var(--dur-fast) var(--ease-standard),
       border-color var(--dur-fast) var(--ease-standard);
   }
+  .chip > :global(svg.lucide),
+  .lead > :global(svg.lucide),
+  .chev > :global(svg.lucide) {
+    flex: none;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+  }
   .chip:hover:where(:not(:disabled)) {
     background: var(--surface-2);
   }

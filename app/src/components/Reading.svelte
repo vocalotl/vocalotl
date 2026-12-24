@@ -20,7 +20,7 @@
     passageInfo,
     type PassageId,
   } from '../lib/passages';
-  import PassageMark from './PassageMark.svelte';
+  import PassageMark from '../design/PassageMark.svelte';
 
   let {
     text,

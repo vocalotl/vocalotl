@@ -39,6 +39,7 @@
   import Metric from '../design/Metric.svelte';
   import MicPicker from '../design/MicPicker.svelte';
   import Notice from '../design/Notice.svelte';
+  import PassageMark from '../design/PassageMark.svelte';
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
@@ -59,6 +60,7 @@
   import VoiceShapes from '../design/VoiceShapes.svelte';
   import ClipButton from './ClipButton.svelte';
   import type { PlaySource } from '../lib/player.svelte';
+  import { PASSAGES } from '../lib/passages';
 
   /** Every value of a prop, with what the gallery shows for it. */
   type Every<Props, Name extends keyof Props, Shown = string> = Record<
@@ -343,6 +345,17 @@
     </div>
   </section>
 
+  <section aria-labelledby="g-passagemark">
+    <h2 id="g-passagemark">PassageMark</h2>
+    <p class="line">
+      {#each PASSAGES as p (p.id)}
+        <PassageMark id={p.id} />
+        <PassageMark id={p.id} size={24} label={p.name} />
+        <PassageMark id={p.id} large plain />
+      {/each}
+    </p>
+  </section>
+
   <section aria-labelledby="g-choice">
     <h2 id="g-choice">Choice</h2>
     {#each entries(CHOICES) as [look, pictures] (look)}
@@ -355,6 +368,18 @@
         picture={pictures ? star : undefined}
       />
     {/each}
+    <Choice
+      look="card"
+      aria-label="Choice, disabled"
+      disabled
+      options={[
+        { id: 'here', name: 'Chosen' },
+        { id: 'there', name: 'Not chosen', heading: 'A group' },
+      ]}
+      value="here"
+      onpick={none}
+      picture={star}
+    />
   </section>
 
   <section aria-labelledby="g-field">

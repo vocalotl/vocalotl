@@ -58,6 +58,11 @@
     font-weight: var(--fw-semibold);
     white-space: nowrap;
   }
+  .badge > :global(svg.lucide) {
+    flex: none;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+  }
   .large {
     gap: var(--sp-icon);
     min-height: 32px;

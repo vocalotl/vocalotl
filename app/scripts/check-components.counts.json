@@ -206,9 +206,6 @@
     "typed-space": 1,
     "typed-size": 1
   },
-  "components/PassageMark.svelte": {
-    "look": 10
-  },
   "components/PerceptionCard.svelte": {
     "look": 40,
     "typed-type": 1,

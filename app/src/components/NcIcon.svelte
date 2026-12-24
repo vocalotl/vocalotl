@@ -3,7 +3,7 @@
   // another text (docs/design/mockups/passage-result.html).
   import EqualNot from '@lucide/svelte/icons/equal-not';
   import ClaimMark from './ClaimMark.svelte';
-  import PassageMark from './PassageMark.svelte';
+  import PassageMark from '../design/PassageMark.svelte';
   import type { NotComparable } from '../lib/change';
   import type { PassageId } from '../lib/passages';
 
