@@ -17,6 +17,7 @@ import Chip from './Chip.svelte';
 import Collapsible from './Collapsible.svelte';
 import Choice from './Choice.svelte';
 import Dialog from './Dialog.svelte';
+import Divided from './Divided.svelte';
 import Dock from './Dock.svelte';
 import Empty from './Empty.svelte';
 import Field from './Field.svelte';
@@ -41,6 +42,7 @@ import MicPicker from './MicPicker.svelte';
 import RoundButton from './RoundButton.svelte';
 import Segmented from './Segmented.svelte';
 import Sheet from './Sheet.svelte';
+import StartPicture from './StartPicture.svelte';
 import Switch from './Switch.svelte';
 import TargetBand from './TargetBand.svelte';
 import Toast from './Toast.svelte';
@@ -962,6 +964,138 @@ describe('Axis', () => {
     expect(t).toHaveTextContent('200');
     expect(t).toHaveAttribute('text-anchor', 'end');
     expect(t).toHaveAttribute('data-testid', 't');
+  });
+});
+
+describe('variants for the goal screens', () => {
+  const two = [
+    { id: 'a', label: 'Keep', testid: 'aim-a' },
+    { id: 'b', label: 'Raise' },
+  ];
+  it('a radio segmented control: one tab stop, arrows choose and take the focus', async () => {
+    const onpick = vi.fn();
+    render(Segmented, {
+      label: 'Aim',
+      options: two,
+      value: 'a',
+      radio: true,
+      onpick,
+    });
+    expect(screen.getByRole('radiogroup', { name: 'Aim' })).toBeInTheDocument();
+    const keep = screen.getByRole('radio', { name: 'Keep' });
+    const raise = screen.getByRole('radio', { name: 'Raise' });
+    expect(keep).toBeChecked();
+    expect(keep).not.toHaveAttribute('aria-pressed');
+    expect(keep).toHaveAttribute('data-testid', 'aim-a');
+    expect(raise).toHaveAttribute('tabindex', '-1');
+    await fireEvent.keyDown(keep, { key: 'ArrowLeft' });
+    expect(onpick).toHaveBeenLastCalledWith('b');
+    await waitFor(() => expect(raise).toHaveFocus());
+    expect(raise).toBeChecked();
+  });
+  it('without `radio` its buttons are pressed, and the arrows leave them', async () => {
+    const onpick = vi.fn();
+    render(Segmented, { label: 'View', options: two, value: 'a', onpick });
+    expect(button('Keep')).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.keyDown(button('Keep'), { key: 'ArrowRight' });
+    expect(onpick).not.toHaveBeenCalled();
+  });
+  it('a plain badge keeps its icon and words', () => {
+    const { container } = render(Badge, {
+      plain: true,
+      kind: 'ok',
+      children: text('In target'),
+    });
+    const b = container.querySelector('.badge')!;
+    expect(b).toHaveClass('plain', 'ok');
+    expect(b.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+  it('a row with href is one link with its name', () => {
+    render(Row, { href: '#/goal', icon, title: 'Set a goal' });
+    expect(screen.getByRole('link', { name: 'Set a goal' })).toHaveAttribute(
+      'href',
+      '#/goal',
+    );
+  });
+  it('an icon tile has its own size', () => {
+    const { container } = render(IconBadge, {
+      icon,
+      name: 'star',
+      tile: 'quiet',
+    });
+    const t = container.querySelector<HTMLElement>('.badge')!;
+    expect(t).toHaveClass('tile', 'quiet');
+    expect(t.style.width).toBe('36px');
+  });
+  it('an icon button that fills says so', () => {
+    render(IconButton, {
+      icon,
+      label: 'Favourite',
+      fill: true,
+      'aria-pressed': 'true',
+    });
+    expect(button('Favourite')).toHaveClass('iconbtn', 'fill');
+  });
+  it('a number given as text keeps its decimals', () => {
+    render(NumberField, { label: 'From', value: '3.0', onchange: vi.fn() });
+    expect(screen.getByRole<HTMLInputElement>('spinbutton').value).toBe('3.0');
+  });
+  it('a divided list holds its things, and a start picture is decoration', () => {
+    render(Divided, { role: 'list', children: text('One') });
+    expect(screen.getByRole('list')).toHaveTextContent('One');
+    for (const kind of ['higher', 'lower', 'mix', 'custom'] as const) {
+      const { container } = render(StartPicture, { kind });
+      expect(container.querySelector('svg')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+    }
+  });
+});
+
+describe('Mark in a chart', () => {
+  const at = (props: Record<string, unknown>) =>
+    render(Mark, { x: 50, y: 40, ...props } as never).container;
+  it('your diamond is where it is put, hollow where it is not compared', () => {
+    const now = at({ kind: 'you', 'data-testid': 'now' });
+    expect(now.querySelector('path')).toHaveAttribute(
+      'd',
+      'M50 35l5 5l-5 5l-5 -5Z',
+    );
+    expect(now.querySelector('path')).toHaveClass('you');
+    expect(now.querySelector('path')).toHaveAttribute('data-testid', 'now');
+    expect(at({ kind: 'you', hollow: true }).querySelector('path')).toHaveClass(
+      'not-you',
+    );
+  });
+  it('your range is a box, or a line without a height', () => {
+    expect(
+      at({ kind: 'you-range', width: 20, height: 8 }).querySelector('rect'),
+    ).toHaveAttribute('rx', '4');
+    const line = at({ kind: 'you-range', width: 20 }).querySelector('line')!;
+    expect(line).toHaveAttribute('x2', '70');
+  });
+  it('a voice moved aside has a line to where it is', () => {
+    const c = at({ kind: 'voice', letter: 'C', from: { x: 1, y: 2 } });
+    expect(c.querySelector('[data-testid=leader]')).toHaveAttribute('x1', '1');
+    expect(c.querySelector('text')).toHaveTextContent('C');
+    expect(at({ kind: 'voice' }).querySelector('line')).toBeNull();
+  });
+  it('the other shapes stand where they are put', () => {
+    expect(at({ kind: 'start' }).querySelector('path')).toHaveClass('past');
+    expect(
+      at({ kind: 'start-line', height: 32 }).querySelector('line'),
+    ).toHaveAttribute('y2', '56');
+    expect(at({ kind: 'value' }).querySelector('circle')).toHaveAttribute(
+      'cx',
+      '50',
+    );
+    expect(
+      at({ kind: 'span', width: 5, height: 6 }).querySelector('rect'),
+    ).toHaveAttribute('width', '5');
+    expect(
+      at({ kind: 'you-label', children: text('You') }).querySelector('g'),
+    ).toHaveAttribute('transform', 'translate(50 40)');
   });
 });
 

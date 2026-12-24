@@ -19,6 +19,7 @@
   import Collapsible from '../design/Collapsible.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import Dialog from '../design/Dialog.svelte';
+  import Divided from '../design/Divided.svelte';
   import DisclosureChip from '../design/DisclosureChip.svelte';
   import Dock from '../design/Dock.svelte';
   import Empty from '../design/Empty.svelte';
@@ -45,6 +46,7 @@
   import Segmented from '../design/Segmented.svelte';
   import ShapeNames from '../design/ShapeNames.svelte';
   import Sheet from '../design/Sheet.svelte';
+  import StartPicture from '../design/StartPicture.svelte';
   import Switch from '../design/Switch.svelte';
   import TargetBand from '../design/TargetBand.svelte';
   import TextLink from '../design/TextLink.svelte';
@@ -115,7 +117,27 @@
     warn: 'Something to look at',
     info: 'Good to know',
   };
-  const MARKS: Every<ComponentProps<typeof Mark>, 'kind'> = {
+  /** Marks that only a chart draws. */
+  const CHART_MARKS = {
+    'you-label': 'You',
+    span: 'Range of voices',
+    value: 'A value',
+  };
+  const PICTURES: Every<ComponentProps<typeof StartPicture>, 'kind'> = {
+    higher: 'Higher',
+    lower: 'Lower',
+    mix: 'A mix',
+    custom: 'Custom',
+  };
+  let aim = $state('ignore');
+  const AIMS = ['Ignore', 'Keep', 'Raise', 'Lower', 'Target'].map((label) => ({
+    id: label.toLowerCase(),
+    label,
+  }));
+  const MARKS: Record<
+    Exclude<ComponentProps<typeof Mark>['kind'], keyof typeof CHART_MARKS>,
+    string
+  > = {
     you: 'You',
     female: 'Female',
     male: 'Male',
@@ -413,6 +435,15 @@
     </p>
   </section>
 
+  <section aria-labelledby="g-divided">
+    <h2 id="g-divided">Divided, StartPicture</h2>
+    <Divided>
+      {#each entries(PICTURES) as [kind, name] (kind)}
+        <p class="line"><StartPicture {kind} />{name}</p>
+      {/each}
+    </Divided>
+  </section>
+
   <section aria-labelledby="g-textlink">
     <h2 id="g-textlink">TextLink</h2>
     <div class="line">
@@ -501,6 +532,13 @@
         bind:value={segment}
         options={OPTIONS.map(({ id, label }) => ({ id, label }))}
       />
+      <Segmented
+        label="Radio group that fills a narrow row"
+        radio
+        fill
+        options={AIMS}
+        bind:value={aim}
+      />
       <Segmented label="With icons" bind:value={segment} options={OPTIONS} />
     </div>
   </section>
@@ -543,6 +581,29 @@
       <IconBadge icon={Star} name="star" />
       <IconBadge icon={Star} name="star" pulse />
     </div>
+    <p class="line">
+      <IconBadge icon={Star} name="star" tile="accent" />
+      <IconBadge icon={Star} name="star" tile="quiet" />
+    </p>
+    <Card>
+      <Row href="#/gallery" icon={Star} title="The way on" />
+    </Card>
+    <p class="line">
+      <Badge plain kind="ok">Plain verdict</Badge>
+      <Badge plain>Plain words</Badge>
+      <IconButton
+        icon={Star}
+        label="Filled when pressed"
+        fill
+        aria-pressed="true"
+      />
+      <NumberField
+        label="With decimals"
+        value="3.0"
+        step={0.1}
+        onchange={none}
+      />
+    </p>
   </section>
 
   <section aria-labelledby="g-level">
@@ -639,6 +700,21 @@
       {/each}
     </Legend>
     <Mark kind="you" large />
+    <Mark kind="voice" large letter="B" />
+    <svg class="chart" viewBox="0 0 320 120" aria-hidden="true">
+      <Mark kind="voices" d="M10 10h0M18 16h0M14 24h0" />
+      <Mark kind="span" x={30} y={6} width={50} height={30} />
+      <Mark kind="start" x={100} y={20} />
+      <Mark kind="start-line" x={120} y={20} height={32} />
+      <Mark kind="you" x={140} y={20} />
+      <Mark kind="you" hollow x={160} y={20} />
+      <Mark kind="value" x={180} y={20} />
+      <Mark kind="voice" letter="C" x={250} y={20} from={{ x: 215, y: 30 }} />
+      <Mark kind="you-range" x={10} y={60} width={60} height={30} />
+      <Mark kind="you-range" x={90} y={75} width={60} />
+      <Mark kind="you-range" hollow x={170} y={75} width={60} />
+      <Mark kind="you-label" x={250} y={80}>{CHART_MARKS['you-label']}</Mark>
+    </svg>
     <Legend size="xs" gap={3} near={1} above={2}>
       <li><Mark kind="you" />Small</li>
       <li><Mark kind="target-outline" />Tight</li>
@@ -870,6 +946,10 @@
     max-width: 320px;
     margin: 0 var(--sp-3);
     height: 44px;
+  }
+  .chart {
+    width: 100%;
+    max-width: 320px;
   }
   .aim {
     width: 96px;
