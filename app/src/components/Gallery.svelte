@@ -35,6 +35,7 @@
   import LevelMeter from '../design/LevelMeter.svelte';
   import Mark from '../design/Mark.svelte';
   import MeasureRow from '../design/MeasureRow.svelte';
+  import Metric from '../design/Metric.svelte';
   import MicPicker from '../design/MicPicker.svelte';
   import Notice from '../design/Notice.svelte';
   import NumberField from '../design/NumberField.svelte';
@@ -101,6 +102,10 @@
     good: 0.7,
     'bit-loud': 0.9,
     loud: 1,
+  };
+  const METRICS: Every<ComponentProps<typeof Metric>, 'size'> = {
+    lg: 'Large',
+    md: 'Medium',
   };
   const PADS: Every<ComponentProps<typeof Card>, 'pad'> = {
     normal: 'Normal',
@@ -270,6 +275,34 @@
       <IconButton icon={Star} label="Link" href="#/gallery" />
       <IconButton icon={Star} label="Round link" round href="#/gallery" />
     </div>
+  </section>
+
+  <section aria-labelledby="g-metric">
+    <h2 id="g-metric">Metric</h2>
+    {#each entries(METRICS) as [size, name] (size)}
+      <Metric
+        {size}
+        label={name}
+        icon={Star}
+        value="192"
+        unit="Hz"
+        range="170–216 Hz"
+        verdict={{ groups: ['female', 'male'], text: 'Both ranges' }}
+      >
+        {#snippet after()}
+          <Badge>G3</Badge>
+        {/snippet}
+        {#snippet more()}
+          <span>p90 230 Hz</span>
+        {/snippet}
+      </Metric>
+      <Metric
+        {size}
+        label="{name}, not measured"
+        unit="Hz"
+        missing={{ headline: 'No pitch', line: 'Too little voice.' }}
+      />
+    {/each}
   </section>
 
   <section aria-labelledby="g-clipbutton">

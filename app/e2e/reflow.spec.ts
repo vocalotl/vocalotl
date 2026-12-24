@@ -112,22 +112,29 @@ function faults(page: Page) {
       scrollTo(0, document.documentElement.scrollHeight);
       const top = Math.min(...bars.map((b) => b.getBoundingClientRect().top));
       const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-      // a fixed panel that scrolls (the map's sheet on a phone) reaches its own end: not part of the page's
-      const scrollsItself = (el: Element) => {
+      // a fixed panel that scrolls (the map's sheet on a phone) has its own end, which must come clear too
+      const panelOf = (el: Element) => {
         for (let p: Element | null = el; p && p !== main; p = p.parentElement) {
           const s = getComputedStyle(p);
           if (s.position === 'fixed' && /auto|scroll/.test(s.overflowY))
-            return true;
+            return p;
         }
-        return false;
+        return null;
       };
+      const panels = new Map<Element, number>();
+      for (const el of main.querySelectorAll('*')) {
+        const p = panelOf(el);
+        if (p && !panels.has(p)) {
+          panels.set(p, p.scrollTop);
+          p.scrollTop = p.scrollHeight;
+        }
+      }
       let under = 0;
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const el = n.parentElement!;
         if (
           !n.textContent!.trim() ||
           !shown(el) ||
-          scrollsItself(el) ||
           bars.some((b) => b.contains(el))
         )
           continue;
@@ -136,6 +143,7 @@ function faults(page: Page) {
         for (const r of range.getClientRects())
           if (r.height) under = Math.max(under, Math.round(r.bottom - top));
       }
+      for (const [p, at] of panels) p.scrollTop = at;
       scrollTo(0, y);
       if (under > 2)
         out.add(`the end of the page stays ${under} px under the bottom bar`);
