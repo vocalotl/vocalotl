@@ -69,7 +69,10 @@ def vctk(work, o):
 
 def libri(subset, o):
     d = json.load(open(os.path.join(HERE, "speakers.json")))
-    if subset in ("more", "part2"):
+    if subset.startswith("fresh"):  # docs/research/prereg-band-check-2.md
+        d = json.load(open(os.path.join(HERE, "..", "bandcheck", "speakers2.json")))
+        want, subset = set(d[subset]), "train-other-500"
+    elif subset in ("more", "part2"):
         want, subset = set(d[subset]), "train-clean-360"
     else:
         want = set(d["librispeech"][subset])

@@ -132,6 +132,53 @@ class Noise(unittest.TestCase):
             list(N.variants(x, rate, {"id": "a_5s", "speaker": "a"})), ["full"]
         )
 
+    def test_other_people_in_the_background(self):
+        import babble as B
+
+        rng = np.random.default_rng(1)
+        other = {s: rng.normal(0, 0.1, 40000) for s in "abcdef"}
+        read = {s: lambda s=s: other[s] for s in other}
+        x = rng.normal(0, 0.1, 48000).astype(np.float32)
+        out = B.make(read, other["f"])(x, 16000, {"id": "a_long", "speaker": "a"})
+        self.assertEqual(len(out), 1 + len(B.KINDS) * len(B.LEVELS))
+        for k in B.KINDS:
+            v = out[f"{k} 12"] - x
+            self.assertAlmostEqual(
+                10 * np.log10(np.mean(x**2) / np.mean(v**2)), 12, delta=0.5
+            )
+        # the one voice is never the reader's own
+        v = out["one voice 12"] - x
+        match = lambda s: max(
+            abs(np.fft.ifft(np.fft.fft(v[:40000]) * np.conj(np.fft.fft(other[s]))))
+        )
+        self.assertNotEqual(max(other, key=match), "a")
+
+    def test_pitch_moved_by_a_semitone(self):
+        import pitch_noise as N
+
+        rows, lab = [], S.labels()
+        who = [k[1] for k in lab if k[0] == "librispeech" and lab[k] == "F"][:100]
+        for i, w in enumerate(who):
+            for v, snr, st in (
+                ("full", 30, 0),
+                ("pink 12", 12.5, i < 20),
+                ("white 18", 18.5, i < 9),
+            ):
+                rows.append(
+                    {
+                        "corpus": "libri",
+                        "speaker": w,
+                        "length": "long",
+                        "variant": v,
+                        "fatal": None,
+                        "snr": snr,
+                        "values": {"f0_med": 5.0 + st},
+                    }
+                )
+        c = N.cells(rows, lab)
+        self.assertIn("| 20 % |", N.line(c[("pink", "11 to 15 dB", "F")]))
+        self.assertIn("| under 10 % |", N.line(c[("white", "15 to 20 dB", "F")]))
+
 
 if __name__ == "__main__":
     unittest.main()

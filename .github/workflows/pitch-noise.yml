@@ -1,0 +1,75 @@
+# Median pitch with other people talking in the background (docs/research/pitch-in-noise.md): bench/bandheard/babble.py, pitch_noise.py.
+# LibriSpeech development speakers of bench/bandheard/speakers.json and one DEMAND recording. Nothing private is read.
+name: pitch-noise
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  takes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [dev-clean, dev-other, test-clean, train-clean-360, more]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Rust toolchain and the dsp WASM
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          cd crates/dsp && cargo build --release --target wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The app's code and data
+        working-directory: app
+        run: npm ci && npm run prepare-data
+      - name: Python, ffmpeg, CMUdict (pinned by sha256), cafeteria noise
+        run: |
+          sudo python3 -m pip install --quiet --break-system-packages pyarrow soundfile "numpy>=2,<2.8" "scipy>=1.13,<2"
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+          curl -sSL --fail --retry 8 --retry-all-errors -o z.zip https://zenodo.org/records/1227121/files/PCAFETER_16k.zip
+          unzip -q -o -j z.zip '*ch01.wav' -d d && rm z.zip
+          python3 -c "import soundfile as sf; x, fs = sf.read('d/ch01.wav', dtype='float32'); assert fs == 16000 and x.ndim == 1; x.astype('<f4').tofile('cafeteria.f32')"
+      - name: Takes, backgrounds and the app's take pipeline
+        env:
+          CMUDICT: ${{ github.workspace }}/cmudict.dict
+          PART: ${{ matrix.part }}
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do rm -rf work; python3 -I bench/bandheard/readings.py libri "$PART" work && break; sleep $((60 * i)); done
+          cat work/build.json
+          export BABBLE=$PWD/cafeteria.f32
+          bash bench/bandheard/run.sh work "results_$PART.jsonl" babble.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.part }}
+          path: results_${{ matrix.part }}.jsonl
+  score:
+    needs: takes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: in
+          merge-multiple: true
+      - run: |
+          sudo python3 -m pip install --quiet --break-system-packages "numpy>=2,<2.8"
+          python3 -I bench/bandheard/pitch_noise.py pitch_noise.md in/*.jsonl
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py pitch_noise.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pitch-noise
+          path: pitch_noise.md
