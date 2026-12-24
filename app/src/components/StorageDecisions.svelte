@@ -289,4 +289,11 @@
     gap: var(--sp-2);
     padding: 0 var(--sp-4) var(--sp-3) calc(var(--sp-4) + 32px);
   }
+  /* large text on a narrow screen: the switch goes under its words */
+  .decrow {
+    flex-wrap: wrap;
+  }
+  .decrow .t {
+    flex: 1 1 8rem;
+  }
 </style>

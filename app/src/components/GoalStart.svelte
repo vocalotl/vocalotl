@@ -198,4 +198,13 @@
     flex-direction: column;
     gap: var(--sp-2);
   }
+  /* large text on a narrow screen: the picture makes room for the words */
+  .g-starts {
+    container-type: inline-size;
+  }
+  @container (max-width: 12rem) {
+    .gl {
+      display: none;
+    }
+  }
 </style>

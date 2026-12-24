@@ -287,8 +287,7 @@
     "raw-primitive": 2,
     "look": 20,
     "hover-style": 1,
-    "typed-size": 2,
-    "text-switch": 2
+    "typed-size": 2
   },
   "components/NotSaved.svelte": {
     "raw-primitive": 1,

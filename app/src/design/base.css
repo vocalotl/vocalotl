@@ -170,6 +170,15 @@ time {
   font-weight: var(--fw-semibold);
   margin-bottom: var(--sp-3);
 }
+/* large text on a narrow screen: a title small enough that no word is cut */
+.dialog {
+  container-type: inline-size;
+}
+@container (max-width: 12rem) {
+  .dialog-title {
+    font-size: var(--fs-lg);
+  }
+}
 .dialog-close {
   margin-top: var(--sp-4);
 }

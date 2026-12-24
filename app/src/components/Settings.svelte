@@ -1148,4 +1148,27 @@
       margin-bottom: var(--sp-2);
     }
   }
+  /* large text on a narrow screen: the words take the row, so none is cut; the icons make room */
+  .set :global(.group) {
+    container-type: inline-size;
+  }
+  .srow.perc .t {
+    flex: 1 1 9rem;
+  }
+  .srow.perc {
+    flex-wrap: wrap;
+  }
+  @container (max-width: 12rem) {
+    .srow.inline,
+    .srow.inline .t {
+      flex-wrap: wrap;
+      min-width: 100%;
+    }
+    .srow > .ic {
+      display: none;
+    }
+    .set :global(.group > h2) {
+      padding-inline: var(--sp-2);
+    }
+  }
 </style>

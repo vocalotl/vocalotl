@@ -154,4 +154,11 @@
   :global([data-large-text]) .foot {
     flex-wrap: wrap;
   }
+  /* large text on a narrow screen: the question goes under its icon */
+  .dh {
+    flex-wrap: wrap;
+  }
+  .dh :global(.dialog-title) {
+    flex: 1 1 8rem;
+  }
 </style>
