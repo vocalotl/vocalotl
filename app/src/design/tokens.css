@@ -29,6 +29,7 @@
   --fs-2xl: 1.75rem; /* 28 px: page titles */
   --fs-3xl: 2.25rem; /* 36 px: metric values */
   --fs-4xl: 3rem; /* 48 px: hero metric (Result), onboarding title */
+  --fs-chart: 12px; /* words inside a drawing that keeps its size when the text grows */
   --lh-none: 1; /* one-line metric values */
   --lh-tight: 1.15;
   --lh-snug: 1.3;

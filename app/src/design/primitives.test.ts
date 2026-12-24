@@ -973,6 +973,10 @@ describe('Axis', () => {
     expect(l).toHaveClass(part);
     expect(l).toHaveAttribute('x2', '9');
   });
+  it('words in a drawing of fixed size say so', () => {
+    const { container } = render(Axis, { part: 'tick', fixed: true });
+    expect(container.querySelector('text')).toHaveClass('fixed');
+  });
   it.each(['tick', 'name', 'note'] as const)('%s is words', (part) => {
     const { container } = render(Axis, {
       part,
