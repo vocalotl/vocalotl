@@ -687,10 +687,10 @@ test.describe('target sheet custom range', () => {
     expect(o.hit).toBe('none');
     expect(o.knob).toBe('solid');
     expect(o.w).toBe(24);
-    await expect(page.locator('details.plain summary svg')).toBeVisible();
+    await expect(page.locator('details.text summary svg')).toBeVisible();
     const marker = await page.evaluate(
       () =>
-        getComputedStyle(document.querySelector('details.plain summary')!)
+        getComputedStyle(document.querySelector('details.text summary')!)
           .listStyleType,
     );
     expect(marker).toBe('none');
