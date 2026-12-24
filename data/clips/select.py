@@ -1,188 +1,199 @@
 #!/usr/bin/env python3
-"""Choose the reference clip of every speaker of the app's reference table (rules in data/clips/README.md, "clips v2").
+"""Choose the clip of every map voice (rules and reasons: data/clips/README.md). The same rule for every voice; no label is read.
 
-usage: select.py LIBRISPEECH.utterances.jsonl.gz VCTK.utterances.jsonl.gz OUT.json
-The speaker set is the one app/scripts/prepare-data.mjs builds (dev folds, exclusions applied, status ok in the speaker tables).
-A clip is one utterance or several consecutive clean utterances of one speaker joined in order with a 0.3 s gap.
-"""
+  select.py LS.utterances.v3.jsonl.gz VCTK.utterances.v3.jsonl.gz            writes selection.json
+  select.py LS... VCTK... --candidates N --out candidates.json               the N best runs of each voice, for match.py to measure
 
-import gzip, json, math, os, re, statistics, sys
+The utterance tables are the release `cues-v3`. match.json (from match.py) says how much each part sounds like the voice's other recordings; choosing
+stops when a run it needs has not been measured. Voices of the locked test fold are skipped before their line is parsed."""
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
-TARGET_S = 15.0  # longest clip
-GAP_S = 0.3  # silence between joined utterances
-BAND_DB = 10 * math.log10(
-    2
-)  # about 3.0 dB: at most twice the noise power of the speaker's median utterance
-RAINBOW = range(
-    6, 25
-)  # VCTK utterances 006 to 024: the Rainbow Passage (001 to 005: "Please call Stella")
-VCTK_TEXT = "When the sunlight strikes raindrops in the air, they act as a prism and form a rainbow."
+import argparse, collections, gzip, json, math, os, re, statistics, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import measures
+
+ROOT = os.path.join(HERE, "../..")
+RELEASE = "clips-v3"  # where clips.yml publishes the clips and the site takes them from; a new name for every new selection
+TARGET_S = 15.0  # longest clip, gaps included
+LEAST_S = 8.0  # shortest clip
+GAP_S = 0.3
+BAND_DB = 10 * math.log10(2)  # twice the noise power
+PITCH_ST = 1.0  # furthest the clip's pitch may be from the voice's dot, semitones
+CLIPPED = 0.001  # largest share of clipped samples where a voice has nothing cleaner
+SAME_VOICE = 0.511  # least similarity of a part to the voice's other recordings (data/validation/README.md)
+RAINBOW = range(6, 25)  # VCTK utterances of the Rainbow Passage
+CORPORA = ("librispeech", "vctk")
 
 
-def reference_speakers():
-    split = json.load(open(f"{ROOT}/data/splits/m3_speakers.json"))
-    excl = set(json.load(open(f"{ROOT}/data/validation/exclusions.json"))["speakers"])
-    dev = {
-        f"{s['corpus']}/{s['speaker']}"
-        for s in split["speakers"]
-        if s["fold"] not in ("test", "excluded")
-        and f"{s['corpus']}/{s['speaker']}" not in excl
-    }
-    out = []
-    for corpus in ("librispeech", "vctk"):
-        for line in open(f"{ROOT}/data/cues/{corpus}.speakers.v1.jsonl"):
-            r = json.loads(line)
-            c = r.get("cues") or {}
-            key = f"{r['corpus']}/{r['speaker']}"
-            if r["status"] != "ok" or key not in dev:
-                continue
-            if not (
-                isinstance(c.get("f0_median_hz"), (int, float))
-                and isinstance(c.get("scale"), (int, float))
-            ):
-                continue
-            out.append(key)
+def map_voices():
+    """{"corpus/speaker": pitch of its dot} of the voices on the map: dev folds, not excluded, pitch and resonance measured."""
+    with open(f"{ROOT}/data/splits/m3_speakers.json", encoding="utf-8") as f:
+        split = json.load(f)["speakers"]
+    with open(f"{ROOT}/data/validation/exclusions.json", encoding="utf-8") as f:
+        excluded = set(json.load(f)["speakers"])
+    dev = {f"{s['corpus']}/{s['speaker']}" for s in split if s["fold"] not in ("test", "excluded")} - excluded
+    out = {}
+    for corpus in CORPORA:
+        with open(f"{ROOT}/data/cues/{corpus}.speakers.v3.jsonl", encoding="utf-8") as f:
+            for key, r in rows(f, corpus, dev):
+                v = measures.values(r["cues"]) if r["status"] == "ok" else {}
+                if v and math.isfinite(v["f0_med"]) and math.isfinite(v["ln_s"]):
+                    out[key] = v["f0_med"]
     return out
 
 
-def clean(r):
-    """(snr, duration) of a clean utterance (status ok, no clipped samples, SNR known), else None."""
+def rows(lines, corpus, want):
+    """(key, row) of the wanted voices; other lines are not parsed."""
+    speaker = re.compile(r'"speaker":\s*"([^"]+)"')
+    for line in lines:
+        m = speaker.search(line)
+        if m and f"{corpus}/{m.group(1)}" in want:
+            yield f"{corpus}/{m.group(1)}", json.loads(line)
+
+
+def clean(r, clipped=0):
+    """(snr, duration) of a clean utterance (status ok, at most this share of clipped samples, SNR known), else None."""
     q = r.get("quality") or {}
     snr = q.get("snr_db")
-    if (
-        r.get("status") != "ok"
-        or snr is None
-        or q.get("clip_frac", 1) != 0
-        or not q.get("duration_s")
-    ):
+    if r.get("status") != "ok" or snr is None or q.get("clip_frac", 1) > clipped or not q.get("duration_s"):
         return None
     return snr, q["duration_s"]
 
 
-def total_s(items):
-    return sum(i["dur"] for i in items) + GAP_S * (len(items) - 1)
+def utterance(corpus, r):
+    """The utterance as the rule sees it, or None if it is not usable even for a voice with nothing better."""
+    c = clean(r, CLIPPED)
+    if not c:
+        return None
+    utt = r["utt"]
+    if corpus == "librispeech":
+        _, group, idx = utt.split("-")
+        idx = int(idx)
+    else:
+        idx = int(utt.split("_")[1])
+        group = "rainbow" if idx in RAINBOW else "stella" if idx < 6 else "other"
+    pitch, voiced_s = measures.part_pitch(r["cues"])
+    return {"utt": utt, "group": group, "idx": idx, "snr": c[0], "dur": c[1], "pitch": pitch, "voiced_s": voiced_s, "clean": clean(r) is not None}
 
 
-def best_window(items, prefer_early=False):
-    """items: eligible utterances of one group, each {utt, idx, dur, snr}. The best run of consecutive indices
-    (idx step 1, in order) whose length, gaps included, is at most TARGET_S: the longest (lengths within 1 s count as equal),
-    then (prefer_early) the earliest start, else the highest mean SNR, then the first id. None when no utterance fits."""
-    items = sorted(items, key=lambda i: i["idx"])
-    best = None
-    for a in range(len(items)):
-        for b in range(a, len(items)):
-            w = items[a : b + 1]
-            if w[-1]["idx"] - w[0]["idx"] != len(w) - 1:
-                break
-            t = total_s(w)
-            if t > TARGET_S:
-                break
-            snr = sum(i["snr"] for i in w) / len(w)
-            key = (-math.floor(t), w[0]["idx"] if prefer_early else -snr, w[0]["utt"])
-            if best is None or key < best[0]:
-                best = (key, w)
-    return best[1] if best else None
+def total_s(run):
+    return sum(u["dur"] for u in run) + GAP_S * (len(run) - 1)
 
 
-def acceptable(pool):
-    """Utterances whose noise power is at most twice that of the pool's median utterance (SNR >= median - BAND_DB).
-    The median, not the best: the SNR estimate has outliers up to 100 dB at the top, which would leave few utterances."""
-    med = statistics.median(u["snr"] for u in pool)
-    return [u for u in pool if u["snr"] >= med - BAND_DB]
+def acceptable(utts):
+    """Utterances with at most twice the noise power of the voice's median utterance."""
+    least = statistics.median(u["snr"] for u in utts) - BAND_DB
+    return [u for u in utts if u["snr"] >= least]
 
 
-def choose(utts, rainbow=False):
-    """utts: all of one speaker's clean utterances as {utt, group, idx, dur, snr}. Returns (window, how) or None.
-    Eligible: see acceptable(). The pool is all the speaker's utterances; for VCTK (rainbow=True)
-    first the Rainbow Passage utterances (group "a", band against the median of the passage), the others only when the passage
-    gives nothing. Within a pool the best window of one group (LibriSpeech: one chapter) wins."""
-    pools = [("rainbow", [u for u in utts if u["group"] == "a"])] if rainbow else []
-    pools.append(
-        (
-            "other" if rainbow else "chapter",
-            [u for u in utts if not rainbow or u["group"] != "a"],
-        )
-    )
-    for how, pool in pools:
-        if not pool:
+def candidates(utts, dot):
+    """(runs, lenient): `ranked` over the clean utterances; if that gives none, also with a few clipped samples or under 2 s of voicing."""
+    runs = ranked([u for u in utts if u["clean"]], dot, measures.least_voiced_s())
+    return (runs, False) if runs else (ranked(utts, dot, 0), True)
+
+
+def ranked(utts, dot, least_voiced_s):
+    """Every run that may be this voice's clip, best first. dot: the voice's plotted pitch."""
+    pools = [[u for u in utts if u["group"] == "rainbow"], [u for u in utts if u["group"] != "rainbow"]]
+    out = []
+    for first, pool in enumerate(pools):
+        rainbow = first == 0
+        groups = collections.defaultdict(list)
+        for u in acceptable(pool) if pool else []:
+            groups[u["group"]].append(u)
+        found = []
+        for items in groups.values():
+            items.sort(key=lambda u: u["idx"])
+            for a in range(len(items)):
+                for b in range(a, len(items)):
+                    run = items[a : b + 1]
+                    if run[-1]["idx"] - run[0]["idx"] != b - a or total_s(run) > TARGET_S:
+                        break
+                    pitch = measures.pooled_pitch([(u["pitch"], u["voiced_s"]) for u in run], least_voiced_s)
+                    if total_s(run) >= LEAST_S and abs(pitch - dot) <= PITCH_ST:  # false for a pitch of NaN
+                        snr = sum(u["snr"] for u in run) / len(run)
+                        found.append(((-math.floor(total_s(run)), run[0]["idx"] if rainbow else -snr, run[0]["utt"]), run, pitch))
+        found.sort(key=lambda x: x[0])
+        out += [(run, pitch) for _, run, pitch in found]
+    return out
+
+
+def choose(runs, match):
+    """The best run whose every part sounds like the voice, and how many better ones did not. Raises KeyError for a part not measured."""
+    for n, (run, pitch) in enumerate(runs):
+        if all(match[u["utt"]] >= SAME_VOICE for u in run):
+            return run, pitch, n
+    return None, None, len(runs)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("tables", nargs=2)
+    ap.add_argument("--match", default=os.path.join(HERE, "match.json"))
+    ap.add_argument("--candidates", type=int, default=0)
+    ap.add_argument("--out", default=os.path.join(HERE, "selection.json"))
+    a = ap.parse_args()
+    dots = map_voices()
+    utts = collections.defaultdict(list)
+    for corpus, path in zip(CORPORA, a.tables):
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            for key, r in rows(f, corpus, dots):
+                u = utterance(corpus, r)
+                if u:
+                    utts[key].append(u)
+    runs, lenient = {}, set()
+    for k in dots:
+        runs[k], last = candidates(utts[k], dots[k])
+        if last:
+            lenient.add(k)
+    without = [k for k in dots if not runs[k]]
+    if a.candidates:
+        res = {k: sorted({u["utt"] for run, _ in runs[k][: a.candidates] for u in run}) for k in dots}
+        with open(a.out, "w", encoding="utf-8") as f:
+            json.dump(res, f, indent=0)
+        print(len(dots), "voices;", sum(map(len, res.values())), "candidate parts;", len(without), "voices without a run:", without)
+        return
+    with open(a.match, encoding="utf-8") as f:
+        match = json.load(f)["parts"]
+    clips, passed_over = {}, 0
+    for k in dots:
+        run, pitch, n = choose(runs[k], match)
+        if run is None:
+            without += [k] * (k not in without)
             continue
-        ok = acceptable(pool)
-        groups = {}
-        for u in ok:
-            groups.setdefault(u["group"], []).append(u)
-        best = None
-        for g in sorted(groups):
-            w = best_window(groups[g], prefer_early=how == "rainbow")
-            if w:
-                key = (
-                    -math.floor(total_s(w)),
-                    -sum(i["snr"] for i in w) / len(w),
-                    w[0]["utt"],
-                )
-                if best is None or key < best[0]:
-                    best = (key, w)
-        if best:
-            return best[1], how
-        # every in-band utterance is longer than TARGET_S: the shortest one
-        return [min(ok, key=lambda u: (u["dur"], u["utt"]))], "long"
-    return None
-
-
-def load(path, corpus, want):
-    by = {}
-    for line in gzip.open(path, "rt"):
-        r = json.loads(line)
-        key = f"{corpus}/{r['speaker']}"
-        c = clean(r) if key in want else None
-        if not c:
-            continue
-        utt = r["utt"]
-        if corpus == "librispeech":
-            spk, chap, idx = utt.split("-")
-            group, idx = chap, int(idx)
-        else:
-            idx = int(utt.split("_")[1])
-            group = "a" if idx in RAINBOW else "b" if idx < 6 else "c"
-        by.setdefault(key, []).append(
-            {"utt": utt, "group": group, "idx": idx, "snr": c[0], "dur": c[1]}
-        )
-    return by
-
-
-def entry(win, how):
-    return {
-        "parts": [i["utt"] for i in win],
-        "snr_db": [round(i["snr"], 2) for i in win],
-        "dur_s": round(total_s(win), 2),
-        "how": how,
-    }
-
-
-def main(ls_path, vctk_path, out_path):
-    want = set(reference_speakers())
-    sel = {}
-    for path, corpus in ((ls_path, "librispeech"), (vctk_path, "vctk")):
-        for key, utts in load(path, corpus, want).items():
-            res = choose(utts, rainbow=corpus == "vctk")
-            if res:
-                sel[key] = entry(*res)
-    missing = sorted(want - set(sel))
-    result = {
-        "schema": "vocalotl-clips-selection/2",
-        "n_reference": len(want),
-        "n_selected": len(sel),
-        "target_s": TARGET_S,
+        passed_over += n > 0
+        clips[k] = {
+            "parts": [u["utt"] for u in run],
+            "snr_db": [round(u["snr"], 2) for u in run],
+            "dur_s": round(total_s(run), 2),
+            "pitch_st": round(pitch, 3),
+            **({"lenient": True} if k in lenient else {}),
+        }
+    if without:
+        sys.exit(f"no clip for {without}")
+    out = {
+        "schema": "vocalotl-clips-selection/3",
+        "release": RELEASE,
+        "longest_s": TARGET_S,
+        "least_s": LEAST_S,
         "gap_s": GAP_S,
-        "band_db": round(BAND_DB, 3),
-        "missing": missing,
-        "clips": dict(sorted(sel.items())),
+        "pitch_st": PITCH_ST,
+        "same_voice": SAME_VOICE,
+        "clips": clips,
     }
-    json.dump(result, open(out_path, "w"), indent=0, sort_keys=False)
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=0)
+        f.write("\n")
     print(
-        f"{len(sel)} of {len(want)} reference speakers have a clip; {len(missing)} without"
+        len(clips),
+        "voices;",
+        passed_over,
+        "take a later run because a part of a better one sounds like another voice;",
+        len(lenient),
+        "have only lenient runs",
     )
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main()

@@ -2,9 +2,10 @@
 """Audio sample of the map-outlier audit (docs/research/prereg-map-outliers.md): for every map voice the parts of its clip plus further utterances
 drawn by a seeded hash, spread over chapters. Reads ids, status and durations only; no cue value and no label.
 
-  select_audio.py LS.utterances.v3.jsonl.gz VCTK.utterances.v3.jsonl.gz sample.tsv.gz [proposal.json of clip_rule.py: its parts get the role newclip]"""
+  select_audio.py LS.utterances.v3.jsonl.gz VCTK.utterances.v3.jsonl.gz sample.tsv.gz [proposal.json of clip_rule.py: its parts get the role newclip]
+Finished study: the clips are the ones of the time, read from git, and clip_rule.py is in git too (957f304)."""
 
-import collections, gzip, json, os, re, sys
+import collections, gzip, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../scripts"))
@@ -37,9 +38,11 @@ def main(ls, vctk, out, proposal=None):
     want = set(map_voices())
     splits = V.load_splits()
     assert all(V.is_dev(splits[tuple(k.split("/"))]) for k in want)
-    clips = json.load(open(os.path.join(V.REPO, "data/clips/selection.v2.json")))[
-        "clips"
-    ]
+    clips = json.loads(
+        subprocess.check_output(
+            ["git", "-C", V.REPO, "show", "957f304:data/clips/selection.v2.json"]
+        )
+    )["clips"]
     spk_re = re.compile(rb'"speaker":"([^"]+)"')
     rows = []
     for corpus, path in (("librispeech", ls), ("vctk", vctk)):
