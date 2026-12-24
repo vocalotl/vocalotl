@@ -313,13 +313,13 @@
     fill: var(--text);
   }
   .disc {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-chart);
   }
   .big {
     font-size: var(--fs-sm);
   }
   .on-you {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-chart);
     fill: var(--you-ring);
   }
   .not-you {
