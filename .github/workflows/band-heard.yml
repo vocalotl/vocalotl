@@ -8,6 +8,9 @@ name: band-heard
 on:
   workflow_dispatch:
     inputs:
+      first_run:
+        description: Amendment 1. The run whose takes the new speakers are added to; empty measures the first set
+        default: ""
       cv_datasets:
         description: Common Voice dataset slugs (comma-separated; a job per slug)
         default: common-voice-scripted-speech-26-0-americ-079c33be,common-voice-scripted-speech-26-0-americ-34c3c133,common-voice-scripted-speech-26-0-britis-0fe481c3,common-voice-scripted-speech-26-0-south-9d6029b6,common-voice-scripted-speech-26-0-austra-c6a1c1a1,common-voice-scripted-speech-26-0-scotti-2e8071cc,common-voice-scripted-speech-26-0-irish-857fe3eb,common-voice-scripted-speech-26-0-malays-80cb1833,common-voice-scripted-speech-26-0-southe-d50b474b
@@ -20,11 +23,18 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       cv: ${{ steps.m.outputs.cv }}
+      parts: ${{ steps.p.outputs.parts }}
     steps:
       - id: m
         env:
           CV_DATASETS: ${{ inputs.cv_datasets }}
         run: python3 -I -c "import json, os; print('cv=' + json.dumps([s for s in os.environ['CV_DATASETS'].split(',') if s]))" >> "$GITHUB_OUTPUT"
+      - id: p
+        env:
+          FIRST_RUN: ${{ inputs.first_run }}
+        run: |
+          ALL='["vctk0", "vctk1", "vctk2", "dev-clean", "dev-other", "test-clean", "test-other", "train-clean-360"]'
+          echo "parts=$([ -n "$FIRST_RUN" ] && echo '["more"]' || echo "$ALL")" >> "$GITHUB_OUTPUT"
       - name: The private release exists (once, before the parallel jobs)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
@@ -32,22 +42,13 @@ jobs:
           gh release view cv-bandheard -R $DATA_REPO >/dev/null 2>&1 || gh release create cv-bandheard -R $DATA_REPO --title cv-bandheard --notes "Narrow-band Heard as study: per-take values of Common Voice dev takes (hashed ids; private)" >/dev/null
 
   public:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        part:
-          [
-            vctk0,
-            vctk1,
-            vctk2,
-            dev-clean,
-            dev-other,
-            test-clean,
-            test-other,
-            train-clean-360
-          ]
+        part: ${{ fromJson(needs.plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,6 +105,7 @@ jobs:
 
   commonvoice:
     needs: plan
+    if: inputs.first_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -170,6 +172,10 @@ jobs:
 
   score:
     needs: [public, commonvoice]
+    if: ${{ !failure() && !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -183,13 +189,20 @@ jobs:
       - name: Score (pooled rates only)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
-          RUN_ID: ${{ github.run_id }}
+          RUN_ID: ${{ inputs.first_run || github.run_id }}
+          FIRST_RUN: ${{ inputs.first_run }}
+          PUBLIC_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p cv
           gh release download cv-bandheard -R $DATA_REPO -p "bandheard_cv_*.r${RUN_ID}.jsonl" -D cv --clobber
           sudo python3 -m pip install --quiet --break-system-packages "numpy>=2,<2.8"
-          test "$(ls in | wc -l)" = 8
+          if [ -n "$FIRST_RUN" ]; then
+            python3 -I bench/bandheard/score.py bandheard_new.md bandheard_new.json in/results_more.jsonl
+            GH_TOKEN=$PUBLIC_TOKEN gh run download "$FIRST_RUN" -R "$GITHUB_REPOSITORY" -p 'results-*' -D first
+            mv first/*/*.jsonl in/
+          fi
+          test "$(ls in | wc -l)" = "$([ -n "$FIRST_RUN" ] && echo 9 || echo 8)"
           python3 -I bench/bandheard/score.py bandheard.md bandheard.json in/*.jsonl cv/*.jsonl
           rm -rf cv
           sha256sum bandheard.md bandheard.json
@@ -197,5 +210,5 @@ jobs:
         with:
           name: bandheard-score
           path: |
-            bandheard.md
-            bandheard.json
+            bandheard*.md
+            bandheard*.json

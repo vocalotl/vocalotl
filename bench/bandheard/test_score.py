@@ -128,6 +128,8 @@ class Scoring(unittest.TestCase):
             "inside_low": 1,
         }
         self.assertFalse(S.judge({"F": c, "M": copy.copy(c)})["judged"])
+        bad = {**c, "push": (0.5, 0.4, 0.6)}
+        self.assertTrue(S.judge({"F": bad, "M": c})["judged"])
 
 
 class Filters(unittest.TestCase):

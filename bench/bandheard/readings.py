@@ -1,7 +1,7 @@
 """Takes of the narrow-band Heard as study (docs/research/prereg-band-heard.md): one long and one short reading per speaker.
 
     python3 -I readings.py vctk  WORK OUT       # WORK from bench/rejection/fetch_vctk.py ... 48000 (mic1 is used)
-    python3 -I readings.py libri SUBSET OUT     # LibriSpeech from OpenSLR, speakers.json
+    python3 -I readings.py libri SUBSET OUT     # LibriSpeech from OpenSLR, speakers.json ("more": Amendment 1)
     python3 -I readings.py cv    WORK OUT       # crates/pipeline/adapters/commonvoice.py --sessions output (private job only)
 
 Long: whole sentences, utterances or clips of one sitting until at least 34 s (one reading of an app text); VCTK: the six Rainbow
@@ -65,9 +65,11 @@ def vctk(work, o):
 
 
 def libri(subset, o):
-    want = set(
-        json.load(open(os.path.join(HERE, "speakers.json")))["librispeech"][subset]
-    )
+    d = json.load(open(os.path.join(HERE, "speakers.json")))
+    if subset == "more":
+        want, subset = set(d["more"]), "train-clean-360"
+    else:
+        want = set(d["librispeech"][subset])
     chapters, trans, seen = {}, {}, set()
 
     def flush(spk):
