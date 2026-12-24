@@ -97,7 +97,7 @@
   const i = $derived(selected?.kind === 'ref' ? selected.index : -1);
   const voice = $derived(heardOf(heard, i));
   const ringed = $derived(highlight && crossesMiddle(heard, i));
-  const mineHeard = $derived(you === 'band' ? undefined : you);
+  const mineHeard = $derived(typeof you === 'string' ? undefined : you);
   /** The voice above, you below, on one scale; one sentence for both. */
   const lanes = $derived.by((): Lane[] => {
     if (!voice) return [];

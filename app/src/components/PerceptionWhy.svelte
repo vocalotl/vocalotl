@@ -24,7 +24,7 @@
   import { fmtCue, MEASURES, MIN_VOICED_S, noiseFigure } from '../lib/measures';
   import { loadM3Model, type M3Model } from '../lib/m3';
   import {
-    BAND_NO_ESTIMATE,
+    NO_ESTIMATE,
     CUES,
     PULL_WORDS,
     effectWords,
@@ -148,10 +148,10 @@
     </Card>
   {/if}
 
-  {#if view?.kind === 'band'}
-    <Card as="section" aria-labelledby="cb" data-testid="perception-band">
-      <h2 id="cb">No estimate: {BAND_NO_ESTIMATE.title.toLowerCase()}</h2>
-      <p class="line">{BAND_NO_ESTIMATE.text}</p>
+  {#if view?.kind === 'band' || view?.kind === 'noise' || view?.kind === 'vowels'}
+    <Card as="section" aria-labelledby="cb" data-testid="perception-{view.kind}">
+      <h2 id="cb">No estimate: {NO_ESTIMATE[view.kind].title.toLowerCase()}</h2>
+      <p class="line">{NO_ESTIMATE[view.kind].text}</p>
     </Card>
   {/if}
 

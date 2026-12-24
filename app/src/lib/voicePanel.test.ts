@@ -194,12 +194,14 @@ describe('your values and the difference', () => {
     sPeakHzMedian: 5400,
     vowelDispersion: 0.36,
   } as unknown as Parameters<typeof yourValues>[0]['cues'];
+  const passage = { snrDb: 30, vowelTokens: 50 };
 
   it('takes every value from your result, and leaves out what cannot be measured by it', () => {
-    expect(Object.values(yourValues({ cues }).values)).toEqual([
+    expect(Object.values(yourValues({ cues, passage }).values)).toEqual([
       148.4, 186, 3.1, 0.97, -0.03, 5400, 0.36,
     ]);
     const rejected = yourValues({
+      passage,
       cues,
       quality: { excluded: { scale: 'noise' }, notes: [] },
     });
@@ -219,6 +221,7 @@ describe('your values and the difference', () => {
     });
     expect(none[4].takes[1].value).toBe('Not measured');
     const cut = yourValues({
+      passage,
       cues,
       checks: {
         findings: [
@@ -228,6 +231,7 @@ describe('your values and the difference', () => {
     });
     expect([cut.rejected, cut.values.ln_speak]).toEqual([['ln_speak'], null]);
     const short = yourValues({
+      passage,
       cues: { ...cues, f0VoicedSeconds: 1.9 },
     }).values;
     expect([short.f0_med, short.f0_p90, short.f0_sd]).toEqual([

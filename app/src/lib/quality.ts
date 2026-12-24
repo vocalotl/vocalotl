@@ -3,6 +3,8 @@
 // PROVISIONAL: the limits behind every "suspect" (crates/dsp/src/checks.rs) and the passage limits below are
 // spike-level choices, not yet derived from how much each problem shifts the measures in the benchmark
 // (docs/plan.md, "check every recording"). The app says so wherever it shows a problem.
+import { range_factors } from '../../../data/app/constants.json';
+import type { M3Cue } from './m3';
 import { PASSAGE } from './measures';
 import type { CheckReport, Finding } from './dsp';
 
@@ -336,17 +338,88 @@ export interface RecordingInput {
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
-/// The microphone cut off the high sounds: a band edge under `bandMeasureHz`. Resonance and weight are then not compared, and
-/// the perception estimate gives no result (`perception.ts`).
-export function bandCut(findings: Finding[]): boolean {
+/** Where the microphone's high sounds end (Hz), or null when the band check found no end. An inconclusive check with a
+ *  number says that nothing above it could be seen (a low sample rate). */
+export function bandEnd(findings: Finding[]): number | null {
   const f = findings.find((g) => g.id === 'bandlimit');
-  return (
-    !!f &&
+  return f &&
     (f.status === 'suspect' || f.status === 'inconclusive') &&
     f.value !== null &&
-    Number.isFinite(f.value) &&
-    f.value < RECORDING_RULE.bandMeasureHz
-  );
+    Number.isFinite(f.value)
+    ? f.value
+    : null;
+}
+
+/// The microphone cut off the high sounds: a band end under `bandMeasureHz`. Resonance and weight are then not compared.
+export function bandCut(findings: Finding[]): boolean {
+  const end = bandEnd(findings);
+  return end !== null && end < RECORDING_RULE.bandMeasureHz;
+}
+
+// ---- What "Heard as" may use of your recording (docs/architecture.md, "Decided" 1)
+
+/** The limits of that rule. A value on a limit belongs to the better side. */
+export const HEARD_LIMITS = {
+  /** Band end under this: no estimate. */
+  noBandHz: BAND_PASS_HZ,
+  /** Band end under this: the "s" is left out. */
+  sBandHz: 7000,
+  /** Voice over noise under this: no estimate. */
+  noSnrDb: 15,
+  /** Under this (and from `noSnrDb` up): a noisy recording. */
+  snrDb: RECORDING_RULE.measureSnrDb,
+  /** Fewer vowels than this: no estimate. */
+  noVowels: 10,
+  /** Fewer than this (and from `noVowels` up): few vowels. */
+  vowels: PASSAGE.min_vowel_tokens,
+} as const;
+
+/** Why there is no estimate. */
+export type NoEstimate = 'band' | 'noise' | 'vowels';
+
+export interface HeardUse {
+  /** No estimate, and why; null when there is one. */
+  none: NoEstimate | null;
+  /** Measurements of yours that nothing uses: the "s" of a recording whose band ends under `sBandHz`. */
+  leftOut: M3Cue[];
+  /** By how much one take's error grows for this recording (data/app/constants.json `range_factors.heard`). */
+  factor: number;
+}
+
+/** The one decision on what your recording is good for. Noise and vowels are looked at apart (`assessRecording` names
+ *  only the first), and two shortcomings that were not measured together give no estimate. */
+export function heardUse(result: {
+  checks?: { findings?: Finding[] };
+  passage: Pick<PassageLike, 'snrDb' | 'vowelTokens'>;
+}): HeardUse {
+  const L = HEARD_LIMITS;
+  const end = bandEnd(result.checks?.findings ?? []);
+  const { snrDb, vowelTokens } = result.passage;
+  // no pause to measure the noise in: nothing is known against the recording
+  const snr = snrDb !== null && Number.isFinite(snrDb) ? snrDb : Infinity;
+  const narrow = end !== null && end < L.sBandHz;
+  const noisy = snr < L.snrDb;
+  const few = vowelTokens < L.vowels;
+  const none: NoEstimate | null =
+    end !== null && end < L.noBandHz
+      ? 'band'
+      : snr < L.noSnrDb || (noisy && (few || narrow))
+        ? 'noise'
+        : vowelTokens < L.noVowels || (few && narrow)
+          ? 'vowels'
+          : null;
+  const factors = range_factors.heard;
+  return {
+    none,
+    leftOut: narrow ? ['ln_speak'] : [],
+    factor: narrow
+      ? factors.band_5_to_7_khz
+      : noisy
+        ? factors.noise_15_to_20_db
+        : few
+          ? factors.vowels_10_to_19
+          : factors.good,
+  };
 }
 
 /// The one rule: every fatal reason (in `FATAL_ORDER`), the first of which is shown, the per-measure exclusions and the notes.

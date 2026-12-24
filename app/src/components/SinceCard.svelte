@@ -4,7 +4,6 @@
   import { claimsFor } from '../lib/claims';
   import { dateText } from '../lib/dates';
   import { reasonText } from '../lib/notcompared';
-  import { passageOf } from '../lib/passages';
   import type { Session } from '../lib/storage';
   import { pitchPoints, type HomeSummary } from '../lib/summary';
   import Card from '../design/Card.svelte';
@@ -43,8 +42,8 @@
       <div class="trend" data-testid="change-nocomp">
         <NcIcon
           why={claims.why}
-          from={passageOf(sum.first)}
-          to={passageOf(sum.latest)}
+          from={sum.first.passage}
+          to={sum.latest.passage}
         />
         <div class="grow">
           <b>Not compared</b>

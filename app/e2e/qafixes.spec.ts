@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mockGoogle } from './support/googleRoutes';
@@ -147,6 +148,7 @@ test.describe('word budget with Drive: Settings at 390 px, no more than 120 word
       await new Promise((ok) => (tx.oncomplete = ok));
       db.close();
     });
+    await completeSeeds(page);
     await page.goto('./#/settings');
     await expect(page.getByTestId('settings')).toBeVisible();
     await expect(page.getByTestId('sign-in-drive')).toBeVisible();

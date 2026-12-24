@@ -149,7 +149,7 @@ console.log(
   `${takes.length} takes, ${both} with both results; pipeline alignment ${JSON.stringify(modes)}\n`,
 );
 console.log(
-  '| measurement | n | median | worst | one-take error (SD) | worst / error | worst take |\n|---|---|---|---|---|---|---|',
+  '| measurement | n | median | worst | one-take error (SD) | worst / error | takes over 0.1 | worst take |\n|---|---|---|---|---|---|---|---|',
 );
 for (const id of CUE_IDS) {
   const i = model.cues.indexOf(id);
@@ -159,7 +159,7 @@ for (const id of CUE_IDS) {
   const median = n ? (r[(n - 1) >> 1].d + r[n >> 1].d) / 2 : NaN;
   const worst = r.at(-1) ?? { d: NaN, take: '' };
   console.log(
-    `| ${id} | ${n} | ${median.toPrecision(3)} | ${worst.d.toPrecision(3)} | ${sd.toPrecision(3)} | ${(worst.d / sd).toFixed(3)} | ${worst.take} |`,
+    `| ${id} | ${n} | ${median.toPrecision(3)} | ${worst.d.toPrecision(3)} | ${sd.toPrecision(3)} | ${(worst.d / sd).toFixed(3)} | ${r.filter((x) => x.d > sd / 10).length} | ${worst.take} |`,
   );
 }
 await server.close();

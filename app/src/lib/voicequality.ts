@@ -89,18 +89,15 @@ const fin = (x: unknown): x is number =>
   typeof x === 'number' && Number.isFinite(x);
 
 type Vq = Pick<Session, 'id' | 'createdAt' | 'source' | 'device'> & {
-  result: {
-    voice?: Session['result']['voice'];
-    quality?: Session['result']['quality'];
-  };
+  result: Pick<Session['result'], 'voice' | 'quality'>;
 };
 
-/// The reading of one session: value and pitch. A session stored without voice measures counts as not measured.
+/// The reading of one session: value and pitch.
 export function readingOf(s: Vq, kind: VqKind) {
   const v = s.result.voice;
-  const r = kind === 'weight' ? v?.weight.h1h2Star : v?.cpps.vowels;
-  const value = r && r.suppressed === null && fin(r.value) ? r.value : null;
-  const f = v?.conditions.f0MedianHz;
+  const r = kind === 'weight' ? v.weight.h1h2Star : v.cpps.vowels;
+  const value = r.suppressed === null && fin(r.value) ? r.value : null;
+  const f = v.conditions.f0MedianHz;
   return { value, f0Hz: fin(f) && f > 0 ? f : null };
 }
 

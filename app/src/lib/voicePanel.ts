@@ -12,7 +12,7 @@ import {
   fmtCue,
   toModel,
 } from './measures';
-import { bandCut, resonanceOf, type Quality } from './quality';
+import { heardUse, resonanceOf, type Quality } from './quality';
 import type { Reference } from './reference';
 import type { M3Cue } from './m3';
 import { spreadOf, type Spread } from './voiceRange';
@@ -31,18 +31,19 @@ export interface Yours {
   rejected: M3Cue[];
 }
 
-/** Your values from a recording: only what the recording can be measured by. A rejected resonance and the "s" of a
- *  recording with the high sounds cut off are rejected (docs/design/bad-recordings.md), and pitch needs its voiced speech. */
+/** Your values from a recording: only what the recording can be measured by. A rejected resonance
+ *  (docs/design/bad-recordings.md) and the "s" that `heardUse` leaves out are rejected, and pitch needs its voiced speech. */
 export function yourValues(result: {
   cues: Cues;
   quality?: Quality;
-  checks?: { findings?: Parameters<typeof bandCut>[0] };
+  checks?: Parameters<typeof heardUse>[0]['checks'];
+  passage: Parameters<typeof heardUse>[0]['passage'];
 }): Yours {
   const { cues } = result;
   const voiced = cues.f0VoicedSeconds >= MIN_VOICED_S;
   const rejected: M3Cue[] = [];
   if (resonanceOf(result).why) rejected.push('ln_s');
-  if (bandCut(result.checks?.findings ?? [])) rejected.push('ln_speak');
+  rejected.push(...heardUse(result).leftOut);
   const values = Object.fromEntries(
     CUE_IDS.map((id) => {
       const { app, least } = MEASURES[id];

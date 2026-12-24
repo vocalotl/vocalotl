@@ -8,8 +8,7 @@ import type { M3Cue } from './m3';
 import { toDisplay, toModel } from './measures';
 
 /** How much wider than the frozen one-take error the ranges of "Heard as" are drawn: the good take's factor, which is
- *  the one for a map voice. Your own take's cases (`range_factors.heard`: a narrow band, some noise, few vowels) are not
- *  told apart yet; this is the input they will go in by. */
+ *  the one for a map voice. Your own recording's factor comes from `heardUse` (quality.ts). */
 export const WIDENING: number = range_factors.heard.good;
 
 /** The same for one measurement's range, a map voice's and yours alike: 1 unless data/app/constants.json

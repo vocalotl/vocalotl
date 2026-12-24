@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -71,6 +72,7 @@ async function seedThree(page: Page) {
       sessionOf('c', 1, false),
     ],
   );
+  await completeSeeds(page);
   await page.goto('./#/settings');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
 }
@@ -483,6 +485,7 @@ test.describe('Your data: the three decisions', () => {
       await new Promise((ok) => (tx.oncomplete = ok));
       db.close();
     });
+    await completeSeeds(page);
     await page.reload();
     await expect(summary(page)).toContainText('3 recordings');
     await page.getByRole('switch', { name: 'Include recordings' }).click();

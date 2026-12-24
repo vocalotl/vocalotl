@@ -38,7 +38,8 @@
         if (stale) return;
         if (v.kind === 'estimate') you = v.heard;
         else if (v.kind === 'less') you = null;
-        else if (v.kind === 'band') you = 'band';
+        else if (v.kind === 'band' || v.kind === 'noise' || v.kind === 'vowels')
+          you = v.kind;
       },
       () => {}, // no model file: your result is left out
     );

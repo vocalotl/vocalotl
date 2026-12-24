@@ -96,21 +96,21 @@ export interface Cues {
   ceilingHz: number;
   vowelTokens: number;
   /** The other model cues (bench/m3/features.py names in brackets); null: not computable. The dsp computes them with the code the batch
-   *  pipeline uses (crates/dsp cues::model_cues). `undefined` only in results saved before they existed. */
+   *  pipeline uses (crates/dsp cues::model_cues). */
   /** [f2n] Median over vowel tokens of ln F2 - ln mu_2(vowel). */
-  f2NormMedian?: number | null;
+  f2NormMedian: number | null;
   /** [ln_speak, as its exp] Median /s/ spectral peak, Hz. */
-  sPeakHzMedian?: number | null;
+  sPeakHzMedian: number | null;
   /** [vdisp] RMS distance of the vowel category medians from their centroid in (ln F1, ln F2). */
-  vowelDispersion?: number | null;
+  vowelDispersion: number | null;
   /** Different vowels the spread was taken over. */
   vowelCategories?: number;
   /** "s" sounds behind the "s" peak. */
   sTokens?: number;
   /** [h1h2] Corrected H1*-H2*, dB. */
-  h1h2StarDb?: number | null;
+  h1h2StarDb: number | null;
   /** [cpps] Praat-compatible CPPS over the vowel frames, dB. */
-  cppsDb?: number | null;
+  cppsDb: number | null;
 }
 export interface PassageStats {
   durationS: number;
@@ -132,8 +132,8 @@ export interface AnalysisResult {
   passage: PassageStats;
   checks: CheckReport;
   flags: Flag[];
-  /** Measures left out of comparisons, trends and goals, and the problems that are notes (`assessRecording`). Absent in results made before it. */
-  quality?: Quality;
+  /** Measures left out of comparisons, trends and goals, and the problems that are notes (`assessRecording`). */
+  quality: Quality;
   /** Weight and CPPS, stored with units, usable counts and method names; suppressed when unusable. Not shown anywhere yet. */
   voice: VoiceMeasures;
 }

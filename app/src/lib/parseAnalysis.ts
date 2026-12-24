@@ -1,31 +1,31 @@
 // The shape of a result of dsp.wasm `vl_analyze` (crates/dsp/src/analysis.rs `to_json`), checked on every fresh analysis:
 // exact keys, finite numbers, empty (null) only where there is nothing to measure. A renamed or missing field throws here
-// instead of reaching a screen as `undefined`. Saved results are not read through this.
+// instead of reaching a screen as `undefined`. Saved results are checked the same way (parseSaved.ts).
 import { F0_FRAME_S, MIN_VOICED_S } from './measures';
 import type { AnalysisJson } from './dsp';
 
 /** Returns what is wrong with a value, or nothing. */
-type Check = (v: unknown, at: string) => void;
+export type Check = (v: unknown, at: string) => void;
 
-const fail = (at: string, what: string): never => {
+export const fail = (at: string, what: string): never => {
   throw new Error(`analysis: ${at} ${what}`);
 };
-const num: Check = (v, at) => {
+export const num: Check = (v, at) => {
   if (!Number.isFinite(v)) fail(at, 'is not a finite number');
 };
-const empty: Check = (v, at) => {
+export const empty: Check = (v, at) => {
   if (v !== null) num(v, at);
 };
-const count: Check = (v, at) => {
+export const count: Check = (v, at) => {
   if (!Number.isInteger(v) || (v as number) < 0) fail(at, 'is not a count');
 };
-const text: Check = (v, at) => {
+export const text: Check = (v, at) => {
   if (typeof v !== 'string') fail(at, 'is not text');
 };
-const bool: Check = (v, at) => {
+export const bool: Check = (v, at) => {
   if (typeof v !== 'boolean') fail(at, 'is not true or false');
 };
-const list =
+export const list =
   (of: Check, length?: number): Check =>
   (v, at) => {
     if (!Array.isArray(v) || (length !== undefined && v.length !== length))
@@ -33,7 +33,7 @@ const list =
     (v as unknown[]).forEach((x, i) => of(x, `${at}[${i}]`));
   };
 /** Exactly these keys; the `optional` ones may be absent. */
-const object = (
+export const object = (
   v: unknown,
   at: string,
   fields: Record<string, Check>,

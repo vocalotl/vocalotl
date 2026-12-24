@@ -121,3 +121,5 @@ A plain rule is still much better than today's check. That smaller claim is test
 **Seen on explore:** the simple check meets A to G. It lets 29 to 35 % through (today 54 to 69 %). Either check fails D: men with few "s" sounds reach 6 %, because of today's check. When the rule says that the low end is cut, the pitch is truly wrong for 20 to 29 % of women and 71 to 77 % of men with a steep cut.
 
 **Expected on confirm:** A, F and G hold (85 %). C holds (65 %): Common Voice has poor microphones that nobody labelled, and the check may be right about them. D (60 %), E (75 %), B (80 %). Simple check taken 40 %, either check 10 %, none 50 %.
+
+**Note on the confirm run (2026-12-24, before any score):** run 51632987566 built all parts but DAPS, which failed on duplicate files in its archive. Nothing was scored. A second run builds DAPS, takes over the finished parts and scores once. Rule, criteria and speakers are unchanged.

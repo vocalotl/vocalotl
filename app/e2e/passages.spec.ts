@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -75,11 +76,12 @@ async function seed(
     },
     { rows, DAY },
   );
+  await completeSeeds(page);
   await page.reload();
   await expect(page.getByTestId('start-mic')).toBeVisible();
 }
 
-// seven Rainbow sessions (one without the field: the old kind) and two North Wind ones, the last of them the newest
+// seven Rainbow sessions and two North Wind ones, the last of them the newest
 const MIXED: [number, Id | undefined, number, number][] = [
   [60, undefined, 168, 0.94],
   [52, 'rainbow', 171, 0.95],

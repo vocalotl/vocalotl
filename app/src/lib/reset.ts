@@ -9,7 +9,7 @@ import { STORAGE_SETTINGS_KEY } from './storageSettings';
 import { PERCEPTION_KEY } from './perceptionSetting';
 import { PASSAGE_KEY } from './passages';
 import { DRIVE_STATE_KEY } from './drive/state';
-import { listSessions } from './storage';
+import { countDamaged, listSessions } from './storage';
 
 /// Name of the listening-audit database (the dev-only #/listen page, lib/listen.ts); kept here so a reset still empties ratings of an earlier session without shipping the page.
 export const LISTEN_DB = 'vocalotl-listening';
@@ -58,7 +58,7 @@ export async function ownedSummary(): Promise<{
     /* storage blocked: nothing to remove there */
   }
   return {
-    sessions: (await listSessions()).length,
+    sessions: (await listSessions()).length + (await countDamaged()),
     localKeys,
     listening: await listeningHasData(),
   };
@@ -125,7 +125,7 @@ async function clearDatabase(name: string): Promise<void> {
 
 /// Remove every Vocalotl-owned piece of data from this browser. Returns how many sessions were removed.
 export async function deleteAllVocalotlData(): Promise<number> {
-  const n = (await listSessions()).length;
+  const n = (await listSessions()).length + (await countDamaged());
   for (const name of Object.keys(OWNED_STORAGE.indexedDB))
     await clearDatabase(name);
   try {

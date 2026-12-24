@@ -129,7 +129,8 @@ function quantile(sorted: Float64Array, q: number): number {
 }
 
 /** The 5th to 95th percentile position of this recording's cues plus one session's cross-session error (Σ_e, `take_error` of
- *  data/app/constants.json, in the model's standardised units, widened by `WIDENING`), and the middle half, less-certain
+ *  data/app/constants.json, in the model's standardised units, widened by `widening`: the error grows, the finished
+ *  range is not stretched), and the middle half, less-certain
  *  draws left out; null if none is left. */
 export function takeSpan(
   m: M3Model,
@@ -172,6 +173,7 @@ export function takeHeard(
   m: M3Model,
   values: Record<M3Cue, number>,
   vLnS: number,
+  widening = WIDENING,
 ): Heard {
   const at = onSide(
     scoreVector(m, values, vLnS).llr,
@@ -180,7 +182,7 @@ export function takeHeard(
   // every draw less certain: nothing to spread, so only the take is marked
   return {
     at,
-    ...(takeSpan(m, values, vLnS) ?? {
+    ...(takeSpan(m, values, vLnS, take_error, widening) ?? {
       lo: at,
       hi: at,
       mid: { lo: at, hi: at },

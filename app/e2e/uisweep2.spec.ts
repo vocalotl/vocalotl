@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import { expect, test, type Page } from '@playwright/test';
 
 // UI sweep 2 (docs/qa/ui-audit-2026-12-21.md, "Sweep 2"): layout faults found in the light and dark sweep at five widths.
@@ -120,6 +121,7 @@ async function seed(
     },
     { list: sessions(n), goal: GOAL },
   );
+  await completeSeeds(page);
 }
 
 async function go(page: Page, hash: string) {

@@ -15,8 +15,8 @@ export interface Session {
   createdAt: string;
   source: 'microphone' | 'file';
   fileName?: string;
-  /// The text that was read (`passages.ts`). Absent: Rainbow. Sessions of different texts are not compared (`change.ts`).
-  passage?: PassageId;
+  /// The text that was read (`passages.ts`). Sessions of different texts are not compared (`change.ts`).
+  passage: PassageId;
   device: {
     userAgent: string;
     label?: string;
@@ -125,10 +125,27 @@ export async function saveSession(s: StoredRow) {
 export async function saveAudio(id: string, pcm: Int16Array) {
   await withDb((d) => d.put('audio', { id, rate: STORE_RATE, pcm }));
 }
-async function allRows(): Promise<StoredRow[]> {
+/** A measured session this app cannot read (`parseSaved.ts`): it stays where it is until deleted, and no screen uses it. */
+function damaged(row: StoredRow): boolean {
+  if (isRecordingOnly(row)) return false;
+  try {
+    validateRow(row);
+    return false;
+  } catch {
+    return true;
+  }
+}
+async function storedRows(): Promise<StoredRow[]> {
   return (
     await withDb((d) => d.getAllFromIndex('sessions', 'by-date'))
   ).reverse();
+}
+async function allRows(): Promise<StoredRow[]> {
+  return (await storedRows()).filter((r) => !damaged(r));
+}
+/** How many saved sessions are damaged. */
+export async function countDamaged(): Promise<number> {
+  return (await storedRows()).filter(damaged).length;
 }
 /// Every measured session, newest first (recordings kept without results are not sessions: `listRecordingOnly`).
 export async function listSessions(): Promise<Session[]> {

@@ -4,7 +4,6 @@
   import { sessionDay } from '../lib/dates';
   import { media } from '../lib/media.svelte';
   import { reasonText } from '../lib/notcompared';
-  import { passageOf } from '../lib/passages';
   import type { ComparePair } from '../lib/sessionview';
   import ClaimMark from './ClaimMark.svelte';
   import ClaimsHow from './ClaimsHow.svelte';
@@ -28,8 +27,8 @@
     <div class="m nc" data-testid="compare-nocomp">
       <NcIcon
         why={claims.why}
-        from={passageOf(pair.from)}
-        to={passageOf(pair.to)}
+        from={pair.from.passage}
+        to={pair.to.passage}
         size={28}
       />
       <span><b>Not compared</b></span>

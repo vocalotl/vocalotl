@@ -154,12 +154,6 @@ describe('baseline', () => {
     ]);
   });
 
-  it('a session stored without voice measures is not measured', () => {
-    const l = sess([{ id: 'a', w: 1 }]);
-    (l[0].result as { voice?: unknown }).voice = undefined;
-    expect(voiceQualityMeasure(l, 'breath').points[0].state).toBe('quiet');
-  });
-
   it('breathiness uses CPPS with its own band', () => {
     const m = voiceQualityMeasure(
       sess([

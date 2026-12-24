@@ -20,7 +20,6 @@
     passageCounts,
     openingPassage,
     passageInfo,
-    passageOf,
     type PassageId,
   } from '../lib/passages';
   import PassageMark from './PassageMark.svelte';
@@ -94,8 +93,8 @@
   const chosen = $derived<PassageId>(
     picked && counts[picked] > 0 ? picked : openingPassage(sessions ?? []),
   );
-  const oldest = $derived(allOldest.filter((s) => passageOf(s) === chosen));
-  const elsewhere = $derived(allOldest.filter((s) => passageOf(s) !== chosen));
+  const oldest = $derived(allOldest.filter((s) => s.passage === chosen));
+  const elsewhere = $derived(allOldest.filter((s) => s.passage !== chosen));
   const ready = $derived(oldest.length >= 2);
   const visible = $derived(new Set(inRange(allOldest, range).map((s) => s.id)));
   const pitch = $derived(

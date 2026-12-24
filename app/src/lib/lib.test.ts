@@ -27,6 +27,7 @@ import {
   type Session,
   deleteSession,
 } from './storage';
+import { mkSession } from './testkit';
 import type { Cues } from './analysis';
 import type { CheckReport } from './dsp';
 
@@ -40,6 +41,11 @@ const cues: Cues = {
   scaleCi: [1.01, 1.1],
   ceilingHz: 5000,
   vowelTokens: 50,
+  f2NormMedian: null,
+  sPeakHzMedian: null,
+  vowelDispersion: null,
+  h1h2StarDb: null,
+  cppsDb: null,
 };
 const ref: Reference = {
   n: 4,
@@ -234,20 +240,8 @@ describe('wav parsing', () => {
 
 describe('storage', () => {
   const session = (id: string, t: string): Session => ({
-    id,
-    createdAt: t,
-    source: 'file',
+    ...mkSession(id, t),
     fileName: 'a.wav',
-    device: { userAgent: 'x', sampleRate: 16000 },
-    appVersion: '0.1.0',
-    methodVersion: 2,
-    result: {
-      cues,
-      passage: {} as never,
-      checks: {} as never,
-      flags: [],
-      voice: mkVoice(),
-    },
   });
   beforeEach(async () => {
     resetDb();

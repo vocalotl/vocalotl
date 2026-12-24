@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { voicesFile } from './support/voicesFile';
 import { expect, test, type Page } from '@playwright/test';
@@ -71,6 +72,7 @@ async function seed(page: Page) {
     });
     db.close();
   }, SESSIONS);
+  await completeSeeds(page);
 }
 const kOf = async (page: Page) =>
   Number(await page.getByTestId('plot').getAttribute('data-k'));

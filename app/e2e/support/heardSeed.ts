@@ -1,4 +1,5 @@
 // A synthetic saved session and the map helpers of the heard-as specs.
+import { completeSeeds } from './complete';
 import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -104,6 +105,7 @@ export async function start(
     },
     { s: session, setting },
   );
+  await completeSeeds(page);
 }
 
 /** A voice of the real table: clearly on the feminine side, running past an end, or less certain. */

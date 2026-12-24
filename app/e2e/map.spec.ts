@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { voicesFile } from './support/voicesFile';
 import { expect, test, type Page } from '@playwright/test';
@@ -48,6 +49,7 @@ async function seed(page: Page, sessions: ReturnType<typeof SESSION>[]) {
     });
     db.close();
   }, sessions);
+  await completeSeeds(page);
 }
 const YOU = [SESSION('s1', '2026-11-01T10:00:00Z', 170, 1.02)];
 const TRAIL = [

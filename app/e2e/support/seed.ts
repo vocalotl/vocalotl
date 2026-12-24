@@ -1,4 +1,5 @@
 // Seeds for the specs that need saved sessions or a goal on a fresh page. Synthetic data only.
+import { completeSeeds } from './complete';
 import { expect, type Page } from '@playwright/test';
 
 const DAY = 86_400_000;
@@ -100,6 +101,7 @@ export async function seed(page: Page, list: Seed[] = SIX, now = Date.now()) {
     },
     list.map((s) => session(s, now)),
   );
+  await completeSeeds(page);
 }
 
 export type Obj =
