@@ -41,9 +41,13 @@ interface Copy {
   fix: string;
   effect: string;
 }
+type CheckCopy = Copy & {
+  /** `effect` when the high sounds are cut off (`bandCut`): then nothing may say the pitch or the numbers count. */
+  cutEffect?: string;
+};
 
 /// One entry per check id that can come out 'suspect'.
-export const CHECK_COPY: Record<string, Copy> = {
+export const CHECK_COPY: Record<string, CheckCopy> = {
   level: {
     title: 'The recording is too quiet.',
     fix: 'Move the microphone closer, about a hand’s width from your mouth. Speak at your normal volume.',
@@ -55,6 +59,7 @@ export const CHECK_COPY: Record<string, Copy> = {
     fix: 'Move the microphone farther away or lower the input volume.',
     effect:
       'A little cut-off sound barely moves your numbers. They still count.',
+    cutEffect: 'A little cut-off sound barely moves your numbers.',
   },
   'voice-held': {
     title: 'No voice was heard.',
@@ -65,6 +70,7 @@ export const CHECK_COPY: Record<string, Copy> = {
     title: 'There is too much background noise.',
     fix: 'Find a quieter room and hold the microphone closer.',
     effect: `Below ${RECORDING_RULE.measureSnrDb} dB, breathiness and resonance are not compared. Below ${RECORDING_RULE.fatalSnrDb} dB the take is not saved. Pitch still counts.`,
+    cutEffect: `Below ${RECORDING_RULE.measureSnrDb} dB, breathiness and resonance are not compared. Below ${RECORDING_RULE.fatalSnrDb} dB the take is not saved.`,
   },
   gate: {
     title:
@@ -72,6 +78,7 @@ export const CHECK_COPY: Record<string, Copy> = {
     fix: 'Turn off noise reduction or Voice Isolation. On iPhone: open Control Center, tap Mic Mode, choose Standard. Or use another microphone.',
     effect:
       'Your numbers still count. A device that cuts out quiet sound can clip word ends.',
+    cutEffect: 'A device that cuts out quiet sound can clip word ends.',
   },
   hum: {
     title: 'There is a steady hum in the background.',
@@ -83,28 +90,33 @@ export const CHECK_COPY: Record<string, Copy> = {
     title: 'The microphone gets louder during pauses.',
     fix: 'Turn off automatic volume (also called auto gain) in your device settings, or use another microphone.',
     effect: 'Your numbers still count. Automatic volume barely moves them.',
+    cutEffect: 'Automatic volume barely moves your numbers.',
   },
   'nr-hangover': {
     title: 'Background sound fades out after you speak. Noise reduction is on.',
     fix: 'Turn off noise reduction or Voice Isolation. On iPhone: open Control Center, tap Mic Mode, choose Standard. Or use another microphone.',
     effect:
       'Your numbers still count. Noise reduction can change your voice a little.',
+    cutEffect: 'Noise reduction can change your voice a little.',
   },
   bandlimit: {
     title: 'This microphone does not pick up high sounds.',
     fix: 'Use the built-in microphone or a wired one. Do not use a Bluetooth headset.',
-    effect: `Below ${RECORDING_RULE.bandMeasureHz / 1000} kHz, resonance and weight are not compared. Pitch still counts.`,
+    effect: `Below ${RECORDING_RULE.bandMeasureHz / 1000} kHz, resonance and weight are not compared. Pitch may be off too.`,
   },
   'voice-isolation': {
     title: 'Voice Isolation is on. It changes your voice.',
     fix: 'Open Control Center, tap Mic Mode, choose Standard. Then make a new recording.',
     effect:
       'The filter changes how breathy your voice sounds, so breathiness is not compared. Pitch and resonance still count.',
+    cutEffect:
+      'The filter changes how breathy your voice sounds, so breathiness is not compared.',
   },
   'settings-ignored': {
     title: 'The browser did not turn off its sound processing.',
     fix: 'Try another browser or microphone.',
     effect: 'Weight is not compared. Pitch and resonance still count.',
+    cutEffect: 'Weight is not compared.',
   },
 };
 
@@ -138,7 +150,13 @@ export function findingsToFlags(
     const c = CHECK_COPY[f.id];
     const status = shownStatus(f);
     if (status === 'suspect' && c)
-      flags.push({ id: f.id, level: 'problem', ...c });
+      flags.push({
+        id: f.id,
+        level: 'problem',
+        title: c.title,
+        fix: c.fix,
+        effect: c.effect,
+      });
     else if (status === 'inconclusive' && INCONCLUSIVE_COPY[f.id]) {
       flags.push({
         id: `${f.id}-skipped`,
@@ -149,7 +167,18 @@ export function findingsToFlags(
       });
     }
   }
-  return flags;
+  return flagsNow(flags, findings);
+}
+
+/** Flags, fresh or saved with a result, with what each one does to the numbers worded for this recording. */
+export function flagsNow(flags: Flag[], findings: Finding[]): Flag[] {
+  const cut = bandCut(findings);
+  return flags.map((f) => {
+    const c = CHECK_COPY[f.id];
+    return c && f.level === 'problem'
+      ? { ...f, effect: (cut && c.cutEffect) || c.effect }
+      : f;
+  });
 }
 
 /// Flags that mean the recording itself, not only its numbers, should be redone before measuring.
@@ -174,8 +203,9 @@ export function settingsFlag(
         {
           id: 'settings-ignored',
           level: 'problem',
-          ...CHECK_COPY['settings-ignored'],
           title: `${CHECK_COPY['settings-ignored'].title} (${ignored.join(', ')})`,
+          fix: CHECK_COPY['settings-ignored'].fix,
+          effect: CHECK_COPY['settings-ignored'].effect,
         },
       ]
     : [];
@@ -384,6 +414,8 @@ export interface HeardUse {
   leftOut: M3Cue[];
   /** By how much one take's error grows for this recording (data/app/constants.json `range_factors.heard`). */
   factor: number;
+  /** Too few vowels is a reason there is no estimate, alone or with a shortcoming it was not measured with. */
+  vowelsShort: boolean;
 }
 
 /** The one decision on what your recording is good for. Noise and vowels are looked at apart (`assessRecording` names
@@ -411,6 +443,8 @@ export function heardUse(result: {
   const factors = range_factors.heard;
   return {
     none,
+    vowelsShort:
+      none !== null && (vowelTokens < L.noVowels || (few && (noisy || narrow))),
     leftOut: narrow ? ['ln_speak'] : [],
     factor: narrow
       ? factors.band_5_to_7_khz

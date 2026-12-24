@@ -10,6 +10,7 @@
   import { driveUi, takeSync, type TakeSync } from '../lib/drive/store.svelte';
   import { media } from '../lib/media.svelte';
   import {
+    flagsNow,
     REASON_TEXT,
     resonanceOf,
     resonanceShownNotCompared,
@@ -263,7 +264,7 @@
       bind:this={checksPanel}
       bind:open={checksOpen}
       {checks}
-      flags={session.result.flags}
+      flags={flagsNow(session.result.flags, session.result.checks.findings)}
     />
 
     <HowMeasured voices={reference?.n ?? 0} passage={session.result.passage} />

@@ -8,6 +8,11 @@ import { readDspThresholds } from '../../scripts/dsp-thresholds.mjs';
 import {
   assessRecording,
   CHECK_COPY,
+  findingsToFlags,
+  flagsNow,
+  INCONCLUSIVE_COPY,
+  settingsFlag,
+  assessPassage,
   REASON_TEXT,
   RECORDING_RULE,
   stoppedEarly,
@@ -445,7 +450,51 @@ describe('the rule has one source for each number', () => {
       `${RECORDING_RULE.fatalSnrDb} dB`,
     );
     expect(CHECK_COPY.bandlimit.effect).toBe(
-      'Below 5 kHz, resonance and weight are not compared. Pitch still counts.',
+      'Below 5 kHz, resonance and weight are not compared. Pitch may be off too.',
     );
+  });
+});
+
+describe('a recording with its high sounds cut off', () => {
+  const PITCH_COUNTS = /still counts?|pitch[^.]*\bcounts?\b/i;
+  const findings = [
+    ...Object.keys(CHECK_COPY)
+      .filter((id) => id !== 'bandlimit')
+      .map((id) => f(id, 'suspect')),
+    f('bandlimit', 'suspect', 4000),
+  ];
+  const settings = () =>
+    settingsFlag({ noiseSuppression: false }, { noiseSuppression: true });
+  const passage = mkSession('s', '2026-01-01T00:00:00Z').result.passage;
+  const text = (flags: { title: string; fix: string; effect: string }[]) =>
+    flags.map((x) => `${x.title} ${x.fix} ${x.effect}`).join('\n');
+
+  it('has no text that says pitch counts', () => {
+    const fresh = findingsToFlags(findings, settings());
+    expect(fresh.length).toBeGreaterThan(8);
+    const read = assessPassage(
+      { ...passage, wordsAt: [], vowelTokens: 1, wordsFound: 1 },
+      { ...mkSession('s', '2026-01-01T00:00:00Z').result.checks, findings },
+    );
+    // a result saved with the wording of an uncut recording is worded again when shown
+    const saved = Object.entries(CHECK_COPY).map(([id, c]) => ({
+      id,
+      level: 'problem' as const,
+      title: c.title,
+      fix: c.fix,
+      effect: c.effect,
+    }));
+    for (const flags of [fresh, read, flagsNow(saved, findings)]) {
+      expect(text(flags)).not.toMatch(PITCH_COUNTS);
+      expect(text(flags)).toContain('Pitch may be off too.');
+    }
+    expect(Object.values(INCONCLUSIVE_COPY).join()).not.toMatch(PITCH_COUNTS);
+    expect(Object.values(REASON_TEXT).join()).not.toMatch(PITCH_COUNTS);
+  });
+
+  it('leaves the wording of an uncut recording as it was', () => {
+    const uncut = findingsToFlags([f('noise', 'suspect')], settings());
+    expect(text(uncut)).toContain('Pitch still counts.');
+    expect(text(uncut)).toContain('Pitch and resonance still count.');
   });
 });
