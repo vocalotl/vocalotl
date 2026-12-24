@@ -4,7 +4,6 @@
   import { dateText } from '../lib/dates';
   import Target from '@lucide/svelte/icons/target';
   import Compass from '@lucide/svelte/icons/compass';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import TrendingUp from '@lucide/svelte/icons/trending-up';
   import Activity from '@lucide/svelte/icons/activity';
@@ -19,8 +18,10 @@
   import { goalRows, PARTS, fmtPart, unitOf, type Goal } from '../lib/goal';
   import type { Session } from '../lib/storage';
   import Card from '../design/Card.svelte';
+  import Badge from '../design/Badge.svelte';
   import CardHead from '../design/CardHead.svelte';
-  import './goals.css';
+  import Divided from '../design/Divided.svelte';
+  import TextLink from '../design/TextLink.svelte';
 
   let {
     goal,
@@ -62,7 +63,7 @@
 </script>
 
 <Card as="section" aria-labelledby="gh" data-testid="goal-card">
-  <div class="goalcard">
+  <div>
     <CardHead
       icon={explore ? Compass : Target}
       title={explore ? 'Exploring · no target' : `Your goal · ${goal.name}`}
@@ -71,49 +72,42 @@
     wrap={false}
     >
       {#snippet end()}
-        <a
+        <TextLink
+          kind="onward"
           href={explore ? '#/goal' : '#/goal/edit'}
-          class="edit sm"
           data-testid="goal-edit-link"
-          >{explore ? 'Set a goal' : 'Edit'
-          }<ChevronRight size={16} aria-hidden="true"
-        /></a>
+          >{explore ? 'Set a goal' : 'Edit'}</TextLink
+        >
       {/snippet}
     </CardHead>
     <div class="xs muted">
       {first ? 'Your start' : 'Since your start'} · {date}
     </div>
-    <div class="g-sum" role="list">
+    <Divided role="list">
       {#each rows as r (r.part)}
         {@const m = PARTS[r.part]}
         {@const Ico = ICON[m.icon]}
         {@const u = unitOf(m)}
         <div class="g-row" role="listitem" data-testid="goal-row-{r.part}">
-          <span class="ic"><Ico size={20} aria-hidden="true" /></span>
-          <div>
-            <div class="n">{m.name}</div>
+          <span class="ic muted"><Ico size={20} aria-hidden="true" /></span>
+          <div class="what">
+            <div class="num">{m.name}</div>
             {#if r.obj !== 'explore'}
               {#if r.obj.o === 'target'}
-                <div style="margin-top: 4px">
-                  <span class="g-tag t"
-                    ><Target size={12} aria-hidden="true" />{
-                      fmtPart(m, r.obj.lo)
-
-                    }–{fmtPart(m, r.obj.hi)}</span
+                <div style="margin-top: var(--sp-1)">
+                  <Badge kind="accent" icon={Target}
+                    >{fmtPart(m, r.obj.lo)}–{fmtPart(m, r.obj.hi)}</Badge
                   >
                 </div>
               {:else if objText(r.obj)}
-                <div style="margin-top: 4px">
-                  <span class="g-tag">
-                    {#if r.obj.o === 'raise'}
-                      <ArrowUp size={12} aria-hidden="true" />
-                    {:else if r.obj.o === 'lower'}
-                      <ArrowDown size={12} aria-hidden="true" />
-                    {:else}
-                      <Equal size={12} aria-hidden="true" />
-                    {/if}
-                    {objText(r.obj)}
-                  </span>
+                <div style="margin-top: var(--sp-1)">
+                  <Badge
+                    icon={r.obj.o === 'raise'
+                      ? ArrowUp
+                      : r.obj.o === 'lower'
+                        ? ArrowDown
+                        : Equal}>{objText(r.obj)}</Badge
+                  >
                 </div>
               {/if}
             {/if}
@@ -140,12 +134,12 @@
           </div>
           <div class="stc">
             {#if r.label}
-              <span class="g-state {r.tone}">
-                {#if r.icon !== 'none'}
-                  {@const S = STATE[r.icon]}<S size={16} aria-hidden="true" />
-                {/if}
-                {r.label}
-              </span>
+              <Badge
+                plain
+                kind={r.tone === 'ok' ? 'ok' : 'neutral'}
+                icon={r.icon === 'none' ? undefined : STATE[r.icon]}
+                >{r.label}</Badge
+              >
               {#if r.detail}
                 <div class="xs muted">{r.detail}</div>
               {/if}
@@ -153,7 +147,7 @@
           </div>
         </div>
       {/each}
-    </div>
+    </Divided>
   </div>
 </Card>
 
@@ -162,31 +156,35 @@
   .nw {
     white-space: nowrap;
   }
-  .edit {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
   /* home-goal.html: in the card the state sits under the numbers */
-  .goalcard .g-row {
+  .g-row {
+    display: grid;
     grid-template-columns: 24px 7.5rem minmax(0, 1fr);
+    gap: var(--sp-3);
+    align-items: center;
+    padding: var(--sp-3) 0;
   }
-  .goalcard .g-row > :global(div:nth-child(2)) {
+  .what {
     grid-row: span 2;
   }
-  .goalcard .g-row .v,
-  .goalcard .g-row .stc {
+  .v,
+  .stc {
     grid-column: 3;
+    min-width: 0;
+  }
+  .v .sm {
+    display: block;
   }
   @media (max-width: 639px) {
-    .goalcard .g-row {
+    .g-row {
       grid-template-columns: 24px minmax(0, 1fr);
+      row-gap: var(--sp-1);
     }
-    .goalcard .g-row .v,
-    .goalcard .g-row .stc {
+    .v,
+    .stc {
       grid-column: 2;
     }
-    .goalcard .g-row > :global(div:nth-child(2)) {
+    .what {
       grid-row: auto;
     }
   }

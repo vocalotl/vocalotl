@@ -51,59 +51,6 @@
     "look": 9,
     "typed-size": 2
   },
-  "components/GoalCard.svelte": {
-    "raw-control": 1,
-    "css-import": 1,
-    "typed-space": 2,
-    "typed-size": 4
-  },
-  "components/GoalCompare.svelte": {
-    "raw-control": 1,
-    "look": 24,
-    "css-import": 1,
-    "typed-type": 5,
-    "typed-size": 1
-  },
-  "components/GoalCue.svelte": {
-    "raw-control": 3,
-    "look": 1,
-    "css-import": 1,
-    "typed-size": 1
-  },
-  "components/GoalEdit.svelte": {
-    "raw-control": 1,
-    "look": 10,
-    "css-import": 1,
-    "typed-type": 1,
-    "typed-space": 1,
-    "typed-size": 2,
-    "typed-breakpoint": 2
-  },
-  "components/GoalMap.svelte": {
-    "look": 27,
-    "typed-type": 3
-  },
-  "components/GoalRow.svelte": {
-    "raw-control": 1,
-    "look": 12,
-    "hover-style": 1,
-    "typed-size": 1
-  },
-  "components/GoalShell.svelte": {
-    "look": 1,
-    "typed-space": 2
-  },
-  "components/GoalStart.svelte": {
-    "drawn-mark": 1,
-    "look": 9,
-    "typed-size": 1
-  },
-  "components/GoalStrip.svelte": {
-    "raw-control": 1,
-    "look": 12,
-    "css-import": 1,
-    "typed-type": 1
-  },
   "components/History.svelte": {
     "raw-control": 2,
     "look": 25,
@@ -427,13 +374,6 @@
   },
   "components/accuracy/Weight.svelte": {
     "typed-size": 1
-  },
-  "components/goals.css": {
-    "look": 68,
-    "hover-style": 1,
-    "typed-type": 1,
-    "typed-space": 5,
-    "typed-breakpoint": 1
   },
   "design/AppNav.svelte": {
     "typed-colour": 2,

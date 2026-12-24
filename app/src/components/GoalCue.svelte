@@ -1,16 +1,17 @@
 <script lang="ts">
   // One part of the goal in the editor: its name, what to do with it (Ignore, Keep, Raise, Lower, Target) and the part on
   // its own axis. Mockup: docs/design/mockups/goal-edit.html.
-  import { tick } from 'svelte';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import TrendingUp from '@lucide/svelte/icons/trending-up';
   import Activity from '@lucide/svelte/icons/activity';
   import Waves from '@lucide/svelte/icons/waves';
   import Star from '@lucide/svelte/icons/star';
   import Button from '../design/Button.svelte';
+  import IconBadge from '../design/IconBadge.svelte';
+  import NumberField from '../design/NumberField.svelte';
+  import Segmented from '../design/Segmented.svelte';
   import GoalStrip from './GoalStrip.svelte';
   import { AIMS, PARTS, fmtPart, fromShown, unitOf, type AimId, type Objective, type PartId } from '../lib/goal';
-  import './goals.css';
 
   let {
     part,
@@ -43,62 +44,51 @@
   const u = $derived(unitOf(meta));
   const f = (v: number) => `${fmtPart(meta, v)}${u ? ' ' + u : ''}`;
 
-  function key(e: KeyboardEvent) {
-    const i = AIMS.findIndex((a) => a.id === obj.o);
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!d) return;
-    e.preventDefault();
-    const host = e.currentTarget as HTMLElement;
-    onaim(AIMS[(i + d + AIMS.length) % AIMS.length].id);
-    void tick().then(() => host.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
-  }
-  // the number boxes: typed text is applied when it is a number inside the order lo < hi
-  let loTxt = $state('');
-  let hiTxt = $state('');
-  $effect(() => {
-    if (obj.o === 'target') {
-      loTxt = fmtPart(meta, obj.lo);
-      hiTxt = fmtPart(meta, obj.hi);
-    }
-  });
-  function commit() {
+  // a typed end is taken when the two stay in order
+  function typed(end: 'lo' | 'hi', n: number) {
     if (obj.o !== 'target') return;
-    const lo = Number(loTxt.replace(',', '.'));
-    const hi = Number(hiTxt.replace(',', '.'));
-    if (Number.isFinite(lo) && Number.isFinite(hi) && lo > 0 && hi > lo) onband(fromShown(meta, lo), fromShown(meta, hi));
-    else {
-      loTxt = fmtPart(meta, obj.lo);
-      hiTxt = fmtPart(meta, obj.hi);
-    }
+    const lo = end === 'lo' ? n : Number(fmtPart(meta, obj.lo));
+    const hi = end === 'hi' ? n : Number(fmtPart(meta, obj.hi));
+    if (lo > 0 && hi > lo) onband(fromShown(meta, lo), fromShown(meta, hi));
   }
+  const shownStep = $derived(Number((meta.step * meta.k).toFixed(meta.dec)));
 </script>
 
-<div class="g-cue" class:off={obj.o === 'ignore'} data-testid="cue-{part}">
+<div class="g-cue" data-testid="cue-{part}">
   <div class="nm">
-    <span class="ic"><Icon size={18} aria-hidden="true" /></span>
-    <div><b>{meta.name}</b><span class="xs muted">{meta.help}</span></div>
+    <IconBadge icon={Icon} name={meta.icon} tile="quiet" />
+    <div>
+      <b class:muted={obj.o === 'ignore'}>{meta.name}</b><span class="xs muted"
+        >{meta.help}</span
+      >
+    </div>
   </div>
   <div class="ctl">
-    <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="g-obj" role="radiogroup" aria-label="{meta.name}: what to aim for" onkeydown={key}>
-      {#each AIMS as a (a.id)}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={a.id === obj.o}
-          tabindex={a.id === obj.o ? 0 : -1}
-          data-testid="aim-{part}-{a.id}"
-          onclick={() => onaim(a.id)}>{a.label}</button
-        >
-      {/each}
-    </div>
+    <Segmented
+      radio
+      fill
+      label="{meta.name}: what to aim for"
+      options={AIMS.map((a) => ({
+        id: a.id,
+        label: a.label,
+        testid: `aim-${part}-${a.id}`,
+      }))}
+      value={obj.o}
+      onpick={(id) => onaim(id as AimId)}
+    />
     {#if obj.o === 'ignore'}
       <div class="xs muted">Still measured.</div>
     {:else}
       {#if obj.o === 'raise' || obj.o === 'lower' || obj.o === 'keep'}
         {#if base !== null}
-          <div class="what sm muted">
-            {obj.o === 'keep' ? 'Stay near' : obj.o === 'raise' ? 'Higher than' : 'Lower than'}
+          <div class="sm">
+            <span class="muted"
+              >{obj.o === 'keep'
+                ? 'Stay near'
+                : obj.o === 'raise'
+                  ? 'Higher than'
+                  : 'Lower than'}</span
+            >
             <b class="num">{f(base)}</b>
           </div>
         {/if}
@@ -115,33 +105,28 @@
         {onband}
       />
       {#if obj.o === 'target'}
-        <div class="g-vals">
+        <div class="vals sm">
           <span class="muted">From</span>
-          <label class="g-num"
-            ><input
-              inputmode="decimal"
-              aria-label="{meta.name} target, from"
-              data-testid="num-{part}-lo"
-              bind:value={loTxt}
-              onchange={commit}
-              onkeydown={(e) => e.key === 'Enter' && commit()}
-            />{#if u}<span class="u">{u}</span>{/if}</label
-          >
+          <NumberField
+            label="{meta.name} target, from"
+            unit={u}
+            step={shownStep}
+            value={fmtPart(meta, obj.lo)}
+            onchange={(n) => typed('lo', n)}
+            data-testid="num-{part}-lo"
+          />
           <span class="muted">to</span>
-          <label class="g-num"
-            ><input
-              inputmode="decimal"
-              aria-label="{meta.name} target, to"
-              data-testid="num-{part}-hi"
-              bind:value={hiTxt}
-              onchange={commit}
-              onkeydown={(e) => e.key === 'Enter' && commit()}
-            />{#if u}<span class="u">{u}</span>{/if}</label
-          >
+          <NumberField
+            label="{meta.name} target, to"
+            unit={u}
+            step={shownStep}
+            value={fmtPart(meta, obj.hi)}
+            onchange={(n) => typed('hi', n)}
+            data-testid="num-{part}-hi"
+          />
           {#if hasFavs}
             <Button
               variant="ghost"
-              style="min-height:36px"
               onclick={onfavs}
               data-testid="use-favs-{part}"
               ><Star size={16} aria-hidden="true" />Use my favourite voices</Button
@@ -154,7 +139,37 @@
 </div>
 
 <style>
-  .what b {
-    color: var(--text);
+  .g-cue {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    gap: var(--sp-3) var(--sp-5);
+    padding: var(--sp-4) 0;
+    align-items: start;
+  }
+  .nm {
+    display: flex;
+    gap: var(--sp-3);
+    align-items: flex-start;
+  }
+  .nm b {
+    display: block;
+  }
+  .ctl {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    min-width: 0;
+  }
+  .vals {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 639px) {
+    .g-cue {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--sp-3);
+    }
   }
 </style>

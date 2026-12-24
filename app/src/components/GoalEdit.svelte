@@ -12,7 +12,10 @@
   import Check from '@lucide/svelte/icons/check';
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Badge from '../design/Badge.svelte';
   import CardHead from '../design/CardHead.svelte';
+  import Divided from '../design/Divided.svelte';
+  import TextLink from '../design/TextLink.svelte';
   import Card from '../design/Card.svelte';
   import GoalShell from './GoalShell.svelte';
   import GoalCue from './GoalCue.svelte';
@@ -47,7 +50,6 @@
   import { goalNewOf } from '../lib/router.svelte';
   import type { Reference } from '../lib/reference';
   import { listSessions, type Session } from '../lib/storage';
-  import './goals.css';
 
   let { reference }: { reference: Reference | null } = $props();
 
@@ -161,188 +163,184 @@
         Ignored parts are still measured.
       </p>
     </div>
-    <div class="twocol">
-      <div class="col" style="gap: var(--sp-5)">
-        <Card as="section" aria-label="Name">
-          <div class="fieldrow">
-            <div class="name">
-              <Field
-                id="goal-name"
-                label="Name"
-                maxlength="60"
-                bind:value={g.name}
-                data-testid="goal-name"
-              />
-            </div>
-            <div class="col" style="gap: 4px">
-              <span class="sm" style="font-weight: 600">Starting point</span>
-              <div class="row">
-                <span class="chosen"
-                  ><Check size={14} aria-hidden="true" />{startName}</span
-                >
-                <a
-                  href="#/goal"
-                  class="sm change"
-                  data-testid="goal-change-start"
-                  >Change</a
-                >
+    <div class="cols">
+      <div class="twocol">
+        <div class="col" style="gap: var(--sp-5)">
+          <Card as="section" aria-label="Name">
+            <div class="fieldrow">
+              <div class="name">
+                <Field
+                  id="goal-name"
+                  label="Name"
+                  maxlength="60"
+                  bind:value={g.name}
+                  data-testid="goal-name"
+                />
+              </div>
+              <div class="col" style="gap: var(--sp-1)">
+                <span class="sm num">Starting point</span>
+                <div class="row">
+                  <Badge large icon={Check}>{startName}</Badge>
+                  <TextLink href="#/goal" data-testid="goal-change-start"
+                    >Change</TextLink
+                  >
+                </div>
               </div>
             </div>
-          </div>
-        </Card>
-        <Card
-          as="section"
-          aria-labelledby="ga"
-          style="padding-block: var(--sp-3)"
-        >
-          <CardHead icon={Target} title="What to aim for" id="ga" />
-          <div class="g-cues">
-            {#each PART_IDS as p (p)}
-              <GoalCue
-                part={p}
-                obj={g.obj[p]}
-                base={val(sl.base, p)}
-                now={val(sl.now, p)}
-                ci={sl.now ? partCi(sl.now.result, p) : null}
-                baseCi={sl.base ? partCi(sl.base.result, p) : null}
-                hasFavs={(p === 'f0' || p === 'sc') && favVoices.length > 0}
-                onaim={(a) => aim(p, a)}
-                onband={(lo, hi) => band(p, lo, hi)}
-                onfavs={() => fromFavs(p as 'f0' | 'sc')}
-              />
-            {/each}
-          </div>
-          <Collapsible title="Being tested" icon={Hourglass}>
-            <p class="sm muted">{LATER.join(', ')}</p>
-          </Collapsible>
-        </Card>
-      </div>
-      <div class="side">
-        <Card as="section" aria-labelledby="gm">
-          <CardHead icon={Map} title="On the map" id="gm" />
-          <GoalMap
-            {reference}
-            goal={goalBands.f0 || goalBands.sc ? goalBands : null}
-            start={
-              baseV?.f0 && baseV.sc ? { f0: baseV.f0, sc: baseV.sc } : null
-            }
-            you={
-              nowV?.f0 && nowV.sc && sl.now
-                ? {
-                    f0: nowV.f0,
-                    sc: nowV.sc,
-                    f0ci: partCi(sl.now.result, 'f0'),
-                    scci: partCi(sl.now.result, 'sc'),
-                  }
-                : null
-            }
-            favs={favVoices.map((v) => [v.f0, v.sc] as [number, number])}
-            h={260}
-            label="Your goal on the map. {goalBands.f0 ? `Target pitch ${goalBands.f0[0]} to ${goalBands.f0[1]} Hz. ` : ''}{goalBands.sc ? `Target resonance ${goalBands.sc[0]} to ${goalBands.sc[1]}. ` : ''}"
-          />
-          <Legend size="xs" gap={3} near={1} above={2}>
-            {#if nowV}
-              <li><Mark kind="you" />Now</li>
-            {/if}
-            {#if baseV}
-              <li><Mark kind="start" />Start</li>
-            {/if}
-            {#if goalBands.f0 || goalBands.sc}
-              <li><Mark kind="target-outline" />Target</li>
-            {/if}
-            {#if favVoices.length}
-              <li><Star size={12} aria-hidden="true" />Favourite</li>
-            {/if}
-          </Legend>
-        </Card>
-        <Card as="section" aria-labelledby="gb">
-          <CardHead icon={Flag} title="Start point" id="gb" />
-          <div class="row" style="gap: var(--sp-3)">
-            <div style="flex: 1">
-              {#if sl.base}
-                <b data-testid="goal-base">{baseLabel}</b>
-                <div class="sm muted num">
-                  {
-                    val(sl.base, 'f0')
-                      ? `${val(sl.base, 'f0')!.toFixed(0)} Hz`
-                      : 'no pitch'
-                  }
-                  ·
-                  {
-                    val(sl.base, 'sc')
-                      ? resPct(val(sl.base, 'sc')!) + ' %'
-                      : '–'
-                  }
-                </div>
-              {:else}
-                <b>Your first session</b>
+          </Card>
+          <Card
+            as="section"
+            aria-labelledby="ga"
+            style="padding-block: var(--sp-3)"
+          >
+            <CardHead icon={Target} title="What to aim for" id="ga" />
+            <Divided>
+              {#each PART_IDS as p (p)}
+                <GoalCue
+                  part={p}
+                  obj={g.obj[p]}
+                  base={val(sl.base, p)}
+                  now={val(sl.now, p)}
+                  ci={sl.now ? partCi(sl.now.result, p) : null}
+                  baseCi={sl.base ? partCi(sl.base.result, p) : null}
+                  hasFavs={(p === 'f0' || p === 'sc') && favVoices.length > 0}
+                  onaim={(a) => aim(p, a)}
+                  onband={(lo, hi) => band(p, lo, hi)}
+                  onfavs={() => fromFavs(p as 'f0' | 'sc')}
+                />
+              {/each}
+            </Divided>
+            <Collapsible title="Being tested" icon={Hourglass}>
+              <p class="sm muted">{LATER.join(', ')}</p>
+            </Collapsible>
+          </Card>
+        </div>
+        <div class="side">
+          <Card as="section" aria-labelledby="gm">
+            <CardHead icon={Map} title="On the map" id="gm" />
+            <GoalMap
+              {reference}
+              goal={goalBands.f0 || goalBands.sc ? goalBands : null}
+              start={
+                baseV?.f0 && baseV.sc ? { f0: baseV.f0, sc: baseV.sc } : null
+              }
+              you={
+                nowV?.f0 && nowV.sc && sl.now
+                  ? {
+                      f0: nowV.f0,
+                      sc: nowV.sc,
+                      f0ci: partCi(sl.now.result, 'f0'),
+                      scci: partCi(sl.now.result, 'sc'),
+                    }
+                  : null
+              }
+              favs={favVoices.map((v) => [v.f0, v.sc] as [number, number])}
+              h={260}
+              label="Your goal on the map. {goalBands.f0 ? `Target pitch ${goalBands.f0[0]} to ${goalBands.f0[1]} Hz. ` : ''}{goalBands.sc ? `Target resonance ${goalBands.sc[0]} to ${goalBands.sc[1]}. ` : ''}"
+            />
+            <Legend size="xs" gap={3} near={1} above={2}>
+              {#if nowV}
+                <li><Mark kind="you" />Now</li>
+              {/if}
+              {#if baseV}
+                <li><Mark kind="start" />Start</li>
+              {/if}
+              {#if goalBands.f0 || goalBands.sc}
+                <li><Mark kind="target-outline" />Target</li>
+              {/if}
+              {#if favVoices.length}
+                <li><Star size={16} aria-hidden="true" />Favourite</li>
+              {/if}
+            </Legend>
+          </Card>
+          <Card as="section" aria-labelledby="gb">
+            <CardHead icon={Flag} title="Start point" id="gb" />
+            <div class="row" style="gap: var(--sp-3)">
+              <div style="flex: 1">
+                {#if sl.base}
+                  <b data-testid="goal-base">{baseLabel}</b>
+                  <div class="sm muted num">
+                    {
+                      val(sl.base, 'f0')
+                        ? `${val(sl.base, 'f0')!.toFixed(0)} Hz`
+                        : 'no pitch'
+                    }
+                    ·
+                    {
+                      val(sl.base, 'sc')
+                        ? resPct(val(sl.base, 'sc')!) + ' %'
+                        : '–'
+                    }
+                  </div>
+                {:else}
+                  <b>Your first session</b>
+                {/if}
+              </div>
+              {#if sessions.length > 1}
+                <Button
+                  variant="secondary"
+                  onclick={() => (sheet = true)}
+                  data-testid="goal-base-change"
+                  >Change</Button
+                >
               {/if}
             </div>
-            {#if sessions.length > 1}
-              <Button
-                variant="secondary"
-                onclick={() => (sheet = true)}
-                data-testid="goal-base-change"
-                >Change</Button
-              >
-            {/if}
-          </div>
-        </Card>
-        <Card as="section" aria-labelledby="gf">
-          <CardHead icon={Star} title="Favourite voices" id="gf" wrap={false}>
-            {#snippet end()}
-              <span class="xs muted">{favVoices.length} of 10</span>
-            {/snippet}
-          </CardHead>
-          {#if favVoices.length}
-            <div class="list">
-              {#each favVoices.slice(0, 3) as v, i (v.clip)}
-                <div class="li">
-                  <ClipButton
-                    clip={v.clip}
-                    what="favourite voice {i + 1}, {v.f0.toFixed(0)} Hz"
-                  />
-                  <div style="flex: 1; min-width: 0">
-                    <div class="main-t num">
-                      {v.f0.toFixed(0)} Hz · {resPct(v.sc)} %
+          </Card>
+          <Card as="section" aria-labelledby="gf">
+            <CardHead icon={Star} title="Favourite voices" id="gf" wrap={false}>
+              {#snippet end()}
+                <span class="xs muted">{favVoices.length} of 10</span>
+              {/snippet}
+            </CardHead>
+            {#if favVoices.length}
+              <Divided>
+                {#each favVoices.slice(0, 3) as v, i (v.clip)}
+                  <div class="li">
+                    <ClipButton
+                      clip={v.clip}
+                      what="favourite voice {i + 1}, {v.f0.toFixed(0)} Hz"
+                    />
+                    <div style="flex: 1; min-width: 0">
+                      <div class="num">
+                        {v.f0.toFixed(0)} Hz · {resPct(v.sc)} %
+                      </div>
+                      <div class="xs muted">
+                        {v.corpus}{v.dur ? ` · ${v.dur.toFixed(1)} s` : ''}
+                      </div>
                     </div>
-                    <div class="xs muted">
-                      {v.corpus}{v.dur ? ` · ${v.dur.toFixed(1)} s` : ''}
-                    </div>
-                  </div>
-                  <span class="favbtn">
                     <IconButton
                       icon={Star}
                       label="Remove from favourites"
                       aria-pressed="true"
+                      fill
                       onclick={() => (g = toggleFav(g, v.clip))}
                     />
-                  </span>
-                </div>
-              {/each}
-            </div>
-          {:else}
-            <p class="sm muted">None yet.</p>
+                  </div>
+                {/each}
+              </Divided>
+            {:else}
+              <p class="sm muted">None yet.</p>
+            {/if}
+            <Button
+              variant="ghost"
+              icon={GitCompareArrows}
+              href="#/goal/compare"
+              onclick={toCompare}
+              class="compare"
+              data-testid="goal-compare"
+              >Compare voices</Button
+            >
+          </Card>
+          {#if !isNew}
+            <Button
+              variant="ghost"
+              icon={Trash2}
+              onclick={() => (removing = true)}
+              data-testid="goal-remove"
+              >Remove goal</Button
+            >
           {/if}
-          <Button
-            variant="ghost"
-            icon={GitCompareArrows}
-            href="#/goal/compare"
-            onclick={toCompare}
-            class="compare"
-            data-testid="goal-compare"
-            >Compare voices</Button
-          >
-        </Card>
-        {#if !isNew}
-          <Button
-            variant="ghost"
-            icon={Trash2}
-            onclick={() => (removing = true)}
-            data-testid="goal-remove"
-            >Remove goal</Button
-          >
-        {/if}
+        </div>
       </div>
     </div>
   {/if}
@@ -389,16 +387,14 @@
     flex-direction: column;
     gap: var(--sp-2);
   }
+  .cols {
+    container-type: inline-size;
+  }
   .twocol {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
     gap: var(--sp-5);
     align-items: start;
-  }
-  @media (max-width: 1100px) {
-    .twocol {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
   .side {
     display: flex;
@@ -407,7 +403,11 @@
     position: sticky;
     top: 88px;
   }
-  @media (max-width: 1100px) {
+  /* the page at 1100 px and narrower, or its text too large for two columns */
+  @container (max-width: 65.75rem) {
+    .twocol {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .side {
       position: static;
     }
@@ -430,45 +430,11 @@
       min-width: 260px;
     }
   }
-  .chosen {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-    min-height: 32px;
-    padding: 0 var(--sp-3);
-    border-radius: var(--r-full);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-  }
-  .change {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    padding: 0 var(--sp-2);
-  }
-  .list {
-    display: flex;
-    flex-direction: column;
-  }
   .li {
     display: flex;
     align-items: center;
     gap: var(--sp-3);
     padding: var(--sp-2) 0;
-  }
-  .li + .li {
-    border-top: 1px solid var(--border);
-  }
-  .main-t {
-    font-weight: var(--fw-semibold);
-  }
-  .favbtn :global(.iconbtn) {
-    color: var(--accent-link);
-  }
-  .favbtn :global(svg) {
-    fill: currentColor;
   }
   .side :global(.compare) {
     margin-top: var(--sp-2);
