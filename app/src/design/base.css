@@ -183,6 +183,10 @@ time {
     transform: translate(-50%, -50%) scale(0.97);
   }
 }
+/* A fixed panel that scrolls on its own: scrolling past its end leaves the page behind it where it is. */
+[data-scroll-contain] {
+  overscroll-behavior: contain;
+}
 /* Side panel (wide) and bottom sheet (phone): one container, Sheet.svelte. */
 .sheet-panel {
   position: fixed;

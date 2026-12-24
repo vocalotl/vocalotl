@@ -15,8 +15,8 @@ Live: https://vocalotl.github.io/vocalotl/ (GitHub Pages, deployed from `main` b
 4. Map (design v3, `docs/design/mockups/map.html`): reference speakers from `data/cues/` (DEV folds of `data/splits/m3_speakers.json` only,
    never the locked test fold) and you, on a pitch x resonance plot. Filter chips (Female, Male, dataset, has clip), zoom and pan
    with reset and an overview inset, your earlier sessions as a trail of links (hover card, "Open session"), and an inspector
-   (360 px side panel from 1024 px, overlay on the medium layout, bottom sheet on a phone) for a selected voice (clip, "Me, then
-   this voice", values, comparison with you, nearby voices) or your session. Female is a circle in rose and Male a triangle in
+   (360 px side panel from 1024 px, overlay on the medium layout, bottom sheet on a phone) for a selected voice (clip, the seven
+   measurements with yours, Heard as, nearby voices) or your session. Female is a circle in rose and Male a triangle in
    cobalt (colour and shape, never colour alone). `#/map?voice=<clip>&session=<id>` selects and centres a voice; the session
    page's "Voices near" rows link to it.
 5. Sessions in IndexedDB (`vocalotl`, version 2: stores `sessions` and `audio`). Each session keeps its recording, mono 16 kHz
