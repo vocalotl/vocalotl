@@ -26,3 +26,22 @@ Written 2026-12-24, before any of this was run. Script: `bench/apppipeline/align
 - the added strict decode takes under 1.0 s for a 30 s reading in Chromium with the CPU slowed 4 times.
 
 Reported beside it, not used to decide: how many takes the rule covers at run limits of 4 and 24 frames.
+
+## Results (2026-12-24, run 51676959923)
+
+**The candidate fails; nothing is built.** Of 56 (take, measurement) pairs over 0.1 of one take's error, 53 still are (the mark: at most 14). No worst difference grew. The strict decode adds 260 ms for a 30 s reading (robust decode 350 ms, posteriors 1338 ms). The rule covers 9 of the 55 takes (run limit 4 frames: 4; 24 frames: 12).
+
+**What the robust path does.** The readings are public corpus readings of a known text, yet the robust path is rarely the strict one:
+
+| Takes                      | With a skip | Skipped words, median / most | With a repeat | With garbage | Garbage runs, median / longest (frames) | Another pronunciation | A moved phone edge |
+| -------------------------- | ----------- | ---------------------------- | ------------- | ------------ | --------------------------------------- | --------------------- | ------------------ |
+| 35 that differ by over 0.1 | 27          | 2 / 6 of 98                  | 7             | 32           | 14 / 56                                 | 6                     | 35                 |
+| 20 others                  | 11          | 1 / 5 of 98                  | 4             | 12           | 9 / 41                                  | 2                     | 16                 |
+
+**Heard as.** Over the 47 takes with an estimate both ways, the position moves between strict and robust by a median of 1.4 % of the range's width, by at most 5.3 % in 90 % of takes, worst 14.6 %; no heading changes. 4 takes have another outcome.
+
+| Measurement                      | f0_med | f0_p90 | f0_sd | ln_s | f2n  | ln_speak | vdisp |
+| -------------------------------- | ------ | ------ | ----- | ---- | ---- | -------- | ----- |
+| Worst, share of one take's error | 0.045  | 0.062  | 0.37  | 0.43 | 0.78 | 0.68     | 1.38  |
+| Takes over 0.1 today             | 0      | 0      | 1     | 16   | 17   | 9        | 13    |
+| With the candidate               | 0      | 0      | 1     | 15   | 16   | 9        | 12    |
