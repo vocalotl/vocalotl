@@ -1,0 +1,85 @@
+{
+ "taken": null,
+ "as first registered": {
+  "1 missed": {
+   "holds": false,
+   "judged": true
+  },
+  "2 good takes refused": {
+   "holds": false,
+   "judged": true
+  },
+  "3 voices taken for a microphone": {
+   "holds": false,
+   "judged": true
+  },
+  "4 wrong pitch not told": {
+   "holds": true,
+   "judged": true
+  },
+  "5 noise taken for a cut": {
+   "holds": true,
+   "judged": true
+  }
+ },
+ "simple check": {
+  "A sudden ends found": {
+   "holds": true,
+   "judged": true
+  },
+  "B fewer shifted takes slip through": {
+   "holds": true,
+   "judged": true
+  },
+  "C good takes refused": {
+   "holds": false,
+   "judged": true
+  },
+  "D voices taken for a microphone": {
+   "holds": false,
+   "judged": true
+  },
+  "E noise taken for a cut": {
+   "holds": true,
+   "judged": true
+  },
+  "F missing low end found": {
+   "holds": true,
+   "judged": true
+  },
+  "G sudden ends on the right side of 5 kHz": {
+   "holds": true,
+   "judged": true
+  }
+ },
+ "either check": {
+  "A sudden ends found": {
+   "holds": true,
+   "judged": true
+  },
+  "B fewer shifted takes slip through": {
+   "holds": true,
+   "judged": true
+  },
+  "C good takes refused": {
+   "holds": false,
+   "judged": true
+  },
+  "D voices taken for a microphone": {
+   "holds": false,
+   "judged": true
+  },
+  "E noise taken for a cut": {
+   "holds": true,
+   "judged": true
+  },
+  "F missing low end found": {
+   "holds": true,
+   "judged": true
+  },
+  "G sudden ends on the right side of 5 kHz": {
+   "holds": true,
+   "judged": true
+  }
+ }
+}
