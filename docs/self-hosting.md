@@ -39,14 +39,14 @@ Serve `app/dist` from any static host, under any path (every URL is relative, `b
 
 ## Inputs, by name
 
-| Input                                                             | Where it comes from                                                                                                                                                                                |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crates/dsp` source, built to `vocalotl_dsp.wasm`                 | this repository (step 1)                                                                                                                                                                           |
-| aligner `align.wasm`, `align.bin`, `rainbow.graph`, `rainbow.txt` | committed in `crates/align/models` and `crates/align/data`                                                                                                                                         |
-| perception model `m3_model.json`                                  | committed `bench/m3/m3_model.json` (written by `bench/m3/export_app.py`; aggregates only)                                                                                                          |
+| Input                                                             | Where it comes from                                                                                                                                                                             |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crates/dsp` source, built to `vocalotl_dsp.wasm`                 | this repository (step 1)                                                                                                                                                                        |
+| aligner `align.wasm`, `align.bin`, `rainbow.graph`, `rainbow.txt` | committed in `crates/align/models` and `crates/align/data`                                                                                                                                      |
+| perception model `m3_model.json`                                  | committed `bench/m3/m3_model.json` (written by `bench/m3/export_app.py`; aggregates only)                                                                                                       |
 | speaker table (`reference.json`)                                  | built by `app/scripts/prepare-data.mjs` from `data/cues/*.speakers.v3.jsonl`, `data/splits/m3_speakers.json`, `data/validation/exclusions.json` and `data/clips/selection.json` (all committed) |
-| reference clips                                                   | GitHub release `clips-v2` (`clips-webm.tar`, `clips-m4a.tar`), built by `.github/workflows/clips.yml` from LibriSpeech and VCTK (rules in `data/clips/README.md`); never committed                 |
-| listening audit audio                                             | release `listening-v1`, built by `listening.yml`; only for the development-only `#/listen` page. `pages.yml` does not use it; leave it out of a self-hosted copy                                   |
+| reference clips                                                   | GitHub release `clips-v2` (`clips-webm.tar`, `clips-m4a.tar`), built by `.github/workflows/clips.yml` from LibriSpeech and VCTK (rules in `data/clips/README.md`); never committed              |
+| listening audit audio                                             | release `listening-v1`, built by `listening.yml`; only for the development-only `#/listen` page. `pages.yml` does not use it; leave it out of a self-hosted copy                                |
 
 Without the clips the app works; "Voices near you" and the map's play buttons then show an error when pressed. To rebuild the clips yourself, run the `clips` workflow (needs the LibriSpeech and VCTK downloads it describes) or follow `data/clips/README.md`.
 
