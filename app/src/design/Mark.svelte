@@ -49,7 +49,7 @@
   </svg>
 {:else if kind === 'you'}
   <svg width="10" height="10" viewBox="-5 -5 10 10" aria-hidden="true">
-    <path class="you" d="M0 -4.2L4.2 0L0 4.2L-4.2 0Z" />
+    <path class="you" d="M0 -5L5 0L0 5L-5 0Z" />
   </svg>
 {:else if kind === 'female'}
   <svg width="10" height="10" aria-hidden="true">
@@ -127,9 +127,9 @@
   }
   .you {
     fill: var(--you);
-    stroke: var(--you-ring);
   }
   .ring {
+    stroke: var(--you-ring);
     stroke-width: 2;
   }
   .halo {
