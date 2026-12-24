@@ -539,14 +539,18 @@
     <h2 id="g-disclosure">Chip that opens a panel</h2>
     <div class="line">
       {#each entries(DISCLOSURES) as [tone, name] (tone)}
-        <Chip {tone} icon={tone === 'more' ? Star : undefined} controls="g-panel"
+        <Chip
+          {tone}
+          icon={tone === 'more' ? Star : undefined}
+          controls="g-panel"
           >{name}</Chip
         >
         <Chip
           {tone}
           icon={tone === 'more' ? Star : undefined}
           open
-          controls="g-panel">{name}, open</Chip
+          controls="g-panel"
+          >{name}, open</Chip
         >
       {/each}
     </div>
