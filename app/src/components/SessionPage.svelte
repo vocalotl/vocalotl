@@ -162,7 +162,12 @@
     {:else if transient}
       <!-- nothing is stored and the recording was not kept in memory: no player -->
     {:else}
-      <Card as="section" pad="row" class="row small" data-testid="no-recording">
+      <Card
+        as="section"
+        pad="row"
+        class="noaudio small"
+        data-testid="no-recording"
+      >
         <IconBadge icon={MicOff} name="mic-off" quiet />
         <span
           ><b>No recording saved.</b>
@@ -300,6 +305,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--sp-6);
+  }
+  .page-session > :global(.noaudio) {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
   }
   .grid2 {
     display: grid;

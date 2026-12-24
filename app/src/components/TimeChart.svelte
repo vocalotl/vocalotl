@@ -86,11 +86,7 @@
   const phone = $derived(w < 500);
   // The margins hold words, so they grow with the text size. When that would leave no room for the plot, the words in
   // the right margin go (the legend under the charts names both lines).
-  const zoom = $derived(
-    w && typeof document !== 'undefined'
-      ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
-      : 1,
-  );
+  let zoom = $state(1);
   const ML = $derived((phone ? 40 : 52) * zoom);
   const tight = $derived(zoom > 1 && w - ML - (phone ? 82 : 86) * zoom < 100);
   const MR = $derived(tight ? 30 : (phone ? 82 : 86) * zoom);
@@ -274,6 +270,7 @@
     onkeydown={onkey}
     {onfocus}
     bind:width={w}
+    bind:zoom
   >
     <svg
       width={w}

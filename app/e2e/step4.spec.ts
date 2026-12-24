@@ -379,3 +379,13 @@ for (const width of [320, 390]) {
     });
   }
 }
+
+test('the progress charts make room for larger text that arrives after they are drawn', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await seedAt(page, SIX_AT);
+  await page.goto('./#/progress');
+  const plot = page.getByTestId('chart-pitch').locator('.plot > svg > g');
+  await expect(plot).toHaveAttribute('transform', 'translate(40 14)');
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await expect(plot).toHaveAttribute('transform', 'translate(80 14)');
+});
