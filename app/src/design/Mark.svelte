@@ -162,9 +162,9 @@
 {:else if kind === 'voices' && d}
   <path {...rest} class="dots" {d} />
 {:else if kind === 'voice' && large}
-  <svg width="28" height="28" aria-hidden="true">
-    <circle class="voice" cx="14" cy="14" r="13.25" />
-    <text class="big" x="14" y="19" text-anchor="middle">{letter}</text>
+  <svg class="listed" aria-hidden="true">
+    <circle class="voice" cx="50%" cy="50%" r="47.3%" />
+    <text class="big" x="50%" y="50%" text-anchor="middle">{letter}</text>
   </svg>
 {:else if kind === 'female' && inChart}
   <circle {...rest} class="female" cx={x} cy={y} r="4" />
@@ -368,8 +368,13 @@
   .disc {
     font-size: var(--fs-chart);
   }
+  .listed {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
   .big {
     font-size: var(--fs-sm);
+    dominant-baseline: central;
   }
   .on-you {
     font-size: var(--fs-chart);

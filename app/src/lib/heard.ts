@@ -55,6 +55,9 @@ export function crossesMiddle(t: HeardTable | undefined, i: number): boolean {
 // ---------- the drawn scale ----------
 /** The scale is drawn from -SCALE_END to SCALE_END. */
 export const SCALE_END = 1.5;
+/** From -AMBIGUOUS to AMBIGUOUS a position is ambiguous; past END_ZONE it is at an end. */
+export const AMBIGUOUS = 0.2;
+const END_ZONE = 1;
 /** A position as a percentage of the drawn scale, held to its ends. */
 export const onScale = (x: number) =>
   ((Math.max(-SCALE_END, Math.min(SCALE_END, x)) + SCALE_END) /
@@ -65,13 +68,14 @@ export const share = (r: Range) => Math.round(onScale(r.hi) - onScale(r.lo));
 
 // ---------- words ----------
 export function place(x: number): string {
-  if (x < -1) return 'the masculine end';
-  if (x < -0.2) return 'the masculine side';
-  if (x <= 0.2) return 'ambiguous';
-  return x <= 1 ? 'the feminine side' : 'the feminine end';
+  if (x < -END_ZONE) return 'the masculine end';
+  if (x < -AMBIGUOUS) return 'the masculine side';
+  if (x <= AMBIGUOUS) return 'ambiguous';
+  return x <= END_ZONE ? 'the feminine side' : 'the feminine end';
 }
 /** The part of the scale a position is in: -1 masculine, 0 ambiguous, 1 feminine. */
-export const partOf = (x: number) => (x < -0.2 ? -1 : x > 0.2 ? 1 : 0);
+export const partOf = (x: number) =>
+  x < -AMBIGUOUS ? -1 : x > AMBIGUOUS ? 1 : 0;
 /** The headline names the parts of the scale that the range covers; when it covers all three, the point decides. A range
  *  over half the scale or more says only that. */
 export function rangeTitle(h: Range & { at: number }): string {

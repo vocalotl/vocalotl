@@ -1,6 +1,6 @@
 <script lang="ts">
   import { sessionDay } from '../lib/dates';
-  import { resPct, fmtRes, fmtResRange } from '../lib/resonance';
+  import { resPct, fmtResRange } from '../lib/resonance';
   // The inspector of the map: a side panel from 1024 px (an overlay on the medium layout, only while something is
   // selected) and a bottom sheet on a phone. It shows one reference voice (clip, its measurements with yours below,
   // Heard as, nearby voices) or your session (its numbers and a link to its page). Not modal: the map stays usable.
@@ -93,6 +93,12 @@
       left: shown && !sheet ? el!.offsetLeft : Infinity,
     };
   }
+
+  // Another voice's panel starts at its top.
+  $effect(() => {
+    void i;
+    el?.scrollTo?.({ top: 0 });
+  });
 
   // Escape from anywhere inside closes it, as its Close button does.
   $effect(() => {
@@ -229,7 +235,7 @@
     takes={r.takes}
     means={r.means}
     picture={r.picture}
-    heading={first && labels}
+    heading={first}
     open={openRow === r.id}
     ontoggle={() => (openRow = openRow === r.id ? '' : r.id)}
   />
@@ -276,6 +282,7 @@
   bind:offsetHeight={height}
   class="inspector"
   class:sheet
+  data-scroll-contain={sheet || undefined}
   class:open={showYou || i >= 0}
   aria-label="Selected voice"
   data-testid="inspector"
