@@ -37,7 +37,7 @@ Four layers. Each reads only the one before it:
 1. **Measure**: `crates/`. Knows nothing of labels, limits or screens.
 2. **Reference**: `data/`. Turns raw tables into the few files the app reads.
 3. **Model**: `bench/m3`, frozen. Ships as `bench/m3/m3_model.json`, unchanged.
-4. **Show**: `app/`. Reads `data/app/`, `data/measures.json`, the model file and the built crates. Nothing else.
+4. **Show**: `app/`. Reads `data/app/`, `data/measures.json`, the model file and the built crates. Nothing else. What it draws comes from the primitives of `app/src/design` ([components](design/components.md)).
 
 ## The one place for each thing
 

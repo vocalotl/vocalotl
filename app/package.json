@@ -12,6 +12,8 @@
     "build": "npm run prepare-data && vite build",
     "preview": "vite preview",
     "check": "node scripts/check-components.mjs && svelte-check --tsconfig ./tsconfig.json",
+    "check:list": "node scripts/check-components.mjs --list",
+    "check:lower": "node scripts/check-components.mjs --lower",
     "test": "vitest run",
     "e2e": "playwright test"
   },

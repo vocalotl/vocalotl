@@ -1,225 +1,409 @@
 <script lang="ts">
-  // Component gallery (route #/gallery, not in the navigation): every shared component of design v3 in its states, for
-  // review against docs/design/mockups/components.html and for the axe and screenshot checks. No app data.
-  import Mic from '@lucide/svelte/icons/mic';
-  import Download from '@lucide/svelte/icons/download';
-  import Upload from '@lucide/svelte/icons/upload';
-  import Trash2 from '@lucide/svelte/icons/trash-2';
-  import Settings from '@lucide/svelte/icons/settings';
-  import Plus from '@lucide/svelte/icons/plus';
-  import CircleHelp from '@lucide/svelte/icons/circle-help';
-  import ChartSpline from '@lucide/svelte/icons/chart-spline';
-  import AudioLines from '@lucide/svelte/icons/audio-lines';
-  import ListFilter from '@lucide/svelte/icons/list-filter';
-  import Ear from '@lucide/svelte/icons/ear';
-  import ShieldCheck from '@lucide/svelte/icons/shield-check';
-  import CircleCheck from '@lucide/svelte/icons/circle-check';
-  import Button from '../design/Button.svelte';
-  import IconButton from '../design/IconButton.svelte';
-  import Chip from '../design/Chip.svelte';
-  import Segmented from '../design/Segmented.svelte';
+  // Component gallery (route #/gallery, development only, not in the navigation): every primitive of src/design in
+  // every variant and state, without app data. e2e/gallery.spec.ts checks it with axe and forces hover, focus and press;
+  // e2e/visual.spec.ts compares its pictures. A variant that is added to a primitive and not here fails the type check
+  // (the `Record`s below); a primitive that is missing fails design/primitives.test.ts.
+  import type { ComponentProps } from 'svelte';
+  import Star from '@lucide/svelte/icons/star';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import ActionMenu from '../design/ActionMenu.svelte';
+  import AppNav from '../design/AppNav.svelte';
   import Badge from '../design/Badge.svelte';
+  import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
-  import Toast from '../design/Toast.svelte';
-  import ConfirmDialog from '../design/ConfirmDialog.svelte';
-  import Sheet from '../design/Sheet.svelte';
+  import CardHead from '../design/CardHead.svelte';
+  import Chip from '../design/Chip.svelte';
   import Collapsible from '../design/Collapsible.svelte';
+  import ConfirmDialog from '../design/ConfirmDialog.svelte';
+  import DisclosureChip from '../design/DisclosureChip.svelte';
+  import FocusHeader from '../design/FocusHeader.svelte';
+  import GroupMark from '../design/GroupMark.svelte';
   import IconBadge from '../design/IconBadge.svelte';
-  import Tooltip from '../design/Tooltip.svelte';
+  import IconButton from '../design/IconButton.svelte';
   import LevelMeter from '../design/LevelMeter.svelte';
+  import MicPicker from '../design/MicPicker.svelte';
+  import RoundButton from '../design/RoundButton.svelte';
+  import Segmented from '../design/Segmented.svelte';
+  import Sheet from '../design/Sheet.svelte';
+  import Switch from '../design/Switch.svelte';
+  import Toast from '../design/Toast.svelte';
+  import ValuePill from '../design/ValuePill.svelte';
   import ClipButton from './ClipButton.svelte';
   import type { PlaySource } from '../lib/player.svelte';
 
-  let f = $state(true);
-  let m = $state(false);
-  let lib = $state(true);
-  let vctk = $state(false);
-  const RANGES = [
-    { id: '1m', label: '1M' },
-    { id: '3m', label: '3M' },
-    { id: 'all', label: 'All' },
+  /** Every value of a prop, with what the gallery shows for it. */
+  type Every<Props, Name extends keyof Props, Shown = string> = Record<
+    NonNullable<Props[Name]> & string,
+    Shown
+  >;
+  const entries = <K extends string, V>(all: Record<K, V>) =>
+    Object.entries(all) as [K, V][];
+
+  const BUTTONS: Every<ComponentProps<typeof Button>, 'variant'> = {
+    primary: 'Primary',
+    secondary: 'Secondary',
+    tonal: 'Tonal',
+    ghost: 'Ghost',
+    danger: 'Danger',
+    'danger-outline': 'Danger outline',
+  };
+  const SIZES: Every<ComponentProps<typeof Button>, 'size'> = {
+    md: 'Medium',
+    lg: 'Large',
+  };
+  const BADGES: Every<ComponentProps<typeof Badge>, 'kind'> = {
+    neutral: 'Neutral',
+    ok: 'Fine',
+    warn: 'Note',
+    danger: 'Problem',
+    accent: 'Accent',
+  };
+  const DISCLOSURES: Every<ComponentProps<typeof DisclosureChip>, 'tone'> = {
+    ok: 'Fine',
+    warn: 'Note',
+    accent: 'More',
+  };
+  const GROUPS: Every<ComponentProps<typeof GroupMark>, 'group'> = {
+    female: 'Female',
+    male: 'Male',
+    you: 'You',
+  };
+  const ZONES: Every<ComponentProps<typeof LevelMeter>, 'zone', number> = {
+    quiet: 0.2,
+    'bit-quiet': 0.4,
+    good: 0.7,
+    'bit-loud': 0.9,
+    loud: 1,
+  };
+  const MICS = [
+    { id: 'a', label: 'Built-in microphone' },
+    { id: 'b', label: 'A USB microphone with a long name (2 channels)' },
   ];
-  let range = $state('3m');
+  const OPTIONS = [
+    { id: 'one', label: 'One', icon: Star },
+    { id: 'two', label: 'Two', icon: Star },
+    { id: 'three', label: 'Three', icon: Star },
+  ];
+  const STEPS = ['Sound check', 'Read', 'Result'];
+  const none = () => {};
+
+  let segment = $state('two');
   let sheet = $state(false);
   let dialog = $state(false);
-  let toast = $state(false);
+  let question = $state(false);
 
-  // A static play source: one clip "idle", one "playing at 40%", so the ring states can be seen without audio.
-  function fake(playing: boolean): PlaySource {
-    return {
-      current: playing ? 'x' : '',
-      state: playing ? 'playing' : 'idle',
-      active: () => playing,
-      toggle: () => {},
-      position: () => ({ t: 2.2, d: 5.5 }),
-      progress: () => 0.4,
-    };
-  }
+  /** A play source that stands still, so the ring can be seen without sound. */
+  const still = (playing: boolean): PlaySource => ({
+    current: playing ? 'x' : '',
+    state: playing ? 'playing' : 'idle',
+    active: () => playing,
+    toggle: none,
+    position: () => ({ t: 2.2, d: 5.5 }),
+    progress: () => 0.4,
+  });
 </script>
 
-<div class="gal">
+<div class="gallery" data-testid="gallery">
   <h1>Components and states</h1>
-  <p class="muted">
-    Design system v3. Hover, press and focus any control to see its state.
-  </p>
 
-  <section>
-    <h2>Buttons</h2>
-    <div class="rowx">
-      <Button variant="primary" icon={Mic}>Record</Button>
-      <Button variant="primary" icon={Mic} disabled>Record</Button>
-      <Button variant="secondary" icon={Download}>Export</Button>
-      <Button variant="tonal" icon={Upload}>Use a file</Button>
-      <Button variant="ghost" icon={Upload}>Use a file</Button>
-      <Button variant="danger" icon={Trash2}>Delete session</Button>
-      <Button variant="primary" size="lg" icon={Mic}>Record</Button>
-    </div>
-    <div class="rowx">
-      <IconButton icon={Settings} label="Settings" />
-      <IconButton icon={Plus} label="Zoom in" shortcut="+" boxed />
-      <Tooltip text="Pitch is how high or low your voice sounds."
-        >What is pitch?</Tooltip
-      >
+  <section aria-labelledby="g-button">
+    <h2 id="g-button">Button</h2>
+    {#each entries(SIZES) as [size, sizeName] (size)}
+      {#each entries(BUTTONS) as [variant, name] (variant)}
+        <div class="line">
+          <Button {variant} {size}>{name}</Button>
+          <Button {variant} {size} icon={Star}>{sizeName}</Button>
+          <Button {variant} {size} icon={Star} busy>Starting</Button>
+          <Button {variant} {size} icon={Star} disabled>Disabled</Button>
+          <Button {variant} {size} href="#/gallery">Link</Button>
+        </div>
+      {/each}
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-iconbutton">
+    <h2 id="g-iconbutton">IconButton</h2>
+    <div class="line">
+      <IconButton icon={Star} label="Plain" data-testid="tip" />
+      <IconButton icon={Star} label="Plain, disabled" disabled />
+      <IconButton icon={Star} label="Boxed" shortcut="+" boxed />
+      <IconButton icon={Star} label="Boxed, disabled" boxed disabled />
     </div>
   </section>
 
-  <section>
-    <h2>Chips, segmented control</h2>
-    <div class="rowx">
-      <Chip bind:pressed={f} group="female" count={986}>Female</Chip>
-      <Chip bind:pressed={m} group="male" count="1,037">Male</Chip>
-      <Chip bind:pressed={lib} count="1,918">LibriSpeech</Chip>
-      <Chip bind:pressed={vctk} count={105}>VCTK</Chip>
-      <Segmented label="Time range" bind:value={range} options={RANGES} />
+  <section aria-labelledby="g-roundbutton">
+    <h2 id="g-roundbutton">RoundButton</h2>
+    <div class="line">
+      <RoundButton icon={Star} label="Button" />
+      <RoundButton icon={Star} label="Link" href="#/gallery" />
+      <RoundButton icon={Star} label="Disabled" disabled />
+      <RoundButton icon={Star} label="Plain" plain />
+      <RoundButton icon={Star} label="Plain, disabled" plain disabled />
     </div>
   </section>
 
-  <section>
-    <h2>Status, toast, collapsible</h2>
-    <div class="rowx">
-      <Badge kind="ok">Checks fine</Badge>
-      <Badge kind="warn">1 note</Badge>
-      <Badge kind="danger">Too noisy</Badge>
-      <Badge kind="accent" icon={ShieldCheck}>Stays in this browser</Badge>
-      <Badge>Latest</Badge>
-      <Button variant="tonal" onclick={() => (toast = true)}
-        >Show a toast</Button
-      >
-    </div>
-    <div class="grid2">
-      <Collapsible title="How are these measured?" icon={CircleHelp}>
-        <p class="muted small">
-          Pitch is the median of voiced frames; resonance is a scale from the
-          spectrum. Both come with a 95% range.
-        </p>
-      </Collapsible>
-      <LevelMeter level={0.5} />
+  <section aria-labelledby="g-clipbutton">
+    <h2 id="g-clipbutton">ClipButton</h2>
+    <div class="line">
+      <ClipButton clip="x" what="still" source={still(false)} />
+      <ClipButton clip="x" what="playing" source={still(true)} />
     </div>
   </section>
 
-  <section>
-    <h2>Cards, dialog, sheet</h2>
-    <div class="grid2">
-      <Card>
-        <h3>Card</h3>
-        <p class="muted small">Surface, radius 16, elevation 1.</p>
-      </Card>
-      <Card href="#/progress">
-        <h3>Link card</h3>
-        <p class="muted small">
-          The whole card is one link; it lifts on hover.
-        </p>
-      </Card>
-    </div>
-    <div class="rowx">
-      <Button variant="secondary" onclick={() => (dialog = true)}
-        >Open a dialog</Button
+  <section aria-labelledby="g-menu">
+    <h2 id="g-menu">ActionMenu, MicPicker</h2>
+    <div class="line">
+      <ActionMenu
+        items={[
+          { label: 'Action', icon: Star, onselect: none },
+          {
+            label: 'With a value',
+            icon: Star,
+            onselect: none,
+            detail: { text: '1.2 MB' },
+          },
+          {
+            label: 'Disabled',
+            icon: Star,
+            onselect: none,
+            disabled: true,
+          },
+          {
+            label: 'Danger',
+            icon: Star,
+            onselect: none,
+            danger: true,
+            separated: true,
+          },
+        ]}
       >
-      <Button variant="secondary" onclick={() => (sheet = true)}
-        >Open a sheet</Button
-      >
+        {#snippet trigger({ props })}
+          <Button {...props}>Open the menu</Button>
+        {/snippet}
+      </ActionMenu>
+      <MicPicker label={MICS[1].label} mics={MICS} current="b" onpick={none} />
+      <MicPicker
+        label={MICS[0].label}
+        mics={MICS}
+        current="a"
+        onpick={none}
+        disabled
+      />
     </div>
   </section>
 
-  <section>
-    <h2>Play ring, icon badges</h2>
-    <div class="rowx">
-      <ClipButton clip="x" what="gallery, idle" source={fake(false)} />
-      <ClipButton clip="x" what="gallery, playing" source={fake(true)} />
-      <IconBadge icon={ChartSpline} name="chart-spline" size={88} />
-      <IconBadge icon={AudioLines} name="audio-lines" size={88} pulse />
-      <IconBadge icon={ListFilter} name="list-filter" size={88} />
-      <IconBadge icon={Ear} name="ear" size={88} />
+  <section aria-labelledby="g-chip">
+    <h2 id="g-chip">Chip</h2>
+    <div class="line">
+      <Chip>Off</Chip>
+      <Chip pressed>On</Chip>
+      <Chip icon={Star}>With an icon</Chip>
+      <Chip icon={Star} pressed count="1,918">With a count</Chip>
+      <Chip group="female" count={986}>Female</Chip>
+      <Chip group="female" count={986} pressed>Female</Chip>
+      <Chip group="male" count={1037}>Male</Chip>
+      <Chip group="male" count={1037} pressed>Male</Chip>
     </div>
+  </section>
+
+  <section aria-labelledby="g-disclosure">
+    <h2 id="g-disclosure">DisclosureChip</h2>
+    <div class="line">
+      {#each entries(DISCLOSURES) as [tone, name] (tone)}
+        <DisclosureChip {tone} open={false} controls="g-panel"
+          >{name}</DisclosureChip
+        >
+        <DisclosureChip {tone} open controls="g-panel"
+          >{name}, open</DisclosureChip
+        >
+      {/each}
+    </div>
+    <p id="g-panel">The panel.</p>
+  </section>
+
+  <section aria-labelledby="g-segmented">
+    <h2 id="g-segmented">Segmented</h2>
+    <div class="line">
+      <Segmented
+        label="Three"
+        bind:value={segment}
+        options={OPTIONS.map(({ id, label }) => ({ id, label }))}
+      />
+      <Segmented label="With icons" bind:value={segment} options={OPTIONS} />
+    </div>
+  </section>
+
+  <section aria-labelledby="g-switch">
+    <h2 id="g-switch">Switch</h2>
+    <div class="line">
+      <Switch label="Off" />
+      <Switch label="On" checked />
+      <Switch label="Off, disabled" disabled />
+      <Switch label="On, disabled" checked disabled />
+    </div>
+  </section>
+
+  <section aria-labelledby="g-badge">
+    <h2 id="g-badge">Badge, ValuePill, GroupMark</h2>
+    <div class="line">
+      {#each entries(BADGES) as [kind, name] (kind)}
+        <Badge {kind}>{name}</Badge>
+        <Badge {kind} icon={Star}>{name}</Badge>
+      {/each}
+      <ValuePill>A3</ValuePill>
+    </div>
+    <div class="line">
+      {#each entries(GROUPS) as [group, name] (group)}
+        <span><GroupMark {group} /> {name}</span>
+      {/each}
+    </div>
+  </section>
+
+  <section aria-labelledby="g-iconbadge">
+    <h2 id="g-iconbadge">IconBadge</h2>
+    <div class="line">
+      <IconBadge icon={Star} name="star" />
+      <IconBadge icon={Star} name="star" pulse />
+    </div>
+  </section>
+
+  <section aria-labelledby="g-level">
+    <h2 id="g-level">LevelMeter</h2>
+    {#each entries(ZONES) as [zone, level] (zone)}
+      <LevelMeter {level} {zone} label="Level, {zone}" />
+      <LevelMeter {level} {zone} label="Level, {zone}, thin" thin />
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-card">
+    <h2 id="g-card">Card, CardHead</h2>
+    <Card>
+      <CardHead icon={Star} title="Card" />
+      Text
+    </Card>
+    <Card as="section" aria-labelledby="g-landmark">
+      <CardHead icon={Star} title="Section" id="g-landmark" level={3} wrap>
+        <Badge>Beside the title</Badge>
+        {#snippet end()}
+          <Button variant="ghost">At the end</Button>
+        {/snippet}
+      </CardHead>
+      Text
+    </Card>
+    <Card href="#/gallery">Link</Card>
+    <Card lift>
+      <CardHead icon={Star} title="Card with one action" gap={1} />
+      <Button class="card-cover">Open</Button>
+    </Card>
+  </section>
+
+  <section aria-labelledby="g-collapsible">
+    <h2 id="g-collapsible">Collapsible</h2>
+    <Collapsible title="Closed" icon={Star}>Text</Collapsible>
+    <Collapsible title="Open" open>Text</Collapsible>
+  </section>
+
+  <section aria-labelledby="g-toast">
+    <h2 id="g-toast">Toast</h2>
+    <Toast message="Saved" ms={Infinity} />
+    <Toast message="Deleted" icon={Star} action="Undo" ms={Infinity} />
+    <Toast message="Not saved" icon={CircleAlert} error ms={Infinity} />
+  </section>
+
+  <section aria-labelledby="g-over">
+    <h2 id="g-over">Sheet, ConfirmDialog</h2>
+    <div class="line">
+      <Button onclick={() => (sheet = true)}>Open the sheet</Button>
+      <Button onclick={() => (question = true)}>Open the question</Button>
+      <Button onclick={() => (dialog = true)}>Open the warning</Button>
+    </div>
+  </section>
+
+  <section aria-labelledby="g-focus">
+    <h2 id="g-focus">FocusHeader</h2>
+    {#each STEPS as step, i (step)}
+      <div class="frame">
+        <FocusHeader
+          steps={STEPS}
+          current={i}
+          onclose={none}
+          mic={MICS[0].label}
+          mics={MICS}
+          micId="a"
+          micLocked={i === 1}
+          onmic={none}
+        />
+      </div>
+    {/each}
+    <div class="frame">
+      <FocusHeader steps={[]} title="Title" closeLabel="Back" onclose={none} />
+    </div>
+  </section>
+
+  <section aria-labelledby="g-nav">
+    <h2 id="g-nav">AppNav</h2>
+    {#each [{}, { opening: true }, { live: true, time: '0:12' }] as state, i (i)}
+      <div class="frame tabs">
+        <AppNav where="tabs" onrecord={none} {...state} />
+      </div>
+      <div class="frame side">
+        <AppNav where="side" onrecord={none} {...state} />
+      </div>
+    {/each}
   </section>
 </div>
 
-{#if toast}
-  <div class="toasts">
-    <Toast
-      message="Saved to Progress"
-      icon={CircleCheck}
-      action="View"
-      onaction={() => (toast = false)}
-      onclose={() => (toast = false)}
-    />
-  </div>
-{/if}
-
-<Sheet bind:open={sheet} title="Selected voice">
-  <p class="muted">
-    The side panel on wide screens, a bottom sheet on a phone.
-  </p>
-</Sheet>
-
+<Sheet bind:open={sheet} title="Sheet">Text</Sheet>
+<ConfirmDialog
+  bind:open={question}
+  title="Start again?"
+  body="Your reading so far is not kept."
+  confirm="Start again"
+  cancel="Keep reading"
+  danger={false}
+  onconfirm={none}
+/>
 <ConfirmDialog
   bind:open={dialog}
   title="Delete this session?"
-  body="The result and its recording are removed from this browser. This cannot be undone."
+  body="This cannot be undone."
   confirm="Delete session"
   cancel="Keep session"
-  onconfirm={() => (dialog = false)}
+  onconfirm={none}
 />
 
 <style>
-  .gal {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-8);
-  }
+  .gallery,
   section {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-4);
+  }
+  .gallery {
+    row-gap: var(--sp-10);
   }
   h1,
   h2,
-  h3,
   p {
     margin: 0;
   }
-  .rowx {
+  .line {
     display: flex;
     flex-wrap: wrap;
     gap: var(--sp-4);
     align-items: center;
   }
-  .grid2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--sp-5);
-    align-items: start;
+  /* what is fixed to the window stays inside its frame */
+  .frame {
+    position: relative;
+    contain: layout;
+    overflow: hidden;
   }
-  @media (max-width: 899px) {
-    .grid2 {
-      grid-template-columns: 1fr;
-    }
+  .tabs {
+    height: 120px;
   }
-  .toasts {
-    position: fixed;
-    left: 50%;
-    bottom: calc(var(--tabbar-h) + var(--sp-8));
-    transform: translateX(-50%);
-    z-index: var(--z-toast);
+  .side {
+    width: var(--sidebar-w);
+    height: 480px;
   }
 </style>
