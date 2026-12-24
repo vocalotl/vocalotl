@@ -8,6 +8,7 @@ import Star from '@lucide/svelte/icons/star';
 import { startRouter } from '../lib/router.svelte';
 import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
 import AppNav from './AppNav.svelte';
+import Axis from './Axis.svelte';
 import Badge from './Badge.svelte';
 import Button from './Button.svelte';
 import Card from './Card.svelte';
@@ -26,6 +27,7 @@ import TextLink from './TextLink.svelte';
 import Notice from './Notice.svelte';
 import PageHead from './PageHead.svelte';
 import PlayButton from './PlayButton.svelte';
+import RangeSlider from './RangeSlider.svelte';
 import Row from './Row.svelte';
 import Tip from './Tip.svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
@@ -40,6 +42,7 @@ import RoundButton from './RoundButton.svelte';
 import Segmented from './Segmented.svelte';
 import Sheet from './Sheet.svelte';
 import Switch from './Switch.svelte';
+import TargetBand from './TargetBand.svelte';
 import Toast from './Toast.svelte';
 
 const text = (t: string) =>
@@ -773,6 +776,192 @@ describe('LevelMeter', () => {
     expect(m).toHaveAttribute('aria-valuenow', '0.5');
     await rerender({ level: 3 });
     expect(m).toHaveAttribute('aria-valuenow', '1');
+  });
+});
+
+describe('RangeSlider', () => {
+  const thumb = (name: string) => screen.getByRole('slider', { name });
+  const two = (lo: number, hi: number) => [
+    { id: 'lo', value: lo, label: 'Lower end', text: `${lo} Hz` },
+    { id: 'hi', value: hi, label: 'Upper end', text: `${hi} Hz` },
+  ];
+  const press = (name: string, key: string, shiftKey = false) =>
+    fireEvent.keyDown(thumb(name), { key, shiftKey });
+
+  it('says what each thumb is and holds, and moves it by the keys', async () => {
+    const onchange = vi.fn();
+    render(RangeSlider, {
+      thumbs: two(180, 220),
+      min: 100,
+      max: 300,
+      big: 5,
+      y: 0,
+      onchange,
+    });
+    const lo = thumb('Lower end');
+    expect(lo).toHaveAttribute('aria-valuetext', '180 Hz');
+    expect(lo).toHaveAttribute('aria-valuemin', '100');
+    expect(lo).toHaveAttribute('aria-valuemax', '300');
+    expect(lo).toHaveAttribute('tabindex', '0');
+    expect(lo.style.left).toBe('40%');
+    for (const [key, shift, to] of [
+      ['ArrowRight', false, 181],
+      ['ArrowDown', false, 179],
+      ['ArrowUp', true, 185],
+      ['PageDown', false, 175],
+      ['Home', false, 100],
+    ] as const) {
+      await press('Lower end', key, shift);
+      expect(onchange, key).toHaveBeenLastCalledWith('lo', to);
+    }
+    await press('Upper end', 'End');
+    expect(onchange).toHaveBeenLastCalledWith('hi', 300);
+    expect(await press('Upper end', 'a')).toBe(true);
+  });
+  it('keeps the two thumbs apart and says nothing when nothing moved', async () => {
+    const onchange = vi.fn();
+    render(RangeSlider, {
+      thumbs: two(1.02, 1.04),
+      min: 0.9,
+      max: 1.1,
+      step: 0.01,
+      gap: 0.02,
+      y: 0,
+      onchange,
+    });
+    await press('Lower end', 'ArrowRight');
+    await press('Upper end', 'ArrowLeft');
+    expect(onchange).not.toHaveBeenCalled();
+    await press('Upper end', 'End');
+    expect(onchange).toHaveBeenLastCalledWith('hi', 1.1);
+    await press('Lower end', 'PageUp');
+    expect(onchange).toHaveBeenCalledOnce();
+  });
+  it('a dragged thumb follows the pointer on the scale it is given, until it is let go', async () => {
+    const onchange = vi.fn();
+    const onhold = vi.fn();
+    const { container } = render(RangeSlider, {
+      thumbs: two(180, 220),
+      min: 100,
+      max: 300,
+      y: 0,
+      position: (v: number) => (v - 100) / 200,
+      valueAt: (share: number) => 100 + share * 200,
+      onchange,
+      onhold,
+    });
+    const track = container.querySelector<HTMLElement>('.rangeslider')!;
+    track.getBoundingClientRect = () => ({ left: 10, width: 400 }) as DOMRect;
+    const lo = thumb('Lower end');
+    lo.setPointerCapture = vi.fn();
+    const at = (type: string, clientX: number) =>
+      lo.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true }));
+    at('pointerdown', 170);
+    expect(onhold).toHaveBeenLastCalledWith(true);
+    at('pointermove', 110);
+    expect(onchange).toHaveBeenLastCalledWith('lo', 150);
+    at('pointerup', 110);
+    expect(onhold).toHaveBeenLastCalledWith(false);
+    at('pointermove', 210);
+    expect(onchange).toHaveBeenCalledOnce();
+    // two thumbs: a press beside them moves neither
+    track.dispatchEvent(
+      new MouseEvent('pointerdown', { clientX: 60, bubbles: true }),
+    );
+    expect(onchange).toHaveBeenCalledOnce();
+  });
+  it('one thumb goes to where the drawing is pressed', () => {
+    const onchange = vi.fn();
+    const { container } = render(RangeSlider, {
+      thumbs: [{ id: 'at', value: 0, label: 'Position', text: '0 s' }],
+      min: 0,
+      max: 20,
+      y: 0,
+      onchange,
+    });
+    const track = container.querySelector<HTMLElement>('.rangeslider')!;
+    track.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+    thumb('Position').setPointerCapture = vi.fn();
+    track.dispatchEvent(
+      new MouseEvent('pointerdown', { clientX: 50, bubbles: true }),
+    );
+    expect(onchange).toHaveBeenCalledExactlyOnceWith('at', 5);
+    expect(thumb('Position')).toHaveFocus();
+  });
+  it('disabled takes neither focus, keys nor pointer', async () => {
+    const onchange = vi.fn();
+    render(RangeSlider, {
+      thumbs: two(180, 220),
+      min: 100,
+      max: 300,
+      y: 0,
+      disabled: true,
+      onchange,
+    });
+    const lo = thumb('Lower end');
+    expect(lo).toHaveAttribute('aria-disabled', 'true');
+    expect(lo).toHaveAttribute('tabindex', '-1');
+    await press('Lower end', 'ArrowRight');
+    lo.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(onchange).not.toHaveBeenCalled();
+  });
+});
+
+describe('TargetBand', () => {
+  it.each(['band', 'area', 'near'] as const)(
+    '%s is a box where it is put',
+    (look) => {
+      const { container } = render(TargetBand, {
+        look,
+        x: 1,
+        y: 2,
+        width: 30,
+        height: 24,
+        'data-testid': 't',
+      });
+      const r = container.querySelector('rect')!;
+      expect(r).toHaveClass(look);
+      expect(r).toHaveAttribute('width', '30');
+      expect(r).toHaveAttribute('data-testid', 't');
+    },
+  );
+  it.each([
+    [40, 'M80 12L90 20L80 28'],
+    [-40, 'M20 12L10 20L20 28'],
+  ])('the way to go points where it goes (%i)', (width, d) => {
+    const { container } = render(TargetBand, {
+      look: 'toward',
+      x: 50,
+      y: 20,
+      width,
+    });
+    expect(container.querySelector('path')).toHaveAttribute('d', d);
+  });
+});
+
+describe('Axis', () => {
+  it.each(['grid', 'rule', 'track'] as const)('%s is a line', (part) => {
+    const { container } = render(Axis, { part, x1: 1, x2: 9, y1: 2, y2: 2 });
+    const l = container.querySelector('line')!;
+    expect(l).toHaveClass(part);
+    expect(l).toHaveAttribute('x2', '9');
+  });
+  it.each(['tick', 'name', 'note'] as const)('%s is words', (part) => {
+    const { container } = render(Axis, {
+      part,
+      x: 3,
+      y: 4,
+      'text-anchor': 'end',
+      'data-testid': 't',
+      children: createRawSnippet(() => ({
+        render: () => '<tspan>200</tspan>',
+      })),
+    });
+    const t = container.querySelector('text')!;
+    expect(t).toHaveClass(part);
+    expect(t).toHaveTextContent('200');
+    expect(t).toHaveAttribute('text-anchor', 'end');
+    expect(t).toHaveAttribute('data-testid', 't');
   });
 });
 

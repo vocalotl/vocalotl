@@ -9,6 +9,7 @@
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import ActionMenu from '../design/ActionMenu.svelte';
   import AppNav from '../design/AppNav.svelte';
+  import Axis from '../design/Axis.svelte';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
@@ -38,12 +39,14 @@
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
+  import RangeSlider from '../design/RangeSlider.svelte';
   import RoundButton from '../design/RoundButton.svelte';
   import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
   import ShapeNames from '../design/ShapeNames.svelte';
   import Sheet from '../design/Sheet.svelte';
   import Switch from '../design/Switch.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
   import TextLink from '../design/TextLink.svelte';
   import Tip from '../design/Tip.svelte';
   import Toast from '../design/Toast.svelte';
@@ -130,6 +133,22 @@
     'target-outline': 'Target on the map',
     voice: 'A voice with a letter',
     voices: 'Other voices',
+  };
+  const TARGETS: Every<ComponentProps<typeof TargetBand>, 'look'> = {
+    band: 'To reach, on a strip',
+    area: 'To reach, on a map',
+    near: 'To stay near',
+    toward: 'The way to go',
+  };
+  let range = $state({ lo: 180, hi: 220 });
+  let single = $state(40);
+  const AXIS: Every<ComponentProps<typeof Axis>, 'part'> = {
+    grid: 'Gridline',
+    rule: 'Gridline over time',
+    track: 'Track',
+    tick: '200',
+    name: 'Pitch (Hz)',
+    note: 'brighter',
   };
   const CHOICES: Every<
     ComponentProps<typeof Choice<ChoiceOption>>,
@@ -296,6 +315,101 @@
       />
       to
       <NumberField label="To" step={0.1} value={7.5} onchange={none} />
+    </p>
+  </section>
+
+  <section aria-labelledby="g-slider">
+    <h2 id="g-slider">RangeSlider</h2>
+    <RangeSlider
+      class="slide"
+      min={100}
+      max={300}
+      gap={2}
+      y={22}
+      thumbs={[
+        {
+          id: 'lo',
+          value: range.lo,
+          label: 'Lower end',
+          text: `${range.lo} Hz`,
+        },
+        {
+          id: 'hi',
+          value: range.hi,
+          label: 'Upper end',
+          text: `${range.hi} Hz`,
+        },
+      ]}
+      onchange={(id, v) => (range = { ...range, [id]: v })}
+    >
+      <p class="track">{range.lo} to {range.hi} Hz</p>
+    </RangeSlider>
+    <RangeSlider
+      class="slide"
+      min={0}
+      max={100}
+      y={22}
+      thumbs={[
+        {
+          id: 'at',
+          value: single,
+          label: 'Position',
+          text: `${single} s`,
+        },
+      ]}
+      onchange={(_, v) => (single = v)}
+    >
+      <p class="track">{single} s</p>
+    </RangeSlider>
+    <RangeSlider
+      class="slide"
+      min={0}
+      max={100}
+      y={22}
+      disabled
+      thumbs={[{ id: 'off', value: 70, label: 'Disabled', text: '70' }]}
+      onchange={none}
+    >
+      <p class="track">Disabled</p>
+    </RangeSlider>
+  </section>
+
+  <section aria-labelledby="g-target">
+    <h2 id="g-target">TargetBand</h2>
+    {#each entries(TARGETS) as [look, name] (look)}
+      <p class="line">
+        <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+          {#if look === 'toward'}
+            <TargetBand {look} x={8} y={22} width={80} />
+          {:else}
+            <TargetBand {look} x={8} y={10} width={80} height={24} />
+          {/if}
+        </svg>
+        {name}
+      </p>
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-axis">
+    <h2 id="g-axis">Axis</h2>
+    {#each entries(AXIS) as [part, name] (part)}
+      <p class="line">
+        <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+          {#if part === 'grid' || part === 'rule' || part === 'track'}
+            <Axis {part} x1={8} x2={88} y1={22} y2={22} />
+          {:else}
+            <Axis {part} x={48} y={26} text-anchor="middle">{name}</Axis>
+          {/if}
+        </svg>
+        {name}
+      </p>
+    {/each}
+    <p class="line">
+      <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+        <Axis part="track" thin x1={8} x2={88} y1={30} y2={30} />
+        <Axis part="tick" strong x={48} y={16} text-anchor="middle">Start</Axis>
+      </svg>
+      Thin track, strong tick
     </p>
   </section>
 
@@ -752,6 +866,18 @@
 />
 
 <style>
+  section > :global(.slide) {
+    max-width: 320px;
+    margin: 0 var(--sp-3);
+    height: 44px;
+  }
+  .aim {
+    width: 96px;
+    height: 44px;
+  }
+  .track {
+    padding-top: var(--sp-8);
+  }
   .gallery,
   section {
     display: grid;
