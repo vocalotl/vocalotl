@@ -38,7 +38,6 @@
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
-  import RoundButton from '../design/RoundButton.svelte';
   import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
   import ShapeNames from '../design/ShapeNames.svelte';
@@ -224,17 +223,10 @@
       <IconButton icon={Star} label="Plain, disabled" disabled />
       <IconButton icon={Star} label="Boxed" shortcut="+" boxed />
       <IconButton icon={Star} label="Boxed, disabled" boxed disabled />
-    </div>
-  </section>
-
-  <section aria-labelledby="g-roundbutton">
-    <h2 id="g-roundbutton">RoundButton</h2>
-    <div class="line">
-      <RoundButton icon={Star} label="Button" />
-      <RoundButton icon={Star} label="Link" href="#/gallery" />
-      <RoundButton icon={Star} label="Disabled" disabled />
-      <RoundButton icon={Star} label="Plain" plain />
-      <RoundButton icon={Star} label="Plain, disabled" plain disabled />
+      <IconButton icon={Star} label="Round" round />
+      <IconButton icon={Star} label="Round, disabled" round disabled />
+      <IconButton icon={Star} label="Link" href="#/gallery" />
+      <IconButton icon={Star} label="Round link" round href="#/gallery" />
     </div>
   </section>
 

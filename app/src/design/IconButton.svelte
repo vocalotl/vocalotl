@@ -1,7 +1,8 @@
 <script lang="ts">
   // Icon-only button: `label` is both the accessible name and the tooltip text (design system: tooltip names the action
   // and its shortcut; appears after 400 ms, leaves after 100 ms;
-  // focus shows it only for the keyboard, so a sheet that opens on its close button does not open with a tooltip). `boxed` is the map-control look.
+  // focus shows it only for the keyboard, so a sheet that opens on its close button does not open with a tooltip).
+  // `boxed` is the map-control look, `round` the bordered circle beside a heading. A link with `href`, unless disabled.
   import { Tooltip } from 'bits-ui';
   import type { Component } from 'svelte';
   let {
@@ -9,6 +10,8 @@
     label,
     shortcut,
     boxed = false,
+    round = false,
+    href,
     size = 20,
     ...rest
   }: {
@@ -16,6 +19,8 @@
     label: string;
     shortcut?: string;
     boxed?: boolean;
+    round?: boolean;
+    href?: string;
     size?: number;
     [k: string]: unknown;
   } = $props();
@@ -28,11 +33,21 @@
 >
   <Tooltip.Root>
     <Tooltip.Trigger
-      class="iconbtn {boxed ? 'boxed' : ''}"
+      class={['iconbtn', boxed && 'boxed', round && 'round']}
       aria-label={label}
       {...rest}
     >
-      <Icon {size} aria-hidden="true" />
+      {#snippet child({ props })}
+        {#if href && !props.disabled}
+          <a {...props} type={undefined} {href}>
+            <Icon {size} aria-hidden="true" />
+          </a>
+        {:else}
+          <button {...props}>
+            <Icon {size} aria-hidden="true" />
+          </button>
+        {/if}
+      {/snippet}
     </Tooltip.Trigger>
     <Tooltip.Portal>
       <Tooltip.Content class="tip" sideOffset={6}>
@@ -58,6 +73,7 @@
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
+    text-decoration: none;
     transition:
       background-color var(--dur-instant) var(--ease-standard),
       color var(--dur-instant) var(--ease-standard),
@@ -94,6 +110,20 @@
     background: transparent;
     border-color: color-mix(in srgb, var(--border) 45%, transparent);
     box-shadow: none;
+  }
+  :global(.iconbtn.round) {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  :global(.iconbtn.round:disabled),
+  :global(.iconbtn.round[aria-disabled="true"]) {
+    color: var(--text-muted);
+    opacity: 0.45;
+  }
+  :global(.iconbtn.round:disabled svg),
+  :global(.iconbtn.round[aria-disabled="true"] svg) {
+    opacity: 1;
   }
   /* Tooltip: inverted surface, radius 4, elevation 2; fades in (150 ms), out (100 ms). */
   :global(.tip) {
