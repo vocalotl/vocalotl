@@ -54,12 +54,12 @@ export default defineConfig({
       ],
     },
   },
-  // "prod": the built site (vite preview, or E2E_BASE_URL). "dev": only the gallery, listening and picture specs, on the dev server,
-  // because the component gallery and the listening audit are not part of the production build.
+  // "prod": the built site (vite preview, or E2E_BASE_URL). "dev": only the gallery and listening specs, on the dev server,
+  // because the component gallery and the listening audit are not part of the production build. The picture spec uses both.
   projects: [
     {
       name: 'prod',
-      testIgnore: /(gallery|listen|visual)\.spec\.ts/,
+      testIgnore: /(gallery|listen)\.spec\.ts/,
       use: {
         storageState: seeded(new URL(prodUrl).origin),
       },

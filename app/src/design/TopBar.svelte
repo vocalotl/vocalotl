@@ -39,7 +39,7 @@
     aria-current={settings ? 'page' : undefined}
     data-testid="nav-settings"
   >
-    <SettingsIcon size={22} aria-hidden="true" />
+    <SettingsIcon size={24} aria-hidden="true" />
   </a>
 </header>
 

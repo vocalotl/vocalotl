@@ -116,16 +116,6 @@ a.card.pressable:hover {
     padding: var(--sp-4);
   }
 }
-.notice {
-  border-left: 6px solid var(--warn);
-  background: var(--warn-soft);
-  border-radius: var(--r-sm);
-  padding: var(--sp-3) var(--sp-4);
-}
-.notice.info {
-  border-left-color: var(--accent);
-  background: var(--accent-soft);
-}
 .num,
 table,
 meter,

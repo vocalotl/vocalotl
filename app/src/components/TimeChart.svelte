@@ -1,11 +1,12 @@
 <script lang="ts">
+  import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
+  import Tip from '../design/Tip.svelte';
   import { dateText } from '../lib/dates';
   import { resPct, fmtRes } from '../lib/resonance';
   import type { Component } from 'svelte';
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { tweenMs } from '../lib/motion';
   import { REASON_TEXT } from '../lib/quality';
   import type { Spread } from '../lib/bands';
@@ -254,8 +255,9 @@
     `M${cx} ${cy - r}L${cx + r * 0.95} ${cy + r * 0.7}L${cx - r * 0.95} ${cy + r * 0.7}Z`;
 </script>
 
-<section
-  class="card chartcard"
+<Card
+  as="section"
+  pad="line"
   aria-labelledby="ch-{kind}"
   data-testid="chart-{kind}"
 >
@@ -441,14 +443,14 @@
       <p class="none muted small">No sessions in this period.</p>
     {/if}
     {#if sel && tipOn && card}
-      <div
-        class="ctip"
-        class:above={tipAbove}
+      <Tip
+        x={tipPos}
+        y={tipY + (tipAbove ? -18 : 18)}
+        above={tipAbove}
+        bind:width={tipW}
+        open={pointer === 'touch' ? 'tap again' : 'click or Enter'}
         role="status"
         data-testid="tip-{kind}"
-        style:left="{tipPos}px"
-        bind:clientWidth={tipW}
-        style:top="{tipY + (tipAbove ? -18 : 18)}px"
       >
         <div class="xs muted">{card.when}</div>
         <div class="vals">
@@ -462,22 +464,12 @@
             </div>
           {/each}
         </div>
-        <div class="open">
-          <ChevronRight size={14} aria-hidden="true" />Open session<kbd
-            >{pointer === 'touch' ? 'tap again' : 'click or Enter'}</kbd
-          >
-        </div>
-      </div>
+      </Tip>
     {/if}
   </div>
-</section>
+</Card>
 
 <style>
-  .chartcard {
-    position: relative;
-    padding: var(--sp-4) var(--sp-5);
-    min-width: 0;
-  }
   .xs {
     font-size: var(--fs-xs);
   }
@@ -610,54 +602,8 @@
     place-items: center;
     margin: 0;
   }
-  .ctip {
-    position: absolute;
-    z-index: var(--z-tooltip);
-    width: max-content;
-    max-width: min(17rem, 70vw);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    box-shadow: var(--elev-2);
-    padding: var(--sp-2) var(--sp-3);
-    font-size: var(--fs-sm);
-    pointer-events: none;
-    animation: fade var(--dur-fast) var(--ease-standard);
-  }
-  .ctip.above {
-    transform: translateY(-100%);
-  }
   .vals {
     display: flex;
     gap: var(--sp-4);
-  }
-  .open {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-1);
-    margin-top: var(--sp-2);
-    padding-top: var(--sp-2);
-    border-top: 1px solid var(--border);
-    color: var(--accent-link);
-    font-weight: var(--fw-semibold);
-    font-size: var(--fs-xs);
-    white-space: nowrap;
-  }
-  .open kbd {
-    margin-left: auto;
-    padding-left: var(--sp-4);
-    font: inherit;
-    font-weight: var(--fw-medium);
-    color: var(--text-muted);
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-  @media (max-width: 639px) {
-    .chartcard {
-      padding: var(--sp-3);
-    }
   }
 </style>

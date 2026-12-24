@@ -14,6 +14,7 @@
     type VqPoint,
   } from '../lib/voicequality';
   import { REASON_TEXT } from '../lib/quality';
+  import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
   import Badge from '../design/Badge.svelte';
   import EqualNot from '@lucide/svelte/icons/equal-not';
@@ -54,124 +55,128 @@
   const v1 = (x: number) => x.toFixed(1);
 </script>
 
-<section class="card vq" aria-labelledby="hv" data-testid="vq-card">
-  <CardHead icon={Activity} title="Weight and breathiness" id="hv" gap={0}>
-    {#snippet end()}
-      <Badge icon={FlaskConical}>Experimental</Badge>
-    {/snippet}
-  </CardHead>
-  {#each ROWS as r (r.kind)}
-    {@const m = vq[r.kind]}
-    {@const p = at(m)}
-    {@const id = `vq-${r.kind}`}
-    {@const verdict = verdictOf(p)}
-    <div class="vqrow" data-testid={id} data-state={p.state}>
-      <div class="vqhead">
-        <span class="nm" {id}>{r.name}</span>
-        {#if verdict}
-          <span
-            class="chip"
-            class:out={verdict !== 'within'}
-            data-testid="{id}-verdict"
-          >
-            {#if verdict === 'higher'}
-              <MoveUpRight size={16} aria-hidden="true" />Higher
-            {:else if verdict === 'lower'}
-              <MoveDownRight size={16} aria-hidden="true" />Lower
-            {:else}
-              <Equal size={16} aria-hidden="true" />Within noise
-            {/if}
-          </span>
-        {:else if p.state === 'excluded' && !p.why}
-          <span class="chip"
-            ><EqualNot size={16} aria-hidden="true" />Not compared</span
-          >
-        {:else if p.state === 'quiet'}
-          <span class="chip"
-            ><AudioLines size={16} aria-hidden="true" />Not measured</span
-          >
-        {:else if p.state === 'device'}
-          <span class="chip"
-            ><Mic size={16} aria-hidden="true" />Other mic</span
-          >
-        {:else if p.state === 'f0'}
-          <span class="chip"
-            ><AudioLines size={16} aria-hidden="true" />Pitch out of range</span
-          >
-        {:else if p.state === 'nobase'}
-          <span class="chip"
-            ><Hourglass size={16} aria-hidden="true" />No baseline
-            {p.nOnSetup}/{BASELINE_N}</span
-          >
-        {:else}
-          <span class="chip"
-            ><Equal size={16} aria-hidden="true" />Baseline</span
-          >
-        {/if}
-      </div>
-      {#if p.state === 'compared' && !p.inBaseline}
-        {@const span = spanFor(m.bandDb, [p.change as number])}
-        {@const d = p.change as number}
-        <div class="meas">
-          <span class="val num">{signedDb(d)} dB</span>
-          <div
-            class="trk"
-            role="img"
-            aria-label="{r.name}: {signedDb(d)} decibels from your baseline, {p.out
-              ? (d > 0 ? 'higher' : 'lower') + ', outside'
-              : 'within'} the noise band of plus or minus {v1(m.bandDb)} decibels"
-          >
-            <div class="vqtrack" aria-hidden="true">
-              <div class="rail"></div>
-              <div
-                class="band"
-                style="left:{pct(-m.bandDb, span)}%;width:{pct(m.bandDb, span) - pct(-m.bandDb, span)}%"
-              ></div>
-              <div class="zero"></div>
-              <div
-                class="dot"
-                class:in={!p.out}
-                style="left:{pct(d, span)}%"
-              ></div>
-            </div>
-            <div class="vqaxis" aria-hidden="true">
-              <span>−{span}</span><span class="mid">0</span><span>+{span}</span>
-            </div>
-          </div>
+<Card as="section" aria-labelledby="hv" data-testid="vq-card">
+  <div class="vq">
+    <CardHead icon={Activity} title="Weight and breathiness" id="hv" gap={0}>
+      {#snippet end()}
+        <Badge icon={FlaskConical}>Experimental</Badge>
+      {/snippet}
+    </CardHead>
+    {#each ROWS as r (r.kind)}
+      {@const m = vq[r.kind]}
+      {@const p = at(m)}
+      {@const id = `vq-${r.kind}`}
+      {@const verdict = verdictOf(p)}
+      <div class="vqrow" data-testid={id} data-state={p.state}>
+        <div class="vqhead">
+          <span class="nm" {id}>{r.name}</span>
+          {#if verdict}
+            <span
+              class="chip"
+              class:out={verdict !== 'within'}
+              data-testid="{id}-verdict"
+            >
+              {#if verdict === 'higher'}
+                <MoveUpRight size={16} aria-hidden="true" />Higher
+              {:else if verdict === 'lower'}
+                <MoveDownRight size={16} aria-hidden="true" />Lower
+              {:else}
+                <Equal size={16} aria-hidden="true" />Within noise
+              {/if}
+            </span>
+          {:else if p.state === 'excluded' && !p.why}
+            <span class="chip"
+              ><EqualNot size={16} aria-hidden="true" />Not compared</span
+            >
+          {:else if p.state === 'quiet'}
+            <span class="chip"
+              ><AudioLines size={16} aria-hidden="true" />Not measured</span
+            >
+          {:else if p.state === 'device'}
+            <span class="chip"
+              ><Mic size={16} aria-hidden="true" />Other mic</span
+            >
+          {:else if p.state === 'f0'}
+            <span class="chip"
+              ><AudioLines size={16} aria-hidden="true" />Pitch out of
+              range</span
+            >
+          {:else if p.state === 'nobase'}
+            <span class="chip"
+              ><Hourglass size={16} aria-hidden="true" />No baseline
+              {p.nOnSetup}/{BASELINE_N}</span
+            >
+          {:else}
+            <span class="chip"
+              ><Equal size={16} aria-hidden="true" />Baseline</span
+            >
+          {/if}
         </div>
-      {:else if p.state === 'excluded' && p.why}
-        <div class="meas">
-          <span class="val num">{v1(p.value as number)} dB</span>
-          <span class="muted" data-testid="{id}-excluded"
-            ><b>Not compared</b> · {REASON_TEXT[p.why]}</span
-          >
-        </div>
-      {:else if p.state === 'nobase' || p.inBaseline}
-        {@const bandW = BAND_W[r.kind]}
-        <div class="meas">
-          <span class="val num">{v1(p.value as number)} dB</span>
-          {#if p.state === 'nobase'}
+        {#if p.state === 'compared' && !p.inBaseline}
+          {@const span = spanFor(m.bandDb, [p.change as number])}
+          {@const d = p.change as number}
+          <div class="meas">
+            <span class="val num">{signedDb(d)} dB</span>
             <div
               class="trk"
               role="img"
-              data-testid="{id}-limit"
-              aria-label="{r.name}: {v1(p.value as number)} decibels, {limitText(r.kind, p.f0Hz)}"
+              aria-label="{r.name}: {signedDb(d)} decibels from your baseline, {p.out
+              ? (d > 0 ? 'higher' : 'lower') + ', outside'
+              : 'within'} the noise band of plus or minus {v1(m.bandDb)} decibels"
             >
               <div class="vqtrack" aria-hidden="true">
                 <div class="rail"></div>
                 <div
                   class="band"
-                  style="left:{50 - bandW}%;width:{bandW * 2}%"
+                  style="left:{pct(-m.bandDb, span)}%;width:{pct(m.bandDb, span) - pct(-m.bandDb, span)}%"
                 ></div>
-                <div class="dot in" style="left: 50%"></div>
+                <div class="zero"></div>
+                <div
+                  class="dot"
+                  class:in={!p.out}
+                  style="left:{pct(d, span)}%"
+                ></div>
+              </div>
+              <div class="vqaxis" aria-hidden="true">
+                <span>−{span}</span><span class="mid">0</span
+                ><span>+{span}</span>
               </div>
             </div>
-          {/if}
-        </div>
-      {/if}
-    </div>
-  {/each}
-</section>
+          </div>
+        {:else if p.state === 'excluded' && p.why}
+          <div class="meas">
+            <span class="val num">{v1(p.value as number)} dB</span>
+            <span class="muted" data-testid="{id}-excluded"
+              ><b>Not compared</b> · {REASON_TEXT[p.why]}</span
+            >
+          </div>
+        {:else if p.state === 'nobase' || p.inBaseline}
+          {@const bandW = BAND_W[r.kind]}
+          <div class="meas">
+            <span class="val num">{v1(p.value as number)} dB</span>
+            {#if p.state === 'nobase'}
+              <div
+                class="trk"
+                role="img"
+                data-testid="{id}-limit"
+                aria-label="{r.name}: {v1(p.value as number)} decibels, {limitText(r.kind, p.f0Hz)}"
+              >
+                <div class="vqtrack" aria-hidden="true">
+                  <div class="rail"></div>
+                  <div
+                    class="band"
+                    style="left:{50 - bandW}%;width:{bandW * 2}%"
+                  ></div>
+                  <div class="dot in" style="left: 50%"></div>
+                </div>
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {/each}
+  </div>
+</Card>
 
 <style>
   .vq {

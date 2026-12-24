@@ -88,6 +88,11 @@
   --dur-count: 600ms; /* number tween on a new result */
   --dur-pulse: 1.6s; /* the slow ring while the microphone opens */
 
+  /* On something chosen: with its 1 px border an edge of 2 px. */
+  --edge-chosen: inset 0 0 0 1px var(--accent);
+  /* --accent-soft under the pointer. */
+  --accent-soft-hover: color-mix(in srgb, var(--accent) 18%, var(--surface));
+
   /* Z layers. */
   --z-sticky: 10;
   --z-nav: 20;
@@ -118,6 +123,7 @@
   --accent-press: #094e62;
   --on-accent: #ffffff;
   --accent-soft: #e3f3f5; /* selected wash; accent text on it 4.7:1 */
+  --accent-link-hover: #094e62; /* accent text on --accent-soft-hover */
   --accent-link: #0e7490; /* accent used as text; same step as accent in light */
   --accent-data: #0891b2; /* chart line for "your sessions": 3.7:1 */
   --focus-ring: #0e7490;
@@ -171,6 +177,7 @@
   --accent-press: #1e8f9a;
   --on-accent: #071b1e;
   --accent-soft: #123236; /* link-step text on it 6.9:1 */
+  --accent-link-hover: #5cc8d3;
   --accent-link: #5cc8d3; /* accent text on surfaces: 9.0:1 */
   --accent-data: #27afbc;
   --focus-ring: #5cc8d3;
@@ -222,6 +229,7 @@
     --accent-press: #1e8f9a;
     --on-accent: #071b1e;
     --accent-soft: #123236; /* link-step text on it 6.9:1 */
+    --accent-link-hover: #5cc8d3;
     --accent-link: #5cc8d3; /* accent text on surfaces: 9.0:1 */
     --accent-data: #27afbc;
     --focus-ring: #5cc8d3;

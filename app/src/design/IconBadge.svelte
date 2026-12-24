@@ -9,11 +9,13 @@
     size = 96,
     pulse = false,
   }: {
-    icon: Component<{ size?: number; 'aria-hidden'?: boolean | 'true' }>;
+    icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     name: string;
     size?: number;
     pulse?: boolean;
   } = $props();
+  const SMALL = 64; // below this it stands beside words and has the icon of a control
+  const drawn = $derived(size < SMALL ? 20 : Math.round(size * 0.44));
 </script>
 
 <span
@@ -24,7 +26,7 @@
   style:width="{size}px"
   style:height="{size}px"
 >
-  <Icon size={Math.round(size * 0.44)} aria-hidden="true" />
+  <Icon size={drawn} aria-hidden="true" />
 </span>
 
 <style>

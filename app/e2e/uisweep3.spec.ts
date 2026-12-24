@@ -245,7 +245,7 @@ test(`G. Goal start, 390 px: no caption leaves one word alone on its last line`,
   await go(page, '#/goal');
   await expect(page.getByTestId('start-higher')).toBeVisible();
   const caps = await page
-    .locator('.g-start .d, .g-start .hint')
+    .locator('.choice-card .text, .choice-card .hint')
     .evaluateAll((els) =>
       els.map((e) => {
         const t = e.firstChild!;

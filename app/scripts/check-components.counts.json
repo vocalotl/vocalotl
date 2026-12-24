@@ -27,25 +27,13 @@
   "components/ClaimsHow.svelte": {
     "look": 9
   },
-  "components/ClipButton.svelte": {
-    "raw-control": 1,
-    "look": 19,
-    "hover-style": 2,
-    "typed-space": 1,
-    "typed-size": 2
-  },
   "components/ComparePanel.svelte": {
     "look": 7,
     "typed-space": 1,
     "typed-size": 2
   },
   "components/DeleteEverythingDialog.svelte": {
-    "raw-control": 1,
-    "headless-import": 1,
-    "raw-primitive": 3,
-    "look": 13,
-    "typed-size": 1,
-    "text-switch": 1
+    "look": 3
   },
   "components/DistStrip.svelte": {
     "look": 19,
@@ -56,17 +44,7 @@
     "look": 10
   },
   "components/ErrorMessage.svelte": {
-    "look": 5
-  },
-  "components/FileLink.svelte": {
-    "raw-control": 1,
-    "look": 8,
-    "hover-style": 1,
-    "typed-size": 1
-  },
-  "components/Findings.svelte": {
-    "raw-control": 2,
-    "raw-primitive": 2
+    "look": 1
   },
   "components/FirstUse.svelte": {
     "raw-control": 1,
@@ -75,19 +53,16 @@
   },
   "components/GoalCard.svelte": {
     "raw-control": 1,
-    "raw-primitive": 1,
-    "look": 2,
     "css-import": 1,
     "typed-space": 2,
-    "typed-size": 6
+    "typed-size": 4
   },
   "components/GoalCompare.svelte": {
     "raw-control": 1,
-    "drawn-mark": 4,
-    "look": 36,
+    "look": 24,
     "css-import": 1,
-    "typed-type": 6,
-    "typed-size": 2
+    "typed-type": 5,
+    "typed-size": 1
   },
   "components/GoalCue.svelte": {
     "raw-control": 3,
@@ -96,13 +71,12 @@
     "typed-size": 1
   },
   "components/GoalEdit.svelte": {
-    "raw-control": 3,
-    "drawn-mark": 2,
-    "look": 37,
+    "raw-control": 1,
+    "look": 10,
     "css-import": 1,
-    "typed-type": 2,
-    "typed-space": 2,
-    "typed-size": 3,
+    "typed-type": 1,
+    "typed-space": 1,
+    "typed-size": 2,
     "typed-breakpoint": 2
   },
   "components/GoalMap.svelte": {
@@ -116,14 +90,12 @@
     "typed-size": 1
   },
   "components/GoalShell.svelte": {
-    "look": 4,
+    "look": 1,
     "typed-space": 2
   },
   "components/GoalStart.svelte": {
-    "raw-control": 1,
     "drawn-mark": 1,
     "look": 9,
-    "css-import": 1,
     "typed-size": 1
   },
   "components/GoalStrip.svelte": {
@@ -134,7 +106,6 @@
   },
   "components/History.svelte": {
     "raw-control": 2,
-    "raw-primitive": 1,
     "look": 25,
     "hover-style": 5,
     "typed-size": 2,
@@ -168,7 +139,6 @@
     "unstyled-class": 1
   },
   "components/ListenPage.svelte": {
-    "raw-primitive": 2,
     "look": 7,
     "typed-radius": 1
   },
@@ -202,7 +172,7 @@
     "text-switch": 1
   },
   "components/LiveShell.svelte": {
-    "look": 5,
+    "look": 2,
     "typed-space": 3
   },
   "components/LiveSwatch.svelte": {
@@ -210,14 +180,11 @@
     "typed-shadow": 4
   },
   "components/LiveTargetSheet.svelte": {
-    "raw-control": 7,
-    "raw-primitive": 1,
-    "look": 67,
-    "hover-style": 2,
+    "raw-control": 4,
+    "look": 52,
     "typed-type": 1,
-    "typed-space": 5,
-    "typed-size": 3,
-    "typed-breakpoint": 1
+    "typed-space": 4,
+    "typed-size": 1
   },
   "components/LiveTrace.svelte": {
     "look": 27,
@@ -291,7 +258,6 @@
     "text-switch": 2
   },
   "components/NotSaved.svelte": {
-    "raw-primitive": 1,
     "look": 20,
     "typed-shadow": 1,
     "typed-space": 1,
@@ -317,11 +283,9 @@
   },
   "components/Progress.svelte": {
     "raw-control": 1,
-    "raw-primitive": 2,
-    "drawn-mark": 5,
-    "look": 28,
+    "look": 14,
     "typed-space": 1,
-    "typed-size": 4
+    "typed-size": 2
   },
   "components/PullBar.svelte": {
     "look": 9,
@@ -334,21 +298,20 @@
     "typed-space": 1
   },
   "components/Reading.svelte": {
-    "raw-control": 3,
+    "raw-control": 2,
     "drawn-mark": 2,
-    "look": 71,
+    "look": 55,
     "hover-style": 2,
     "typed-colour": 2,
-    "typed-type": 3,
+    "typed-type": 2,
     "typed-motion": 2,
-    "typed-space": 4,
-    "typed-size": 6,
-    "text-switch": 3
+    "typed-space": 2,
+    "typed-size": 5,
+    "text-switch": 2
   },
   "components/RecordingChecks.svelte": {
-    "raw-control": 4,
-    "look": 27,
-    "hover-style": 1,
+    "raw-control": 2,
+    "look": 18,
     "typed-size": 1,
     "typed-breakpoint": 1,
     "text-switch": 1
@@ -360,19 +323,16 @@
   },
   "components/SessionMapCard.svelte": {
     "raw-control": 1,
-    "look": 7
+    "look": 5
   },
   "components/SessionPage.svelte": {
     "look": 8
   },
   "components/Settings.svelte": {
     "raw-control": 6,
-    "headless-import": 1,
-    "raw-primitive": 4,
-    "look": 38,
+    "look": 31,
     "hover-style": 1,
     "typed-shadow": 1,
-    "typed-space": 1,
     "typed-size": 2
   },
   "components/SinceCard.svelte": {
@@ -393,30 +353,19 @@
     "look": 5
   },
   "components/StatusLine.svelte": {
-    "raw-primitive": 1,
     "look": 3
   },
   "components/StorageDecisions.svelte": {
     "headless-import": 1,
-    "raw-primitive": 3,
     "look": 30,
     "typed-space": 2,
     "typed-size": 2
   },
   "components/TimeChart.svelte": {
     "raw-control": 1,
-    "raw-primitive": 1,
-    "look": 79,
+    "look": 65,
     "typed-type": 1,
-    "typed-motion": 1,
-    "typed-size": 1
-  },
-  "components/TopBar.svelte": {
-    "raw-control": 2,
-    "look": 24,
-    "hover-style": 1,
-    "typed-colour": 1,
-    "typed-size": 1
+    "typed-motion": 1
   },
   "components/VoiceMap.svelte": {
     "raw-control": 1,
@@ -427,21 +376,18 @@
     "typed-size": 5
   },
   "components/VoiceQuality.svelte": {
-    "raw-primitive": 1,
     "look": 21,
     "typed-space": 1,
     "text-switch": 1
   },
   "components/VoiceQualityProgress.svelte": {
     "raw-control": 1,
-    "drawn-mark": 5,
-    "look": 32,
+    "look": 25,
     "typed-type": 1,
     "typed-size": 3
   },
   "components/Waveform.svelte": {
     "raw-control": 2,
-    "raw-primitive": 1,
     "look": 10,
     "hover-style": 1,
     "typed-radius": 1,
@@ -487,44 +433,35 @@
     "typed-size": 1
   },
   "components/goals.css": {
-    "look": 97,
-    "hover-style": 2,
-    "typed-colour": 1,
+    "look": 68,
+    "hover-style": 1,
     "typed-type": 1,
-    "typed-shadow": 1,
-    "typed-space": 6,
+    "typed-space": 5,
     "typed-breakpoint": 1
   },
   "design/AppNav.svelte": {
     "typed-colour": 2,
-    "typed-space": 3,
-    "typed-size": 7
-  },
-  "design/Badge.svelte": {
-    "typed-size": 1
+    "typed-space": 3
   },
   "design/Button.svelte": {
-    "typed-colour": 1,
-    "typed-shadow": 1,
-    "typed-size": 1
+    "typed-shadow": 1
   },
   "design/CardHead.svelte": {
     "text-switch": 1
   },
-  "design/Chip.svelte": {
-    "typed-size": 2
+  "design/Choice.svelte": {
+    "typed-type": 1,
+    "typed-space": 1,
+    "typed-breakpoint": 1
   },
-  "design/ConfirmDialog.svelte": {
+  "design/Dialog.svelte": {
+    "typed-size": 1,
     "text-switch": 1
   },
   "design/FocusHeader.svelte": {
     "typed-colour": 1,
     "typed-shadow": 1,
-    "typed-size": 1,
     "text-switch": 6
-  },
-  "design/GroupMark.svelte": {
-    "typed-shadow": 1
   },
   "design/IconButton.svelte": {
     "typed-colour": 1
@@ -532,18 +469,23 @@
   "design/LevelMeter.svelte": {
     "typed-space": 1
   },
-  "design/MicPicker.svelte": {
-    "typed-size": 2
+  "design/Mark.svelte": {
+    "typed-type": 1
   },
-  "design/Segmented.svelte": {
-    "typed-space": 2
+  "design/PlayButton.svelte": {
+    "typed-space": 1
+  },
+  "design/Row.svelte": {
+    "typed-space": 1
   },
   "design/Switch.svelte": {
     "typed-colour": 1
   },
   "design/Toast.svelte": {
-    "typed-shadow": 1,
-    "typed-size": 1
+    "typed-shadow": 1
+  },
+  "design/TopBar.svelte": {
+    "typed-colour": 1
   },
   "design/base.css": {
     "typed-type": 1,

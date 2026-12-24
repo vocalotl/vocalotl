@@ -47,13 +47,13 @@
       title={disabled ? 'Finish the take to change microphone' : label}
       data-testid="mic-picker"
     >
-      <Mic size={14} aria-hidden="true" />
+      <Mic size={16} aria-hidden="true" />
       <span class="name"
         ><span class="sr-only">Microphone: </span
         >{label ? shortMicLabel(label) : 'Microphone'}</span
       >
       {#if !disabled}
-        <ChevronDown size={12} aria-hidden="true" />
+        <ChevronDown size={16} aria-hidden="true" />
       {/if}
     </button>
   {/snippet}

@@ -67,7 +67,7 @@
   import SessionPage from './components/SessionPage.svelte';
   import SettingsPage from './components/Settings.svelte';
   import SoundCheck from './components/SoundCheck.svelte';
-  import TopBar from './components/TopBar.svelte';
+  import TopBar from './design/TopBar.svelte';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
 

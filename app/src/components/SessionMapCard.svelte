@@ -6,6 +6,7 @@
   import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
   import GroupMark from '../design/GroupMark.svelte';
+  import Legend from '../design/Legend.svelte';
   import VoiceMap from './VoiceMap.svelte';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import MapIcon from '@lucide/svelte/icons/map';
@@ -54,13 +55,13 @@
       {REASON_TEXT[user.why]}, so you are not on the map.
     </p>
   {/if}
-  <div class="legend">
-    <span><GroupMark group="female" />Female</span>
-    <span><GroupMark group="male" />Male</span>
+  <Legend size="xs" above={2}>
+    <li><GroupMark group="female" />Female</li>
+    <li><GroupMark group="male" />Male</li>
     {#if !user.why}
-      <span><GroupMark group="you" />&nbsp;{youLabel}</span>
+      <li><GroupMark group="you" />&nbsp;{youLabel}</li>
     {/if}
-  </div>
+  </Legend>
 </Card>
 
 <style>
@@ -76,19 +77,5 @@
   .explore:focus-visible {
     outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
-  }
-  .legend {
-    display: flex;
-    gap: var(--sp-4);
-    flex-wrap: wrap;
-    align-items: center;
-    margin-top: var(--sp-2);
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-  }
-  .legend > span {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-icon);
   }
 </style>

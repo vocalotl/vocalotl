@@ -28,7 +28,7 @@
 
 {#snippet glyph()}
   {#if Icon}
-    <Icon size={size === 'lg' ? 20 : 18} aria-hidden="true" />
+    <Icon size={20} aria-hidden="true" />
   {/if}
 {/snippet}
 
@@ -110,7 +110,8 @@
     color: var(--accent-link);
   }
   :global(.btn.tonal:hover:not([disabled]):not(.busy)) {
-    background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    background: var(--accent-soft-hover);
+    color: var(--accent-link-hover);
   }
   :global(.btn.ghost) {
     background: transparent;

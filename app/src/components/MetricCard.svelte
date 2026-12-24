@@ -7,7 +7,7 @@
   import { verdict, verdictGroups, VERDICT_LABEL } from '../lib/sessionview';
   import Card from '../design/Card.svelte';
   import GroupMark from '../design/GroupMark.svelte';
-  import ValuePill from '../design/ValuePill.svelte';
+  import Badge from '../design/Badge.svelte';
   import DistStrip from './DistStrip.svelte';
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
 
@@ -60,7 +60,7 @@
         <span class="val num">{format(value)}</span
         ><span class="unit">{unit}</span>
         {#if noteName}
-          <ValuePill title="Nearest note">{noteName}</ValuePill>
+          <Badge title="Nearest note">{noteName}</Badge>
         {/if}
         <span class="spacer"></span>
         {#if where}

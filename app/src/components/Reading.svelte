@@ -6,9 +6,10 @@
   import Square from '@lucide/svelte/icons/square';
   import Mic from '@lucide/svelte/icons/mic';
   import Repeat from '@lucide/svelte/icons/repeat';
-  import Check from '@lucide/svelte/icons/check';
   import EqualNot from '@lucide/svelte/icons/equal-not';
   import Info from '@lucide/svelte/icons/info';
+  import Choice from '../design/Choice.svelte';
+  import Dock from '../design/Dock.svelte';
   import Switch from '../design/Switch.svelte';
   import IconButton from '../design/IconButton.svelte';
   import LevelMeter from '../design/LevelMeter.svelte';
@@ -75,6 +76,25 @@
   );
 </script>
 
+{#snippet save()}
+  <div class="t">
+    <b id="sc-save">Save this session</b>
+    {#if locked}
+      <span id="sc-why"
+        >Turn on Keep recordings or Keep progress in Settings.</span
+      >
+    {/if}
+  </div>
+  <Switch
+    checked={locked ? false : saveSession}
+    onCheckedChange={(v: boolean) => (saveSession = v)}
+    labelledby="sc-save"
+    disabled={locked}
+    aria-describedby={locked ? 'sc-why' : undefined}
+    data-testid="save-session"
+  />
+{/snippet}
+
 <div class="reading">
   <h1 class="sr-only" tabindex="-1" data-autofocus-reading>
     Read the passage aloud
@@ -96,50 +116,25 @@
     >
   </div>
   {#if !recording}
-    <div
-      class="picker"
-      role="radiogroup"
-      aria-label="Text to read"
-      data-testid="picker"
-    >
-      {#each PASSAGES as p, i (p.id)}
-        {@const on = p.id === passage}
-        {@const n = counts[p.id]}
-        <button
-          type="button"
-          class="ptile"
-          role="radio"
-          aria-checked={on}
-          aria-label="{p.name}, {n} {n === 1 ? 'session' : 'sessions'}"
-          tabindex={on ? 0 : -1}
-          data-testid="pick-{p.id}"
-          onclick={() => (passage = p.id)}
-          onkeydown={(e) => {
-            const d =
-              e.key === 'ArrowRight' || e.key === 'ArrowDown'
-                ? 1
-                : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
-                  ? -1
-                  : 0;
-            if (!d) return;
-            e.preventDefault();
-            const next =
-              PASSAGES[
-                (i + d + PASSAGES.length) % PASSAGES.length
-              ];
-            passage = next.id;
-            (e.currentTarget as HTMLElement).parentElement
-              ?.querySelector<HTMLElement>(
-                `[data-testid="pick-${next.id}"]`,
-              )
-              ?.focus();
-          }}
-        >
-          {#if on}
-            <span class="ck"><Check size={14} aria-hidden="true" /></span>
-          {/if}
+    <div class="picker">
+      <Choice
+        look="tile"
+        aria-label="Text to read"
+        data-testid="picker"
+        options={PASSAGES.map((p) => ({
+          id: p.id,
+          name: p.name,
+          label: `${p.name}, ${counts[p.id]} ${counts[p.id] === 1 ? 'session' : 'sessions'}`,
+          testid: `pick-${p.id}`,
+        }))}
+        value={passage}
+        onpick={(id) => (passage = id)}
+      >
+        {#snippet picture(p, on)}
           <PassageMark id={p.id} size={36} plain={on} />
-          <span class="nm">{p.name}</span>
+        {/snippet}
+        {#snippet more(p)}
+          {@const n = counts[p.id]}
           <span class="dots" class:none={n === 0} aria-hidden="true">
             {#if n === 0}
               <i></i>
@@ -151,8 +146,8 @@
               <i></i><i></i><i></i>{n}
             {/if}
           </span>
-        </button>
-      {/each}
+        {/snippet}
+      </Choice>
     </div>
     {#if sayOnce}
       <div class="newnote" data-testid="compared-only">
@@ -166,136 +161,114 @@
   <blockquote class="passage" data-testid="passage">{text}</blockquote>
 </div>
 
-<section class="dock" aria-label="Recording controls">
-  <p class="sr-only" role="status">
-    {cue ? 'Still recording. Stop first.' : spoken}
-  </p>
-  {#if !recording}
-    <div class="sessctl">
-      <div class="t">
-        <b id="sc-save">Save this session</b>
-        {#if locked}
-          <span id="sc-why"
-            >Turn on Keep recordings or Keep progress in Settings.</span
-          >
-        {/if}
-      </div>
-      <Switch
-        checked={locked ? false : saveSession}
-        onCheckedChange={(v: boolean) => (saveSession = v)}
-        labelledby="sc-save"
-        disabled={locked}
-        aria-describedby={locked ? 'sc-why' : undefined}
-        data-testid="save-session"
-      />
-    </div>
+<p class="sr-only" role="status">
+  {cue ? 'Still recording. Stop first.' : spoken}
+</p>
+<Dock label="Recording controls" above={recording ? undefined : save}>
+  {#if recording}
+    <button
+      type="button"
+      class="ring"
+      class:cue
+      aria-label="Stop and measure"
+      onclick={onstop}
+      data-testid="stop-reading"
+      data-autofocus
+    >
+      <svg
+        class="prog"
+        viewBox="0 0 84 84"
+        width="84"
+        height="84"
+        aria-hidden="true"
+      >
+        <circle
+          cx="42"
+          cy="42"
+          r={R}
+          fill="none"
+          stroke="var(--surface-3)"
+          stroke-width="4"
+        />
+        <circle
+          class="arc"
+          cx="42"
+          cy="42"
+          r={R}
+          fill="none"
+          stroke="var(--text)"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-dasharray={C}
+          stroke-dashoffset={C * (1 - frac)}
+        />
+      </svg>
+      <Square size={26} aria-hidden="true" />
+    </button>
+  {:else}
+    <button
+      type="button"
+      class="ring"
+      aria-label="Start recording"
+      onclick={onstart}
+      data-testid="start-reading"
+      data-autofocus
+    >
+      <svg
+        class="prog"
+        viewBox="0 0 84 84"
+        width="84"
+        height="84"
+        aria-hidden="true"
+      >
+        <circle
+          cx="42"
+          cy="42"
+          r={R}
+          fill="none"
+          stroke="var(--surface-3)"
+          stroke-width="4"
+        />
+      </svg>
+      <Mic size={28} aria-hidden="true" />
+    </button>
   {/if}
-  <div class="in">
-    {#if recording}
-      <button
-        type="button"
-        class="ring"
-        class:cue
-        aria-label="Stop and measure"
-        onclick={onstop}
-        data-testid="stop-reading"
-        data-autofocus
-      >
-        <svg
-          class="prog"
-          viewBox="0 0 84 84"
-          width="84"
-          height="84"
-          aria-hidden="true"
-        >
-          <circle
-            cx="42"
-            cy="42"
-            r={R}
-            fill="none"
-            stroke="var(--surface-3)"
-            stroke-width="4"
-          />
-          <circle
-            class="arc"
-            cx="42"
-            cy="42"
-            r={R}
-            fill="none"
-            stroke="var(--text)"
-            stroke-width="4"
-            stroke-linecap="round"
-            stroke-dasharray={C}
-            stroke-dashoffset={C * (1 - frac)}
-          />
-        </svg>
-        <Square size={26} aria-hidden="true" />
-      </button>
-    {:else}
-      <button
-        type="button"
-        class="ring"
-        aria-label="Start recording"
-        onclick={onstart}
-        data-testid="start-reading"
-        data-autofocus
-      >
-        <svg
-          class="prog"
-          viewBox="0 0 84 84"
-          width="84"
-          height="84"
-          aria-hidden="true"
-        >
-          <circle
-            cx="42"
-            cy="42"
-            r={R}
-            fill="none"
-            stroke="var(--surface-3)"
-            stroke-width="4"
-          />
-        </svg>
-        <Mic size={28} aria-hidden="true" />
-      </button>
-    {/if}
-    <div class="time">
-      <span class="timer" aria-hidden="true">{clock(elapsed)}</span>
-      <span class={cue ? 'first' : 'xs'} aria-hidden="true">
-        {#if cue}
-          Stop first
-        {:else if !recording}
-          about {clock(expected)}
-        {:else if left > 0}
-          about {clock(left)} left
-        {:else}
-          You can take more time
-        {/if}
-      </span>
-    </div>
-    <div class="lv">
-      <LevelMeter
-        level={recording ? pos : 0}
-        zone={zone ?? 'good'}
-        thin
-        label="Input level"
-      />
-      <div class="scale" aria-hidden="true">
-        <span>Level</span>
-        {#if recording && zone}
-          <span class="zone {zone}">{ZONE_LABEL[zone]}</span>
-        {/if}
-      </div>
-    </div>
-    <IconButton
-      icon={Repeat}
-      label="Again"
-      onclick={onagain}
-      disabled={!recording}
-      data-testid="read-again"
-    />
+  <div class="time">
+    <span class="timer" aria-hidden="true">{clock(elapsed)}</span>
+    <span class={cue ? 'first' : 'xs'} aria-hidden="true">
+      {#if cue}
+        Stop first
+      {:else if !recording}
+        about {clock(expected)}
+      {:else if left > 0}
+        about {clock(left)} left
+      {:else}
+        You can take more time
+      {/if}
+    </span>
   </div>
-</section>
+  <div class="lv">
+    <LevelMeter
+      level={recording ? pos : 0}
+      zone={zone ?? 'good'}
+      thin
+      label="Input level"
+    />
+    <div class="scale" aria-hidden="true">
+      <span>Level</span>
+      {#if recording && zone}
+        <span class="zone {zone}">{ZONE_LABEL[zone]}</span>
+      {/if}
+    </div>
+  </div>
+  <IconButton
+    icon={Repeat}
+    label="Again"
+    onclick={onagain}
+    disabled={!recording}
+    data-testid="read-again"
+  />
+</Dock>
 
 <style>
   .reading {
@@ -331,47 +304,11 @@
     border-radius: var(--r-full);
     background: var(--record);
   }
-  /* The picker: one radio tile per text; dots = your sessions with it (docs/design/mockups/passage-pick.html). */
+  /* The picker: one tile per text; dots = your sessions with it (docs/design/mockups/passage-pick.html). */
   .picker {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr));
-    gap: var(--sp-2);
     max-width: var(--measure);
     margin: 0 auto var(--sp-4);
     width: 100%;
-  }
-  .ptile {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--sp-icon);
-    min-height: 44px;
-    padding: var(--sp-3) var(--sp-2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    cursor: pointer;
-  }
-  .ptile[aria-checked="true"] {
-    border: 2px solid var(--accent);
-    padding: calc(var(--sp-3) - 1px) calc(var(--sp-2) - 1px);
-    background: var(--accent-soft);
-  }
-  .ptile .nm {
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    line-height: 1.2;
-    text-align: center;
-  }
-  .ptile .ck {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    display: grid;
-    color: var(--accent-link);
   }
   .dots {
     display: flex;
@@ -407,40 +344,14 @@
     line-height: 1.7;
     color: var(--text);
   }
-  .dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: var(--z-nav);
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    box-shadow: var(--elev-3);
-  }
-  .sessctl {
-    max-width: 760px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-6) 0;
-  }
-  .sessctl .t {
+  .t {
     flex: 1;
     min-width: 0;
   }
-  .sessctl .t span {
+  .t span {
     display: block;
     font-size: var(--fs-sm);
     color: var(--text-muted);
-  }
-  .in {
-    max-width: 760px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-5);
-    padding: var(--sp-4) var(--sp-6);
   }
   .ring {
     position: relative;
@@ -541,35 +452,15 @@
     font-weight: var(--fw-semibold);
   }
   @media (max-width: 639px) {
-    .ptile {
-      padding: var(--sp-2) var(--sp-1);
-    }
-    .ptile[aria-checked="true"] {
-      padding: calc(var(--sp-2) - 1px) 3px;
-    }
-    .ptile .nm {
-      font-size: var(--fs-xs);
-    }
     .passage {
       font-size: 1.2rem;
     }
     .desk {
       display: none;
     }
-    .sessctl {
-      padding: var(--sp-2) var(--sp-4) 0;
-    }
-    .in {
-      gap: var(--sp-3);
-      padding: var(--sp-3) var(--sp-4);
-    }
     .time {
       min-width: 0;
     }
-  }
-  :global([data-large-text]) .in,
-  :global([data-large-text]) .sessctl {
-    flex-wrap: wrap;
   }
   :global([data-large-text]) .lv {
     min-width: min-content;

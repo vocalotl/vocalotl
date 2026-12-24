@@ -6,6 +6,7 @@
     href,
     as = 'div',
     lift = false,
+    pad = 'normal',
     class: cls,
     children,
     ...rest
@@ -14,6 +15,10 @@
     as?: 'div' | 'section';
     /** The card has one main link or button inside it, with class `card-cover`: its target is the whole card, which lifts. */
     lift?: boolean;
+    /** normal: 20 px, 16 on a phone. none: rows that reach the edges. row: one line. line: one line with a button. even: 20 on a phone too. list: rows with a padding of their own. wide: a message in
+     *  the middle of a page. tall: an empty state. */
+    pad?:
+      'normal' | 'none' | 'row' | 'line' | 'even' | 'list' | 'wide' | 'tall';
     class?: string;
     children: Snippet;
     [k: string]: unknown;
@@ -21,16 +26,50 @@
 </script>
 
 {#if href}
-  <a {href} {...rest} class={['card pressable link', cls]}
+  <a {href} {...rest} class={['card pressable link', `pad-${pad}`, cls]}
     >{@render children()}</a
   >
 {:else}
-  <svelte:element this={as} {...rest} class={['card', lift && 'lift', cls]}
+  <svelte:element
+    this={as}
+    {...rest}
+    class={['card', lift && 'lift', `pad-${pad}`, cls]}
     >{@render children()}</svelte:element
   >
 {/if}
 
 <style>
+  .pad-none {
+    padding: 0;
+    overflow: hidden;
+  }
+  .pad-row {
+    padding: var(--sp-3) var(--sp-5);
+  }
+  .pad-line,
+  .pad-list {
+    position: relative;
+  }
+  .pad-line {
+    padding: var(--sp-4) var(--sp-5);
+  }
+  .pad-even {
+    padding: var(--sp-5);
+  }
+  .pad-list {
+    padding: var(--sp-3);
+  }
+  .pad-wide {
+    padding: var(--sp-6);
+  }
+  .pad-tall {
+    padding: var(--sp-8) var(--sp-5);
+  }
+  @media (max-width: 639px) {
+    .pad-line {
+      padding: var(--sp-3);
+    }
+  }
   .link {
     display: block;
     color: inherit;

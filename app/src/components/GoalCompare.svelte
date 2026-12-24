@@ -12,6 +12,8 @@
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import CardHead from '../design/CardHead.svelte';
   import Card from '../design/Card.svelte';
+  import Legend from '../design/Legend.svelte';
+  import Mark from '../design/Mark.svelte';
   import ClipButton from './ClipButton.svelte';
   import GoalMap from './GoalMap.svelte';
   import Button from '../design/Button.svelte';
@@ -242,96 +244,34 @@
       h={320}
       label="Map with two sets of voices: A to D at about {centre.f0.toFixed(0)} Hz with different resonance, E to H at about {resPct(centre.sc)} % with different pitch."
     />
-    <ul class="legend xs">
-      <li>
-        <svg width="16" height="16" aria-hidden="true">
-          <circle
-            cx="8"
-            cy="8"
-            r="7"
-            fill="var(--surface)"
-            stroke="var(--text)"
-            stroke-width="1.5"
-          />
-          <text
-            x="8"
-            y="11.5"
-            text-anchor="middle"
-            style="
-              font-size: 9px;
-              font-weight: var(--fw-bold);
-              fill: var(--text);
-            "
-          >
-            A
-          </text></svg
-        >Voices below
-      </li>
+    <Legend size="xs" gap={3} near={1} above={2}>
+      <li><Mark kind="voice" />Voices below</li>
       {#if you}
-        <li><span class="mk you"></span>You now</li>
-        <li>
-          <svg width="16" height="12" aria-hidden="true">
-            <rect
-              x="1"
-              y="1"
-              width="14"
-              height="10"
-              rx="2"
-              fill="var(--you-halo)"
-              fill-opacity=".35"
-              stroke="var(--you)"
-              stroke-width="1.25"
-              stroke-dasharray="4 3"
-            /></svg
-          >Your 95% range
-        </li>
+        <li><Mark kind="you" />You now</li>
+        <li><Mark kind="you-range" />Your 95% range</li>
       {/if}
       {#if tf || ts}
-        <li>
-          <svg width="16" height="12" aria-hidden="true">
-            <rect
-              x="1"
-              y="1"
-              width="14"
-              height="10"
-              rx="2"
-              fill="none"
-              stroke="var(--accent-data)"
-              stroke-width="1.5"
-              stroke-dasharray="3 2"
-            /></svg
-          >Target
-        </li>
+        <li><Mark kind="target-outline" />Target</li>
       {/if}
-      <li>
-        <svg width="10" height="10" aria-hidden="true">
-          <circle
-            cx="5"
-            cy="5"
-            r="3.5"
-            fill="var(--text-muted)"
-            fill-opacity=".5"
-          /></svg
-        >Others
-      </li>
-    </ul>
+      <li><Mark kind="voices" />Others</li>
+    </Legend>
   </Card>
   <div class="sets">
     {#each [{ id: 'a', title: 'Same pitch', icon: Waves, vs: setA, ls: LA, sub: `About ${centre.f0.toFixed(0)} Hz`, vary: 'sc' as const, range: 'A to D' }, { id: 'b', title: 'Same resonance', icon: AudioLines, vs: setB, ls: LB, sub: `About ${resPct(centre.sc)} %`, vary: 'f0' as const, range: 'E to H' }] as s (s.id)}
       <Card as="section" aria-labelledby="set-{s.id}">
-        <div class="card-head">
-          <span class="ico"><s.icon size={18} aria-hidden="true" /></span>
-          <h2 id="set-{s.id}">{s.title}</h2>
-          <Button
-            variant="ghost"
-            icon={Play}
-            onclick={() => void playAll(s.id, s.vs)}
-            disabled={!s.vs.length}
-            data-testid="play-all-{s.id}"
-          >
-            {playingSet === s.id ? 'Stop' : `Play ${s.range}`}
-          </Button>
-        </div>
+        <CardHead icon={s.icon} title={s.title} id="set-{s.id}" gap={2} wrap>
+          <span class="play">
+            <Button
+              variant="ghost"
+              icon={Play}
+              onclick={() => void playAll(s.id, s.vs)}
+              disabled={!s.vs.length}
+              data-testid="play-all-{s.id}"
+            >
+              {playingSet === s.id ? 'Stop' : `Play ${s.range}`}
+            </Button>
+          </span>
+        </CardHead>
         <p class="sm muted">{s.sub}</p>
         <div class="list" role="list">
           {#each s.vs as v, i (v.clip)}
@@ -495,46 +435,10 @@
   .pagehead h1 {
     margin: 0;
   }
-  .card-head {
+  .play {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-2);
-  }
-  .card-head :global(.btn) {
     margin-left: auto;
     white-space: nowrap;
-  }
-  .card-head h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-  }
-  .ico {
-    color: var(--text-muted);
-    display: grid;
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-3);
-    list-style: none;
-    margin: var(--sp-2) 0 0;
-    padding: 0;
-    color: var(--text-muted);
-  }
-  .legend li {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-  }
-  .mk.you {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    background: var(--you);
-    transform: rotate(45deg) scale(0.8);
-    border: 2px solid var(--you-ring);
   }
   .sets {
     display: grid;

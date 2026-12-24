@@ -18,13 +18,32 @@
   import Mic from '@lucide/svelte/icons/mic';
   import { goalRows, PARTS, fmtPart, unitOf, type Goal } from '../lib/goal';
   import type { Session } from '../lib/storage';
+  import Card from '../design/Card.svelte';
+  import CardHead from '../design/CardHead.svelte';
   import './goals.css';
 
-  let { goal, base, now }: { goal: Goal; base: Session | null; now: Session | null } = $props();
+  let {
+    goal,
+    base,
+    now,
+  }: { goal: Goal; base: Session | null; now: Session | null } = $props();
   const rows = $derived(goalRows(goal, base, now));
   const explore = $derived(!goal.obj);
-  const ICON = { 'audio-lines': AudioLines, 'trending-up': TrendingUp, activity: Activity, waves: Waves };
-  const STATE = { 'circle-check': CircleCheck, 'arrow-up': ArrowUp, 'arrow-down': ArrowDown, equal: Equal, 'move-up-right': MoveUpRight, mic: Mic, 'equal-not': EqualNot };
+  const ICON = {
+    'audio-lines': AudioLines,
+    'trending-up': TrendingUp,
+    activity: Activity,
+    waves: Waves,
+  };
+  const STATE = {
+    'circle-check': CircleCheck,
+    'arrow-up': ArrowUp,
+    'arrow-down': ArrowDown,
+    equal: Equal,
+    'move-up-right': MoveUpRight,
+    mic: Mic,
+    'equal-not': EqualNot,
+  };
   const date = $derived(
     base ? dateText(base.createdAt, { weekday: true }) : '',
   );
@@ -32,78 +51,116 @@
   const objText = (o: (typeof rows)[number]['obj']) => {
     if (o === 'explore') return '';
     if (o.o === 'target') return '';
-    return o.o === 'raise' ? 'Raise' : o.o === 'lower' ? 'Lower' : o.o === 'keep' ? 'Keep' : '';
+    return o.o === 'raise'
+      ? 'Raise'
+      : o.o === 'lower'
+        ? 'Lower'
+        : o.o === 'keep'
+          ? 'Keep'
+          : '';
   };
 </script>
 
-<section class="card goalcard" aria-labelledby="gh" data-testid="goal-card">
-  <div class="card-head">
-    <span class="ico">{#if explore}<Compass size={18} aria-hidden="true" />{:else}<Target size={18} aria-hidden="true" />{/if}</span>
-    <h2 id="gh">{explore ? 'Exploring · no target' : `Your goal · ${goal.name}`}</h2>
-    <span class="spacer"></span>
-    <a href={explore ? '#/goal' : '#/goal/edit'} class="edit sm" data-testid="goal-edit-link">{explore ? 'Set a goal' : 'Edit'}<ChevronRight size={16} aria-hidden="true" /></a>
-  </div>
-  <div class="xs muted">{first ? 'Your start' : 'Since your start'} · {date}</div>
-  <div class="g-sum" role="list">
-    {#each rows as r (r.part)}
-      {@const m = PARTS[r.part]}
-      {@const Ico = ICON[m.icon]}
-      {@const u = unitOf(m)}
-      <div class="g-row" role="listitem" data-testid="goal-row-{r.part}">
-        <span class="ic"><Ico size={20} aria-hidden="true" /></span>
-        <div>
-          <div class="n">{m.name}</div>
-          {#if r.obj !== 'explore'}
-            {#if r.obj.o === 'target'}
-              <div style="margin-top:4px"><span class="g-tag t"><Target size={12} aria-hidden="true" />{fmtPart(m, r.obj.lo)}–{fmtPart(m, r.obj.hi)}</span></div>
-            {:else if objText(r.obj)}
-              <div style="margin-top:4px">
-                <span class="g-tag">
-                  {#if r.obj.o === 'raise'}<ArrowUp size={12} aria-hidden="true" />{:else if r.obj.o === 'lower'}<ArrowDown size={12} aria-hidden="true" />{:else}<Equal size={12} aria-hidden="true" />{/if}{objText(r.obj)}
-                </span>
-              </div>
+<Card as="section" aria-labelledby="gh" data-testid="goal-card">
+  <div class="goalcard">
+    <CardHead
+      icon={explore ? Compass : Target}
+      title={explore ? 'Exploring · no target' : `Your goal · ${goal.name}`}
+      id="gh"
+      gap={1}
+    wrap={false}
+    >
+      {#snippet end()}
+        <a
+          href={explore ? '#/goal' : '#/goal/edit'}
+          class="edit sm"
+          data-testid="goal-edit-link"
+          >{explore ? 'Set a goal' : 'Edit'
+          }<ChevronRight size={16} aria-hidden="true"
+        /></a>
+      {/snippet}
+    </CardHead>
+    <div class="xs muted">
+      {first ? 'Your start' : 'Since your start'} · {date}
+    </div>
+    <div class="g-sum" role="list">
+      {#each rows as r (r.part)}
+        {@const m = PARTS[r.part]}
+        {@const Ico = ICON[m.icon]}
+        {@const u = unitOf(m)}
+        <div class="g-row" role="listitem" data-testid="goal-row-{r.part}">
+          <span class="ic"><Ico size={20} aria-hidden="true" /></span>
+          <div>
+            <div class="n">{m.name}</div>
+            {#if r.obj !== 'explore'}
+              {#if r.obj.o === 'target'}
+                <div style="margin-top: 4px">
+                  <span class="g-tag t"
+                    ><Target size={12} aria-hidden="true" />{
+                      fmtPart(m, r.obj.lo)
+
+                    }–{fmtPart(m, r.obj.hi)}</span
+                  >
+                </div>
+              {:else if objText(r.obj)}
+                <div style="margin-top: 4px">
+                  <span class="g-tag">
+                    {#if r.obj.o === 'raise'}
+                      <ArrowUp size={12} aria-hidden="true" />
+                    {:else if r.obj.o === 'lower'}
+                      <ArrowDown size={12} aria-hidden="true" />
+                    {:else}
+                      <Equal size={12} aria-hidden="true" />
+                    {/if}
+                    {objText(r.obj)}
+                  </span>
+                </div>
+              {/if}
             {/if}
-          {/if}
+          </div>
+          <div class="v">
+            {#if r.now !== null}
+              <b>
+                {#if r.base !== null && !first}
+                  {`${fmtPart(m, r.base)} → `}
+                {/if}
+                {fmtPart(m, r.now)}{u ? ' ' + u : ''}</b
+              >
+              {#if r.ci}
+                <span class="sm muted"
+                  >95% range
+                  <span class="nw"
+                    >{fmtPart(m, r.ci[0])}–{fmtPart(m, r.ci[1])}</span
+                  ></span
+                >
+              {/if}
+            {:else}
+              <span class="sm muted">Not measured</span>
+            {/if}
+          </div>
+          <div class="stc">
+            {#if r.label}
+              <span class="g-state {r.tone}">
+                {#if r.icon !== 'none'}
+                  {@const S = STATE[r.icon]}<S size={16} aria-hidden="true" />
+                {/if}
+                {r.label}
+              </span>
+              {#if r.detail}
+                <div class="xs muted">{r.detail}</div>
+              {/if}
+            {/if}
+          </div>
         </div>
-        <div class="v">
-          {#if r.now !== null}
-            <b>{#if r.base !== null && !first}{`${fmtPart(m, r.base)} → `}{/if}{fmtPart(m, r.now)}{u ? ' ' + u : ''}</b>
-            {#if r.ci}<span class="sm muted">95% range <span class="nw">{fmtPart(m, r.ci[0])}–{fmtPart(m, r.ci[1])}</span></span>{/if}
-          {:else}
-            <span class="sm muted">Not measured</span>
-          {/if}
-        </div>
-        <div class="stc">
-          {#if r.label}
-            <span class="g-state {r.tone}">
-              {#if r.icon !== 'none'}{@const S = STATE[r.icon]}<S size={16} aria-hidden="true" />{/if}{r.label}
-            </span>
-            {#if r.detail}<div class="xs muted">{r.detail}</div>{/if}
-          {/if}
-        </div>
-      </div>
-    {/each}
+      {/each}
+    </div>
   </div>
-</section>
+</Card>
 
 <style>
   /* a range never breaks at its dash ("197– / 205") */
   .nw {
     white-space: nowrap;
-  }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-1);
-  }
-  .card-head h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-  }
-  .ico {
-    color: var(--text-muted);
-    display: grid;
   }
   .edit {
     display: inline-flex;

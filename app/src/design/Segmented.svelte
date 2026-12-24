@@ -32,21 +32,22 @@
 </div>
 
 <style>
+  /* the whole 44 px answers the pointer; the raised part is drawn inside it */
   .seg {
     display: inline-flex;
     flex-wrap: wrap;
     max-width: 100%;
-    gap: 2px;
-    padding: 3px;
     border-radius: var(--r-full);
     background: var(--surface-2);
   }
   button {
+    position: relative;
+    z-index: 0;
     display: inline-flex;
     align-items: center;
     gap: var(--sp-icon);
-    min-height: 34px;
-    padding: 0 var(--sp-3);
+    min-height: var(--touch);
+    padding: 0 var(--sp-4);
     border: 0;
     border-radius: var(--r-full);
     background: transparent;
@@ -55,24 +56,24 @@
     font-size: var(--fs-sm);
     font-weight: var(--fw-medium);
     cursor: pointer;
-    transition:
-      background-color var(--dur-base) var(--ease-standard),
-      color var(--dur-fast) var(--ease-standard);
+    transition: color var(--dur-fast) var(--ease-standard);
+  }
+  button::before {
+    content: "";
+    position: absolute;
+    inset: var(--sp-1);
+    z-index: -1;
+    border-radius: var(--r-full);
+    transition: background-color var(--dur-base) var(--ease-standard);
   }
   button:hover {
     color: var(--text);
   }
   button[aria-pressed="true"] {
-    background: var(--surface);
     color: var(--text);
-    box-shadow: var(--elev-1);
   }
-  @media (pointer: coarse) {
-    .seg {
-      padding: 0;
-    }
-    button {
-      min-height: var(--touch);
-    }
+  button[aria-pressed="true"]::before {
+    background: var(--surface);
+    box-shadow: var(--elev-1);
   }
 </style>

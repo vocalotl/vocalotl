@@ -8,6 +8,7 @@
   import Cloud from '@lucide/svelte/icons/cloud';
   import Switch from '../design/Switch.svelte';
   import Button from '../design/Button.svelte';
+  import Card from '../design/Card.svelte';
   import Badge from '../design/Badge.svelte';
   import type { StorageDestination } from '../lib/destination';
   import { isFramed } from '../lib/framed';
@@ -57,8 +58,8 @@
   }
 </script>
 
-<section class="card dec" aria-labelledby="{idPrefix}-rec">
-  <div class="decrow">
+<Card as="section" pad="even" aria-labelledby="{idPrefix}-rec">
+  <div class="dec decrow">
     <div class="t">
       <h2 id="{idPrefix}-rec">Keep recordings</h2>
       {#if !compact}
@@ -67,10 +68,10 @@
     </div>
     <Switch bind:checked={keepRecordings} labelledby="{idPrefix}-rec" />
   </div>
-</section>
+</Card>
 
-<section class="card dec" aria-labelledby="{idPrefix}-prog">
-  <div class="decrow">
+<Card as="section" pad="even" aria-labelledby="{idPrefix}-prog">
+  <div class="dec decrow">
     <div class="t">
       <h2 id="{idPrefix}-prog">Keep progress</h2>
       {#if !compact}
@@ -79,103 +80,105 @@
     </div>
     <Switch bind:checked={keepProgress} labelledby="{idPrefix}-prog" />
   </div>
-</section>
+</Card>
 
-<section
-  class="card dec"
-  class:off={none}
+<Card
+  as="section"
+  pad="even"
   aria-labelledby="{idPrefix}-where"
+  class={none ? 'off' : undefined}
   data-testid="where-card"
 >
-  <h2 id="{idPrefix}-where">Where to store</h2>
-  {#if none}
-    <p id="{idPrefix}-why">Turn on Keep recordings or Keep progress first.</p>
-  {/if}
-  <RadioGroup.Root
-    bind:value={destinationId}
-    disabled={none}
-    class="choices"
-    aria-labelledby="{idPrefix}-where"
-    aria-describedby={none ? `${idPrefix}-why` : undefined}
-  >
-    {#each local as d (d.id)}
-      <div class="cbox" class:sel={destinationId === d.id}>
-        <RadioGroup.Item value={d.id} class="choice">
-          <span class="rd" aria-hidden="true"></span>
-          <span class="body">
-            <b><HardDrive size={18} aria-hidden="true" />{d.displayName}</b>
-            {#if !compact}
-              <span class="d">{BLURB[d.id] ?? ''}</span>
-            {/if}
-          </span>
-        </RadioGroup.Item>
-      </div>
-    {/each}
-    {#if cloud.length}
-      {#if !compact}
-        <div class="grouplabel">Cloud storage</div>
-      {/if}
-      {#each cloud as d (d.id)}
+  <div class="dec">
+    <h2 id="{idPrefix}-where">Where to store</h2>
+    {#if none}
+      <p id="{idPrefix}-why">Turn on Keep recordings or Keep progress first.</p>
+    {/if}
+    <RadioGroup.Root
+      bind:value={destinationId}
+      disabled={none}
+      class="choices"
+      aria-labelledby="{idPrefix}-where"
+      aria-describedby={none ? `${idPrefix}-why` : undefined}
+    >
+      {#each local as d (d.id)}
         <div class="cbox" class:sel={destinationId === d.id}>
-          <RadioGroup.Item value={d.id} class="choice" disabled={none}>
+          <RadioGroup.Item value={d.id} class="choice">
             <span class="rd" aria-hidden="true"></span>
             <span class="body">
-              <b><Cloud size={18} aria-hidden="true" />{d.displayName}</b>
+              <b><HardDrive size={18} aria-hidden="true" />{d.displayName}</b>
               {#if !compact}
                 <span class="d">{BLURB[d.id] ?? ''}</span>
               {/if}
             </span>
           </RadioGroup.Item>
-          {#if d.needsConnection}
-            <div class="extra">
-              {#if signedIn(d)}
-                <!-- Settings (compact): the Drive group right below says it; the badge would repeat it. -->
-                {#if !compact}
-                  <Badge kind="ok">Signed in</Badge>
-                {/if}
-              {:else}
-                <Button
-                  variant={
-                    destinationId === d.id && !none
-                      ? 'primary'
-                      : 'secondary'
-                  }
-                  disabled={none || framed || signing}
-                  onclick={() => signIn(d)}
-                  aria-label="Sign in with Google"
-                  data-testid="sign-in-{d.id}"
-                  >{compact ? 'Sign in' : 'Sign in with Google'}</Button
-                >
-                {#if destinationId === d.id && !none && !compact}
-                  <span class="d"
-                    >Recordings stay on this device until you sign in.</span
-                  >
-                {/if}
-                {#if framed}
-                  <span class="d" role="alert"
-                    >Open Vocalotl in its own tab to sign in.</span
-                  >
-                {/if}
-                {#if signErr}
-                  <span class="d err" role="alert" data-testid="sign-in-error"
-                    >{signErr}</span
-                  >
-                {/if}
-              {/if}
-            </div>
-          {/if}
         </div>
       {/each}
-    {/if}
-  </RadioGroup.Root>
-</section>
+      {#if cloud.length}
+        {#if !compact}
+          <div class="grouplabel">Cloud storage</div>
+        {/if}
+        {#each cloud as d (d.id)}
+          <div class="cbox" class:sel={destinationId === d.id}>
+            <RadioGroup.Item value={d.id} class="choice" disabled={none}>
+              <span class="rd" aria-hidden="true"></span>
+              <span class="body">
+                <b><Cloud size={18} aria-hidden="true" />{d.displayName}</b>
+                {#if !compact}
+                  <span class="d">{BLURB[d.id] ?? ''}</span>
+                {/if}
+              </span>
+            </RadioGroup.Item>
+            {#if d.needsConnection}
+              <div class="extra">
+                {#if signedIn(d)}
+                  <!-- Settings (compact): the Drive group right below says it; the badge would repeat it. -->
+                  {#if !compact}
+                    <Badge kind="ok">Signed in</Badge>
+                  {/if}
+                {:else}
+                  <Button
+                    variant={
+                      destinationId === d.id && !none
+                        ? 'primary'
+                        : 'secondary'
+                    }
+                    disabled={none || framed || signing}
+                    onclick={() => signIn(d)}
+                    aria-label="Sign in with Google"
+                    data-testid="sign-in-{d.id}"
+                    >{compact ? 'Sign in' : 'Sign in with Google'}</Button
+                  >
+                  {#if destinationId === d.id && !none && !compact}
+                    <span class="d"
+                      >Recordings stay on this device until you sign in.</span
+                    >
+                  {/if}
+                  {#if framed}
+                    <span class="d" role="alert"
+                      >Open Vocalotl in its own tab to sign in.</span
+                    >
+                  {/if}
+                  {#if signErr}
+                    <span class="d err" role="alert" data-testid="sign-in-error"
+                      >{signErr}</span
+                    >
+                  {/if}
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/each}
+      {/if}
+    </RadioGroup.Root>
+  </div>
+</Card>
 
 <style>
   .dec {
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);
-    padding: var(--sp-5);
   }
   .dec h2 {
     margin: 0;
@@ -187,7 +190,7 @@
     font-size: var(--fs-sm);
   }
   .decrow {
-    display: flex;
+    flex-direction: row;
     gap: var(--sp-4);
     align-items: center;
   }
@@ -219,12 +222,12 @@
     border-color: var(--accent);
     background: var(--accent-soft);
   }
-  .dec.off .cbox {
+  :global(.off) .cbox {
     background: var(--surface-2);
     border-style: dashed;
   }
-  .dec.off .cbox,
-  .dec.off .cbox :global(.choice) {
+  :global(.off) .cbox,
+  :global(.off) .cbox :global(.choice) {
     color: var(--text-muted);
   }
   .dec :global(.choice) {
