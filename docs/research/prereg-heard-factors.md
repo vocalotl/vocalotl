@@ -31,3 +31,17 @@ Expected: good 1.05 to 1.15, 5 to 7 kHz 1.2 to 1.35, 15 to 20 dB 1.1 to 1.25, 10
 Common Voice sessions and takes are read in the job only. Shares are written by `bench/private_out.py`; the log shows hashes. Factors are rounded to 0.05.
 
 Sittings are Common Voice sessions, often on the same device: another microphone is not covered. The band case has takes at 5.5 kHz only, the worst end of 5 to 7 kHz. Takes in two cases at once are not measured.
+
+## Amendment 1 (2026-12-24, written after the first result)
+
+**Seen:** run 51510920310, as registered. The range holds the usual voice in 91 to 99 % of takes at factor 1 for a good take, at 5 to 7 kHz without "s", and at 15 to 20 dB. Only 10 to 19 vowels need more: 1.15. Six of the seven measurements hold over 90 % too; vowel spread needs 1.10. This does not agree with the review, which found 87 to 88 % for a good take.
+
+**Likely reason:** two questions. Does the range hold the person's **usual voice** (the text "9 in 10 times, your usual result is on the line")? Or does it hold their **next take** (the text "other recordings usually …")? The next take has an error of its own, so the second needs a wider range. For a map voice the range is drawn around all its speech, so both are the same there.
+
+**A weakness of the first run:** a session can hold more speech than a take in the app, and then has a smaller error.
+
+`bench/bandheard/factors2.py`, run once. Both meanings, the four cases, factors from 0.50 in steps of 0.05, and the errors from (a) the sessions as before, (b) only sessions with 15 to 60 s of speech, if at least 50 women and 50 men have two of them. The next take is the good take with the error of another real session of the same speaker; here the errors are as measured, without the correction for the mean. The rest is unchanged.
+
+This decides nothing by itself. It gives a factor for each meaning; the lead chooses the meaning, and the text has to say it.
+
+Expected: next take, good: 1.15 to 1.3 with all sessions, 0.05 to 0.15 more with short ones.

@@ -6,6 +6,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import factors as T  # noqa: E402
+import factors2 as N  # noqa: E402
 
 H = T.Heard()
 
@@ -69,6 +70,15 @@ class Factors(unittest.TestCase):
             self.assertTrue(lo <= w <= hi, (times, w))
         for c in T.cue_holds(errors(1.5), H.sigma_e).values():
             self.assertTrue(1.4 <= T.factor(c) <= 1.65)
+
+    def test_the_next_take_needs_a_wider_range_than_the_usual_voice(self):
+        good, right = T.takes(rows())["good"], errors(1.0)
+        # these are deviations of two independent draws; the scale of n = 2 is taken off again inside
+        both = {g: [e * np.sqrt(2) for e in v] for g, v in right.items()}
+        usual = N.factor(N.case_holds(H, good, right, "usual voice"))
+        self.assertTrue(0.9 <= usual <= 1.15, usual)
+        after = N.factor(N.case_holds(H, good, both, "next take"))
+        self.assertTrue(1.3 <= after <= 1.6, after)
 
     def test_takes_of_each_case(self):
         t = T.takes(rows(n=3))

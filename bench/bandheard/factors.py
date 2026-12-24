@@ -77,8 +77,9 @@ def holds(place, other):
     return [e is not None and S.clamp(e[0]) <= b <= S.clamp(e[1]) for e in place[1]]
 
 
-def session_errors(paths, repo=str(REPO)):
-    """{label: [errors of a speaker, sessions x 7, standardised]}: how far one good session lies from the speaker's usual value."""
+def session_errors(paths, repo=str(REPO), speech=None):
+    """{label: [errors of a speaker, sessions x 7, standardised]}: how far one good session lies from the speaker's usual value;
+    speech: (least, most) seconds of speech in it."""
     D.check_inputs(paths, None)
     spk, _ = D.load_sessions(paths, repo)
     model = D.Model(
@@ -96,6 +97,8 @@ def session_errors(paths, repo=str(REPO)):
                 D.num(q.get("snr_db")) >= SNR
                 and D.num(q.get("n_vowel_tokens")) >= VOWELS
             ):
+                continue
+            if speech and not speech[0] <= D.num(q.get("speech_s")) <= speech[1]:
                 continue
             z = model.z(
                 D.raw_cues(j, blanks if k in limited else [], model.f0_min_frames)
@@ -237,24 +240,33 @@ HEAD = [
 ]
 
 
-def main():
+def arguments():
     ap = argparse.ArgumentParser()
     ap.add_argument("md")
     ap.add_argument("json")
     ap.add_argument("--sessions", nargs="+", required=True)
     ap.add_argument("--rows", nargs="+", required=True)
-    a = ap.parse_args()
-    heard = Heard()
-    errors = session_errors(a.sessions)
+    return ap.parse_args()
+
+
+def read(paths):
+    """The rows, each take once."""
     rows = {}
-    for f in a.rows:
+    for f in paths:
         for l in open(f):
             r = json.loads(l)
             key = tuple(str(r[k]) for k in ("corpus", "speaker", "length", "variant"))
             # the full-band take is in both parts; the one of part 2 has the number of vowels
             if key not in rows or "vowels" in r:
                 rows[key] = r
-    people = takes(rows.values())
+    return rows.values()
+
+
+def main():
+    a = arguments()
+    heard = Heard()
+    errors = session_errors(a.sessions)
+    people = takes(read(a.rows))
     md = ["## The range of Heard as", "", *HEAD]
     js = {"cases": {}, "measurements": {}}
 
