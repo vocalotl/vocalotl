@@ -29,7 +29,7 @@ def summary(d):
 
 
 def main(art, ls, vctk, out):
-    voices = set(json.load(open(os.path.join(V.REPO, "data/heard/map_heard.v1.json")))["key"])
+    voices = set(json.load(open(os.path.join(V.REPO, "data/reference/heard.json")))["key"])
     splits = V.load_splits()
     praat = {}  # (corpus, utt) -> (speaker key, first-method Hz, Praat Hz)
     for f in sorted(glob.glob(os.path.join(art, "**", "*.jsonl"), recursive=True)):

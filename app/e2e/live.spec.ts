@@ -321,7 +321,7 @@ test.describe('phone 390', () => {
     await page.getByTestId('hear-btn').click();
     const pop = page.getByTestId('hear-pop');
     await expect(pop).toContainText('Tone');
-    await expect(pop).toContainText('198 Hz'); // the middle of 170 to 230 Hz
+    await expect(pop).toContainText('201 Hz'); // the middle of 175 to 230 Hz
     await pop.getByRole('button', { name: /tone/i }).click();
     await expect(
       pop.getByRole('button', { name: /^Stop voice/ }),

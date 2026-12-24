@@ -74,8 +74,8 @@ describe('heard-as table', () => {
     ]);
   });
   it('is in the reference table row for row', () => {
-    const ref = json('app/public/data/reference.json');
-    const file = json('data/heard/map_heard.v1.json');
+    const ref = json('data/app/voices.json');
+    const file = json('data/reference/heard.json');
     expect(ref.n).toBe(file.n);
     expect(Object.keys(ref.heard).sort()).toEqual(['at', 'hi', 'less', 'lo']);
     for (const k of ['less', 'at', 'lo', 'hi'] as const)

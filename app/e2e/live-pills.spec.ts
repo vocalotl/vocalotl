@@ -70,10 +70,10 @@ const watch = (page: Page) =>
         const hz = Number(number);
         const fits =
           word === 'Below'
-            ? hz <= 170
+            ? hz <= 175
             : word === 'Above'
               ? hz >= 230
-              : hz >= 170 && hz <= 230;
+              : hz >= 175 && hz <= 230;
         if (!fits) bad(`${word} beside ${number}`);
         if (!chart.includes(`Now ${number} hertz. ${long}.`))
           bad(`${word} ${number}: chart says ${chart}`);

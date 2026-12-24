@@ -57,6 +57,8 @@ jobs:
         run: python3 -m pip install --quiet numpy pandas && python3 data/test_measures.py
       - name: The app's test figures are the results files' (data/app/evidence.json), with no group under 10
         run: python3 -I data/evidence/build.py --check && python3 -I data/evidence/test_build.py
+      - name: The map voices and presets the app reads are what data/reference/build.py gives, blanked voices empty
+        run: python3 -I data/reference/build.py --check && python3 -I data/reference/test_build.py
       - name: Map dimensions script on synthetic sessions
         run: python3 bench/test_map_dimensions.py
       - name: Map dimensions round 2 script on synthetic sessions

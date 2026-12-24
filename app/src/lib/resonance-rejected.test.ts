@@ -14,8 +14,6 @@ const ref: Reference = {
   n: 2,
   f0: [200, 120],
   scale: [0.8, 1.2],
-  lo: [0, 0],
-  hi: [0, 0],
   label: ['F', 'M'],
   corpus: ['x', 'x'],
   clip: ['c0', 'c1'],

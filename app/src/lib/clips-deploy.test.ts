@@ -1,4 +1,4 @@
-// The deployed clip set must equal the clips reference.json names (scripts/clips.mjs, run by pages.yml after prepare-data).
+// The deployed clip set must equal the clips voices.json names (scripts/clips.mjs, run by pages.yml after prepare-data).
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -72,10 +72,7 @@ describe('deployed clips', () => {
     expect(c.m4a.unreferenced).toEqual(['x-1']);
   });
   it('the real build data: every referenced clip name is well formed', () => {
-    const f = path.join(
-      import.meta.dirname,
-      '../../public/data/reference.json',
-    );
+    const f = path.join(import.meta.dirname, '../../public/data/voices.json');
     if (!fs.existsSync(f)) return;
     const ref = JSON.parse(fs.readFileSync(f, 'utf8'));
     expect(ref.clip.length).toBe(ref.n);

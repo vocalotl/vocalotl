@@ -1,13 +1,13 @@
 // Which reference clips the site deploys. The release `clips-v2` holds a clip for every speaker chosen by data/clips/select.py,
 // including speakers later excluded from the reference table (data/validation/exclusions.json). The app only plays the clips that
-// reference.json names, so the build keeps exactly those: `pruneClips` deletes the rest from the working copy (never from the
+// voices.json names, so the build keeps exactly those: `pruneClips` deletes the rest from the working copy (never from the
 // release) and `compareClips` is the check that both sets are equal.
 import fs from 'node:fs';
 import path from 'node:path';
 
 export const CLIP_FORMATS = { webm: 'webm', m4a: 'm4a' };
 
-/** Clip names that reference.json refers to (its `clip` column, '' = no clip). */
+/** Clip names that voices.json refers to (its `clip` column, '' = no clip). */
 export function referencedClips(reference) {
   return new Set(reference.clip.filter((c) => c !== ''));
 }
@@ -59,7 +59,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const root = path.resolve(import.meta.dirname, '..');
   const clipsDir = path.resolve(dir ?? path.join(root, 'public/clips'));
   const reference = JSON.parse(
-    fs.readFileSync(path.join(root, 'public/data/reference.json'), 'utf8'),
+    fs.readFileSync(path.join(root, 'public/data/voices.json'), 'utf8'),
   );
   const report = checkClips(clipsDir, reference, { prune: mode === 'prune' });
   let bad = false;
@@ -74,7 +74,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
       console.error(
         `clips/${fmt}: unreferenced ${r.unreferenced.slice(0, 5).join(', ')}; missing ${r.missing.slice(0, 5).join(', ')}`,
       );
-    console.error('clips: deployed clips and reference.json differ');
+    console.error('clips: deployed clips and voices.json differ');
     process.exit(1);
   }
 }

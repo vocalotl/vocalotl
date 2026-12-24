@@ -16,7 +16,7 @@ DUR = {"librispeech": (4.0, 20.0), "vctk": (2.0, 20.0)}
 
 def map_voices():
     """Keys of the voices on the app's map (app/scripts/prepare-data.mjs), in its order."""
-    return json.load(open(os.path.join(V.REPO, "data/heard/map_heard.v1.json")))["key"]
+    return json.load(open(os.path.join(V.REPO, "data/reference/heard.json")))["key"]
 
 
 def spread(items, n):

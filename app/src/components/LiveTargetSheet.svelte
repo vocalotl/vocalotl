@@ -21,6 +21,7 @@
     PRESET_IDS,
     PRESET_NAME,
     PRESET_SHORT,
+    PRESET_TICKS,
     type PresetId,
     resolvePitch,
     type CustomAim,
@@ -172,7 +173,7 @@
   };
   const showRange = $derived(key === 'custom' && custom.aim === 'range');
   const ticks = $derived(
-    [95, 145, 170, 230].filter((v) => v >= axis[0] && v <= axis[1]),
+    PRESET_TICKS.filter((v) => v >= axis[0] && v <= axis[1]),
   );
   const labelW = (k: PresetId) => PRESET_SHORT[k].length * 8 + 6;
   const labelHidden = (k: PresetId) => {

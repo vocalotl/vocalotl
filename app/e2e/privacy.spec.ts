@@ -104,7 +104,7 @@ test("fresh visit: only the site's own files, GET only, no query strings, no bod
     'bakery.txt',
     'storm.txt',
     'm3_model.json',
-    'reference.json',
+    'voices.json',
   ])
     expect(names, `preloaded ${f}`).toContain(f);
 

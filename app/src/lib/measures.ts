@@ -18,6 +18,8 @@ export interface Definition {
   decimals: number;
   /** Shown with its sign. */
   signed?: boolean;
+  /** Fields of data/validation/exclusions.json that empty it on a map voice. */
+  blank?: { cue_blanks: string[] };
   least?: {
     voiced_s?: number;
     vowel_categories?: number;

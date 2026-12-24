@@ -78,7 +78,7 @@ def choose(utts, target, rainbow=False):
 
 
 def main(ls, vctk, out):
-    want = json.load(open(os.path.join(V.REPO, "data/heard/map_heard.v1.json")))["key"]
+    want = json.load(open(os.path.join(V.REPO, "data/reference/heard.json")))["key"]
     target = {}
     for c in ("librispeech", "vctk"):
         for s, r in V.speaker_table(c, "v3").items():

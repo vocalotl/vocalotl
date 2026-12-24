@@ -26,8 +26,6 @@ function cloud(n: number): Reference {
     n,
     f0: [],
     scale: [],
-    lo: [],
-    hi: [],
     label: [],
     corpus: [],
     clip: [],
@@ -106,8 +104,6 @@ describe('Delaunay picking', () => {
       n: 4,
       f0: [150, 150, 150, 300],
       scale: [1, 1, 1, 1.2],
-      lo: [],
-      hi: [],
       label: ['F', 'F', 'M', 'M'],
       corpus: [],
     };

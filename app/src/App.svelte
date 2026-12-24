@@ -242,7 +242,7 @@
     applyTheme(theme);
     const loads: Promise<unknown>[] = [];
     loads.push(
-      loadReference(`${base}data/reference.json`).then(
+      loadReference(`${base}data/voices.json`).then(
         (r) => (reference = r),
         () => (flow.error = NO_VOICES),
       ),
