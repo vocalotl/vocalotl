@@ -1,14 +1,21 @@
-// Cue parity between the app and the batch pipeline that produced the model's training cues (crates/pipeline, `vocalotl-cues`).
-// The golden `tests/fixtures/parity/model_cues.json` is the pipeline's output (crates/pipeline/tests/app_cues.rs) on the Rainbow Passage
-// part of the synthetic fixture, clean and with mains hum added. The app path runs on the same audio. Both use the same dsp code (the
-// pipeline natively, the app as WASM); what can differ is the alignment: the pipeline aligns strictly (every word is in its dictionary),
-// the app with the robust graph a person's reading needs. Tolerances below are what that difference allowed on this fixture, with margin.
+// One recording through the app's path (dsp.wasm, analysis.ts) and through the batch pipeline that produced the map's and
+// the model's values (crates/pipeline, `vocalotl-cues`): all seven measurements of data/measures.json, each read from the
+// field that file names on both sides. The golden `tests/fixtures/parity/model_cues.json` is the pipeline's output
+// (crates/pipeline/tests/app_cues.rs) on the Rainbow Passage part of the synthetic fixture, clean and with mains hum added.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { analyzeRecording, createEngines, type Engines } from './analysis';
+import {
+  analyzeRecording,
+  createEngines,
+  type Cues,
+  type Engines,
+} from './analysis';
 import { parseWav } from './audio';
-import { cueVector, estimateM3, type M3Model } from './m3';
+import { DEFAULTS } from '@align/align.js';
+import { cueVector, estimateM3, type M3Cue, type M3Model } from './m3';
+import { CUE_IDS, MEASURES } from './measures';
+import { semitones, stToHz } from './units';
 
 const data = (f: string) => resolve(process.cwd(), 'public/data', f);
 const golden = JSON.parse(
@@ -57,11 +64,17 @@ beforeAll(async () => {
   )!.samples;
 });
 
-/** Stated tolerance, absolute, in the model's units (semitones, ln units). Same code on the same audio; what differs is the alignment
- *  (strict in the pipeline, robust in the app). With the aligner retrained on our own MFA labels (2026-12-18) the two decodes no longer
- *  pick identical frames on this fixture: measured app minus pipeline, clean / hum, f0_med -0.0075 / -0.0095 st, f0_p90 +0.020 / +0.004 st,
- *  f0_sd +0.007 / +0.009 st, ln_s -0.0003 / -0.0002; f2n, ln_speak and vdisp below 1e-12. Tolerances: about 2.5x the largest of these. */
-const TOL: Record<string, number> = {
+/** Margins, absolute, in the model's units (semitones, ln units), measured on this fixture, clean and hum.
+ *
+ *  With one alignment for both, the two paths are the same measurement: the largest difference seen is 3e-13 (floating
+ *  rounding). That is `ROUNDING`, and it holds for all seven.
+ *
+ *  In use the app aligns with the robust graph a person's reading needs and the pipeline strictly, so a few vowel and
+ *  speech frames differ. Measured app minus pipeline, clean / hum: f0_med -0.0075 / -0.0095 st, f0_p90 +0.020 / +0.004 st,
+ *  f0_sd +0.007 / +0.009 st, ln_s -0.0003 / -0.0002; f2n, ln_speak and vdisp below 1e-12. `ALIGNED_APART` is about 2.5x
+ *  the largest of these. */
+const ROUNDING = 1e-9;
+const ALIGNED_APART: Record<M3Cue, number> = {
   f0_med: 0.05,
   f0_p90: 0.05,
   f0_sd: 0.05,
@@ -70,30 +83,72 @@ const TOL: Record<string, number> = {
   ln_speak: 1e-6,
   vdisp: 1e-6,
 };
+/** The pipeline's aligner settings (crates/align/src/decode.rs `Params::strict`), for the app's aligner. */
+const STRICT = { skip: 1e9, rep: 1e9, back: 0, garb: 0, enter: 0, garbOn: 0 };
+
+/** Both sides in the model's units, the fields taken from data/measures.json. */
+const fromApp = (cues: Cues, id: M3Cue) => {
+  const { app, model: unit } = MEASURES[id];
+  const v = cues[app as keyof Cues] as number;
+  return unit === 'st'
+    ? semitones(v, stToHz(0))
+    : unit === 'ln'
+      ? Math.log(v)
+      : v;
+};
+const fromTable = (row: Record<string, number>, id: M3Cue, field?: string) => {
+  const { table, model: unit } = MEASURES[id];
+  const v = row[field ?? table!];
+  return unit === 'ln' ? Math.log(v) : v; // the tables' pitch fields are semitones already
+};
+
+function analyse(variant: 'clean' | 'hum', strict: boolean) {
+  const own = { ...DEFAULTS };
+  if (strict) Object.assign(DEFAULTS, STRICT);
+  try {
+    return analyzeRecording(eng, passage(variant === 'hum'), 16000);
+  } finally {
+    Object.assign(DEFAULTS, own);
+  }
+}
 
 describe.each(['clean', 'hum'] as const)(
-  'app cues equal the pipeline cues (%s)',
+  'the app and the batch pipeline on one recording (%s)',
   (variant) => {
-    it('every model cue (and the stored H1*-H2* and CPPS) is within its tolerance', () => {
+    it('agree on all seven to floating rounding when they align alike', () => {
       const g = golden[variant];
-      const r = analyzeRecording(eng, passage(variant === 'hum'), 16000);
+      const { cues } = analyse(variant, true);
+      expect(CUE_IDS).toHaveLength(7);
+      for (const id of CUE_IDS) {
+        const diff = fromApp(cues, id) - fromTable(g, id);
+        expect(Math.abs(diff), `${id} ${diff}`).toBeLessThanOrEqual(ROUNDING);
+      }
+    });
+
+    it('would not agree had the table field been the ungated pitch', () => {
+      const g = golden[variant];
+      const { cues } = analyse(variant, true);
+      for (const id of ['f0_med', 'f0_p90', 'f0_sd'] as const) {
+        const ungated = MEASURES[id].table!.replace('f0g_', 'f0_');
+        expect(ungated).not.toBe(MEASURES[id].table);
+        const diff = fromApp(cues, id) - fromTable(g, id, ungated);
+        expect(Math.abs(diff), `${id} ${diff}`).toBeGreaterThan(ROUNDING);
+      }
+    });
+
+    it('stay within the stated margins with the aligner settings in use', () => {
+      const g = golden[variant];
+      const r = analyse(variant, false);
       const { values } = cueVector(r.cues, model);
-      const want: Record<string, number> = {
-        f0_med: g.f0g_median_st_re100,
-        f0_p90: g.f0g_p90_st_re100,
-        f0_sd: g.f0g_sd_st,
-        ln_s: Math.log(g.scale),
-        f2n: g.f2_norm_median,
-        ln_speak: Math.log(g.s_peak_hz_median),
-        vdisp: g.vowel_dispersion,
-      };
       const diffs: Record<string, number> = {};
-      for (const k of Object.keys(TOL)) {
-        const got = (values as Record<string, number>)[k];
-        expect(Number.isFinite(got), `${k} is computed`).toBe(true);
-        diffs[k] = got - want[k];
-        expect(Math.abs(diffs[k]), `${variant} ${k}`).toBeLessThanOrEqual(
-          TOL[k],
+      for (const id of CUE_IDS) {
+        const got = fromApp(r.cues, id);
+        expect(Number.isFinite(got), `${id} is computed`).toBe(true);
+        // what the model is given is this same value
+        expect((values as Record<string, number>)[id], id).toBeCloseTo(got, 9);
+        diffs[id] = got - fromTable(g, id);
+        expect(Math.abs(diffs[id]), `${variant} ${id}`).toBeLessThanOrEqual(
+          ALIGNED_APART[id],
         );
       }
       console.log('app minus pipeline', variant, JSON.stringify(diffs));
