@@ -67,7 +67,7 @@ One definition each, as svg and as a legend mark, for the map, the strips, Progr
 | `Legend`      | `Mark` and a word, one gap                                                                                                                                                    |
 | `Tip`         | the box beside a picked point: map and Progress                                                                                                                               |
 
-`VoiceRange`, `VoiceShapes` and `MeasureRow` are approved ([mockup](mockups/map-measures-final.html), build notes under `?view=notes`) and in the map's voice panel. `HeardRange` keeps its scale and words and draws `VoiceRange`; `HeardKey` goes. Other screens take them from there.
+`VoiceRange`, `VoiceShapes` and `MeasureRow` are approved ([mockup](mockups/map-measures-final.html), build notes under `?view=notes`) and in the map's voice panel. `HeardRange` keeps its scale and words and draws `VoiceRange`; `HeardKey` is gone. Other screens take them from there.
 
 The map, the pitch chart, the strips and the calendar stay in `components/` and are made of these.
 
