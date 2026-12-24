@@ -8,7 +8,7 @@ from collections import defaultdict
 
 def load(splits_path, jsonl_paths):
     """Return {speaker: {'sex','fold','sessions':[dict ordered by session index]}}; one dict per session line.
-    Folds come from the public split file (data/splits/m3_speakers_commonvoice.json)."""
+    Folds come from the split file (data/splits/m3_speakers_commonvoice.json; private, data/private_files.py)."""
     fold = {
         s["speaker"]: str(s["fold"])
         for s in json.load(open(splits_path))["speakers"]
