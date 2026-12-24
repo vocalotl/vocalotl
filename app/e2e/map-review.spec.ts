@@ -238,3 +238,18 @@ for (const [width, text] of [
       await shot(page, `title-${clip}-${width}-${text}`);
       expect(await headFaults(page)).toEqual([]);
     });
+
+test('the phone sheet: another voice starts at the top, and scrolling past its end leaves the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  await start(page, 'on');
+  await openMap(page, `?voice=${await voice(page, 'clear')}`);
+  const panel = page.getByTestId('inspector');
+  await expect(panel).toHaveCSS('overscroll-behavior-y', 'contain');
+  await panel.getByRole('button', { name: 'More measurements' }).click();
+  const top = () => panel.evaluate((p) => p.scrollTop);
+  await panel.evaluate((p) => (p.scrollTop = p.scrollHeight));
+  await expect.poll(top).toBeGreaterThan(100);
+  await page.getByTestId('plot').focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(top).toBe(0);
+});

@@ -243,9 +243,6 @@
     "look": 16,
     "typed-type": 2
   },
-  "components/MetricCard.svelte": {
-    "look": 22
-  },
   "components/NcIcon.svelte": {
     "look": 1
   },
