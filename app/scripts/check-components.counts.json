@@ -259,11 +259,6 @@
     "typed-breakpoint": 1,
     "text-switch": 1
   },
-  "components/SessionHeader.svelte": {
-    "raw-control": 1,
-    "look": 14,
-    "typed-size": 1
-  },
   "components/SessionMapCard.svelte": {
     "raw-control": 1,
     "look": 5

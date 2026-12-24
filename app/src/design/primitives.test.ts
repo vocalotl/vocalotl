@@ -33,7 +33,6 @@ import RangeSlider from './RangeSlider.svelte';
 import Row from './Row.svelte';
 import Tip from './Tip.svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
-import DisclosureChip from './DisclosureChip.svelte';
 import FocusHeader from './FocusHeader.svelte';
 import GroupMark from './GroupMark.svelte';
 import IconBadge from './IconBadge.svelte';
@@ -201,11 +200,10 @@ describe('Chip', () => {
   });
 });
 
-describe('DisclosureChip', () => {
-  it('says what it opens and whether it is open', async () => {
+describe('Chip that opens a panel', () => {
+  it('says what it opens, whether it is open and how its subject is', async () => {
     const onclick = vi.fn();
-    const { rerender } = render(DisclosureChip, {
-      open: false,
+    const { container, rerender } = render(Chip, {
       controls: 'panel',
       tone: 'warn',
       onclick,
@@ -214,11 +212,24 @@ describe('DisclosureChip', () => {
     const c = button('5 of 8 fine');
     expect(c).toHaveAttribute('aria-controls', 'panel');
     expect(c).toHaveAttribute('aria-expanded', 'false');
-    expect(c).toHaveClass('warn');
+    expect(c).not.toHaveAttribute('aria-pressed');
+    expect(c).toHaveClass('opens', 'warn');
+    expect(container.querySelector('.lead svg')).not.toBeNull();
+    expect(container.querySelector('.lucide-chevron-down')).not.toBeNull();
     await fireEvent.click(c);
     expect(onclick).toHaveBeenCalledOnce();
     await rerender({ open: true });
     expect(c).toHaveAttribute('aria-expanded', 'true');
+  });
+  it('a plain action has its own icon and no chevron', () => {
+    const { container } = render(Chip, {
+      controls: 'panel',
+      tone: 'more',
+      icon,
+      children: text('Compare'),
+    });
+    expect(container.querySelector('.lucide-star')).not.toBeNull();
+    expect(container.querySelector('.lucide-chevron-down')).toBeNull();
   });
 });
 

@@ -303,7 +303,12 @@
   });
   const settle = new Settle(NO_PITCH, 300, (a, b) => a.status === b.status && a.met === b.met);
   const announcer = new Announcer();
-  const breathSettle = new Settle(NO_BREATH, 1000, (a, b) => a.state === b.state && a.verdict === b.verdict);
+  const breathSettle = new Settle(
+    NO_BREATH,
+    1000,
+    (a, b) => a.state === b.state && a.verdict === b.verdict,
+    (a, b) => a.state === b.state,
+  );
   const breath = $derived.by(() => {
     void tick;
     return session ? session.breath : retry ? null : heldBreath;
