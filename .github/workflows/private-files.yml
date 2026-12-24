@@ -1,0 +1,31 @@
+# The checks that public CI runs without the private Common Voice files (data/private_files.json), here with them: hashes, and no real speaker id
+# in the tree. Counts and file names only; no artifact, no cache.
+name: private-files
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "data/private_files.*"
+      - "data/validation/tests/test_private_files.py"
+      - ".github/workflows/private-files.yml"
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
+      - run: python3 -I data/private_files.py check
+      - run: python3 -I data/validation/tests/test_private_files.py
+      - run: python3 -I data/cues/public_ids.py check data/cues/commonvoice.speakers.*.public.jsonl
+      - run: python3 -I bench/real/test_lists.py
+      - run: python3 -I bench/cvsurvey/test_cvsurvey.py
+      - run: python3 -m pip install --quiet numpy && python3 bench/bandheard/test_score.py && python3 bench/bandheard/test_score2.py

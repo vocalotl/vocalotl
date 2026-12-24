@@ -270,3 +270,5 @@ The model was fitted on all dev folds (including these speakers' pooled lines an
 ## Note (2026-12-23): the public Common Voice table changed after this study
 
 The table read here, `data/cues/commonvoice.speakers.v3.public.jsonl` with sha256 f1fb60b6…, is the one at commit 0f19a83. On 2026-12-23 its speaker ids were replaced, its accents removed and its lines reordered (`data/cues/README.md`); no measurement changed. The workflow now restores the original ids and line order on the runner, which gives the script the same reference rows. The results above stand; nothing was scored again.
+
+Since 2026-12-24 that table is kept privately (`data/private_files.json`); the workflow fetches it from there.

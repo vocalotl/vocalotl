@@ -1,8 +1,8 @@
 # M3b test on Common Voice (bench/PREREGISTRATION_v3.md, Amendment 6).  Common Voice audio, clips, per-clip tokens and per-speaker hum flags live only in the private
-# release `m3b-cv-test` of vocalotl/vocalotl-data (GH_TOKEN = DATA_REPO_TOKEN); artifacts hold hashed ids and counts only.
-#   mode=draw    reads the tsv tables of the archives, applies the session rule and the draw; public artifact `m3b-cv-list` (the registration, commit it as
-#                bench/real/m3b_test_list_v3_commonvoice.json); the private selection (clip paths) goes to the release
-#   mode=tokens  needs the committed list; fetches the selected clips, vocalotl-tokens + R4 hum detection, uploads tokens and flags privately; public artifact `m3b-cv-counts`
+# release `m3b-cv-test` of vocalotl/vocalotl-data (GH_TOKEN = DATA_REPO_TOKEN); artifacts hold counts only.
+#   mode=draw    reads the tsv tables of the archives, applies the session rule and the draw; the list (the registration: commit its sha256, data/private_files.json)
+#                and the selection (clip paths) go to the private release
+#   mode=tokens  needs the list (data/private_files.py); fetches the selected clips, vocalotl-tokens + R4 hum detection, uploads tokens and flags privately; public artifact `m3b-cv-counts`
 #   mode=score   the one scoring run (lead only): m3b apply + m3b_report.py on the private tokens; public artifact `m3b-cv-report` (aggregates); the CSV and flags stay private
 name: cv-m3b-test
 on:
@@ -48,6 +48,10 @@ jobs:
         run: |
           gh api repos/$DATA_REPO --jq '[.full_name,.private,.permissions]|tostring' || echo "repo not reachable with this token"
           gh api repos/$DATA_REPO/releases --jq '.[].tag_name' || echo "releases not listable"
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Draw (tables only)
         timeout-minutes: 280
         env:
@@ -57,13 +61,8 @@ jobs:
           gh release download cv-r3 -R $DATA_REPO -p drop_clients.json -D . --clobber
           python3 -I bench/real/cv_m3b_test.py draw --datasets "${{ inputs.datasets }}" --drop-clients drop_clients.json \
             --out-list m3b_test_list_v3_commonvoice.json --out-private m3b_cv_selection.json --work work_draw | tee draw.log
-          gh release upload $TAG m3b_cv_selection.json -R $DATA_REPO --clobber
-          rm -f m3b_cv_selection.json drop_clients.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: m3b-cv-list
-          path: m3b_test_list_v3_commonvoice.json
-          retention-days: 90
+          gh release upload $TAG m3b_cv_selection.json m3b_test_list_v3_commonvoice.json -R $DATA_REPO --clobber
+          rm -f m3b_cv_selection.json m3b_test_list_v3_commonvoice.json drop_clients.json
 
   plan:
     if: ${{ inputs.mode == 'tokens' }}
@@ -74,6 +73,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - id: m
         env:
           DATASETS: ${{ inputs.datasets }}
@@ -184,6 +187,10 @@ jobs:
       - name: Build m3b
         working-directory: crates/dsp
         run: cargo build --release --example m3b
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Score (frozen models, M3B_MIN_DUR=0.04)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}

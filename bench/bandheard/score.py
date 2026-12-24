@@ -87,12 +87,19 @@ def of(cells, field, but=False):
     return P.share((n - k, n), (m - j, m)) if but else P.share((k, n), (j, m))
 
 
+class Labels(dict):
+    def __missing__(self, key):  # never names the speaker
+        sys.exit(f"no label for a speaker of {key[0]}; first run data/private_files.py")
+
+
 def labels():
-    out = {}
+    """Labels of the dev speakers. The Common Voice split is private: without it there are none of its speakers."""
+    out = Labels()
     for name in ("m3_speakers", "m3_speakers_commonvoice"):
-        for s in json.load(open(os.path.join(ROOT, f"data/splits/{name}.json")))[
-            "speakers"
-        ]:
+        path = os.path.join(ROOT, f"data/splits/{name}.json")
+        if name.endswith("commonvoice") and not os.path.exists(path):
+            continue
+        for s in json.load(open(path))["speakers"]:
             if str(s["fold"]) in "01234":
                 out[(s["corpus"], str(s["speaker"]))] = s["label"]
     return out

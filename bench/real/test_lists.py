@@ -30,8 +30,10 @@ def test_every_locked_list_member_is_excluded():
         load("bench/real/test_list_v2.json")["vctk"],
         load("bench/real/test_list_v3.json")["librispeech"],
         load("bench/real/m3b_test_list_v3.json")["libri"],
-        load("bench/real/m3b_test_list_v3_commonvoice.json")["sex"],
     ]
+    cv = "bench/real/m3b_test_list_v3_commonvoice.json"
+    if os.path.exists(os.path.join(REPO, cv)):  # private: data/private_files.py
+        members.append(load(cv)["sex"])
     for m in members:
         assert m and set(m) <= ids
 
@@ -53,12 +55,13 @@ def test_new_list_counts_as_locked_and_draw_exclusions_do_not():
                     "libri": {"11": "dev-clean"},
                     "vctk": ["p999"],
                     "excluded_vctk": ["p998"],
+                    "sex": {"made-up": "F"},
                 },
                 f,
             )
         with open(os.path.join(d, lists.DEV_LISTS[0]), "w") as f:
             json.dump({"libri": {"22": "dev-clean"}}, f)
-        assert lists.locked_ids(d) == {"11", "p999"}
+        assert lists.locked_ids(d) == {"11", "p999", "made-up"}
 
 
 def test_libri_halves_reads_no_locked_speaker():

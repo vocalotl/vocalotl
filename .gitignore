@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 node_modules/
+# kept privately (data/private_files.json); data/private_files.py puts them here in a private run
+/data/splits/*commonvoice*
+/data/validation/band_limited_commonvoice.json
+/bench/real/*_commonvoice.json
+/data/cues/commonvoice.speakers.*
