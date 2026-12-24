@@ -219,7 +219,7 @@ async function seeded(page: Page, found: Found, tag: string) {
   ];
   await store(page, list, {});
   const voice = await page.evaluate(async () => {
-    const r = await (await fetch('./data/reference.json')).json();
+    const r = await (await fetch('./data/voices.json')).json();
     return (r.clip as string[]).find(
       (c, i) => c && !r.heard.less[i] && r.heard.lo[i] >= 0.3,
     ) as string;
