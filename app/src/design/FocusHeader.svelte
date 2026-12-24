@@ -149,14 +149,14 @@
   .st {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
   }
   .n {
     display: grid;
     place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     border: 1.5px solid var(--border-strong);
     font-size: var(--fs-xs);
     font-weight: var(--fw-bold);
@@ -171,7 +171,7 @@
   }
   .cur .n {
     border-color: var(--accent);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
   .ln {

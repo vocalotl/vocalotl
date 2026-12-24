@@ -203,7 +203,7 @@
   }
   .why summary {
     cursor: pointer;
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   @media (max-width: 1100px) {
     .checks {

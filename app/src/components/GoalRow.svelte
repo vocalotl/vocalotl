@@ -47,7 +47,7 @@
     height: 44px;
     border-radius: var(--r-md);
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .chev {
     display: grid;

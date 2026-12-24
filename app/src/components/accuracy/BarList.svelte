@@ -37,6 +37,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
+    container-type: inline-size;
   }
   li {
     display: grid;
@@ -46,11 +47,11 @@
   }
   .bl {
     display: flex;
-    gap: 6px;
+    gap: var(--sp-icon);
   }
   .bl :global(svg) {
     flex: none;
-    margin-top: 4px;
+    margin-top: var(--sp-1);
   }
   b {
     font-variant-numeric: tabular-nums;
@@ -78,6 +79,12 @@
   @media (forced-colors: active) {
     i {
       forced-color-adjust: none;
+    }
+  }
+  /* large text or a narrow card: the value stands under its label */
+  @container (max-width: 14rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

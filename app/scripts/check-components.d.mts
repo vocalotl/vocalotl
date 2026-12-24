@@ -1,25 +1,16 @@
-export interface Finding {
-  rule: 'raw-button' | 'raw-primitive' | 'leaking-style' | 'css-import';
-  line: number;
-  what: string;
-}
-export function checkSource(source: string): Finding[];
+import type { Finding, Rule } from './component-rules.mjs';
+
+export type Counts = Record<string, Partial<Record<Rule, number>>>;
+export function checkFolder(src: string): Record<string, Finding[]>;
+export function count(byFile: Record<string, Finding[]>): Counts;
 export function compare(
   byFile: Record<string, Finding[]>,
-  allow: Record<string, Record<string, number | string>>,
+  counts: Counts,
 ): string[];
-export function checkFolder(src: string): Record<string, Finding[]>;
-export interface Unstyled {
-  file: string;
-  line: number;
-  name: string;
-}
-export function unstyledClasses(
-  components: Record<string, string>,
-  sheets: string[],
-): Unstyled[];
-export function compareClasses(
-  found: Unstyled[],
-  allow: Record<string, Record<string, string>>,
-): string[];
-export function checkClasses(src: string): Unstyled[];
+export function lower(
+  byFile: Record<string, Finding[]>,
+  counts: Counts,
+): Counts;
+export function totals(counts: Counts): Record<Rule, number>;
+export function risen(before: Counts, after: Counts): string[];
+export function write(counts: Counts): string;

@@ -44,7 +44,7 @@
   }
   .clear {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .nc {
     border: 1.5px dashed var(--border-strong);

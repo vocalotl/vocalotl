@@ -107,7 +107,7 @@
     --rc: var(--you);
     position: relative;
     height: 32px;
-    margin: 0 12px;
+    margin: 0 var(--sp-3);
   }
   .voice {
     --rc: var(--accent);
@@ -219,7 +219,7 @@
   }
   .small .lane {
     height: 20px;
-    margin: 0 8px;
+    margin: 0 var(--sp-2);
   }
   .small .trk {
     left: -8px;

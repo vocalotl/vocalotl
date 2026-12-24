@@ -676,7 +676,7 @@
     cursor: pointer;
   }
   svg:focus-visible {
-    outline: 3px solid var(--focus);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
   /* a pointer press focuses the map without a ring (a keyboard press brings it back) */
@@ -712,7 +712,7 @@
   }
   .startlab {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     fill: var(--text);
     paint-order: stroke;
     stroke: var(--surface);
@@ -727,7 +727,7 @@
   .dir {
     fill: var(--text);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
   }
   .halo {
     paint-order: stroke;

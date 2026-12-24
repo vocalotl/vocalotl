@@ -94,6 +94,8 @@ jobs:
           command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
           python3 -m pip install --quiet pytest
           python3 -m pytest bench/vq_device -q
+      - name: Heard as on poor recordings (speaker lists, filters, noise and both scorers, on made-up takes)
+        run: python3 bench/bandheard/test_score.py && python3 bench/bandheard/test_score2.py
   crates:
     runs-on: ubuntu-latest
     steps:

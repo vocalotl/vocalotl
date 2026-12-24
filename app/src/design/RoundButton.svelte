@@ -64,7 +64,7 @@
     cursor: default;
   }
   .round:focus-visible {
-    outline: 3px solid var(--focus);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
 </style>

@@ -188,10 +188,10 @@
   .ptag {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     height: 32px;
     margin-top: var(--sp-2);
-    padding: 0 var(--sp-3) 0 4px;
+    padding: 0 var(--sp-3) 0 var(--sp-1);
     border-radius: var(--r-full);
     background: var(--surface-2);
     font-size: var(--fs-sm);
@@ -235,7 +235,7 @@
     text-decoration: none;
   }
   .back:focus-visible {
-    outline: 3px solid var(--focus);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
   .mark {

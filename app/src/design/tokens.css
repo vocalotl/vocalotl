@@ -1,6 +1,6 @@
 /* vocalotl design tokens, v3 (design pass, 2026-12-12). Source of truth: docs/design/design-system.md.
    Light theme first; dark via prefers-color-scheme unless the user picked a theme ([data-theme]).
-   Copied from docs/design/tokens.css (approved design v3) plus the dark block under the media query and the legacy aliases at the end.
+   Copied from docs/design/tokens.css (approved design v3) plus the dark block under the media query.
    Every text and UI pair is WCAG 2.1 AA; ratios are listed in design-system.md, section "Colour".
    Data colours (female, male, accent-data) pass the dataviz validate_palette.js all-pairs gates. */
 
@@ -29,6 +29,7 @@
   --fs-2xl: 1.75rem; /* 28 px: page titles */
   --fs-3xl: 2.25rem; /* 36 px: metric values */
   --fs-4xl: 3rem; /* 48 px: hero metric (Result), onboarding title */
+  --lh-none: 1; /* one-line metric values */
   --lh-tight: 1.15;
   --lh-snug: 1.3;
   --lh-body: 1.5;
@@ -37,9 +38,12 @@
   --fw-semibold: 600;
   --fw-bold: 700;
   --tracking-display: -0.01em;
+  --tracking-metric: -0.03em; /* metric values */
+  --tracking-label: 0.06em; /* uppercase labels in cards */
   --measure: 38rem; /* longest line of running text */
 
   /* Spacing: 4 px base. */
+  --sp-icon: 6px; /* between an icon and its word */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -82,6 +86,7 @@
   --dur-slow: 300ms; /* side panel, bottom sheet, dialog in */
   --dur-chart: 450ms; /* chart domain change (zoom buttons, filter), point drop-in */
   --dur-count: 600ms; /* number tween on a new result */
+  --dur-pulse: 1.6s; /* the slow ring while the microphone opens */
 
   /* Z layers. */
   --z-sticky: 10;
@@ -257,33 +262,4 @@
     --dur-chart: 0ms;
     --dur-count: 0ms;
   }
-}
-
-/* Legacy aliases: the screens built before design v3 (restyled in steps 2 to 7) still use these names. Do not use them in new code. */
-:root {
-  --space-1: var(--sp-1);
-  --space-2: var(--sp-2);
-  --space-3: var(--sp-3);
-  --space-4: var(--sp-4);
-  --space-5: var(--sp-6);
-  --space-6: var(--sp-8);
-  --space-7: var(--sp-12);
-  --text-sm: var(--fs-sm);
-  --text-md: var(--fs-md);
-  --text-lg: var(--fs-lg);
-  --text-xl: var(--fs-xl);
-  --text-2xl: var(--fs-2xl);
-  --text-3xl: var(--fs-3xl);
-  --leading: var(--lh-body);
-  --radius-sm: var(--r-xs);
-  --radius-md: var(--r-sm);
-  --radius-lg: var(--r-lg);
-  --ease: var(--ease-standard);
-  --dur-1: var(--dur-instant);
-  --dur-2: var(--dur-base);
-  --dur-3: var(--dur-slow);
-  --border-soft: var(--border);
-  --focus: var(--focus-ring);
-  --accent-text: var(--on-accent);
-  --nav-h: var(--tabbar-h);
 }

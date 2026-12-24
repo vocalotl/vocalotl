@@ -107,14 +107,14 @@
   }
   :global(.btn.tonal) {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   :global(.btn.tonal:hover:not([disabled]):not(.busy)) {
     background: color-mix(in srgb, var(--accent) 18%, var(--surface));
   }
   :global(.btn.ghost) {
     background: transparent;
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   :global(.btn.ghost:hover:not([disabled]):not(.busy)) {
     background: var(--accent-soft);
@@ -140,11 +140,11 @@
   }
   :global(.btn.busy.busy) {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     border: 2px solid var(--accent);
     box-shadow: none;
     cursor: default;
-    animation: starting 1.6s var(--ease-standard) infinite;
+    animation: starting var(--dur-pulse) var(--ease-standard) infinite;
   }
   .btn-hold {
     display: grid;

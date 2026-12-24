@@ -257,7 +257,11 @@
             x="8"
             y="11.5"
             text-anchor="middle"
-            style="font-size: 9px; font-weight: 700; fill: var(--text)"
+            style="
+              font-size: 9px;
+              font-weight: var(--fw-bold);
+              fill: var(--text);
+            "
           >
             A
           </text></svg
@@ -447,7 +451,11 @@
                 x={r.s.x(v)}
                 y="17.5"
                 text-anchor="middle"
-                style="font-size: 10px; font-weight: 700; fill: var(--text)"
+                style="
+                  font-size: 10px;
+                  font-weight: var(--fw-bold);
+                  fill: var(--text);
+                "
                 >{l}</text
               >
             {/each}
@@ -518,7 +526,7 @@
   .legend li {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
   }
   .mk.you {
     display: inline-block;
@@ -554,7 +562,7 @@
     place-items: center;
     width: 28px;
     height: 28px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     border: 1.5px solid var(--text);
     font-weight: var(--fw-bold);
     font-size: var(--fs-sm);
@@ -576,7 +584,7 @@
     color: var(--text-muted);
   }
   .favbtn.on :global(.iconbtn) {
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .favbtn.on :global(svg) {
     fill: currentColor;

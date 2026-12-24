@@ -44,7 +44,7 @@
   button {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: 34px;
     padding: 0 var(--sp-3);
     border: 0;

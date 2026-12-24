@@ -46,7 +46,7 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: 36px;
     padding: 0 var(--sp-3);
     border-radius: var(--r-full);

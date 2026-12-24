@@ -343,9 +343,9 @@
     flex: none;
     width: 56px;
     height: 56px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .bigico.warn {
     background: var(--warn-soft);
@@ -400,7 +400,7 @@
     display: block;
     color: var(--text-muted);
     font-size: var(--fs-sm);
-    font-weight: var(--fw-regular, 400);
+    font-weight: var(--fw-regular);
   }
   .cic {
     flex: none;
@@ -469,7 +469,7 @@
   .s {
     margin-left: auto;
     color: var(--text-muted);
-    font-weight: var(--fw-regular, 400);
+    font-weight: var(--fw-regular);
     text-align: right;
   }
   .xs {

@@ -38,9 +38,9 @@
     list-style: none;
     padding: 0;
     display: grid;
-    gap: var(--space-3);
+    gap: var(--sp-3);
   }
   .flags p {
-    margin: var(--space-2) 0 0;
+    margin: var(--sp-2) 0 0;
   }
 </style>

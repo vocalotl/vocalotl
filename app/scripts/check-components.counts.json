@@ -1,0 +1,569 @@
+{
+  "App.svelte": {
+    "look": 3,
+    "typed-space": 2
+  },
+  "components/Accuracy.svelte": {
+    "raw-control": 1,
+    "look": 43,
+    "hover-style": 1,
+    "typed-space": 3
+  },
+  "components/Analysing.svelte": {
+    "typed-size": 1
+  },
+  "components/CalendarStrip.svelte": {
+    "raw-control": 1,
+    "look": 23,
+    "hover-style": 3,
+    "typed-type": 1,
+    "typed-radius": 2,
+    "typed-space": 2,
+    "unstyled-class": 1
+  },
+  "components/ClaimMark.svelte": {
+    "look": 6
+  },
+  "components/ClaimsHow.svelte": {
+    "look": 9
+  },
+  "components/ClipButton.svelte": {
+    "raw-control": 1,
+    "look": 20,
+    "hover-style": 2,
+    "typed-space": 1,
+    "typed-size": 2
+  },
+  "components/ComparePanel.svelte": {
+    "look": 7,
+    "typed-space": 1,
+    "typed-size": 2
+  },
+  "components/DeleteEverythingDialog.svelte": {
+    "raw-control": 1,
+    "headless-import": 1,
+    "raw-primitive": 3,
+    "look": 13,
+    "typed-size": 1,
+    "text-switch": 1
+  },
+  "components/DistStrip.svelte": {
+    "look": 19,
+    "typed-type": 2
+  },
+  "components/DriveChip.svelte": {
+    "raw-control": 1,
+    "look": 10
+  },
+  "components/ErrorMessage.svelte": {
+    "look": 5
+  },
+  "components/FileLink.svelte": {
+    "raw-control": 1,
+    "look": 8,
+    "hover-style": 1,
+    "typed-size": 1
+  },
+  "components/Findings.svelte": {
+    "raw-control": 2,
+    "raw-primitive": 2
+  },
+  "components/FirstUse.svelte": {
+    "raw-control": 1,
+    "look": 9,
+    "typed-size": 2
+  },
+  "components/GoalCard.svelte": {
+    "raw-control": 1,
+    "raw-primitive": 1,
+    "look": 2,
+    "css-import": 1,
+    "typed-space": 2,
+    "typed-size": 6
+  },
+  "components/GoalCompare.svelte": {
+    "raw-control": 1,
+    "drawn-mark": 4,
+    "look": 36,
+    "css-import": 1,
+    "typed-type": 6,
+    "typed-size": 2
+  },
+  "components/GoalCue.svelte": {
+    "raw-control": 3,
+    "look": 1,
+    "css-import": 1,
+    "typed-size": 1
+  },
+  "components/GoalEdit.svelte": {
+    "raw-control": 3,
+    "drawn-mark": 2,
+    "look": 37,
+    "css-import": 1,
+    "typed-type": 2,
+    "typed-space": 2,
+    "typed-size": 3,
+    "typed-breakpoint": 2
+  },
+  "components/GoalMap.svelte": {
+    "look": 27,
+    "typed-type": 3
+  },
+  "components/GoalRow.svelte": {
+    "raw-control": 1,
+    "look": 12,
+    "hover-style": 1,
+    "typed-size": 1
+  },
+  "components/GoalShell.svelte": {
+    "look": 4,
+    "typed-space": 2
+  },
+  "components/GoalStart.svelte": {
+    "raw-control": 1,
+    "drawn-mark": 1,
+    "look": 9,
+    "css-import": 1,
+    "typed-size": 1
+  },
+  "components/GoalStrip.svelte": {
+    "raw-control": 1,
+    "look": 12,
+    "css-import": 1,
+    "typed-type": 1
+  },
+  "components/HeardKey.svelte": {
+    "look": 11,
+    "typed-radius": 1,
+    "typed-space": 1,
+    "typed-size": 1
+  },
+  "components/HeardRange.svelte": {
+    "look": 15,
+    "typed-radius": 2,
+    "typed-shadow": 2,
+    "typed-space": 7
+  },
+  "components/History.svelte": {
+    "raw-control": 2,
+    "raw-primitive": 1,
+    "look": 25,
+    "hover-style": 5,
+    "typed-size": 2,
+    "typed-breakpoint": 1,
+    "text-switch": 1
+  },
+  "components/Home.svelte": {
+    "raw-control": 1,
+    "look": 11,
+    "hover-style": 1,
+    "typed-colour": 1,
+    "typed-size": 1
+  },
+  "components/HomeFirst.svelte": {
+    "look": 21,
+    "typed-type": 1,
+    "typed-size": 2,
+    "unstyled-class": 1
+  },
+  "components/HowMeasured.svelte": {
+    "raw-control": 2,
+    "look": 4,
+    "typed-size": 1
+  },
+  "components/LatestCard.svelte": {
+    "raw-control": 1,
+    "drawn-mark": 2,
+    "look": 28,
+    "typed-space": 1,
+    "typed-size": 2,
+    "unstyled-class": 1
+  },
+  "components/ListenPage.svelte": {
+    "raw-primitive": 2,
+    "look": 7,
+    "typed-radius": 1
+  },
+  "components/Live.svelte": {
+    "raw-control": 4,
+    "raw-primitive": 2,
+    "look": 66,
+    "hover-style": 3,
+    "typed-radius": 1,
+    "typed-shadow": 1,
+    "typed-space": 1,
+    "typed-size": 1
+  },
+  "components/LiveBandDefs.svelte": {
+    "look": 5
+  },
+  "components/LiveDock.svelte": {
+    "raw-control": 1,
+    "raw-primitive": 1,
+    "look": 2,
+    "typed-size": 1
+  },
+  "components/LiveDots.svelte": {
+    "look": 13,
+    "typed-type": 2
+  },
+  "components/LiveLane.svelte": {
+    "look": 23,
+    "typed-type": 1,
+    "typed-size": 2,
+    "text-switch": 1
+  },
+  "components/LiveShell.svelte": {
+    "look": 5,
+    "typed-space": 3
+  },
+  "components/LiveSwatch.svelte": {
+    "look": 9,
+    "typed-shadow": 4
+  },
+  "components/LiveTargetSheet.svelte": {
+    "raw-control": 7,
+    "raw-primitive": 1,
+    "look": 67,
+    "hover-style": 2,
+    "typed-type": 1,
+    "typed-space": 5,
+    "typed-size": 3,
+    "typed-breakpoint": 1
+  },
+  "components/LiveTrace.svelte": {
+    "look": 27,
+    "typed-type": 2
+  },
+  "components/MapAxes.svelte": {
+    "look": 8,
+    "typed-type": 2
+  },
+  "components/MapChooser.svelte": {
+    "raw-control": 2,
+    "drawn-mark": 1,
+    "look": 17,
+    "hover-style": 1,
+    "typed-space": 1
+  },
+  "components/MapFilters.svelte": {
+    "look": 2
+  },
+  "components/MapInspector.svelte": {
+    "drawn-mark": 1,
+    "look": 51,
+    "typed-type": 1,
+    "typed-space": 1,
+    "typed-size": 2,
+    "text-switch": 1
+  },
+  "components/MapList.svelte": {
+    "look": 24,
+    "typed-size": 7,
+    "text-switch": 1
+  },
+  "components/MapMark.svelte": {
+    "look": 7
+  },
+  "components/MapOverview.svelte": {
+    "look": 8,
+    "typed-colour": 1
+  },
+  "components/MapPage.svelte": {
+    "look": 1
+  },
+  "components/MapPlot.svelte": {
+    "raw-control": 1,
+    "look": 49,
+    "typed-type": 2,
+    "unstyled-class": 1
+  },
+  "components/MapTip.svelte": {
+    "drawn-mark": 2,
+    "look": 17,
+    "typed-size": 1
+  },
+  "components/MapTrail.svelte": {
+    "raw-control": 1,
+    "look": 16
+  },
+  "components/MapYou.svelte": {
+    "look": 16,
+    "typed-type": 2
+  },
+  "components/MetricCard.svelte": {
+    "look": 22
+  },
+  "components/NcIcon.svelte": {
+    "look": 1
+  },
+  "components/NearVoices.svelte": {
+    "raw-control": 3,
+    "raw-primitive": 2,
+    "look": 20,
+    "hover-style": 1,
+    "typed-size": 2,
+    "text-switch": 2
+  },
+  "components/NotSaved.svelte": {
+    "raw-primitive": 1,
+    "look": 20,
+    "typed-shadow": 1,
+    "typed-space": 1,
+    "typed-size": 1
+  },
+  "components/PassageMark.svelte": {
+    "look": 10
+  },
+  "components/PerceptionCard.svelte": {
+    "look": 40,
+    "typed-type": 1,
+    "typed-space": 3,
+    "typed-size": 8,
+    "text-switch": 3
+  },
+  "components/PerceptionWhy.svelte": {
+    "raw-control": 3,
+    "look": 39,
+    "typed-space": 2,
+    "typed-size": 2,
+    "typed-breakpoint": 1,
+    "text-switch": 1
+  },
+  "components/Progress.svelte": {
+    "raw-control": 1,
+    "raw-primitive": 2,
+    "drawn-mark": 5,
+    "look": 28,
+    "typed-space": 1,
+    "typed-size": 4
+  },
+  "components/PullBar.svelte": {
+    "look": 9,
+    "typed-radius": 1,
+    "typed-space": 2
+  },
+  "components/RangeBar.svelte": {
+    "look": 11,
+    "typed-radius": 1,
+    "typed-space": 1
+  },
+  "components/Reading.svelte": {
+    "raw-control": 3,
+    "drawn-mark": 2,
+    "look": 71,
+    "hover-style": 2,
+    "typed-colour": 2,
+    "typed-type": 3,
+    "typed-motion": 2,
+    "typed-space": 4,
+    "typed-size": 6,
+    "text-switch": 3
+  },
+  "components/RecordingChecks.svelte": {
+    "raw-control": 4,
+    "look": 27,
+    "hover-style": 1,
+    "typed-size": 1,
+    "typed-breakpoint": 1,
+    "text-switch": 1
+  },
+  "components/SessionHeader.svelte": {
+    "raw-control": 1,
+    "look": 14,
+    "typed-size": 1
+  },
+  "components/SessionMapCard.svelte": {
+    "raw-control": 1,
+    "look": 7
+  },
+  "components/SessionPage.svelte": {
+    "look": 8
+  },
+  "components/Settings.svelte": {
+    "raw-control": 6,
+    "headless-import": 1,
+    "raw-primitive": 4,
+    "look": 38,
+    "hover-style": 1,
+    "typed-shadow": 1,
+    "typed-space": 1,
+    "typed-size": 2
+  },
+  "components/SinceCard.svelte": {
+    "raw-control": 1,
+    "look": 1
+  },
+  "components/SoundCheck.svelte": {
+    "look": 43,
+    "typed-type": 1,
+    "typed-size": 7,
+    "text-switch": 3
+  },
+  "components/Sparkline.svelte": {
+    "look": 12
+  },
+  "components/StartCard.svelte": {
+    "drawn-mark": 2,
+    "look": 5
+  },
+  "components/StatusLine.svelte": {
+    "raw-primitive": 1,
+    "look": 3
+  },
+  "components/StorageDecisions.svelte": {
+    "headless-import": 1,
+    "raw-primitive": 3,
+    "look": 30,
+    "typed-space": 2,
+    "typed-size": 2
+  },
+  "components/TimeChart.svelte": {
+    "raw-control": 1,
+    "raw-primitive": 1,
+    "look": 79,
+    "typed-type": 1,
+    "typed-motion": 1,
+    "typed-size": 1
+  },
+  "components/TopBar.svelte": {
+    "raw-control": 2,
+    "look": 24,
+    "hover-style": 1,
+    "typed-colour": 1,
+    "typed-size": 1
+  },
+  "components/VoiceMap.svelte": {
+    "raw-control": 1,
+    "drawn-mark": 6,
+    "look": 26,
+    "hover-style": 1,
+    "typed-space": 2,
+    "typed-size": 5
+  },
+  "components/VoiceQuality.svelte": {
+    "raw-primitive": 1,
+    "look": 21,
+    "typed-space": 1,
+    "text-switch": 1
+  },
+  "components/VoiceQualityProgress.svelte": {
+    "raw-control": 1,
+    "drawn-mark": 5,
+    "look": 32,
+    "typed-type": 1,
+    "typed-size": 3
+  },
+  "components/Waveform.svelte": {
+    "raw-control": 2,
+    "raw-primitive": 1,
+    "look": 10,
+    "hover-style": 1,
+    "typed-radius": 1,
+    "typed-space": 1
+  },
+  "components/accuracy/AboutTests.svelte": {
+    "raw-control": 1,
+    "look": 1
+  },
+  "components/accuracy/BarList.svelte": {
+    "look": 9,
+    "typed-shadow": 1,
+    "typed-space": 1
+  },
+  "components/accuracy/ChanceRuler.svelte": {
+    "look": 10,
+    "typed-radius": 1,
+    "typed-space": 1
+  },
+  "components/accuracy/DotCount.svelte": {
+    "look": 5,
+    "typed-space": 1
+  },
+  "components/accuracy/HeardAs.svelte": {
+    "raw-control": 1,
+    "typed-size": 2
+  },
+  "components/accuracy/Live.svelte": {
+    "typed-size": 1
+  },
+  "components/accuracy/Overview.svelte": {
+    "raw-control": 1,
+    "typed-size": 2
+  },
+  "components/accuracy/Pitch.svelte": {
+    "typed-size": 1
+  },
+  "components/accuracy/References.svelte": {
+    "raw-control": 1,
+    "typed-size": 1
+  },
+  "components/accuracy/Weight.svelte": {
+    "typed-size": 1
+  },
+  "components/goals.css": {
+    "look": 97,
+    "hover-style": 2,
+    "typed-colour": 1,
+    "typed-type": 1,
+    "typed-shadow": 1,
+    "typed-space": 6,
+    "typed-breakpoint": 1
+  },
+  "design/AppNav.svelte": {
+    "typed-colour": 2,
+    "typed-space": 3,
+    "typed-size": 7
+  },
+  "design/Badge.svelte": {
+    "typed-size": 1
+  },
+  "design/Button.svelte": {
+    "typed-colour": 1,
+    "typed-shadow": 1,
+    "typed-size": 1
+  },
+  "design/CardHead.svelte": {
+    "text-switch": 1
+  },
+  "design/Chip.svelte": {
+    "typed-size": 2
+  },
+  "design/ConfirmDialog.svelte": {
+    "text-switch": 1
+  },
+  "design/FocusHeader.svelte": {
+    "typed-colour": 1,
+    "typed-shadow": 1,
+    "typed-size": 1,
+    "text-switch": 6
+  },
+  "design/GroupMark.svelte": {
+    "typed-shadow": 1
+  },
+  "design/IconButton.svelte": {
+    "typed-colour": 1
+  },
+  "design/LevelMeter.svelte": {
+    "typed-space": 1
+  },
+  "design/MicPicker.svelte": {
+    "typed-size": 2
+  },
+  "design/Segmented.svelte": {
+    "typed-space": 2
+  },
+  "design/Switch.svelte": {
+    "typed-colour": 1
+  },
+  "design/Toast.svelte": {
+    "typed-shadow": 1,
+    "typed-size": 1
+  },
+  "design/base.css": {
+    "typed-type": 1,
+    "typed-motion": 1,
+    "typed-space": 1,
+    "text-switch": 1
+  }
+}

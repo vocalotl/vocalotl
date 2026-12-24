@@ -281,7 +281,7 @@
     border: 0;
     padding: 0;
     font: inherit;
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     text-decoration: underline;
     cursor: pointer;
   }

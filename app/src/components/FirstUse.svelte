@@ -92,7 +92,7 @@
     height: 40px;
     border-radius: var(--r-md);
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     flex: none;
   }
   .dock {

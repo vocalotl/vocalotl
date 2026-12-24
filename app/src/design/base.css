@@ -29,23 +29,23 @@ h3 {
   font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-display);
   line-height: var(--lh-snug);
-  margin: var(--space-5) 0 var(--space-3);
+  margin: var(--sp-6) 0 var(--sp-3);
 }
 h1 {
-  font-size: var(--text-2xl);
+  font-size: var(--fs-2xl);
 }
 h2 {
-  font-size: var(--text-xl);
+  font-size: var(--fs-xl);
 }
 h3 {
-  font-size: var(--text-lg);
+  font-size: var(--fs-lg);
 }
 p {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--sp-3);
   max-width: var(--measure);
 }
 a {
-  color: var(--accent-link, var(--accent));
+  color: var(--accent-link);
   transition: color var(--dur-instant) var(--ease-standard);
 }
 a:hover {
@@ -76,7 +76,7 @@ details > summary {
   flex: 1;
 }
 .small {
-  font-size: var(--text-sm);
+  font-size: var(--fs-sm);
 }
 .sr-only {
   position: absolute;
@@ -87,12 +87,12 @@ details > summary {
   white-space: nowrap;
 }
 .stack > * + * {
-  margin-top: var(--space-4);
+  margin-top: var(--sp-4);
 }
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--sp-3);
   align-items: center;
 }
 /* Card (design system: radius 16, padding 20, elevation 1; 16 on phone). Interactive cards lift on hover (Card.svelte). */
@@ -134,7 +134,7 @@ time {
   font-variant-numeric: tabular-nums;
 }
 .num {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 /* Dialog and alert dialog (Bits UI portals): overlay scrim, dialog radius 24, elevation 3, scale .97 plus fade. Menus are
    styled in ActionMenu.svelte. */

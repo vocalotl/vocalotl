@@ -37,7 +37,7 @@ Four layers. Each reads only the one before it:
 1. **Measure**: `crates/`. Knows nothing of labels, limits or screens.
 2. **Reference**: `data/`. Turns raw tables into the few files the app reads.
 3. **Model**: `bench/m3`, frozen. Ships as `bench/m3/m3_model.json`, unchanged.
-4. **Show**: `app/`. Reads `data/app/`, `data/measures.json`, the model file and the built crates. Nothing else.
+4. **Show**: `app/`. Reads `data/app/`, `data/measures.json`, the model file and the built crates. Nothing else. What it draws comes from the primitives of `app/src/design` ([components](design/components.md)).
 
 ## The one place for each thing
 
@@ -127,7 +127,7 @@ Other work:
 
 ## Decided
 
-1. **Heard as on a poor recording.** Heard as must not use what the page rejects. For now a recording whose band end rejects resonance gets no Heard as at all; this is built with step 1. Which measurements can be used instead is under study: `docs/research/prereg-band-heard.md`. The result becomes the rule in `usable()`.
+1. **Heard as on a poor recording.** Heard as must not use what the page rejects. A recording whose band end rejects resonance gets no Heard as; this is built. The study (`docs/research/band-heard-results.md`) found no smaller set of measurements that is good enough, there or with noise or few vowels. So the rule for `usable()` is all seven or no estimate. Still to be decided by the lead: noise and few vowels, a band end from 5 to 8 kHz, and a recording whose band could not be checked. Until then those three stay as they are.
 2. **Pitch presets** are generated in step 2: the current middle 80 % of each group, to the nearest 5 Hz. Masculine 95 to 145, Androgynous 145 to 175, Feminine 175 to 230.
 3. **Text.** Vowel spread needs 3 vowels, and shows no noise figure under the 5 it was tested with. The noise clause for "s" goes. "Pitch variation" is the one name. No measured value changes.
 4. **Old saved results** are refused, not converted; see above.

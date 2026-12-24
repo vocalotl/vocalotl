@@ -18,9 +18,9 @@ export interface Seed {
   /** Breathiness (CPPS, dB) the session stored; none = stored without voice measures. */
   breath?: number;
 }
-export const session = (s: Seed) => ({
+export const session = (s: Seed, now = Date.now()) => ({
   id: s.id,
-  createdAt: new Date(Date.now() - s.daysAgo * DAY).toISOString(),
+  createdAt: new Date(now - s.daysAgo * DAY).toISOString(),
   source: 'file',
   device: { userAgent: 'seed', sampleRate: 16000 },
   appVersion: '0.1.0',
@@ -83,20 +83,23 @@ export const SIX: Seed[] = [
   { id: 'f', daysAgo: 2, f0: 200, scale: 1.15 },
 ];
 
-export async function seed(page: Page, list: Seed[] = SIX) {
+export async function seed(page: Page, list: Seed[] = SIX, now = Date.now()) {
   await page.goto('./');
   await expect(page.getByTestId('start-mic')).toBeVisible();
-  await page.evaluate(async (sessions) => {
-    const open = indexedDB.open('vocalotl');
-    const db = await new Promise<IDBDatabase>((ok, fail) => {
-      open.onsuccess = () => ok(open.result);
-      open.onerror = () => fail(open.error);
-    });
-    const tx = db.transaction(['sessions'], 'readwrite');
-    for (const s of sessions) tx.objectStore('sessions').put(s);
-    await new Promise((ok) => (tx.oncomplete = ok));
-    db.close();
-  }, list.map(session));
+  await page.evaluate(
+    async (sessions) => {
+      const open = indexedDB.open('vocalotl');
+      const db = await new Promise<IDBDatabase>((ok, fail) => {
+        open.onsuccess = () => ok(open.result);
+        open.onerror = () => fail(open.error);
+      });
+      const tx = db.transaction(['sessions'], 'readwrite');
+      for (const s of sessions) tx.objectStore('sessions').put(s);
+      await new Promise((ok) => (tx.oncomplete = ok));
+      db.close();
+    },
+    list.map((s) => session(s, now)),
+  );
 }
 
 export type Obj =

@@ -48,7 +48,7 @@
     border-radius: var(--r-full);
     border: 1px solid var(--border-strong);
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     font: inherit;
     font-size: var(--fs-sm);
     font-weight: var(--fw-semibold);

@@ -123,7 +123,7 @@
     height: 40px;
     border-radius: var(--r-md);
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     flex: none;
   }
   .field {
@@ -143,7 +143,7 @@
     color: var(--text);
     padding: 0 var(--sp-3);
     font-family: var(--font-mono);
-    font-size: var(--fs-md, 1rem);
+    font-size: var(--fs-md);
   }
   .foot {
     display: flex;

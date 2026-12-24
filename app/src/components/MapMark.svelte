@@ -45,7 +45,7 @@
     stroke-width: 2;
   }
   .grow {
-    animation: grow var(--dur-1) var(--ease);
+    animation: grow var(--dur-instant) var(--ease-standard);
   }
   @keyframes grow {
     from {

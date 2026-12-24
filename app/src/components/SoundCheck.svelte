@@ -246,12 +246,12 @@
     margin: 0;
     color: var(--text-muted);
     font-weight: var(--fw-medium);
-    font-size: var(--fs-md, 1rem);
+    font-size: var(--fs-md);
   }
   .phases {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
+    gap: var(--sp-1);
   }
   .ph {
     position: relative;
@@ -263,7 +263,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     font-weight: var(--fw-semibold);
   }
   .ph > :global(*) {
@@ -298,7 +298,7 @@
   .zone-badge {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     height: 24px;
     padding: 0 var(--sp-2);
     border-radius: var(--r-full);
@@ -339,7 +339,7 @@
   .chk {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: 40px;
     padding: 0 var(--sp-3);
     border-radius: var(--r-full);

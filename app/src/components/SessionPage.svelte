@@ -289,7 +289,7 @@
   .ncline {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     color: var(--text-muted);
     font-size: var(--fs-sm);
   }

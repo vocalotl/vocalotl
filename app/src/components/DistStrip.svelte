@@ -242,7 +242,7 @@
   }
   .glabel {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
   }
   .tick {
     fill: var(--text-muted);

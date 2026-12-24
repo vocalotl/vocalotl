@@ -1,6 +1,7 @@
 <script lang="ts">
   // Icon-only button: `label` is both the accessible name and the tooltip text (design system: tooltip names the action
-  // and its shortcut; appears after 400 ms, leaves after 100 ms). `boxed` is the map-control look.
+  // and its shortcut; appears after 400 ms, leaves after 100 ms;
+  // focus shows it only for the keyboard, so a sheet that opens on its close button does not open with a tooltip). `boxed` is the map-control look.
   import { Tooltip } from 'bits-ui';
   import type { Component } from 'svelte';
   let {
@@ -20,7 +21,11 @@
   } = $props();
 </script>
 
-<Tooltip.Provider delayDuration={400} skipDelayDuration={100}>
+<Tooltip.Provider
+  delayDuration={400}
+  skipDelayDuration={100}
+  ignoreNonKeyboardFocus
+>
   <Tooltip.Root>
     <Tooltip.Trigger
       class="iconbtn {boxed ? 'boxed' : ''}"
@@ -89,6 +94,32 @@
     background: transparent;
     border-color: color-mix(in srgb, var(--border) 45%, transparent);
     box-shadow: none;
+  }
+  /* Tooltip: inverted surface, radius 4, elevation 2; fades in (150 ms), out (100 ms). */
+  :global(.tip) {
+    z-index: var(--z-tooltip);
+    max-width: 18rem;
+    padding: var(--sp-1) var(--sp-2);
+    border-radius: var(--r-xs);
+    background: var(--text);
+    color: var(--surface);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-medium);
+    box-shadow: var(--elev-2);
+    animation: tip-in var(--dur-fast) var(--ease-standard);
+  }
+  :global(.tip[data-state="closed"]) {
+    animation: tip-out var(--dur-instant) var(--ease-exit) forwards;
+  }
+  @keyframes tip-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes tip-out {
+    to {
+      opacity: 0;
+    }
   }
   :global(.tip kbd) {
     margin-left: var(--sp-2);
