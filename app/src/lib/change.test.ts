@@ -166,7 +166,7 @@ describe('different microphone or setup', () => {
 });
 
 describe('different text', () => {
-  const read = (passage?: 'rainbow' | 'wind' | 'bakery' | 'storm', id = 'a') =>
+  const read = (passage: 'rainbow' | 'wind' | 'bakery' | 'storm', id = 'a') =>
     setupOf({
       passage,
       source: 'microphone',
@@ -176,8 +176,7 @@ describe('different text', () => {
         sampleRate: 48000,
       },
     });
-  it('the passage is part of the key; a session without one is Rainbow', () => {
-    expect(read(undefined)).toBe(read('rainbow'));
+  it('the passage is part of the key', () => {
     expect(read('wind')).not.toBe(read('rainbow'));
     expect(read('wind')).toBe(read('wind'));
     expect(read('bakery')).not.toBe(read('storm'));

@@ -80,6 +80,7 @@
     deleteAllAudio,
     importSessions,
     listSessions,
+    countDamaged,
     parseExportFull,
     storageStats,
     type Session,
@@ -120,9 +121,11 @@
 
   let sessions = $state<Session[]>([]);
   let stats = $state<StorageStats | null>(null);
+  let damaged = $state(0);
   async function refresh() {
     try {
       sessions = await listSessions();
+      damaged = await countDamaged();
       stats = await storageStats();
     } catch {
       stats = null; // storage unavailable (private mode): the rows say so below
@@ -211,14 +214,14 @@
   let allOpen = $state(false);
   let owned = $state<Awaited<ReturnType<typeof ownedSummary>> | null>(null);
   const allInfo = $derived(
-    stats
-      ? `${plural(stats.sessions, 'session')}, ${plural(stats.recordings, 'recording')}`
+    stats && owned
+      ? `${plural(owned.sessions, 'session')}, ${plural(stats.recordings, 'recording')}`
       : '',
   );
   async function askEverything() {
     owned = await ownedSummary();
     if (
-      !stats?.sessions &&
+      !owned.sessions &&
       !owned.localKeys.length &&
       !owned.listening &&
       !driveUi.linked
@@ -676,6 +679,11 @@
       <span class="ic"><Trash2 size={20} aria-hidden="true" /></span>
       <div class="t">
         <b>Everything</b>
+        {#if damaged}<span data-testid="damaged"
+            >{damaged === 1
+              ? 'A saved item is damaged.'
+              : `${damaged} saved items are damaged.`}</span
+          >{/if}
       </div>
       <Button
         variant="danger"

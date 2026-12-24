@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -97,6 +98,7 @@ async function seed(page: Page, list: Seed[]) {
     await new Promise((ok) => (tx.oncomplete = ok));
     db.close();
   }, list.map(session));
+  await completeSeeds(page);
 }
 
 const base = (n: number, w = 5, c = 14): Seed[] =>

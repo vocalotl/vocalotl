@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import { expect, test, type Page } from '@playwright/test';
 
 // Sweep 2 follow-ups (docs/qa/ui-audit-2026-12-21.md): items B, C, E, F, G and H of the sweep 2 list. Same synthetic
@@ -120,6 +121,7 @@ async function seed(
     },
     { list: sessions(n), goal: GOAL },
   );
+  await completeSeeds(page);
 }
 
 async function go(page: Page, hash: string) {

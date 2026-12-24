@@ -8,7 +8,6 @@ import { reliableChange, setupOf, type Reading } from './change';
 import { MEASURES, noiseRel, TEXT } from './measures';
 import type { Cues } from './analysis';
 import type { Reference } from './reference';
-import { passageOf } from './passages';
 import type { AnalysisResult } from './analysis';
 import { excludedReason, REASON_TEXT, resonanceOf } from './quality';
 import type { Session } from './storage';
@@ -329,10 +328,10 @@ export function comparableStart(
   newestFirst: Session[],
 ): { base: Session | null; now: Session | null } {
   const r = startAndLatest(g, newestFirst);
-  if (!r.base || !r.now || passageOf(r.base) === passageOf(r.now)) return r;
+  if (!r.base || !r.now || r.base.passage === r.now.passage) return r;
   const same = [...newestFirst]
     .reverse()
-    .find((s) => s.id !== r.now!.id && passageOf(s) === passageOf(r.now!));
+    .find((s) => s.id !== r.now!.id && s.passage === r.now!.passage);
   return same ? { base: same, now: r.now } : r;
 }
 

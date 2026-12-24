@@ -21,7 +21,6 @@ import {
   loadLastPassage,
   openingPassage,
   passageCounts,
-  passageOf,
   saveLastPassage,
   type PassageId,
 } from './passages';
@@ -78,11 +77,13 @@ describe('the manifest', () => {
 });
 
 describe('the passage of a session', () => {
-  it('a session without one is Rainbow', () => {
-    expect(passageOf({})).toBe('rainbow');
-    expect(passageOf({ passage: 'storm' })).toBe('storm');
+  it('sessions are counted per text', () => {
     expect(
-      passageCounts([{}, { passage: 'wind' }, { passage: 'wind' }]),
+      passageCounts([
+        { passage: 'rainbow' },
+        { passage: 'wind' },
+        { passage: 'wind' },
+      ]),
     ).toEqual({ rainbow: 1, wind: 2, bakery: 0, storm: 0 });
   });
   it('the last text read is remembered in this browser, and in memory when storage is blocked', () => {

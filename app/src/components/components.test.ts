@@ -20,6 +20,11 @@ const result: AnalysisResult = {
     scaleCi: [1.01, 1.1],
     ceilingHz: 5000,
     vowelTokens: 50,
+    f2NormMedian: null,
+    sPeakHzMedian: null,
+    vowelDispersion: null,
+    h1h2StarDb: null,
+    cppsDb: null,
   },
   passage: {
     durationS: 40,
@@ -35,6 +40,7 @@ const result: AnalysisResult = {
     clipFrac: 0,
   },
   checks: {} as never,
+  quality: { excluded: {}, notes: [] },
   flags: findingsToFlags([
     { id: 'bandlimit', status: 'suspect', value: 4000, detail: '' },
   ]),

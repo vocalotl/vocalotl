@@ -2,7 +2,6 @@
 // since the first session, and the points for the sparkline. Pure.
 import { excludedReason } from './quality';
 import type { Session } from './storage';
-import { passageOf } from './passages';
 import { reliableChange, setupOf, type Change } from './change';
 import { noiseRel } from './measures';
 
@@ -22,7 +21,7 @@ export function comparableFirst(newestFirst: Session[]): Session {
   const earlier = newestFirst.slice(1).reverse();
   const mic = (s: Session) => setupOf(s).split('|').slice(1).join('|');
   return (
-    earlier.find((s) => passageOf(s) === passageOf(latest)) ??
+    earlier.find((s) => s.passage === latest.passage) ??
     earlier.find((s) => mic(s) === mic(latest)) ??
     earlier[0] ??
     latest

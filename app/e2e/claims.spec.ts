@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -83,6 +84,7 @@ async function seed(page: Page, v: Scenario) {
     await new Promise((ok) => (tx.oncomplete = ok));
     db.close();
   }, rows);
+  await completeSeeds(page);
 }
 
 async function clean(page: Page, where: string) {

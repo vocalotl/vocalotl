@@ -35,7 +35,7 @@ export function setupOf(s: {
     s.source === 'microphone'
       ? String(d.settings?.deviceId ?? d.label ?? '')
       : '';
-  return `${s.passage ?? DEFAULT_PASSAGE}|${s.source}|${id}|${d.sampleRate}|${d.userAgent}`;
+  return `${s.passage}|${s.source}|${id}|${d.sampleRate}|${d.userAgent}`;
 }
 
 /// Why two setups (`setupOf`) cannot be compared: another microphone or setup ('mic'), else another text ('text'); null

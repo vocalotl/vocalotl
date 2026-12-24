@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -95,6 +96,7 @@ async function seed(page: Page, rows: ReturnType<typeof sessionOf>[]) {
     await new Promise((ok) => (tx.oncomplete = ok));
     db.close();
   }, rows);
+  await completeSeeds(page);
 }
 const dbCount = (page: Page, store: 'sessions' | 'audio') =>
   page.evaluate(

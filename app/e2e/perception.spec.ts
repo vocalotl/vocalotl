@@ -1,4 +1,5 @@
 // M3c perception estimate: every state at 390 and 1440, light and dark; axe; no overflow; nothing leaves the app; nothing on Home or Progress.
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -149,6 +150,7 @@ async function seed(page: Page, setting: 'on' | 'off' | null) {
     await new Promise((ok) => (tx.oncomplete = ok));
     db.close();
   }, Object.values(STATES));
+  await completeSeeds(page);
 }
 
 async function checkPage(page: Page, where: string) {

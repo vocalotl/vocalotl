@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Cues } from './analysis';
 import type { CheckReport, Finding } from './dsp';
+import type { PassageStats } from './analysis';
 import type { M3Cue, M3Model } from './m3';
 import {
   CUES,
@@ -53,7 +54,11 @@ function cuesOf(c: Case, drop: M3Cue[] = []): Cues {
 }
 /** A recording with these cues and nothing wrong with its microphone. */
 const view = (cues: Cues, findings: Finding[] = []) =>
-  perceptionView(model, { cues, checks: { findings } as CheckReport });
+  perceptionView(model, {
+    cues,
+    checks: { findings } as CheckReport,
+    passage: { snrDb: 30, vowelTokens: 50 } as PassageStats,
+  });
 const full = (pred: (c: Case) => boolean) =>
   cases.find(
     (c) => Object.values(c.values).every((v) => v !== null) && pred(c),
@@ -155,9 +160,9 @@ describe('a band the microphone cut off', () => {
     for (const status of ['suspect', 'inconclusive'] as const)
       expect(view(cues(), [band(status, 4900)]).kind).toBe('band');
   });
-  it('from 5 kHz, or a passing check, changes nothing', () => {
+  it('from 7 kHz, or a passing check, changes nothing', () => {
     const clean = view(cues());
-    expect(view(cues(), [band('suspect', 5000)])).toEqual(clean);
+    expect(view(cues(), [band('suspect', 7000)])).toEqual(clean);
     expect(view(cues(), [band('pass', 4000)])).toEqual(clean);
   });
   it('comes before the other reasons', () => {

@@ -14,7 +14,6 @@ import {
   DEFAULT_PASSAGE,
   loadLastPassage,
   passageCounts,
-  passageOf,
   PASSAGES,
   saveLastPassage,
   type PassageId,
@@ -147,7 +146,7 @@ export class TakeFlow {
   setSessions = (newestFirst: Session[]) => {
     this.counts = passageCounts(newestFirst);
     if (!loadLastPassage() && newestFirst.length && this.step === 'start')
-      this.passage = this.#usual = passageOf(newestFirst[0]);
+      this.passage = this.#usual = newestFirst[0].passage;
   };
 
   /** What is stored of the take on this result page; a pending Delete shows "nothing". */

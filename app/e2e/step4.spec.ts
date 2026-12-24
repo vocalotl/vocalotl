@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -85,6 +86,7 @@ async function seed(page: Page, list: Seed[]) {
       ),
     },
   );
+  await completeSeeds(page);
 }
 
 const tone = (seconds: number) =>

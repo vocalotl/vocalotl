@@ -12,7 +12,7 @@
   import Ear from '@lucide/svelte/icons/ear';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
   import { heardOf, heardText, rangeTitle, type HeardTable } from '../lib/heard';
-  import { BAND_NO_ESTIMATE, type YourHeard } from '../lib/perception';
+  import { NO_ESTIMATE, type YourHeard } from '../lib/perception';
   import IconButton from '../design/IconButton.svelte';
   import Card from '../design/Card.svelte';
   import GroupMark from '../design/GroupMark.svelte';
@@ -99,9 +99,9 @@
 
 <!-- your own, on the same scale; the two ends are named under it -->
 {#snippet youCell()}
-  {#if you === 'band'}
-    <span class="sr-only">Heard as: {BAND_NO_ESTIMATE.text}</span>
-    <span class="less" aria-hidden="true" data-testid="you-band"><CircleHelp size={16} />{BAND_NO_ESTIMATE.title}</span>
+  {#if typeof you === 'string'}
+    <span class="sr-only">Heard as: {NO_ESTIMATE[you].text}</span>
+    <span class="less" aria-hidden="true" data-testid="you-{you}"><CircleHelp size={16} />{NO_ESTIMATE[you].title}</span>
   {:else if you}
     <span class="sr-only">Heard as: {rangeTitle(you)}. {heardText(you)}</span>
     <div class="bar"><HeardRange small ends="two" lanes={[{ range: you }]} /></div>
@@ -114,7 +114,7 @@
 {#snippet key()}
   {#if heard}
     <div class="keys">
-      {#if !you || you === 'band'}
+      {#if !you || typeof you === 'string'}
         <span class="xs muted" aria-hidden="true">Masculine ↔ Feminine</span>
       {/if}
     </div>

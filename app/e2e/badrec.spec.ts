@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -330,6 +331,7 @@ async function seed(page: Page, n: number, excludeLast: boolean) {
     },
     { n, excludeLast, DAY },
   );
+  await completeSeeds(page);
   await page.reload();
   await expect(page.getByTestId('start-mic')).toBeVisible();
 }

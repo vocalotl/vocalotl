@@ -26,6 +26,7 @@ vi.mock('../lib/storage', async (original) => ({
           scaleCi: [0.97, 1.03],
           f0VoicedSeconds: 25,
         },
+        passage: { snrDb: 30, vowelTokens: 50 },
       },
     },
   ],

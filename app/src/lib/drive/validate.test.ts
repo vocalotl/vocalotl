@@ -33,13 +33,19 @@ describe('rows from Drive and from import files', () => {
       validateRow({ ...ok(), audio: { rate: 16000, samples: 10, bytes: 20 } }),
     ).not.toThrow();
   });
-  it('keeps the passage a session was read from, rejects an unknown one, and a session without one stays without', () => {
+  it('keeps the passage a session was read from, and rejects an unknown one or none', () => {
     expect(
-      (validateRow({ ...ok(), passage: 'wind' }) as { passage?: string })
+      (validateRow({ ...ok(), passage: 'wind' }) as { passage: string })
         .passage,
     ).toBe('wind');
     expect(() => validateRow({ ...ok(), passage: 'moby-dick' })).toThrow();
-    expect('passage' in (validateRow(ok()) as object)).toBe(false);
+    expect(() => validateRow({ ...ok(), passage: undefined })).toThrow();
+  });
+  it('refuses a result that lacks what a fresh one has, as damaged', () => {
+    const { quality: _, ...old } = ok().result;
+    expect(() => validateRow({ ...ok(), result: old })).toThrow(
+      /A saved item is damaged/,
+    );
   });
   it('the passage goes through export and import (and so Drive sync, which stores the same row)', () => {
     const t = exportJson([
@@ -47,12 +53,12 @@ describe('rows from Drive and from import files', () => {
       { ...ok(), id: 's2' },
     ]);
     const back = parseExportFull(t).sessions;
-    expect(back.map((s) => s.passage)).toEqual(['storm', undefined]);
+    expect(back.map((s) => s.passage)).toEqual(['storm', 'rainbow']);
     const row = parseRow(
       enc.encode(JSON.stringify({ ...ok(), passage: 'bakery' })),
       's1',
     );
-    expect((row as { passage?: string }).passage).toBe('bakery');
+    expect((row as { passage: string }).passage).toBe('bakery');
   });
   it('checks the id against the file it came from, and the size', () => {
     expect(() => parseRow(enc.encode(JSON.stringify(ok())), 'other')).toThrow();

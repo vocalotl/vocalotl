@@ -10,7 +10,7 @@ import {
   type IconKey,
 } from './measures';
 import type { AnalysisResult, Cues } from './analysis';
-import { bandCut, REASON_TEXT } from './quality';
+import { heardUse, REASON_TEXT, type NoEstimate } from './quality';
 import {
   cueVector,
   estimateM3,
@@ -130,16 +130,27 @@ export type PerceptionView =
       cues: CueView[];
       modelSha: string;
     }
-  | { kind: 'short' | 'noisy' | 'band'; voicedS: number; modelSha: string };
+  | { kind: 'short' | 'noisy' | NoEstimate; voicedS: number; modelSha: string };
 
-/** Your result on the map: the estimate, null when less certain, 'band' when the microphone cut off the high sounds. */
-export type YourHeard = Heard | null | 'band';
+/** Your result on the map: the estimate, null when less certain, or why the recording allows none. */
+export type YourHeard = Heard | null | NoEstimate;
 
-/** Why there is no estimate for a recording with a cut band: the short words, and the sentence. */
-export const BAND_NO_ESTIMATE = {
-  title: REASON_TEXT.band,
-  text: 'This microphone cuts off high sounds, so we can’t estimate this.',
-} as const;
+/** Why a recording allows no estimate: the short words, and the sentence. */
+export const NO_ESTIMATE: Record<NoEstimate, { title: string; text: string }> =
+  {
+    band: {
+      title: REASON_TEXT.band,
+      text: 'This microphone cuts off high sounds, so we can’t estimate this.',
+    },
+    noise: {
+      title: REASON_TEXT.noise,
+      text: 'Too much background noise to estimate this.',
+    },
+    vowels: {
+      title: REASON_TEXT['few-vowels'],
+      text: 'Too few clear vowels to estimate this. Read a longer text.',
+    },
+  };
 
 export function toInput(c: Cues): M3Input {
   return c;
@@ -169,19 +180,24 @@ function view(
   });
 }
 
-/// What to show for a recording: the only way from a recording to the estimate, for every screen. A recording whose band is
-/// cut gets none: the model was not tested on it. The unusable case is "short" when the pitch lacks 2 s of voicing, else "noisy"
-/// (the model needs at least `min_core_cues` of its 7 cues).
+/// What to show for a recording: the only way from a recording to the estimate, for every screen. What the recording is
+/// good for is decided by `heardUse`: it may allow no estimate, or one without the "s". The unusable case is "short" when
+/// the pitch lacks 2 s of voicing, else "noisy" (the model needs at least `min_core_cues` of its 7 cues).
 export function perceptionView(
   m: M3Model,
-  result: Pick<AnalysisResult, 'cues' | 'checks'>,
+  result: Pick<AnalysisResult, 'cues' | 'checks' | 'passage'>,
 ): PerceptionView {
   const { cues } = result;
   const modelSha = m.provenance.params_sha256;
-  if (bandCut(result.checks?.findings ?? []))
-    return { kind: 'band', voicedS: cues.f0VoicedSeconds, modelSha };
-  const r = estimateM3(m, toInput(cues));
-  const { values, vLnS } = cueVector(toInput(cues), m);
+  const use = heardUse(result);
+  if (use.none)
+    return { kind: use.none, voicedS: cues.f0VoicedSeconds, modelSha };
+  const input = toInput(cues);
+  const used: M3Input = use.leftOut.includes('ln_speak')
+    ? { ...input, sPeakHzMedian: null }
+    : input;
+  const r = estimateM3(m, used);
+  const { values, vLnS } = cueVector(used, m);
   if (r.status === 'unusable') {
     const short = !(cues.f0VoicedSeconds >= m.f0_min_voiced_s);
     return {
@@ -225,7 +241,7 @@ export function perceptionView(
   const sorted = cv
     .filter((c) => !c.missing)
     .sort((a, b) => b.effect.mag - a.effect.mag);
-  const heard = takeHeard(m, values, vLnS);
+  const heard = takeHeard(m, values, vLnS, use.factor);
   return {
     kind: 'estimate',
     heard,

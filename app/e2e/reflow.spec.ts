@@ -2,6 +2,7 @@
 // does not scroll sideways, no text or control is cut off, and nothing runs into anything else.
 // REFLOW_REPORT=1 lists what is wrong instead of failing; REFLOW_SHOTS=<dir> writes a screenshot of every state, and
 // REFLOW_SCALE=100 takes them at normal text size.
+import { completeSeeds } from './support/complete';
 import { expect, test, type Page } from '@playwright/test';
 import { heardSession, SESSION } from './support/heardSeed';
 import { overlaps } from './support/overlap';
@@ -266,6 +267,7 @@ async function store(
     },
     { sessions, local },
   );
+  await completeSeeds(page);
 }
 
 const open = (page: Page) =>

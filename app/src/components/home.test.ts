@@ -7,29 +7,13 @@ import {
   saveSession,
   type Session,
 } from '../lib/storage';
+import { mkSession } from '../lib/testkit';
 
 const session = (day: number, scale: number): Session =>
-  ({
-    id: `s${day}`,
-    createdAt: new Date(2026, 11, day).toISOString(),
-    source: 'file',
-    device: { userAgent: '', sampleRate: 16000 },
-    appVersion: 't',
-    result: {
-      cues: {
-        f0MedianHz: 200,
-        f0MedianCi: [195, 206],
-        f0P90Hz: 260,
-        f0SdSt: 3,
-        f0VoicedSeconds: 25,
-        scale,
-        scaleCi: [scale - 0.02, scale + 0.02],
-        ceilingHz: 5000,
-        vowelTokens: 50,
-      },
-      flags: [],
-    },
-  }) as unknown as Session;
+  mkSession(`s${day}`, new Date(2026, 11, day).toISOString(), {
+    scale,
+    scaleCi: [scale - 0.02, scale + 0.02],
+  });
 
 const props = () => ({
   reference: null,

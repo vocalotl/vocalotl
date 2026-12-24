@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import { expect, test, type Page } from '@playwright/test';
 
 // Release 1 internal QA, round 2 (docs/qa/release-1-internal-qa-round-2.md): fixes found on the four texts and in the
@@ -61,6 +62,7 @@ async function seed(page: Page, rows: [number, Id][]) {
     },
     { rows, DAY },
   );
+  await completeSeeds(page);
   await page.reload();
   await expect(page.getByTestId('start-mic')).toBeVisible();
 }

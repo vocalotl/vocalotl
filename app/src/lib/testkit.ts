@@ -34,6 +34,7 @@ export function mkSession(
   iso: string,
   o: Partial<Cues> & { bytes?: number } = {},
 ): Session {
+  const { bytes, ...own } = o;
   const cues: Cues = {
     f0MedianHz: 200,
     f0MedianCi: [195, 206],
@@ -44,18 +45,22 @@ export function mkSession(
     scaleCi: [0.98, 1.02],
     ceilingHz: 5000,
     vowelTokens: 50,
-    ...o,
+    f2NormMedian: null,
+    sPeakHzMedian: null,
+    vowelDispersion: null,
+    h1h2StarDb: null,
+    cppsDb: null,
+    ...own,
   };
   return {
     id,
     createdAt: iso,
     source: 'file',
+    passage: 'rainbow',
     device: { userAgent: 'test', sampleRate: 16000 },
     appVersion: '0.1.0',
     methodVersion: METHOD_VERSION,
-    audio: o.bytes
-      ? { rate: 16000, samples: o.bytes / 2, bytes: o.bytes }
-      : undefined,
+    audio: bytes ? { rate: 16000, samples: bytes / 2, bytes } : undefined,
     result: {
       cues,
       passage: {
@@ -71,8 +76,25 @@ export function mkSession(
         snrDb: 30,
         clipFrac: 0,
       },
-      checks: { findings: [] } as never,
+      checks: {
+        sample_rate: 16000,
+        seconds: 60,
+        peak_db: -12,
+        peak_abs: 0.25,
+        clip_frac: 0,
+        voiced_seconds: 25,
+        noise_floor_db: -60,
+        snr_db: 30,
+        digital_silence_frac: 0,
+        pause_floor_change_db: 0,
+        pause_runs: [],
+        band_db: [],
+        speech_band_db: [],
+        findings: [],
+        thresholds: { provisional: true },
+      },
       flags: [],
+      quality: { excluded: {}, notes: [] },
       voice: mkVoice(),
     },
   };

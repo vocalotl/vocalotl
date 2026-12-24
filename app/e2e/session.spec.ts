@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { fixture, untilFixtureEnds } from './support/fixture';
@@ -116,6 +117,7 @@ async function seed(page: Page, list: Seed[]) {
       ),
     },
   );
+  await completeSeeds(page);
 }
 const tone = (seconds: number) =>
   Int16Array.from({ length: 16000 * seconds }, (_, i) =>

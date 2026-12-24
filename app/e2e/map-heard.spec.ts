@@ -191,7 +191,7 @@ for (const width of [320, 360, 390, 1280])
       const why = page.getByTestId('perception-scale');
       await expect(why).toContainText('The diamond marks this take.');
       await expect(why).toContainText(
-        '9 in 10 times, your usual result is on the line.',
+        '9 in 10 times, another recording of yours is on the line.',
       );
       await expect(why).toContainText(
         'Near the ends: typical voices the model learned from. Not a share of listeners.',

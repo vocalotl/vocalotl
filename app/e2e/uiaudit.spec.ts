@@ -1,3 +1,4 @@
+import { completeSeeds } from './support/complete';
 import { expect, test, type Page } from '@playwright/test';
 
 // UI audit 2026-12-21 (docs/qa/ui-audit-2026-12-21.md): hover regressions the owner saw on cards that are not clickable. Synthetic data only.
@@ -59,6 +60,7 @@ async function seed(page: Page, f0s: number[]) {
     },
     { f0s, DAY },
   );
+  await completeSeeds(page);
 }
 
 const INTERACTIVE =
