@@ -541,4 +541,18 @@
   .note {
     margin: 0;
   }
+  /* large text on a narrow screen: the voice's numbers go under its buttons */
+  .list {
+    container-type: inline-size;
+  }
+  @container (max-width: 14rem) {
+    .vrow {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .vrow > div[style] {
+      order: 1;
+      flex: 1 1 100%;
+    }
+  }
 </style>

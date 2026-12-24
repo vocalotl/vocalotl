@@ -130,4 +130,16 @@
       margin-left: 0;
     }
   }
+  /* large text on a narrow screen, in a list that is a size container: the words take the row, so none is cut */
+  @container (max-width: 12rem) {
+    .ico {
+      display: none;
+    }
+    .short {
+      flex-wrap: wrap;
+    }
+    .short .words {
+      min-width: 100%;
+    }
+  }
 </style>

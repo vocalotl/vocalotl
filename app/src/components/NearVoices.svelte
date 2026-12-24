@@ -200,11 +200,11 @@
       display: none;
     }
   }
-  :global([data-large-text]) .li {
+  /* large text on a narrow screen: the words take a line to themselves when they need it */
+  .li {
     flex-wrap: wrap;
   }
-  :global([data-large-text]) .txt {
-    flex: 1 1 0;
-    min-width: min(4.5rem, 100%);
+  .txt {
+    flex: 1 1 7rem;
   }
 </style>

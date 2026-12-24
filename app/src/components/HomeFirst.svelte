@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FitHeadings from '../design/FitHeadings.svelte';
   // Home before the first session: what the app does, an example of a result, and the three steps.
   import type { Reference } from '../lib/reference';
   import { visibleMask, ALL_ON } from '../lib/mapfilter';
@@ -51,52 +52,56 @@
   ];
 </script>
 
-<section class="hero" aria-labelledby="home-h">
-  <div class="copy">
-    <div class="trust" data-testid="banner">
-      <Badge kind="accent" icon={ShieldCheck}>Saved only on this device</Badge>
-      <Badge icon={Info}>Early version</Badge>
-    </div>
-    <h1 id="home-h">See how your voice compares.</h1>
-    <p class="lead">
-      Read a short passage aloud for about a minute. You get your pitch and
-      resonance, shown next to {voices ?? 'thousands of'} other voices.
-    </p>
-    <div class="ctas">
-      <Button
-        variant="secondary"
-        size="lg"
-        icon={MicIcon}
-        onclick={onrecord}
-        busy={opening}
-        data-testid="start-mic"
-        >Start recording</Button
-      >
-      <FileButton {onfile} />
-    </div>
-  </div>
-  <div class="art">
-    {#if reference}
-      <div class="preview" aria-hidden="true">
-        <div class="cap">Example of your result</div>
-        <MapPlot
-          {reference}
-          user={SAMPLE}
-          past={NONE}
-          {mask}
-          selected={null}
-          onselect={() => {}}
-          interactive={false}
-          preview
-          describe={() => ''}
-        />
+<FitHeadings>
+  <section class="hero" aria-labelledby="home-h">
+    <div class="copy">
+      <div class="trust" data-testid="banner">
+        <Badge kind="accent" icon={ShieldCheck}
+          >Saved only on this device</Badge
+        >
+        <Badge icon={Info}>Early version</Badge>
       </div>
-    {/if}
-    <div class="badge-art">
-      <IconBadge icon={AudioLines} name="audio-lines" size={88} />
+      <h1 id="home-h">See how your voice compares.</h1>
+      <p class="lead">
+        Read a short passage aloud for about a minute. You get your pitch and
+        resonance, shown next to {voices ?? 'thousands of'} other voices.
+      </p>
+      <div class="ctas">
+        <Button
+          variant="secondary"
+          size="lg"
+          icon={MicIcon}
+          onclick={onrecord}
+          busy={opening}
+          data-testid="start-mic"
+          >Start recording</Button
+        >
+        <FileButton {onfile} />
+      </div>
     </div>
-  </div>
-</section>
+    <div class="art">
+      {#if reference}
+        <div class="preview" aria-hidden="true">
+          <div class="cap">Example of your result</div>
+          <MapPlot
+            {reference}
+            user={SAMPLE}
+            past={NONE}
+            {mask}
+            selected={null}
+            onselect={() => {}}
+            interactive={false}
+            preview
+            describe={() => ''}
+          />
+        </div>
+      {/if}
+      <div class="badge-art">
+        <IconBadge icon={AudioLines} name="audio-lines" size={88} />
+      </div>
+    </div>
+  </section>
+</FitHeadings>
 <section class="steps" aria-label="How it works">
   {#each STEPS as s (s.name)}
     <div class="step">
@@ -232,6 +237,15 @@
     }
     .hero {
       padding: var(--sp-6) var(--sp-4);
+    }
+  }
+  /* large text on a wide screen: one column, so the title's words stay whole */
+  .hero {
+    container-type: inline-size;
+  }
+  @container (max-width: 34rem) {
+    .hero > * {
+      grid-column: 1 / -1;
     }
   }
 </style>
