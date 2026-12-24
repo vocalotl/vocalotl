@@ -77,3 +77,5 @@ As registered: degradations are simulated; corpora, not the live browser path; C
 The spectra use evenly spread 20 ms frames: `band_spectrum` takes every `max(len / max, 1)`-th frame, so up to 2 x max - 1 spectra, not at most max (119 for the pause and 239 for the speech, not 60 and 120). The behaviour is unchanged; only the wording in the pre-registration and the code comments was imprecise (erratum in the pre-registration).
 
 Later change (2026-12-22, not scored here): windows with a capture dropout are left out of the speech spectrum; see the amendment and the note below it in `docs/research/prereg-band-limit.md`.
+
+**Score files (2026-12-24):** `bandlimit.md` and `bandlimit.json` of run 50864276983 are now in the private repository `vocalotl/vocalotl-data`, folder `study-scores/`; the public artifact is deleted, because its unrounded shares gave Common Voice counts under 10.

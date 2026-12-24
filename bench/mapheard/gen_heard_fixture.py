@@ -110,7 +110,7 @@ def main():
         if kind is None:
             continue
         want[kind] -= 1
-        lo, hi = span
+        lo, hi = span[:2]
         at = H.position(llr[0], H.typical_llr(fit, values, v))
         cases.append(
             dict(

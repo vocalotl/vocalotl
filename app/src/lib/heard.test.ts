@@ -77,9 +77,9 @@ describe('heard-as table', () => {
     const ref = json('data/app/voices.json');
     const file = json('data/reference/heard.json');
     expect(ref.n).toBe(file.n);
-    expect(Object.keys(ref.heard).sort()).toEqual(['at', 'hi', 'less', 'lo']);
-    for (const k of ['less', 'at', 'lo', 'hi'] as const)
-      expect(ref.heard[k]).toEqual(file[k]);
+    const columns = ['at', 'hi', 'less', 'lo', 'q1', 'q3'];
+    expect(Object.keys(ref.heard).sort()).toEqual(columns);
+    for (const k of columns) expect(ref.heard[k]).toEqual(file[k]);
   });
 });
 

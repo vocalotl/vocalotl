@@ -61,9 +61,16 @@ export function parseVoices(json: unknown): Reference {
   const values = keys(file.values, CUE_IDS, 'values');
   for (const id of CUE_IDS)
     column(values[id], id, mayBeEmpty(id) ? orEmpty : num);
-  const heard = keys(file.heard, ['less', 'at', 'lo', 'hi'], 'heard');
+  // The middle half (q1, q3) is there for every voice with a range, or the file has none at all.
+  const middle =
+    'q1' in (file.heard as object) || 'q3' in (file.heard as object);
+  const ends = middle ? ['at', 'lo', 'hi', 'q1', 'q3'] : ['at', 'lo', 'hi'];
+  const heard = keys(file.heard, ['less', ...ends], 'heard');
   column(heard.less, 'heard.less', (x) => x === 0 || x === 1);
-  for (const k of ['at', 'lo', 'hi']) column(heard[k], `heard.${k}`, orEmpty);
+  const columns = ends.map((k) => column(heard[k], `heard.${k}`, orEmpty));
+  for (let i = 0; i < (n as number); i++)
+    if (new Set(columns.map((c) => c[i] === null)).size > 1)
+      throw new Error(`voices: heard of voice ${i} is only partly there`);
   const all = values as unknown as NonNullable<Reference['values']>;
   return {
     n: n as number,

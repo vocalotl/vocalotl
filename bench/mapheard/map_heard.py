@@ -7,7 +7,7 @@ voice is scored by the refit that did not see its fold, as app/src/lib/m3.ts sco
 missing cues marginalised, less certain when atypical for both classes. Each result is a position on the scale of
 docs/design/heard-range-2.md: the log-likelihood ratio over the ratio a typical voice of that side gets with the same cues
 measured (0: both sides fit equally; -1 and 1: typical voices). The one-take range adds one session's cross-session error
-(Sigma_e, frozen in bench/map_dimensions_frozen.json) to the pooled cues. Dev folds only (bench/m3/data.load_rows, locked=False).
+(Sigma_e, frozen in bench/map_dimensions_frozen.json) to the pooled cues; the middle half is of the same draws. Dev folds only (bench/m3/data.load_rows, locked=False).
 Prints pooled tables; writes the out-of-fold per-voice file (LibriSpeech and VCTK only, both CC BY 4.0). Common Voice speakers
 enter the refits as they do the shipped fit and are never scored or written.
 """
@@ -98,14 +98,15 @@ def position(llr, typical):
 
 
 def one_take_range(fit, thr, values, v_ln_s, noise):
-    """5th and 95th percentile position over the draws (values + noise), less-certain and unusable draws left out; None if none."""
+    """5th, 95th, 25th and 75th percentile position over the draws (values + noise), less-certain and unusable draws left out;
+    None if none."""
     n = len(noise)
     _, band, less, llr = score(fit, thr, values + noise, np.full(n, v_ln_s))
     kept = llr[(band >= 0) & ~less]
     if not len(kept):
         return None
-    lo, hi = np.percentile(position(kept, typical_llr(fit, values, v_ln_s)), [5, 95])
-    return float(lo), float(hi)
+    places = position(kept, typical_llr(fit, values, v_ln_s))
+    return tuple(float(x) for x in np.percentile(places, [5, 95, 25, 75]))
 
 
 def take_noise(sigma_e, scale, n_voices, draws=DRAWS, seed=SEED):
@@ -204,8 +205,7 @@ def run(paths, cfg, model_json, sigma_e_json, draws=DRAWS, log=print, cv_table=N
                 band=int(band[j]),
                 less=bool(less[j]),
                 at=None if span is None else float(at),
-                lo=None if span is None else span[0],
-                hi=None if span is None else span[1],
+                **dict(zip(("lo", "hi", "q1", "q3"), span or (None,) * 4)),
             )
     return out, refits
 
@@ -384,6 +384,8 @@ def voice_file(voices, inputs):
         "at": [rounded(v["oof"]["at"]) for v in voices],
         "lo": [rounded(v["oof"]["lo"]) for v in voices],
         "hi": [rounded(v["oof"]["hi"]) for v in voices],
+        "q1": [rounded(v["oof"]["q1"]) for v in voices],
+        "q3": [rounded(v["oof"]["q3"]) for v in voices],
     }
 
 

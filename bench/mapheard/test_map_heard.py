@@ -148,7 +148,7 @@ def test_out_of_fold_and_dev_only():
         assert v["oof"]["band"] in range(5) and v["in"]["band"] in range(5)
         r = v["oof"]
         assert (r["lo"] is None) == (r["at"] is None) == r["less"]
-        assert r["less"] or r["lo"] <= r["hi"]
+        assert r["less"] or r["lo"] <= r["q1"] <= r["q3"] <= r["hi"]
     out = H.voice_file(voices, "hash")
     assert out["inputs"] == "hash"
     assert out["n"] == len(out["key"]) == len(out["at"]) == len(out["lo"]) == 150
@@ -219,12 +219,12 @@ def test_one_take_range():
     values, v = fit.center.copy(), 0.0
     llr = H.score(fit, thr, values[None], np.array([v]))[3][0]
     at = H.position(llr, H.typical_llr(fit, values, v))
-    lo, hi = H.one_take_range(fit, thr, values, v, np.zeros((20, 7)))
-    assert abs(lo - at) < 1e-9 and abs(hi - at) < 1e-9
-    lo, hi = H.one_take_range(
+    span = H.one_take_range(fit, thr, values, v, np.zeros((20, 7)))
+    assert np.allclose(span, at, atol=1e-9)
+    lo, hi, q1, q3 = H.one_take_range(
         fit, thr, values, v, H.take_noise(np.eye(7), fit.scale, 1)[0]
     )
-    assert lo < at < hi
+    assert lo < at < hi and lo < q1 < q3 < hi
     noise = H.take_noise(np.eye(7), fit.scale, 1, draws=20000)[0]
     assert np.allclose(noise.std(0), fit.scale, rtol=0.03)  # Sigma_e is in z units
     assert H.one_take_range(fit, thr, values + 1e3, v, noise[:50]) is None
@@ -248,7 +248,7 @@ def test_app_range_fixture_matches():
         llr = H.score(fit, thr, values[None], np.array([c["v_ln_s"]]))[3][0]
         at = H.position(llr, H.typical_llr(fit, values, c["v_ln_s"]))
         assert abs(at - c["at"]) < 1e-6, i
-        lo, hi = H.one_take_range(fit, thr, values, c["v_ln_s"], noise)
+        lo, hi, *_ = H.one_take_range(fit, thr, values, c["v_ln_s"], noise)
         assert max(abs(lo - c["lo"]), abs(hi - c["hi"])) < 1e-6, i
 
 
@@ -258,7 +258,7 @@ def test_committed_file_is_the_map_voices():
     heard = H.build.heard_of(
         voices
     )  # stops when the voices, their values or the model have changed
-    assert all(len(heard[k]) == len(voices) for k in ("less", "at", "lo", "hi"))
+    assert all(len(heard[k]) == len(voices) for k in H.build.HEARD_COLUMNS)
     # the loader's rows and build.py's are the same voices
     loaded = H.build.map_voices(H.load_dev(H.data.Paths(), corpora=H.MAP_CORPORA))
     assert [(r["corpus"], str(r["speaker"])) for r in loaded] == [
