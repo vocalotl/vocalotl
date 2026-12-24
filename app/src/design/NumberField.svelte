@@ -11,7 +11,8 @@
     onchange,
     ...rest
   }: {
-    value: number;
+    /** A string keeps its decimals ("3.0"). */
+    value: number | string;
     label: string;
     unit?: string;
     min?: number;

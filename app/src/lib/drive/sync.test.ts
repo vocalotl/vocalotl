@@ -22,7 +22,7 @@ import {
   DRIVE_STATE_KEY,
 } from './state';
 import { driveUi, refreshDriveUi, syncView } from './store.svelte';
-import { decide, pendingCount } from './sync';
+import { decide, enroll, pendingCount } from './sync';
 import {
   installFetch,
   installGis,
@@ -31,6 +31,7 @@ import {
 } from './testsupport';
 import { updateSettings, reloadSettings } from '../settingsStore.svelte';
 import {
+  countDamaged,
   db,
   deleteAllAudio,
   deleteAudio,
@@ -41,6 +42,7 @@ import {
   resetDb,
   saveSession,
 } from '../storage';
+import { deleteAllVocalotlData } from '../reset';
 import { mkSession } from '../testkit';
 import { loadGoal, newGoal, saveGoal, setAim } from '../goal';
 import { goalState, reloadGoal } from '../goalStore.svelte';
@@ -640,6 +642,77 @@ describe('view, delete and reset', () => {
     expect(gis.revoked.length).toBe(1);
     expect(localStorage.getItem(DRIVE_STATE_KEY)).toBeNull();
     expect(hasToken()).toBe(false);
+  });
+
+  const damage = async (id: string) => {
+    const row = (await (await db()).get('sessions', id)) as ReturnType<
+      typeof mkSession
+    >;
+    delete (row.result as Partial<typeof row.result>).quality;
+    await saveSession(row);
+  };
+  const stored = async () => (await (await db()).getAllKeys('sessions')).sort();
+  const inDrive = (id: string) =>
+    dec.decode(g.drive('A').props('progress', id)!.bytes);
+
+  it('a damaged row never overwrites the good copy in Drive: the copy repairs it', async () => {
+    await queue('s1');
+    await syncNow({ interactive: true });
+    const copy = inDrive('s1');
+    await damage('s1');
+    expect(await countDamaged()).toBe(1);
+    await syncNow();
+    expect(inDrive('s1')).toBe(copy);
+    expect(await countDamaged()).toBe(0);
+    expect((await listSessions()).map((s) => s.id)).toEqual(['s1']);
+  });
+
+  it('a damaged row is not enrolled, uploaded or counted as waiting, nor is its recording', async () => {
+    await saveSession({
+      ...mkSession('bad', '2026-01-02T00:00:00Z'),
+      audio: { rate: 16000, samples: 800, bytes: 1600 },
+    });
+    await (
+      await db()
+    ).put('audio', { id: 'bad', rate: 16000, pcm: new Int16Array(800) });
+    await damage('bad');
+    await queue('good');
+    await signIn();
+    await moveAllToDrive();
+    expect(g.drive('A').count('progress')).toBe(1);
+    expect(g.drive('A').count('recording')).toBe(0);
+    // also when it was on the list before it was damaged
+    enroll('progress', 'bad');
+    enroll('recording', 'bad', true);
+    await syncNow();
+    expect(g.drive('A').count('progress')).toBe(1);
+    expect(g.drive('A').count('recording')).toBe(0);
+    expect(await pendingCount(true)).toBe(0);
+    await deleteAllVocalotlData();
+    await deleteDriveData();
+    await signIn();
+    await syncNow();
+    expect(await stored()).toEqual([]);
+  });
+
+  it('a damaged copy already in Drive is taken by no device, also after a Delete everything that leaves it there', async () => {
+    await queue('s1');
+    await syncNow({ interactive: true });
+    const row = JSON.parse(inDrive('s1'));
+    delete row.result.quality; // as an earlier version would have uploaded it
+    g.drive('A').props('progress', 's1')!.bytes = enc.encode(
+      JSON.stringify(row),
+    );
+    await wipeLocal();
+    clearDriveState();
+    await syncNow();
+    expect(await stored()).toEqual([]);
+    g.fail({ when: 'DELETE', status: 403, times: Infinity });
+    await deleteAllVocalotlData();
+    await expect(deleteDriveData()).rejects.toThrow(/not deleted/);
+    g.faults = [];
+    await syncNow({ interactive: true });
+    expect(await stored()).toEqual([]);
   });
 
   it('refuses to start the Drive part offline', async () => {

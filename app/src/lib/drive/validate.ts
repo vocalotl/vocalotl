@@ -13,6 +13,8 @@ import type {
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export const MIN_RATE = 8000;
 export const MAX_RATE = 192000;
+/** The longest browser id a saved row holds; a longer one is cut when it is saved. */
+export const MAX_USER_AGENT = 600;
 export const MAX_ROW_BYTES = 4 * 1024 * 1024;
 export const MAX_RECORDING_BYTES = 200 * 1024 * 1024;
 export const MAX_IMPORT_BYTES = 500 * 1024 * 1024;
@@ -43,7 +45,7 @@ function audioMeta(v: unknown): Session['audio'] {
 }
 
 function device(v: unknown): Session['device'] {
-  if (!isObj(v) || !str(v.userAgent, 600) || !fin(v.sampleRate))
+  if (!isObj(v) || !str(v.userAgent, MAX_USER_AGENT) || !fin(v.sampleRate))
     throw new Error('device');
   return {
     userAgent: v.userAgent as string,

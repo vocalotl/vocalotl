@@ -1,7 +1,10 @@
 <script lang="ts">
   // A line of a list in a card: icon, name, a word on it, and at the end the control that belongs to it. On a phone the
-  // control goes under the words, except what is `short`. Without an icon it goes on with the row above.
+  // control goes under the words, except what is `short`. Without an icon it goes on with the row above. With `href` it is the
+  // way on at the foot of a card: one link with a chevron, under a hairline.
   import type { Component, Snippet } from 'svelte';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import IconBadge from './IconBadge.svelte';
   let {
     icon: Icon,
     title,
@@ -11,6 +14,7 @@
     danger = false,
     dim = false,
     short = false,
+    href,
     class: cls,
     children,
     ...rest
@@ -26,40 +30,90 @@
     dim?: boolean;
     /** The name and the control stay on one line. */
     short?: boolean;
+    href?: string;
     class?: string;
     children?: Snippet;
     [k: string]: unknown;
   } = $props();
 </script>
 
-<svelte:element
-  this={as}
-  {...rest}
-  class={['ds-row', danger && 'danger', dim && 'dim', short && 'short', cls]}
->
-  <span class="ico">
+{#if href}
+  <div class="cut"></div>
+  <a {...rest} {href} class={['way', cls]}>
     {#if Icon}
-      <Icon size={20} aria-hidden="true" />
+      <IconBadge icon={Icon} name="way" tile="accent" />
     {/if}
-  </span>
-  <div class="words">
-    {#if words}
-      {@render words()}
-    {:else}
-      {#if title}
-        <b>{title}</b>
+    {title}
+    <span class="chev"><ChevronRight size={20} aria-hidden="true" /></span>
+  </a>
+{:else}
+  <svelte:element
+    this={as}
+    {...rest}
+    class={[
+      'ds-row',
+      danger && 'danger',
+      dim && 'dim',
+      short && 'short',
+      cls,
+    ]}
+  >
+    <span class="ico">
+      {#if Icon}
+        <Icon size={20} aria-hidden="true" />
       {/if}
-      {#if text}
-        <span>{text}</span>
+    </span>
+    <div class="words">
+      {#if words}
+        {@render words()}
+      {:else}
+        {#if title}
+          <b>{title}</b>
+        {/if}
+        {#if text}
+          <span>{text}</span>
+        {/if}
       {/if}
+    </div>
+    {#if children}
+      <div class="end">{@render children()}</div>
     {/if}
-  </div>
-  {#if children}
-    <div class="end">{@render children()}</div>
-  {/if}
-</svelte:element>
+  </svelte:element>
+{/if}
 
 <style>
+  .cut {
+    height: 1px;
+    margin-bottom: var(--sp-2);
+    background: var(--border);
+  }
+  /* above a card's cover link */
+  .way {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 56px;
+    margin: 0 calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2));
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--r-md);
+    color: var(--text);
+    font-weight: var(--fw-semibold);
+    text-decoration: none;
+  }
+  .way:hover {
+    background: var(--surface-2);
+  }
+  .way:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .chev {
+    display: grid;
+    margin-left: auto;
+    color: var(--text-muted);
+  }
   .ds-row {
     display: flex;
     align-items: center;
@@ -128,6 +182,18 @@
     }
     .short .end {
       margin-left: 0;
+    }
+  }
+  /* large text on a narrow screen, in a list that is a size container: the words take the row, so none is cut */
+  @container (max-width: 12rem) {
+    .ico {
+      display: none;
+    }
+    .short {
+      flex-wrap: wrap;
+    }
+    .short .words {
+      min-width: 100%;
     }
   }
 </style>

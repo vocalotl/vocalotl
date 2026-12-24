@@ -125,9 +125,9 @@ export async function saveSession(s: StoredRow) {
 export async function saveAudio(id: string, pcm: Int16Array) {
   await withDb((d) => d.put('audio', { id, rate: STORE_RATE, pcm }));
 }
-/** A measured session this app cannot read (`parseSaved.ts`): it stays where it is until deleted, and no screen uses it. */
-function damaged(row: StoredRow): boolean {
-  if (isRecordingOnly(row)) return false;
+/** A saved row this app cannot read (`parseSaved.ts`): it stays where it is until deleted or repaired, and no screen,
+ *  export or sync uses it. */
+export function isDamaged(row: StoredRow): boolean {
   try {
     validateRow(row);
     return false;
@@ -135,17 +135,22 @@ function damaged(row: StoredRow): boolean {
     return true;
   }
 }
+/** Every row of the store itself: the date index leaves out a row without a date. */
 async function storedRows(): Promise<StoredRow[]> {
-  return (
-    await withDb((d) => d.getAllFromIndex('sessions', 'by-date'))
-  ).reverse();
+  return withDb((d) => d.getAll('sessions'));
 }
+/** The readable rows, newest first. */
 async function allRows(): Promise<StoredRow[]> {
-  return (await storedRows()).filter((r) => !damaged(r));
+  return (await storedRows())
+    .filter((r) => !isDamaged(r))
+    .sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0,
+    )
+    .reverse();
 }
-/** How many saved sessions are damaged. */
+/** How many saved items are damaged. */
 export async function countDamaged(): Promise<number> {
-  return (await storedRows()).filter(damaged).length;
+  return (await storedRows()).filter(isDamaged).length;
 }
 /// Every measured session, newest first (recordings kept without results are not sessions: `listRecordingOnly`).
 export async function listSessions(): Promise<Session[]> {
@@ -252,8 +257,10 @@ export async function deleteAllAudio(): Promise<number> {
 /// (`navigator.storage.estimate`, absent in some browsers).
 export interface StorageStats {
   sessions: number;
-  /// Stored recordings: those of sessions and those kept alone (`recordingOnly`).
+  /// Recordings stored in this browser, whatever their row is like.
   recordings: number;
+  /// Recordings a readable item points at that are not in this browser (moved to Drive).
+  elsewhere: number;
   /// How many of the recordings are kept without results.
   recordingOnly: number;
   sessionBytes: number;
@@ -265,16 +272,26 @@ export interface StorageStats {
 export async function storageStats(): Promise<StorageStats> {
   const all = await listSessions();
   const alone = await listRecordingOnly();
-  const kept = [...all.filter((s) => s.audio), ...alone];
+  const here = new Set<string>();
+  let recordingBytes = 0;
+  // one at a time: the recordings together can be large
+  const tx = (await db()).transaction('audio');
+  for (let c = await tx.store.openCursor(); c; c = await c.continue()) {
+    here.add(c.value.id);
+    recordingBytes += c.value.pcm.byteLength;
+  }
   const sessionBytes = new Blob([
     JSON.stringify(all.map((s) => ({ ...s, audio: undefined }))),
   ]).size;
   const out: StorageStats = {
     sessions: all.length,
-    recordings: kept.length,
-    recordingOnly: alone.length,
+    recordings: here.size,
+    elsewhere: [...all, ...alone].filter(
+      (s) => s.audio && !here.has(s.id),
+    ).length,
+    recordingOnly: alone.filter((r) => here.has(r.id)).length,
     sessionBytes,
-    recordingBytes: kept.reduce((a, s) => a + (s.audio?.bytes ?? 0), 0),
+    recordingBytes,
   };
   try {
     const e = await navigator.storage?.estimate?.();
@@ -413,7 +430,8 @@ export function parseExportFull(text: string): {
   };
 }
 
-/// Import: sessions with an id already stored are kept as they are. Returns how many were added.
+/// Import: an item already stored is kept as it is, unless it is damaged: then the file's one takes its place.
+/// Returns how many were added or repaired.
 export async function importSessions(
   sessions: Session[],
   recordings: AudioRecord[] = [],
@@ -425,7 +443,8 @@ export async function importSessions(
   // recordings kept without results come back as they were, when their audio is in the file
   for (const row of recordingOnly) {
     const r = byId.get(row.id);
-    if (!r || (await d.get('sessions', row.id))) continue;
+    const old = await d.get('sessions', row.id);
+    if (!r || (old && !isDamaged(old))) continue;
     try {
       const tx = d.transaction(['sessions', 'audio'], 'readwrite');
       await Promise.all([
@@ -439,8 +458,10 @@ export async function importSessions(
     }
   }
   for (const s of sessions) {
-    if (await d.get('sessions', s.id)) continue;
-    const r = byId.get(s.id);
+    const old = await d.get('sessions', s.id);
+    if (old && !isDamaged(old)) continue;
+    // a damaged item's own recording stays with it when the file brings none
+    const r = byId.get(s.id) ?? (old && (await d.get('audio', s.id)));
     if (r) {
       const meta = {
         rate: r.rate,

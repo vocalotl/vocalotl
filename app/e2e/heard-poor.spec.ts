@@ -11,12 +11,22 @@ const CASES = [
     title: 'Too noisy',
     sentence: 'Too much background noise to estimate this.',
     passage: { snrDb: 14 },
+    flagged: ['Noise14 dB'],
   },
   {
     kind: 'vowels',
     title: 'Few vowels',
     sentence: 'Too few clear vowels to estimate this. Read a longer text.',
     passage: { vowelTokens: 9 },
+    flagged: ['Clear vowels9'],
+  },
+  {
+    kind: 'noise',
+    name: 'noise and vowels',
+    title: 'Too noisy',
+    sentence: 'Too much background noise to estimate this.',
+    passage: { snrDb: 17, vowelTokens: 15 },
+    flagged: ['Noise17 dB', 'Clear vowels15'],
   },
 ] as const;
 
@@ -62,14 +72,14 @@ for (const width of [320, 390])
   for (const scheme of ['light', 'dark'] as const)
     for (const scale of [100, 200])
       for (const c of CASES)
-        test(`no estimate, ${c.kind}, at ${width} px, ${scheme}, text ${scale} %`, async ({ page }) => {
+        test(`no estimate, ${'name' in c ? c.name : c.kind}, at ${width} px, ${scheme}, text ${scale} %`, async ({ page }) => {
           await page.emulateMedia({
             colorScheme: scheme,
             reducedMotion: 'reduce',
           });
           await page.setViewportSize({ width, height: 780 });
           await textSize(page, scale);
-          const tag = `${c.kind}-${width}-${scheme}-${scale}`;
+          const tag = `${'name' in c ? 'both' : c.kind}-${width}-${scheme}-${scale}`;
           await start(page, 'on', poor(c.passage));
 
           await page.goto('about:blank');
@@ -79,6 +89,13 @@ for (const width of [320, 390])
             c.title,
           );
           await expect(card).toContainText(c.sentence);
+          await expect(
+            card
+              .getByRole('list', { name: 'What was checked' })
+              .locator('.bad'),
+          ).toHaveText(
+            c.flagged.map((t) => new RegExp(t.replace(/(\d)/, '\\s*$1'))),
+          );
           await expect(card.getByTestId('heard-range')).toHaveCount(0);
           await expect(card.getByTestId('perception-cue')).toHaveCount(0);
           await shot(page, `result-${tag}`, 'perception-card');

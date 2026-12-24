@@ -11,7 +11,13 @@
 //   - Every upload is read back and compared before the local recording is released.
 //   - Recordings upload only when allowed (Keep recordings on, or chosen by Move); after a verified upload the local
 //     copy is removed, the recording lives in Drive and is fetched when played.
-import { db, deleteSession, isRecordingOnly, type StoredRow } from '../storage';
+import {
+  db,
+  deleteSession,
+  isDamaged,
+  isRecordingOnly,
+  type StoredRow,
+} from '../storage';
 import * as api from './api';
 import { DriveError } from './errors';
 import { hasToken } from './gis';
@@ -190,7 +196,14 @@ async function doSync(opts: { allowAudio: boolean }): Promise<SyncSummary> {
       continue;
     }
     const hash = row ? fingerprint(rowText(row)) : '';
-    const d = decide(row ? { hash } : null, R, B);
+    let d = decide(row ? { hash } : null, R, B);
+    // a damaged row is never uploaded: a copy in Drive replaces it
+    if (row && isDamaged(row))
+      d = {
+        action:
+          R && !R.deleted ? 'pull' : d.action === 'push' ? 'none' : d.action,
+        conflict: false,
+      };
     if (d.conflict) {
       sum.conflicts++;
       sum.conflictIds.push(id);
@@ -279,6 +292,7 @@ async function doSync(opts: { allowAudio: boolean }): Promise<SyncSummary> {
       dropEntry(key);
       continue;
     }
+    if (isDamaged(row!)) continue;
     const d = await db();
     const blob = await d.get('audio', e.id);
     if (!blob) continue; // already in Drive: fetched when played
@@ -471,6 +485,7 @@ export async function pendingParts(
   for (const e of Object.values(st.items)) {
     if (e.kind === 'goal') continue; // counted below
     const row = (await d.get('sessions', e.id)) as StoredRow | undefined;
+    if (row && isDamaged(row)) continue; // never uploaded, so it does not wait
     if (e.kind === 'progress') {
       if (row) {
         if (e.rev === 0 || e.hash !== fingerprint(rowText(row))) n.sessions++;
@@ -530,7 +545,7 @@ export async function unenrolled(): Promise<{
   let sessions = 0;
   let recordings = 0;
   for (const r of (await d.getAll('sessions')) as StoredRow[]) {
-    if (!st.items[itemKey('progress', r.id)])
+    if (!st.items[itemKey('progress', r.id)] && !isDamaged(r))
       if (isRecordingOnly(r)) {
         // a recording kept alone counts as a recording
         if (await d.get('audio', r.id)) recordings++;
@@ -547,6 +562,7 @@ export async function enrollAllLocal() {
   const d = await db();
   const add: Entry[] = [];
   for (const r of (await d.getAll('sessions')) as StoredRow[]) {
+    if (isDamaged(r)) continue;
     add.push({ kind: 'progress', id: r.id, rev: 0, hash: '' });
     if (r.audio && (await d.get('audio', r.id)))
       add.push({

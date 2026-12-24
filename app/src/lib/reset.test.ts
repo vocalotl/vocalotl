@@ -75,6 +75,7 @@ describe('delete everything (full reset)', () => {
     other.close();
     expect(await ownedSummary()).toEqual({
       sessions: 0,
+      recordings: 0,
       localKeys: [],
       listening: false,
     });
@@ -84,6 +85,7 @@ describe('delete everything (full reset)', () => {
     localStorage.setItem(STORAGE_SETTINGS_KEY, '{"introduced":true}');
     expect(await ownedSummary()).toEqual({
       sessions: 0,
+      recordings: 0,
       localKeys: [],
       listening: false,
     });

@@ -9,7 +9,7 @@ import { STORAGE_SETTINGS_KEY } from './storageSettings';
 import { PERCEPTION_KEY } from './perceptionSetting';
 import { PASSAGE_KEY } from './passages';
 import { DRIVE_STATE_KEY } from './drive/state';
-import { countDamaged, listSessions } from './storage';
+import { countDamaged, listAudio, listSessions } from './storage';
 
 /// Name of the listening-audit database (the dev-only #/listen page, lib/listen.ts); kept here so a reset still empties ratings of an earlier session without shipping the page.
 export const LISTEN_DB = 'vocalotl-listening';
@@ -39,6 +39,8 @@ export const OWNED_STORAGE = {
 /// What a reset would remove, for the confirmation text.
 export async function ownedSummary(): Promise<{
   sessions: number;
+  /// Recordings in the browser, with or without a result.
+  recordings: number;
   localKeys: string[];
   listening: boolean;
 }> {
@@ -59,6 +61,7 @@ export async function ownedSummary(): Promise<{
   }
   return {
     sessions: (await listSessions()).length + (await countDamaged()),
+    recordings: (await listAudio()).length,
     localKeys,
     listening: await listeningHasData(),
   };

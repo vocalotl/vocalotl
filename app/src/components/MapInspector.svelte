@@ -94,6 +94,18 @@
     };
   }
 
+  // Escape from anywhere inside closes it, as its Close button does.
+  $effect(() => {
+    const panel = el;
+    const onkey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onclose();
+    };
+    panel?.addEventListener('keydown', onkey);
+    return () => panel?.removeEventListener('keydown', onkey);
+  });
+
   const i = $derived(selected?.kind === 'ref' ? selected.index : -1);
   const voice = $derived(heardOf(heard, i));
   const ringed = $derived(highlight && crossesMiddle(heard, i));
@@ -122,9 +134,7 @@
   const what = (j: number) =>
     `${reference.f0[j].toFixed(0)} Hz, resonance ${Math.round(reference.scale[j] * 100)} %`;
 
-  const rows = $derived(
-    i < 0 ? [] : panelRows(reference, i, user ? measured : undefined, labels),
-  );
+  const rows = $derived(i < 0 ? [] : panelRows(reference, i, measured, labels));
   /** One row is open at a time. */
   let openRow = $state('');
   /** Phone: pitch and resonance stay in view, the rest is behind a line. */
@@ -297,7 +307,7 @@
     <section class="measures" aria-label="Measurements">
       <div class="mhead">
         <h3>Measurements</h3>
-        <VoiceKey you={!!(user && measured)} />
+        <VoiceKey you={!!measured} />
       </div>
       <ul>
         {#each inView as r, n (r.id)}
@@ -320,7 +330,7 @@
       {/if}
     </section>
     {@render heardSection()}
-    {#if !user}
+    {#if !measured}
       <p class="sm muted">Make a recording to see yours here.</p>
     {/if}
     {#if inTarget.length && !sheet}
@@ -486,19 +496,29 @@
     align-items: center;
     gap: var(--sp-3);
   }
-  /* one row: the star and close stay at the top right, a source that does not fit goes under the name */
+  /* One row: the star and close stay at the top right, and the name wraps where it must. The time left stands under
+     the play button, and its failure message takes a line of its own below the row. */
   .row.top {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
+  }
+  .row.top :global(.clip) {
+    flex-direction: column;
+    gap: 0;
+  }
+  .row.top > :global(.warn) {
+    order: 2;
+    flex-basis: 100%;
   }
   .sheet .row.top {
     gap: var(--sp-2);
   }
   .title {
     display: flex;
-    flex: 1;
+    flex: 1 1 0;
     flex-direction: column;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   /* large text in a narrow panel: the name takes a line of its own, under the buttons */
   .headbox {

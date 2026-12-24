@@ -89,4 +89,19 @@
     background: var(--accent-data);
     border-radius: var(--r-full);
   }
+  /* large text on a narrow screen: each bar takes its own line, under its name and figure */
+  .rates {
+    container-type: inline-size;
+  }
+  @container (max-width: 14rem) {
+    .rates li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    .bar {
+      order: 1;
+      flex: 1 1 100%;
+    }
+  }
 </style>

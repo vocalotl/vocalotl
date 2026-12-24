@@ -59,6 +59,18 @@ describe('what Heard as may use of your recording', () => {
     expect(use(null)).toBe(good);
     expect(use(NaN)).toBe(good);
   });
+  it('says when too few vowels is a reason, alone or with another', () => {
+    const short = (...a: Parameters<typeof take>) =>
+      heardUse(take(...a)).vowelsShort;
+    expect(short(30, 9)).toBe(true);
+    expect(short(30, 10)).toBe(false);
+    expect(short(19, 19)).toBe(true);
+    expect(short(19, 20)).toBe(false);
+    expect(short(30, 19, band(6000))).toBe(true);
+    expect(short(14, 50)).toBe(false);
+    expect(short(14, 15)).toBe(true);
+    expect(short(14, 9)).toBe(true);
+  });
   it('vowels: under 10 none, 10 to 19 a wider range, from 20 good', () => {
     expect(use(30, 9)).toBe('vowels');
     expect(use(30, 10)).toBe(few);

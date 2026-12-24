@@ -217,13 +217,14 @@
   let owned = $state<Awaited<ReturnType<typeof ownedSummary>> | null>(null);
   const allInfo = $derived(
     stats && owned
-      ? `${plural(owned.sessions, 'session')}, ${plural(stats.recordings, 'recording')}`
+      ? `${plural(owned.sessions, 'session')}, ${plural(stats.recordings + stats.elsewhere, 'recording')}`
       : '',
   );
   async function askEverything() {
     owned = await ownedSummary();
     if (
       !owned.sessions &&
+      !owned.recordings &&
       !owned.localKeys.length &&
       !owned.listening &&
       !driveUi.linked
@@ -1236,6 +1237,21 @@
     }
     .credits span:nth-child(2n) {
       margin-bottom: var(--sp-2);
+    }
+  }
+  /* large text: a row's words keep a width in which none is cut */
+  .set :global(section) {
+    container-type: inline-size;
+  }
+  .set :global(.perc) {
+    flex-wrap: wrap;
+  }
+  .set :global(.perc .words) {
+    flex: 1 1 9rem;
+  }
+  @container (max-width: 12rem) {
+    h2:not(.sr-only) {
+      padding-inline: var(--sp-2);
     }
   }
 </style>

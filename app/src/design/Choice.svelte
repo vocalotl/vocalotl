@@ -292,4 +292,13 @@
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
     }
   }
+  /* large text on a narrow screen: the picture makes room for the words */
+  .choice-card {
+    container-type: inline-size;
+  }
+  @container (max-width: 12rem) {
+    .pic {
+      display: none;
+    }
+  }
 </style>

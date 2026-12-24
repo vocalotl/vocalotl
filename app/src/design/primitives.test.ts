@@ -8,6 +8,7 @@ import Star from '@lucide/svelte/icons/star';
 import { startRouter } from '../lib/router.svelte';
 import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
 import AppNav from './AppNav.svelte';
+import Axis from './Axis.svelte';
 import Badge from './Badge.svelte';
 import Button from './Button.svelte';
 import Card from './Card.svelte';
@@ -16,6 +17,7 @@ import Chip from './Chip.svelte';
 import Collapsible from './Collapsible.svelte';
 import Choice from './Choice.svelte';
 import Dialog from './Dialog.svelte';
+import Divided from './Divided.svelte';
 import Dock from './Dock.svelte';
 import Empty from './Empty.svelte';
 import Field from './Field.svelte';
@@ -26,6 +28,7 @@ import TextLink from './TextLink.svelte';
 import Notice from './Notice.svelte';
 import PageHead from './PageHead.svelte';
 import PlayButton from './PlayButton.svelte';
+import RangeSlider from './RangeSlider.svelte';
 import Row from './Row.svelte';
 import Tip from './Tip.svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
@@ -38,7 +41,9 @@ import LevelMeter from './LevelMeter.svelte';
 import MicPicker from './MicPicker.svelte';
 import Segmented from './Segmented.svelte';
 import Sheet from './Sheet.svelte';
+import StartPicture from './StartPicture.svelte';
 import Switch from './Switch.svelte';
+import TargetBand from './TargetBand.svelte';
 import Toast from './Toast.svelte';
 
 const text = (t: string) =>
@@ -763,6 +768,328 @@ describe('LevelMeter', () => {
     expect(m).toHaveAttribute('aria-valuenow', '0.5');
     await rerender({ level: 3 });
     expect(m).toHaveAttribute('aria-valuenow', '1');
+  });
+});
+
+describe('RangeSlider', () => {
+  const thumb = (name: string) => screen.getByRole('slider', { name });
+  const two = (lo: number, hi: number) => [
+    { id: 'lo', value: lo, label: 'Lower end', text: `${lo} Hz` },
+    { id: 'hi', value: hi, label: 'Upper end', text: `${hi} Hz` },
+  ];
+  const press = (name: string, key: string, shiftKey = false) =>
+    fireEvent.keyDown(thumb(name), { key, shiftKey });
+
+  it('says what each thumb is and holds, and moves it by the keys', async () => {
+    const onchange = vi.fn();
+    render(RangeSlider, {
+      thumbs: two(180, 220),
+      min: 100,
+      max: 300,
+      big: 5,
+      y: 0,
+      onchange,
+    });
+    const lo = thumb('Lower end');
+    expect(lo).toHaveAttribute('aria-valuetext', '180 Hz');
+    expect(lo).toHaveAttribute('aria-valuemin', '100');
+    expect(lo).toHaveAttribute('aria-valuemax', '300');
+    expect(lo).toHaveAttribute('tabindex', '0');
+    expect(lo.style.left).toBe('40%');
+    for (const [key, shift, to] of [
+      ['ArrowRight', false, 181],
+      ['ArrowDown', false, 179],
+      ['ArrowUp', true, 185],
+      ['PageDown', false, 175],
+      ['Home', false, 100],
+    ] as const) {
+      await press('Lower end', key, shift);
+      expect(onchange, key).toHaveBeenLastCalledWith('lo', to);
+    }
+    await press('Upper end', 'End');
+    expect(onchange).toHaveBeenLastCalledWith('hi', 300);
+    expect(await press('Upper end', 'a')).toBe(true);
+  });
+  it('keeps the two thumbs apart and says nothing when nothing moved', async () => {
+    const onchange = vi.fn();
+    render(RangeSlider, {
+      thumbs: two(1.02, 1.04),
+      min: 0.9,
+      max: 1.1,
+      step: 0.01,
+      gap: 0.02,
+      y: 0,
+      onchange,
+    });
+    await press('Lower end', 'ArrowRight');
+    await press('Upper end', 'ArrowLeft');
+    expect(onchange).not.toHaveBeenCalled();
+    await press('Upper end', 'End');
+    expect(onchange).toHaveBeenLastCalledWith('hi', 1.1);
+    await press('Lower end', 'PageUp');
+    expect(onchange).toHaveBeenCalledOnce();
+  });
+  it('a dragged thumb follows the pointer on the scale it is given, until it is let go', async () => {
+    const onchange = vi.fn();
+    const onhold = vi.fn();
+    const { container } = render(RangeSlider, {
+      thumbs: two(180, 220),
+      min: 100,
+      max: 300,
+      y: 0,
+      position: (v: number) => (v - 100) / 200,
+      valueAt: (share: number) => 100 + share * 200,
+      onchange,
+      onhold,
+    });
+    const track = container.querySelector<HTMLElement>('.rangeslider')!;
+    track.getBoundingClientRect = () => ({ left: 10, width: 400 }) as DOMRect;
+    const lo = thumb('Lower end');
+    lo.setPointerCapture = vi.fn();
+    const at = (type: string, clientX: number) =>
+      lo.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true }));
+    at('pointerdown', 170);
+    expect(onhold).toHaveBeenLastCalledWith(true);
+    at('pointermove', 110);
+    expect(onchange).toHaveBeenLastCalledWith('lo', 150);
+    at('pointerup', 110);
+    expect(onhold).toHaveBeenLastCalledWith(false);
+    at('pointermove', 210);
+    expect(onchange).toHaveBeenCalledOnce();
+    // two thumbs: a press beside them moves neither
+    track.dispatchEvent(
+      new MouseEvent('pointerdown', { clientX: 60, bubbles: true }),
+    );
+    expect(onchange).toHaveBeenCalledOnce();
+  });
+  it('one thumb goes to where the drawing is pressed', () => {
+    const onchange = vi.fn();
+    const { container } = render(RangeSlider, {
+      thumbs: [{ id: 'at', value: 0, label: 'Position', text: '0 s' }],
+      min: 0,
+      max: 20,
+      y: 0,
+      onchange,
+    });
+    const track = container.querySelector<HTMLElement>('.rangeslider')!;
+    track.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+    thumb('Position').setPointerCapture = vi.fn();
+    track.dispatchEvent(
+      new MouseEvent('pointerdown', { clientX: 50, bubbles: true }),
+    );
+    expect(onchange).toHaveBeenCalledExactlyOnceWith('at', 5);
+    expect(thumb('Position')).toHaveFocus();
+  });
+  it('disabled takes neither focus, keys nor pointer', async () => {
+    const onchange = vi.fn();
+    render(RangeSlider, {
+      thumbs: two(180, 220),
+      min: 100,
+      max: 300,
+      y: 0,
+      disabled: true,
+      onchange,
+    });
+    const lo = thumb('Lower end');
+    expect(lo).toHaveAttribute('aria-disabled', 'true');
+    expect(lo).toHaveAttribute('tabindex', '-1');
+    await press('Lower end', 'ArrowRight');
+    lo.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(onchange).not.toHaveBeenCalled();
+  });
+});
+
+describe('TargetBand', () => {
+  it.each(['band', 'area', 'near'] as const)(
+    '%s is a box where it is put',
+    (look) => {
+      const { container } = render(TargetBand, {
+        look,
+        x: 1,
+        y: 2,
+        width: 30,
+        height: 24,
+        'data-testid': 't',
+      });
+      const r = container.querySelector('rect')!;
+      expect(r).toHaveClass(look);
+      expect(r).toHaveAttribute('width', '30');
+      expect(r).toHaveAttribute('data-testid', 't');
+    },
+  );
+  it.each([
+    [40, 'M80 12L90 20L80 28'],
+    [-40, 'M20 12L10 20L20 28'],
+  ])('the way to go points where it goes (%i)', (width, d) => {
+    const { container } = render(TargetBand, {
+      look: 'toward',
+      x: 50,
+      y: 20,
+      width,
+    });
+    expect(container.querySelector('path')).toHaveAttribute('d', d);
+  });
+});
+
+describe('Axis', () => {
+  it.each(['grid', 'rule', 'track'] as const)('%s is a line', (part) => {
+    const { container } = render(Axis, { part, x1: 1, x2: 9, y1: 2, y2: 2 });
+    const l = container.querySelector('line')!;
+    expect(l).toHaveClass(part);
+    expect(l).toHaveAttribute('x2', '9');
+  });
+  it.each(['tick', 'name', 'note'] as const)('%s is words', (part) => {
+    const { container } = render(Axis, {
+      part,
+      x: 3,
+      y: 4,
+      'text-anchor': 'end',
+      'data-testid': 't',
+      children: createRawSnippet(() => ({
+        render: () => '<tspan>200</tspan>',
+      })),
+    });
+    const t = container.querySelector('text')!;
+    expect(t).toHaveClass(part);
+    expect(t).toHaveTextContent('200');
+    expect(t).toHaveAttribute('text-anchor', 'end');
+    expect(t).toHaveAttribute('data-testid', 't');
+  });
+});
+
+describe('variants for the goal screens', () => {
+  const two = [
+    { id: 'a', label: 'Keep', testid: 'aim-a' },
+    { id: 'b', label: 'Raise' },
+  ];
+  it('a radio segmented control: one tab stop, arrows choose and take the focus', async () => {
+    const onpick = vi.fn();
+    render(Segmented, {
+      label: 'Aim',
+      options: two,
+      value: 'a',
+      radio: true,
+      onpick,
+    });
+    expect(screen.getByRole('radiogroup', { name: 'Aim' })).toBeInTheDocument();
+    const keep = screen.getByRole('radio', { name: 'Keep' });
+    const raise = screen.getByRole('radio', { name: 'Raise' });
+    expect(keep).toBeChecked();
+    expect(keep).not.toHaveAttribute('aria-pressed');
+    expect(keep).toHaveAttribute('data-testid', 'aim-a');
+    expect(raise).toHaveAttribute('tabindex', '-1');
+    await fireEvent.keyDown(keep, { key: 'ArrowLeft' });
+    expect(onpick).toHaveBeenLastCalledWith('b');
+    await waitFor(() => expect(raise).toHaveFocus());
+    expect(raise).toBeChecked();
+  });
+  it('without `radio` its buttons are pressed, and the arrows leave them', async () => {
+    const onpick = vi.fn();
+    render(Segmented, { label: 'View', options: two, value: 'a', onpick });
+    expect(button('Keep')).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.keyDown(button('Keep'), { key: 'ArrowRight' });
+    expect(onpick).not.toHaveBeenCalled();
+  });
+  it('a plain badge keeps its icon and words', () => {
+    const { container } = render(Badge, {
+      plain: true,
+      kind: 'ok',
+      children: text('In target'),
+    });
+    const b = container.querySelector('.badge')!;
+    expect(b).toHaveClass('plain', 'ok');
+    expect(b.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+  it('a row with href is one link with its name', () => {
+    render(Row, { href: '#/goal', icon, title: 'Set a goal' });
+    expect(screen.getByRole('link', { name: 'Set a goal' })).toHaveAttribute(
+      'href',
+      '#/goal',
+    );
+  });
+  it('an icon tile has its own size', () => {
+    const { container } = render(IconBadge, {
+      icon,
+      name: 'star',
+      tile: 'quiet',
+    });
+    const t = container.querySelector<HTMLElement>('.badge')!;
+    expect(t).toHaveClass('tile', 'quiet');
+    expect(t.style.width).toBe('36px');
+  });
+  it('an icon button that fills says so', () => {
+    render(IconButton, {
+      icon,
+      label: 'Favourite',
+      fill: true,
+      'aria-pressed': 'true',
+    });
+    expect(button('Favourite')).toHaveClass('iconbtn', 'fill');
+  });
+  it('a number given as text keeps its decimals', () => {
+    render(NumberField, { label: 'From', value: '3.0', onchange: vi.fn() });
+    expect(screen.getByRole<HTMLInputElement>('spinbutton').value).toBe('3.0');
+  });
+  it('a divided list holds its things, and a start picture is decoration', () => {
+    render(Divided, { role: 'list', children: text('One') });
+    expect(screen.getByRole('list')).toHaveTextContent('One');
+    for (const kind of ['higher', 'lower', 'mix', 'custom'] as const) {
+      const { container } = render(StartPicture, { kind });
+      expect(container.querySelector('svg')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+    }
+  });
+});
+
+describe('Mark in a chart', () => {
+  const at = (props: Record<string, unknown>) =>
+    render(Mark, { x: 50, y: 40, ...props } as never).container;
+  it('your diamond is where it is put, hollow where it is not compared', () => {
+    const now = at({ kind: 'you', 'data-testid': 'now' });
+    expect(now.querySelector('path')).toHaveAttribute(
+      'd',
+      'M50 35l5 5l-5 5l-5 -5Z',
+    );
+    expect(now.querySelector('path')).toHaveClass('you');
+    expect(now.querySelector('path')).toHaveAttribute('data-testid', 'now');
+    expect(at({ kind: 'you', hollow: true }).querySelector('path')).toHaveClass(
+      'not-you',
+    );
+  });
+  it('your range is a box, or a line without a height', () => {
+    expect(
+      at({ kind: 'you-range', width: 20, height: 8 }).querySelector('rect'),
+    ).toHaveAttribute('rx', '4');
+    const line = at({ kind: 'you-range', width: 20 }).querySelector('line')!;
+    expect(line).toHaveAttribute('x2', '70');
+  });
+  it('a voice moved aside has a line to where it is', () => {
+    const c = at({ kind: 'voice', letter: 'C', from: { x: 1, y: 2 } });
+    expect(c.querySelector('[data-testid=leader]')).toHaveAttribute('x1', '1');
+    expect(c.querySelector('text')).toHaveTextContent('C');
+    expect(at({ kind: 'voice' }).querySelector('line')).toBeNull();
+  });
+  it('the other shapes stand where they are put', () => {
+    expect(at({ kind: 'favourite' }).querySelector('g')).toHaveAttribute(
+      'transform',
+      'translate(42 32) scale(.6667)',
+    );
+    expect(at({ kind: 'start' }).querySelector('path')).toHaveClass('past');
+    expect(
+      at({ kind: 'start-line', height: 32 }).querySelector('line'),
+    ).toHaveAttribute('y2', '56');
+    expect(at({ kind: 'value' }).querySelector('circle')).toHaveAttribute(
+      'cx',
+      '50',
+    );
+    expect(
+      at({ kind: 'span', width: 5, height: 6 }).querySelector('rect'),
+    ).toHaveAttribute('width', '5');
+    expect(
+      at({ kind: 'you-label', children: text('You') }).querySelector('g'),
+    ).toHaveAttribute('transform', 'translate(50 40)');
   });
 });
 

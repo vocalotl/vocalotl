@@ -111,4 +111,11 @@
   .stacked > :global(.btn) {
     width: 100%;
   }
+  /* large text on a narrow screen: the question goes under its icon */
+  .head {
+    flex-wrap: wrap;
+  }
+  .head :global(.dialog-title) {
+    flex: 1 1 8rem;
+  }
 </style>

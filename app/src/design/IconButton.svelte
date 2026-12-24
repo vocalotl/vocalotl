@@ -2,7 +2,8 @@
   // Icon-only button: `label` is both the accessible name and the tooltip text (design system: tooltip names the action
   // and its shortcut; appears after 400 ms, leaves after 100 ms;
   // focus shows it only for the keyboard, so a sheet that opens on its close button does not open with a tooltip).
-  // `boxed` is the map-control look, `round` the bordered circle beside a heading. A link with `href`, unless disabled.
+  // `boxed` is the map-control look; with `fill` a pressed one is filled in the accent. `round` is the bordered circle
+  // beside a heading. A link with `href`, unless disabled.
   import { Tooltip } from 'bits-ui';
   import type { Component } from 'svelte';
   let {
@@ -12,6 +13,7 @@
     boxed = false,
     round = false,
     href,
+    fill = false,
     size = 20,
     ...rest
   }: {
@@ -21,6 +23,7 @@
     boxed?: boolean;
     round?: boolean;
     href?: string;
+    fill?: boolean;
     size?: number;
     [k: string]: unknown;
   } = $props();
@@ -33,7 +36,7 @@
 >
   <Tooltip.Root>
     <Tooltip.Trigger
-      class={['iconbtn', boxed && 'boxed', round && 'round']}
+      class={['iconbtn', boxed && 'boxed', round && 'round', fill && 'fill']}
       aria-label={label}
       {...rest}
     >
@@ -124,6 +127,12 @@
   :global(.iconbtn.round:disabled svg),
   :global(.iconbtn.round[aria-disabled="true"] svg) {
     opacity: 1;
+  }
+  :global(.iconbtn.fill[aria-pressed="true"]:not(:disabled)) {
+    color: var(--accent-link);
+  }
+  :global(.iconbtn.fill[aria-pressed="true"] svg) {
+    fill: currentColor;
   }
   /* Tooltip: inverted surface, radius 4, elevation 2; fades in (150 ms), out (100 ms). */
   :global(.tip) {
