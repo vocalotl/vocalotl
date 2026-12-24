@@ -8,23 +8,29 @@
     name,
     size = 96,
     pulse = false,
+    tile,
   }: {
     icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     name: string;
     size?: number;
     pulse?: boolean;
+    /** A rounded square beside words in place of the circle: `accent` 44 px, `quiet` 36 px. */
+    tile?: 'accent' | 'quiet';
   } = $props();
   const SMALL = 64; // below this it stands beside words and has the icon of a control
-  const drawn = $derived(size < SMALL ? 20 : Math.round(size * 0.44));
+  const side = $derived(tile ? (tile === 'accent' ? 44 : 36) : size);
+  const drawn = $derived(side < SMALL ? 20 : Math.round(side * 0.44));
 </script>
 
 <span
   class="badge"
   class:pulse
+  class:tile={!!tile}
+  class:quiet={tile === 'quiet'}
   data-icon={name}
   aria-hidden="true"
-  style:width="{size}px"
-  style:height="{size}px"
+  style:width="{side}px"
+  style:height="{side}px"
 >
   <Icon size={drawn} aria-hidden="true" />
 </span>
@@ -37,6 +43,13 @@
     border-radius: var(--r-full);
     background: var(--accent-soft);
     color: var(--accent-link);
+  }
+  .tile {
+    border-radius: var(--r-md);
+  }
+  .quiet {
+    background: var(--surface-2);
+    color: var(--text-muted);
   }
   .pulse {
     animation: breathe var(--dur-pulse) var(--ease-standard) infinite;

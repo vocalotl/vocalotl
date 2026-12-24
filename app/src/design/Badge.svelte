@@ -1,5 +1,6 @@
 <script lang="ts">
   // The one pill: a short word or value. Colour never says it alone: an icon or the word does. `large`: beside a heading.
+  // `plain`: no pill, the word and its icon in the kind's colour (a verdict in a list).
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -8,6 +9,7 @@
     kind = 'neutral',
     icon,
     large = false,
+    plain = false,
     picture,
     class: cls,
     children,
@@ -17,6 +19,7 @@
     /** Overrides the default status icon (ok, warn and danger have one; accent and neutral have none). */
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     large?: boolean;
+    plain?: boolean;
     /** In place of an icon: a small drawing of its own, such as a text's mark. */
     picture?: Snippet;
     class?: string;
@@ -29,7 +32,10 @@
   );
 </script>
 
-<span {...rest} class={['badge', kind, large && 'large', cls]}>
+<span
+  {...rest}
+  class={['badge', kind, large && 'large', plain && 'plain', cls]}
+>
   {#if picture}
     {@render picture()}
   {:else if Icon}
@@ -73,5 +79,16 @@
   .accent {
     background: var(--accent-soft);
     color: var(--accent-link);
+  }
+  .plain {
+    gap: var(--sp-icon);
+    min-height: 0;
+    padding: 0;
+    background: none;
+    font-size: var(--fs-sm);
+    white-space: normal;
+  }
+  .plain.neutral {
+    color: var(--text-muted);
   }
 </style>

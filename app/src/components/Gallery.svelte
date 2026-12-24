@@ -19,6 +19,7 @@
   import Collapsible from '../design/Collapsible.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import Dialog from '../design/Dialog.svelte';
+  import Divided from '../design/Divided.svelte';
   import DisclosureChip from '../design/DisclosureChip.svelte';
   import Dock from '../design/Dock.svelte';
   import Empty from '../design/Empty.svelte';
@@ -34,17 +35,18 @@
   import LevelMeter from '../design/LevelMeter.svelte';
   import Mark from '../design/Mark.svelte';
   import MeasureRow from '../design/MeasureRow.svelte';
+  import Metric from '../design/Metric.svelte';
   import MicPicker from '../design/MicPicker.svelte';
   import Notice from '../design/Notice.svelte';
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
   import RangeSlider from '../design/RangeSlider.svelte';
-  import RoundButton from '../design/RoundButton.svelte';
   import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
   import ShapeNames from '../design/ShapeNames.svelte';
   import Sheet from '../design/Sheet.svelte';
+  import StartPicture from '../design/StartPicture.svelte';
   import Switch from '../design/Switch.svelte';
   import TargetBand from '../design/TargetBand.svelte';
   import TextLink from '../design/TextLink.svelte';
@@ -101,6 +103,10 @@
     'bit-loud': 0.9,
     loud: 1,
   };
+  const METRICS: Every<ComponentProps<typeof Metric>, 'size'> = {
+    lg: 'Large',
+    md: 'Medium',
+  };
   const PADS: Every<ComponentProps<typeof Card>, 'pad'> = {
     normal: 'Normal',
     none: 'None: rows bring their own',
@@ -115,7 +121,28 @@
     warn: 'Something to look at',
     info: 'Good to know',
   };
-  const MARKS: Every<ComponentProps<typeof Mark>, 'kind'> = {
+  /** Marks that only a chart draws. */
+  const CHART_MARKS = {
+    'you-label': 'You',
+    span: 'Range of voices',
+    value: 'A value',
+    favourite: 'A favourite voice',
+  };
+  const PICTURES: Every<ComponentProps<typeof StartPicture>, 'kind'> = {
+    higher: 'Higher',
+    lower: 'Lower',
+    mix: 'A mix',
+    custom: 'Custom',
+  };
+  let aim = $state('ignore');
+  const AIMS = ['Ignore', 'Keep', 'Raise', 'Lower', 'Target'].map((label) => ({
+    id: label.toLowerCase(),
+    label,
+  }));
+  const MARKS: Record<
+    Exclude<ComponentProps<typeof Mark>['kind'], keyof typeof CHART_MARKS>,
+    string
+  > = {
     you: 'You',
     female: 'Female',
     male: 'Male',
@@ -243,18 +270,39 @@
       <IconButton icon={Star} label="Plain, disabled" disabled />
       <IconButton icon={Star} label="Boxed" shortcut="+" boxed />
       <IconButton icon={Star} label="Boxed, disabled" boxed disabled />
+      <IconButton icon={Star} label="Round" round />
+      <IconButton icon={Star} label="Round, disabled" round disabled />
+      <IconButton icon={Star} label="Link" href="#/gallery" />
+      <IconButton icon={Star} label="Round link" round href="#/gallery" />
     </div>
   </section>
 
-  <section aria-labelledby="g-roundbutton">
-    <h2 id="g-roundbutton">RoundButton</h2>
-    <div class="line">
-      <RoundButton icon={Star} label="Button" />
-      <RoundButton icon={Star} label="Link" href="#/gallery" />
-      <RoundButton icon={Star} label="Disabled" disabled />
-      <RoundButton icon={Star} label="Plain" plain />
-      <RoundButton icon={Star} label="Plain, disabled" plain disabled />
-    </div>
+  <section aria-labelledby="g-metric">
+    <h2 id="g-metric">Metric</h2>
+    {#each entries(METRICS) as [size, name] (size)}
+      <Metric
+        {size}
+        label={name}
+        icon={Star}
+        value="192"
+        unit="Hz"
+        range="170–216 Hz"
+        verdict={{ groups: ['female', 'male'], text: 'Both ranges' }}
+      >
+        {#snippet after()}
+          <Badge>G3</Badge>
+        {/snippet}
+        {#snippet more()}
+          <span>p90 230 Hz</span>
+        {/snippet}
+      </Metric>
+      <Metric
+        {size}
+        label="{name}, not measured"
+        unit="Hz"
+        missing={{ headline: 'No pitch', line: 'Too little voice.' }}
+      />
+    {/each}
   </section>
 
   <section aria-labelledby="g-clipbutton">
@@ -408,9 +456,19 @@
       <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
         <Axis part="track" thin x1={8} x2={88} y1={30} y2={30} />
         <Axis part="tick" strong x={48} y={16} text-anchor="middle">Start</Axis>
+        <Axis part="name" fixed x={48} y={42} text-anchor="middle">Fixed</Axis>
       </svg>
       Thin track, strong tick
     </p>
+  </section>
+
+  <section aria-labelledby="g-divided">
+    <h2 id="g-divided">Divided, StartPicture</h2>
+    <Divided>
+      {#each entries(PICTURES) as [kind, name] (kind)}
+        <p class="line"><StartPicture {kind} />{name}</p>
+      {/each}
+    </Divided>
   </section>
 
   <section aria-labelledby="g-textlink">
@@ -501,6 +559,13 @@
         bind:value={segment}
         options={OPTIONS.map(({ id, label }) => ({ id, label }))}
       />
+      <Segmented
+        label="Radio group that fills a narrow row"
+        radio
+        fill
+        options={AIMS}
+        bind:value={aim}
+      />
       <Segmented label="With icons" bind:value={segment} options={OPTIONS} />
     </div>
   </section>
@@ -543,6 +608,29 @@
       <IconBadge icon={Star} name="star" />
       <IconBadge icon={Star} name="star" pulse />
     </div>
+    <p class="line">
+      <IconBadge icon={Star} name="star" tile="accent" />
+      <IconBadge icon={Star} name="star" tile="quiet" />
+    </p>
+    <Card>
+      <Row href="#/gallery" icon={Star} title="The way on" />
+    </Card>
+    <p class="line">
+      <Badge plain kind="ok">Plain verdict</Badge>
+      <Badge plain>Plain words</Badge>
+      <IconButton
+        icon={Star}
+        label="Filled when pressed"
+        fill
+        aria-pressed="true"
+      />
+      <NumberField
+        label="With decimals"
+        value="3.0"
+        step={0.1}
+        onchange={none}
+      />
+    </p>
   </section>
 
   <section aria-labelledby="g-level">
@@ -639,6 +727,22 @@
       {/each}
     </Legend>
     <Mark kind="you" large />
+    <Mark kind="voice" large letter="B" />
+    <svg class="chart" viewBox="0 0 320 120" aria-hidden="true">
+      <Mark kind="voices" d="M10 10h0M18 16h0M14 24h0" />
+      <Mark kind="span" x={30} y={6} width={50} height={30} />
+      <Mark kind="start" x={100} y={20} />
+      <Mark kind="start-line" x={120} y={20} height={32} />
+      <Mark kind="you" x={140} y={20} />
+      <Mark kind="you" hollow x={160} y={20} />
+      <Mark kind="value" x={180} y={20} />
+      <Mark kind="favourite" x={200} y={20} />
+      <Mark kind="voice" letter="C" x={250} y={20} from={{ x: 215, y: 30 }} />
+      <Mark kind="you-range" x={10} y={60} width={60} height={30} />
+      <Mark kind="you-range" x={90} y={75} width={60} />
+      <Mark kind="you-range" hollow x={170} y={75} width={60} />
+      <Mark kind="you-label" x={250} y={80}>{CHART_MARKS['you-label']}</Mark>
+    </svg>
     <Legend size="xs" gap={3} near={1} above={2}>
       <li><Mark kind="you" />Small</li>
       <li><Mark kind="target-outline" />Tight</li>
@@ -870,6 +974,10 @@
     max-width: 320px;
     margin: 0 var(--sp-3);
     height: 44px;
+  }
+  .chart {
+    width: 100%;
+    max-width: 320px;
   }
   .aim {
     width: 96px;

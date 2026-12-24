@@ -1,37 +1,95 @@
 <script lang="ts">
-  // Segmented control, 2 to 3 options: role=group with aria-pressed buttons; the selected one is a raised surface.
-  import type { Component } from 'svelte';
+  // Segmented control, 2 to 5 options; the selected one is a raised surface. Buttons with aria-pressed, or with `radio`
+  // a radio group whose arrow keys choose. `fill`: the options share the row where it is narrow.
+  import { tick, type Component } from 'svelte';
   let {
     options,
     value = $bindable(),
     label,
+    radio = false,
+    fill = false,
+    onpick,
   }: {
     options: {
       id: string;
       label: string;
+      testid?: string;
       icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     }[];
     value: string;
     label: string;
+    radio?: boolean;
+    fill?: boolean;
+    onpick?: (id: string) => void;
   } = $props();
+  let group: HTMLElement | undefined = $state();
+  function pick(id: string) {
+    value = id;
+    onpick?.(id);
+  }
+  const STEP: Record<string, number> = {
+    ArrowRight: 1,
+    ArrowDown: 1,
+    ArrowLeft: -1,
+    ArrowUp: -1,
+  };
+  async function move(e: KeyboardEvent, i: number) {
+    const d = STEP[e.key];
+    if (!radio || !d) return;
+    e.preventDefault();
+    const next = (i + d + options.length) % options.length;
+    pick(options[next].id);
+    await tick();
+    (group?.children[next] as HTMLElement | undefined)?.focus();
+  }
 </script>
 
-<div class="seg" role="group" aria-label={label}>
-  {#each options as o (o.id)}
-    <button
-      type="button"
-      aria-pressed={value === o.id}
-      onclick={() => (value = o.id)}
-    >
-      {#if o.icon}
-        <o.icon size={16} aria-hidden="true" />
-      {/if}
-      {o.label}
-    </button>
-  {/each}
+<div class={['wrap', fill && 'fill']}>
+  <div
+    class="seg"
+    role={radio ? 'radiogroup' : 'group'}
+    aria-label={label}
+    bind:this={group}
+  >
+    {#each options as o, i (o.id)}
+      {@const on = value === o.id}
+      <button
+        type="button"
+        role={radio ? 'radio' : undefined}
+        aria-checked={radio ? on : undefined}
+        aria-pressed={radio ? undefined : on}
+        tabindex={radio ? (on ? 0 : -1) : undefined}
+        data-testid={o.testid}
+        onclick={() => pick(o.id)}
+        onkeydown={(e) => move(e, i)}
+      >
+        {#if o.icon}
+          <o.icon size={16} aria-hidden="true" />
+        {/if}
+        {o.label}
+      </button>
+    {/each}
+  </div>
 </div>
 
 <style>
+  .wrap {
+    display: contents;
+  }
+  .fill {
+    display: block;
+    container-type: inline-size;
+  }
+  @container (max-width: 22rem) {
+    .fill .seg {
+      display: flex;
+    }
+    .fill button {
+      flex: 1 0 auto;
+      justify-content: center;
+      padding: 0 var(--sp-1);
+    }
+  }
   /* the whole 44 px answers the pointer; the raised part is drawn inside it */
   .seg {
     display: inline-flex;
@@ -69,10 +127,10 @@
   button:hover {
     color: var(--text);
   }
-  button[aria-pressed="true"] {
+  button:is([aria-pressed="true"], [aria-checked="true"]) {
     color: var(--text);
   }
-  button[aria-pressed="true"]::before {
+  button:is([aria-pressed="true"], [aria-checked="true"])::before {
     background: var(--surface);
     box-shadow: var(--elev-1);
   }
