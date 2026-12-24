@@ -35,3 +35,7 @@ The factor for the shown range is found as in part 1.
 ## Limits
 
 Steady, made-up noise. No talking close by, no noise suppression, no echo. Few vowels come here from short readings; in the app they also come from creaky, quiet or unclear vowels in a full one, which this does not test. Noise and few vowels together are only covered where short noisy takes happen to have both.
+
+## Note (2026-12-24, before any take was measured)
+
+The first dispatch (51483212997) stopped where the noise is made: the runners lacked scipy, which `bench/recfx/degrade.py` loads. No job produced a result; it was cancelled. The workflow now installs scipy. Nothing else changed; the next dispatch is the one that counts.
