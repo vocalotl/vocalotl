@@ -81,11 +81,13 @@
         <span class="value none">Not measured</span>
       {:else}
         <span class="value num">
-          {#if word}
-            {word}
-          {:else}
-            {number} <span class="unit">{unit}</span>
-          {/if}
+          <span>
+            {#if word}
+              {word}
+            {:else}
+              {number} <span class="unit">{unit}</span>
+            {/if}
+          </span>
           {#if diff?.text}
             <span class="diff" aria-hidden="true" data-testid="diff">
               <svg width="10" height="10" viewBox="-5 -5 10 10">
@@ -101,6 +103,9 @@
     </span>
     <span class="picture">
       {#if !open}
+        {#if heading}
+          <span class="within"><ShapeNames names={names(false)} /></span>
+        {/if}
         <VoiceShapes {curves} {labels} {voice} {you} />
       {/if}
     </span>
@@ -136,6 +141,8 @@
 <style>
   li {
     list-style: none;
+    /* large text in a narrow box: the picture goes under the value, at full width */
+    container-type: inline-size;
   }
   .cols {
     display: grid;
@@ -164,6 +171,10 @@
     text-align: left;
     cursor: pointer;
   }
+  /* inside the row: outside it the ring lies over the heading above the first one */
+  .row:focus-visible {
+    outline-offset: -2px;
+  }
   .row:hover {
     background: var(--surface-2);
   }
@@ -178,6 +189,10 @@
     color: var(--text-muted);
   }
   .value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--sp-icon);
     font-size: var(--fs-md);
     font-weight: var(--fw-semibold);
   }
@@ -193,7 +208,6 @@
     display: inline-flex;
     align-items: center;
     gap: var(--sp-1);
-    margin-left: var(--sp-icon);
     font-size: var(--fs-xs);
     font-weight: var(--fw-regular);
     color: var(--text-muted);
@@ -206,6 +220,9 @@
   .picture {
     display: block;
     min-width: 0;
+  }
+  .within {
+    display: none;
   }
   .chev {
     display: inline-flex;
@@ -253,5 +270,44 @@
   }
   p {
     margin: 0;
+  }
+  /* 16rem is under every panel at normal text size (18rem on a 320 px phone), and over every one at 200 % */
+  @container (max-width: 16rem) {
+    .cols {
+      grid-template-columns: minmax(0, 1fr) var(--icon-sm);
+    }
+    .over {
+      display: none;
+    }
+    .picture {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    .chev {
+      grid-area: 1 / 2;
+    }
+    .within {
+      display: block;
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      column-gap: var(--sp-3);
+    }
+    thead td {
+      display: none;
+    }
+    thead th {
+      text-align: left;
+    }
+    tbody th {
+      flex-basis: 100%;
+    }
+    tbody tr > * {
+      padding-right: 0;
+    }
+    tbody tr {
+      margin-top: var(--sp-2);
+    }
   }
 </style>

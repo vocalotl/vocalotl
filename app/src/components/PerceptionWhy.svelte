@@ -50,10 +50,19 @@
   $effect(() => {
     const id = sessionId;
     session = null;
-    if (id) void listSessions().then((l) => (session = id === sessionId ? (l.find((s) => s.id === id) ?? null) : session));
+    if (id)
+      void listSessions().then(
+        (l) =>
+          (session =
+            id === sessionId ? (l.find((s) => s.id === id) ?? null) : session),
+      );
   });
 
-  const view = $derived(model && session && perception.setting === 'on' ? perceptionView(model, session.result) : null);
+  const view = $derived(
+    model && session && perception.setting === 'on'
+      ? perceptionView(model, session.result)
+      : null,
+  );
   const cues = $derived<CueView[]>(
     view && 'cues' in view
       ? view.cues
@@ -66,19 +75,30 @@
               value: NaN,
               text: '',
               range,
-              rangeText: [fmtCue(meta.id, range.lo), fmtCue(meta.id, range.hi)] as [string, string],
+              rangeText: [
+                fmtCue(meta.id, range.lo),
+                fmtCue(meta.id, range.hi),
+              ] as [string, string],
               effect: { dir: 0 as const, mag: 0 as const },
             };
           })
         : [],
   );
   const hasValues = $derived(!!view && 'cues' in view);
-  const version = $derived(model ? `Model version ${model.version} · ${model.provenance.frozen_json_sha256.slice(0, 8)}` : '');
-  const back = $derived(sessionId ? `#/session/${encodeURIComponent(sessionId)}` : '#/settings');
+  const version = $derived(
+    model
+      ? `Model version ${model.version} · ${model.provenance.frozen_json_sha256.slice(0, 8)}`
+      : '',
+  );
+  const back = $derived(
+    sessionId ? `#/session/${encodeURIComponent(sessionId)}` : '#/settings',
+  );
 </script>
 
 <div class="page">
-  <a class="back" href={back} data-testid="perception-back"><ArrowLeft size={16} aria-hidden="true" />Back</a>
+  <a class="back" href={back} data-testid="perception-back"
+    ><ArrowLeft size={16} aria-hidden="true" />Back</a
+  >
   <div class="ph">
     <h1>How it works</h1>
     <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
@@ -88,7 +108,8 @@
   <Card as="section" aria-labelledby="c0">
     <h2 id="c0" class="sr-only">About this estimate</h2>
     <p class="line" data-testid="perception-limit">
-      A model’s estimate of how a recording may sound to listeners. People may hear it differently. It can’t determine your gender.
+      A model’s estimate of how a recording may sound to listeners. People may
+      hear it differently. It can’t determine your gender.
     </p>
     {#if view?.kind === 'estimate'}
       <div class="scale" data-testid="perception-scale">
@@ -96,15 +117,21 @@
           lanes={[{ range: view.heard }]}
           label={heardText(view.heard)}
         />
-        <p class="line">The diamond marks this take.</p>
-        <p class="line">9 in 10 times, your usual result is on the line.</p>
+        <p class="line">The diamond marks this recording.</p>
+        <p class="line">
+          The line: where about 9 in 10 of your other recordings land.
+        </p>
+        <p class="line">The thick part: the middle half.</p>
         <p class="line">
           Near the ends: typical voices the model learned from. Not a share of
           listeners.
         </p>
       </div>
     {/if}
-    <p class="line test"><FlaskConical size={16} aria-hidden="true" />Uses labelled reference voices. Agreement with listeners is still being tested.</p>
+    <p class="line test">
+      <FlaskConical size={16} aria-hidden="true" />Uses labelled reference
+      voices. Agreement with listeners is still being tested.
+    </p>
   </Card>
 
   {#if view && view.kind === 'less'}
@@ -112,7 +139,10 @@
       <h2 id="cl">No estimate: unusual recording</h2>
       <ul class="unusual">
         {#each view.unusual as u (u.name)}
-          <li><b>{u.name}</b><span class="num">{u.text}</span><span class="muted">{u.tag}</span></li>
+          <li>
+            <b>{u.name}</b><span class="num">{u.text}</span
+            ><span class="muted">{u.tag}</span>
+          </li>
         {/each}
       </ul>
     </Card>
@@ -128,8 +158,14 @@
   <Card as="section" aria-labelledby="c1">
     <h2 id="c1">Seven cues</h2>
     <p class="key">
-      <span><Info size={14} aria-hidden="true" />Noise band: a change between two recordings smaller than this is within noise.</span>
-      <span><FlaskConical size={14} aria-hidden="true" />Experimental: did not repeat closely enough in our test. Never used for progress.</span>
+      <span
+        ><Info size={14} aria-hidden="true" />Noise band: a change between two
+        recordings smaller than this is within noise.</span
+      >
+      <span
+        ><FlaskConical size={14} aria-hidden="true" />Experimental: did not
+        repeat closely enough in our test. Never used for progress.</span
+      >
     </p>
     <ul class="qcues" aria-label="Cues" data-testid="perception-cues">
       {#each cues as c (c.meta.id)}
@@ -140,41 +176,90 @@
           <div class="qh">
             <span class="ic"><Icon size={20} aria-hidden="true" /></span>
             <h3>{c.meta.name}</h3>
-            {#if exp}<Badge kind="accent" icon={FlaskConical}>Experimental</Badge>{/if}
+            {#if exp}
+              <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
+            {/if}
             <span class="grow"></span>
             {#if c.missing}
-              <span class="miss"><Minus size={16} aria-hidden="true" />Not measured</span>
+              <span class="miss"
+                ><Minus size={16} aria-hidden="true" />Not measured</span
+              >
             {:else if hasValues}
               <b class="num qv">{c.text}</b>
             {/if}
           </div>
-          <RangeBar range={c.range} rangeText={c.rangeText} value={c.value} text={c.text} name={c.meta.name} />
+          <RangeBar
+            range={c.range}
+            rangeText={c.rangeText}
+            value={c.value}
+            text={c.text}
+            name={c.meta.name}
+          />
           <div class="pull">
-            <span class="pa" title={PULL_WORDS[c.meta.pull]} role="img" aria-label={PULL_WORDS[c.meta.pull]}>
-              {#if c.meta.pull === 1}<ArrowRight size={16} aria-hidden="true" />{:else}<Minus size={16} aria-hidden="true" />{/if}
+            <span
+              class="pa"
+              title={PULL_WORDS[c.meta.pull]}
+              role="img"
+              aria-label={PULL_WORDS[c.meta.pull]}
+            >
+              {#if c.meta.pull === 1}
+                <ArrowRight size={16} aria-hidden="true" />
+              {:else}
+                <Minus size={16} aria-hidden="true" />
+              {/if}
             </span>
-            <span class="xs muted">{c.meta.pull === 1 ? 'higher → feminine' : 'no steady direction'}</span>
+            <span class="xs muted"
+              >{
+                c.meta.pull === 1
+                  ? 'higher → feminine'
+                  : 'no steady direction'
+              }</span
+            >
             {#if hasValues && !c.missing}
               <span class="grow"></span>
-              <span class="eff"><PullBar dir={c.effect.dir} mag={c.effect.mag} /></span>
+              <span class="eff"
+                ><PullBar dir={c.effect.dir} mag={c.effect.mag}
+              /></span>
             {/if}
           </div>
           <details class="more">
-            <summary>Details<ChevronDown size={16} aria-hidden="true" /></summary>
+            <summary>
+              Details<ChevronDown size={16} aria-hidden="true" />
+            </summary>
             <dl>
-              <div><dt>What</dt><dd>{c.meta.what}</dd></div>
-              {#if noise}<div><dt>Noise band</dt><dd>{noise}</dd></div>{/if}
-              <div><dt>Likely range</dt><dd>{c.rangeText[0]} to {c.rangeText[1]}</dd></div>
-              <div><dt>Pull</dt><dd>{PULL_WORDS[c.meta.pull]}</dd></div>
+              <div>
+                <dt>What</dt>
+                <dd>{c.meta.what}</dd>
+              </div>
+              {#if noise}
+                <div>
+                  <dt>Noise band</dt>
+                  <dd>{noise}</dd>
+                </div>
+              {/if}
+              <div>
+                <dt>Likely range</dt>
+                <dd>{c.rangeText[0]} to {c.rangeText[1]}</dd>
+              </div>
+              <div>
+                <dt>Pull</dt>
+                <dd>{PULL_WORDS[c.meta.pull]}</dd>
+              </div>
               {#if hasValues}
-                <div><dt>Here</dt><dd>{c.missing ? c.meta.missing : effectWords(c.effect)}</dd></div>
+                <div>
+                  <dt>Here</dt>
+                  <dd>{c.missing ? c.meta.missing : effectWords(c.effect)}</dd>
+                </div>
               {/if}
             </dl>
           </details>
         </li>
       {/each}
     </ul>
-    <p class="xs muted foot">Likely range: middle 90 % of the model’s reference voices. Dark mark: this recording.</p>
+    <p class="xs muted foot">
+      Likely range: middle 90 % of the model’s reference voices. Dark mark: this
+      recording.
+    </p>
   </Card>
 
   <Card as="section" aria-labelledby="c2">
@@ -182,14 +267,24 @@
     <div class="limits">
       <ul class="yes" aria-label="Works best with">
         <li><Check size={16} aria-hidden="true" />English, read aloud</li>
-        <li><Check size={16} aria-hidden="true" />{MIN_VOICED_S} s or more of voice</li>
-        <li><Check size={16} aria-hidden="true" />Quiet room, mic a hand away</li>
+        <li>
+          <Check size={16} aria-hidden="true" />{MIN_VOICED_S} s or more of
+          voice
+        </li>
+        <li>
+          <Check size={16} aria-hidden="true" />Quiet room, mic a hand away
+        </li>
       </ul>
       <ul class="no" aria-label="Cannot">
         <li><X size={16} aria-hidden="true" />Tell anyone’s gender</li>
-        <li><X size={16} aria-hidden="true" />Say how one listener hears you</li>
+        <li>
+          <X size={16} aria-hidden="true" />Say how one listener hears you
+        </li>
         <li><X size={16} aria-hidden="true" />Compare different microphones</li>
-        <li><X size={16} aria-hidden="true" />Cover children, singing, whispering, other languages</li>
+        <li>
+          <X size={16} aria-hidden="true" />Cover children, singing, whispering,
+          other languages
+        </li>
       </ul>
     </div>
     <p class="xs muted foot">Never changes goals or progress.</p>
@@ -197,13 +292,23 @@
 
   <Card as="section" aria-label="Evidence and settings">
     <div class="row">
-    <Button variant="secondary" icon={Gauge} href="#/accuracy/heard-as" data-testid="perception-accuracy-link"
-      >How accurate is it?</Button
-    >
-    <span class="grow"></span>
-    {#if perception.setting === 'on'}
-      <Button variant="secondary" icon={EyeOff} onclick={() => (confirmOpen = true)} data-testid="perception-hide">Hide for good…</Button>
-    {/if}
+      <Button
+        variant="secondary"
+        icon={Gauge}
+        href="#/accuracy/heard-as"
+        data-testid="perception-accuracy-link"
+        >How accurate is it?</Button
+      >
+      <span class="grow"></span>
+      {#if perception.setting === 'on'}
+        <Button
+          variant="secondary"
+          icon={EyeOff}
+          onclick={() => (confirmOpen = true)}
+          data-testid="perception-hide"
+          >Hide for good…</Button
+        >
+      {/if}
     </div>
   </Card>
 </div>
