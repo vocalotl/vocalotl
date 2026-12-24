@@ -119,7 +119,7 @@
 {#snippet chiplist()}
   <ul class="live" aria-label="Recording checks" data-testid="check-chips">
     {#each chips as c (c.key)}
-      <li data-testid="chip-{c.key}">
+      <li data-testid="chip-{c.key}" data-verdict={c.verdict}>
         <Badge
           large
           kind={

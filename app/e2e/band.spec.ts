@@ -35,7 +35,10 @@ test('sound check with no sounds above 4 kHz: the microphone chip and the proble
   await expect(page.getByTestId('check-result')).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByTestId('chip-mic')).toHaveClass(/bad/);
+  await expect(page.getByTestId('chip-mic')).toHaveAttribute(
+    'data-verdict',
+    'bad',
+  );
   await expect(page.getByTestId('problems')).toContainText(
     'does not pick up high sounds',
   );

@@ -67,12 +67,13 @@
       <span class="sr-only">Nothing from this take was saved.</span>
       {#if fatal.meter}
         {@const m = fatal.meter}
-        <div class="amount" data-testid="not-saved-meter">
+        <div class="amount">
           <LevelMeter
             level={m.value}
             need={m.need}
             amount={{ name: m.label, value: m.right }}
             label={m.sr}
+            data-testid="not-saved-meter"
           />
         </div>
       {/if}

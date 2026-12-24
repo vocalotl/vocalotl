@@ -21,6 +21,7 @@
     word,
     need,
     amount,
+    ...rest
   }: {
     level: number;
     zone?: Zone;
@@ -35,6 +36,8 @@
     need?: number;
     /** With `need`: what was measured and what it reached, as written. */
     amount?: { name: string; value: string };
+    /** With `need`: attributes of the picture. */
+    [k: string]: unknown;
   } = $props();
   const v = $derived(Math.min(1, Math.max(0, level)));
   let peak = $state(0);
@@ -66,7 +69,7 @@
 {/snippet}
 
 {#if need !== undefined}
-  <div class="amount" role="img" aria-label={label}>
+  <div {...rest} class="amount" role="img" aria-label={label}>
     {#if amount}
       <div class="top">
         <span>{amount.name}</span><b>{amount.value}</b>
