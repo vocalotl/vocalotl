@@ -43,7 +43,7 @@
   import { gapOf, GAP_TEXT, heard, type LiveReading } from '../lib/livestate';
   import { availableMeasures, type MeasureId } from '../lib/livemeasures';
   import { ReplayBuffer } from '../lib/livereplay';
-  import { breathState, lanePos, usualBreath, verdict, type OwnState } from '../lib/liveown';
+  import { breathState, lanePos, usualBreath, verdict, type OwnState, type Verdict } from '../lib/liveown';
   import type { BreathReading } from '../lib/dsp';
   import { dotTarget, needsWords, type Dot } from '../lib/livedots';
   import { liveTarget } from '../lib/livetargetStore.svelte';
@@ -81,7 +81,13 @@
   let heldBreath = $state<BreathReading | null>(null);
   let heldDots = $state.raw<Dot[]>([]);
   let startScale = $state<number | null>(null);
-  let breathShown = $state<OwnState>('none');
+  // A status and what stands beside it are one value, settled as one: the number, the pill's word, arrow and colour,
+  // the breathiness marker and what a screen reader hears all come from it.
+  type PitchNow = { status: PitchStatus | null; met: boolean; hz: number | null };
+  type BreathNow = { state: OwnState; verdict: Verdict | null; pos: number | null };
+  const NO_PITCH: PitchNow = { status: null, met: false, hz: null };
+  const NO_BREATH: BreathNow = { state: 'none', verdict: null, pos: null };
+  let breathShown = $state.raw(NO_BREATH);
   let sessionsLoaded = $state(false);
   let axisHeld = $state<[number, number] | null>(null);
   let sheet = $state(false);
@@ -89,7 +95,7 @@
   let open = $state<'hear' | 'guide' | null>(null);
   let guide = $state<'glide' | 'hold' | null>(null);
   let announced = $state('');
-  let shown = $state<PitchStatus | null>(null);
+  let shown = $state.raw(NO_PITCH);
 
   const mem = new Map<string, AudioRecord>();
   const local = new LocalPlayer(async (k) => mem.get(k) ?? null);
@@ -177,10 +183,10 @@
     t0 = performance.now();
     heardS = 0;
     announcer.reset();
-    settle.reset(null);
-    shown = null;
+    settle.reset(NO_PITCH);
+    shown = NO_PITCH;
     // a new session has no reading yet (without a baseline, breathNow says so at once)
-    breathShown = 'none';
+    breathShown = NO_BREATH;
     breathSettle.reset(breathShown);
     listening = true;
     done = false;
@@ -192,6 +198,7 @@
   }
   function stop() {
     clearInterval(timer);
+    announced = '';
     if (session) {
       held = session.frames.slice();
       heldBreath = session.breath;
@@ -289,19 +296,24 @@
   const sheetAxis = $derived(axisFor({ kind: 'none' }, startHz, own));
   const chipReady = $derived(sessionsLoaded || liveTarget.choice !== null);
   const gap = $derived(gapOf(r, listening, heard(frames.length, heardS)));
-  const hzNow = $derived(listening ? r.hz : done && !retry ? lastHz : null);
-  const status = $derived(gap ? null : pitchStatus(target, hzNow));
+  const pitchOf = (hz: number | null): PitchNow => ({ status: pitchStatus(target, hz), met: hz !== null && isMet(target, hz), hz });
+  const pitch = $derived(listening ? shown : pitchOf(done && !retry ? lastHz : null));
   $effect(() => {
-    if (listening && r.hz !== null) lastHz = r.hz;
+    if (listening && shown.hz !== null) lastHz = shown.hz;
   });
-  const settle = new Settle<PitchStatus | null>(null);
+  const settle = new Settle(NO_PITCH, 300, (a, b) => a.status === b.status && a.met === b.met);
   const announcer = new Announcer();
-  const breathSettle = new Settle<OwnState>('none', 1000);
+  const breathSettle = new Settle(NO_BREATH, 1000, (a, b) => a.state === b.state && a.verdict === b.verdict);
   const breath = $derived.by(() => {
     void tick;
     return session ? session.breath : retry ? null : heldBreath;
   });
-  const breathRaw = $derived(breathState(breath, usual));
+  const breathRaw = $derived.by((): BreathNow => {
+    const state = breathState(breath, usual);
+    const value = state === 'reading' ? (breath?.value ?? null) : null;
+    if (value === null || usual === null) return { ...NO_BREATH, state };
+    return { state, verdict: verdict(value, usual), pos: lanePos(value, usual) };
+  });
   const dots = $derived.by(() => {
     void tick;
     return session?.vowels ? session.vowels.dots.slice() : retry ? [] : heldDots;
@@ -318,25 +330,30 @@
   });
   // Until the sessions are read there is no telling whether there is a baseline, so the row is neutral. Without one it asks for
   // recordings at once, also while listening, so it never shows a blank "Usual" band while the state settles.
-  const breathNow = $derived(!sessionsLoaded ? 'none' : usual === null ? 'needbase' : listening ? breathShown : breathRaw);
-  const breathValue = $derived(breath?.value ?? null);
+  const breathNow = $derived<BreathNow>(
+    !sessionsLoaded ? NO_BREATH : usual === null ? { ...NO_BREATH, state: 'needbase' } : listening ? breathShown : breathRaw,
+  );
   $effect(() => {
     void tick;
     if (!listening) return;
     const now = performance.now();
-    shown = settle.update(untrack(() => status), now);
-    const text = gap ? GAP_TEXT[gap] : wordsNeeded ? 'Resonance needs words' : shown ? STATUS_TEXT[shown] : '';
+    let next = NO_PITCH;
+    if (gap) settle.reset(NO_PITCH);
+    else next = settle.update(pitchOf(r.hz), now);
+    shown = next;
+    const text = gap ? GAP_TEXT[gap] : wordsNeeded ? 'Resonance needs words' : next.status ? STATUS_TEXT[next.status] : '';
+    // what was said before is taken back once it no longer holds
+    if (untrack(() => announced) !== text) announced = '';
     const said = announcer.update(text, now);
     if (said !== null) announced = said;
   });
   const pill = $derived.by(() => {
-    const s = listening ? shown : status;
+    const s = pitch.status;
     if (!s || gap) return null;
-    const met = isMet(target, hzNow ?? 0) || s === 'in';
-    return { s, Ic: s === 'in' ? CircleCheck : s === 'above' || s === 'abovestart' ? ArrowUp : ArrowDown, cls: met ? 'in' : 'out' };
+    return { s, Ic: s === 'in' ? CircleCheck : s === 'above' || s === 'abovestart' ? ArrowUp : ArrowDown, cls: pitch.met ? 'in' : 'out' };
   });
   const label = $derived(
-    `Pitch, last 10 seconds, smoothed. ${gap ? (gap === 'noise' ? 'Noise now, no reading.' : 'No voice now.') : hzNow !== null ? `Now ${Math.round(hzNow)} hertz.${status ? ` ${STATUS_TEXT[status]}.` : ''}` : 'No reading now.'}`,
+    `Pitch, last 10 seconds, smoothed. ${gap ? (gap === 'noise' ? 'Noise now, no reading.' : 'No voice now.') : pitch.hz !== null ? `Now ${Math.round(pitch.hz)} hertz.${pitch.status ? ` ${STATUS_TEXT[pitch.status]}.` : ''}` : 'No reading now.'}`,
   );
 
   const hz = $derived(toneHz(target));
@@ -433,11 +450,11 @@
             </span>
             <span class="sr-only" role="status" data-testid="live-announce">{announced}</span>
           </div>
-          <div class="num1"><span class="big" class:dim={hzNow === null} data-testid="pitch-hz">{hzNow === null ? '—' : Math.round(hzNow)}</span><span class="unit">Hz</span></div>
+          <div class="num1"><span class="big" class:dim={pitch.hz === null} data-testid="pitch-hz">{pitch.hz === null ? '—' : Math.round(pitch.hz)}</span><span class="unit">Hz</span></div>
           <LiveTrace {frames} {from} {target} {axis} {guide} {gap} current={listening} crowded={measures.includes('resonance')} {label} prompt={!pm.error} />
           {#each measures as m (m)}
             {#if m === 'breathiness'}
-              <LiveLane id={m} state={breathNow} pos={breathValue !== null && usual !== null ? lanePos(breathValue, usual) : null} verdict={breathValue !== null && usual !== null ? verdict(breathValue, usual) : null} />
+              <LiveLane id={m} {...breathNow} />
             {:else if m === 'resonance'}
               <LiveLane
                 id={m}

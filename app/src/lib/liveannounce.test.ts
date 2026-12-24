@@ -68,4 +68,22 @@ describe('settling', () => {
     expect(s.update('Above', 500)).toBeNull();
     expect(s.update('Above', 900)).toBe('Above');
   });
+
+  it('what rides along with a status follows at once, and waits while another status has yet to hold', () => {
+    const s = new Settle(
+      { status: 'in', hz: 200 },
+      300,
+      (a, b) => a.status === b.status,
+    );
+    s.reset({ status: 'in', hz: 200 });
+    expect(s.update({ status: 'in', hz: 210 }, 0).hz).toBe(210);
+    expect(s.update({ status: 'below', hz: 160 }, 100)).toEqual({
+      status: 'in',
+      hz: 210,
+    });
+    expect(s.update({ status: 'below', hz: 150 }, 400)).toEqual({
+      status: 'below',
+      hz: 150,
+    });
+  });
 });
