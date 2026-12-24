@@ -8,13 +8,13 @@ import { medianF0Ci } from './bootstrap';
 import {
   assessPassage,
   assessRecording,
-  MIN_F0_VOICED_S,
   passesGate,
   type Fatal,
   type Flag,
   type PipelineError,
   type Quality,
 } from './quality';
+import { MIN_VOICED_S } from './measures';
 import { voiceMeasures, type VoiceMeasures } from './voice';
 import { DEFAULT_PASSAGE, type PassageId } from './passages';
 
@@ -103,6 +103,8 @@ export interface Cues {
   sPeakHzMedian?: number | null;
   /** [vdisp] RMS distance of the vowel category medians from their centroid in (ln F1, ln F2). */
   vowelDispersion?: number | null;
+  /** Different vowels the spread was taken over. */
+  vowelCategories?: number;
   /** [h1h2] Corrected H1*-H2*, dB. */
   h1h2StarDb?: number | null;
   /** [cpps] Praat-compatible CPPS over the vowel frames, dB. */
@@ -328,7 +330,7 @@ export function analyzeRecording(
   };
   // Too little steady (uncensored) voice: no pitch numbers, the same rule as the corpus tables.
   const f0Seconds = an.f0.n_uncensored * 0.01;
-  const f0Ok = f0Seconds >= MIN_F0_VOICED_S;
+  const f0Ok = f0Seconds >= MIN_VOICED_S;
   const cues: Cues = {
     f0MedianHz: f0Ok ? an.f0.median_hz : NaN,
     f0MedianCi: f0Ok ? medianF0Ci(an.f0.track ?? []) : null,
@@ -342,6 +344,7 @@ export function analyzeRecording(
     f2NormMedian: an.cues.f2_norm_median,
     sPeakHzMedian: an.cues.s_peak_hz_median,
     vowelDispersion: an.cues.vowel_dispersion,
+    vowelCategories: an.cues.vowel_n_categories,
     h1h2StarDb: an.weight.h1h2_star_db,
     cppsDb: an.weight.cpps_praat_vowels_db,
   };

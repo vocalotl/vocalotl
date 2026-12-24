@@ -14,9 +14,6 @@ export interface Flag {
   effect: string;
 }
 
-/// Least uncensored voiced time (s) for a pitch number: the minimum of the voice check (crates/dsp/src/checks.rs MIN_VOICE_S) and of the corpus tables.
-export const MIN_F0_VOICED_S = 2;
-
 /// Passage-level limits. PROVISIONAL (hand-picked, not derived).
 export const PASSAGE_LIMITS = {
   /// Fewer found words than this share of the script: the read is too incomplete to trust.

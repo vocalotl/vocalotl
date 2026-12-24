@@ -2,6 +2,7 @@
 
 The values are in the model's units and are the ones bench/m3/features.py (frozen) reads; data/test_measures.py
 checks that they agree for every map voice. NaN means the value is left out."""
+
 import json
 import math
 import os
@@ -17,7 +18,10 @@ CUES = tuple(k for k, m in MEASURES.items() if "table" in m)
 def cue_blanks(path=os.path.join(HERE, "validation", "exclusions.json")):
     """{"corpus/speaker": names of table fields that must not be used}."""
     with open(path, encoding="utf-8") as f:
-        return {k: frozenset(v["cues"]) for k, v in json.load(f).get("cue_blanks", {}).items()}
+        return {
+            k: frozenset(v["cues"])
+            for k, v in json.load(f).get("cue_blanks", {}).items()
+        }
 
 
 def _number(x):
@@ -49,7 +53,9 @@ def values(cues, blanked=frozenset()):
 
 def part_pitch(cues):
     """(pitch, voiced seconds) of a part of a recording, however short; only for `pooled_pitch`."""
-    return _number(cues.get(MEASURES["f0_med"]["table"])), _number(cues.get("f0g_uncensored_frames")) * DEFINITIONS["f0_frame_s"]
+    return _number(cues.get(MEASURES["f0_med"]["table"])), _number(
+        cues.get("f0g_uncensored_frames")
+    ) * DEFINITIONS["f0_frame_s"]
 
 
 def least_voiced_s():

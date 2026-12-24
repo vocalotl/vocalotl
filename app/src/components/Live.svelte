@@ -4,15 +4,10 @@
   // until the screen is left. Pitch and breathiness are on; the others sit behind flags (lib/livemeasures.ts), resonance with its dots built.
   import { onDestroy, onMount, tick as flushed, untrack } from 'svelte';
   import {
-    LIVE_NOT_STARTED,
     LIVE_STOPPED,
     MIC_LOST,
     NO_MIC_ACCESS,
   } from '../lib/errors';
-  import Mic from '@lucide/svelte/icons/mic';
-  import Square from '@lucide/svelte/icons/square';
-  import Repeat from '@lucide/svelte/icons/repeat';
-  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Headphones from '@lucide/svelte/icons/headphones';
   import TrendingUp from '@lucide/svelte/icons/trending-up';
@@ -30,7 +25,7 @@
   import LiveTargetSheet from './LiveTargetSheet.svelte';
   import ClipButton from './ClipButton.svelte';
   import ErrorMessage from './ErrorMessage.svelte';
-  import Button from '../design/Button.svelte';
+  import LiveDock from './LiveDock.svelte';
   import { LiveMic, startError } from '../lib/livemic.svelte';
   import LiveSwatch from './LiveSwatch.svelte';
   import { LiveSession, warmUp } from '../lib/liveclient';
@@ -105,7 +100,6 @@
   const measures = $derived(availableMeasures().filter((m): m is Exclude<MeasureId, 'pitch'> => m !== 'pitch'));
 
   onMount(() => {
-    warmUp();
     void listSessions()
       .then(
         (all) => {
@@ -119,6 +113,12 @@
         () => {},
       )
       .finally(() => (sessionsLoaded = true));
+    // after the person's own data: a browser may refuse a worker outright (Start then says so)
+    try {
+      warmUp();
+    } catch (e) {
+      console.warn('Live workers not started', e);
+    }
   });
   onDestroy(() => {
     stop();
@@ -222,20 +222,18 @@
     heldDots = [];
     done = false;
   }
-  // A failure is brought into view, and the focus goes to the dock's button: the one that says what now.
+  // A failure is brought into view, and the focus goes to the dock's button: the one that says what now. Without access
+  // to the microphone that button is off, and the focus goes to the message.
   let message: ErrorMessage | undefined = $state();
-  let dockEl: HTMLDivElement | undefined = $state();
-  const focusAction = () =>
-    void flushed().then(() =>
-      dockEl?.parentElement
-        ?.querySelector<HTMLElement>('[data-action]')
-        ?.focus({ preventScroll: true }),
-    );
+  let dockBar: LiveDock | undefined = $state();
+  const focusAction = () => void flushed().then(() => dockBar?.focusAction());
   $effect(() => {
     if (!pm.error || starting) return;
     untrack(() => {
       void flushed().then(() => message?.reveal());
-      focusAction();
+      if (pm.error === NO_MIC_ACCESS && !sheet)
+        void flushed().then(() => message?.focus());
+      else focusAction();
     });
   });
   const retry = $derived(pm.error === LIVE_STOPPED || pm.error === MIC_LOST);
@@ -278,6 +276,8 @@
 
   const frames = $derived.by(() => {
     void tick;
+    // a Live that broke off shows no reading: an empty trace and a dash
+    if (retry) return [];
     return session ? session.frames.slice(-1100) : held.slice(-1100);
   });
   const r = $derived<LiveReading>(reading(frames));
@@ -287,7 +287,7 @@
   const sheetAxis = $derived(axisFor({ kind: 'none' }, startHz, own));
   const chipReady = $derived(sessionsLoaded || liveTarget.choice !== null);
   const gap = $derived(gapOf(r, listening, heard(frames.length, heardS)));
-  const hzNow = $derived(listening ? r.hz : done ? lastHz : null);
+  const hzNow = $derived(listening ? r.hz : done && !retry ? lastHz : null);
   const status = $derived(gap ? null : pitchStatus(target, hzNow));
   $effect(() => {
     if (listening && r.hz !== null) lastHz = r.hz;
@@ -297,12 +297,12 @@
   const breathSettle = new Settle<OwnState>('none', 1000);
   const breath = $derived.by(() => {
     void tick;
-    return session ? session.breath : heldBreath;
+    return session ? session.breath : retry ? null : heldBreath;
   });
   const breathRaw = $derived(breathState(breath, usual));
   const dots = $derived.by(() => {
     void tick;
-    return session?.vowels ? session.vowels.dots.slice() : heldDots;
+    return session?.vowels ? session.vowels.dots.slice() : retry ? [] : heldDots;
   });
   const wordsNeeded = $derived.by(() => {
     void tick;
@@ -475,39 +475,22 @@
     </div>
   {/if}
   {#snippet dock()}
-    {#if sheet}
-      <div class="use" class:run={running}>
-        <Button variant="primary" size="lg" icon={Check} onclick={use} data-testid="target-use" data-action>Use</Button>
-      </div>
-    {/if}
-    <div class="dockl" class:off={sheet && !running} bind:this={dockEl}>
-      {#if sheet}
-        <div>
-          <b role="status" class:sr-only={!running} data-testid="live-state">{running ? word : stopped || retry ? 'Stopped' : ''}</b>
-          {#if running}<div class="xs muted">Nothing is saved.</div>{/if}
-        </div>
-      {:else}
-        <div>
-          <b data-testid="live-state">{word}</b>
-          <div class="xs muted">Nothing is saved.</div>
-        </div>
-      {/if}
-    </div>
-    {#if listening}
-      <button type="button" class="btn secondary lg stop" onclick={sheet ? stopInSheet : stop} data-testid="live-stop" data-action={sheet ? undefined : true}><Square size={18} aria-hidden="true" />Stop</button>
-    {:else if sheet}
-      {#if starting}
-        <div class="last">
-          <Button variant="primary" size="lg" icon={Mic} disabled data-testid="live-start">Start</Button>
-        </div>
-      {/if}
-    {:else if pm.error === LIVE_NOT_STARTED}
-      <Button variant="primary" size="lg" icon={RotateCw} onclick={() => location.reload()} data-testid="live-reload" data-action>Reload</Button>
-    {:else if retry || (done && !pm.error)}
-      <Button variant="primary" size="lg" icon={Repeat} onclick={again} data-testid="live-again" data-action>Again</Button>
-    {:else}
-      <Button variant="primary" size="lg" icon={Mic} onclick={() => void start()} disabled={starting || pm.error === NO_MIC_ACCESS} data-testid="live-start" data-action>Start</Button>
-    {/if}
+    <LiveDock
+      bind:this={dockBar}
+      {sheet}
+      {listening}
+      {starting}
+      {done}
+      {word}
+      {retry}
+      {stopped}
+      error={pm.error}
+      onuse={use}
+      onstop={stop}
+      onstopinsheet={stopInSheet}
+      onstart={() => void start()}
+      onagain={again}
+    />
   {/snippet}
 </LiveShell>
 
@@ -738,42 +721,8 @@
     display: grid;
     gap: var(--sp-2);
   }
-  .dockl {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-4);
-    flex: 1;
-    min-width: 0;
-  }
-  .xs {
-    font-size: var(--fs-xs);
-  }
   .sm {
     font-size: var(--fs-sm);
-  }
-  .stop {
-    border: 2px solid var(--text);
-  }
-  /* the target sheet: Use comes first for the keyboard, and stands right of the state; below 640 px above it */
-  .dockl.off {
-    order: -1;
-  }
-  .use {
-    display: grid;
-  }
-  @media (max-width: 639px) {
-    .use.run {
-      width: 100%;
-    }
-  }
-  @media (min-width: 640px) {
-    .use {
-      order: 1;
-    }
-    .stop,
-    .last {
-      order: 2;
-    }
   }
   @media (min-width: 640px) {
     .exs {

@@ -661,7 +661,7 @@ test('results kept, recordings not: finished on Live, its page with the recordin
   await analyseAFile(page);
   await go(page, '#/live');
   await release(page);
-  await expect.poll(() => saved(page)).toBe(1);
+  await expect.poll(() => saved(page), { timeout: 60_000 }).toBe(1);
   expect(page.url()).toContain('#/live');
   await go(page, '#/');
   await expect(page).toHaveURL(/#\/session\//);

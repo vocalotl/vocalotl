@@ -40,6 +40,29 @@ describe('trace', () => {
       screen.getByText('Speak and your pitch appears'),
     ).toBeInTheDocument();
   });
+  it('the band names are drawn after the line and the marker, with a halo', () => {
+    const { container } = render(LiveTrace, {
+      props: {
+        frames: frames(rep(200, 30)),
+        from: 0,
+        target: band,
+        axis: [85, 250],
+        current: true,
+        label: 'Pitch',
+      },
+    });
+    const marker = container.querySelector('circle')!;
+    const line = container.querySelector('path[data-run]')!;
+    for (const name of ['Masc', 'Andro', 'Fem']) {
+      const text = screen.getByText(name);
+      expect(text).toHaveClass('h');
+      for (const drawn of [line, marker])
+        expect(
+          drawn.compareDocumentPosition(text) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    }
+  });
   it('a direction goal is a start line, not a band', () => {
     const { container } = render(LiveTrace, {
       props: {

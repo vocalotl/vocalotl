@@ -226,19 +226,6 @@
         stroke-dasharray="6 4"
       />
     {/if}
-    {#each PRESET_IDS as k (k)}
-      {@const [lo, hi] = PITCH_PRESETS[k]}
-      {#if hi > dom[0] && lo < dom[1]}
-        <text
-          x={W - P.r - 8}
-          y={(y(hi) + y(lo)) / 2 + 4}
-          text-anchor="end"
-          class="bl"
-          class:h={k === 'andro'}
-          >{PRESET_SHORT[k]}</text
-        >
-      {/if}
-    {/each}
     {#each ticks as v (v)}
       <text x={P.l - 6} y={y(v) + 4} text-anchor="end">{v}</text>
     {/each}
@@ -360,6 +347,19 @@
         stroke-width="2.5"
       />
     {/if}
+    <!-- last, with a halo: neither the line nor the marker covers a name -->
+    {#each PRESET_IDS as k (k)}
+      {@const [lo, hi] = PITCH_PRESETS[k]}
+      {#if hi > dom[0] && lo < dom[1]}
+        <text
+          x={W - P.r - 8}
+          y={(y(hi) + y(lo)) / 2 + 4}
+          text-anchor="end"
+          class="bl h"
+          >{PRESET_SHORT[k]}</text
+        >
+      {/if}
+    {/each}
   </svg>
 </div>
 

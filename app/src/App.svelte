@@ -28,7 +28,6 @@
   import { clock as fmtClock, expectedReadingS } from './lib/level';
   import {
     isFocusStep,
-    sessionHash,
     stepperOf,
     TakeFlow,
     type Step,
@@ -43,6 +42,7 @@
     router,
     startRouter,
     type Route,
+    sessionHash,
   } from './lib/router.svelte';
   import AppNav from './design/AppNav.svelte';
   import ConfirmDialog from './design/ConfirmDialog.svelte';

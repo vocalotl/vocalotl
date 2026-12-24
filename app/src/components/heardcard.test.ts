@@ -12,7 +12,7 @@ import {
 } from 'vitest';
 import PerceptionCard from './PerceptionCard.svelte';
 import { perception, setPerception } from '../lib/perceptionStore.svelte';
-import { toDisplay } from '../lib/perception';
+import { toDisplay } from '../lib/measures';
 import type { Session } from '../lib/storage';
 
 const root = resolve(process.cwd(), '..');

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { noiseRel } from './measures';
 import {
   direction,
   logSe,
   reliableChange,
-  SDC_F0_REL,
-  SDC_SCALE_REL,
   setupOf,
   whyNotComparable,
 } from './change';
@@ -24,7 +23,7 @@ describe('reliableChange', () => {
     const c = reliableChange(
       rd(1.0, 0.995, 1.005),
       rd(1.04, 1.035, 1.045),
-      SDC_SCALE_REL,
+      noiseRel('ln_s'),
     )!;
     expect(c.reliable).toBe(false);
     expect(direction(c)).toBe('none');
@@ -33,9 +32,9 @@ describe('reliableChange', () => {
     const c = reliableChange(
       rd(1.0, 0.9, 1.1),
       rd(1.1, 1.0, 1.2),
-      SDC_SCALE_REL,
+      noiseRel('ln_s'),
     )!;
-    expect(c.logRatio).toBeGreaterThan(Math.log1p(SDC_SCALE_REL));
+    expect(c.logRatio).toBeGreaterThan(Math.log1p(noiseRel('ln_s')));
     expect(c.threshold).toBeGreaterThan(c.logRatio);
     expect(c.reliable).toBe(false);
   });
@@ -43,7 +42,7 @@ describe('reliableChange', () => {
     const up = reliableChange(
       rd(1.0, 0.98, 1.02),
       rd(1.12, 1.1, 1.14),
-      SDC_SCALE_REL,
+      noiseRel('ln_s'),
     )!;
     expect(up.reliable).toBe(true);
     expect(direction(up)).toBe('up');
@@ -51,7 +50,7 @@ describe('reliableChange', () => {
     const down = reliableChange(
       rd(1.12, 1.1, 1.14),
       rd(1.0, 0.98, 1.02),
-      SDC_SCALE_REL,
+      noiseRel('ln_s'),
     )!;
     expect(direction(down)).toBe('down');
   });
@@ -78,32 +77,41 @@ describe('reliableChange', () => {
 
 describe('registered thresholds (docs/research/pitch-sdc-locked-results.md)', () => {
   it('resonance 7.6%, pitch 3.8 st', () => {
-    expect(SDC_SCALE_REL).toBe(0.076);
-    expect(12 * Math.log2(1 + SDC_F0_REL)).toBeCloseTo(3.8, 10);
-    expect(SDC_F0_REL).toBeCloseTo(0.2454, 4);
+    expect(noiseRel('ln_s')).toBe(0.076);
+    expect(12 * Math.log2(1 + noiseRel('f0_med'))).toBeCloseTo(3.8, 10);
+    expect(noiseRel('f0_med')).toBeCloseTo(0.2454, 4);
   });
   it('a 5% resonance change is no longer reliable, a 10% one is', () => {
     const a = rd(1, 0.99, 1.01);
     expect(
-      reliableChange(a, rd(1.05, 1.04, 1.06), SDC_SCALE_REL)!.reliable,
+      reliableChange(a, rd(1.05, 1.04, 1.06), noiseRel('ln_s'))!.reliable,
     ).toBe(false);
     expect(
-      reliableChange(a, rd(1.1, 1.09, 1.11), SDC_SCALE_REL)!.reliable,
+      reliableChange(a, rd(1.1, 1.09, 1.11), noiseRel('ln_s'))!.reliable,
     ).toBe(true);
   });
   it('pitch: 2 st is not reliable, 5 st is (tight ranges)', () => {
     const f = (hz: number) => rd(hz, hz * 0.99, hz * 1.01);
     expect(
-      reliableChange(f(200), f(200 * 2 ** (2 / 12)), SDC_F0_REL)!.reliable,
+      reliableChange(f(200), f(200 * 2 ** (2 / 12)), noiseRel('f0_med'))!
+        .reliable,
     ).toBe(false);
-    const up = reliableChange(f(200), f(200 * 2 ** (5 / 12)), SDC_F0_REL)!;
+    const up = reliableChange(
+      f(200),
+      f(200 * 2 ** (5 / 12)),
+      noiseRel('f0_med'),
+    )!;
     expect(up.reliable).toBe(true);
     expect(direction(up)).toBe('up');
   });
   it('pitch uses the larger of its range and 3.8 st', () => {
     const wide = (hz: number) => rd(hz, hz * 0.8, hz * 1.25);
-    const c = reliableChange(wide(200), wide(200 * 2 ** (5 / 12)), SDC_F0_REL)!;
-    expect(c.threshold).toBeGreaterThan(Math.log1p(SDC_F0_REL));
+    const c = reliableChange(
+      wide(200),
+      wide(200 * 2 ** (5 / 12)),
+      noiseRel('f0_med'),
+    )!;
+    expect(c.threshold).toBeGreaterThan(Math.log1p(noiseRel('f0_med')));
     expect(c.reliable).toBe(false);
   });
 });
@@ -136,21 +144,21 @@ describe('different microphone or setup', () => {
   it('a large change across two setups is not comparable and makes no claim, for resonance and pitch', () => {
     const a = { ...rd(1.0, 0.99, 1.01), setup: mic('a') };
     const b = { ...rd(1.3, 1.29, 1.31), setup: mic('b') };
-    const c = reliableChange(a, b, SDC_SCALE_REL)!;
+    const c = reliableChange(a, b, noiseRel('ln_s'))!;
     expect(c.comparable).toBe(false);
     expect(c.reliable).toBe(false);
     expect(direction(c)).toBe('none');
     const p = reliableChange(
       { ...rd(200, 198, 202), setup: mic('a') },
       { ...rd(300, 297, 303), setup: mic('b') },
-      SDC_F0_REL,
+      noiseRel('f0_med'),
     )!;
     expect(p.comparable).toBe(false);
     expect(p.reliable).toBe(false);
     const same = reliableChange(
       { ...a },
       { ...b, setup: mic('a') },
-      SDC_SCALE_REL,
+      noiseRel('ln_s'),
     )!;
     expect(same.comparable).toBe(true);
     expect(same.reliable).toBe(true);
@@ -195,13 +203,14 @@ describe('different text', () => {
       ci: [1.29, 1.31] as [number, number],
       setup: read('wind'),
     };
-    const c = reliableChange(a, b, SDC_SCALE_REL)!;
+    const c = reliableChange(a, b, noiseRel('ln_s'))!;
     expect(c.comparable).toBe(false);
     expect(c.why).toBe('text');
     expect(c.reliable).toBe(false);
     expect(direction(c)).toBe('none');
     expect(
-      reliableChange(a, { ...b, setup: read('rainbow') }, SDC_SCALE_REL)!.why,
+      reliableChange(a, { ...b, setup: read('rainbow') }, noiseRel('ln_s'))!
+        .why,
     ).toBeNull();
   });
 });

@@ -32,7 +32,8 @@
     dock?: Snippet;
   } = $props();
   let main: HTMLElement | undefined = $state();
-  onMount(() => main?.focus());
+  // the page stays at its top: a plain focus would scroll to the middle of a tall one
+  onMount(() => main?.focus({ preventScroll: true }));
 </script>
 
 <FocusHeader

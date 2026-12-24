@@ -393,3 +393,86 @@ describe('while listening', () => {
     expect(gone).not.toHaveBeenCalled();
   });
 });
+
+describe('a worker that stops answering', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  const frames = (w: FakeWorker) =>
+    w.say({
+      type: 'frames',
+      frames: [],
+      revised: [],
+      sent: 0,
+      session: w.session,
+    });
+  /** `s` seconds of listening, a block every 0.1 s, `each` after every block. */
+  const listen = async (
+    push: (s: number) => void,
+    s: number,
+    each: () => void = () => {},
+  ) => {
+    for (let i = 0; i < Math.round(s * 10); i++) {
+      push(0.1);
+      each();
+      await vi.advanceTimersByTimeAsync(100);
+    }
+  };
+  const gone = async () => {
+    const { s, push } = await listening();
+    for (const w of [pitch(), breath()]) w.say({ type: 'loaded', bytes: 1 });
+    const failed = vi.fn();
+    s.onFail(failed);
+    return { s, push, failed };
+  };
+
+  it('is given up after 5 s of unanswered blocks, and the next Start gets a new one', async () => {
+    const { s, push, failed } = await gone();
+    const first = pitch();
+    await listen(push, 4.9);
+    expect(failed).not.toHaveBeenCalled();
+    await listen(push, 0.3);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(first.ended).toBe(true);
+    s.stop();
+    const again = new client.LiveSession(fakeMic().mic, () => {}).start();
+    expect(pitch()).not.toBe(first);
+    ready(pitch());
+    await again;
+  });
+
+  it('is kept while it answers', async () => {
+    const { push, failed } = await gone();
+    await listen(push, 30, () => frames(pitch()));
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('is not given up for the time the page was frozen', async () => {
+    const { push, failed } = await gone();
+    push(0.1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    push(3); // the blocks that waited, all at once
+    frames(pitch());
+    await listen(push, 3, () => frames(pitch()));
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('breathiness: dropped alone, pitch goes on', async () => {
+    const { push, failed } = await gone();
+    const first = breath();
+    await listen(push, 6, () => frames(pitch()));
+    expect(first.ended).toBe(true);
+    expect(pitch().ended).toBe(false);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it('a loaded worker that never says ready is not used again', async () => {
+    client.warmUp();
+    const first = pitch();
+    first.say({ type: 'loaded', bytes: 1 });
+    const started = expect(
+      new client.LiveSession(fakeMic().mic, () => {}).start(),
+    ).rejects.toThrow('worker-failed');
+    await vi.advanceTimersByTimeAsync(client.READY_MS);
+    await started;
+    expect(first.ended).toBe(true);
+  });
+});

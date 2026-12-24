@@ -1,5 +1,5 @@
 import type { Component } from 'svelte';
-import type { IconKey } from '../lib/perception';
+import type { IconKey } from '../lib/measures';
 import AudioLines from '@lucide/svelte/icons/audio-lines';
 import TrendingUp from '@lucide/svelte/icons/trending-up';
 import Activity from '@lucide/svelte/icons/activity';

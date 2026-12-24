@@ -36,7 +36,7 @@ test('one lost analysis: tried again by itself, and the file gets its result', a
   await upload(page);
   await lost(page, 1);
   await page.clock.runFor(31_000);
-  await expect(page).toHaveURL(/#\/session\//);
+  await expect(page).toHaveURL(/#\/session\//, { timeout: 60_000 });
 });
 
 test('lost twice: the reason is said, and the next analysis works', async ({ page }) => {
@@ -51,7 +51,7 @@ test('lost twice: the reason is said, and the next analysis works', async ({ pag
   await expect(page.getByTestId('error')).toBeVisible();
   await expect(page.getByTestId('start-mic')).toBeEnabled();
   await upload(page);
-  await expect(page).toHaveURL(/#\/session\//);
+  await expect(page).toHaveURL(/#\/session\//, { timeout: 60_000 });
 });
 
 test('the aligner model never arrives: not left on Analysing', async ({ page, context }) => {

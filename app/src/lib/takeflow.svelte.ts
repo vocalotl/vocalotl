@@ -38,8 +38,6 @@ import { memoryAudio, type Session } from './storage';
 import { sessionOf, storedStatus, withAudio } from './takeresult';
 import type { Thresholds } from './thresholds';
 
-export { sessionHash };
-
 export type Step =
   | 'start'
   | 'first-use'
@@ -70,6 +68,9 @@ export const stepperOf = (s: Step): { steps: string[]; current: number } => ({
       : ['Sound check', 'Read', 'Result'],
   current: s === 'not-saved' ? 2 : s === 'passage' || s === 'recording' ? 1 : 0,
 });
+
+/// An analysis not done after this long does not keep the microphone on any more (ms).
+export const MIC_HELD_MS = 10_000;
 
 export class TakeFlow {
   step = $state<Step>('start');
@@ -130,6 +131,8 @@ export class TakeFlow {
   #take = 0;
   #readingSince = 0;
   #stoppedAt = -Infinity;
+  /** The last take analysed came from the microphone: "Again" after it opens one if it has been closed. */
+  #fromMic = false;
   /** A file chosen before "Before you start" was shown waits for it, like the first microphone recording. */
   #pendingFile: File | null = null;
   /** Microphones whose check passed earlier in this page visit: their check is not asked again. */
@@ -229,14 +232,24 @@ export class TakeFlow {
     this.error = MIC_LOST;
   }
 
-  /** After a take that was not saved: the microphone is still open and checked, so back to the text; a file goes to Home. */
+  /** After a take that was not saved: back to the text, with the microphone opened again if it has been closed (a passed
+   *  check is remembered); a file goes to Home. */
   retake = () => {
     this.notSaved = null;
     this.elapsed = 0;
     this.#level = 0;
     if (this.#mic) this.step = 'passage';
+    else if (this.#fromMic) void this.#micAgain();
     else this.reset();
   };
+
+  /** A new microphone for the next take of the same sitting: the switch of this take stays as set. */
+  async #micAgain() {
+    this.step = 'start';
+    const keep = this.saveThis;
+    await this.startMic();
+    this.saveThis = keep;
+  }
 
   /** The Record button of the navigation: stop a recording, resume a flow in progress, otherwise start one. */
   record = () => {
@@ -496,6 +509,12 @@ export class TakeFlow {
     if (router.route !== 'home') this.#closeMic();
     this.step = 'analyzing';
     this.error = null;
+    this.#fromMic = !file;
+    const hold =
+      mic &&
+      setTimeout(() => {
+        if (this.#mic === mic) this.#closeMic();
+      }, MIC_HELD_MS);
     try {
       const { passage, take } = file
         ? // a file is of any text: found by the gate on each graph, the one used last first
@@ -548,6 +567,8 @@ export class TakeFlow {
         this.#closeMic();
         this.step = 'start';
       } else this.step = 'passage';
+    } finally {
+      clearTimeout(hold);
     }
   }
 
