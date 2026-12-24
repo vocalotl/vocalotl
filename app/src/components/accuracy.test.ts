@@ -82,6 +82,7 @@ const EXPECTED: Record<Exclude<Page, 'references'>, string[]> = {
     dates.one_reading,
     heard.test_voices,
     heard.pitch_voices,
+    heard.one_reading_voices,
     heard.ears_match_over_in_10,
     '10',
     'Gelfer and Bennett 2013, Hillenbrand and Clark 2009',
@@ -124,6 +125,7 @@ const EXPECTED: Record<Exclude<Page, 'references'>, string[]> = {
     dates.comparing_people,
     weight.weight_people,
     weight.breath_people,
+    weight.compared_people,
     'Iseli and Alwan 2004, Hillenbrand and Houde 1996',
   ),
   live: numbers(
@@ -149,6 +151,23 @@ describe('accuracy pages', () => {
       expect(numbers(page(p).textContent!)).toEqual(EXPECTED[p]);
     },
   );
+
+  it('says how each figure was measured', () => {
+    const text = (p: Page) => {
+      const said = page(p).textContent!.replace(/\s+/g, ' ');
+      cleanup();
+      return said;
+    };
+    expect(text('live')).toContain('points on the live line, in quiet,');
+    expect(text('overview')).toContain('our full measurement, in quiet.');
+    expect(text('pitch')).toContain('from a small test of about ');
+    expect(text('heard-as')).toMatch(
+      /one short reading used [\d,]+ other voices/,
+    );
+    expect(text('weight-and-breathiness')).toMatch(
+      /Comparing people: at least \d+ people\./,
+    );
+  });
 
   it('names no project file, on any page', () => {
     for (const p of Object.keys(PAGES) as Page[]) {

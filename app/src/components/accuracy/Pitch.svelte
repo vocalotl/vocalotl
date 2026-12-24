@@ -45,7 +45,7 @@
   <p class="tx flag">
     <TriangleAlert size={18} aria-hidden="true" /><span
       >Use the same microphone. With another device, the limit would be about
-      {changes.other_device_st} semitones, from a small test of
+      {changes.other_device_st} semitones, from a small test of about
       {changes.other_device_people} people.</span
     >
   </p>

@@ -44,7 +44,7 @@
     {
       page: 'live',
       icon: Activity,
-      text: `${live.pitch_close_pct} % of points on the live pitch line were close to our full measurement.`,
+      text: `${live.pitch_close_pct} % of points on the live pitch line were close to our full measurement, in quiet.`,
       weak: 'Weakest: loud noise, or noise that comes and goes',
     },
   ] as const;

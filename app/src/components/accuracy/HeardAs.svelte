@@ -106,7 +106,7 @@
     ],
     [
       'Voices',
-      `${count(heard.test_voices)} people whose voices were new to our model. The pitch test used about ${count(heard.pitch_voices)} other people.`,
+      `${count(heard.test_voices)} people whose voices were new to our model. The pitch test used about ${count(heard.pitch_voices)} other people. The one short reading used ${count(heard.one_reading_voices)} other voices.`,
     ],
     [
       'Second check',

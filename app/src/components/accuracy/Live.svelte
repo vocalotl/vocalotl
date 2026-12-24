@@ -20,8 +20,9 @@
     <span class="val">{live.pitch_close_pct} %</span>
   </p>
   <p class="tx">
-    The share of points on the live line within {live.close_within} of the pitch
-    we measure from the whole recording afterwards.
+    The share of points on the live line, in quiet, within
+    {live.close_within} of the pitch we measure from the whole recording
+    afterwards.
   </p>
   <h3 class="bh">How much speech gets a line</h3>
   <BarList
