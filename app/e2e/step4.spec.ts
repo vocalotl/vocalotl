@@ -139,6 +139,11 @@ test('progress charts: points, target band, trend, tooltip, keyboard', async ({ 
   await page.goto('./#/progress');
   await expect(page.getByTestId('target-scale')).toBeVisible();
   await expect(page.getByTestId('target-pitch')).toBeVisible();
+  // a wash, not the black an unstyled shape would be
+  await expect(page.getByTestId('target-pitch')).not.toHaveCSS(
+    'fill',
+    'rgb(0, 0, 0)',
+  );
   await page.reload();
   await expect(page.getByTestId('target-scale')).toBeVisible();
 
@@ -388,4 +393,15 @@ test('the progress charts make room for larger text that arrives after they are 
   await expect(plot).toHaveAttribute('transform', 'translate(40 14)');
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   await expect(plot).toHaveAttribute('transform', 'translate(80 14)');
+});
+
+test('at 320 px and 200 % text a session row keeps its date beside the text mark', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await seedAt(page, SIX_AT);
+  await page.goto('./#/progress');
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  const row = page.getByTestId('session-row').first();
+  const mark = (await row.locator('.pmark').boundingBox())!;
+  const date = (await row.locator('.main-t').boundingBox())!;
+  expect(date.x).toBeGreaterThan(mark.x + mark.width);
 });
