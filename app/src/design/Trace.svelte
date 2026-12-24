@@ -25,7 +25,11 @@
 
 {#if part === 'line'}
   <path class="halo" d={rest.d as string} />
-  <path {...rest} class={['line', unsure && 'unsure']} />
+  <path
+    {...rest}
+    class={['line', unsure && 'unsure']}
+    stroke-dasharray={unsure ? '0.1 7' : undefined}
+  />
 {:else if part === 'guide'}
   <line {...rest} class="guide" />
 {:else if part === 'now'}
@@ -67,7 +71,6 @@
   }
   .unsure {
     stroke-width: 3;
-    stroke-dasharray: 0.1 7;
   }
   .past {
     stroke: var(--accent-data);

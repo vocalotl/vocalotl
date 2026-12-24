@@ -29,7 +29,9 @@
 {#if part === 'grid' || part === 'rule' || part === 'track' || part === 'base'}
   <line {...rest} class={[part, thin && 'thin']} />
 {:else}
-  <text {...rest} class={[part, strong && 'strong', fixed && 'fixed']}
+  <text
+    {...rest}
+    class={[part, strong && 'strong', thin && 'thin', fixed && 'fixed']}
     >{@render children?.()}</text
   >
 {/if}

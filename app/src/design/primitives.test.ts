@@ -1447,3 +1447,17 @@ describe("Live's looks", () => {
     expect(side.style.width).toBe('30%');
   });
 });
+
+describe('Divided over its first', () => {
+  it('says so', () => {
+    const { container } = render(Divided, { first: true, children: text('A') });
+    expect(container.firstElementChild).toHaveClass('divided', 'first');
+  });
+});
+
+describe('Axis note with a slimmer edge', () => {
+  it('says so on the words', () => {
+    const { container } = render(Axis, { part: 'note', thin: true });
+    expect(container.querySelector('text')).toHaveClass('note', 'thin');
+  });
+});

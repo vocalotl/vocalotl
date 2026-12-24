@@ -92,6 +92,7 @@
   <path
     {...rest}
     class="vowel-off"
+    fill="none"
     d="M{x! - 5} {y! + way * 7}l5 {-way * 7}l5 {way * 7}"
   />
 {:else if kind === 'you' && large}
@@ -277,7 +278,6 @@
     stroke: var(--surface);
   }
   .vowel-off {
-    fill: none;
     stroke: var(--you);
     stroke-width: 2.5;
   }
