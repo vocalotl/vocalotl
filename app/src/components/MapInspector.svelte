@@ -122,9 +122,7 @@
   const what = (j: number) =>
     `${reference.f0[j].toFixed(0)} Hz, resonance ${Math.round(reference.scale[j] * 100)} %`;
 
-  const rows = $derived(
-    i < 0 ? [] : panelRows(reference, i, user ? measured : undefined, labels),
-  );
+  const rows = $derived(i < 0 ? [] : panelRows(reference, i, measured, labels));
   /** One row is open at a time. */
   let openRow = $state('');
   /** Phone: pitch and resonance stay in view, the rest is behind a line. */
@@ -297,7 +295,7 @@
     <section class="measures" aria-label="Measurements">
       <div class="mhead">
         <h3>Measurements</h3>
-        <VoiceKey you={!!(user && measured)} />
+        <VoiceKey you={!!measured} />
       </div>
       <ul>
         {#each inView as r, n (r.id)}
@@ -320,7 +318,7 @@
       {/if}
     </section>
     {@render heardSection()}
-    {#if !user}
+    {#if !measured}
       <p class="sm muted">Make a recording to see yours here.</p>
     {/if}
     {#if inTarget.length && !sheet}
