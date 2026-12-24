@@ -5,7 +5,7 @@
 //
 //   node bench/apppipeline/compare.mjs WORK VOCALOTL_CUES CMUDICT
 //
-// WORK holds manifest.jsonl of takes.py. Prints a table; writes nothing outside WORK.
+// WORK holds manifest.jsonl of devtakes.py. Prints a table; writes nothing outside WORK.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
