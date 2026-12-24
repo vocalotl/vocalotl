@@ -13,7 +13,7 @@
     ...rest
   }: {
     /** primary: one per screen. secondary: outlined. tonal: soft accent fill. ghost: text only. danger: destructive. danger-outline: the first, not yet confirmed step of a destructive action.
-     *  record: the round red button that starts and stops a take; an icon only, its words are the accessible name. */
+     *  stop: ends something that runs, with a heavy edge. record: the round red button that starts and stops a take; an icon only, its words are the accessible name. */
     variant?:
       | 'primary'
       | 'secondary'
@@ -21,6 +21,7 @@
       | 'ghost'
       | 'danger'
       | 'danger-outline'
+      | 'stop'
       | 'record';
     /** md 44 px, lg 56 px pill. */
     size?: 'md' | 'lg';
@@ -151,6 +152,15 @@
     background: var(--surface-2);
   }
   :global(.btn.secondary:active:not([disabled]):not(.busy)) {
+    background: var(--surface-3);
+  }
+  :global(.btn.stop) {
+    border: 2px solid var(--text);
+  }
+  :global(.btn.stop:hover:not([disabled]):not(.busy)) {
+    background: var(--surface-2);
+  }
+  :global(.btn.stop:active:not([disabled]):not(.busy)) {
     background: var(--surface-3);
   }
   :global(.btn.tonal) {

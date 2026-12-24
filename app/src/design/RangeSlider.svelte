@@ -13,6 +13,7 @@
   // One or two thumbs on a drawn line: drag them, or use the arrow keys (Shift or Page for `big` steps, Home and End).
   // The drawing under them is the caller's; `position` and `valueAt` say where a value sits on it, as a share of its
   // width. Two thumbs never come closer than `gap`; with one, pressing anywhere on the drawing moves it there.
+  // `look="knob"`: the thumb's box is the whole 44 px target, with the ring drawn inside it, flat.
   import type { Snippet } from 'svelte';
   let {
     thumbs = [],
@@ -25,6 +26,7 @@
     position = (v: number) => (v - min) / (max - min),
     valueAt = (share: number) => min + share * (max - min),
     disabled = false,
+    look = 'thumb',
     onchange,
     onhold,
     children,
@@ -41,6 +43,7 @@
     position?: (value: number) => number;
     valueAt?: (share: number) => number;
     disabled?: boolean;
+    look?: 'thumb' | 'knob';
     onchange: (id: string, value: number) => void;
     /** A thumb is taken or let go: a caller whose scale follows the values keeps it still meanwhile. */
     onhold?: (held: boolean) => void;
@@ -122,7 +125,7 @@
     <span
       role="slider"
       tabindex={disabled ? -1 : 0}
-      class="thumb"
+      class={look}
       data-testid={t.testid}
       aria-label={t.label}
       aria-disabled={disabled || undefined}
@@ -136,7 +139,11 @@
         drag(e, i, e.currentTarget);
       }}
       onkeydown={(e) => key(e, i)}
-    ></span>
+    >
+      {#if look === 'knob'}
+        <span></span>
+      {/if}
+    </span>
   {/each}
 </div>
 
@@ -172,6 +179,31 @@
   }
   .thumb:active {
     cursor: grabbing;
+  }
+  .knob {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    translate: -50% -50%;
+    border-radius: var(--r-full);
+    cursor: grab;
+    touch-action: none;
+  }
+  .knob span {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-full);
+    background: var(--surface);
+    border: 2.5px solid var(--accent);
+  }
+  .knob:focus-visible {
+    outline: none;
+  }
+  .knob:focus-visible span {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .thumb[aria-disabled="true"] {
     border-color: var(--border-strong);
