@@ -130,16 +130,17 @@ Other work:
 
 1. **Heard as on a poor recording.** The studies are `docs/research/band-heard-results.md` and, for the range, `docs/research/prereg-heard-factors.md`. The rules were **decided after the results** (2026-12-24) and after an independent review of them. They are built in step 5.
 
-   | Recording                           | Heard as uses | What the study says                                                                                                                 |
-   | ----------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-   | band end under 5 kHz                | no estimate   | the same                                                                                                                            |
-   | band end from 5 to under 7 kHz      | all but "s"   | not settled. The model was itself trained with "s" left out under 7 kHz                                                             |
-   | band end from 7 kHz                 | all seven     | the shift is 0; the registered class was 5 to 8 kHz as a whole and is not settled                                                   |
-   | 15 to 20 dB, at least 20 vowels     | all seven     | **departs from the registered rule**, which gives no estimate                                                                       |
-   | 10 to 19 vowels, at least 20 dB     | all seven     | **departs from the registered rule**, which gives no estimate                                                                       |
-   | 15 to 20 dB **and** 10 to 19 vowels | no estimate   | the review: 89 % of men inside the range, under the limit                                                                           |
-   | 11 to 15 dB, or under 10 vowels     | no estimate   | the same                                                                                                                            |
-   | band could not be checked           | open          | not the same as "fine". The new check decides it, if it holds: `docs/research/prereg-band-check.md`. Until then, all seven as today |
+   | Recording                                  | Heard as uses | What the study says                                                                                                                 |
+   | ------------------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+   | band end under 5 kHz                       | no estimate   | the same                                                                                                                            |
+   | band end from 5 to under 7 kHz             | all but "s"   | not settled. The model was itself trained with "s" left out under 7 kHz                                                             |
+   | band end from 7 kHz                        | all seven     | the shift is 0; the registered class was 5 to 8 kHz as a whole and is not settled                                                   |
+   | 15 to 20 dB, at least 20 vowels            | all seven     | **departs from the registered rule**, which gives no estimate                                                                       |
+   | 10 to 19 vowels, at least 20 dB            | all seven     | **departs from the registered rule**, which gives no estimate                                                                       |
+   | 15 to 20 dB **and** 10 to 19 vowels        | no estimate   | the review: 89 % of men inside the range, under the limit                                                                           |
+   | 15 to 20 dB **and** a band end under 7 kHz | no estimate   | not measured                                                                                                                        |
+   | 11 to 15 dB, or under 10 vowels            | no estimate   | the same                                                                                                                            |
+   | band could not be checked                  | open          | not the same as "fine". The new check decides it, if it holds: `docs/research/prereg-band-check.md`. Until then, all seven as today |
 
    - **Corrected:** an earlier text here said that Heard as must not use what the page rejects, and that it uses all seven or gives no estimate. Neither is true any more. The page rejects resonance at 15 to 20 dB and with 10 to 19 vowels for judging **change**, where a small error matters. Heard as weighs seven measurements, and every limit on the estimate itself holds there. From 5 to 7 kHz it uses six.
    - **Noise and vowels are tested apart.** `assessRecording` names noise first, which hides that a take also has few vowels.
