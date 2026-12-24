@@ -93,6 +93,7 @@ function run(t) {
       band,
       excluded: k.result.quality.excluded,
       snr: k.result.passage.snrDb,
+      vowels: k.result.passage.vowelTokens,
       values: Object.fromEntries(
         Object.entries(values).map(([a, v]) => [a, num(v)]),
       ),

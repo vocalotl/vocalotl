@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "rejection"))
 import takes as T  # noqa: E402
 
 LONG_S, SHORT_S = 34.0, 15.0
+# Part 2 only (few vowels): the first units of the same reading that reach these lengths
+BRIEF = {"8s": 8.0, "5s": 5.0} if os.environ.get("PART2") else {}
 
 
 def upto(units, rate, seconds):
@@ -31,7 +33,8 @@ def upto(units, rate, seconds):
 
 
 def emit(o, group, spk, rate, long, short):
-    for name, units in (("long", long), ("short", short)):
+    brief = [(k, upto(long, rate, s) if long else None) for k, s in BRIEF.items()]
+    for name, units in (("long", long), ("short", short), *brief):
         if units is None:
             o.count(f"no {name} take {group}")
             continue
@@ -66,8 +69,8 @@ def vctk(work, o):
 
 def libri(subset, o):
     d = json.load(open(os.path.join(HERE, "speakers.json")))
-    if subset == "more":
-        want, subset = set(d["more"]), "train-clean-360"
+    if subset in ("more", "part2"):
+        want, subset = set(d[subset]), "train-clean-360"
     else:
         want = set(d["librispeech"][subset])
     chapters, trans, seen = {}, {}, set()
