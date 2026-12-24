@@ -73,7 +73,7 @@
         >
           <span class="n">
             {#if i < current}
-              <Check size={14} aria-hidden="true" />
+              <Check size={16} aria-hidden="true" />
             {:else}
               {i + 1}
             {/if}

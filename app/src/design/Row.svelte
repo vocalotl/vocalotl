@@ -1,0 +1,145 @@
+<script lang="ts">
+  // A line of a list in a card: icon, name, a word on it, and at the end the control that belongs to it. On a phone the
+  // control goes under the words, except what is `short`. Without an icon it goes on with the row above.
+  import type { Component, Snippet } from 'svelte';
+  let {
+    icon: Icon,
+    title,
+    text,
+    words,
+    as = 'div',
+    danger = false,
+    dim = false,
+    short = false,
+    class: cls,
+    children,
+    ...rest
+  }: {
+    icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
+    title?: string;
+    text?: string;
+    /** In place of `title` and `text`: a `b` and `span`s that need more than words. */
+    words?: Snippet;
+    as?: 'div' | 'li';
+    danger?: boolean;
+    /** Its control has nothing to act on. */
+    dim?: boolean;
+    /** The name and the control stay on one line. */
+    short?: boolean;
+    class?: string;
+    children?: Snippet;
+    [k: string]: unknown;
+  } = $props();
+</script>
+
+<svelte:element
+  this={as}
+  {...rest}
+  class={['ds-row', danger && 'danger', dim && 'dim', short && 'short', cls]}
+>
+  <span class="ico">
+    {#if Icon}
+      <Icon size={20} aria-hidden="true" />
+    {/if}
+  </span>
+  <div class="words">
+    {#if words}
+      {@render words()}
+    {:else}
+      {#if title}
+        <b>{title}</b>
+      {/if}
+      {#if text}
+        <span>{text}</span>
+      {/if}
+    {/if}
+  </div>
+  {#if children}
+    <div class="end">{@render children()}</div>
+  {/if}
+</svelte:element>
+
+<style>
+  .ds-row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+    padding: var(--sp-3) var(--sp-5);
+    min-height: 64px;
+  }
+  :global(.ds-row) + .ds-row {
+    border-top: 1px solid var(--border);
+  }
+  .dim {
+    opacity: 0.6;
+  }
+  .ico {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    flex: none;
+  }
+  .danger .ico {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+  .words {
+    flex: 1;
+    min-width: 0;
+  }
+  .words > :global(:is(b, span)) {
+    display: block;
+  }
+  .words > :global(span) {
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
+  }
+  .end {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--sp-2);
+  }
+  @media (max-width: 639px) {
+    .ds-row {
+      flex-wrap: wrap;
+      align-items: flex-start;
+      padding: var(--sp-3) var(--sp-4);
+    }
+    .words {
+      min-width: calc(100% - 52px);
+    }
+    .end {
+      justify-content: flex-start;
+      margin-left: 52px;
+    }
+    .short {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+    .short .words {
+      min-width: 0;
+    }
+    .short .end {
+      margin-left: 0;
+    }
+  }
+  /* large text on a narrow screen, in a list that is a size container: the words take the row, so none is cut */
+  @container (max-width: 12rem) {
+    .ico {
+      display: none;
+    }
+    .short {
+      flex-wrap: wrap;
+    }
+    .short .words {
+      min-width: 100%;
+    }
+  }
+</style>

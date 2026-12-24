@@ -473,9 +473,6 @@ async function moving(page: Page, found: Found, tag: string) {
   await step('not-saved');
 }
 
-// Open: at 320 px the map panel's title column breaks this one word (MapInspector).
-const OPEN = 'map-voice: the word "LibriSpeech" is broken';
-
 for (const width of [320, 390, 1280])
   for (const font of ['app', 'wide'] as const)
     test(`text at ${scale} % at ${width} px, ${font} font: no sideways scroll, nothing cut off`, async ({ page }) => {
@@ -512,5 +509,5 @@ for (const width of [320, 390, 1280])
         bad.map((b) => `${state}: ${b}`),
       );
       if (report) console.log(`REFLOW ${tag}\n${lines.join('\n')}`);
-      else expect(lines.filter((l) => l !== OPEN)).toEqual([]);
+      else expect(lines).toEqual([]);
     });

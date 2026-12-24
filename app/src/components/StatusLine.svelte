@@ -8,6 +8,7 @@
   import CloudOff from '@lucide/svelte/icons/cloud-off';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Button from '../design/Button.svelte';
+  import Card from '../design/Card.svelte';
   import type { TakeStatus } from '../lib/sessionsStore.svelte';
   import type { TakeSync } from '../lib/drive/store.svelte';
 
@@ -42,46 +43,51 @@
   );
 </script>
 
-<section
-  class="card statusline"
-  class:warn={status !== 'none' && (sync === 'waiting' || sync === 'failed')}
+<Card
+  as="section"
+  pad="row"
   aria-label="Storage status"
   data-testid="storage-status"
   data-status={status}
   data-sync={sync ?? ''}
 >
-  <span class="t" role="status">
-    {#if status === 'none'}
-      <EyeOff size={20} aria-hidden="true" />
-    {:else if sync === 'waiting'}
-      <CloudUpload size={20} aria-hidden="true" />
-    {:else if sync === 'failed'}
-      <CloudOff size={20} aria-hidden="true" />
-    {:else if sync === 'synced'}
-      <Cloud size={20} aria-hidden="true" />
-    {:else}
-      <HardDrive size={20} aria-hidden="true" />
+  <div
+    class="statusline"
+    class:warn={status !== 'none' && (sync === 'waiting' || sync === 'failed')}
+  >
+    <span class="t" role="status">
+      {#if status === 'none'}
+        <EyeOff size={20} aria-hidden="true" />
+      {:else if sync === 'waiting'}
+        <CloudUpload size={20} aria-hidden="true" />
+      {:else if sync === 'failed'}
+        <CloudOff size={20} aria-hidden="true" />
+      {:else if sync === 'synced'}
+        <Cloud size={20} aria-hidden="true" />
+      {:else}
+        <HardDrive size={20} aria-hidden="true" />
+      {/if}
+      <span>{text}</span>
+    </span>
+    {#if status !== 'none' && sync === 'failed'}
+      <Button
+        variant="primary"
+        icon={RefreshCw}
+        onclick={onretry}
+        data-testid="status-retry"
+        >Retry</Button
+      >
+    {:else if status !== 'none'}
+      <Button
+        variant="danger-outline"
+        aria-label="Delete this session"
+        onclick={ondelete}
+        data-testid="status-delete"
+        >Delete</Button
+      >
     {/if}
-    <span>{text}</span>
-  </span>
-  {#if status !== 'none' && sync === 'failed'}
-    <Button
-      variant="primary"
-      icon={RefreshCw}
-      onclick={onretry}
-      data-testid="status-retry"
-      >Retry</Button
-    >
-  {:else if status !== 'none'}
-    <Button
-      variant="danger-outline"
-      aria-label="Delete this session"
-      onclick={ondelete}
-      data-testid="status-delete"
-      >Delete</Button
-    >
-  {/if}
-</section>
+  </div>
+</Card>
 
 <style>
   .statusline {
@@ -89,7 +95,6 @@
     align-items: center;
     gap: var(--sp-3);
     flex-wrap: wrap;
-    padding: var(--sp-3) var(--sp-5);
   }
   .t {
     flex: 1;

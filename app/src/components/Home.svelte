@@ -11,7 +11,7 @@
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
   import IconBadge from '../design/IconBadge.svelte';
-  import FileLink from './FileLink.svelte';
+  import FileButton from '../design/FileButton.svelte';
   import GoalCard from './GoalCard.svelte';
   import HomeFirst from './HomeFirst.svelte';
   import LatestCard from './LatestCard.svelte';
@@ -82,7 +82,7 @@
           data-testid="start-mic"
           >New recording</Button
         >
-        <FileLink {onfile} />
+        <FileButton {onfile} />
       </div>
     </Card>
 

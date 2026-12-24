@@ -71,6 +71,8 @@ export const OVERLAYS = [
   { name: 'sheet', button: 'Open the sheet', role: 'dialog' },
   { name: 'question', button: 'Open the question', role: 'alertdialog' },
   { name: 'warning', button: 'Open the warning', role: 'alertdialog' },
+  { name: 'dialog', button: 'Open the dialog', role: 'alertdialog' },
+  { name: 'answers', button: 'Open the answers', role: 'alertdialog' },
 ].map(({ name, button, role }) => ({
   name,
   open: async (page: Page) => {

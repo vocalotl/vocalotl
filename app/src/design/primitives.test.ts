@@ -14,6 +14,20 @@ import Card from './Card.svelte';
 import CardHead from './CardHead.svelte';
 import Chip from './Chip.svelte';
 import Collapsible from './Collapsible.svelte';
+import Choice from './Choice.svelte';
+import Dialog from './Dialog.svelte';
+import Dock from './Dock.svelte';
+import Empty from './Empty.svelte';
+import Field from './Field.svelte';
+import Legend from './Legend.svelte';
+import Mark from './Mark.svelte';
+import NumberField from './NumberField.svelte';
+import TextLink from './TextLink.svelte';
+import Notice from './Notice.svelte';
+import PageHead from './PageHead.svelte';
+import PlayButton from './PlayButton.svelte';
+import Row from './Row.svelte';
+import Tip from './Tip.svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
 import DisclosureChip from './DisclosureChip.svelte';
 import FocusHeader from './FocusHeader.svelte';
@@ -27,7 +41,6 @@ import Segmented from './Segmented.svelte';
 import Sheet from './Sheet.svelte';
 import Switch from './Switch.svelte';
 import Toast from './Toast.svelte';
-import ValuePill from './ValuePill.svelte';
 
 const text = (t: string) =>
   createRawSnippet(() => ({ render: () => `<span>${t}</span>` }));
@@ -148,7 +161,7 @@ describe('Chip', () => {
       children: text('Male'),
     });
     expect(button('Male')).toHaveClass('male');
-    expect(container.querySelector('.mk.male')).not.toBeNull();
+    expect(container.querySelector('svg path.male')).not.toBeNull();
   });
   it('stays as it is while disabled', async () => {
     render(Chip, { disabled: true, children: text('VCTK') });
@@ -228,27 +241,25 @@ describe('CardHead', () => {
   });
 });
 
-describe('GroupMark, ValuePill, Badge and IconBadge', () => {
+describe('GroupMark, Badge and IconBadge', () => {
   it('a mark is decoration unless it is named', () => {
     const { container, unmount } = render(GroupMark, { group: 'female' });
-    expect(container.querySelector('.mk')).toHaveAttribute(
+    expect(container.querySelector('svg')).toHaveAttribute(
       'aria-hidden',
       'true',
     );
+    expect(container).toHaveTextContent('');
     unmount();
-    const named = render(GroupMark, { group: 'you', label: 'You' });
-    expect(named.container.querySelector('.mk.you')).not.toHaveAttribute(
-      'aria-hidden',
-    );
+    render(GroupMark, { group: 'you', label: 'You' });
     expect(screen.getByText('You')).toBeInTheDocument();
   });
-  it('a value pill keeps its attributes', () => {
-    render(ValuePill, {
+  it('a badge keeps its attributes', () => {
+    render(Badge, {
       class: 'num',
       title: 'Nearest note',
       children: text('G3'),
     });
-    expect(screen.getByTitle('Nearest note')).toHaveClass('pillval', 'num');
+    expect(screen.getByTitle('Nearest note')).toHaveClass('badge', 'num');
   });
   it('a status badge has an icon beside its word; a neutral one has none', () => {
     for (const kind of ['ok', 'warn', 'danger'] as const) {
@@ -518,11 +529,241 @@ describe('AppNav', () => {
           .map((l) => l.dataset.testid),
       ).toEqual(['nav-map']);
       await rerender({ live: true, time: '0:07' });
-      expect(button('Stop recording, 0:07')).toBeInTheDocument();
+      expect(button('Stop · 0:07, recording')).toBeInTheDocument();
       stop();
       location.hash = '#/';
     },
   );
+});
+
+describe('Choice', () => {
+  const options = [
+    { id: 'a', name: 'First', testid: 'a' },
+    { id: 'b', name: 'Second', label: 'Second, 2 sessions' },
+    { id: 'c', name: 'Third' },
+  ];
+  const radio = (name: string) => screen.getByRole('radio', { name });
+  it.each(['card', 'tile', 'preset', 'row'] as const)(
+    '%s: a named radio group with one tab stop, and the arrow keys choose, round the ends too',
+    async (look) => {
+      const onpick = vi.fn();
+      const props = { look, options, onpick, 'aria-label': 'Which' };
+      const { rerender } = render(Choice, { ...props, value: 'a' });
+      expect(
+        screen.getByRole('radiogroup', { name: 'Which' }),
+      ).toBeInTheDocument();
+      expect(radio('First')).toBeChecked();
+      expect(radio('First')).toHaveAttribute('tabindex', '0');
+      expect(radio('Third')).toHaveAttribute('tabindex', '-1');
+      await fireEvent.click(radio('Second, 2 sessions'));
+      expect(onpick).toHaveBeenLastCalledWith('b');
+      await rerender({ ...props, value: 'b' });
+      expect(radio('Second, 2 sessions')).toBeChecked();
+      await fireEvent.keyDown(radio('First'), { key: 'ArrowLeft' });
+      expect(onpick).toHaveBeenLastCalledWith('c');
+      await waitFor(() => expect(radio('Third')).toHaveFocus());
+      await fireEvent.keyDown(radio('Third'), { key: 'ArrowDown' });
+      expect(onpick).toHaveBeenLastCalledWith('a');
+    },
+  );
+  it('with `press` the arrow keys only move the focus; without a choice the first takes it', async () => {
+    const onpick = vi.fn();
+    render(Choice, {
+      look: 'row',
+      options,
+      value: undefined,
+      onpick,
+      press: true,
+    });
+    expect(radio('First')).toHaveAttribute('tabindex', '0');
+    await fireEvent.keyDown(radio('First'), { key: 'ArrowDown' });
+    await waitFor(() => expect(radio('Second, 2 sessions')).toHaveFocus());
+    expect(onpick).not.toHaveBeenCalled();
+  });
+});
+
+describe('Dialog', () => {
+  it('has its name, its line and its content, and cancel closes it', async () => {
+    render(Dialog, {
+      open: true,
+      title: 'Delete everything?',
+      text: 'This cannot be undone.',
+      cancel: 'Cancel',
+      children: text('What goes'),
+      actions: text('Delete'),
+    });
+    const d = await screen.findByRole('alertdialog', {
+      name: 'Delete everything?',
+    });
+    expect(d).toHaveAccessibleDescription('This cannot be undone.');
+    expect(d).toHaveTextContent('What goes');
+    await fireEvent.click(button('Cancel'));
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+  });
+  it('stacked: cancel comes last', async () => {
+    render(Dialog, {
+      open: true,
+      title: 'Sign out?',
+      cancel: 'Cancel',
+      stacked: true,
+      actions: text('Sign out'),
+    });
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    expect(cancel.parentElement!.lastElementChild).toBe(cancel);
+  });
+});
+
+describe('Field', () => {
+  it('its label names it; a word to copy is not corrected', () => {
+    render(Field, { id: 'x', label: 'Type DELETE', code: true, value: 'D' });
+    const input = screen.getByRole('textbox', { name: 'Type DELETE' });
+    expect(input).toHaveValue('D');
+    expect(input).toHaveAttribute('spellcheck', 'false');
+    expect(input).toHaveAttribute('autocapitalize', 'off');
+  });
+});
+
+describe('TextLink, NumberField', () => {
+  it('a link that leaves the app opens a new tab and says so', () => {
+    render(TextLink, {
+      href: 'https://example.org/',
+      kind: 'away',
+      children: text('Source'),
+    });
+    const link = screen.getByRole('link', {
+      name: /Source\s*, opens a new tab/,
+    });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+  it('the arrow of a link is decoration', () => {
+    render(TextLink, { href: '#/', kind: 'back', children: text('Back') });
+    const link = screen.getByRole('link', { name: 'Back' });
+    expect(link).not.toHaveAttribute('target');
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+  it('a number gives what was typed, and shows the old one after an empty field', async () => {
+    const onchange = vi.fn();
+    render(NumberField, {
+      label: 'From',
+      unit: 'Hz',
+      value: 185,
+      min: 60,
+      onchange,
+    });
+    const input = screen.getByRole('spinbutton', { name: /From/ });
+    await fireEvent.change(input, { target: { value: '190' } });
+    expect(onchange).toHaveBeenCalledExactlyOnceWith(190);
+    await fireEvent.change(input, { target: { value: '' } });
+    expect(onchange).toHaveBeenCalledOnce();
+    expect(input).toHaveValue(185);
+  });
+});
+
+describe('PlayButton', () => {
+  it('says what it plays and whether it does; the time left is for the eye', async () => {
+    const onclick = vi.fn();
+    render(PlayButton, {
+      label: 'Stop voice: yours',
+      on: true,
+      progress: 0.25,
+      left: '3 s left',
+      failed: true,
+      onclick,
+    });
+    const b = button('Stop voice: yours');
+    expect(b).toHaveAttribute('aria-pressed', 'true');
+    expect(b).toHaveAttribute('data-progress', '0.250');
+    expect(screen.getByText('3 s left')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('not available');
+    await fireEvent.click(b);
+    expect(onclick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Row, Notice, Empty', () => {
+  it('a row shows its words and its control, in a list as an item', () => {
+    render(Row, {
+      as: 'li',
+      icon,
+      title: 'Export',
+      text: 'All sessions',
+      children: text('Go'),
+    });
+    expect(screen.getByRole('listitem')).toHaveTextContent(
+      /Export\s*All sessions\s*Go/,
+    );
+  });
+  it('a notice takes the role it is given, and its icon is decoration', () => {
+    render(Notice, { icon, role: 'alert', children: text('Lost') });
+    expect(screen.getByRole('alert')).toHaveTextContent('Lost');
+    expect(screen.getByRole('alert').querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+  });
+  it('an empty state says what will stand there and brings it', () => {
+    render(Empty, {
+      icon,
+      name: 'star',
+      title: 'No sessions yet.',
+      text: 'Record twice.',
+      children: text('New recording'),
+    });
+    expect(screen.getByText('No sessions yet.')).toBeInTheDocument();
+    expect(screen.getByText('New recording')).toBeInTheDocument();
+  });
+});
+
+describe('PageHead, Dock', () => {
+  it('one h1 with the line beside it', () => {
+    render(PageHead, { title: 'Progress', sub: '3 sessions' });
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Progress' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('3 sessions')).toBeInTheDocument();
+  });
+  it('the dock is a named region, its row above comes first', () => {
+    render(Dock, {
+      label: 'Controls',
+      above: text('Save'),
+      children: text('Stop'),
+    });
+    expect(screen.getByRole('region', { name: 'Controls' })).toHaveTextContent(
+      /Save\s*Stop/,
+    );
+  });
+});
+
+describe('Legend, Mark, Tip', () => {
+  it('a legend is a list, and a mark is decoration', () => {
+    render(Legend, {
+      'aria-label': 'Legend',
+      children: createRawSnippet(() => ({ render: () => '<li>Start</li>' })),
+    });
+    expect(screen.getByRole('list', { name: 'Legend' })).toHaveTextContent(
+      'Start',
+    );
+    const { container } = render(Mark, { kind: 'target' });
+    expect(container.querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+  });
+  it('a tip says how its session opens', () => {
+    render(Tip, {
+      x: 1,
+      y: 2,
+      open: 'tap again',
+      role: 'status',
+      children: text('200 Hz'),
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /200 Hz\s*Open session\s*tap again/,
+    );
+  });
 });
 
 describe('LevelMeter', () => {

@@ -103,7 +103,7 @@ Rules: the accent never sits on a reference-voice mark; "you" is ink, not accent
 - **Spacing.** 4 px base: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Card padding 20 (16 on phone), gaps between cards 20, page padding 40 desktop / 16 phone.
 - **Radii.** 4 (badges, tooltips), 8 (inputs, chart tooltips), 12 (buttons, rows), 16 (cards), 24 (sheets, hero card), full (chips, pills, round buttons).
 - **Elevation.** 0 flat; 1 cards (two soft shadows); 2 hover lift, popovers, map controls, chart tooltips; 3 sheets, dialogs, menus, toasts, the tab-bar Record button. Dark mode uses stronger, darker shadows plus the surface step.
-- **Sizes.** Touch target 44 px minimum; chips and segmented buttons grow from 36 to 44 px under `pointer: coarse`. Icons 16 / 20 / 24 px, stroke 2.
+- **Sizes.** Touch target 44 px minimum; segmented controls are 44 px high; chips grow from 36 to 44 px under `pointer: coarse`. Icons 16 / 20 / 24 px, stroke 2.
 
 ## 5. Motion
 

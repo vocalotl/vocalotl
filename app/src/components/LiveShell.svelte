@@ -2,6 +2,7 @@
   // Focus-mode frame of the Live screen and its target sheet: a header with close, title and the microphone picker; a centred
   // column; a dock at the bottom. Design: docs/design/mockups/live.html.
   import { onMount, type Snippet } from 'svelte';
+  import Dock from '../design/Dock.svelte';
   import FocusHeader from '../design/FocusHeader.svelte';
   import type { MicInfo } from '../lib/micpref';
   import { media } from '../lib/media.svelte';
@@ -59,9 +60,7 @@
   {@render children()}
 </main>
 {#if dock}
-  <section class="dock" aria-label="Controls">
-    <div class="in" class:two={tallDock}>{@render dock()}</div>
-  </section>
+  <Dock label="Controls" wide>{@render dock()}</Dock>
 {/if}
 
 <style>
@@ -86,44 +85,14 @@
   .pmain:focus {
     outline: none;
   }
-  .dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: var(--z-nav);
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    box-shadow: var(--elev-3);
-  }
-  .in {
-    flex-wrap: wrap;
-    max-width: 640px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    gap: var(--sp-5);
-    padding: var(--sp-4) var(--sp-6);
-  }
   @media (min-width: 1024px) {
-    .pmain,
-    .in {
+    .pmain {
       max-width: 1040px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pmain :global(*),
-    .in :global(*) {
+    .pmain :global(*) {
       transition: none !important;
-    }
-  }
-  @media (max-width: 639px) {
-    .in {
-      gap: var(--sp-3);
-      padding: var(--sp-3) var(--sp-4);
-    }
-    .in.two {
-      flex-wrap: wrap;
     }
   }
 </style>

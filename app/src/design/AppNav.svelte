@@ -38,8 +38,9 @@
     map: MapIcon,
     live: AudioLines,
   };
+  // begins with the words on the button, so that it can be said to a voice control (WCAG 2.5.3)
   const recLabel = $derived(
-    live ? `Stop recording, ${time}` : opening ? 'Starting' : 'Record',
+    live ? `Stop · ${time}, recording` : opening ? 'Starting' : 'Record',
   );
   // A session's page belongs to Progress; the result right after a recording belongs to Home.
   const section = $derived<Route>(
@@ -89,7 +90,7 @@
       data-testid="nav-record"
     >
       {#if live}
-        <Square size={18} aria-hidden="true" />
+        <Square size={20} aria-hidden="true" />
       {:else}
         <Mic size={20} aria-hidden="true" />
       {/if}
@@ -105,7 +106,7 @@
             aria-current={current(r.id)}
             data-testid="nav-{r.id}"
           >
-            <Ic size={22} aria-hidden="true" />
+            <Ic size={20} aria-hidden="true" />
             <span>{r.label}</span>
           </a>
         </li>
@@ -118,7 +119,7 @@
         aria-current={current('settings')}
         data-testid="nav-settings"
       >
-        <Settings size={22} aria-hidden="true" />
+        <Settings size={20} aria-hidden="true" />
         <span>Settings</span>
       </a>
     </div>
@@ -138,7 +139,7 @@
         aria-current={current(r.id)}
         data-testid="nav-{r.id}"
       >
-        <span class="pill"><Ic size={22} aria-hidden="true" /></span
+        <span class="pill"><Ic size={24} aria-hidden="true" /></span
         ><span class="word">{r.label}</span>
       </a>
     {/each}
@@ -152,9 +153,9 @@
     >
       <span class="fab" class:live class:busy={opening}>
         {#if live}
-          <Square size={26} aria-hidden="true" />
+          <Square size={24} aria-hidden="true" />
         {:else}
-          <Mic size={26} aria-hidden="true" />
+          <Mic size={24} aria-hidden="true" />
         {/if}
       </span>
       <span class="reclbl">{live ? 'Stop' : recLabel}</span>
@@ -167,7 +168,7 @@
         aria-current={current(r.id)}
         data-testid="nav-{r.id}"
       >
-        <span class="pill"><Ic size={22} aria-hidden="true" /></span
+        <span class="pill"><Ic size={24} aria-hidden="true" /></span
         ><span class="word">{r.label}</span>
       </a>
     {/each}
