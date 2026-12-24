@@ -51,6 +51,11 @@ export default defineConfig({
     conditions: ['browser'],
   },
   server: { fs: { allow: ['..'] } },
+  // The screens, the gallery and the listening page load on demand from App.svelte's markup, where Vite's search for
+  // dependencies does not look. One found later (an icon only that page has) reloads every open page of the dev server.
+  optimizeDeps: {
+    entries: ['index.html', 'src/**/*.svelte', 'src/**/*worker.ts'],
+  },
   worker: { format: 'es' },
   test: {
     environment: 'jsdom',
