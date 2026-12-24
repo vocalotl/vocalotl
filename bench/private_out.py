@@ -7,9 +7,9 @@ hands over both parts, and this module writes the share:
 
 The range is what the whole would be with 0 and with 9 private people there, so it says no more than "under 10".
 
-    python3 -I bench/private_out.py FILE...     # before every upload: stops when a file holds what a scorer must not hand out
+    python3 -I bench/private_out.py FILE_OR_FOLDER...     # before every upload: stops when a file holds what a scorer must not hand out
 
-It stops at a number with more than 3 decimals (an unrounded median is one person's value) and at a named count of 1 to 9 in a JSON."""
+It stops at a file of rows, at a number with more than 3 decimals (an unrounded median is one person's value) and at a named count of 1 to 9 in a JSON."""
 
 import json, os, re, sys
 
@@ -84,6 +84,8 @@ def shares(parts):
 
 def faults(path):
     """Places in a file that must not be published; never the values."""
+    if path.endswith((".jsonl", ".csv", ".tsv", ".gz", ".npz", ".npy")):
+        return ["rows, not pooled figures"]
     with open(path, encoding="utf-8") as f:
         s = f.read()
     out = []
@@ -110,10 +112,14 @@ def faults(path):
 
 
 def main():
-    bad = [f"{os.path.basename(p)} {x}" for p in sys.argv[1:] for x in faults(p)]
-    print(f"{len(sys.argv) - 1} files, {len(bad)} places that must not be published")
+    files = []
+    for p in sys.argv[1:]:
+        inside = [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs]
+        files += sorted(inside) if os.path.isdir(p) else [p]
+    bad = [f"{os.path.basename(p)} {x}" for p in files for x in faults(p)]
+    print(f"{len(files)} files, {len(bad)} places that must not be published")
     print("\n".join(bad[:20]))
-    sys.exit(bool(bad) or len(sys.argv) < 2)
+    sys.exit(bool(bad) or not files)
 
 
 if __name__ == "__main__":

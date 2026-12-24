@@ -202,6 +202,8 @@ jobs:
           python3 -I bench/bandlimit/score.py bandlimit.md bandlimit.json in/*.jsonl cv/*.jsonl
           rm -rf cv
           sha256sum bandlimit.md bandlimit.json
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py bandlimit.md bandlimit.json
       - uses: actions/upload-artifact@v4
         with:
           name: bandlimit-score
