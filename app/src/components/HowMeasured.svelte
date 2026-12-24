@@ -57,7 +57,7 @@
   .acc-link {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: var(--touch);
     font-weight: var(--fw-semibold);
   }

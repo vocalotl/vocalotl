@@ -88,7 +88,7 @@ jobs:
       - name: Live breathiness round 4 (Common Voice 28.0 draw and lock on synthetic archives)
         run: python3 bench/livebreath4/test_draw28.py && python3 -I bench/livebreath4/test_score4.py && python3 bench/livebreath5/test_draw5.py && python3 -I bench/livebreath5/test_score5.py && python3 -I bench/livebreath5/test_counts5.py
       - name: No group of under 10 speakers can be worked out from the results pages
-        run: python3 -I bench/test_result_counts.py
+        run: python3 -I bench/test_result_counts.py && python3 -I bench/test_private_out.py
       - name: Device study helpers (measures, ICC of a mean, channel table, DAPS files, simulated channels)
         run: |
           command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)

@@ -204,7 +204,7 @@
     color: var(--text-muted);
   }
   .chip.out {
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .meas {
     display: flex;
@@ -256,7 +256,7 @@
     width: 16px;
     height: 16px;
     margin-left: -8px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--accent-data);
     border: 2px solid var(--surface);
   }

@@ -63,7 +63,7 @@
   :global(.micpick) {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     max-width: 100%;
     height: var(--touch);
     padding: 0 var(--sp-4);

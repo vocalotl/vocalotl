@@ -506,7 +506,7 @@
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     height: 24px;
     padding: 0 var(--sp-2);
     border-radius: var(--r-full);
@@ -529,22 +529,22 @@
   .legend li {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
   }
   .preview {
     position: relative;
     display: block;
-    border-radius: var(--radius-md);
-    transition: box-shadow var(--dur-2) var(--ease);
+    border-radius: var(--r-sm);
+    transition: box-shadow var(--dur-base) var(--ease-standard);
   }
   .cover:focus-visible {
-    outline: 3px solid var(--focus);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
   .cover {
     position: absolute;
     inset: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--r-sm);
   }
   .preview:hover {
     box-shadow: var(--elev-2);

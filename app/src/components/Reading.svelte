@@ -312,7 +312,7 @@
   .badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     height: 32px;
     padding: 0 var(--sp-3);
     border-radius: var(--r-full);
@@ -328,7 +328,7 @@
   .dot {
     width: 8px;
     height: 8px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--record);
   }
   /* The picker: one radio tile per text; dots = your sessions with it (docs/design/mockups/passage-pick.html). */
@@ -345,7 +345,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: 44px;
     padding: var(--sp-3) var(--sp-2);
     border: 1px solid var(--border);
@@ -371,7 +371,7 @@
     top: 6px;
     right: 6px;
     display: grid;
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .dots {
     display: flex;
@@ -384,7 +384,7 @@
   .dots i {
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--text-muted);
   }
   .dots.none i {
@@ -403,7 +403,7 @@
   .passage {
     margin: 0 auto;
     max-width: var(--measure);
-    font-size: 1.375rem;
+    font-size: var(--fs-xl);
     line-height: 1.7;
     color: var(--text);
   }
@@ -451,7 +451,7 @@
     height: 72px;
     margin-left: 6px;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--record);
     color: #fff;
     cursor: pointer;
@@ -476,7 +476,7 @@
     position: absolute;
     inset: -9px;
     border: 3px solid var(--record);
-    border-radius: 50%;
+    border-radius: var(--r-full);
     animation: cue 600ms var(--ease-standard) 1;
   }
   @keyframes cue {
@@ -542,7 +542,7 @@
   }
   @media (max-width: 639px) {
     .ptile {
-      padding: var(--sp-2) 4px;
+      padding: var(--sp-2) var(--sp-1);
     }
     .ptile[aria-checked="true"] {
       padding: calc(var(--sp-2) - 1px) 3px;

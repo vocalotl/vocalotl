@@ -3,16 +3,19 @@
 
   data/app/voices.json      every map voice: label, corpus, clip, the seven measurements (blanked and corrected) and Heard as
   data/app/constants.json   the pitch and resonance presets and one take's error
+  data/app/shapes.json      per measurement: the curves of the female and male voices, the axis they are drawn on, the medians
 
   build.py            write both
   build.py --check    fail when the committed files are not what this gives
 
 Standard library only. Rows of the locked test fold are skipped before their line is parsed. No speaker key is written."""
+
 import hashlib
 import json
 import math
 import os
 import re
+import statistics
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,11 +33,26 @@ CORRECTIONS = "data/reference/corrections.json"
 HEARD = "data/reference/heard.json"
 # what the Heard as results depend on, beside the voices' own values
 HEARD_MODEL = ("bench/m3/m3_model.json", "bench/map_dimensions_frozen.json")
+# per voice: less certain, the place of all its speech, the 5th and 95th and the 25th and 75th percentile of one take
+HEARD_COLUMNS = ("less", "at", "lo", "hi", "q1", "q3")
 VOICES = "data/app/voices.json"
 CONSTANTS = "data/app/constants.json"
+SHAPES = "data/app/shapes.json"
+CURVE_POINTS = 61
+AXIS_PERCENTILES = (0.005, 0.995)  # of all map voices, in model units
+AXIS_PAD = 0.05  # of that span, on each side
+MIN_GROUP = 10  # voices: no curve or median of a smaller group
 # the measurements that place a voice; a voice without one is not on the map
 PLACING = ("f0_med", "ln_s")
-DECIMALS = {"f0_med": 2, "f0_p90": 2, "f0_sd": 4, "ln_s": 4, "f2n": 4, "ln_speak": 1, "vdisp": 4}
+DECIMALS = {
+    "f0_med": 2,
+    "f0_p90": 2,
+    "f0_sd": 4,
+    "ln_s": 4,
+    "f2n": 4,
+    "ln_speak": 1,
+    "vdisp": 4,
+}
 PITCH_STEP_HZ = 5
 SCALE_STEP = 0.01  # one point of resonance
 
@@ -59,12 +77,18 @@ def corrections(data=None):
         raise ValueError("corrections: keys are about and voices")
     for key, c in data["voices"].items():
         kind = set(c) - {"reason"}
-        if "reason" not in c or not str(c["reason"]).strip() or kind not in ({"remove"}, {"values"}):
+        if (
+            "reason" not in c
+            or not str(c["reason"]).strip()
+            or kind not in ({"remove"}, {"values"})
+        ):
             raise ValueError("corrections %s: a reason, and remove or values" % key)
         if kind == {"remove"} and c["remove"] is not True:
             raise ValueError("corrections %s: remove is true" % key)
         for name, v in c.get("values", {}).items():
-            if name not in measures.CUES or not (v is None or (type(v) in (int, float) and math.isfinite(v))):
+            if name not in measures.CUES or not (
+                v is None or (type(v) in (int, float) and math.isfinite(v))
+            ):
                 raise ValueError("corrections %s: bad value of %s" % (key, name))
     return data["voices"]
 
@@ -113,18 +137,32 @@ def dev_rows():
             row = json.loads(line)
             if row["status"] != "ok":
                 continue
-            yield {**row, "_key": key, "_label": split[key]["label"], "_fold": str(split[key]["fold"]),
-                   "_blanks": blanks.get(key, frozenset())}
+            yield {
+                **row,
+                "_key": key,
+                "_label": split[key]["label"],
+                "_fold": str(split[key]["fold"]),
+                "_blanks": blanks.get(key, frozenset()),
+            }
 
 
 def heard_inputs(voices):
     """A hash of what the voices' Heard as was computed from: which voices, their values and folds, and the model."""
-    fields = sorted({measures.MEASURES[n]["table"] for n in measures.CUES} | {"f0g_uncensored_frames", "scale_ci95"})
+    fields = sorted(
+        {measures.MEASURES[n]["table"] for n in measures.CUES}
+        | {"f0g_uncensored_frames", "scale_ci95"}
+    )
     h = hashlib.sha256()
     for path in HEARD_MODEL:
         h.update(hashlib.sha256(read(path).encode()).digest())
     for r in voices:
-        item = [r["_key"], r["_fold"], [r["cues"].get(f) for f in fields], sorted(r["_blanks"]), r["_corrected"]]
+        item = [
+            r["_key"],
+            r["_fold"],
+            [r["cues"].get(f) for f in fields],
+            sorted(r["_blanks"]),
+            r["_corrected"],
+        ]
         h.update(json.dumps(item, sort_keys=True).encode() + b"\n")
     return h.hexdigest()
 
@@ -132,9 +170,14 @@ def heard_inputs(voices):
 def heard_of(voices):
     """The columns of data/reference/heard.json for these voices; stops when it was computed from anything else."""
     file = load(HEARD)
-    if file["inputs"] != heard_inputs(voices) or file["key"] != [r["_key"] for r in voices]:
-        raise Stale("%s was computed from other voices or values: run bench/mapheard/map_heard.py" % HEARD)
-    return {k: file[k] for k in ("less", "at", "lo", "hi")}
+    if file["inputs"] != heard_inputs(voices) or file["key"] != [
+        r["_key"] for r in voices
+    ]:
+        raise Stale(
+            "%s was computed from other voices or values: run bench/mapheard/map_heard.py"
+            % HEARD
+        )
+    return {k: file[k] for k in HEARD_COLUMNS}
 
 
 def shown(name, v):
@@ -159,9 +202,58 @@ def quantile(values, q):
 
 def presets(labels, values, step, digits):
     """The middle 80 % of each group to the nearest step; Androgynous is what lies between."""
-    near = lambda x: round(math.floor(x / step + 0.5) * step, digits) if digits else int(math.floor(x / step + 0.5)) * step  # noqa: E731
-    ends = {g: [near(quantile([v for v, x in zip(values, labels) if x == g], q)) for q in (0.1, 0.9)] for g in "MF"}
+    near = lambda x: round(
+        math.floor(x / step + 0.5) * step, digits
+    ) if digits else int(math.floor(x / step + 0.5)) * step  # noqa: E731
+    ends = {
+        g: [
+            near(quantile([v for v, x in zip(values, labels) if x == g], q))
+            for q in (0.1, 0.9)
+        ]
+        for g in "MF"
+    }
     return {"masc": ends["M"], "andro": [ends["M"][1], ends["F"][0]], "fem": ends["F"]}
+
+
+def in_model_units(name, v):
+    """A value in the units of your own result in the model's units (data/measures.json "model")."""
+    model = measures.MEASURES[name]["model"]
+    if model == "st":
+        return 12 * math.log2(v / 100)
+    return math.log(v) if model == "ln" else v
+
+
+def density(values, grid):
+    """Gaussian kernel density at the grid's points, bandwidth by Scott's rule."""
+    h = statistics.stdev(values) * len(values) ** -0.2
+    norm = len(values) * h * math.sqrt(2 * math.pi)
+    return [sum(math.exp(-0.5 * ((x - v) / h) ** 2) for v in values) / norm for x in grid]
+
+
+def curves(labels, values):
+    """One measurement: the axis (model units), the density of the female and male voices on one height scale, "all" (the
+    mean of the two, so neither group's number weighs), and the medians (units of your own result). A group under MIN_GROUP
+    voices has neither curve nor median, and "all" is then the other group alone."""
+    name, column = values
+    have = [(g, v) for g, v in zip(labels, column) if v is not None]
+    model = [in_model_units(name, v) for _, v in have]
+    lo, hi = (quantile(model, q) for q in AXIS_PERCENTILES)
+    lo, hi = lo - AXIS_PAD * (hi - lo), hi + AXIS_PAD * (hi - lo)
+    grid = [lo + (hi - lo) * i / (CURVE_POINTS - 1) for i in range(CURVE_POINTS)]
+    groups = {g: [x for (of, _), x in zip(have, model) if of == g] for g in "FM"}
+    dense = {g: density(v, grid) for g, v in groups.items() if len(v) >= MIN_GROUP}
+    top = max(max(d) for d in dense.values())
+    mean = [sum(at) / len(dense) for at in zip(*dense.values())]
+    scaled = lambda d, by: [round(y / by, 3) for y in d]  # noqa: E731
+    median = {g: statistics.median([v for of, v in have if of == g]) for g in dense}
+    median["all"] = statistics.median([v for _, v in have])
+    return {
+        "axis": [round(lo, 4), round(hi, 4)],
+        "F": scaled(dense["F"], top) if "F" in dense else None,
+        "M": scaled(dense["M"], top) if "M" in dense else None,
+        "all": scaled(mean, max(mean)),
+        "median": {g: round(median[g], 4) if g in median else None for g in ("F", "M", "all")},
+    }
 
 
 def build():
@@ -179,7 +271,10 @@ def build():
         "n": len(voices),
         "label": labels,
         "corpus": [CORPORA[r["corpus"]] for r in voices],
-        "clip": ["%s-%s" % (r["corpus"], r["speaker"]) if r["_key"] in clips else "" for r in voices],
+        "clip": [
+            "%s-%s" % (r["corpus"], r["speaker"]) if r["_key"] in clips else ""
+            for r in voices
+        ],
         "dur": [clips.get(r["_key"], {}).get("dur_s", 0) for r in voices],
         "values": values,
         "heard": heard_of(voices),
@@ -190,11 +285,18 @@ def build():
         "resonance_presets_scale": presets(labels, values["ln_s"], SCALE_STEP, 2),
         "take_error": load("bench/map_dimensions_frozen.json")["sigma_e"],
     }
-    return {VOICES: table, CONSTANTS: constants}
+    shapes = {
+        "about": "Generated by data/reference/build.py. Do not edit.",
+        "measurements": {name: curves(labels, (name, values[name])) for name in measures.CUES},
+    }
+    return {VOICES: table, CONSTANTS: constants, SHAPES: shapes}
 
 
 def text(data):
-    return json.dumps(data, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n"
+    return (
+        json.dumps(data, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        + "\n"
+    )
 
 
 def main(argv):
@@ -202,7 +304,9 @@ def main(argv):
         full = os.path.join(REPO, path)
         if "--check" in argv:
             if not os.path.exists(full) or read(path) != text(data):
-                raise Stale("%s is out of date: run python3 -I data/reference/build.py" % path)
+                raise Stale(
+                    "%s is out of date: run python3 -I data/reference/build.py" % path
+                )
         else:
             with open(full, "w", encoding="utf-8") as f:
                 f.write(text(data))

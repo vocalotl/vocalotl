@@ -234,7 +234,7 @@
   .back {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: var(--touch);
     font-size: var(--fs-sm);
     font-weight: var(--fw-semibold);
@@ -338,7 +338,7 @@
   }
   .miss {
     display: inline-flex;
-    gap: 4px;
+    gap: var(--sp-1);
     align-items: center;
     color: var(--text-muted);
     font-weight: var(--fw-semibold);
@@ -361,13 +361,13 @@
   .more summary {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     min-height: var(--touch);
     font-size: var(--fs-sm);
     font-weight: var(--fw-semibold);
     cursor: pointer;
     list-style: none;
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .more summary::-webkit-details-marker {
     display: none;
@@ -391,7 +391,7 @@
     font-weight: var(--fw-semibold);
     font-size: var(--fs-xs);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-label);
     padding-top: 2px;
   }
   dd {

@@ -76,6 +76,22 @@ class Corrections(unittest.TestCase):
         self.assertEqual(build.corrections(), {})
 
 
+class Shapes(unittest.TestCase):
+    def test_no_curve_or_median_of_under_ten_voices(self):
+        labels = ["F"] * 9 + ["M"] * 30
+        out = build.curves(labels, ("f0_med", [200.0 + i for i in range(9)] + [100.0 + i for i in range(30)]))
+        self.assertIsNone(out["F"])
+        self.assertIsNone(out["median"]["F"])
+        self.assertEqual(out["all"], out["M"])
+        self.assertEqual(out["median"]["M"], 114.5)
+
+    def test_two_groups_on_one_height_scale(self):
+        for name, curve in build.load(build.SHAPES)["measurements"].items():
+            self.assertEqual(len(curve["all"]), build.CURVE_POINTS, name)
+            self.assertEqual(max(curve["F"] + curve["M"]), 1, name)
+            self.assertEqual(max(curve["all"]), 1, name)
+
+
 class Presets(unittest.TestCase):
     def test_middle_80_to_the_nearest_5_hz(self):
         constants = build.load(build.CONSTANTS)

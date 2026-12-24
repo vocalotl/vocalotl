@@ -793,7 +793,7 @@
     color: var(--text-muted);
   }
   .favbtn.on :global(.iconbtn) {
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .favbtn.on :global(svg) {
     fill: currentColor;

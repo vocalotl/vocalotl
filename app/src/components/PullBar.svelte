@@ -67,7 +67,7 @@
     width: 10px;
     height: 10px;
     margin-left: -5px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--surface);
     border: 2px solid var(--text-muted);
     z-index: 1;

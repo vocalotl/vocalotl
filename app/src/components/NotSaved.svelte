@@ -103,7 +103,7 @@
     place-items: center;
     width: 72px;
     height: 72px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--warn-soft);
     color: var(--warn);
   }
@@ -125,7 +125,7 @@
     max-width: 280px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--sp-icon);
   }
   .top {
     display: flex;

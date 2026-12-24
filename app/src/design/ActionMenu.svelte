@@ -148,7 +148,7 @@
     outline-offset: -2px;
   }
   :global(.menu-item[data-state="checked"]) {
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     font-weight: var(--fw-semibold);
   }
   :global(.menu-item.danger) {

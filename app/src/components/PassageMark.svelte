@@ -41,7 +41,7 @@
   }
   .pm-rainbow {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .pm-wind {
     background: var(--warn-soft);

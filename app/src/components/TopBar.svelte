@@ -85,12 +85,12 @@
   }
   .gear[aria-current="page"] {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .rec-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     height: 24px;
     padding: 0 var(--sp-2);
     border-radius: var(--r-full);
@@ -102,7 +102,7 @@
   .rec-dot {
     width: 8px;
     height: 8px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--record);
   }
 </style>

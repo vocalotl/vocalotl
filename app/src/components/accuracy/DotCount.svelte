@@ -13,11 +13,11 @@
   .dotcount {
     display: grid;
     grid-template-columns: repeat(20, minmax(0, 10px));
-    gap: 4px;
+    gap: var(--sp-1);
   }
   i {
     aspect-ratio: 1;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--accent-data);
   }
   i.o {
@@ -26,7 +26,7 @@
   }
   .ten {
     grid-template-columns: repeat(10, minmax(0, 16px));
-    gap: 6px;
+    gap: var(--sp-icon);
   }
   @media (min-width: 640px) {
     .dotcount:not(.ten) {

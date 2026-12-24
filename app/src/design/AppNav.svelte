@@ -238,11 +238,11 @@
   }
   .btn-record.busy {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     border: 2px solid var(--accent);
     cursor: default;
     box-shadow: none;
-    animation: starting 1.6s var(--ease-standard) infinite;
+    animation: starting var(--dur-pulse) var(--ease-standard) infinite;
   }
   .btn-record.live {
     background: var(--record);
@@ -268,7 +268,7 @@
   }
   .navlink[aria-current="page"] {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .foot {
     margin-top: auto;
@@ -344,7 +344,7 @@
     cursor: pointer;
   }
   .tab[aria-current="page"] {
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .pill {
     display: grid;
@@ -368,7 +368,7 @@
     place-items: center;
     width: 60px;
     height: 60px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     border: 4px solid var(--bg);
     background: var(--accent);
     color: var(--on-accent);
@@ -384,10 +384,10 @@
   .fab.busy {
     --breathe: 3px;
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     border: 2px solid var(--accent);
     box-shadow: none;
-    animation: starting 1.6s var(--ease-standard) infinite;
+    animation: starting var(--dur-pulse) var(--ease-standard) infinite;
   }
   .fab.live {
     background: var(--record);

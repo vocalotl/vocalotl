@@ -74,7 +74,7 @@
     text-decoration: none;
   }
   .explore:focus-visible {
-    outline: 3px solid var(--focus);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
   .legend {
@@ -89,6 +89,6 @@
   .legend > span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
   }
 </style>

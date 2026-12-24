@@ -474,11 +474,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 4px;
+    gap: var(--sp-1);
   }
   .ck {
     display: none;
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .pk[aria-checked="true"] .ck {
     display: grid;
@@ -550,7 +550,7 @@
     fill: var(--text-muted);
   }
   .strip text.bl {
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     fill: var(--text);
   }
   .strip text.bl {
@@ -570,7 +570,7 @@
     background: transparent;
     display: grid;
     place-items: center;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     cursor: grab;
     touch-action: none;
   }
@@ -584,7 +584,7 @@
   .handle span {
     width: 24px;
     height: 24px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--surface);
     border: 2.5px solid var(--accent);
   }

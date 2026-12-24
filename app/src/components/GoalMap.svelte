@@ -289,7 +289,7 @@
         x={p.x}
         y={p.y + 4}
         text-anchor="middle"
-        style="fill: var(--text); font-weight: 700; font-size: 11px"
+        style="fill: var(--text); font-weight: var(--fw-bold); font-size: 11px"
         >{p.l}</text
       >
     {/each}
@@ -312,7 +312,11 @@
           x="22"
           y="0"
           text-anchor="middle"
-          style="fill: var(--you-ring); font-weight: 700; font-size: 12px"
+          style="
+            fill: var(--you-ring);
+            font-weight: var(--fw-bold);
+            font-size: 12px;
+          "
           >You</text
         >
       </g>
@@ -359,7 +363,7 @@
     fill: var(--text-muted);
   }
   .ax {
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     fill: var(--text);
   }
   .ax2 {

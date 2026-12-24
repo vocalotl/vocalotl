@@ -31,7 +31,7 @@
   .badge {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     min-height: 24px;
     padding: 0 var(--sp-2);
     border-radius: var(--r-full);
@@ -55,6 +55,6 @@
   }
   .accent {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
 </style>

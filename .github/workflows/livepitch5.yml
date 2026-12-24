@@ -68,6 +68,8 @@ jobs:
           set -o pipefail
           node --import ./bench/livepitch/ts-resolve.mjs --experimental-transform-types bench/livepitch/eval5.ts "$RUNNER_TEMP/work" ${{ inputs.set }} "$RUNNER_TEMP/private" bench/livepitch/frozen5.json 2>&1 | tee "$RUNNER_TEMP/work/${{ inputs.set }}5.txt"
           mkdir -p out && cp "$RUNNER_TEMP/work/results5_${{ inputs.set }}.json" "$RUNNER_TEMP/work/${{ inputs.set }}5.txt" out/
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py out
       - uses: actions/upload-artifact@v4
         with:
           name: livepitch5-${{ inputs.set }}

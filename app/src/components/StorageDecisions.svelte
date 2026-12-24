@@ -247,7 +247,7 @@
   .rd {
     width: 20px;
     height: 20px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     border: 2px solid var(--border-strong);
     flex: none;
     margin-top: 2px;
@@ -262,7 +262,7 @@
     content: "";
     width: 10px;
     height: 10px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--accent);
   }
   .body {

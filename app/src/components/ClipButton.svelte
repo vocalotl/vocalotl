@@ -92,7 +92,7 @@
   .clip {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--sp-2);
   }
   .ring {
     position: relative;
@@ -100,18 +100,18 @@
     height: var(--touch);
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--surface-2);
     color: var(--text);
     cursor: pointer;
     flex: none;
     transition:
-      background-color var(--dur-1) var(--ease),
-      transform var(--dur-1) var(--ease);
+      background-color var(--dur-instant) var(--ease-standard),
+      transform var(--dur-instant) var(--ease-standard);
   }
   .large {
     flex-direction: column;
-    gap: 4px;
+    gap: var(--sp-1);
   }
   .large .ring {
     width: 56px;
@@ -126,7 +126,7 @@
   }
   .ring.on {
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .ring:active {
     transform: scale(0.94);
@@ -155,8 +155,8 @@
     display: grid;
     place-items: center;
     transition:
-      opacity var(--dur-2) var(--ease),
-      transform var(--dur-2) var(--ease);
+      opacity var(--dur-base) var(--ease-standard),
+      transform var(--dur-base) var(--ease-standard);
   }
   .i-pause,
   .on .i-play {

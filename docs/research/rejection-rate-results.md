@@ -85,3 +85,5 @@ As registered: corpora, not the app in use (no sound check, browser processing u
 - The `stoppedEarly` split ("Too short" only when the reader stopped early) was tested on synthetic stops only (cut readings in unit tests and the e2e), never on real readers who stop.
 - Common Voice: 510 dev speakers have a take (rounded down); under 10 listed speakers had no session of at least 34 s of usable clips and are not in the figures.
 - "Speakers 660" (rounded down) in the pooled row counts a VCTK speaker once per microphone (mic1 and mic2 of one person count twice), so it overstates distinct people by up to 55; the rates and intervals are by take and are not affected, and this run was not re-scored. `score.py` now counts distinct people (VCTK by speaker, not by microphone) for future runs.
+
+**Score files (2026-12-24):** `rejection.md` and `rejection.json` of run 50847234862 are now in the private repository `vocalotl/vocalotl-data`, folder `study-scores/`; the public artifact is deleted, because its unrounded shares gave Common Voice counts under 10.

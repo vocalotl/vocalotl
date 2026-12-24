@@ -184,6 +184,8 @@ jobs:
           python3 -I bench/rejection/score.py rejection.md rejection.json in/*.jsonl cv/*.jsonl
           rm -rf cv
           sha256sum rejection.md rejection.json
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py rejection.md rejection.json
       - uses: actions/upload-artifact@v4
         with:
           name: rejection-score

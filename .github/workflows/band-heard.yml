@@ -206,6 +206,8 @@ jobs:
           python3 -I bench/bandheard/score.py bandheard.md bandheard.json in/*.jsonl cv/*.jsonl
           rm -rf cv
           sha256sum bandheard.md bandheard.json
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py bandheard*.md bandheard*.json
       - uses: actions/upload-artifact@v4
         with:
           name: bandheard-score

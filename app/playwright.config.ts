@@ -40,6 +40,7 @@ export default defineConfig({
   globalSetup: './e2e/support/globalSetup.ts',
   timeout: 180_000,
   retries: 0,
+  snapshotPathTemplate: `${process.env.VISUAL_DIR}/{arg}{ext}`, // visual.spec.ts, the only one that takes pictures
   reporter: [['list']],
   use: {
     baseURL: prodUrl,
@@ -53,19 +54,19 @@ export default defineConfig({
       ],
     },
   },
-  // "prod": the built site (vite preview, or E2E_BASE_URL). "dev": only the gallery and listening specs, on the dev server, because
-  // the component gallery and the listening audit are not part of the production build.
+  // "prod": the built site (vite preview, or E2E_BASE_URL). "dev": only the gallery, listening and picture specs, on the dev server,
+  // because the component gallery and the listening audit are not part of the production build.
   projects: [
     {
       name: 'prod',
-      testIgnore: /(gallery|listen)\.spec\.ts/,
+      testIgnore: /(gallery|listen|visual)\.spec\.ts/,
       use: {
         storageState: seeded(new URL(prodUrl).origin),
       },
     },
     {
       name: 'dev',
-      testMatch: /(gallery|listen)\.spec\.ts/,
+      testMatch: /(gallery|listen|visual)\.spec\.ts/,
       use: {
         baseURL: devUrl,
         storageState: seeded(new URL(devUrl).origin),

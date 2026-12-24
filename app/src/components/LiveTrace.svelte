@@ -377,7 +377,7 @@
     fill: var(--text-muted);
   }
   text.bl {
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     fill: var(--text);
   }
   text.h {
@@ -388,7 +388,7 @@
   }
   text.gaplbl {
     fill: var(--text);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
   }
   text.empty {
     fill: var(--text);

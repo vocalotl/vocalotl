@@ -27,7 +27,6 @@ import Segmented from './Segmented.svelte';
 import Sheet from './Sheet.svelte';
 import Switch from './Switch.svelte';
 import Toast from './Toast.svelte';
-import Tooltip from './Tooltip.svelte';
 import ValuePill from './ValuePill.svelte';
 
 const text = (t: string) =>
@@ -94,6 +93,15 @@ describe('IconButton', () => {
   it('can be disabled', () => {
     render(IconButton, { icon, label: 'Zoom in', disabled: true });
     expect(button('Zoom in')).toBeDisabled();
+  });
+  it('shows its name and shortcut as a tooltip when the keyboard reaches it', async () => {
+    render(IconButton, { icon, label: 'Zoom in', shortcut: '+' });
+    const b = button('Zoom in');
+    vi.spyOn(b, 'matches').mockReturnValue(true); // :focus-visible
+    b.focus();
+    flushSync();
+    await waitFor(() => expect(screen.getByText('+')).toBeInTheDocument());
+    expect(document.querySelector('.tip')).toHaveTextContent('Zoom in');
   });
 });
 
@@ -517,7 +525,7 @@ describe('AppNav', () => {
   );
 });
 
-describe('LevelMeter and Tooltip', () => {
+describe('LevelMeter', () => {
   it('the meter gives its level in steps of 5%, inside 0 to 1', async () => {
     const { rerender } = render(LevelMeter, { level: 0.52, zone: 'good' });
     const m = screen.getByRole('meter', { name: 'Input level' });
@@ -525,14 +533,18 @@ describe('LevelMeter and Tooltip', () => {
     await rerender({ level: 3 });
     expect(m).toHaveAttribute('aria-valuenow', '1');
   });
-  it('a tooltip opens on focus', async () => {
-    render(Tooltip, { text: 'Help', children: text('?') });
-    const t = button('?');
-    vi.spyOn(t, 'matches').mockReturnValue(true); // :focus-visible
-    t.focus();
-    flushSync();
-    await waitFor(() => expect(screen.getByText('Help')).toBeInTheDocument());
-  });
+});
+
+it('the gallery shows every primitive', () => {
+  const dir = import.meta.dirname;
+  const gallery = readFileSync(
+    join(dir, '../components/Gallery.svelte'),
+    'utf8',
+  );
+  const missing = readdirSync(dir)
+    .filter((f) => f.endsWith('.svelte'))
+    .filter((f) => !gallery.includes(`<${f.replace('.svelte', '')}`));
+  expect(missing).toEqual([]);
 });
 
 describe('disabled controls do not answer the pointer', () => {

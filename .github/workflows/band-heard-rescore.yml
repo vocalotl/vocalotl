@@ -1,0 +1,49 @@
+# The tables of the Heard as study written again from the stored takes (bench/bandheard/score.py, score2.py), after the rule for private
+# counts got stricter (bench/private_out.py; note of 2026-12-24 in docs/research/band-heard-results.md). Nothing is measured. The public
+# takes are artifacts of the three runs; those of Common Voice stay in this job. Only the four tables leave it.
+name: band-heard-rescore
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: The public takes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for r in 51461951483 51472965052 51483796126; do
+            gh run download "$r" -R "$GITHUB_REPOSITORY" -p 'results-*' -D "in/$r"
+          done
+          ls in/51461951483 in/51472965052 in/51483796126 | grep -c results
+      - name: Score (tables only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          sudo python3 -m pip install --quiet --break-system-packages "numpy>=2,<2.8"
+          mkdir -p cv out
+          gh release download cv-bandheard -R $DATA_REPO -p "bandheard_cv_*.r51461951483.jsonl" -D cv
+          gh release download cv-bandheard2 -R $DATA_REPO -p "bandheard2_cv_*.r51483796126.jsonl" -D cv
+          S=bench/bandheard
+          python3 -I $S/score.py out/first.md first.json in/51461951483/*/*.jsonl cv/bandheard_cv_*
+          python3 -I $S/score.py out/new.md new.json in/51472965052/*/*.jsonl
+          python3 -I $S/score.py out/all.md all.json in/51461951483/*/*.jsonl in/51472965052/*/*.jsonl cv/bandheard_cv_*
+          python3 -I $S/score2.py out/part2.md part2.json in/51483796126/*/*.jsonl cv/bandheard2_cv_*
+          rm -rf cv
+          sha256sum out/*
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py out/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bandheard-tables
+          path: out/

@@ -273,8 +273,8 @@
     color: var(--text-muted);
     font-size: var(--fs-xs);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    padding: var(--sp-2) 4px; /* narrow sides: every column has to fit a 1920 px screen in wide fonts too */
+    letter-spacing: var(--tracking-label);
+    padding: var(--sp-2) var(--sp-1); /* narrow sides: every column has to fit a 1920 px screen in wide fonts too */
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
@@ -288,7 +288,7 @@
     white-space: normal;
   }
   .vt td {
-    padding: var(--sp-2) 4px;
+    padding: var(--sp-2) var(--sp-1);
     border-bottom: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
     vertical-align: middle;
@@ -301,7 +301,7 @@
   .aud {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     color: var(--text-muted);
   }
   .vrows {
@@ -377,7 +377,7 @@
   .less {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: 20px;
     font-size: var(--fs-xs);
   }
@@ -403,7 +403,7 @@
     color: var(--text-muted);
   }
   .favbtn.on :global(.iconbtn) {
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .favbtn.on :global(svg) {
     fill: currentColor;

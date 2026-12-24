@@ -67,6 +67,8 @@ Changed 2026-12-22 (review of the build): "Middle to feminine" and "Masculine to
 
 Changed 2026-12-23 (owner): the middle of the scale is worded "Ambiguous" (the label under the scale, the headlines "Ambiguous to feminine", "Masculine to ambiguous" and "Ambiguous", the screen-reader sentences and the chip "Heard as ambiguous"), wherever this page says "middle" for a result.
 
+Changed 2026-12-24 (owner, [map panel](mockups/map-measures-final.html)): the headline names the parts of the scale the range covers (masculine below −0.2, ambiguous from −0.2 to 0.2, feminine above), and replaces the two-thirds rows above. Half the scale or more is still "Wide range". Low and high in one part: "May sound masculine", "Ambiguous" or "May sound feminine". Two parts: "Masculine to ambiguous" or "Ambiguous to feminine". All three: the measured point decides ("Masculine to ambiguous", "Ambiguous", "Ambiguous to feminine"). 20 map voices changed their words.
+
 ## What the build needs
 
 - **App:** `takeSpan` keeps the position of each draw instead of its band, and returns two numbers. `bandScorer` already computes the ratio. The divisor (expected ratio of a typical voice for the cues present) is a short closed formula from the model file. No new recording data.

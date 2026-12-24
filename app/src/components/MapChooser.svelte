@@ -67,13 +67,13 @@
     width: 15rem;
     max-height: 18rem;
     overflow: auto;
-    padding: var(--space-2);
+    padding: var(--sp-2);
     background: var(--surface);
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius-md);
+    border-radius: var(--r-sm);
     box-shadow: var(--elev-2);
-    font-size: var(--text-sm);
-    animation: grow var(--dur-1) var(--ease);
+    font-size: var(--fs-sm);
+    animation: grow var(--dur-instant) var(--ease-standard);
   }
   @keyframes grow {
     from {
@@ -84,17 +84,17 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-2);
+    gap: var(--sp-1) var(--sp-2);
     min-height: var(--touch);
-    padding: 0 var(--space-2);
+    padding: 0 var(--sp-2);
     text-align: left;
     font: inherit;
     color: var(--text);
     background: transparent;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: var(--r-xs);
     cursor: pointer;
-    transition: background-color var(--dur-1) var(--ease);
+    transition: background-color var(--dur-instant) var(--ease-standard);
   }
   .choice:hover {
     background: var(--accent-soft);

@@ -38,7 +38,11 @@ def people(rows):
     out = {"noise": {n: [] for n in S.LENGTHS}, "few": {"any": []}}
     for i, key in enumerate(map(tuple, order)):
         takes = by[key]
-        base = {"label": label[(S.CORPUS[key[0]], key[1])], "half": i % 2}
+        base = {
+            "label": label[(S.CORPUS[key[0]], key[1])],
+            "private": key[0] == "cv",
+            "half": i % 2,
+        }
         for length in S.LENGTHS:
             v = takes.get(length)
             if not v or not usable(v["full"]) or v["full"]["snr"] is None:
@@ -90,7 +94,7 @@ def decide(cells, cues, arms):
 def main():
     out_md, out_json, files = sys.argv[1], sys.argv[2], sys.argv[3:]
     ps = people([json.loads(l) for f in files for l in open(f) if l.strip()])
-    md, js = [], {}
+    md, js, told = [], {}, 0
     for cls, title, variants in (
         ("noise", "Too noisy (11 to 20 dB)", NOISE),
         ("few", "Few vowels (under 20)", list(COUNTS)),
@@ -111,13 +115,15 @@ def main():
                 for a in S.ARMS:
                     c = cells[(v, length, a)] = S.cell(here, v, a)
                     F, M, X = c["groups"]["F"], c["groups"]["M"], c["mixed"]
-                    n, ok = F["n"] + M["n"], c["verdict"]
-                    ins = lambda q: S.share(q["n"] - q["outside"], q["n"]) if q[
-                        "n"
-                    ] else "–"
+                    ok = c["verdict"]
+                    told += S.told_by_verdict(c)
+                    tens = lambda q: S.P.tens(
+                        q["n"] - q["private"]["n"], q["private"]["n"]
+                    )
+                    ins = lambda q: S.of([q], "outside", but=True)
                     md.append(
-                        f"| {v} | {length} | {S.tens(F['n'])} | {S.tens(M['n'])} | {a} | {S.fmt_push(F)} | {ins(F)} | "
-                        f"{S.fmt_push(M)} | {ins(M)} | {S.share(F['cross'] + M['cross'], n) if n else '–'} | "
+                        f"| {v} | {length} | {tens(F)} | {tens(M)} | {a} | {S.fmt_push(F)} | {ins(F)} | "
+                        f"{S.fmt_push(M)} | {ins(M)} | {S.of([F, M], 'cross')} | "
                         f"{ins(X) if X['n'] >= S.MIXED_MIN else 'too few'} | "
                         f"{'yes' if ok['pass'] else 'no' if ok['judged'] else 'too few'} |"
                     )
@@ -166,6 +172,7 @@ def main():
             "failing": sorted({c for (_, _, c), (ok, _) in cues.items() if not ok}),
             "passes": {"/".join(k): c["verdict"]["pass"] for k, c in cells.items()},
         }
+    print("verdicts that say more than under 10:", told)
     with open(out_md, "w") as f:
         f.write("\n".join(md))
     with open(out_json, "w") as f:

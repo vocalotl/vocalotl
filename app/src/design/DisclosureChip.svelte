@@ -31,7 +31,7 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: var(--touch);
     padding: 0 var(--sp-3);
     border-radius: var(--r-full);
@@ -55,7 +55,7 @@
     border-color: var(--accent);
   }
   .chip:focus-visible {
-    outline: 3px solid var(--focus);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
 </style>

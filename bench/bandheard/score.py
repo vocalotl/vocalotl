@@ -2,14 +2,17 @@
 
     python3 -I score.py OUT.md OUT.json ROWS.jsonl [ROWS.jsonl ...]        # rows of measure.mjs
 
-One take per speaker and length, so a take is a person here. Only pooled figures leave this script. Counts of people are rounded
-down to tens; a share is printed only when at least 10 people are in it and at least 10 are not."""
+One take per speaker and length, so a take is a person here. Only pooled figures leave this script, written by
+bench/private_out.py: the public takes can be recounted by anyone, so nothing may follow for under 10 private people."""
 
 import json, math, os, sys
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import private_out as P  # noqa: E402
+
 ROOT = os.path.join(HERE, "..", "..")
 
 FULL = "full"
@@ -60,13 +63,28 @@ def median_ci(d):
     return float(np.median(d)), float(lo), float(hi)
 
 
-def tens(n):
-    return "under 10" if n < 10 else str(n // 10 * 10)
+def split(items, private, hit):
+    """((hits, n) of the public ones, (hits, n) of the private ones)"""
+    out = [[0, 0], [0, 0]]
+    for x in items:
+        c = out[bool(private(x))]
+        c[0] += bool(hit(x))
+        c[1] += 1
+    return out
 
 
-def share(k, n):
-    """Whole per cent, or a dash when either part is under 10 people."""
-    return f"{100 * k / n:.0f} %" if k >= SMALL and n - k >= SMALL else "–"
+def tens(items, private):
+    n = [sum(bool(private(x)) == b for x in items) for b in (False, True)]
+    return P.tens(*n)
+
+
+def of(cells, field, but=False):
+    """The share of a counted field over cells of group_cell; but: of those it does not hold for."""
+    add = lambda f: sum(f(c) for c in cells)
+    n, m = add(lambda c: c["n"] - c["private"]["n"]), add(lambda c: c["private"]["n"])
+    k = add(lambda c: c[field] - c["private"][field])
+    j = add(lambda c: c["private"][field])
+    return P.share((n - k, n), (m - j, m)) if but else P.share((k, n), (j, m))
 
 
 def labels():
@@ -89,20 +107,24 @@ def people(rows, label):
     for r in rows:
         by.setdefault((r["corpus"], r["speaker"], r["length"]), {})[r["variant"]] = r
     kept, dropped = {}, {
-        "full-band take not accepted": 0,
-        "full-band take less certain": 0,
-        "own band under 7.5 kHz": 0,
+        "full-band take not accepted": [],
+        "full-band take less certain": [],
+        "own band under 7.5 kHz": [],
     }
     for key, v in by.items():
         full = v[FULL]
         if full["fatal"]:
-            dropped["full-band take not accepted"] += 1
+            dropped["full-band take not accepted"].append(key)
         elif full["band"]["status"] == "suspect" and full["band"]["edge"] < 7500:
-            dropped["own band under 7.5 kHz"] += 1
+            dropped["own band under 7.5 kHz"].append(key)
         elif "at" not in full["arms"]["all"]:
-            dropped["full-band take less certain"] += 1
+            dropped["full-band take less certain"].append(key)
         else:
-            kept[key] = {"label": label[(CORPUS[key[0]], key[1])], **v}
+            kept[key] = {
+                "label": label[(CORPUS[key[0]], key[1])],
+                "private": key[0] == "cv",
+                **v,
+            }
     return kept, dropped
 
 
@@ -120,22 +142,28 @@ def result(p, variant, arm):
 
 def group_cell(ps, variant, arm_of):
     """Figures of one label group; arm_of(person) names the arm (None: no estimate)."""
-    d, outside, cross, covered, lost = [], 0, 0, 0, 0
+    d, marks = [], []
     for p in ps:
         full, now = p[FULL]["arms"]["all"], result(p, variant, arm_of(p))
         if now is None:
-            lost += 1
+            marks.append((p.get("private"), "lost"))
             continue
         a, b = clamp(full["at"]), clamp(now["at"])
         d.append(b - a)
-        outside += not clamp(full["lo"]) <= b <= clamp(full["hi"])
-        cross += side(a) * side(b) < 0
-        covered += clamp(now["lo"]) <= a <= clamp(now["hi"])
-    n = len(d)
-    c = {"n": n, "lost": lost, "outside": outside, "cross": cross, "covered": covered}
+        for name, hit in (
+            ("n", True),
+            ("outside", not clamp(full["lo"]) <= b <= clamp(full["hi"])),
+            ("cross", side(a) * side(b) < 0),
+        ):
+            if hit:
+                marks.append((p.get("private"), name))
+    names = ("n", "lost", "outside", "cross")
+    c = {x: sum(m[1] == x for m in marks) for x in names}
+    c["private"] = {x: sum(bool(m[0]) and m[1] == x for m in marks) for x in names}
+    n = c["n"]
     if n >= 20:
         c["push"] = median_ci(d)
-        c["inside_low"] = wilson(n - outside, n)[0]
+        c["inside_low"] = wilson(n - c["outside"], n)[0]
     return c
 
 
@@ -190,6 +218,26 @@ def cell(ps, variant, arm):
     v["mixed"] = v["mixed_judged"] and 1 - m["outside"] / m["n"] >= MIXED_INSIDE
     v["pass"] = v["ok"] and (v["mixed"] or (arm == "all" and not v["mixed_judged"]))
     return {"groups": cells, "mixed": m, "verdict": v}
+
+
+def told_by_verdict(c):
+    """A "yes" says that criteria 1 and 3 hold. True when that would say more of the private people than "under 10"."""
+    if not c["verdict"]["pass"]:
+        return False
+    F, M = c["groups"]["F"], c["groups"]["M"]
+
+    for q in (F, M):
+        for field, ok in (
+            (
+                "outside",
+                lambda k, n: 1 - k / n >= INSIDE and wilson(n - k, n)[0] >= INSIDE_LOW,
+            ),
+            ("cross", lambda k, n: k / n <= CROSS_GROUP),
+        ):
+            mine, public = q["private"][field], q[field] - q["private"][field]
+            if q["private"]["n"] and mine < SMALL and not ok(public + 9, q["n"]):
+                return True
+    return False
 
 
 def cue_ok(ps, variant, cue):
@@ -284,16 +332,26 @@ def main():
     for l in LENGTHS:
         for c in CORPUS:
             n = [
-                sum(
-                    k[0] == c and k[2] == l and p["label"] == g for k, p in kept.items()
+                tens(
+                    [
+                        k
+                        for k, p in kept.items()
+                        if k[0] == c and k[2] == l and p["label"] == g
+                    ],
+                    lambda k: False,  # a group of its own, nothing to take away from it
                 )
                 for g in "FM"
             ]
-            md.append(f"| {l} | {CORPUS[c]} | {tens(n[0])} | {tens(n[1])} |")
-    dropped["versions with an error"] = sum(r["fatal"] == "error" for r in rows)
+            md.append(f"| {l} | {CORPUS[c]} | {n[0]} | {n[1]} |")
+    dropped["versions with an error"] = [
+        (r["corpus"],) for r in rows if r["fatal"] == "error"
+    ]
+    of_cv = lambda key: key[0] == "cv"
     md += [
         "",
-        "Left out: " + "; ".join(f"{k}: {tens(n)}" for k, n in dropped.items()) + ".",
+        "Left out: "
+        + "; ".join(f"{k}: {tens(n, of_cv)}" for k, n in dropped.items())
+        + ".",
         "",
     ]
 
@@ -308,12 +366,11 @@ def main():
             for a in ARMS:
                 c = cells[(v, l, a)]
                 F, M, X = c["groups"]["F"], c["groups"]["M"], c["mixed"]
-                n = F["n"] + M["n"]
-                ins = lambda q: share(q["n"] - q["outside"], q["n"]) if q["n"] else "–"
+                ins = lambda q: of([q], "outside", but=True)
                 ok = c["verdict"]
                 md.append(
                     f"| {v} | {l} | {a} | {fmt_push(F)} | {ins(F)} | {fmt_push(M)} | {ins(M)} | "
-                    f"{share(F['cross'] + M['cross'], n) if n else '–'} | {ins(X) if X['n'] >= MIXED_MIN else 'too few'} | "
+                    f"{of([F, M], 'cross')} | {ins(X) if X['n'] >= MIXED_MIN else 'too few'} | "
                     f"{'yes' if ok['pass'] else 'no' if ok['judged'] else 'too few'} |"
                 )
     md += [
@@ -355,31 +412,34 @@ def main():
         "under 5": rule["under 5"][0],
         "5 to 8": rule["5 to 8"][0],
     }.get(found(p, v), "all")
-    ends = {}
     for v in VARIANTS:
         for l in LENGTHS:
             ps = by[l]
-            k = {
-                f: sum(found(p, v) == f for p in ps)
-                for f in ("under 5", "5 to 8", "none", "not checked")
-            }
+            k = P.shares(
+                [
+                    [
+                        sum(found(p, v) == f and p["private"] == b for p in ps)
+                        for b in (False, True)
+                    ]
+                    for f in ("under 5", "5 to 8", "none", "not checked")
+                ]
+            )
+            lost = split(
+                ps,
+                lambda p: p["private"],
+                lambda p: result(p, v, arm_for(v)(p)) is None,
+            )
             e = {
                 g: group_cell([p for p in ps if p["label"] == g], v, arm_for(v))
                 for g in "FM"
             }
-            ends[f"{v}/{l}"] = {
-                **judge(e),
-                "found": {f: share(x, len(ps)) for f, x in k.items()},
-            }
-            n = sum(c["n"] for c in e.values())
             md.append(
                 f"| {v} | {l} | "
-                + " | ".join(share(x, len(ps)) for x in k.values())
-                + f" | {fmt_push(e['F'])} | {fmt_push(e['M'])} | {share(sum(c['cross'] for c in e.values()), n) if n else '–'} | "
-                f"{share(sum(c['lost'] for c in e.values()), len(ps))} |"
+                + " | ".join(k)
+                + f" | {fmt_push(e['F'])} | {fmt_push(e['M'])} | {of(e.values(), 'cross')} | "
+                f"{P.share(*lost)} |"
             )
 
-    wide = {}
     md += [
         "",
         "## The shown range",
@@ -391,25 +451,20 @@ def main():
         for a in ARMS:
             for l in LENGTHS:
                 w = widen(by[l], vs, a)
-                wide[f"{name}/{a}/{l}"] = w
                 md.append(
                     f"| {name} kHz | {a} | {l} | "
                     + (f"{w[0]:.2f} | {100 * w[1]:.0f} % |" if w else "– | – |")
                 )
 
+    print(
+        "verdicts that say more than under 10:",
+        sum(map(told_by_verdict, cells.values())),
+    )
     open(out_md, "w").write("\n".join(md) + "\n")
     json.dump(
         {
             "rule": rule,
             "passes": {"/".join(k): c["verdict"]["pass"] for k, c in cells.items()},
-            "push": {
-                "/".join(k): {g: c["groups"][g].get("push") for g in "FM"}
-                for k, c in cells.items()
-            },
-            "end_to_end": {
-                k: {"found": e["found"], "ok": e["ok"]} for k, e in ends.items()
-            },
-            "widen": wide,
         },
         open(out_json, "w"),
         indent=1,

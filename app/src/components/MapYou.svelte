@@ -41,7 +41,7 @@
     paint-order: stroke;
   }
   .drop {
-    animation: drop var(--dur-3) var(--ease);
+    animation: drop var(--dur-slow) var(--ease-standard);
   }
   @keyframes drop {
     from {
@@ -55,7 +55,7 @@
   .youpill text {
     fill: var(--bg);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
   }
   .youlabel rect {
     fill: var(--you);
@@ -63,6 +63,6 @@
   .youlabel text {
     fill: var(--you-ring);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
   }
 </style>

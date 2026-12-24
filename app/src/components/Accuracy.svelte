@@ -88,7 +88,7 @@
   .acc :global(.lnk) {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     align-self: flex-start;
     min-height: var(--touch);
     font-weight: var(--fw-semibold);
@@ -154,8 +154,8 @@
     font-family: var(--font-display);
     font-size: var(--fs-4xl);
     font-weight: var(--fw-semibold);
-    line-height: 1;
-    letter-spacing: -0.03em;
+    line-height: var(--lh-none);
+    letter-spacing: var(--tracking-metric);
   }
   .acc :global(.unit) {
     font-size: var(--fs-lg);
@@ -217,6 +217,7 @@
   .acc :global(.list) {
     padding: 0;
     overflow: hidden;
+    container-type: inline-size;
   }
   .acc :global(.list h2) {
     padding: var(--sp-5) var(--sp-5) var(--sp-3);
@@ -261,11 +262,11 @@
   }
   .acc :global(.mrow .wk) {
     display: flex;
-    gap: 6px;
+    gap: var(--sp-icon);
     color: var(--text-muted);
   }
   .acc :global(.wk svg) {
-    margin-top: 4px;
+    margin-top: var(--sp-1);
   }
   /* References */
   .acc :global(.refs li) {
@@ -292,7 +293,7 @@
   .acc :global(.refs a) {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: var(--touch);
     font-size: var(--fs-sm);
     overflow-wrap: anywhere;
@@ -300,6 +301,12 @@
   .acc :global(.own) {
     align-self: flex-start;
     margin-top: var(--sp-4);
+  }
+  /* large text on a narrow screen: the row's picture makes room for its words */
+  @container (max-width: 16rem) {
+    .acc :global(.list .ic) {
+      display: none;
+    }
   }
   @media (max-width: 899px) {
     .acc :global(:is(.two, .hero)) {
