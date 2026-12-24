@@ -411,10 +411,16 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    /* the icons stay level, whether a word stands under one or not */
+    /* the icons stay level. The others end where this page's word begins: it may be wider than its tab. */
     .tab {
       position: relative;
+      align-self: flex-start;
+      justify-content: center;
+      min-height: var(--touch);
+    }
+    .tab[aria-current="page"] {
       justify-content: flex-start;
+      gap: var(--sp-2);
       padding-block: var(--sp-2);
     }
     /* the current page's word may be wider than its tab: it grows toward the middle from the outer ones */
