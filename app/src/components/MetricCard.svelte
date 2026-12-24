@@ -40,7 +40,7 @@
     noteName?: string;
     missing?: { headline: string; line: string } | null;
     reference: Reference | null;
-    /** False where the page rejects the value: the number is printed, not placed among the voices. */
+    /** False where the page rejects the value: no female or male verdict, and the strip's marker is hollow. */
     compared?: boolean;
     /** A line between the number and its range. */
     children?: Snippet;
@@ -88,21 +88,20 @@
           <span title="Highest 10% above">p90 {format(p90)} {unit}</span>
         {/if}
       </div>
-      {#if compared}
-        <div class="strip">
-          <DistStrip
-            {metric}
-            {reference}
-            {value}
-            {ci}
-            {p90}
-            labels
-            label={name}
-            {female}
-            {male}
-          />
-        </div>
-      {/if}
+      <div class="strip">
+        <DistStrip
+          {metric}
+          {reference}
+          {value}
+          {ci}
+          {p90}
+          labels
+          label={name}
+          {female}
+          {male}
+          hollow={!compared}
+        />
+      </div>
     {:else if missing}
       <p class="miss" data-testid="{rest['data-testid']}-missing">
         {missing.headline}

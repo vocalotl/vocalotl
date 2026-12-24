@@ -22,6 +22,7 @@
     baseCi = null,
     editable = false,
     labels = false,
+    hollow = false,
     onband,
     focusEnd = null,
   }: {
@@ -35,6 +36,8 @@
     editable?: boolean;
     /** "Start" and "Now" written above their marks (the editor; Home has a legend). */
     labels?: boolean;
+    /** "Not compared": the now marker is hollow and its range dashed (docs/design/bad-recordings.md). */
+    hollow?: boolean;
     onband?: (lo: number, hi: number) => void;
     focusEnd?: 'lo' | 'hi' | null;
   } = $props();
@@ -142,6 +145,7 @@
       bits.push('stay near the start');
     if (base !== null) bits.push(`start ${f(base)}`);
     if (now !== null) bits.push(`now ${f(now)}`);
+    if (hollow) bits.push('not compared');
     return bits.join(', ');
   });
 
@@ -319,16 +323,17 @@
           x2={x(ci[1])}
           y1={Y}
           y2={Y}
-          stroke="var(--you)"
+          stroke={hollow ? 'var(--text-muted)' : 'var(--you)'}
           stroke-width="2"
+          stroke-dasharray={hollow ? '4 3' : undefined}
         />
       {/if}
       <path
         d="M{xn} {Y - 7}L{xn + 7} {Y}L{xn} {Y + 7}L{xn - 7} {Y}Z"
-        fill="var(--you)"
-        stroke="var(--you-ring)"
-        stroke-width="2"
-        data-testid="strip-now"
+        fill={hollow ? 'var(--surface)' : 'var(--you)'}
+        stroke={hollow ? 'var(--text-muted)' : 'var(--you-ring)'}
+        stroke-width={hollow ? 2.5 : 2}
+        data-testid={hollow ? 'strip-hollow' : 'strip-now'}
       />
       {#if labels}
         <text

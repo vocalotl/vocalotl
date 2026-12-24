@@ -19,6 +19,7 @@
     label,
     p90,
     labels = false,
+    hollow = false,
   }: {
     metric: 'f0' | 'scale';
     reference: Reference | null;
@@ -31,6 +32,8 @@
     p90?: number | null;
     /** Draw "Female" and "Male" at their ridges (the result and session pages). */
     labels?: boolean;
+    /** "Not compared": your marker is hollow and its range dashed (docs/design/bad-recordings.md). */
+    hollow?: boolean;
   } = $props();
 
   // drawn at the width it is shown at, so the text is a real 11 px
@@ -93,7 +96,7 @@
   };
   const fmt = (v: number) => (log ? v.toFixed(0) : String(resPct(v)));
   const summary = $derived(
-    `${label}: you ${fmt(value)}${ci ? `, 95% range ${fmt(ci[0])} to ${fmt(ci[1])}` : ''}. Middle half of ` +
+    `${label}: you ${fmt(value)}${ci ? `, 95% range ${fmt(ci[0])} to ${fmt(ci[1])}` : ''}${hollow ? ', not compared' : ''}. Middle half of ` +
       [
         female &&
           `female comparison voices ${fmt(female.p25)} to ${fmt(female.p75)}`,
@@ -166,7 +169,11 @@
         width={Math.max(0, x(ci[1]) - x(ci[0]))}
         height="14"
         rx="7"
-        fill="var(--you-halo)"
+        fill={hollow ? 'none' : 'var(--you-halo)'}
+        stroke={hollow ? 'var(--text-muted)' : undefined}
+        stroke-width={hollow ? 1.5 : undefined}
+        stroke-dasharray={hollow ? '4 3' : undefined}
+        data-testid="you-range"
       />
     {/if}
     <line
@@ -174,8 +181,9 @@
       x2={x(value)}
       y1={MID - A - 4}
       y2={MID + A + 4}
-      stroke="var(--you)"
+      stroke={hollow ? 'var(--text-muted)' : 'var(--you)'}
       stroke-width="1.5"
+      stroke-dasharray={hollow ? '4 3' : undefined}
     />
     {#if labels}
       {@const fx = labelX(female)}
@@ -214,9 +222,10 @@
     {/if}
     <path
       d="M{x(value)} {MID - 8}L{x(value) + 8} {MID}L{x(value)} {MID + 8}L{x(value) - 8} {MID}Z"
-      fill="var(--you)"
-      stroke="var(--you-ring)"
-      stroke-width="2"
+      fill={hollow ? 'var(--surface)' : 'var(--you)'}
+      stroke={hollow ? 'var(--text-muted)' : 'var(--you-ring)'}
+      stroke-width={hollow ? 2.5 : 2}
+      data-testid={hollow ? 'you-hollow' : 'you-mark'}
     />
   </svg>
 </div>
