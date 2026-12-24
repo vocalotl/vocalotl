@@ -162,11 +162,13 @@ export function pitchStatus(
   hz: number | null,
 ): PitchStatus | null {
   if (hz === null || t.kind === 'none') return null;
+  // the whole hertz a person is shown
+  const v = Math.round(hz);
   if (t.kind === 'above')
-    return hz > t.start ? 'abovestart' : hz < t.start ? 'belowstart' : null;
+    return v > t.start ? 'abovestart' : v < t.start ? 'belowstart' : null;
   if (t.kind === 'below')
-    return hz < t.start ? 'belowstart' : hz > t.start ? 'abovestart' : null;
-  return hz < t.lo ? 'below' : hz > t.hi ? 'above' : 'in';
+    return v < t.start ? 'belowstart' : v > t.start ? 'abovestart' : null;
+  return v < t.lo ? 'below' : v > t.hi ? 'above' : 'in';
 }
 
 /** True when a reading counts as met: in the range, or on the right side of the start. */

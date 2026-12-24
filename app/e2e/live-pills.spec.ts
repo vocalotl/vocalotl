@@ -70,9 +70,9 @@ const watch = (page: Page) =>
         const hz = Number(number);
         const fits =
           word === 'Below'
-            ? hz <= 175
+            ? hz < 175
             : word === 'Above'
-              ? hz >= 230
+              ? hz > 230
               : hz >= 175 && hz <= 230;
         if (!fits) bad(`${word} beside ${number}`);
         if (!chart.includes(`Now ${number} hertz. ${long}.`))
@@ -142,4 +142,114 @@ test('over fast sweeps, word, arrow, colour, number, marker and spoken status ne
   ])
     expect(seen).toContain(word);
   expect(seen.some((s) => s.startsWith('said '))).toBe(true);
+});
+
+/** A held tone at `__hz`, or nothing at all while it is 0. */
+const hold = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as { __hz: number };
+    w.__hz = 200;
+    const add = Worker.prototype.addEventListener;
+    Worker.prototype.addEventListener = function (
+      this: Worker,
+      type: string,
+      f: (e: unknown) => void,
+      o?: boolean,
+    ) {
+      if (type !== 'message') return add.call(this, type, f, o);
+      const held = (e: MessageEvent) => {
+        if (e.data?.type === 'frames')
+          for (const fr of e.data.frames) {
+            fr.f = w.__hz;
+            fr.st = w.__hz ? 'ok' : 'gap';
+          }
+        f(e);
+      };
+      add.call(this, type, held as EventListener, o);
+    } as Worker['addEventListener'];
+  });
+
+/** Every word of the card that names a status, at each change to the page from now on. */
+const collect = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __seen: string[] };
+    w.__seen = [];
+    const text = (id: string) =>
+      document.querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
+    const look = () => {
+      const pill = text('live-pill');
+      const said = text('live-announce');
+      const chart = document
+        .querySelector('[data-testid="live-trace"] svg')
+        ?.getAttribute('aria-label');
+      if (pill) w.__seen.push(`pill ${pill}`);
+      if (said) w.__seen.push(`said ${said}`);
+      if (chart) w.__seen.push(`chart ${chart}`);
+    };
+    new MutationObserver(look).observe(document.querySelector('main')!, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+  });
+const seen = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+const setHz = (page: Page, hz: number) =>
+  page.evaluate((v) => ((window as unknown as { __hz: number }).__hz = v), hz);
+
+async function retarget(page: Page, id: string) {
+  await page.getByTestId('target-chip').click();
+  await page.getByTestId(`target-${id}`).click();
+  await collect(page);
+  await page.getByTestId('target-use').click();
+}
+
+test('a new target, silence and a stop leave no verdict of the old moment', async ({ page }) => {
+  await hold(page);
+  await seed(page, BREATHY);
+  await page.goto('./#/live');
+  await expect(page.getByTestId('target-chip')).toHaveAccessibleName(
+    'Target: Feminine. Change',
+  );
+  const chart = page.getByTestId('live-trace').locator('svg').first();
+  const said = page.getByTestId('live-announce');
+  await page.getByTestId('live-start').click();
+  await expect(said).toHaveText('In range', { timeout: 20_000 });
+
+  await retarget(page, 'masc');
+  await expect(page.getByTestId('live-pill')).toHaveText('Above');
+  await expect(said).toHaveText('Above range', { timeout: 20_000 });
+  expect((await seen(page)).filter((s) => s.includes('In range'))).toEqual([]);
+
+  await setHz(page, 0);
+  await expect(chart).toHaveAttribute('aria-label', /No voice now\./, {
+    timeout: 20_000,
+  });
+  await retarget(page, 'fem');
+  await page.waitForTimeout(1000);
+  expect(
+    (await seen(page)).filter((s) => /range|Above|Below|Now /.test(s)),
+  ).toEqual([]);
+
+  await setHz(page, 200);
+  await expect(page.getByTestId('live-pill')).toHaveText('In range');
+  await setHz(page, 0);
+  await expect(chart).toHaveAttribute('aria-label', /No voice now\./, {
+    timeout: 20_000,
+  });
+  await page.getByTestId('live-stop').click();
+  await expect(chart).not.toHaveAttribute(
+    'aria-label',
+    /Now \d|in range|above|below/i,
+  );
+
+  await setHz(page, 200);
+  await collect(page);
+  await page.getByTestId('live-again').click();
+  await expect(chart).toHaveAttribute(
+    'aria-label',
+    /Now 200 hertz\. In range\./,
+  );
+  expect((await seen(page)).filter((s) => /Above|Below/.test(s))).toEqual([]);
 });
