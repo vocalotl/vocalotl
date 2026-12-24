@@ -414,6 +414,8 @@ export interface HeardUse {
   leftOut: M3Cue[];
   /** By how much one take's error grows for this recording (data/app/constants.json `range_factors.heard`). */
   factor: number;
+  /** Too few vowels is a reason there is no estimate, alone or with a shortcoming it was not measured with. */
+  vowelsShort: boolean;
 }
 
 /** The one decision on what your recording is good for. Noise and vowels are looked at apart (`assessRecording` names
@@ -441,6 +443,8 @@ export function heardUse(result: {
   const factors = range_factors.heard;
   return {
     none,
+    vowelsShort:
+      none !== null && (vowelTokens < L.noVowels || (few && (noisy || narrow))),
     leftOut: narrow ? ['ln_speak'] : [],
     factor: narrow
       ? factors.band_5_to_7_khz

@@ -31,6 +31,7 @@ import {
 } from './testsupport';
 import { updateSettings, reloadSettings } from '../settingsStore.svelte';
 import {
+  countDamaged,
   db,
   deleteAllAudio,
   deleteAudio,
@@ -41,6 +42,7 @@ import {
   resetDb,
   saveSession,
 } from '../storage';
+import { deleteAllVocalotlData } from '../reset';
 import { mkSession } from '../testkit';
 import { loadGoal, newGoal, saveGoal, setAim } from '../goal';
 import { goalState, reloadGoal } from '../goalStore.svelte';
@@ -640,6 +642,54 @@ describe('view, delete and reset', () => {
     expect(gis.revoked.length).toBe(1);
     expect(localStorage.getItem(DRIVE_STATE_KEY)).toBeNull();
     expect(hasToken()).toBe(false);
+  });
+
+  it('a damaged saved session does not come back after Delete everything, and no second device takes it', async () => {
+    const damaged = () => {
+      const row = mkSession('bad', '2026-01-02T00:00:00Z');
+      delete (row.result as Partial<typeof row.result>).quality;
+      return row;
+    };
+    const stored = async () =>
+      (await (await db()).getAllKeys('sessions')).sort();
+    await queue('good');
+    await saveSession(damaged());
+    await signIn();
+    await moveAllToDrive();
+    // it goes up as it is, being the person's own data
+    expect(g.drive('A').count('progress', false)).toBe(2);
+
+    // a second device with the same account takes the good one only
+    await wipeLocal();
+    clearDriveState();
+    await syncNow({ interactive: true });
+    expect(await stored()).toEqual(['good']);
+    expect(await countDamaged()).toBe(0);
+
+    // the first device again, with its damaged row, then Delete everything there and in Drive
+    await saveSession(damaged());
+    await syncNow();
+    expect(await countDamaged()).toBe(1);
+    await deleteAllVocalotlData();
+    await deleteDriveData();
+    expect(g.drive('A').files.size).toBe(0);
+    await signIn();
+    await syncNow();
+    expect(await stored()).toEqual([]);
+  });
+
+  it('a Delete everything that leaves files in Drive still brings no damaged session back', async () => {
+    const row = mkSession('bad', '2026-01-02T00:00:00Z');
+    delete (row.result as Partial<typeof row.result>).quality;
+    await saveSession(row);
+    await signIn();
+    await moveAllToDrive();
+    g.fail({ when: 'DELETE', status: 403, times: Infinity });
+    await deleteAllVocalotlData();
+    await expect(deleteDriveData()).rejects.toThrow(/not deleted/);
+    g.faults = [];
+    await syncNow({ interactive: true });
+    expect(await (await db()).getAllKeys('sessions')).toEqual([]);
   });
 
   it('refuses to start the Drive part offline', async () => {
