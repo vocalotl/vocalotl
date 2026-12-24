@@ -94,6 +94,18 @@
     };
   }
 
+  // Escape from anywhere inside closes it, as its Close button does.
+  $effect(() => {
+    const panel = el;
+    const onkey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onclose();
+    };
+    panel?.addEventListener('keydown', onkey);
+    return () => panel?.removeEventListener('keydown', onkey);
+  });
+
   const i = $derived(selected?.kind === 'ref' ? selected.index : -1);
   const voice = $derived(heardOf(heard, i));
   const ringed = $derived(highlight && crossesMiddle(heard, i));
@@ -484,19 +496,29 @@
     align-items: center;
     gap: var(--sp-3);
   }
-  /* one row: the star and close stay at the top right, a source that does not fit goes under the name */
+  /* One row: the star and close stay at the top right, and the name wraps where it must. The time left stands under
+     the play button, and its failure message takes a line of its own below the row. */
   .row.top {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
+  }
+  .row.top :global(.clip) {
+    flex-direction: column;
+    gap: 0;
+  }
+  .row.top > :global(.warn) {
+    order: 2;
+    flex-basis: 100%;
   }
   .sheet .row.top {
     gap: var(--sp-2);
   }
   .title {
     display: flex;
-    flex: 1;
+    flex: 1 1 0;
     flex-direction: column;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   /* large text in a narrow panel: the name takes a line of its own, under the buttons */
   .headbox {
