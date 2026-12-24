@@ -75,6 +75,20 @@ A noise limit comes from a study whose result is a document. Its entry in `measu
 
 Test rows of the split are skipped before their values are read, as now.
 
+**The app aligns differently from the batch, on purpose.** A person's reading needs the aligner's robust word graph (skips, repeats, other sounds); the pipeline aligns strictly when every word is known. With one alignment for both, the two paths agree to rounding. As used, measured on 55 public development readings (VCTK and LibriSpeech, `.github/workflows/app-pipeline-takes.yml`, `bench/apppipeline`; absolute differences in the model's units, as a share of one take's error):
+
+| Measurement | Median | Worst | Readings over a tenth |
+| ----------- | ------ | ----- | --------------------- |
+| `f0_med`    | 0.007  | 0.045 | 0                     |
+| `f0_p90`    | 0.003  | 0.062 | 0                     |
+| `f0_sd`     | 0.005  | 0.37  | 1                     |
+| `ln_s`      | 0.04   | 0.43  | 16                    |
+| `f2n`       | 0.000  | 0.78  | 17                    |
+| `ln_speak`  | 0.000  | 0.68  | 9                     |
+| `vdisp`     | 0.006  | 1.38  | 13 (of 44)            |
+
+The typical reading differs by little; single readings differ by up to 1.4 times one take's error. The robust graph stays.
+
 ## Would it have stopped the bug?
 
 | Bug                                                     | Stopped by                                                                                                                                                                           |
