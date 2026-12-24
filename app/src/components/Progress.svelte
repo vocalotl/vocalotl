@@ -109,12 +109,6 @@
   const faintReson = $derived(
     series(elsewhere, 'scale').filter((p) => visible.has(p.id)),
   );
-  // every session in the period has its resonance rejected: the empty chart gives the latest one's reason
-  const scaleGone = $derived(
-    reson.length
-      ? null
-      : (oldest.filter((s) => visible.has(s.id)).map((s) => excludedReason(s.result, 'scale')).at(-1) ?? null),
-  );
   const domain = $derived(
     timeDomain(
       reson.length
@@ -273,7 +267,6 @@
         unit="%"
         digits={2}
         pts={reson}
-        empty={scaleGone ? `Not compared · ${REASON_TEXT[scaleGone]}` : undefined}
         faint={faintReson}
         {domain}
         baseline={baseScale}

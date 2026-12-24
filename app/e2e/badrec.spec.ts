@@ -335,13 +335,19 @@ async function seed(page: Page, n: number, excludeLast: boolean) {
 }
 
 test.describe('Progress', () => {
-  test('a left-out take has no resonance point; breathiness draws a hollow one with its reason', async ({ page }) => {
+  test('a left-out take is a hollow point with its reason, off the trend line; the other points are solid', async ({ page }) => {
     await seed(page, 6, true);
     await page.goto('./#/progress');
     await expect(page.getByTestId('charts')).toBeVisible();
-    // resonance is rejected for the take: not drawn; pitch counts and is
-    await expect(page.getByTestId('pt-scale')).toHaveCount(5);
-    await expect(page.getByTestId('pt-pitch')).toHaveCount(6);
+    // resonance chart: 6 points, one hollow, labelled
+    const reson = page.getByTestId('pt-scale');
+    await expect(reson).toHaveCount(6);
+    await expect(page.getByTestId('hollow-scale')).toHaveCount(1);
+    await expect(page.getByTestId('hollow-label-scale')).toHaveText(
+      'Too noisy',
+    );
+    await expect(page.getByTestId('hollow-pitch')).toHaveCount(0); // pitch counts
+    // the trend line joins the five solid points only: 5 segments' worth of path commands (M + 4 L)
     const d = await page
       .locator('[data-testid="pt-scale"]')
       .first()
@@ -376,19 +382,20 @@ test.describe('Progress', () => {
     [1440, 900],
     [390, 844],
   ])
-    test(`axe: Progress with a left-out take at ${w} px, dark`, async ({ page }) => {
+    test(`axe: Progress with a hollow point at ${w} px, dark`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await page.emulateMedia({ colorScheme: 'dark' });
       await seed(page, 6, true);
       await page.goto('./#/progress');
-      await expect(page.getByTestId('pt-scale')).toHaveCount(5);
+      await expect(page.getByTestId('hollow-scale')).toHaveCount(1);
       await clean(page, `progress hollow ${w} dark`);
     });
 
-  test('without a left-out take every session has its point', async ({ page }) => {
+  test('without a left-out take there is no hollow point', async ({ page }) => {
     await seed(page, 6, false);
     await page.goto('./#/progress');
     await expect(page.getByTestId('pt-scale')).toHaveCount(6);
+    await expect(page.getByTestId('hollow-scale')).toHaveCount(0);
     await expect(page.getByTestId('trend-scale')).not.toContainText(
       'Not compared',
     );

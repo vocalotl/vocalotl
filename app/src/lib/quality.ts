@@ -464,7 +464,8 @@ export function assessRecording(i: RecordingInput): {
 
 /// The reason a result leaves a measure out, or null.
 /** A result's resonance for every reader that places, ranks, compares or draws by it: none (NaN, no range) where the
- *  page rejects it, with the reason. Only printing the result's own number reads `cues` directly. */
+ *  page rejects it, with the reason. Only printing the result's own number reads `cues` directly, and drawing it as "Not compared" goes through
+ *  `resonanceShownNotCompared`. */
 export function resonanceOf(r: {
   cues: { scale: number; scaleCi?: [number, number] };
   quality?: Quality;
@@ -477,6 +478,15 @@ export function resonanceOf(r: {
   return why
     ? { scale: NaN, ci: null, why }
     : { scale: r.cues.scale, ci: r.cues.scaleCi ?? null, why };
+}
+/** The one other way to a rejected resonance: for a screen that shows it marked "Not compared" (the hollow point on
+ *  Progress, docs/design/bad-recordings.md). Null when the resonance is usable, so it cannot stand in for one. */
+export function resonanceShownNotCompared(r: {
+  cues: { scale: number; scaleCi: [number, number] };
+  quality?: Quality;
+}): { scale: number; ci: [number, number]; why: Reason } | null {
+  const why = excludedReason(r, 'scale');
+  return why ? { scale: r.cues.scale, ci: r.cues.scaleCi, why } : null;
 }
 export const excludedReason = (
   r: { quality?: Quality } | undefined,
