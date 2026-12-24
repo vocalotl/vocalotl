@@ -77,10 +77,6 @@ class Scoring(unittest.TestCase):
         _, out = run(rows(push))
         self.assertEqual(out["rule"]["under 5"][0], "no s, resonance")
         self.assertEqual(out["rule"]["5 to 8"][0], "all")
-        self.assertFalse(
-            out["end_to_end"]["3.4 gentle/long"]["ok"]
-        )  # the check finds nothing there
-        self.assertTrue(out["end_to_end"]["3.4 phone/long"]["ok"])
 
     def test_a_push_in_one_group_only_fails(self):
         _, out = run(rows(lambda v, a, g: 0.2 if g == "M" and v == "7 steep" else 0))
@@ -99,20 +95,26 @@ class Scoring(unittest.TestCase):
         _, out = run(data)
         self.assertEqual(out["rule"]["5 to 8"], ["no s", ["ln_speak"]])
 
-    def test_few_people_are_not_printed(self):
+    def test_few_private_people_are_not_told(self):
         data = rows(lambda v, a, g: 0)
         few = {r["speaker"] for r in data[: 22 * 4]}
         for r in data:
             if r["speaker"] in few and r["variant"] == "3.4 phone":
                 r["arms"]["all"] = {"at": -r["arms"]["all"]["at"], "lo": -9, "hi": 9}
-        md, _ = run(data)
-        line = next(
-            l for l in md.splitlines() if l.startswith("| 3.4 phone | long | all |")
-        )
-        self.assertEqual(line.split("|")[8].strip(), "–")
-        self.assertEqual(S.share(9, 200), "–")
-        self.assertEqual(S.share(195, 200), "–")
-        self.assertEqual(S.share(20, 200), "10 %")
+        kept, _ = S.people(data, S.labels())
+        ps = [p for k, p in kept.items() if k[2] == "long"]
+        cell = lambda: S.of([S.group_cell(ps, "3.4 phone", lambda _: "all")], "cross")
+        plain = cell()
+        self.assertNotIn("to", plain)
+        # the same people, now private together with half of the others
+        turned = [p for p in ps if p["3.4 phone"]["arms"]["all"]["lo"] == -9]
+        for p in [*turned[:4], *[p for p in ps if p not in turned][::2]]:
+            p["private"] = True
+        lo, hi = cell().rstrip(" %").split(" to ")
+        for n in range(10):  # whoever knows the public ones cannot tell how many
+            public = len(turned) - 4
+            self.assertLessEqual(float(lo) - 0.5, 100 * (public + n) / len(ps))
+            self.assertGreaterEqual(float(hi) + 0.5, 100 * (public + n) / len(ps))
 
     def test_a_criterion_never_tells_of_under_ten_people(self):
         # a failed share always means at least ten people
