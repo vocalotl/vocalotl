@@ -95,7 +95,7 @@ jobs:
           python3 -m pip install --quiet pytest
           python3 -m pytest bench/vq_device -q
       - name: Heard as on poor recordings (speaker lists, filters, noise and both scorers, on made-up takes)
-        run: python3 bench/bandheard/test_score.py && python3 bench/bandheard/test_score2.py
+        run: python3 bench/bandheard/test_score.py && python3 bench/bandheard/test_score2.py && python3 bench/bandheard/test_factors.py
   crates:
     runs-on: ubuntu-latest
     steps:

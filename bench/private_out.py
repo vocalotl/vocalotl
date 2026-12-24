@@ -122,9 +122,7 @@ def main():
         with open(p, "rb") as f:
             print("written", os.path.basename(p), hashlib.sha256(f.read()).hexdigest())
     print(f"{len(files)} files, {len(bad)} places that must not be published")
-    print(
-        "\n".join(sorted({re.sub(r"[-+]?\d+\.\d+", "a number", x) for x in bad})[:20])
-    )
+    print("\n".join(bad[:20]))
     sys.exit(bool(bad) or not files)
 
 
