@@ -6,11 +6,10 @@ import {
   heardOf,
   onScale,
   place,
-  rangeText,
+  heardText,
   rangeTitle,
   share,
   takeHeard,
-  takeText,
   takeSpan,
 } from './heard';
 import {
@@ -56,9 +55,16 @@ describe('heard-as table', () => {
     at: [0.3, 1.2, null, null],
     lo: [-0.1, 0.9, null, null],
     hi: [0.8, 1.6, null, null],
+    q1: [0.1, 1, null, null],
+    q3: [0.5, 1.4, null, null],
   };
   it('reads a voice, a less certain one and one the table does not have', () => {
-    expect(heardOf(t, 0)).toEqual({ at: 0.3, lo: -0.1, hi: 0.8 });
+    expect(heardOf(t, 0)).toEqual({
+      at: 0.3,
+      lo: -0.1,
+      hi: 0.8,
+      mid: { lo: 0.1, hi: 0.5 },
+    });
     expect(heardOf(t, 2)).toBeNull();
     expect(heardOf(t, 3)).toBeNull();
     expect(heardOf(t, 9)).toBeUndefined();
@@ -102,12 +108,6 @@ describe('the drawn scale and its words', () => {
       'the feminine side',
       'the feminine end',
     ]);
-    expect(rangeText({ lo: 0.3, hi: 0.9 })).toBe(
-      'the feminine side, 20 % of the scale',
-    );
-    expect(rangeText({ lo: 0, hi: 0.85 })).toBe(
-      'from ambiguous to the feminine side, 28 % of the scale',
-    );
   });
   it('counts exactly 0.2 as the middle in the headline as in the words', () => {
     expect(place(0.2)).toBe('ambiguous');
@@ -140,16 +140,12 @@ describe('the drawn scale and its words', () => {
       }
     expect(omits.slice(0, 5)).toEqual([]);
   });
-  it('gives no share of the scale to a range wholly past an end', () => {
-    expect(rangeText({ lo: 1.7, hi: 2.4 })).toBe('past the feminine end');
-    expect(rangeText({ lo: -2.4, hi: -1.7 })).toBe('past the masculine end');
-    expect(rangeText({ lo: 1.2, hi: 2.4 })).toBe(
-      'the feminine end, 10 % of the scale',
+  it('says a voice and its usual range in one sentence', () => {
+    expect(heardText({ at: 0.1, lo: -0.5, hi: 0.1 })).toBe(
+      'You: ambiguous, other recordings usually the masculine side to ambiguous.',
     );
-  });
-  it('says a take and its range in one sentence', () => {
-    expect(takeText({ at: 0.5, lo: 0.3, hi: 0.9 })).toBe(
-      'This take: the feminine side. Possible range: the feminine side, 20 % of the scale.',
+    expect(heardText({ at: 0.5, lo: 0.3, hi: 0.9 }, 'This voice')).toBe(
+      'This voice: the feminine side, other recordings usually the feminine side.',
     );
   });
   it('names the parts of the scale a range covers, and lets the point decide when it covers all three', () => {
@@ -296,8 +292,7 @@ describe('the words for a range', () => {
         .filter((hi) => hi >= lo)
         .flatMap((hi) => [
           rangeTitle({ lo, hi, at: (lo + hi) / 2 }),
-          rangeText({ lo, hi }),
-          takeText({ lo, hi, at: (lo + hi) / 2 }),
+          heardText({ lo, hi, at: (lo + hi) / 2 }),
         ]),
     );
     expect(said.join('\n')).toMatch(/ambiguous/i);

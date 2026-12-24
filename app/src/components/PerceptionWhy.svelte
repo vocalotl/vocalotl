@@ -18,9 +18,8 @@
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import PullBar from './PullBar.svelte';
   import RangeBar from './RangeBar.svelte';
-  import HeardRange from './HeardRange.svelte';
-  import HeardKey from './HeardKey.svelte';
-  import { takeText } from '../lib/heard';
+  import HeardRange from '../design/HeardRange.svelte';
+  import { heardText } from '../lib/heard';
   import { CUE_ICON } from './perceptionIcons';
   import { fmtCue, MEASURES, MIN_VOICED_S, noiseFigure } from '../lib/measures';
   import { loadM3Model, type M3Model } from '../lib/m3';
@@ -94,17 +93,15 @@
     {#if view?.kind === 'estimate'}
       <div class="scale" data-testid="perception-scale">
         <HeardRange
-          lanes={[{ range: view.heard, at: view.heard.at }]}
-          label={takeText(view.heard)}
+          lanes={[{ range: view.heard }]}
+          label={heardText(view.heard)}
         />
-        <HeardKey
-          column
-          items={[
-            { mark: 'take', text: 'This take.' },
-            { mark: 'range', text: '9 in 10 times, your usual result is on the bar.' },
-            { mark: 'ends', text: 'Near the ends: typical voices the model learned from. Not a share of listeners.' },
-          ]}
-        />
+        <p class="line">The diamond marks this take.</p>
+        <p class="line">9 in 10 times, your usual result is on the line.</p>
+        <p class="line">
+          Near the ends: typical voices the model learned from. Not a share of
+          listeners.
+        </p>
       </div>
     {/if}
     <p class="line test"><FlaskConical size={16} aria-hidden="true" />Uses labelled reference voices. Agreement with listeners is still being tested.</p>

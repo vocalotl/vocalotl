@@ -14,7 +14,7 @@ import {
   type PipelineError,
   type Quality,
 } from './quality';
-import { MIN_VOICED_S } from './measures';
+import { F0_FRAME_S, MIN_VOICED_S } from './measures';
 import { voiceMeasures, type VoiceMeasures } from './voice';
 import { DEFAULT_PASSAGE, type PassageId } from './passages';
 
@@ -331,7 +331,7 @@ export function analyzeRecording(
     clipFrac: checks.clip_frac,
   };
   // Too little steady (uncensored) voice: no pitch numbers, the same rule as the corpus tables.
-  const f0Seconds = an.f0.n_uncensored * 0.01;
+  const f0Seconds = an.f0.n_uncensored * F0_FRAME_S;
   const f0Ok = f0Seconds >= MIN_VOICED_S;
   const cues: Cues = {
     f0MedianHz: f0Ok ? an.f0.median_hz : NaN,

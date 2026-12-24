@@ -104,18 +104,6 @@
     "css-import": 1,
     "typed-type": 1
   },
-  "components/HeardKey.svelte": {
-    "look": 11,
-    "typed-radius": 1,
-    "typed-space": 1,
-    "typed-size": 1
-  },
-  "components/HeardRange.svelte": {
-    "look": 15,
-    "typed-radius": 2,
-    "typed-shadow": 2,
-    "typed-space": 7
-  },
   "components/History.svelte": {
     "raw-control": 2,
     "look": 25,
@@ -218,11 +206,8 @@
   },
   "components/MapInspector.svelte": {
     "drawn-mark": 1,
-    "look": 51,
-    "typed-type": 1,
-    "typed-space": 1,
-    "typed-size": 2,
-    "text-switch": 1
+    "look": 43,
+    "typed-size": 1
   },
   "components/MapList.svelte": {
     "look": 24,
@@ -387,7 +372,7 @@
     "drawn-mark": 6,
     "look": 26,
     "hover-style": 1,
-    "typed-space": 2,
+    "typed-space": 1,
     "typed-size": 5
   },
   "components/VoiceQuality.svelte": {

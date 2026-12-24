@@ -1,4 +1,5 @@
 // Wrapper of the dsp WASM (crates/dsp/src/ffi.rs): plain C ABI, request and result as JSON.
+import { parseAnalysis } from './parseAnalysis';
 export interface Finding {
   id: string;
   status: 'pass' | 'suspect' | 'inconclusive';
@@ -239,11 +240,13 @@ export async function loadDsp(wasm: ArrayBuffer | Uint8Array): Promise<Dsp> {
   };
   return {
     analyze: (pcm, rate, request) =>
-      JSON.parse(
-        dec.decode(
-          withPcm(pcm, (p) =>
-            withReq(request, (q, l) =>
-              readResult(w.vl_analyze(p, pcm.length, rate, q, l)),
+      parseAnalysis(
+        JSON.parse(
+          dec.decode(
+            withPcm(pcm, (p) =>
+              withReq(request, (q, l) =>
+                readResult(w.vl_analyze(p, pcm.length, rate, q, l)),
+              ),
             ),
           ),
         ),

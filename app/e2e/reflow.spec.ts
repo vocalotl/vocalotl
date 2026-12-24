@@ -111,12 +111,22 @@ function faults(page: Page) {
       scrollTo(0, document.documentElement.scrollHeight);
       const top = Math.min(...bars.map((b) => b.getBoundingClientRect().top));
       const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      // a fixed panel that scrolls (the map's sheet on a phone) reaches its own end: not part of the page's
+      const scrollsItself = (el: Element) => {
+        for (let p: Element | null = el; p && p !== main; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (s.position === 'fixed' && /auto|scroll/.test(s.overflowY))
+            return true;
+        }
+        return false;
+      };
       let under = 0;
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const el = n.parentElement!;
         if (
           !n.textContent!.trim() ||
           !shown(el) ||
+          scrollsItself(el) ||
           bars.some((b) => b.contains(el))
         )
           continue;
@@ -129,6 +139,59 @@ function faults(page: Page) {
       if (under > 2)
         out.add(`the end of the page stays ${under} px under the bottom bar`);
     }
+    // text printed on text, in one layer (a fixed bar or a popup over the page is meant to cover it)
+    const layer = (e: Element | null): Element | null => {
+      for (; e; e = e.parentElement)
+        if (
+          e.matches('.pop') ||
+          /fixed|sticky/.test(getComputedStyle(e).position)
+        )
+          return e;
+      return null;
+    };
+    const printed: { text: string; r: DOMRect; in: Element | null }[] = [];
+    const print = (text: string, r: DOMRect, el: Element) => {
+      // what a box scrolls or clips away is not seen
+      for (
+        let p = el.parentElement;
+        p && p !== document.body;
+        p = p.parentElement
+      ) {
+        const s = getComputedStyle(p);
+        if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+        const b = p.getBoundingClientRect();
+        if (
+          r.right <= b.left ||
+          r.left >= b.right ||
+          r.bottom <= b.top ||
+          r.top >= b.bottom
+        )
+          return;
+      }
+      const at = layer(el);
+      for (const o of printed) {
+        const x = Math.min(r.right, o.r.right) - Math.max(r.left, o.r.left);
+        const y = Math.min(r.bottom, o.r.bottom) - Math.max(r.top, o.r.top);
+        // lines set close touch at their edges: half a line is print on print
+        if (o.in === at && x > 1 && y > Math.min(r.height, o.r.height) / 2)
+          out.add(
+            `text "${text.slice(0, 30)}" is printed on "${o.text.slice(0, 30)}"`,
+          );
+      }
+      printed.push({ text, r, in: at });
+    };
+    // a word of a heading cut in two
+    for (const h of document.querySelectorAll('.acc :is(h1, h2)')) {
+      const walk = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode())
+        for (const m of n.textContent!.matchAll(/[^\s-]+/g)) {
+          const range = document.createRange();
+          range.setStart(n, m.index);
+          range.setEnd(n, m.index + m[0].length);
+          if (range.getClientRects().length > 1)
+            out.add(`the word "${m[0]}" is broken`);
+        }
+    }
     const texts = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_TEXT,
@@ -140,8 +203,10 @@ function faults(page: Page) {
         continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      for (const r of range.getClientRects())
+      for (const r of range.getClientRects()) {
         check(`text "${text.slice(0, 30)}"`, r, el);
+        if (r.width && r.height && !el.closest('svg')) print(text, r, el);
+      }
     }
     for (const e of document.querySelectorAll(
       'button, a[href], input:not([type="file"]), select, [role="img"]',

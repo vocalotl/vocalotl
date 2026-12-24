@@ -14,6 +14,15 @@ const ref = {
   n: 3,
   f0: [200, 204, 110],
   scale: [1.1, 1.12, 0.9],
+  values: {
+    f0_med: [200, 204, 110],
+    ln_s: [1.1, 1.12, 0.9],
+    f0_p90: Array(3).fill(null),
+    f0_sd: Array(3).fill(null),
+    f2n: Array(3).fill(null),
+    ln_speak: Array(3).fill(null),
+    vdisp: Array(3).fill(null),
+  },
   lo: [],
   hi: [],
   label: ['F', 'F', 'M'],
@@ -25,6 +34,8 @@ const ref = {
     at: [0.4, null, -2],
     lo: [-0.1, null, -2.6],
     hi: [0.9, null, -1.7],
+    q1: [0.2, null, -2.4],
+    q3: [0.6, null, -1.9],
   },
 };
 const user = {
@@ -33,7 +44,7 @@ const user = {
   scale: 1.1,
   ci: [1.05, 1.15] as [number, number],
 };
-const you = { at: 0.5, lo: 0.1, hi: 1.7 };
+const you = { at: 0.5, lo: 0.1, hi: 1.7, mid: { lo: 0.3, hi: 0.9 } };
 const inspector = (index: number, extra: Record<string, unknown> = {}) =>
   render(MapInspector, {
     reference: ref,
@@ -46,79 +57,73 @@ const inspector = (index: number, extra: Record<string, unknown> = {}) =>
     ...extra,
   });
 const chip = () => screen.queryByRole('button', { name: /Heard as ambiguous/ });
-const bars = (in_: Element) =>
-  [...in_.querySelectorAll<HTMLElement>('[data-testid="heard-bar"]')].map(
-    (b) => [
-      Math.round(parseFloat(b.style.left)),
-      Math.round(parseFloat(b.style.width)),
-      [...b.classList].filter((c) => c.startsWith('past')).join(' '),
-    ],
-  );
-const voiceLanes = (range: Element) =>
-  [...range.children].map((l) => l.classList.contains('voice'));
-const key = () =>
-  screen.getByTestId('heard-key').textContent?.replace(/\s+/g, ' ').trim();
+/** Each lane drawn in the scale: whose it is, the ends of its thin line and its hole, on the scale from -1.5 to 1.5
+ *  (jsdom has no layout: the scale is 240 wide). */
+const lanes = (in_: Element) =>
+  [...in_.querySelectorAll('[data-testid="voice-range"]')].map((l) => {
+    const n = (sel: string, a: string) =>
+      Number(l.querySelector(sel)!.getAttribute(a));
+    const at = l.querySelector('[data-testid="range-at"]')!;
+    const x =
+      at.tagName === 'circle'
+        ? Number(at.getAttribute('cx'))
+        : Number(at.getAttribute('d')!.slice(1).split(' ')[0]);
+    const on = (px: number) => Math.round((px / 80 - 1.5) * 100) / 100;
+    const lo = n('[data-testid="range-usual"]', 'x');
+    return {
+      who: l.getAttribute('data-who'),
+      lo: on(lo),
+      at: on(x),
+      hi: on(lo + n('[data-testid="range-usual"]', 'width')),
+    };
+  });
 const showList = () =>
   fireEvent.click(screen.getByRole('button', { name: 'List' }));
 beforeEach(() => setPerception('on'));
 afterEach(() => setPerception('ask'));
 
 describe('heard-as in the inspector', () => {
-  it('shows the headline and both bars on one scale, said once to a screen reader', () => {
+  it('shows the headline and both voices on one scale, said once to a screen reader', () => {
     inspector(0, { you });
     const s = screen.getByRole('region', { name: 'Heard as' });
     expect(s).toHaveTextContent('Ambiguous to feminine');
     expect(s).toHaveTextContent('Experimental');
     const img = within(s).getByRole('img');
     expect(img).toHaveAccessibleName(
-      'One take: from ambiguous to the feminine side, 33 % of the scale. You: from ambiguous to the feminine end, 47 % of the scale.',
+      'This voice: the feminine side, other recordings usually ambiguous to the feminine side. You: the feminine side, other recordings usually ambiguous to the feminine end.',
     );
-    // the voice first, you below, with the diamond on your lane only
-    expect(bars(img)).toEqual([
-      [47, 33, ''],
-      [53, 47, 'past-hi'],
+    // the voice first, you below; your range runs past the end and is cut off there
+    expect(lanes(img)).toEqual([
+      { who: 'voice', lo: -0.1, at: 0.4, hi: 0.9 },
+      { who: 'you', lo: 0.1, at: 0.5, hi: 1.7 },
     ]);
-    expect(within(img).getAllByTestId('heard-take')).toHaveLength(1);
-    expect(img.children[0]).not.toContainElement(
-      within(img).getByTestId('heard-take'),
-    );
-    expect(key()).toBe('One take You');
-    // the diamond is where your take is: 0.5 on a scale from -1.5 to 1.5
-    expect(
-      parseFloat(within(img).getByTestId('heard-take').style.left),
-    ).toBeCloseTo(66.67, 1);
-    // the voice's lane is in the voice colour, yours is not
-    expect(voiceLanes(img)).toEqual([true, false]);
     expect(within(s).getByTestId('heard-ends')).toHaveTextContent(
       /Masculine\s+Ambiguous\s+Feminine/,
     );
   });
-  it('draws a stub with an arrow for a voice wholly past an end, without you when you have no result', () => {
+  it('keeps the hole of a voice past an end at the edge, without you when you have no result', () => {
     inspector(2);
     const img = screen.getByRole('img');
-    expect(img).toHaveAccessibleName('One take: past the masculine end.');
-    expect(bars(img)).toEqual([[0, 4, 'past-lo']]);
-    expect(screen.queryByTestId('heard-take')).toBeNull();
-    expect(key()).toBe('One take');
+    expect(img).toHaveAccessibleName(
+      'This voice: the masculine end, other recordings usually the masculine end.',
+    );
+    const [only, ...others] = lanes(img);
+    expect(others).toEqual([]);
+    expect(only).toMatchObject({ who: 'voice', at: -1.45 });
   });
   it('says less certain with no scale', () => {
     inspector(1, { you });
     const s = screen.getByRole('region', { name: 'Heard as' });
     expect(s).toHaveTextContent('Less certain');
-    expect(s).toHaveTextContent('Unusual for the reference voices.');
+    expect(s).toHaveTextContent('This voice is unlike most voices on the map.');
     expect(screen.queryByTestId('heard-range')).toBeNull();
-    expect(screen.queryByTestId('heard-key')).toBeNull();
   });
-  it('has the headline, both bars and the key in the phone sheet', () => {
+  it('has the headline and both voices in the phone sheet', () => {
     inspector(0, { sheet: true, you });
     const row = screen.getByTestId('heard');
-    expect(row).toHaveTextContent(/Heard as:\s*Ambiguous to feminine/);
-    expect(within(row).getByRole('img')).toHaveAccessibleName(
-      /^One take: .+\. You: .+\.$/,
-    );
-    expect(bars(row)).toHaveLength(2);
-    expect(voiceLanes(within(row).getByRole('img'))).toEqual([true, false]);
-    expect(key()).toBe('One take You');
+    expect(row).toHaveTextContent(/Heard as\s*Ambiguous to feminine/);
+    expect(row).not.toHaveTextContent('Experimental');
+    expect(lanes(row).map((l) => l.who)).toEqual(['voice', 'you']);
   });
 });
 
@@ -134,28 +139,31 @@ describe('heard-as on the map', () => {
     expect(rows[0]).toHaveAttribute('data-testid', 'list-you');
     expect(rows[0]).toHaveTextContent('You');
     expect(rows[0]).toHaveTextContent(
-      'Heard as: Ambiguous to feminine. This take: the feminine side. Possible range: from ambiguous to the feminine end, 47 % of the scale.',
+      'Heard as: Ambiguous to feminine. You: the feminine side, other recordings usually ambiguous to the feminine end.',
     );
     expect(within(rows[0]).getByTestId('heard-ends')).toHaveTextContent(
       /^\s*Masculine\s+Feminine\s*$/,
     );
-    expect(within(rows[0]).queryByTestId('heard-take')).toBeNull();
     expect(t).toHaveTextContent(
-      'Heard as: Ambiguous to feminine. One take: from ambiguous to the feminine side, 33 % of the scale',
+      'Heard as: Ambiguous to feminine. This voice: the feminine side, other recordings usually ambiguous to the feminine side.',
     );
     expect(t).toHaveTextContent('Heard as: Less certain');
     expect(t).toHaveTextContent('Heard as: May sound masculine');
     // no words beside the bars
     for (const r of rows.slice(1))
       expect(within(r).queryByTestId('heard-ends')).toBeNull();
-    expect(key()).toBe('One take');
     // your bar is in your colour, every other in the voice colour
-    const lanes = rows.map((r) => {
+    const whose = rows.map((r) => {
       const range = within(r).queryByTestId('heard-range');
-      return range && voiceLanes(range).join();
+      return (
+        range &&
+        lanes(range)
+          .map((l) => l.who)
+          .join()
+      );
     });
-    expect(lanes[0]).toBe('false');
-    expect(new Set(lanes.slice(1).filter(Boolean))).toEqual(new Set(['true']));
+    expect(whose[0]).toBe('you');
+    expect(new Set(whose.slice(1).filter(Boolean))).toEqual(new Set(['voice']));
   });
   it('has the same You row in the narrow list', async () => {
     // a table wider than the card falls back to rows; jsdom has no layout, so give the table a width
@@ -190,7 +198,6 @@ describe('heard-as on the map', () => {
       });
       const panel = screen.getByTestId('heard');
       expect(panel).not.toHaveTextContent(/you:|your/i);
-      expect(within(panel).queryByTestId('heard-take')).toBeNull();
       expect(panel.innerHTML).not.toMatch(/You:/);
       await showList();
       const mine = screen.getByTestId('list-you');
@@ -300,9 +307,6 @@ describe('heard-as on the map', () => {
     expect(screen.getByRole('list', { name: 'Legend' })).toHaveTextContent(
       'Female (label)',
     );
-    expect(
-      screen.getByRole('complementary', { name: 'Selected voice' }),
-    ).toHaveTextContent('· label');
     expect(screen.getByTestId('labels-note')).toHaveTextContent(
       'Labels from the datasets. Not used for your goal.',
     );

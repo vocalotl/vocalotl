@@ -147,11 +147,15 @@ for (const [why, said] of [
         .getByRole('button', { name: /on the map$/ })
         .click();
       const inspector = page.getByTestId('inspector');
-      await expect(inspector.getByTestId('cmp-pitch')).toBeVisible();
-      await expect(inspector.getByTestId('cmp-res')).toHaveCount(0);
-      await expect(inspector).not.toContainText('pts');
-      await expect(inspector).not.toContainText(
-        /brighter|darker|same resonance/,
+      const row = (name: RegExp) => inspector.getByRole('button', { name });
+      await expect(row(/^Pitch\s*:/)).toHaveAccessibleName(/than you|as you/);
+      await expect(row(/^Resonance\s*:/)).not.toHaveAccessibleName(/ you/);
+      await expect(
+        row(/^Resonance\s*:/).locator('[data-who="you"]'),
+      ).toHaveCount(0);
+      await row(/^Resonance\s*:/).click();
+      await expect(inspector.getByRole('row', { name: /^You/ })).toContainText(
+        'Not compared',
       );
       await shot(page, `rejected-map-voice-${why}`);
     });

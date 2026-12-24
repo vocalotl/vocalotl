@@ -49,30 +49,18 @@ async function scales(root: Locator, what: string) {
     if (!marks.length) out.push('no scale');
     const outer = root.getBoundingClientRect();
     for (const m of marks) {
-      const lanes = [...m.children].map((l) => l.getBoundingClientRect());
-      for (const l of lanes) {
-        // one scale: every lane starts and ends where the others do
-        if (
-          Math.abs(l.x - lanes[0].x) + Math.abs(l.width - lanes[0].width) >
-          0.5
-        )
-          out.push('lanes on different scales');
-        if (l.width < 80) out.push(`scale only ${l.width} px wide`);
-        // an arrow head reaches 12 px past the lane
-        if (l.x - 12 < outer.x - 0.5 || l.right + 12 > outer.right + 0.5)
-          out.push('arrow or cap outside its box');
-      }
-      for (const lane of m.children) {
-        const l = lane.getBoundingClientRect();
-        const bar = lane.querySelector<HTMLElement>(
-          '[data-testid="heard-bar"]',
-        )!;
-        const b = bar.getBoundingClientRect();
-        const left = (parseFloat(bar.style.left) / 100) * l.width;
-        const width = (parseFloat(bar.style.width) / 100) * l.width;
-        if (Math.abs(b.x - l.x - left) > 1 || Math.abs(b.width - width) > 1)
-          out.push('bar not where its range is');
-        if (b.width < 2 || b.height < 6) out.push('bar too small to see');
+      const scale = m.getBoundingClientRect();
+      if (scale.width < 80) out.push(`scale only ${scale.width} px wide`);
+      if (scale.x < outer.x - 0.5 || scale.right > outer.right + 0.5)
+        out.push('scale outside its box');
+      for (const lane of m.querySelectorAll('[data-testid="voice-range"]')) {
+        // the hole is inside the scale, whatever runs past its ends
+        const hole = lane
+          .querySelector('[data-testid="range-at"]')!
+          .getBoundingClientRect();
+        if (hole.x < scale.x - 0.5 || hole.right > scale.right + 0.5)
+          out.push('the take outside the scale');
+        if (hole.width < 2) out.push('take too small to see');
       }
     }
     for (const ends of root.querySelectorAll('[data-testid="heard-ends"]')) {
@@ -118,22 +106,18 @@ for (const width of [320, 360, 390, 1280])
         await openMap(page, `?voice=${await voice(page, kind)}`);
         const heard = page.getByTestId('heard');
         await expect(heard.getByRole('img')).toHaveAccessibleName(
-          /^One take: .+, \d+ % of the scale\. You: .+, \d+ % of the scale\.$/,
+          /^This voice: .+, other recordings usually .+\. You: .+, other recordings usually .+\.$/,
         );
-        await expect(heard.getByTestId('heard-bar')).toHaveCount(2);
-        await expect(heard.getByTestId('heard-take')).toBeVisible();
-        await expect(heard.getByTestId('heard-key')).toHaveText(
-          /One take\s*You/,
-        );
-        if (!phone) await heard.scrollIntoViewIfNeeded();
+        await expect(heard.getByTestId('voice-range')).toHaveCount(2);
+        await heard.scrollIntoViewIfNeeded();
         await shot(page, `inspector-${kind}-${tag}`);
         await scales(heard, `${kind} voice`);
         await sound(page, `${kind} voice`);
         if (phone) {
-          // the whole sheet, key included, is on the screen, above the tab bar
+          // the sheet scrolls; it leaves the top bar and a strip of map free, and stays above the tab bar
           const sheet = (await page.getByTestId('inspector').boundingBox())!;
-          const last = (await heard.getByTestId('heard-key').boundingBox())!;
-          expect(sheet.y).toBeGreaterThan(0);
+          const last = (await heard.getByTestId('heard-ends').boundingBox())!;
+          expect(sheet.y).toBeGreaterThanOrEqual(56);
           expect(last.y + last.height).toBeLessThanOrEqual(
             sheet.y + sheet.height,
           );
@@ -169,7 +153,7 @@ for (const width of [320, 360, 390, 1280])
       await page.getByRole('button', { name: 'List', exact: true }).click();
       const list = page.getByTestId('map-list');
       const mine = list.getByTestId('list-you');
-      await expect(mine).toContainText('This take:');
+      await expect(mine).toContainText('You:');
       await expect(mine.getByTestId('heard-ends')).toBeVisible();
       // you are the first row
       const first = (await list.getByTestId('list-row').first().boundingBox())!;
@@ -195,13 +179,8 @@ for (const width of [320, 360, 390, 1280])
       await page.goto(`./#/session/${SESSION.id}`);
       const card = page.getByTestId('perception-card');
       await expect(
-        card.getByRole('img', { name: /take/ }),
-      ).toHaveAccessibleName(
-        /^This take: .+\. Possible range: .+, \d+ % of the scale\.$/,
-      );
-      await expect(card.getByTestId('heard-key')).toHaveText(
-        /This take\s*Possible range/,
-      );
+        card.getByRole('img', { name: /^You:/ }),
+      ).toHaveAccessibleName(/^You: .+, other recordings usually .+\.$/);
       await card.scrollIntoViewIfNeeded();
       await scales(card, 'result card');
       await sound(page, 'result card');
@@ -210,9 +189,9 @@ for (const width of [320, 360, 390, 1280])
 
       await card.getByTestId('perception-why').click();
       const why = page.getByTestId('perception-scale');
-      await expect(why).toContainText('This take.');
+      await expect(why).toContainText('The diamond marks this take.');
       await expect(why).toContainText(
-        '9 in 10 times, your usual result is on the bar.',
+        '9 in 10 times, your usual result is on the line.',
       );
       await expect(why).toContainText(
         'Near the ends: typical voices the model learned from. Not a share of listeners.',
@@ -414,7 +393,7 @@ for (const setting of ['map', 'off'] as const)
     const cues = page.getByTestId('perception-cues');
     await expect(cues.locator('li.qcue')).toHaveCount(7);
     await expect(page.getByTestId('perception-scale')).toHaveCount(0);
-    await expect(page.getByTestId('heard-take')).toHaveCount(0);
+    await expect(page.getByTestId('heard-range')).toHaveCount(0);
     // no value, no pull bar, no "Here" line, no mark on a cue's range
     await expect(cues.locator('.qv, .eff, .miss')).toHaveCount(0);
     await expect(cues.locator('dt', { hasText: 'Here' })).toHaveCount(0);

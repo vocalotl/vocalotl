@@ -2,8 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 // Design v3 step 6, the Progress screen: the crosshair and card (hover and keyboard), the time range, every history row
-// and calendar day opening its session, the empty and one-session states, axe at three widths in both schemes, and the
-// Map's "Play mine, then this voice" in a real browser (carry-over from step 5).
+// and calendar day opening its session, the empty and one-session states, and axe at three widths in both schemes.
 const DAY = 86_400_000;
 interface Seed {
   id: string;
@@ -206,67 +205,3 @@ for (const width of [390, 800, 1440]) {
     });
   }
 }
-
-test('Map: "Play mine, then this voice" plays your recording, then the voice clip (fake audio)', async ({ page }) => {
-  // every reference clip request gets a short WAV, so the test needs no clip files
-  const wav = (() => {
-    const n = 8000;
-    const b = Buffer.alloc(44 + n * 2);
-    b.write('RIFF', 0);
-    b.writeUInt32LE(36 + n * 2, 4);
-    b.write('WAVEfmt ', 8);
-    b.writeUInt32LE(16, 16);
-    b.writeUInt16LE(1, 20);
-    b.writeUInt16LE(1, 22);
-    b.writeUInt32LE(16000, 24);
-    b.writeUInt32LE(32000, 28);
-    b.writeUInt16LE(2, 32);
-    b.writeUInt16LE(16, 34);
-    b.write('data', 36);
-    b.writeUInt32LE(n * 2, 40);
-    for (let i = 0; i < n; i++)
-      b.writeInt16LE(Math.round(8000 * Math.sin(i / 9)), 44 + i * 2);
-    return b;
-  })();
-  await page.route(/\/clips\/(webm|m4a)\//, (r) =>
-    r.fulfill({ status: 200, contentType: 'audio/wav', body: wav }),
-  );
-  await page.addInitScript(() => {
-    const w = window as unknown as { __plays: string[] };
-    w.__plays = [];
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      w.__plays.push(this.currentSrc || this.src);
-      return play.call(this);
-    };
-  });
-  await seed(page, [
-    { id: 'me', daysAgo: 1, f0: 190, scale: 1.0, pcm: tone(1) },
-  ]);
-  const clip = await page.evaluate(async () => {
-    const r = await (await fetch('./data/voices.json')).json();
-    const i = r.clip.findIndex((c: string) => !!c);
-    return r.clip[i] as string;
-  });
-  await page.goto(`./#/map?voice=${encodeURIComponent(clip)}&session=me`);
-  const inspector = page.getByTestId('inspector');
-  await expect(inspector).toContainText(/(Female|Male) voice/);
-  await inspector
-    .getByRole('button', { name: 'Play mine, then this voice' })
-    .click();
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () => (window as unknown as { __plays: string[] }).__plays.length,
-        ),
-      { timeout: 15_000 },
-    )
-    .toBe(2);
-  const plays = await page.evaluate(
-    () => (window as unknown as { __plays: string[] }).__plays,
-  );
-  expect(plays[0]).toMatch(/^blob:/); // your recording first
-  expect(plays[1]).toContain(`/clips/`); // then the voice's clip
-  expect(plays[1]).toContain(clip);
-});

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Yours } from '../lib/voicePanel';
   import { REASON_TEXT } from '../lib/quality';
   import { resPct, fmtRes } from '../lib/resonance';
   // The map page body (design v3 step 5): title and view switch, filter chips, the zoomable plot with its toolbar (overview,
@@ -45,7 +46,7 @@
     variant = 'full',
     href = '#/map',
     youLabel,
-    hasAudio = false,
+    measured,
     focusVoice = null,
     start = null,
     you = undefined,
@@ -61,7 +62,8 @@
     /** A short label drawn next to your point in the preview (the session's date). */
     youLabel?: string;
     /** Your recording of the focused session is stored on this device ("Me, then this voice"). */
-    hasAudio?: boolean;
+    /** The measurements of your latest result. */
+    measured?: Yours;
     /** Clip name of a reference voice to select and centre on arrival (`#/map?voice=<clip>`). */
     focusVoice?: string | null;
     /** Where you started (the goal's start session). */
@@ -201,7 +203,13 @@
     <a class="cover" {href} aria-label="Open the map"></a>
   </div>
 {:else}
-  <div class="map">
+  <!-- on a phone the end of the page scrolls clear of the sheet -->
+  <div
+    class="map"
+    style:padding-bottom={
+      media.compact && inspectorH ? `${inspectorH}px` : null
+    }
+  >
     <header class="pagehead">
       <h1>Map</h1>
       <span class="sub" data-testid="inview">
@@ -433,7 +441,7 @@
     bind:height={inspectorH}
     {reference}
     user={near}
-    {hasAudio}
+    {measured}
     {selected}
     sheet={media.compact}
     onclose={closeInspector}
@@ -584,7 +592,6 @@
     }
     .map {
       gap: var(--sp-3);
-      padding-bottom: 300px; /* clears the phone sheet, both bars and their key included */
     }
   }
 </style>

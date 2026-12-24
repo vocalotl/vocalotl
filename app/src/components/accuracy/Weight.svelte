@@ -60,7 +60,7 @@
     ],
     [
       'Voices',
-      `People reading different chapters of audiobooks: ${weight.weight_people} for weight, ${weight.breath_people} for breathiness.`,
+      `People reading different chapters of audiobooks: ${weight.weight_people} for weight, ${weight.breath_people} for breathiness. Comparing people: at least ${weight.compared_people} people.`,
     ],
     [
       'Not known',

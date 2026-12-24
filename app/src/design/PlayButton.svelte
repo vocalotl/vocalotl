@@ -1,6 +1,6 @@
 <script lang="ts">
   // The one play control: a round button whose ring fills with the position, an icon that turns between play and pause,
-  // and the time left beside it (`large`: 56 px, with the time under it).
+  // and the time left beside it.
   import Play from '@lucide/svelte/icons/play';
   import Pause from '@lucide/svelte/icons/pause';
   let {
@@ -9,7 +9,6 @@
     state = 'idle',
     progress = 0,
     left = '',
-    large = false,
     failed = false,
     onclick,
   }: {
@@ -21,7 +20,6 @@
     progress?: number;
     /** Time left, or what it waits for. */
     left?: string;
-    large?: boolean;
     failed?: boolean;
     onclick: () => void;
   } = $props();
@@ -29,7 +27,7 @@
   const C = 2 * Math.PI * R;
 </script>
 
-<span class="clip" class:large>
+<span class="clip">
   <button
     type="button"
     class="ring"
@@ -83,18 +81,6 @@
     transition:
       background-color var(--dur-instant) var(--ease-standard),
       transform var(--dur-instant) var(--ease-standard);
-  }
-  .large {
-    flex-direction: column;
-    gap: var(--sp-1);
-  }
-  .large .ring {
-    width: 56px;
-    height: 56px;
-  }
-  .large .left {
-    font-size: var(--fs-xs);
-    min-width: 0;
   }
   .ring:hover {
     background: var(--surface-3);

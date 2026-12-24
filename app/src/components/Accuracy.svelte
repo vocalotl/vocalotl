@@ -4,6 +4,7 @@
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
   import Badge from '../design/Badge.svelte';
+  import FitHeadings from '../design/FitHeadings.svelte';
   import HeardAs from './accuracy/HeardAs.svelte';
   import Live from './accuracy/Live.svelte';
   import Overview from './accuracy/Overview.svelte';
@@ -12,6 +13,7 @@
   import Resonance from './accuracy/Resonance.svelte';
   import Weight from './accuracy/Weight.svelte';
   import { backOf, PAGES, pageOf, type Page } from '../lib/accuracy';
+  import { GROUPS } from '../lib/references';
   import { paramOf, router } from '../lib/router.svelte';
 
   const page = $derived(pageOf(router.hash));
@@ -29,28 +31,31 @@
   $effect(() => {
     void page;
     // after the app has put the focus on the page as a whole; a source link moves it on to its entry
-    if (!paramOf(router.hash, 'ref'))
+    const ref = paramOf(router.hash, 'ref');
+    if (!GROUPS.some((g) => g.refs.some((r) => r.id === ref)))
       void tick().then(() => h1?.focus({ preventScroll: true }));
   });
 </script>
 
-<div class="acc">
-  <a class="back" href={back.href}
-    ><ArrowLeft size={16} aria-hidden="true" />{back.label}</a
-  >
-  <div class="ph">
-    <h1 tabindex="-1" bind:this={h1}>{PAGES[page]}</h1>
-    {#if page === 'heard-as'}
-      <Badge kind="accent" icon={FlaskConical}>Still being tested</Badge>
+<FitHeadings>
+  <div class="acc">
+    <a class="back" href={back.href}
+      ><ArrowLeft size={16} aria-hidden="true" />{back.label}</a
+    >
+    <div class="ph">
+      <h1 tabindex="-1" bind:this={h1}>{PAGES[page]}</h1>
+      {#if page === 'heard-as'}
+        <Badge kind="accent" icon={FlaskConical}>Still being tested</Badge>
+      {/if}
+    </div>
+    {#if page === 'references'}
+      <References here={paramOf(router.hash, 'ref')} />
+    {:else}
+      {@const View = VIEWS[page]}
+      <View />
     {/if}
   </div>
-  {#if page === 'references'}
-    <References here={paramOf(router.hash, 'ref')} />
-  {:else}
-    {@const View = VIEWS[page]}
-    <View />
-  {/if}
-</div>
+</FitHeadings>
 
 <style>
   .acc {

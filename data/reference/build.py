@@ -35,6 +35,7 @@ HEARD = "data/reference/heard.json"
 HEARD_MODEL = ("bench/m3/m3_model.json", "bench/map_dimensions_frozen.json")
 # per voice: less certain, the place of all its speech, the 5th and 95th and the 25th and 75th percentile of one take
 HEARD_COLUMNS = ("less", "at", "lo", "hi", "q1", "q3")
+HEARD_LIMIT = 10  # typical voices: the scale is -1 to 1, and no voice is this far off it
 VOICES = "data/app/voices.json"
 CONSTANTS = "data/app/constants.json"
 SHAPES = "data/app/shapes.json"
@@ -189,7 +190,38 @@ def heard_of(voices):
             "%s was computed from other voices or values: run bench/mapheard/map_heard.py"
             % HEARD
         )
-    return {k: file[k] for k in HEARD_COLUMNS}
+    columns = {k: file[k] for k in HEARD_COLUMNS}
+    check_heard(columns, len(voices))
+    return columns
+
+
+def check_heard(columns, n):
+    """Stops on a column of the wrong length, a value off the scale, or a range out of order."""
+
+    def stop(what):
+        raise Stale("%s: %s" % (HEARD, what))
+
+    for name, column in columns.items():
+        if len(column) != n:
+            stop("%s has %d rows for %d voices" % (name, len(column), n))
+    for i, (less, at, lo, hi, q1, q3) in enumerate(
+        zip(*(columns[k] for k in HEARD_COLUMNS))
+    ):
+        if less not in (0, 1):
+            stop("row %d: less is 0 or 1" % i)
+        for v in (at, lo, hi, q1, q3):
+            if v is not None and not (
+                type(v) in (int, float) and abs(v) <= HEARD_LIMIT
+            ):
+                stop("row %d: %r is not a place on the scale" % (i, v))
+        if (at is None) != bool(less):
+            stop("row %d: a place exactly when the voice is not less certain" % i)
+        span = (lo, q1, q3, hi)
+        if None in span:
+            if set(span) != {None}:
+                stop("row %d: part of a range" % i)
+        elif not lo <= q1 <= q3 <= hi:
+            stop("row %d: not lo <= q1 <= q3 <= hi" % i)
 
 
 def shown(name, v):
@@ -275,6 +307,8 @@ def curves(labels, values):
 def build():
     voices = map_voices(list(dev_rows()))
     clips = load(CLIPS)["clips"]
+    if not clips:
+        raise Stale("%s: no clips selected" % CLIPS)
     values = {name: [] for name in measures.CUES}
     for r in voices:
         for name, v in voice_values(r).items():

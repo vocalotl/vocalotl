@@ -125,7 +125,7 @@ for (const [width, height] of SIZES)
 
 test('a voice tapped in view leaves the page where it is', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 390, height: 780 });
+  await page.setViewportSize({ width: 390, height: 1000 }); // room above the sheet
   await start(page, 'on');
   await openMap(page, `?voice=${await lone(page)}`);
   const linked = await places(page);

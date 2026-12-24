@@ -24,9 +24,8 @@
   import RoundButton from '../design/RoundButton.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import PullBar from './PullBar.svelte';
-  import HeardRange from './HeardRange.svelte';
-  import HeardKey from './HeardKey.svelte';
-  import { takeText } from '../lib/heard';
+  import HeardRange from '../design/HeardRange.svelte';
+  import { heardText } from '../lib/heard';
   import { MIN_VOICED_S } from '../lib/measures';
   import { CUE_ICON } from './perceptionIcons';
   import { loadM3Model, type M3Model } from '../lib/m3';
@@ -167,17 +166,8 @@
           {v.title}
         </div>
         <div>
-          <HeardRange
-            lanes={[{ range: v.heard, at: v.heard.at }]}
-            label={takeText(v.heard)}
-          />
+          <HeardRange lanes={[{ range: v.heard }]} label={heardText(v.heard)} />
         </div>
-        <HeardKey
-          items={[
-            { mark: 'take', text: 'This take' },
-            { mark: 'range', text: 'Possible range' },
-          ]}
-        />
         <ul class="cuelist" aria-label="Cues that moved it most">
           {#each v.top as c (c.meta.id)}
             {@render cuerow(c)}

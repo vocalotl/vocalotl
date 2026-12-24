@@ -6,7 +6,7 @@ Screens place things; `app/src/design` draws them. A screen that needs a new loo
 
 ## Today
 
-- 36 primitives. The screens still draw by hand: 60 controls, 17 small svg marks, 5 boxes with a primitive's class, 22 hover styles.
+- 43 primitives. The screens still draw by hand: 60 controls, 17 small svg marks, 5 boxes with a primitive's class, 22 hover styles.
 - Built with step 1: `Choice`, `Dialog`, `Dock`, `Empty`, `Field` (text), `Legend`, `Mark`, `Notice`, `PageHead`, `PlayButton`, `Row`, `Tip`; more looks for `Card` and `Collapsible`. `TopBar` and `FileButton` moved in.
 - Where the same thing had several looks, the primitive has them all, each with a name (`Choice`: card, tile, preset, row). The visible changes below make them one.
 - Not built: `TextLink`, the number `Field`, one `Badge`, `Metric`, `TargetBand`, `Axis`, `Range`, `RangeSlider`, the round `IconButton`.
@@ -49,6 +49,7 @@ Screens place things; `app/src/design` draws them. A screen that needs a new loo
 | `Metric`                | label, value, unit, range; 36 and 48 px                                                 | read as one sentence                                        | Latest, session, Live and map numbers                |
 | `PageHead`              | title, back link, actions                                                               | one `h1`                                                    | five page heads                                      |
 | `Dock`                  | bottom of a focus screen                                                                | reachable at 200 % text                                     | goal, Live and Reading docks                         |
+| `FitHeadings`           | wraps a page whose titles hold long words                                               | titles stay whole at 200 % text in a narrow box             | the accuracy pages                                   |
 | `AppNav`, `FocusHeader` | as now                                                                                  | landmarks; the current page is marked                       | `TopBar`                                             |
 | `LevelMeter`            | input level; amount against a need                                                      | meter                                                       | the bars in Not saved, Live and Sound check          |
 
@@ -85,7 +86,7 @@ For screens (outside `src/design`):
 | `headless-import` | `bits-ui`                                                                                        | 1     | 7          |
 | `raw-primitive`   | the class of a primitive on another element (the classes are read from `src/design`)             | 5     | 7          |
 | `drawn-mark`      | a small svg of a fixed size                                                                      | 17    | 7          |
-| `look`            | any style that does not place something: colour, type, border, shadow, motion, cursor; svg paint | 1,417 | 7          |
+| `look`            | any style that does not place something: colour, type, border, shadow, motion, cursor; svg paint | 1,383 | 7          |
 | `hover-style`     | `:hover` and `:active`                                                                           | 22    | 7          |
 | `css-import`      | a stylesheet                                                                                     | 5     | 2          |
 | `leaking-style`   | a selector that matches in other components                                                      | 0     | now        |
@@ -95,14 +96,14 @@ For every component and stylesheet:
 | Rule               | Not allowed                                                        | Now | Zero after |
 | ------------------ | ------------------------------------------------------------------ | --- | ---------- |
 | `typed-colour`     | a colour outside `tokens.css`                                      | 12  | 7          |
-| `typed-type`       | a size, weight, line height or tracking outside `tokens.css`       | 37  | 7          |
-| `typed-radius`     | a corner outside `tokens.css`                                      | 11  | 7          |
-| `typed-shadow`     | a shadow outside `tokens.css`                                      | 15  | 7          |
+| `typed-type`       | a size, weight, line height or tracking outside `tokens.css`       | 36  | 7          |
+| `typed-radius`     | a corner outside `tokens.css`                                      | 8   | 7          |
+| `typed-shadow`     | a shadow outside `tokens.css`                                      | 13  | 7          |
 | `typed-motion`     | a duration or curve outside `tokens.css`                           | 4   | 4          |
-| `typed-space`      | a margin, padding or gap outside `tokens.css`                      | 71  | 7          |
-| `typed-size`       | a size in pixels other than the icon sizes 16, 20 and 24           | 112 | 7          |
+| `typed-space`      | a margin, padding or gap outside `tokens.css`                      | 61  | 7          |
+| `typed-size`       | a size in pixels other than the icon sizes 16, 20 and 24           | 110 | 7          |
 | `typed-breakpoint` | a width other than 640, 900 and 1024                               | 7   | 7          |
-| `text-switch`      | a layout that a script switches for large text (`data-large-text`) | 26  | 7          |
+| `text-switch`      | a layout that a script switches for large text (`data-large-text`) | 25  | 7          |
 | `token-name`       | an unknown or old token, or a fallback for a token                 | 0   | now        |
 | `unstyled-class`   | a class that no style reaches                                      | 4   | 7          |
 
@@ -162,6 +163,6 @@ Each step leaves `main` released, starts and ends with the pictures, and lowers 
 | 3. Recording            | Reading, sound check, first use, storage choice, not saved, top bar, notices                                                                                                                                                            | 226      |
 | 4. Progress and session | `Progress`, `History`, `Session*`, charts, strips, voice quality, recording checks, player                                                                                                                                              | 350      |
 | 5. Live                 | `Live*`, `PullBar`                                                                                                                                                                                                                      | 252      |
-| 6. Map                  | `Map*`, `VoiceMap`, `NearVoices`, `SessionMapCard`, `Heard*`; what the new voice panel leaves                                                                                                                                           | 365      |
+| 6. Map                  | `Map*`, `VoiceMap`, `NearVoices`, `SessionMapCard`, `Heard*`; what the new voice panel leaves                                                                                                                                           | 312      |
 | 7. Home and the rest    | Home, Latest, Settings, "How you may sound", accuracy pages, `App.svelte`                                                                                                                                                               | 355      |
 | 8. End                  | Delete `textSize.ts`, the counts file and the code for it: every rule is then simply zero.                                                                                                                                              | 0        |

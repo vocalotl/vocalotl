@@ -2,38 +2,32 @@
   import { sessionDay } from '../lib/dates';
   import { resPct, fmtRes, fmtResRange } from '../lib/resonance';
   // The inspector of the map: a side panel from 1024 px (an overlay on the medium layout, only while something is
-  // selected) and a bottom sheet on a phone. It shows one reference voice (clip, "me, then this voice", values, how it
-  // compares with you, nearby voices) or your session (its numbers and a link to its page). Not modal: the map stays usable.
-  import {
-    compareRatio,
-    markerPath,
-    type Hit,
-    type MapUser,
-  } from '../lib/mapgeom';
+  // selected) and a bottom sheet on a phone. It shows one reference voice (clip, its measurements with yours below,
+  // Heard as, nearby voices) or your session (its numbers and a link to its page). Not modal: the map stays usable.
+  import { markerPath, type Hit, type MapUser } from '../lib/mapgeom';
+  import { panelRows, type Yours } from '../lib/voicePanel';
+  import MeasureRow from '../design/MeasureRow.svelte';
+  import VoiceKey from '../design/VoiceKey.svelte';
+  import Collapsible from '../design/Collapsible.svelte';
   import { noteName } from '../lib/describe';
   import { nearestVoices, type Reference } from '../lib/reference';
   import { roundRows } from '../lib/rounding';
-  import { player } from '../lib/player.svelte';
-  import { localPlayer } from '../lib/localplayer.svelte';
   import ClipButton from './ClipButton.svelte';
-  import HeardRange, { type Lane } from './HeardRange.svelte';
-  import HeardKey from './HeardKey.svelte';
+  import HeardRange, { type Lane } from '../design/HeardRange.svelte';
   import Badge from '../design/Badge.svelte';
   import {
     crossesMiddle,
     heardOf,
-    rangeText,
+    heardText,
     rangeTitle,
     type HeardTable,
   } from '../lib/heard';
   import type { YourHeard } from '../lib/perception';
   import Ear from '@lucide/svelte/icons/ear';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
-  import CircleHelp from '@lucide/svelte/icons/circle-help';
   import Button from '../design/Button.svelte';
   import IconButton from '../design/IconButton.svelte';
   import X from '@lucide/svelte/icons/x';
-  import Swap from '@lucide/svelte/icons/arrow-left-right';
   import Locate from '@lucide/svelte/icons/locate-fixed';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Star from '@lucide/svelte/icons/star';
@@ -43,7 +37,7 @@
   let {
     reference,
     user,
-    hasAudio = false,
+    measured,
     selected,
     sheet,
     onclose,
@@ -59,8 +53,8 @@
   }: {
     reference: Reference;
     user?: MapUser;
-    /** Your recording of the focused session is stored on this device. */
-    hasAudio?: boolean;
+    /** The measurements of your latest result; absent without a recording. */
+    measured?: Yours;
     selected: Hit | null;
     /** Phone: a bottom sheet. */
     sheet: boolean;
@@ -102,57 +96,36 @@
   /** The voice above, you below, on one scale; one sentence for both. */
   const lanes = $derived.by((): Lane[] => {
     if (!voice) return [];
-    const mine = mineHeard ? [{ range: mineHeard, at: mineHeard.at }] : [];
+    const mine = mineHeard ? [{ range: mineHeard }] : [];
     return [{ range: voice, voice: true }, ...mine];
   });
   const lanesText = $derived(
     voice
-      ? `One take: ${rangeText(voice)}.${mineHeard ? ` You: ${rangeText(mineHeard)}.` : ''}`
+      ? [heardText(voice, 'This voice'), mineHeard ? heardText(mineHeard) : '']
+          .join(' ')
+          .trim()
       : '',
   );
   const female = $derived(i >= 0 && reference.label[i] === 'F');
   const title = $derived(
     !labels ? 'Comparison voice' : female ? 'Female voice' : 'Male voice',
   );
-  const dur = $derived(i >= 0 ? (reference.dur?.[i] ?? 0) : 0);
   const clip = $derived(i >= 0 ? (reference.clip?.[i] ?? '') : '');
   const source = $derived(
-    i < 0
-      ? ''
-      : [reference.corpus?.[i], dur > 0 ? `clip ${dur.toFixed(1)} s` : '']
-          .filter(Boolean)
-          .join(' · '),
+    i < 0 || !reference.corpus?.[i] ? '' : `${reference.corpus[i]} dataset`,
   );
-  const what = (j: number, d = 0, e = 2) =>
-    `${reference.f0[j].toFixed(d)} Hz, resonance ${e > 2 ? (reference.scale[j] * 100).toFixed(1) : Math.round(reference.scale[j] * 100)} %`;
+  const what = (j: number) =>
+    `${reference.f0[j].toFixed(0)} Hz, resonance ${Math.round(reference.scale[j] * 100)} %`;
 
-  // The two differences from you. Bars are full at 6 semitones and at 12 points (drawn scales, not thresholds).
-  const dSt = $derived(
-    user && i >= 0 ? compareRatio(reference.f0[i] / user.f0).semitones : 0,
+  const rows = $derived(
+    i < 0 ? [] : panelRows(reference, i, user ? measured : undefined, labels),
   );
-  // false where the page rejects your resonance: the voices are compared with you by pitch alone
-  const res = $derived(!!user && Number.isFinite(user.scale));
-  const dPct = $derived(
-    res && user && i >= 0 ? (reference.scale[i] - user.scale) * 100 : 0,
-  );
-  const sign = (v: number, d: number) => {
-    const r = Number(v.toFixed(d));
-    return r === 0 ? '0' : `${r < 0 ? '−' : '+'}${Math.abs(r).toFixed(d)}`;
-  };
-  // Words only say "about the same" below half a semitone and 2%: finer than a repeat reading of the same voice differs.
-  const sentence = $derived.by(() => {
-    const p =
-      Math.abs(dSt) < 0.5 ? '' : dSt > 0 ? 'Higher pitch' : 'Lower pitch';
-    const r =
-      Math.abs(dPct) < 2
-        ? ''
-        : `${Math.abs(dPct) < 8 ? 'slightly ' : ''}${dPct > 0 ? 'brighter' : 'darker'} resonance`;
-    if (!res) return p ? `${p} than you.` : 'About the same pitch as you.';
-    if (!p && !r) return 'About the same pitch and resonance as you.';
-    if (!p) return `About the same pitch, and ${r} than you.`;
-    if (!r) return `${p}, about the same resonance as you.`;
-    return `${p} and ${r} than you.`;
-  });
+  /** One row is open at a time. */
+  let openRow = $state('');
+  /** Phone: pitch and resonance stay in view, the rest is behind a line. */
+  let more = $state(false);
+  const inView = $derived(sheet ? rows.slice(0, 2) : rows);
+  const behind = $derived(sheet ? rows.slice(2) : []);
   const near = $derived.by(() => {
     if (i < 0) return [];
     return nearestVoices(reference, reference.f0[i], reference.scale[i], 4)
@@ -169,23 +142,6 @@
     );
     return near.map((n, k) => ({ j: n.index, ...r[k] }));
   });
-  // Your own 95% range turns each difference into a range: the voice against the two ends of your range.
-  const stRange = $derived(
-    user && i >= 0 && user.f0Ci
-      ? [
-          compareRatio(reference.f0[i] / user.f0Ci[1]).semitones,
-          compareRatio(reference.f0[i] / user.f0Ci[0]).semitones,
-        ]
-      : null,
-  );
-  const pctRange = $derived(
-    res && user && i >= 0
-      ? [
-          (reference.scale[i] - user.ci[1]) * 100,
-          (reference.scale[i] - user.ci[0]) * 100,
-        ]
-      : null,
-  );
   // Where this voice sits against your target, one line per axis.
   const inTarget = $derived.by(() => {
     if (!goal || i < 0) return [];
@@ -214,15 +170,7 @@
     chk('Resonance', reference.scale[i], goal.sc, 2, ' %');
     return out;
   });
-  const fill = (v: number, full: number) =>
-    `left:${v < 0 ? 50 - Math.min(48, (-v / full) * 48) : 50}%;width:${Math.min(48, (Math.abs(v) / full) * 48)}%`;
-
   const dayOf = (iso?: string) => (iso ? sessionDay(iso) : '');
-  // "Me, then this voice": your recording, then the clip right after it.
-  function meThenVoice() {
-    if (!user?.id || !clip) return;
-    void localPlayer.playThen(user.id, () => player.play(clip));
-  }
   const showYou = $derived(selected?.kind === 'you' && !!user);
 </script>
 
@@ -250,35 +198,44 @@
     {@render marker(female, size)}
   {/if}
 {/snippet}
-{#snippet lanesAndKey()}
-  <div>
-    <HeardRange {lanes} label={lanesText} />
-  </div>
-  <HeardKey
-    items={[
-      { mark: 'voice', text: 'One take' },
-      ...(mineHeard ? [{ mark: 'you' as const, text: 'You' }] : []),
-    ]}
+{#snippet measureRow(r: (typeof rows)[number], first: boolean)}
+  <MeasureRow
+    name={r.name}
+    number={r.number}
+    unit={r.unit}
+    word={r.word}
+    diff={r.diff}
+    curves={r.curves}
+    {labels}
+    voice={r.voice?.model}
+    you={r.you?.model}
+    takes={r.takes}
+    means={r.means}
+    picture={r.picture}
+    heading={first && labels}
+    open={openRow === r.id}
+    ontoggle={() => (openRow = openRow === r.id ? '' : r.id)}
   />
 {/snippet}
-
 {#snippet heardSection()}
   {#if heard}
-    <section class="col" aria-label="Heard as" data-testid="heard">
+    <section class="col heard" aria-label="Heard as" data-testid="heard">
       <div class="hh">
-        <span class="hic"><Ear size={18} aria-hidden="true" /></span>
+        <span class="hic"><Ear size={20} aria-hidden="true" /></span>
         <h3>Heard as</h3>
-        <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
+        {#if !sheet}
+          <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
+        {:else}
+          <b class="sm">{voice ? rangeTitle(voice) : 'Less certain'}</b>
+        {/if}
       </div>
+      {#if !sheet}
+        <div class="hans">{voice ? rangeTitle(voice) : 'Less certain'}</div>
+      {/if}
       {#if voice}
-        <div class="hans">{rangeTitle(voice)}</div>
-        {@render lanesAndKey()}
+        <HeardRange {lanes} label={lanesText} />
       {:else}
-        <div class="less">
-          <span class="warn"><CircleHelp size={20} aria-hidden="true" /></span>
-          <span class="hans">Less certain</span>
-        </div>
-        <p class="xs muted">Unusual for the reference voices.</p>
+        <p class="sm muted">This voice is unlike most voices on the map.</p>
       {/if}
     </section>
   {/if}
@@ -310,132 +267,54 @@
   {#if sheet}
     <span class="grab" aria-hidden="true"></span>
   {/if}
-  {#if i >= 0 && sheet}
+  {#if i >= 0}
     <div class="row top">
-      {@render headMark(14)}
-      <div class="title">
-        <b class="name">{title}</b>
-        <span class="xs muted">{source.replace('clip ', '')}</span>
-      </div>
-      {@render star()}
-      <IconButton icon={X} label="Close" onclick={onclose} />
-    </div>
-    <div class="row">
       {#if clip}
         <ClipButton {clip} what={what(i)} />
       {/if}
-      <div class="grow">
-        <b class="num xl">{reference.f0[i].toFixed(0)}</b>
-        <span class="sm muted">Hz</span>
-        <b class="num xl gap">{resPct(reference.scale[i])}</b>
-        <span class="sm muted">%</span>
-        {#if user}
-          <div class="xs muted" data-testid="vs-you">
-            {sign(dSt, 1)} st{res ? ` · ${sign(dPct, 0)} pts` : ''} vs you
-          </div>
-        {/if}
-      </div>
-      {#if user && hasAudio && clip}
-        <IconButton
-          icon={Swap}
-          boxed
-          label="Play me, then this voice"
-          onclick={meThenVoice}
-        />
-      {/if}
-    </div>
-    {#if voice !== undefined}
-      <div class="sheetheard" data-testid="heard">
-        <div class="row hline">
-          <span class="hic"><Ear size={16} aria-hidden="true" /></span>
-          <span class="sr-only">Heard as:</span>
-          {#if voice}
-            <b class="sm">{rangeTitle(voice)}</b>
-          {:else}
-            <span class="warn"
-              ><CircleHelp size={16} aria-hidden="true"
-            /></span>
-            <b class="sm">Less certain</b>
-          {/if}
+      <div class="title">
+        <div class="named">
+          {@render headMark(14)}
+          <h2 class="name">{title}</h2>
         </div>
-        {#if voice}
-          {@render lanesAndKey()}
+        <span class="xs muted">{source}</span>
+        {#if !clip}
+          <span class="xs muted">No clip for this voice.</span>
         {/if}
-      </div>
-    {/if}
-  {:else if i >= 0}
-    <div class="row top">
-      {@render headMark(16)}
-      <div class="grow">
-        <h2>{title}</h2>
-        <div class="xs muted">{labels ? `${source} · label` : source}</div>
       </div>
       {@render star()}
       <IconButton icon={X} label="Close" onclick={onclose} />
     </div>
-    <div class="row play">
-      {#if clip}
-        <ClipButton {clip} what={what(i)} large />
-      {:else}
-        <p class="sm muted">No clip for this voice.</p>
-      {/if}
-      {#if user && hasAudio && clip}
-        <div class="swap">
-          <Button variant="secondary" icon={Swap} onclick={meThenVoice}
-            >Play mine, then this voice</Button
-          >
-        </div>
-      {/if}
-    </div>
-    <div class="kv">
-      <div>
-        <div class="xs muted">Pitch</div>
-        <span class="num big">{reference.f0[i].toFixed(0)}</span>
-        <span class="muted sm">Hz · {noteName(reference.f0[i])}</span>
+    <section class="measures" aria-label="Measurements">
+      <div class="mhead">
+        <h3>Measurements</h3>
+        <VoiceKey you={!!(user && measured)} />
       </div>
-      <div>
-        <div class="xs muted">Resonance</div>
-        <span class="num big">{resPct(reference.scale[i])}</span>
-        <span class="muted sm">%</span>
-      </div>
-    </div>
-    {#if user}
-      <section class="col" aria-label="Compared with you">
-        <h3>Compared with you</h3>
-        <div class="cmp">
-          <span class="muted">Pitch</span>
-          <div class="dbar" aria-hidden="true">
-            <span class="z"></span><span class="v" style={fill(dSt, 6)}></span>
-          </div>
-          <b class="num" data-testid="cmp-pitch">{sign(dSt, 1)} st</b>
-        </div>
-        {#if stRange}
-          <div class="xs muted rng num">
-            {sign(stRange[0], 1)} to {sign(stRange[1], 1)} st
-          </div>
-        {/if}
-        {#if res}
-          <div class="cmp">
-            <span class="muted">Resonance</span>
-            <div class="dbar" aria-hidden="true">
-              <span class="z"></span
-              ><span class="v" style={fill(dPct, 12)}></span>
-            </div>
-            <b class="num" data-testid="cmp-res">{sign(dPct, 0)} pts</b>
-          </div>
-        {/if}
-        {#if pctRange}
-          <div class="xs muted rng num">
-            {sign(pctRange[0], 0)} to {sign(pctRange[1], 0)} pts
-          </div>
-        {/if}
-        <p class="xs muted">{sentence}</p>
-      </section>
-    {:else}
-      <p class="sm muted">Make a recording to compare this voice with yours.</p>
-    {/if}
+      <ul>
+        {#each inView as r, n (r.id)}
+          {@render measureRow(r, n === 0)}
+        {/each}
+      </ul>
+      {#if behind.length}
+        <Collapsible
+          plain
+          title="More measurements"
+          openTitle="Fewer measurements"
+          bind:open={more}
+        >
+          <ul>
+            {#each behind as r (r.id)}
+              {@render measureRow(r, false)}
+            {/each}
+          </ul>
+        </Collapsible>
+      {/if}
+    </section>
     {@render heardSection()}
-    {#if inTarget.length}
+    {#if !user}
+      <p class="sm muted">Make a recording to see yours here.</p>
+    {/if}
+    {#if inTarget.length && !sheet}
       <section
         class="col"
         aria-label="Compared with your target"
@@ -457,7 +336,7 @@
         </ul>
       </section>
     {/if}
-    {#if near.length}
+    {#if near.length && !sheet}
       <section aria-label="Near this voice">
         <h3>Near this voice</h3>
         <ul class="list">
@@ -563,12 +442,14 @@
     width: auto;
     bottom: var(--tabbar-h);
     gap: var(--sp-2);
+    /* the screen less the top bar, the bottom bar and a strip of map */
+    max-height: calc(100dvh - var(--tabbar-h) - 2 * var(--topbar-h));
     padding: var(--sp-2) var(--sp-4) var(--sp-5);
     border-left: 0;
     border-bottom: 1px solid var(--border);
     border-radius: var(--r-xl) var(--r-xl) 0 0;
     box-shadow: var(--elev-3);
-    overflow: visible;
+    overflow: auto;
     animation: up var(--dur-slow) var(--ease-standard);
   }
   .inspector[hidden] {
@@ -579,6 +460,9 @@
       transform: translateY(24px);
       opacity: 0;
     }
+  }
+  .inspector > :global(*) {
+    flex-shrink: 0;
   }
   .grab {
     width: 40px;
@@ -604,25 +488,32 @@
   .title {
     display: flex;
     flex: 1;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--sp-3);
+    flex-direction: column;
     min-width: 0;
+  }
+  .named {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-icon);
+  }
+  .mhead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-1) var(--sp-3);
+  }
+  .mhead h3 {
+    margin: 0;
+  }
+  .measures ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
   .grow {
     flex: 1;
     min-width: 0;
-  }
-  .row.play {
-    align-items: flex-start;
-    gap: var(--sp-4);
-  }
-  .swap {
-    flex: 1;
-    margin-top: var(--sp-2);
-  }
-  .swap :global(.btn) {
-    width: 100%;
   }
   h2 {
     margin: 0;
@@ -651,12 +542,6 @@
   .num {
     font-variant-numeric: tabular-nums;
   }
-  .xl {
-    font-size: var(--fs-xl);
-  }
-  .gap {
-    margin-left: var(--sp-3);
-  }
   p {
     margin: 0;
   }
@@ -682,37 +567,6 @@
   .col h3 {
     margin: 0;
   }
-  .cmp {
-    display: grid;
-    grid-template-columns: 5.625rem minmax(0, 1fr) 4rem;
-    align-items: center;
-    gap: var(--sp-2);
-    font-size: var(--fs-sm);
-  }
-  .cmp b {
-    text-align: right;
-  }
-  .dbar {
-    position: relative;
-    height: 10px;
-    background: var(--surface-2);
-    border-radius: var(--r-full);
-  }
-  .dbar .z {
-    position: absolute;
-    left: 50%;
-    top: -3px;
-    bottom: -3px;
-    width: 2px;
-    background: var(--text-muted);
-  }
-  .dbar .v {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: var(--r-full);
-    background: var(--accent-data);
-  }
   .list {
     list-style: none;
     margin: 0;
@@ -737,10 +591,6 @@
   .empty {
     max-width: 24ch;
   }
-  .rng {
-    margin: -4px 0 0 0;
-    text-align: right;
-  }
   .tlist {
     list-style: none;
     margin: var(--sp-2) 0 0;
@@ -756,9 +606,9 @@
   .mkc.ok {
     color: var(--ok);
   }
-  .hh,
-  .less {
+  .hh {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2);
   }
@@ -769,25 +619,14 @@
     display: grid;
     color: var(--text-muted);
   }
-  .warn {
-    display: grid;
-    color: var(--warn);
-  }
-  .sheetheard {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
+  .sheet .heard {
+    gap: var(--sp-1);
   }
   .hans {
     font-family: var(--font-display);
     font-size: var(--fs-md);
     font-weight: var(--fw-semibold);
-    line-height: 1.2;
-  }
-  .hline {
-    flex-wrap: wrap;
-    row-gap: var(--sp-1);
-    gap: var(--sp-2);
+    line-height: var(--lh-tight);
   }
   .favbtn :global(.iconbtn) {
     color: var(--text-muted);
@@ -797,9 +636,5 @@
   }
   .favbtn.on :global(svg) {
     fill: currentColor;
-  }
-  :global([data-large-text]) .hh,
-  :global([data-large-text]) .less {
-    flex-wrap: wrap;
   }
 </style>

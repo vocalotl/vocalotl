@@ -400,7 +400,7 @@
   </div>
 </Card>
 
-<Collapsible look="plain" title="How ranges are set">
+<Collapsible look="text" title="How ranges are set">
   <p class="muted how">
     Masculine and Feminine: the middle 80% of male- and female-labelled
     reference voices. Androgynous: the gap between them. They describe measures,

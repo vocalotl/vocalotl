@@ -208,7 +208,7 @@ for (const vp of sizes)
         await page.goto(`./#/session/${id}`);
         const a = page.getByTestId('perception-answer');
         await expect(a).toContainText(headline);
-        await expect(page.getByTestId('heard-bar')).toHaveCount(1);
+        await expect(page.getByTestId('heard-range')).toHaveCount(1);
         await expect(page.getByTestId('perception-cue')).toHaveCount(3);
         await expect(
           page.getByRole('list', { name: 'Cues that moved it most' }),
@@ -225,7 +225,7 @@ for (const vp of sizes)
       await expect(page.getByTestId('perception-missing')).toContainText(
         'Vowel spread',
       );
-      await expect(page.getByTestId('heard-bar')).toHaveCount(1);
+      await expect(page.getByTestId('heard-range')).toHaveCount(1);
       await checkPage(page, `missing ${vp.name} ${scheme}`);
       await page.goto('./#/session/short');
       await expect(page.getByTestId('perception-answer')).toHaveText(
@@ -260,7 +260,7 @@ for (const vp of sizes)
       await expect(page.getByTestId('perception-invite')).toBeVisible();
       // Show
       await page.getByTestId('perception-show').click();
-      await expect(page.getByTestId('heard-bar')).toHaveCount(1);
+      await expect(page.getByTestId('heard-range')).toHaveCount(1);
       expect(
         await page.evaluate(() => localStorage.getItem('vocalotl-perception')),
       ).toBe('on');
@@ -347,7 +347,7 @@ for (const vp of sizes)
       await checkPage(page, `settings off ${vp.name} ${scheme}`);
       await sw.getByRole('button', { name: 'Everywhere' }).click();
       await page.goto('./#/session/b1');
-      await expect(page.getByTestId('heard-bar')).toHaveCount(1);
+      await expect(page.getByTestId('heard-range')).toHaveCount(1);
       expect(bad, 'nothing leaves the app').toEqual([]);
     });
 

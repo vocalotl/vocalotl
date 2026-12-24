@@ -23,13 +23,16 @@
   import Empty from '../design/Empty.svelte';
   import Field from '../design/Field.svelte';
   import FileButton from '../design/FileButton.svelte';
+  import FitHeadings from '../design/FitHeadings.svelte';
   import FocusHeader from '../design/FocusHeader.svelte';
   import GroupMark from '../design/GroupMark.svelte';
+  import HeardRange from '../design/HeardRange.svelte';
   import IconBadge from '../design/IconBadge.svelte';
   import IconButton from '../design/IconButton.svelte';
   import Legend from '../design/Legend.svelte';
   import LevelMeter from '../design/LevelMeter.svelte';
   import Mark from '../design/Mark.svelte';
+  import MeasureRow from '../design/MeasureRow.svelte';
   import MicPicker from '../design/MicPicker.svelte';
   import Notice from '../design/Notice.svelte';
   import PageHead from '../design/PageHead.svelte';
@@ -37,12 +40,16 @@
   import RoundButton from '../design/RoundButton.svelte';
   import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
+  import ShapeNames from '../design/ShapeNames.svelte';
   import Sheet from '../design/Sheet.svelte';
   import Switch from '../design/Switch.svelte';
   import Tip from '../design/Tip.svelte';
   import Toast from '../design/Toast.svelte';
   import TopBar from '../design/TopBar.svelte';
   import ValuePill from '../design/ValuePill.svelte';
+  import VoiceKey from '../design/VoiceKey.svelte';
+  import VoiceRange from '../design/VoiceRange.svelte';
+  import VoiceShapes from '../design/VoiceShapes.svelte';
   import ClipButton from './ClipButton.svelte';
   import type { PlaySource } from '../lib/player.svelte';
 
@@ -160,6 +167,26 @@
     position: () => ({ t: 2.2, d: 5.5 }),
     progress: () => 0.4,
   });
+
+  // made-up voices for the measurement pieces
+  const bell = (at: number) =>
+    Array.from({ length: 61 }, (_, i) => Math.exp(-(((i - at) / 8) ** 2)));
+  const CURVES = {
+    axis: [0, 60],
+    F: bell(42),
+    M: bell(18),
+    all: bell(30),
+  };
+  const VOICE = [34, 38, 42, 46, 52];
+  const YOU = [20, 24, 28, 32, 38];
+  const TAKES = [
+    { who: 'This voice', value: '192 Hz', range: '170 to 216' },
+    { who: 'You', value: '148 Hz', range: '131 to 167' },
+  ];
+  const HEARD = { lo: 0.4, at: 0.8, hi: 1.2, mid: { lo: 0.6, hi: 1 } };
+  const HEARD_YOU = { lo: -0.6, at: -0.2, hi: 0.3, mid: { lo: -0.4, hi: 0 } };
+  const MARKS_WIDTH = 120;
+  let measureOpen = $state(false);
 </script>
 
 <div class="gallery" data-testid="gallery">
@@ -218,14 +245,6 @@
         on
         progress={0.4}
         left="4 s left"
-        onclick={none}
-      />
-      <PlayButton
-        label="Stop, large"
-        on
-        progress={0.4}
-        left="4 s left"
-        large
         onclick={none}
       />
       <PlayButton label="Play, failed" on={false} failed onclick={none} />
@@ -378,6 +397,13 @@
     {/each}
   </section>
 
+  <section aria-labelledby="g-fit">
+    <h2 id="g-fit">FitHeadings</h2>
+    <FitHeadings>
+      <h3>Headings shrink in a narrow box, so no word is cut</h3>
+    </FitHeadings>
+  </section>
+
   <section aria-labelledby="g-card">
     <h2 id="g-card">Card, CardHead</h2>
     <Card>
@@ -474,6 +500,69 @@
     </div>
   </section>
 
+  <section aria-labelledby="g-measure">
+    <h2 id="g-measure">
+      MeasureRow, VoiceShapes, VoiceRange, VoiceKey, ShapeNames
+    </h2>
+    <VoiceKey you />
+    <ShapeNames
+      names={[
+        { text: 'Male', at: 0.3, tone: 'male' },
+        { text: 'Female', at: 0.7, tone: 'female' },
+      ]}
+    />
+    <VoiceShapes curves={CURVES} labels voice={VOICE} you={YOU} />
+    <VoiceShapes curves={CURVES} labels={false} voice={VOICE} />
+    <svg
+      width={MARKS_WIDTH}
+      height="34"
+      role="img"
+      aria-label="The two range marks"
+    >
+      <VoiceRange
+        points={[10, 35, 55, 75, 110]}
+        y={9}
+        width={120}
+        who="voice"
+        size="large"
+      />
+      <VoiceRange
+        points={[20, 40, 60, 90, 130]}
+        y={26}
+        width={120}
+        who="you"
+        size="large"
+      />
+    </svg>
+    <ul>
+      <MeasureRow
+        name="Pitch"
+        number="192"
+        unit="Hz"
+        diff={{ text: '+44 Hz', spoken: '44 hertz higher than you' }}
+        curves={CURVES}
+        labels
+        voice={VOICE}
+        you={YOU}
+        takes={TAKES}
+        means="How high the voice is."
+        picture="Typical female and male voices."
+        heading
+        open={measureOpen}
+        ontoggle={() => (measureOpen = !measureOpen)}
+      />
+    </ul>
+  </section>
+
+  <section aria-labelledby="g-heard">
+    <h2 id="g-heard">HeardRange</h2>
+    <HeardRange
+      lanes={[{ range: HEARD, voice: true }, { range: HEARD_YOU }]}
+      label="Two voices from masculine to feminine"
+    />
+    <HeardRange small ends="two" lanes={[{ range: HEARD }]} />
+  </section>
+
   <section aria-labelledby="g-collapsible">
     <h2 id="g-collapsible">Collapsible</h2>
     <Collapsible title="Closed" icon={Star}>Text</Collapsible>
@@ -485,7 +574,10 @@
       {/snippet}
       Text
     </Collapsible>
-    <Collapsible title="Plain" look="plain" open>Text</Collapsible>
+    <Collapsible title="Text" look="text" open>Text</Collapsible>
+    <Collapsible plain title="More measurements" openTitle="Fewer measurements">
+      <p>Text</p>
+    </Collapsible>
     <Collapsible title="Line" look="line" open>Text</Collapsible>
   </section>
 

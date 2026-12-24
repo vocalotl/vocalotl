@@ -8,11 +8,10 @@
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import VolumeX from '@lucide/svelte/icons/volume-x';
   import ClipButton from './ClipButton.svelte';
-  import HeardRange from './HeardRange.svelte';
-  import HeardKey from './HeardKey.svelte';
+  import HeardRange from '../design/HeardRange.svelte';
   import Ear from '@lucide/svelte/icons/ear';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
-  import { heardOf, rangeText, rangeTitle, takeText, type HeardTable } from '../lib/heard';
+  import { heardOf, heardText, rangeTitle, type HeardTable } from '../lib/heard';
   import { BAND_NO_ESTIMATE, type YourHeard } from '../lib/perception';
   import IconButton from '../design/IconButton.svelte';
   import Card from '../design/Card.svelte';
@@ -91,7 +90,7 @@
 {#snippet heardCell(i: number)}
   {@const h = heardOf(heard, i) ?? null}
   {#if h}
-    <span class="sr-only">Heard as: {rangeTitle(h)}. One take: {rangeText(h)}</span>
+    <span class="sr-only">Heard as: {rangeTitle(h)}. {heardText(h, 'This voice')}</span>
     <div class="bar"><HeardRange small ends="none" lanes={[{ range: h, voice: true }]} /></div>
   {:else}
     <span class="sr-only">Heard as:</span> {@render less()}
@@ -104,7 +103,7 @@
     <span class="sr-only">Heard as: {BAND_NO_ESTIMATE.text}</span>
     <span class="less" aria-hidden="true" data-testid="you-band"><CircleHelp size={16} />{BAND_NO_ESTIMATE.title}</span>
   {:else if you}
-    <span class="sr-only">Heard as: {rangeTitle(you)}. {takeText(you)}</span>
+    <span class="sr-only">Heard as: {rangeTitle(you)}. {heardText(you)}</span>
     <div class="bar"><HeardRange small ends="two" lanes={[{ range: you }]} /></div>
   {:else if you === null}
     <span class="sr-only">Heard as:</span> {@render less()}
@@ -115,7 +114,6 @@
 {#snippet key()}
   {#if heard}
     <div class="keys">
-      <HeardKey items={[{ mark: 'voice', text: 'One take' }]} />
       {#if !you || you === 'band'}
         <span class="xs muted" aria-hidden="true">Masculine ↔ Feminine</span>
       {/if}

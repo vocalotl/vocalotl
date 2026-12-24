@@ -153,6 +153,13 @@ describe('status', () => {
     expect(pitchStatus(band, 231)).toBe('above');
     expect(pitchStatus(band, 174)).toBe('below');
   });
+  it('judges the whole hertz that are shown', () => {
+    expect(pitchStatus(band, 174.7)).toBe('in');
+    expect(pitchStatus(band, 174.4)).toBe('below');
+    expect(pitchStatus(band, 230.4)).toBe('in');
+    expect(pitchStatus(band, 230.6)).toBe('above');
+    expect(pitchStatus({ kind: 'above', start: 168 }, 168.3)).toBeNull();
+  });
   it('a direction: above or below the start', () => {
     expect(pitchStatus({ kind: 'above', start: 168 }, 176)).toBe('abovestart');
     expect(pitchStatus({ kind: 'above', start: 168 }, 150)).toBe('belowstart');

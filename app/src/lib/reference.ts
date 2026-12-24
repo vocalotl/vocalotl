@@ -61,10 +61,7 @@ export function parseVoices(json: unknown): Reference {
   const values = keys(file.values, CUE_IDS, 'values');
   for (const id of CUE_IDS)
     column(values[id], id, mayBeEmpty(id) ? orEmpty : num);
-  // The middle half (q1, q3) is there for every voice with a range, or the file has none at all.
-  const middle =
-    'q1' in (file.heard as object) || 'q3' in (file.heard as object);
-  const ends = middle ? ['at', 'lo', 'hi', 'q1', 'q3'] : ['at', 'lo', 'hi'];
+  const ends = ['at', 'lo', 'hi', 'q1', 'q3'];
   const heard = keys(file.heard, ['less', ...ends], 'heard');
   column(heard.less, 'heard.less', (x) => x === 0 || x === 1);
   const columns = ends.map((k) => column(heard[k], `heard.${k}`, orEmpty));

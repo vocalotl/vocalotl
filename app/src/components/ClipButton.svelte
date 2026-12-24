@@ -10,13 +10,10 @@
     clip,
     what,
     source = shared,
-    large = false,
   }: {
     clip: string;
     what: string;
     source?: PlaySource;
-    /** 56 px ring with the time left under it (the map inspector). */
-    large?: boolean;
   } = $props();
   const on = $derived(source.active(clip));
   const failed = $derived(source.current === clip && source.state === 'error');
@@ -52,7 +49,6 @@
 
 <PlayButton
   {on}
-  {large}
   {failed}
   label="{on ? 'Stop' : 'Play'} voice: {what}"
   state={source.current === clip ? source.state : 'idle'}

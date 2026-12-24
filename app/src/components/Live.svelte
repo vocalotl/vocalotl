@@ -333,6 +333,17 @@
   const breathNow = $derived<BreathNow>(
     !sessionsLoaded ? NO_BREATH : usual === null ? { ...NO_BREATH, state: 'needbase' } : listening ? breathShown : breathRaw,
   );
+  // a new target judges the present reading at once, and takes back what was said under the old one
+  $effect.pre(() => {
+    void target;
+    untrack(() => {
+      if (!listening) return;
+      shown = gap ? NO_PITCH : pitchOf(r.hz);
+      settle.reset(shown);
+      announcer.reset();
+      announced = '';
+    });
+  });
   $effect(() => {
     void tick;
     if (!listening) return;
@@ -353,7 +364,7 @@
     return { s, Ic: s === 'in' ? CircleCheck : s === 'above' || s === 'abovestart' ? ArrowUp : ArrowDown, cls: pitch.met ? 'in' : 'out' };
   });
   const label = $derived(
-    `Pitch, last 10 seconds, smoothed. ${gap ? (gap === 'noise' ? 'Noise now, no reading.' : 'No voice now.') : pitch.hz !== null ? `Now ${Math.round(pitch.hz)} hertz.${pitch.status ? ` ${STATUS_TEXT[pitch.status]}.` : ''}` : 'No reading now.'}`,
+    `Pitch, last 10 seconds, smoothed. ${gap ? (gap === 'noise' ? 'Noise now, no reading.' : 'No voice now.') : listening && pitch.hz !== null ? `Now ${Math.round(pitch.hz)} hertz.${pitch.status ? ` ${STATUS_TEXT[pitch.status]}.` : ''}` : 'No reading now.'}`,
   );
 
   const hz = $derived(toneHz(target));

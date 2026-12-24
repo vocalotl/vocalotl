@@ -93,6 +93,10 @@ fn cues_of(hum: bool) -> Vec<(&'static str, Option<f64>)> {
         ("f0g_p90_st_re100", num(c.get("f0g_p90_st_re100"))),
         ("f0g_sd_st", num(c.get("f0g_sd_st"))),
         ("f0g_uncensored_frames", num(c.get("f0g_uncensored_frames"))),
+        // the ungated pitch of the same line: the app's test checks that reading these instead would fail
+        ("f0_median_st_re100", num(c.get("f0_median_st_re100"))),
+        ("f0_p90_st_re100", num(c.get("f0_p90_st_re100"))),
+        ("f0_sd_st", num(c.get("f0_sd_st"))),
         ("scale", num(c.get("scale"))),
         ("scale_ci95_lo", ci[0].as_f64()),
         ("scale_ci95_hi", ci[1].as_f64()),
