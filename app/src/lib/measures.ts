@@ -8,6 +8,8 @@ import type { M3Cue } from './m3';
 export type Measured = M3Cue | 'weight' | 'breath';
 
 export interface Definition {
+  /** The field of the batch tables (data/cues/*.v3). */
+  table?: string;
   /** The field of your own result (`Cues`). */
   app?: string;
   /** The model's units: semitones re 100 Hz, natural log, or the value itself. */
@@ -39,6 +41,8 @@ export const MEASURES = data.measures as unknown as Record<
   Measured,
   Definition
 >;
+/** Length of a pitch frame (s). */
+export const F0_FRAME_S = data.f0_frame_s;
 /** What a whole reading needs (data/measures.json "passage"). */
 export const PASSAGE = data.passage;
 /** The model's measurements, in its order. */
