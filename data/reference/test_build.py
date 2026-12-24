@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -82,6 +83,47 @@ class Heard(unittest.TestCase):
         ):
             with self.assertRaises(build.Stale):
                 build.heard_of(other)
+
+
+def changed(path, change):
+    """`build.load` with one file changed by `change`, for as long as the patch holds."""
+    real = build.load
+
+    def load(p):
+        data = real(p)
+        if p == path:
+            change(data)
+        return data
+
+    return mock.patch.object(build, "load", load)
+
+
+class HeardColumns(unittest.TestCase):
+    def test_a_column_that_is_not_what_it_says_is_refused(self):
+        def at(column, value):
+            return lambda d: d[column].__setitem__(0, value)
+
+        for what, change in (
+            ("short", lambda d: d["q3"].pop()),
+            ("long", lambda d: d["at"].append(0.0)),
+            ("less is 0 or 1", at("less", 2)),
+            ("not a number", at("at", float("nan"))),
+            ("text", at("lo", "1")),
+            ("far off the scale", at("hi", 99.0)),
+            ("lo over q1", at("lo", 2.0)),
+            ("q1 over q3", at("q1", 1.95)),
+            ("q3 over hi", at("q3", 2.5)),
+            ("a range with a hole", at("q1", None)),
+            ("a place for a less certain voice", at("less", 1)),
+        ):
+            with self.subTest(what), changed(build.HEARD, change):
+                with self.assertRaises(build.Stale):
+                    build.heard_of(ROWS)
+
+    def test_no_clips_is_refused(self):
+        with changed(build.CLIPS, lambda d: d["clips"].clear()):
+            with self.assertRaises(build.Stale):
+                build.build()
 
 
 class Corrections(unittest.TestCase):

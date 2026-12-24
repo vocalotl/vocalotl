@@ -28,6 +28,8 @@ RESO = "bench/RESULTS_v3.md"
 VQ = "docs/research/vq-multiday-results.md"
 LIVE_PITCH = "docs/research/live-pitch-round4-results.md"
 LIVE_BREATH = "docs/research/live-breath5-results.md"
+COMPARED = "docs/research/voice-quality-comparison-results.md"
+PLAN = "docs/plan.md"
 # No Actions run scored test 1 (the scorer was run off CI), so its day is that of the first commit of its results file:
 # gh api repos/vocalotl/vocalotl/commits/826504d7 --jq .commit.committer.date
 T1_FIRST = ("826504d7233e0ce6213b4b5aea7adf8099da06fc", "2026-12-16T18:12:30Z")
@@ -92,6 +94,8 @@ class Counts:
 
 def fixed(x, places):
     """`x` with `places` decimals, halves up, with a true minus sign."""
+    if not Decimal(str(x)).is_finite():
+        raise Leak(f"not a number: {x}")
     d = Decimal(str(x)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
     return str(d).replace("-", "−")
 
@@ -115,6 +119,29 @@ def need(ok, what):
         raise SystemExit(f"no longer true: {what}")
 
 
+def row(pattern, text, header, what):
+    """The table row `pattern` finds, in a table whose columns are still those of `header`."""
+    m = find(pattern, text, what)
+    above = text[: m.start()].split("\n")
+    i = len(above) - 1
+    while i and above[i - 1].startswith("|"):
+        i -= 1
+    need(above[i] == header, f"the columns of the table with {what}")
+    return m
+
+
+def columns(line, header, what):
+    """The same for a table set in spaces."""
+    need(line.split() == header.split(), f"the columns of the table with {what}")
+
+
+def load(path):
+    def refuse(constant):
+        raise Leak(f"{path}: {constant}")
+
+    return json.loads(read(path), parse_constant=refuse)
+
+
 def pct_share(counts, group, percent, places=0):
     """The share of `group` as a percentage with `places` decimals, and what it lets a reader work out."""
     text = fixed(percent, places)
@@ -132,7 +159,9 @@ def section(text, start, end):
 def bins(report, start):
     """The ten score steps of a reliability table: (n, share labelled female) by step."""
     rows = {}
-    for line in report[report.index(start) :].split("\n")[2:]:
+    lines = report[report.index(start) :].split("\n")
+    columns(lines[1], "bin n mean_p observed", start)
+    for line in lines[2:]:
         m = re.match(r"\s+(\d)\s+(\d+)\s+[\d.]+\s+([\d.]+)\s*$", line)
         if not m:
             break
@@ -163,8 +192,11 @@ def heard(c):
     test_voices = c.show("test1 all", total)
     match = pct_share(c, "test1 all", 100 * right / voices)
 
+    graded = (core1 + t1)[: find(r"^\s+all annotated", core1 + t1, "rated voices").start()]
+    columns(graded.rstrip().split("\n")[-1], "group n rho 95% CI distinct sums", "rated voices")
     rated = find(r"^\s+all annotated\s+(\d+)\s", core1 + t1, "rated voices")
     listeners = {"voices": c.show("rated all", int(rated[1]))}
+    c.split("test1 all", "rated all")
     # the page puts a word to each figure: Good, Moderate, Nearly none
     for key, label, low, high in (("all", "all annotated", 0.75, 0.9), ("male", "label M", 0.4, 0.6), ("female", "label F", 0, 0.2)):
         rho = find(rf"^\s+{label}\s+\d+\s+([\d.]+)\s+\[", core1 + t1, label)[1]
@@ -181,6 +213,7 @@ def heard(c):
     saa = int(find(r"^All frozen-list speakers \(n=(\d+)", t3, "all of the accent archive")[1])
     whole = t3[t3.index("All frozen-list speakers") :]
     f0 = whole[whole.index("F0 band (median, Hz)") :]
+    columns(f0.split("\n")[1], "group n nF nM AUC [95% CI] logloss_cb [95% CI] Brier [95% CI] ECE [95% CI]", "pitch bands")
     bands = []
     for low, high, label in ((None, "145", "<145 Hz"), ("145", "165", "145-165 Hz"), ("165", None, ">=165 Hz")):
         line = find(rf"^\s+{re.escape(label)}\s+\d+\s+\d+\s+\d+\s+(.*)$", f0, label)
@@ -189,8 +222,9 @@ def heard(c):
     need(max(bands, key=lambda b: Decimal(b["gap_points"])) is bands[1], "the middle pitch band is the weakest")
 
     set_to = find(r"median F0 set to ([\d, ]+) Hz", t4, "test 4 pitches")[1].split(", ")
-    one = find(r"^\| all \| out-of-fold \|.*\| ([\d.]+)% \((\d+)/(\d+)\) \|$", read(OOF), "one short reading")
-    c.show("heard out of fold", int(one[3]))
+    header = "| voices | model | label's end band | label's side | other side | range reaches a middle band |"
+    one = row(r"^\| all \| out-of-fold \|.*\| [\d.]+% \((\d+)/(\d+)\) \|$", read(OOF), header, "one short reading")
+    near, readings = int(one[1]), c.show("heard out of fold", int(one[2]))
     c.share("heard out of fold", "0.15", "0.25")
 
     return {
@@ -201,7 +235,8 @@ def heard(c):
         "pitch_voices": c.show("saa all", saa, tens=True),
         "pitch_bands": bands,
         "listening_study_hz": set_to[1:4],
-        "one_reading_near_middle_in_10": fixed(float(one[1]) / 10, 0),
+        "one_reading_near_middle_in_10": fixed(Decimal(10 * near) / Decimal(int(readings)), 0),
+        "one_reading_voices": readings,
     }
 
 
@@ -214,20 +249,23 @@ def dates(c):
         return f"{int(d)} December {y}"
 
     def day(path, pattern):
+        """The date on the line of `path` that says when it was scored."""
         return named(find(pattern, read(path), f"a date in {path}")[1])
 
+    date = r"(\d{4}-\d\d-\d\d)"
     commit, utc = T1_FIRST
     return {
         "main_test": named(utc[:10]),
         "main_test_record": {"commit": commit, "committed_utc": utc},
-        "one_reading": day(OOF, r"(\d{4}-\d\d-\d\d)"),
-        "praat": day(PRAAT, r'"date": "(\d{4}-\d\d-\d\d)"'),
-        "repeat_recordings": day(SDC, r"(\d{4}-\d\d-\d\d)"),
-        "computer_voices": day(RESO, r"(\d{4}-\d\d-\d\d)"),
-        "repeat_voice_quality": day(VQ, r"(\d{4}-\d\d-\d\d)"),
-        "comparing_people": day("docs/plan.md", r"Result (\d{4}-\d\d-\d\d)\*\* \(`docs/research/prereg-voice-quality-comparison\.md`"),
-        "live_pitch": day(LIVE_PITCH, r"(\d{4}-\d\d-\d\d)"),
-        "live_breathiness": day(LIVE_BREATH, r"(\d{4}-\d\d-\d\d)"),
+        "one_reading": day(OOF, rf"^# Heard-as on map voices, out of fold \({date}\)$"),
+        "praat": named(load(PRAAT)["date"]),
+        # its report gives no date: the plan's line about scoring it does
+        "repeat_recordings": day(PLAN, rf"^- \*\*Registered and scored \({date};[^)]*`{re.escape(SDC)}`"),
+        "computer_voices": day(RESO, rf"^# M3b test results \(v3\), scored once on {date}$"),
+        "repeat_voice_quality": day(VQ, rf"^# Results: multi-day noise bands for weight and breathiness \({date}\)$"),
+        "comparing_people": day(PLAN, rf"\*\*Result {date}\*\* \(`docs/research/prereg-voice-quality-comparison\.md`"),
+        "live_pitch": day(LIVE_PITCH, rf"^# Results: live pitch round 4, .*\({date}\)$"),
+        "live_breathiness": day(LIVE_BREATH, rf"^Confirm run \(scored once\): .*, {date}\. "),
     }
 
 
@@ -245,7 +283,9 @@ def changes(c):
 
     bounds = re.findall(r"^Two-session rule, frozen .* = \*\*under (\d+)%\*\*", sdc, re.M)
     need(len(bounds) == 2 and bounds[0] == bounds[1] and 100 % int(bounds[0]) == 0, "one false alarm bound, 1 in a whole number")
-    device = find(r"\| different native sample rate \(device proxy\) \| ([\d.]+) \[[^\]]*\] st \(n (\d+)\)", sdc, "device")
+    header = "| group | SDC = 1.96 sd(d) [95% speaker-bootstrap CI] | mean d [CI] |"
+    device = row(r"^\| different native sample rate \(device proxy\) \| ([\d.]+) \[[^\]]*\] st \(n (\d+)\)", sdc, header, "device")
+    c.split("repeat speakers", "device speakers")
     return {
         "people": c.show("repeat speakers", pairs, tens=True),
         "false_alarm_under_one_in": str(100 // int(bounds[0])),
@@ -257,7 +297,7 @@ def changes(c):
 
 
 def pitch(c):
-    praat = json.loads(read(PRAAT))["current_method"]["both"]["all"]
+    praat = load(PRAAT)["current_method"]["both"]["all"]
     need(praat["within_1_st"] >= 0.95, "19 of 20 voices within 1 semitone of Praat")
     voices = c.show("praat", praat["n"])
     c.share("praat", "0.95", "1")
@@ -270,26 +310,38 @@ def resonance(c):
     voices = int(find(r"^## Synthetic v3 \((\d+) speakers", text, "synthetic voices")[1])
 
     def error(arm):
-        return fixed(100 * float(find(rf"^\| {arm} \| fuse \| [\d.]+ \| ([\d.]+) \|", text, arm)[1]), 1)
+        header = "| arm | method | slope | RMSE | F0 slope | prediction | met |"
+        return fixed(100 * float(row(rf"^\| {arm} \| fuse \| [\d.]+ \| ([\d.]+) \|", text, header, arm)[1]), 1)
 
     return {"computer_voices": c.show("computer voices", voices), "clear_error_pct": error("clean"), "phone_error_pct": error("stress")}
 
 
 def weight(c):
-    text = read(VQ)
-    scored = find(r"^\| rule 1: all-speaker cell scorable [^|]*\| yes, (\d+) \| yes, (\d+) \|", text, "people scored")
-    return {"weight_people": c.show("weight people", int(scored[1])), "breath_people": c.show("breath people", int(scored[2]))}
+    header = r"| | weight (H1\*-H2\*) | breathiness (CPPS) |"
+    scored = row(r"^\| rule 1: all-speaker cell scorable [^|]*\| yes, (\d+) \| yes, (\d+) \|", read(VQ), header, "people scored")
+    # comparing people: how many had two usable sessions, at the measure with the fewest
+    confirm = read(COMPARED)
+    confirm = confirm[confirm.index("## Confirm phase") :]
+    usable = r"^\| speakers with 2\+ usable sessions [^|]*\| (\d+) / [^|]*\| (\d+) / "
+    cells = [row(usable, part, "| | F | M |", "people compared") for part in confirm.split("\n#### ")[1:] if "usable sessions" in part]
+    need(len(cells) == 4, "four measures compared")
+    return {
+        "weight_people": c.show("weight people", int(scored[1])),
+        "breath_people": c.show("breath people", int(scored[2])),
+        "compared_people": c.show("compared people", min(int(m[1]) + int(m[2]) for m in cells), tens=True),
+    }
 
 
 def live(c):
     p, b = read(LIVE_PITCH), read(LIVE_BREATH)
     speakers = int(find(r"^(\d+) fresh LibriSpeech speakers", p, "live pitch speakers")[1])
-    close = find(r"^\| \*\*A3\*\* within 50 cents, clean \| [\d.]+ % \| ([\d.]+) % \|", p, "A3")
-    quiet = find(r"^\| Missed voice, clean \(reported\) \| [\d.]+ % \| ([\d.]+) % \|", p, "missed, quiet")
-    loud = find(r"^\| Missed voice, 30 / 20 / 10 dB \| [^|]*\| [\d.]+ / [\d.]+ / ([\d.]+) % \|", p, "missed, loud")
+    checks, rules = "| Check | Shipped | **P10 (frozen)** | Limit | |", "| | V60 | N2 | R |"
+    close = row(r"^\| \*\*A3\*\* within 50 cents, clean \| [\d.]+ % \| ([\d.]+) % \|", p, checks, "A3")
+    quiet = row(r"^\| Missed voice, clean \(reported\) \| [\d.]+ % \| ([\d.]+) % \|", p, checks, "missed, quiet")
+    loud = row(r"^\| Missed voice, 30 / 20 / 10 dB \| [^|]*\| [\d.]+ / [\d.]+ / ([\d.]+) % \|", p, checks, "missed, loud")
     fresh = int(find(r"(\d+) fresh speakers \(\d+ F, \d+ M", b, "live breathiness speakers")[1])
-    steady = find(r"^\| The same in steady noise, % \|.*\| ([\d.]+); [\d.; ]+ \|$", b, "steady noise")
-    goes = find(r"^\| the same: readings over 1\.3 dB off, % \|.*\| ([\d.]+); ([\d.]+) \|$", b, "noise that goes")
+    steady = row(r"^\| The same in steady noise, % \|.*\| ([\d.; ]+) \|$", b, rules, "steady noise")
+    goes = row(r"^\| the same: readings over 1\.3 dB off, % \|.*\| ([\d.]+); ([\d.]+) \|$", b, rules, "noise that goes")
     talker = find(r"(\d+) % of the readings are more than 1\.3 dB off with all three", b, "a talker")
 
     need(close[0].count("within 50 cents") == 1, "close is within half a semitone")
@@ -306,7 +358,7 @@ def live(c):
         "line_loud_pct": rest(loud[1]),
         "breath_people": c.show("live breath speakers", fresh),
         "breath_off_db": off,
-        "breath_steady_pct": rest(steady[1]),
+        "breath_steady_pct": rest(max(steady[1].split("; "), key=Decimal)),
         "breath_talker_pct": rest(talker[1]),
         "breath_coming_going_pct": rest(max(goes[1], goes[2], key=Decimal)),
     }
