@@ -22,6 +22,7 @@ import Dock from './Dock.svelte';
 import Empty from './Empty.svelte';
 import Field from './Field.svelte';
 import Legend from './Legend.svelte';
+import Metric from './Metric.svelte';
 import Mark from './Mark.svelte';
 import NumberField from './NumberField.svelte';
 import TextLink from './TextLink.svelte';
@@ -32,14 +33,12 @@ import RangeSlider from './RangeSlider.svelte';
 import Row from './Row.svelte';
 import Tip from './Tip.svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
-import DisclosureChip from './DisclosureChip.svelte';
 import FocusHeader from './FocusHeader.svelte';
 import GroupMark from './GroupMark.svelte';
 import IconBadge from './IconBadge.svelte';
 import IconButton from './IconButton.svelte';
 import LevelMeter from './LevelMeter.svelte';
 import MicPicker from './MicPicker.svelte';
-import RoundButton from './RoundButton.svelte';
 import Segmented from './Segmented.svelte';
 import Sheet from './Sheet.svelte';
 import StartPicture from './StartPicture.svelte';
@@ -112,6 +111,19 @@ describe('IconButton', () => {
     render(IconButton, { icon, label: 'Zoom in', disabled: true });
     expect(button('Zoom in')).toBeDisabled();
   });
+  it('is a link with href, with the same name and the round look', () => {
+    render(IconButton, { icon, label: 'Next', round: true, href: '#/x' });
+    const a = screen.getByRole('link', { name: 'Next' });
+    expect(a).toHaveAttribute('href', '#/x');
+    expect(a).toHaveClass('iconbtn', 'round');
+    expect(a).not.toHaveAttribute('type');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+  it('disabled is a disabled button, never a link that still works', () => {
+    render(IconButton, { icon, label: 'Next', href: '#/x', disabled: true });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(button('Next')).toBeDisabled();
+  });
   it('shows its name and shortcut as a tooltip when the keyboard reaches it', async () => {
     render(IconButton, { icon, label: 'Zoom in', shortcut: '+' });
     const b = button('Zoom in');
@@ -123,25 +135,37 @@ describe('IconButton', () => {
   });
 });
 
-describe('RoundButton', () => {
-  it('is a link with href and a button without, with the same name', () => {
-    const { unmount } = render(RoundButton, {
-      icon,
-      label: 'Next',
-      href: '#/x',
+describe('Metric', () => {
+  it('writes name, number, unit and range, and says what the range is', () => {
+    const { container } = render(Metric, {
+      id: 'm',
+      label: 'Pitch',
+      value: '192',
+      unit: 'Hz',
+      range: '170–216 Hz',
+      verdict: { groups: ['female'], text: 'Female range' },
     });
-    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
-      'href',
-      '#/x',
+    expect(container.querySelector('#m')).toHaveTextContent('Pitch');
+    expect(container.querySelector('.top')).toHaveTextContent(
+      '192 Hz Female range',
     );
-    unmount();
-    render(RoundButton, { icon, label: 'Next', plain: true });
-    expect(button('Next')).toHaveClass('round', 'plain');
+    expect(container.querySelector('.rg')).toHaveTextContent(
+      '95% range 170–216 Hz',
+    );
+    expect(container.querySelector('.metric')).toHaveClass('lg');
+    expect(container.querySelector('.verdict')).toHaveClass('f');
   });
-  it('disabled is a disabled button, never a link that still works', () => {
-    render(RoundButton, { icon, label: 'Next', href: '#/x', disabled: true });
-    expect(screen.queryByRole('link')).toBeNull();
-    expect(button('Next')).toBeDisabled();
+  it('without a number says what is missing, and nothing about a range', () => {
+    const { container } = render(Metric, {
+      label: 'Pitch',
+      size: 'md',
+      unit: 'Hz',
+      range: '170–216 Hz',
+      missing: { headline: 'No pitch', line: 'Too little voice.', testid: 'x' },
+    });
+    expect(screen.getByTestId('x')).toHaveTextContent('No pitch');
+    expect(container).toHaveTextContent('Too little voice.');
+    expect(container.querySelector('.top, .ci')).toBeNull();
   });
 });
 
@@ -176,11 +200,10 @@ describe('Chip', () => {
   });
 });
 
-describe('DisclosureChip', () => {
-  it('says what it opens and whether it is open', async () => {
+describe('Chip that opens a panel', () => {
+  it('says what it opens, whether it is open and how its subject is', async () => {
     const onclick = vi.fn();
-    const { rerender } = render(DisclosureChip, {
-      open: false,
+    const { container, rerender } = render(Chip, {
       controls: 'panel',
       tone: 'warn',
       onclick,
@@ -189,11 +212,24 @@ describe('DisclosureChip', () => {
     const c = button('5 of 8 fine');
     expect(c).toHaveAttribute('aria-controls', 'panel');
     expect(c).toHaveAttribute('aria-expanded', 'false');
-    expect(c).toHaveClass('warn');
+    expect(c).not.toHaveAttribute('aria-pressed');
+    expect(c).toHaveClass('opens', 'warn');
+    expect(container.querySelector('.lead svg')).not.toBeNull();
+    expect(container.querySelector('.lucide-chevron-down')).not.toBeNull();
     await fireEvent.click(c);
     expect(onclick).toHaveBeenCalledOnce();
     await rerender({ open: true });
     expect(c).toHaveAttribute('aria-expanded', 'true');
+  });
+  it('a plain action has its own icon and no chevron', () => {
+    const { container } = render(Chip, {
+      controls: 'panel',
+      tone: 'more',
+      icon,
+      children: text('Compare'),
+    });
+    expect(container.querySelector('.lucide-star')).not.toBeNull();
+    expect(container.querySelector('.lucide-chevron-down')).toBeNull();
   });
 });
 
@@ -948,6 +984,10 @@ describe('Axis', () => {
     expect(l).toHaveClass(part);
     expect(l).toHaveAttribute('x2', '9');
   });
+  it('words in a drawing of fixed size say so', () => {
+    const { container } = render(Axis, { part: 'tick', fixed: true });
+    expect(container.querySelector('text')).toHaveClass('fixed');
+  });
   it.each(['tick', 'name', 'note'] as const)('%s is words', (part) => {
     const { container } = render(Axis, {
       part,
@@ -1082,6 +1122,10 @@ describe('Mark in a chart', () => {
     expect(at({ kind: 'voice' }).querySelector('line')).toBeNull();
   });
   it('the other shapes stand where they are put', () => {
+    expect(at({ kind: 'favourite' }).querySelector('g')).toHaveAttribute(
+      'transform',
+      'translate(42 32) scale(.6667)',
+    );
     expect(at({ kind: 'start' }).querySelector('path')).toHaveClass('past');
     expect(
       at({ kind: 'start-line', height: 32 }).querySelector('line'),

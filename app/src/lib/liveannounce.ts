@@ -32,7 +32,8 @@ export class Announcer {
 
 /** Shows a value only after it has held for `holdMs`, so a pill does not flicker at a band edge. Values that are the
  *  `same` differ only in what rides along (the number beside a status): that follows at once, and waits while another
- *  status has yet to hold, so the two are never of different moments. */
+ *  status has yet to hold, so the two are never of different moments. While a value of another `kind` than the shown one
+ *  is coming, only a change of kind starts its hold anew: a reading that hovers at a band edge still appears. */
 export class Settle<T> {
   #cand: T;
   #since = 0;
@@ -41,12 +42,14 @@ export class Settle<T> {
     initial: T,
     private readonly holdMs = 300,
     private readonly same: (a: T, b: T) => boolean = Object.is,
+    private readonly kind: (a: T, b: T) => boolean = same,
   ) {
     this.#cand = initial;
     this.#shown = initial;
   }
   update(v: T, nowMs: number): T {
-    if (!this.same(v, this.#cand)) this.#since = nowMs;
+    const held = this.kind(v, this.#shown) ? this.same : this.kind;
+    if (!held(v, this.#cand)) this.#since = nowMs;
     this.#cand = v;
     if (this.same(v, this.#shown) || nowMs - this.#since >= this.holdMs)
       this.#shown = v;

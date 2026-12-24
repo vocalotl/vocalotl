@@ -2,6 +2,7 @@
   // Where voices lie from masculine to feminine (docs/design/mockups/map-measures-final.html): the scale with its
   // ambiguous part, and a `VoiceRange` per voice, this voice above and you below. One image to a screen reader when
   // `label` is given, else hidden: the caller says it in words.
+  import { AMBIGUOUS, SCALE_END } from '../lib/heard';
   import VoiceRange from './VoiceRange.svelte';
 
   export interface Lane {
@@ -30,12 +31,10 @@
     label?: string;
   } = $props();
 
-  const END = 1.5;
-  const AMBIGUOUS = 0.2;
   const FIRST_WIDTH = 240;
   let measured = $state(0);
   const width = $derived(measured || FIRST_WIDTH);
-  const x = (v: number) => ((v + END) / (2 * END)) * width;
+  const x = (v: number) => ((v + SCALE_END) / (2 * SCALE_END)) * width;
   const two = $derived(lanes.length > 1);
   const g = $derived(
     small

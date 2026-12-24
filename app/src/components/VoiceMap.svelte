@@ -62,7 +62,6 @@
     href?: string;
     /** A short label drawn next to your point in the preview (the session's date). */
     youLabel?: string;
-    /** Your recording of the focused session is stored on this device ("Me, then this voice"). */
     /** The measurements of your latest result. */
     measured?: Yours;
     /** Clip name of a reference voice to select and centre on arrival (`#/map?voice=<clip>`). */

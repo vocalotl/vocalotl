@@ -6,6 +6,7 @@
   import GoalShell from './GoalShell.svelte';
   import Button from '../design/Button.svelte';
   import Choice from '../design/Choice.svelte';
+  import StartPicture from '../design/StartPicture.svelte';
   import {
     newGoal,
     startAndLatest,
@@ -65,87 +66,9 @@
   >
     {#snippet picture(s)}
       {#if s.id === 'explore'}
-        <Compass size={28} />
+        <Compass size={24} />
       {:else}
-        <svg width="48" height="48" viewBox="0 0 48 48">
-          <path
-            d="M8 40H42M8 40V6"
-            stroke="currentColor"
-            stroke-opacity=".45"
-            stroke-width="1.5"
-            fill="none"
-          />
-          {#if s.id === 'higher'}
-            <path
-              d="M17 31L33 15"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            />
-            <path
-              d="M25 15H33V23"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          {:else if s.id === 'lower'}
-            <path
-              d="M33 15L17 31"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            />
-            <path
-              d="M17 23V31H25"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          {:else if s.id === 'mix'}
-            <rect
-              x="19"
-              y="8"
-              width="8"
-              height="30"
-              rx="2"
-              fill="currentColor"
-              fill-opacity=".28"
-            />
-            <rect
-              x="11"
-              y="17"
-              width="30"
-              height="8"
-              rx="2"
-              fill="currentColor"
-              fill-opacity=".28"
-            />
-            <rect
-              x="19"
-              y="17"
-              width="8"
-              height="8"
-              rx="1.5"
-              fill="currentColor"
-            />
-          {:else}
-            <rect
-              x="15"
-              y="12"
-              width="20"
-              height="18"
-              rx="3"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-dasharray="4 3"
-            />
-          {/if}
-        </svg>
+        <StartPicture kind={s.id} />
       {/if}
     {/snippet}
   </Choice>

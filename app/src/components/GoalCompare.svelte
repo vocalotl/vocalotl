@@ -3,14 +3,17 @@
   // Compare voices for a goal that mixes pitch and resonance: the same pitch with different resonance, and the reverse; star
   // the voices that sound right, then set the target from them. Mockup: docs/design/mockups/goal-mix.html.
   import { onDestroy, onMount } from 'svelte';
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Map from '@lucide/svelte/icons/map';
   import Star from '@lucide/svelte/icons/star';
   import Play from '@lucide/svelte/icons/play';
   import Target from '@lucide/svelte/icons/target';
   import Waves from '@lucide/svelte/icons/waves';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
+  import Axis from '../design/Axis.svelte';
   import CardHead from '../design/CardHead.svelte';
+  import Divided from '../design/Divided.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
+  import TextLink from '../design/TextLink.svelte';
   import Card from '../design/Card.svelte';
   import Legend from '../design/Legend.svelte';
   import Mark from '../design/Mark.svelte';
@@ -31,7 +34,6 @@
   import { player } from '../lib/player.svelte';
   import type { Reference } from '../lib/reference';
   import { listSessions, type Session } from '../lib/storage';
-  import './goals.css';
 
   let { reference }: { reference: Reference | null } = $props();
   // the goal being edited (unsaved changes included), else the saved one
@@ -198,8 +200,12 @@
 </script>
 
 <div class="cmp">
-  <a class="back" href={backHref} onclick={back} data-testid="compare-back"
-    ><ChevronLeft size={18} aria-hidden="true" />Edit goal</a
+  <TextLink
+    kind="back"
+    href={backHref}
+    onclick={back}
+    data-testid="compare-back"
+    >Edit goal</TextLink
   >
   <div class="pagehead">
     <h1 data-testid="compare">Compare voices</h1>
@@ -273,26 +279,22 @@
           </span>
         </CardHead>
         <p class="sm muted">{s.sub}</p>
-        <div class="list" role="list">
+        <Divided role="list">
           {#each s.vs as v, i (v.clip)}
             <div class="vrow" role="listitem" data-testid="voice-{s.ls[i]}">
               <ClipButton
                 clip={v.clip}
                 what="voice {s.ls[i]}, {v.f0.toFixed(0)} Hz, {resPct(v.sc)} %"
               />
-              <span class="lt" aria-hidden="true">{s.ls[i]}</span>
-              <div style="min-width: 0">
-                <div class="num" style="font-weight: 600">
+              <Mark kind="voice" large letter={s.ls[i]} />
+              <div class="info">
+                <div>
                   {#if s.vary === 'sc'}
-                    <span class="muted" style="font-weight: 400"
-                      >{v.f0.toFixed(0)} Hz ·</span
-                    >
-                    {resPct(v.sc)} %
+                    <span class="muted">{v.f0.toFixed(0)} Hz ·</span>
+                    <span class="num">{resPct(v.sc)} %</span>
                   {:else}
-                    {v.f0.toFixed(0)} Hz
-                    <span class="muted" style="font-weight: 400"
-                      >· {resPct(v.sc)} %</span
-                    >
+                    <span class="num">{v.f0.toFixed(0)} Hz</span>
+                    <span class="muted">· {resPct(v.sc)} %</span>
                   {/if}
                 </div>
                 <div class="xs muted">
@@ -300,45 +302,33 @@
                 </div>
               </div>
               <svg class="mb" viewBox="0 0 96 20" aria-hidden="true">
-                <line
-                  x1="6"
-                  x2="90"
-                  y1="10"
-                  y2="10"
-                  stroke="var(--axis)"
-                  stroke-width="3"
-                  stroke-linecap="round"
-                />
-                <circle
-                  cx={
+                <Axis part="track" thin x1={6} x2={90} y1={10} y2={10} />
+                <Mark
+                  kind="value"
+                  x={
                     s.vary === 'sc'
                       ? mini(v.sc, [0.88, 1.16], false)
                       : mini(v.f0, [120, 230], true)
                   }
-                  cy="10"
-                  r="5"
-                  fill="var(--accent-data)"
-                  stroke="var(--surface)"
-                  stroke-width="1.5"
+                  y={10}
                 />
               </svg>
-              <span class="favbtn" class:on={isFav(v)}>
-                <IconButton
-                  icon={Star}
-                  label={
-                    isFav(v)
-                      ? `Remove voice ${s.ls[i]} from favourites`
-                      : `Add voice ${s.ls[i]} to favourites`
-                  }
-                  aria-pressed={isFav(v)}
-                  disabled={!goal}
-                  data-testid="star-{s.ls[i]}"
-                  onclick={() => star(v)}
-                />
-              </span>
+              <IconButton
+                icon={Star}
+                label={
+                  isFav(v)
+                    ? `Remove voice ${s.ls[i]} from favourites`
+                    : `Add voice ${s.ls[i]} to favourites`
+                }
+                aria-pressed={isFav(v)}
+                fill
+                disabled={!goal}
+                data-testid="star-{s.ls[i]}"
+                onclick={() => star(v)}
+              />
             </div>
           {/each}
-        </div>
+        </Divided>
       </Card>
     {/each}
   </div>
@@ -346,58 +336,29 @@
     <Card as="section" aria-labelledby="cf">
       <CardHead icon={Star} title="From your favourites" id="cf" gap={2} />
       {#each [{ n: 'Pitch', s: sF, unit: ' Hz', b: favBandF, d: (v: number) => v.toFixed(0) }, { n: 'Resonance', s: sS, unit: ' %', b: favBandS, d: (v: number) => String(resPct(v)) }] as r (r.n)}
-        <div class="dist" data-testid="fav-{r.n.toLowerCase()}">
+        <div class="dist sm" data-testid="fav-{r.n.toLowerCase()}">
           <span>{r.n}</span>
           <svg
             viewBox="0 0 {r.s.W} 44"
             aria-label="{r.n} of your favourite voices"
           >
             {#each r.s.ticks as t (t)}
-              <text x={r.s.x(t)} y="42" text-anchor="middle" class="tk"
-                >{r.s.fmt(t)}</text
+              <Axis fixed part="tick" x={r.s.x(t)} y={42} text-anchor="middle"
+                >{r.s.fmt(t)}</Axis
               >
             {/each}
-            <line
-              x1="8"
-              x2={r.s.W - 8}
-              y1="14"
-              y2="14"
-              stroke="var(--axis)"
-              stroke-width="3"
-              stroke-linecap="round"
-            />
+            <Axis part="track" thin x1={8} x2={r.s.W - 8} y1={14} y2={14} />
             {#if r.s.band}
-              <rect
+              <TargetBand
+                look="band"
                 x={r.s.x(r.s.band[0])}
-                y="4"
+                y={4}
                 width={Math.max(4, r.s.x(r.s.band[1]) - r.s.x(r.s.band[0]))}
-                height="20"
-                rx="5"
-                fill="var(--accent-soft)"
-                stroke="var(--accent-data)"
-                stroke-width="1.5"
+                height={20}
               />
             {/if}
             {#each r.s.pts as [v, l] (l)}
-              <circle
-                cx={r.s.x(v)}
-                cy="14"
-                r="8"
-                fill="var(--surface)"
-                stroke="var(--text)"
-                stroke-width="1.5"
-              />
-              <text
-                x={r.s.x(v)}
-                y="17.5"
-                text-anchor="middle"
-                style="
-                  font-size: 10px;
-                  font-weight: var(--fw-bold);
-                  fill: var(--text);
-                "
-                >{l}</text
-              >
+              <Mark kind="voice" letter={l} x={r.s.x(v)} y={14} />
             {/each}
           </svg>
           <span class="r">
@@ -417,13 +378,7 @@
     flex-direction: column;
     gap: var(--sp-5);
   }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    min-height: var(--touch);
+  .cmp > :global(.textlink) {
     align-self: flex-start;
   }
   .pagehead {
@@ -458,18 +413,8 @@
     min-height: 60px;
     padding: var(--sp-2);
   }
-  .vrow + .vrow {
-    border-top: 1px solid var(--border);
-  }
-  .lt {
-    display: inline-grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--r-full);
-    border: 1.5px solid var(--text);
-    font-weight: var(--fw-bold);
-    font-size: var(--fs-sm);
+  .info {
+    min-width: 0;
   }
   .mb {
     display: block;
@@ -484,21 +429,11 @@
       display: none;
     }
   }
-  .favbtn :global(.iconbtn) {
-    color: var(--text-muted);
-  }
-  .favbtn.on :global(.iconbtn) {
-    color: var(--accent-link);
-  }
-  .favbtn.on :global(svg) {
-    fill: currentColor;
-  }
   .dist {
     display: grid;
     grid-template-columns: 90px minmax(0, 1fr) 130px;
     gap: var(--sp-3);
     align-items: center;
-    font-size: var(--fs-sm);
   }
   .dist + .dist {
     margin-top: var(--sp-2);
@@ -508,10 +443,6 @@
     width: 100%;
     height: 44px;
     overflow: visible;
-  }
-  .dist .tk {
-    font-size: 10px;
-    fill: var(--text-muted);
   }
   .dist .r {
     text-align: right;
@@ -528,10 +459,6 @@
   .cmp > :global(.mapcard) {
     padding: var(--sp-3) var(--sp-4);
   }
-  .list {
-    display: flex;
-    flex-direction: column;
-  }
   .cmp > :global(.empty) {
     display: flex;
     gap: var(--sp-4);
@@ -542,7 +469,7 @@
     margin: 0;
   }
   /* large text on a narrow screen: the voice's numbers go under its buttons */
-  .list {
+  .sets :global(.divided) {
     container-type: inline-size;
   }
   @container (max-width: 14rem) {
@@ -550,7 +477,7 @@
       display: flex;
       flex-wrap: wrap;
     }
-    .vrow > div[style] {
+    .info {
       order: 1;
       flex: 1 1 100%;
     }

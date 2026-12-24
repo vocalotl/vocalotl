@@ -8,18 +8,16 @@
   import type { CheckSummary, SessionPlace } from '../lib/sessionview';
   import type { Session } from '../lib/storage';
   import Button from '../design/Button.svelte';
-  import DisclosureChip from '../design/DisclosureChip.svelte';
+  import Chip from '../design/Chip.svelte';
+  import TextLink from '../design/TextLink.svelte';
+  import Badge from '../design/Badge.svelte';
   import PassageMark from './PassageMark.svelte';
   import SessionDelete from './SessionDelete.svelte';
   import SessionMenu from './SessionMenu.svelte';
   import SessionNav from './SessionNav.svelte';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Mic from '@lucide/svelte/icons/mic';
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
   let {
     session,
@@ -51,21 +49,24 @@
   let dialog: SessionDelete | undefined = $state();
 </script>
 
+{#snippet mark()}
+  <PassageMark id={session.passage} size={24} />
+{/snippet}
+
 {#if media.compact && saved}
   <div class="toprow">
-    <a class="back" href="#/progress"
-      ><ChevronLeft size={18} aria-hidden="true" />Progress</a
-    >
-    <span class="spacer"></span>
-    <SessionNav older={saved.older} newer={saved.newer} />
-    <SessionMenu {session} ondelete={(w) => dialog?.ask(w)} />
+    <TextLink kind="back" href="#/progress">Progress</TextLink>
+    <div class="topacts">
+      <SessionNav older={saved.older} newer={saved.newer} />
+      <SessionMenu {session} ondelete={(w) => dialog?.ask(w)} />
+    </div>
   </div>
 {/if}
 <div class="pagehead">
   <div class="phead1">
     <div>
       {#if fresh}
-        <div class="sub row">
+        <div class="small muted row">
           <span
             >{sessionDay(session.createdAt)} · {timeOfDay(session.createdAt)} ·
             {source}</span
@@ -73,7 +74,7 @@
         </div>
         <h1 data-testid="session-title">Your result today</h1>
       {:else}
-        <div class="sub">
+        <div class="small muted">
           {#if saved}
             Session {saved.ordinal} of {saved.total} ·
             {timeOfDay(session.createdAt)} · {source}
@@ -83,11 +84,11 @@
         </div>
         <h1 data-testid="session-title">{sessionDay(session.createdAt)}</h1>
       {/if}
-      <span class="ptag" data-testid="session-passage"
-        ><PassageMark id={session.passage} size={24} />{
-          passageInfo(session.passage).name
-        }</span
-      >
+      <div class="ptag">
+        <Badge large picture={mark} data-testid="session-passage"
+          >{passageInfo(session.passage).name}</Badge
+        >
+      </div>
     </div>
     {#if !media.compact && saved}
       <SessionNav older={saved.older} newer={saved.newer} />
@@ -96,38 +97,27 @@
   <span class="spacer"></span>
   <div class="right">
     <div class="acts">
-      <DisclosureChip
+      <Chip
         open={checksOpen}
         controls="checks-panel"
         tone={checks.attention ? 'warn' : 'ok'}
         data-testid="checks-chip"
         onclick={onchecks}
       >
-        {#if checks.attention}
-          <span class="mark warn"
-            ><TriangleAlert size={16} aria-hidden="true"
-          /></span>
-        {:else}
-          <span class="mark ok"
-            ><CircleCheck size={16} aria-hidden="true"
-          /></span>
-        {/if}
         {checks.fine} of {checks.tiles.length}
         {media.compact ? '' : 'checks '}fine
-        <span class="mark muted"
-          ><ChevronDown size={16} aria-hidden="true"
-        /></span>
-      </DisclosureChip>
+      </Chip>
       {#if compareOpen !== undefined}
-        <DisclosureChip
+        <Chip
           open={compareOpen}
           controls="cmp"
-          tone="accent"
+          tone="more"
+          icon={ArrowLeftRight}
           onclick={oncompare}
           data-testid="compare-chip"
         >
-          <ArrowLeftRight size={16} aria-hidden="true" />Compare with latest
-        </DisclosureChip>
+          Compare with latest
+        </Chip>
       {/if}
     </div>
     {#if !media.compact && fresh}
@@ -179,23 +169,9 @@
   .pagehead h1 {
     display: block;
     margin: 0;
-    font-size: var(--fs-2xl);
-  }
-  .sub {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
   }
   .ptag {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-icon);
-    height: 32px;
     margin-top: var(--sp-2);
-    padding: 0 var(--sp-3) 0 var(--sp-1);
-    border-radius: var(--r-full);
-    background: var(--surface-2);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
   }
   .phead1 {
     display: flex;
@@ -222,30 +198,15 @@
   }
   .toprow {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-1);
   }
-  .back {
-    display: inline-flex;
+  .topacts {
+    display: flex;
     align-items: center;
     gap: var(--sp-1);
-    min-height: var(--touch);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    text-decoration: none;
-  }
-  .back:focus-visible {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-  .mark {
-    display: contents;
-  }
-  .ok {
-    color: var(--ok);
-  }
-  .warn {
-    color: var(--warn);
+    margin-left: auto;
   }
   @media (max-width: 639px) {
     .pagehead {

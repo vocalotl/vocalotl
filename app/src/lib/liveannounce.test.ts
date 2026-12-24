@@ -87,3 +87,36 @@ describe('settling', () => {
     });
   });
 });
+
+describe('a reading at a band edge', () => {
+  type Row = { state: 'none' | 'reading'; verdict?: 'usual' | 'higher' };
+  const row = (verdict: 'usual' | 'higher'): Row => ({
+    state: 'reading',
+    verdict,
+  });
+  const settle = () =>
+    new Settle<Row>(
+      { state: 'none' },
+      1000,
+      (a, b) => a.state === b.state && a.verdict === b.verdict,
+      (a, b) => a.state === b.state,
+    );
+
+  it('is shown a hold after it first came, however often its verdict changes meanwhile', () => {
+    const s = settle();
+    for (let t = 0; t < 1000; t += 200)
+      expect(s.update(row(t % 400 ? 'higher' : 'usual'), t).state).toBe('none');
+    expect(s.update(row('higher'), 1000)).toEqual(row('higher'));
+  });
+
+  it('then changes its verdict only once the new one has held', () => {
+    const s = settle();
+    s.update(row('usual'), 0);
+    s.update(row('usual'), 1000);
+    expect(s.update(row('higher'), 1200)).toEqual(row('usual'));
+    expect(s.update(row('usual'), 1400)).toEqual(row('usual'));
+    expect(s.update(row('higher'), 1600)).toEqual(row('usual'));
+    expect(s.update(row('higher'), 2500)).toEqual(row('usual'));
+    expect(s.update(row('higher'), 2600)).toEqual(row('higher'));
+  });
+});

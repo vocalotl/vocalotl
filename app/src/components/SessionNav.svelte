@@ -2,7 +2,7 @@
   // Previous and next session of a session page; an end of the list is a disabled button.
   import type { Session } from '../lib/storage';
   import { sessionDay } from '../lib/dates';
-  import RoundButton from '../design/RoundButton.svelte';
+  import IconButton from '../design/IconButton.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
@@ -28,15 +28,15 @@
   {#each steps as { s, name, icon, testid } (name)}
     {#if s}
       {@const label = `${name}, ${sessionDay(s.createdAt)}`}
-      <RoundButton
+      <IconButton
+        round
         {icon}
         {label}
-        title={label}
         href="#/session/{s.id}"
         data-testid={testid}
       />
     {:else}
-      <RoundButton {icon} label="{name} (none)" disabled />
+      <IconButton round {icon} label="{name} (none)" disabled />
     {/if}
   {/each}
 </div>

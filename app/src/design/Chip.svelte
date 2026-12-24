@@ -1,7 +1,12 @@
 <script lang="ts">
-  // Filter chip (design system): `aria-pressed`; neutral chips show a check when on; `group` chips are tinted with the
-  // group colour and carry its glyph (circle = female, triangle = male). `count` is part of the accessible name.
+  // A pill to press. A filter (`aria-pressed`): neutral chips show a check when on; `group` chips are tinted with the
+  // group colour and carry its glyph (circle = female, triangle = male); `count` is part of the accessible name. With
+  // `controls` it opens and closes that panel of the page instead (`aria-expanded`), and its `tone` says how the panel's
+  // subject is: `ok` or `warn`, with their icon and a chevron, or `more` for a plain action.
   import Check from '@lucide/svelte/icons/check';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import type { Component, Snippet } from 'svelte';
   import GroupMark from './GroupMark.svelte';
   let {
@@ -9,38 +14,66 @@
     group,
     count,
     icon: Icon,
+    controls,
+    open = false,
+    tone = 'ok',
     children,
     ...rest
   }: {
     pressed?: boolean;
     group?: 'female' | 'male';
     count?: number | string;
-    /** Shown while the chip is off (a check takes its place when it is on). */
+    /** A filter shows it while off (a check takes its place when it is on); a `more` chip shows it always. */
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
+    controls?: string;
+    open?: boolean;
+    tone?: 'ok' | 'warn' | 'more';
     children: Snippet;
     [k: string]: unknown;
   } = $props();
+  const Lead = $derived(
+    Icon ??
+      (tone === 'ok' ? CircleCheck : tone === 'warn' ? TriangleAlert : null),
+  );
 </script>
 
-<button
-  type="button"
-  class="chip {group ?? ''}"
-  aria-pressed={pressed}
-  onclick={() => (pressed = !pressed)}
-  {...rest}
->
-  {#if group}
-    <GroupMark {group} />
-  {:else if pressed}
-    <Check size={16} aria-hidden="true" />
-  {:else if Icon}
-    <Icon size={16} aria-hidden="true" />
-  {/if}
-  {@render children()}
-  {#if count !== undefined}
-    <span class="count">{count}</span>
-  {/if}
-</button>
+{#if controls}
+  <button
+    type="button"
+    {...rest}
+    class="chip opens {tone}"
+    aria-expanded={open}
+    aria-controls={controls}
+  >
+    {#if Lead}
+      <span class="lead"><Lead size={16} aria-hidden="true" /></span>
+    {/if}
+    {@render children()}
+    {#if tone !== 'more'}
+      <span class="chev"><ChevronDown size={16} aria-hidden="true" /></span>
+    {/if}
+  </button>
+{:else}
+  <button
+    type="button"
+    class="chip {group ?? ''}"
+    aria-pressed={pressed}
+    onclick={() => (pressed = !pressed)}
+    {...rest}
+  >
+    {#if group}
+      <GroupMark {group} />
+    {:else if pressed}
+      <Check size={16} aria-hidden="true" />
+    {:else if Icon}
+      <Icon size={16} aria-hidden="true" />
+    {/if}
+    {@render children()}
+    {#if count !== undefined}
+      <span class="count">{count}</span>
+    {/if}
+  </button>
+{/if}
 
 <style>
   .chip {
@@ -79,6 +112,39 @@
   .chip.male[aria-pressed="true"] {
     background: var(--male-band);
     border-color: var(--male);
+  }
+  .opens {
+    min-height: var(--touch);
+    border-color: var(--ok);
+    text-align: left;
+    white-space: normal;
+  }
+  .opens.warn {
+    border-color: var(--warn);
+  }
+  .opens.more {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .opens.more:hover:where(:not(:disabled)) {
+    background: var(--surface-2);
+  }
+  .opens:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .lead,
+  .chev {
+    display: contents;
+  }
+  .ok .lead {
+    color: var(--ok);
+  }
+  .warn .lead {
+    color: var(--warn);
+  }
+  .chev {
+    color: var(--text-muted);
   }
   .count {
     color: var(--text-muted);
