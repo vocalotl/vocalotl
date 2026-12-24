@@ -431,6 +431,7 @@
       <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
         <Axis part="track" thin x1={8} x2={88} y1={30} y2={30} />
         <Axis part="tick" strong x={48} y={16} text-anchor="middle">Start</Axis>
+        <Axis part="name" fixed x={48} y={42} text-anchor="middle">Fixed</Axis>
       </svg>
       Thin track, strong tick
     </p>
