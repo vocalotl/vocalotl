@@ -145,7 +145,7 @@ jobs:
           gh release download $REL -R $DATA_REPO -p "live_breath_equiv_*.r${RUN_ID}.jsonl.gz" -D cv --clobber
           ls cv | wc -l
           sha256sum cv/* | cut -c1-64 | sort | sha256sum
-          python3 -I bench/livevq/equiv_score.py cv/*.jsonl.gz | tee live_breath_equiv.txt
+          python3 -I bench/livevq/equiv_score.py cv/*.jsonl.gz > live_breath_equiv.txt
           rm -rf cv
           sha256sum live_breath_equiv.txt
       - name: Nothing private in what is uploaded

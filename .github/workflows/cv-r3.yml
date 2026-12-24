@@ -30,7 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
-          python3 -I data/validation/scripts/cv_r3.py cv_r3_counts.json --datasets "${{ inputs.datasets }}" --drop-out drop_clients.json --upload-tag cv-r3 --work work_r3 | tee cv_r3.log
+          python3 -I data/validation/scripts/cv_r3.py cv_r3_counts.json --datasets "${{ inputs.datasets }}" --drop-out drop_clients.json --upload-tag cv-r3 --work work_r3 > cv_r3.log
       - name: Nothing private in what is uploaded
         run: python3 -I bench/private_out.py cv_r3_counts.json
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,57 @@
+# How wide the shown range of Heard as has to be (docs/research/prereg-heard-factors.md). Nothing is measured: the takes are those of
+# the narrow-band study. Common Voice takes and development sessions stay in this job; only the pooled tables leave it.
+name: band-heard-factors
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: factors (as registered) or factors2 (Amendment 1)
+        type: choice
+        options: [factors, factors2]
+permissions:
+  contents: read
+  actions: read
+env:
+  DATA_REPO: vocalotl/vocalotl-data
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet numpy pandas scipy
+      - name: The public takes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for r in 51461951483 51472965052 51483796126; do
+            gh run download "$r" -R "$GITHUB_REPOSITORY" -p 'results-*' -D "in/$r"
+          done
+      - name: Score (tables only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          set -euo pipefail
+          umask 077
+          P="$RUNNER_TEMP/priv"
+          mkdir -p "$P/cv" "$P/sessions" out
+          gh release download cv-bandheard -R $DATA_REPO -p "bandheard_cv_*.r51461951483.jsonl" -D "$P/cv"
+          gh release download cv-bandheard2 -R $DATA_REPO -p "bandheard2_cv_*.r51483796126.jsonl" -D "$P/cv"
+          gh release download cv-sessions -R $DATA_REPO -p 'sessions_dev_*-*_*of*.jsonl' -D "$P/sessions"
+          find "$P/sessions" -type f -regextype posix-extended ! -regex '.*/sessions_dev_[a-z]+-[0-9a-f]{8}_[0-9]+of[0-9]+\.jsonl' -delete
+          python3 -I "bench/bandheard/$SCRIPT.py" "out/$SCRIPT.md" "out/$SCRIPT.json" --sessions "$P"/sessions/*.jsonl --rows in/*/*/*.jsonl "$P"/cv/*.jsonl > "$P/log" 2>&1 \
+            || { grep -E '^[A-Za-z]*(Error|Exception)|line [0-9]+, in' "$P/log" | grep -oE '^[A-Za-z]*(Error|Exception)|line [0-9]+' ; exit 1; }
+          rm -rf "$P"
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: heard-${{ inputs.script }}
+          path: out/

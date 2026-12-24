@@ -66,3 +66,24 @@ Counts of people rounded down to tens; a share with under 10 takes on one side i
 - "Dull voice" is the voice most often taken for a microphone. Criterion 3 holds (55 %).
 - Low end: criterion 4 holds (85 %).
 - All five: 40 %.
+
+## Amendment 1 (2026-12-24, before any feature or result was looked at)
+
+The first explore run (51503928673) was stopped before it ended; nothing of it was read. An independent review of `band-heard-results.md` asked for harder cases. They are added to both sets; the rest above stands.
+
+**More versions with the high end cut** (criterion 1, counted where the estimate is truly shifted, as all others):
+
+- 6 and 6.5 kHz, steep.
+- The 3.9 kHz link with hiss added after it, 25 dB under the voice. Noise after a cut can hide it.
+- Two low-bitrate phone codecs: GSM full rate (8 kHz) and Opus at 12 kbit/s. Opus keeps most of the band; whether it shifts the estimate is not known.
+- 3.9 kHz gentle on a take with noise (18 dB), followed by noise suppression (up to 20 dB per band), or by automatic gain (up to 20 dB, within about a second). Phones and browsers do both.
+
+**Criterion 5 also covers** the noisy take with noise suppression, and with automatic gain, and no cut. Each of the three is judged alone, on takes whose estimate is not truly shifted: at most 5 % are told of a cut.
+
+**Known about today's check:** on 16 kHz audio it cannot report an end above 5.0 kHz (none of 540 LibriSpeech takes with a true cut at 7 kHz).
+
+**Simulated as well:** the suppression and the gain are filters of ffmpeg (`afftdn`, `dynaudnorm`), not those of a phone. AMR, the codec of older mobile calls, is not covered: our tools cannot encode it.
+
+**Privacy**, instead of the paragraph above: shares and numbers are written by `bench/private_out.py`, which gives a range where under 10 private people could be meant. A rate over several versions per person is rounded to 5 % in that case. DAPS is public and is given in counts.
+
+**Expected:** hiss after the link is missed most (criterion 1 now 45 %), and noise suppression is the noise case most often taken for a cut (criterion 5: 60 %). All five: 25 %.

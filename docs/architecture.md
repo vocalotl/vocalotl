@@ -128,16 +128,23 @@ Other work:
 
 ## Decided
 
-1. **Heard as on a poor recording.** The study is `docs/research/band-heard-results.md`. The rules below were **decided after the results** (2026-12-24) and wait for its independent review. They are built in step 5.
+1. **Heard as on a poor recording.** The studies are `docs/research/band-heard-results.md` and, for the range, `docs/research/prereg-heard-factors.md`. The rules were **decided after the results** (2026-12-24) and after an independent review of them. They are built in step 5.
 
-   | Recording                           | Heard as uses       | What the study says                                                                                                                                                                                                                   |
-   | ----------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | band end under 5 kHz                | no estimate (built) | the same                                                                                                                                                                                                                              |
-   | band end from 5 to under 7 kHz      | all but "s"         | not settled. The model was itself trained with "s" left out under 7 kHz                                                                                                                                                               |
-   | band end from 7 kHz                 | all seven           | the shift is 0; the registered class was 5 to 8 kHz as a whole and is not settled                                                                                                                                                     |
-   | noise, 15 to 20 dB; 10 to 19 vowels | all seven           | **departs from the registered rule**, which gives no estimate: every limit on the estimate itself holds, but resonance or vowel spread fails on its own. The page rejects resonance there for judging change, which is a stricter use |
-   | noise, 11 to 15 dB; under 10 vowels | no estimate         | the same                                                                                                                                                                                                                              |
-   | band could not be checked           | all seven, for now  | no rule. The cause is to be removed: `docs/research/prereg-band-check.md`                                                                                                                                                             |
+   | Recording                                  | Heard as uses | What the study says                                                                                                                 |
+   | ------------------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+   | band end under 5 kHz                       | no estimate   | the same                                                                                                                            |
+   | band end from 5 to under 7 kHz             | all but "s"   | not settled. The model was itself trained with "s" left out under 7 kHz                                                             |
+   | band end from 7 kHz                        | all seven     | the shift is 0; the registered class was 5 to 8 kHz as a whole and is not settled                                                   |
+   | 15 to 20 dB, at least 20 vowels            | all seven     | **departs from the registered rule**, which gives no estimate                                                                       |
+   | 10 to 19 vowels, at least 20 dB            | all seven     | **departs from the registered rule**, which gives no estimate                                                                       |
+   | 15 to 20 dB **and** 10 to 19 vowels        | no estimate   | the review: 89 % of men inside the range, under the limit                                                                           |
+   | 15 to 20 dB **and** a band end under 7 kHz | no estimate   | not measured                                                                                                                        |
+   | 11 to 15 dB, or under 10 vowels            | no estimate   | the same                                                                                                                            |
+   | band could not be checked                  | open          | not the same as "fine". The new check decides it, if it holds: `docs/research/prereg-band-check.md`. Until then, all seven as today |
+
+   - **Corrected:** an earlier text here said that Heard as must not use what the page rejects, and that it uses all seven or gives no estimate. Neither is true any more. The page rejects resonance at 15 to 20 dB and with 10 to 19 vowels for judging **change**, where a small error matters. Heard as weighs seven measurements, and every limit on the estimate itself holds there. From 5 to 7 kHz it uses six.
+   - **Noise and vowels are tested apart.** `assessRecording` names noise first, which hides that a take also has few vowels.
+   - **The range follows the case.** It is computed from the measurements used, with a wider error for a poorer recording: `range_factors` in `data/app/constants.json`, generated from the study's result files. It holds 90 % of the person's **next takes**, so the text says "other recordings", not only "your usual result". Good 1.00, 5 to 7 kHz 1.05, 15 to 20 dB 1.05, 10 to 19 vowels 1.30. The map uses the factor of a good take, so its values stay as they are.
 
 2. **Pitch presets** are generated in step 2: the current middle 80 % of each group, to the nearest 5 Hz. Masculine 95 to 145, Androgynous 145 to 175, Feminine 175 to 230.
 3. **Text.** Vowel spread needs 3 vowels, and shows no noise figure under the 5 it was tested with. The noise clause for "s" goes. "Pitch variation" is the one name. No measured value changes.

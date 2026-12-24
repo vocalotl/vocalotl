@@ -18,12 +18,16 @@
     <span class="m"></span>
   </div>
   <div class="ax">
-    <span>−{max}</span><span class="z">0</span><span>+{max} {unit}</span>
+    <span>−{max}</span><span class="z">0</span
+    ><span class="end"
+      >+{max} <span class="u">{unit}</span></span
+    >
   </div>
 </div>
 
 <style>
   .rl {
+    container-type: inline-size;
     margin-top: var(--sp-4);
   }
   .rk {
@@ -69,6 +73,15 @@
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
+  }
+  .end {
+    text-align: right;
+  }
+  /* large text on a narrow screen: the unit takes its own line, under the end of the scale */
+  @container (max-width: 16rem) {
+    .u {
+      display: block;
+    }
   }
   @media (forced-colors: active) {
     .s {

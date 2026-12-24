@@ -16,6 +16,7 @@
   import Collapsible from '../design/Collapsible.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import DisclosureChip from '../design/DisclosureChip.svelte';
+  import FitHeadings from '../design/FitHeadings.svelte';
   import FocusHeader from '../design/FocusHeader.svelte';
   import GroupMark from '../design/GroupMark.svelte';
   import IconBadge from '../design/IconBadge.svelte';
@@ -273,6 +274,13 @@
       <LevelMeter {level} {zone} label="Level, {zone}" />
       <LevelMeter {level} {zone} label="Level, {zone}, thin" thin />
     {/each}
+  </section>
+
+  <section aria-labelledby="g-fit">
+    <h2 id="g-fit">FitHeadings</h2>
+    <FitHeadings>
+      <h3>Headings shrink in a narrow box, so no word is cut</h3>
+    </FitHeadings>
   </section>
 
   <section aria-labelledby="g-card">

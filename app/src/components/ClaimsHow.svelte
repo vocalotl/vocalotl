@@ -40,8 +40,8 @@
       {/each}
     </ul>
     <p class="cap">
-      Same microphone only. False alarms: about 1 in
-      {evidence.changes.false_alarm_one_in}.
+      Same microphone only. False alarms: under 1 in
+      {evidence.changes.false_alarm_under_one_in}.
     </p>
   </Collapsible>
 </div>

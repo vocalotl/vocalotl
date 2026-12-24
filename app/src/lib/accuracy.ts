@@ -1,7 +1,7 @@
 // "How accurate is it?" (`#/accuracy`): its pages, their addresses and where Back goes. Design:
 // docs/design/mockups/accuracy-2.html. Every test figure is in data/app/evidence.json, made from the results files.
 import evidence from '../../../data/app/evidence.json';
-import { pathOf } from './router.svelte';
+import { pathOf, ROUTES } from './router.svelte';
 
 export const figures = evidence;
 export const count = (n: number) => n.toLocaleString('en-US');
@@ -19,7 +19,7 @@ export type Page = keyof typeof PAGES;
 
 export function pageOf(hash: string): Page {
   const sub = pathOf(hash).split('/')[1] ?? '';
-  return sub in PAGES ? (sub as Page) : 'overview';
+  return Object.hasOwn(PAGES, sub) ? (sub as Page) : 'overview';
 }
 
 export function accuracyHref(page: Page = 'overview', ref?: string): string {
@@ -59,7 +59,10 @@ export function backOf(page: Page): Back {
     return { href: from, label: 'How it works' };
   if (page !== 'overview')
     return { href: accuracyHref(), label: PAGES.overview };
-  return from
-    ? { href: from, label: 'Result' }
-    : { href: '#/settings', label: 'Settings' };
+  if (!from) return { href: '#/settings', label: 'Settings' };
+  // a screen of the navigation goes by its name there; a saved take or a fresh one is a result
+  const screen = ROUTES.find(
+    (r) => r.id !== 'home' && r.hash === `#/${pathOf(from)}`,
+  );
+  return { href: from, label: screen?.label ?? 'Result' };
 }

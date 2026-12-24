@@ -354,6 +354,7 @@
       class="stack page"
       class:focusmain={focus}
       class:session={router.route === 'session'}
+      class:accuracy={router.route === 'accuracy'}
       class:wide={
         router.route === 'map' ||
         router.route === 'compare' ||
@@ -600,6 +601,10 @@
   /* the session page uses the mockup's 1080 px content column, padding outside it (header fits one row) */
   .page.session {
     max-width: calc(var(--content-max) + 2 * var(--sp-10));
+  }
+  /* "How accurate is it?": the design's 720 px column, padding outside it */
+  .page.accuracy {
+    max-width: calc(720px + 2 * var(--sp-10));
   }
   .page.focusmain {
     max-width: 760px;

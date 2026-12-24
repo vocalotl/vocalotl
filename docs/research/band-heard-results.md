@@ -113,3 +113,21 @@ No outcome changes.
 - **Pitch on a phone band.** Over all takes the median pitch of the male group reads 1.6 semitones too high (0.42 noise bands). A figure of 1.8 given in the report to the lead came from the public takes of the first run only.
 - **"8 of 10 cells"** under "How the decision came about" counts two cells of wide-band Bluetooth, which is not part of the class from 5 to 8 kHz. Within the class it is 6 of 8. The outcome is the same.
 - **What the app does with this** was decided after the results and departs from them in part: `docs/architecture.md`, "Decided".
+
+## Range (2026-12-24): how much wider for a poorer recording
+
+Registration: `prereg-heard-factors.md` with Amendment 1. Runs 51510920310 and 51512534438. Tables: `bench/bandheard/results/factors.md`, `factors2.md`. The factor multiplies the measurement error the range is drawn from; it is the smallest at which women and men together hold 90 %.
+
+| Recording             | Usual voice: factor | Next take: factor | Next take, factor 1: women, men | With the factor: women, men |
+| --------------------- | ------------------- | ----------------- | ------------------------------- | --------------------------- |
+| good                  | 0.75                | **1.00**          | 93 to 95 %, 88 %                | the same                    |
+| 5 to 7 kHz, without s | 0.90                | **1.05**          | 91 to 95 %, 87 %                | 92 to 95 %, 88 %            |
+| 15 to 20 dB           | 0.85                | **1.05**          | 93 to 95 %, 87 %                | 93 to 96 %, 89 %            |
+| 10 to 19 vowels       | 1.15                | **1.30**          | 86 to 90 %, 80 %                | 91 to 94 %, 88 %            |
+
+- **Two meanings.** Does the range hold the person's usual voice, or their next take, which has an error of its own? The review's 87 to 88 % is what men get for the next take. For the usual voice the range was wide enough all along, except with few vowels.
+- **Chosen after the results:** the next take, with the larger factor of the two sets of sessions. It holds the usual voice as well: men in 92 % or more, with few vowels in at least 88 %; women always more.
+- **Women hold more than men in every case.** One factor leaves men 1 to 3 points under 90 %.
+- **Map voices:** the range is drawn around all their speech and holds a new take in 96 % or more. Nothing changes there.
+- **The seven measurements** keep their error as it is (men 91 to 96 %, women 88 % or more), except vowel spread (women 87 %): factor 1.10.
+- **Limits:** about 70 women and 240 men have two good sessions, and only of Common Voice, often on one device. Two weak points at once (noise and a narrow band) were not measured.

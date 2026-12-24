@@ -159,6 +159,10 @@
   );
   const axis = $derived(timeAxis(domain, pw));
   const sel = $derived(pts.find((p) => p.id === selected) ?? null);
+  // one reason is written out, so that neighbours cannot print on each other: the selected point's, else the latest
+  const reasoned = $derived(
+    sel?.why ? sel : [...pts].reverse().find((p) => p.why),
+  );
   const tipOn = $derived(sel !== null && origin === kind);
   const card = $derived(sel ? tipOf(sel.id) : null);
   const dateStr = (t: number) => dateText(t, { year: 'always' });
@@ -235,8 +239,15 @@
     selected = pts[j]?.id ?? null;
     origin = kind;
   }
+  // and every other reason, with its date
+  const unsaid = $derived(
+    pts
+      .filter((p) => p.why && p !== sel)
+      .map((p) => ` ${dateStr(p.t)}. Not compared: ${REASON_TEXT[p.why!]}.`)
+      .join(''),
+  );
   const label = $derived(
-    `${title} over time, ${pts.length} sessions. Left and right arrow keys move between sessions; Enter opens the selected one.${sel ? ` ${summary(sel)}` : ''}`,
+    `${title} over time, ${pts.length} sessions. Left and right arrow keys move between sessions; Enter opens the selected one.${sel ? ` ${summary(sel)}` : ''}${unsaid}`,
   );
   // The card sits left of the hovered point (right of it near the left edge), under the dot, never over it.
   const tipX = $derived(sel ? ML + x(sel.t) : 0);
@@ -420,7 +431,7 @@
               r={i === pts.length - 1 ? 7 : 5.5}
               data-testid={p.why ? `hollow-${kind}` : undefined}
             />
-            {#if p.why}
+            {#if p.why && p === reasoned}
               <text
                 class="hlab"
                 x={Math.min(x(p.t), pw - 4)}
