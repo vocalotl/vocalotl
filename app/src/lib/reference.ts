@@ -55,7 +55,9 @@ export function nearestVoices(
   scale: number,
   k = 5,
 ): Nearby[] {
-  if (!ref.n || !ref.clip || !(f0 > 0) || !(scale > 0)) return [];
+  if (!ref.n || !ref.clip || !(f0 > 0)) return [];
+  // no resonance (NaN, `resonanceOf`): nearest by pitch alone
+  const byPitch = !(scale > 0);
   const lf = ref.f0.map(Math.log);
   const ls = ref.scale.map(Math.log);
   const stat = (v: number[]) => {
@@ -66,13 +68,16 @@ export function nearestVoices(
   const a = stat(lf);
   const b = stat(ls);
   const x = (Math.log(f0) - a.m) / a.sd;
-  const y = (Math.log(scale) - b.m) / b.sd;
+  const y = byPitch ? 0 : (Math.log(scale) - b.m) / b.sd;
   const out: Nearby[] = [];
   for (let i = 0; i < ref.n; i++) {
     if (!ref.clip[i]) continue;
     out.push({
       index: i,
-      dist: Math.hypot((lf[i] - a.m) / a.sd - x, (ls[i] - b.m) / b.sd - y),
+      dist: Math.hypot(
+        (lf[i] - a.m) / a.sd - x,
+        byPitch ? 0 : (ls[i] - b.m) / b.sd - y,
+      ),
     });
   }
   return out.sort((p, q) => p.dist - q.dist || p.index - q.index).slice(0, k);

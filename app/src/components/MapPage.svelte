@@ -11,6 +11,7 @@
   import { perception } from '../lib/perceptionStore.svelte';
   import { goalState } from '../lib/goalStore.svelte';
   import { startAndLatest } from '../lib/goal';
+  import { resonanceOf } from '../lib/quality';
 
   let { reference }: { reference: Reference | null } = $props();
   // The map shows you from your latest saved session, and the earlier ones as a faded trail.
@@ -59,15 +60,17 @@
     const latest = all[at];
     if (latest) {
       const c = latest.result.cues;
+      const r = resonanceOf(latest.result);
       result = latest.result;
       hasAudio = !!latest.audio;
       user = {
         id: latest.id,
         date: latest.createdAt,
         f0: c.f0MedianHz,
-        scale: c.scale,
+        scale: r.scale,
         f0Ci: c.f0MedianCi,
-        ci: c.scaleCi,
+        ci: r.ci ?? [NaN, NaN],
+        why: r.why,
       };
       past = all
         .slice(at + 1, at + 31)
@@ -75,15 +78,15 @@
         .map((s) => ({
           id: s.id,
           f0: s.result.cues.f0MedianHz,
-          scale: s.result.cues.scale,
+          scale: resonanceOf(s.result).scale,
           date: s.createdAt,
         }));
     }
     if (goalState.goal) {
       const b = startAndLatest(goalState.goal, all).base;
-      const c = b?.result.cues;
-      if (c && Number.isFinite(c.f0MedianHz) && Number.isFinite(c.scale))
-        start = { f0: c.f0MedianHz, scale: c.scale };
+      const f0 = b?.result.cues.f0MedianHz ?? NaN;
+      const scale = b ? resonanceOf(b.result).scale : NaN;
+      if (Number.isFinite(f0) && Number.isFinite(scale)) start = { f0, scale };
     }
     sessionsRead = true;
   });

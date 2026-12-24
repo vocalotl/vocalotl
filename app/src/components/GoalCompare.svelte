@@ -19,6 +19,7 @@
   import {
     bandFromFavs,
     partCi,
+    partValue,
     targetBand,
     toggleFav,
     withBand,
@@ -51,23 +52,31 @@
   });
   const latest = $derived(sessions[0] ?? null);
   const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
-  const you = $derived(
+  const latestF0 = $derived(
     latest && Number.isFinite(latest.result.cues.f0MedianHz)
-      ? {
-          f0: latest.result.cues.f0MedianHz,
-          sc: latest.result.cues.scale,
-          f0ci: partCi(latest.result.cues, 'f0'),
-          scci: partCi(latest.result.cues, 'sc'),
-        }
+      ? latest.result.cues.f0MedianHz
       : null,
   );
+  // where the page rejects the latest resonance, you are not on the map and only your pitch centres the sets
+  const you = $derived.by(() => {
+    if (!latest || latestF0 === null) return null;
+    const sc = partValue(latest.result, 'sc');
+    return Number.isFinite(sc)
+      ? {
+          f0: latestF0,
+          sc,
+          f0ci: partCi(latest.result, 'f0'),
+          scci: partCi(latest.result, 'sc'),
+        }
+      : null;
+  });
   const tf = $derived(targetBand(goal, 'f0'));
   const ts = $derived(targetBand(goal, 'sc'));
   // the sets centre on the target, else on you, else on the typical voice
   const centre = $derived({
     f0: tf
       ? Math.sqrt(tf[0] * tf[1])
-      : (you?.f0 ?? (reference?.n ? median(reference.f0) : 175)),
+      : (latestF0 ?? (reference?.n ? median(reference.f0) : 175)),
     sc: ts
       ? (ts[0] + ts[1]) / 2
       : (you?.sc ?? (reference?.n ? median(reference.scale) : 1.03)),

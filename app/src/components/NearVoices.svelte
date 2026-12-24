@@ -4,6 +4,7 @@
   // one more digit.
   import { nearestVoices, type Reference } from '../lib/reference';
   import { semitones } from '../lib/units';
+  import { REASON_TEXT, type Reason } from '../lib/quality';
   import { roundRows } from '../lib/rounding';
   import GroupMark from '../design/GroupMark.svelte';
   import ClipButton from './ClipButton.svelte';
@@ -16,12 +17,15 @@
     reference,
     f0,
     scale,
+    why = null,
     title,
     sessionId,
   }: {
     reference: Reference;
     f0: number;
     scale: number;
+    /** Why the page rejects your resonance (`scale` is then NaN): the voices are near by pitch alone. */
+    why?: Reason | null;
     title: string;
     /** The session these voices are near: the Map opened by "Show on map" keeps it focused. */
     sessionId?: string;
@@ -68,6 +72,11 @@
         <span class="xs muted num">{rows.length}</span>
         <span class="chev"><ChevronDown size={20} aria-hidden="true" /></span>
       </summary>
+      {#if why}
+        <p class="small muted" data-testid="near-by-pitch">
+          {REASON_TEXT[why]}: near you by pitch only.
+        </p>
+      {/if}
       <ol class="list">
         {#each rows as r (r.i)}
           <li class="li">

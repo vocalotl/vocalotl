@@ -5,7 +5,7 @@ import { dateText } from './dates';
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale';
 import { reliableChange, setupOf, direction, type Change } from './change';
 import { noiseRel } from './measures';
-import { excludedReason, type Reason } from './quality';
+import { excludedReason, resonanceOf } from './quality';
 import type { Session } from './storage';
 
 export type Kind = 'pitch' | 'scale';
@@ -31,11 +31,9 @@ export interface Pt {
   hi: number | null;
   /** Semitones of F0 above the baseline (resonance tooltips). */
   f0St: number | null;
-  /** Why this point is left out of the line, trend and baseline (a recording problem: "Not compared · reason"); the chart draws it hollow. */
-  why?: Reason | null;
 }
 
-/// Points of one chart, oldest first. Pitch leaves out sessions without a measured pitch.
+/// Points of one chart, oldest first. Pitch leaves out sessions without a measured pitch, resonance those the page rejects it for.
 export function series(oldestFirst: Session[], kind: Kind): Pt[] {
   const base = baselineF0(oldestFirst);
   const out: Pt[] = [];
@@ -58,14 +56,11 @@ export function series(oldestFirst: Session[], kind: Kind): Pt[] {
         lo: c.f0MedianCi?.[0] ?? null,
         hi: c.f0MedianCi?.[1] ?? null,
       });
-    } else
-      out.push({
-        ...common,
-        v: c.scale,
-        lo: c.scaleCi[0],
-        hi: c.scaleCi[1],
-        why: excludedReason(s.result, 'scale'),
-      });
+    } else {
+      const r = resonanceOf(s.result);
+      if (r.why) continue;
+      out.push({ ...common, v: r.scale, lo: r.ci![0], hi: r.ci![1] });
+    }
   }
   return out;
 }

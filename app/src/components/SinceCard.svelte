@@ -76,7 +76,7 @@
               <Sparkline
                 showBand={false}
                 points={sum.points}
-                label="Resonance over {sum.points.length} {sum.points.length === 1 ? 'session' : 'sessions'}, latest {sum.latest.result.cues.scale.toFixed(2)}"
+                label="Resonance over {sum.points.length} {sum.points.length === 1 ? 'session' : 'sessions'}{sum.points.length ? `, latest ${sum.points[sum.points.length - 1].v.toFixed(2)}` : ''}"
               />
             {/if}
           </div>

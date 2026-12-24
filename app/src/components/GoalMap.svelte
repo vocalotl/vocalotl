@@ -302,6 +302,7 @@
         fill="var(--you)"
         stroke="var(--you-ring)"
         stroke-width="2.5"
+        data-testid="goal-map-you"
       />
       <g
         transform="translate({Math.min(cx + 14, W - P.r - 44)} {Math.min(cy + 24, h - P.b - 8)})"

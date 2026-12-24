@@ -7,7 +7,6 @@
   import { cubicOut } from 'svelte/easing';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { tweenMs } from '../lib/motion';
-  import { REASON_TEXT } from '../lib/quality';
   import type { Spread } from '../lib/bands';
   import {
     timeAxis,
@@ -43,6 +42,7 @@
     selected = $bindable(null),
     origin = $bindable(null),
     tipOf,
+    empty = 'No sessions in this period.',
     onopen,
   }: {
     kind: Kind;
@@ -71,6 +71,8 @@
       when: string;
       items: { label: string; value: string; range: string }[];
     } | null;
+    /** Said where there is no point to draw. */
+    empty?: string;
     onopen: (id: string) => void;
   } = $props();
 
@@ -142,12 +144,8 @@
   });
   const startLabY = $derived(labInside(startY));
   const mx = $derived(pw + 14);
-  // a point a recording problem leaves out (`Pt.why`) is hollow, labelled with the reason, and not on the line
   const line = $derived(
-    pts
-      .filter((p) => !p.why)
-      .map((p, i) => `${i ? 'L' : 'M'}${x(p.t)} ${ys(p.v)}`)
-      .join(' '),
+    pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)} ${ys(p.v)}`).join(' '),
   );
   const axis = $derived(timeAxis(domain, pw));
   const sel = $derived(pts.find((p) => p.id === selected) ?? null);
@@ -159,7 +157,7 @@
       ? ` (95% range ${f(p.lo)} to ${f(p.hi)})`
       : '';
   const summary = (p: Pt) =>
-    `${dateStr(p.t)}: ${title.toLowerCase()} ${f(p.v)}${unit ? ` ${unit}` : ''}${rangeStr(p)}${p.why ? `. Not compared: ${REASON_TEXT[p.why]}` : ''}.`;
+    `${dateStr(p.t)}: ${title.toLowerCase()} ${f(p.v)}${unit ? ` ${unit}` : ''}${rangeStr(p)}.`;
 
   let pointer = $state<'mouse' | 'touch'>('mouse');
   function nearest(clientX: number, el: Element): Pt | null {
@@ -406,29 +404,17 @@
             {/if}
             <circle
               class="dot"
-              class:other={other.has(p.id) || !!p.why}
+              class:other={other.has(p.id)}
               cx={x(p.t)}
               cy={ys(p.v)}
               r={i === pts.length - 1 ? 7 : 5.5}
-              data-testid={p.why ? `hollow-${kind}` : undefined}
             />
-            {#if p.why}
-              <text
-                class="hlab"
-                x={Math.min(x(p.t), pw - 4)}
-                y={ys(p.v) < 22 ? ys(p.v) + 24 : ys(p.v) - 14}
-                text-anchor={x(p.t) > pw - 40 ? 'end' : 'middle'}
-                aria-hidden="true"
-                data-testid="hollow-label-{kind}"
-                >{REASON_TEXT[p.why]}</text
-              >
-            {/if}
           </g>
         {/each}
       </g>
     </svg>
     {#if pts.length === 0}
-      <p class="none muted small">No sessions in this period.</p>
+      <p class="none muted small">{empty}</p>
     {/if}
     {#if sel && tipOn && card}
       <div
@@ -567,11 +553,6 @@
     stroke-width: 1.5;
     stroke-dasharray: 2 2;
     opacity: 0.8;
-    pointer-events: none;
-  }
-  .hlab {
-    fill: var(--text-muted);
-    font-size: 11px;
     pointer-events: none;
   }
   .dot.other {

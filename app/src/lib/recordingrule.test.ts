@@ -341,15 +341,9 @@ describe('an excluded resonance makes no claim', () => {
       ).scale.verdict,
     ).toBe('up');
   });
-  it('progress: the point carries the reason, the trend skips resonance, the baseline skips it', () => {
-    expect(series([a, b], 'scale').map((p) => p.why ?? null)).toEqual([
-      null,
-      'noise',
-    ]);
-    expect(series([a, b], 'pitch').map((p) => p.why ?? null)).toEqual([
-      null,
-      null,
-    ]);
+  it('progress: no resonance point for the take, the trend skips resonance, the baseline skips it', () => {
+    expect(series([a, b], 'scale').map((p) => p.id)).toEqual(['a']);
+    expect(series([a, b], 'pitch').map((p) => p.id)).toEqual(['a', 'b']);
     expect(trends([a, b]).some((t) => t.kind === 'scale')).toBe(false);
     expect(
       trends([

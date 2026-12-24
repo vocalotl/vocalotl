@@ -11,7 +11,8 @@ export interface ListRow {
   /** Semitones from you: [estimate, at your upper end, at your lower end]. */
   st: [number, number, number];
   /** Scale difference from you: [estimate, at your upper end, at your lower end]. */
-  sc: [number, number, number];
+  /** Null when your own resonance is rejected: nothing to differ from. */
+  sc: [number, number, number] | null;
   clip: string;
   dur: number;
   corpus: string;
@@ -44,12 +45,15 @@ export function closestList(
   const b = std(ls);
   const yf = Math.log(you.f0);
   const ys = Math.log(you.scale);
+  const byPitch = !Number.isFinite(you.scale);
   const idx: { i: number; d: number }[] = [];
   for (let i = 0; i < ref.n; i++)
     if (mask[i])
       idx.push({
         i,
-        d: ((lf[i] - yf) / a.sd) ** 2 + ((ls[i] - ys) / b.sd) ** 2,
+        d:
+          ((lf[i] - yf) / a.sd) ** 2 +
+          (byPitch ? 0 : ((ls[i] - ys) / b.sd) ** 2),
       });
   idx.sort((p, q) => p.d - q.d || p.i - q.i);
   const fCi = you.f0Ci ?? [you.f0, you.f0];
@@ -63,11 +67,13 @@ export function closestList(
       semitones(ref.f0[i], fCi[1]),
       semitones(ref.f0[i], fCi[0]),
     ],
-    sc: [
-      ref.scale[i] - you.scale,
-      ref.scale[i] - sCi[1],
-      ref.scale[i] - sCi[0],
-    ],
+    sc: byPitch
+      ? null
+      : [
+          ref.scale[i] - you.scale,
+          ref.scale[i] - sCi[1],
+          ref.scale[i] - sCi[0],
+        ],
     clip: ref.clip?.[i] ?? '',
     dur: ref.dur?.[i] ?? 0,
     corpus: ref.corpus?.[i] ?? '',

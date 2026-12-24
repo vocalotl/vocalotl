@@ -130,8 +130,10 @@
   const dSt = $derived(
     user && i >= 0 ? compareRatio(reference.f0[i] / user.f0).semitones : 0,
   );
+  // false where the page rejects your resonance: the voices are compared with you by pitch alone
+  const res = $derived(!!user && Number.isFinite(user.scale));
   const dPct = $derived(
-    user && i >= 0 ? (reference.scale[i] - user.scale) * 100 : 0,
+    res && user && i >= 0 ? (reference.scale[i] - user.scale) * 100 : 0,
   );
   const sign = (v: number, d: number) => {
     const r = Number(v.toFixed(d));
@@ -145,6 +147,7 @@
       Math.abs(dPct) < 2
         ? ''
         : `${Math.abs(dPct) < 8 ? 'slightly ' : ''}${dPct > 0 ? 'brighter' : 'darker'} resonance`;
+    if (!res) return p ? `${p} than you.` : 'About the same pitch as you.';
     if (!p && !r) return 'About the same pitch and resonance as you.';
     if (!p) return `About the same pitch, and ${r} than you.`;
     if (!r) return `${p}, about the same resonance as you.`;
@@ -176,7 +179,7 @@
       : null,
   );
   const pctRange = $derived(
-    user && i >= 0
+    res && user && i >= 0
       ? [
           (reference.scale[i] - user.ci[1]) * 100,
           (reference.scale[i] - user.ci[0]) * 100,
@@ -328,7 +331,7 @@
         <span class="sm muted">%</span>
         {#if user}
           <div class="xs muted" data-testid="vs-you">
-            {sign(dSt, 1)} st · {sign(dPct, 0)} pts vs you
+            {sign(dSt, 1)} st{res ? ` · ${sign(dPct, 0)} pts` : ''} vs you
           </div>
         {/if}
       </div>
@@ -411,14 +414,16 @@
             {sign(stRange[0], 1)} to {sign(stRange[1], 1)} st
           </div>
         {/if}
-        <div class="cmp">
-          <span class="muted">Resonance</span>
-          <div class="dbar" aria-hidden="true">
-            <span class="z"></span
-            ><span class="v" style={fill(dPct, 12)}></span>
+        {#if res}
+          <div class="cmp">
+            <span class="muted">Resonance</span>
+            <div class="dbar" aria-hidden="true">
+              <span class="z"></span
+              ><span class="v" style={fill(dPct, 12)}></span>
+            </div>
+            <b class="num" data-testid="cmp-res">{sign(dPct, 0)} pts</b>
           </div>
-          <b class="num" data-testid="cmp-res">{sign(dPct, 0)} pts</b>
-        </div>
+        {/if}
         {#if pctRange}
           <div class="xs muted rng num">
             {sign(pctRange[0], 0)} to {sign(pctRange[1], 0)} pts

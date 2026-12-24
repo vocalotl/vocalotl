@@ -31,6 +31,7 @@
   import { LiveSession, warmUp } from '../lib/liveclient';
   import { HOP_S, reading, type Frame } from '../lib/livepitch';
   import { startAndLatest } from '../lib/goal';
+  import { resonanceOf } from '../lib/quality';
   import { goalState } from '../lib/goalStore.svelte';
   import { listSessions, type AudioRecord } from '../lib/storage';
   import { LocalPlayer } from '../lib/localplayer.svelte';
@@ -105,7 +106,8 @@
         (all) => {
           const f = startAndLatest(goal, all).base?.result?.cues.f0MedianHz;
           if (f && Number.isFinite(f)) startHz = f;
-          startScale = startAndLatest(goal, all).base?.result?.cues.scale ?? null;
+          const b = startAndLatest(goal, all).base?.result;
+          startScale = (b?.cues && resonanceOf(b).scale) || null;
           const medians = all.map((a) => a.result?.cues.f0MedianHz).filter((v): v is number => !!v && Number.isFinite(v));
           if (medians.length) own = [Math.min(...medians), Math.max(...medians)];
           usual = usualBreath(all);

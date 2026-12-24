@@ -9,7 +9,8 @@ import { MEASURES, noiseRel, TEXT } from './measures';
 import type { Cues } from './analysis';
 import type { Reference } from './reference';
 import { passageOf } from './passages';
-import { excludedReason, REASON_TEXT } from './quality';
+import type { AnalysisResult } from './analysis';
+import { excludedReason, REASON_TEXT, resonanceOf } from './quality';
 import type { Session } from './storage';
 
 export type PartId = 'f0' | 'p90' | 'var' | 'sc';
@@ -281,18 +282,20 @@ export const hasAims = (g: Goal | null) =>
 
 // ---- Values of a session
 
-export function partValue(c: Cues, p: PartId): number {
+type Result = Pick<AnalysisResult, 'cues'> & Partial<AnalysisResult>;
+export function partValue(r: Result, p: PartId): number {
+  const c = r.cues;
   return p === 'f0'
     ? c.f0MedianHz
     : p === 'p90'
       ? c.f0P90Hz
       : p === 'var'
         ? c.f0SdSt
-        : c.scale;
+        : resonanceOf(r).scale;
 }
-export function partCi(c: Cues, p: PartId): [number, number] | null {
-  if (p === 'f0') return c.f0MedianCi ?? null;
-  if (p === 'sc') return c.scaleCi ?? null;
+export function partCi(r: Result, p: PartId): [number, number] | null {
+  if (p === 'f0') return r.cues.f0MedianCi ?? null;
+  if (p === 'sc') return resonanceOf(r).ci;
   return null;
 }
 export const startOf = (s: Session | null): Start =>
@@ -301,9 +304,7 @@ export const startOf = (s: Session | null): Start =>
         f0: ok(s.result.cues.f0MedianHz),
         p90: ok(s.result.cues.f0P90Hz),
         var: ok(s.result.cues.f0SdSt),
-        sc: excludedReason(s.result, 'scale')
-          ? undefined
-          : ok(s.result.cues.scale),
+        sc: ok(resonanceOf(s.result).scale),
       }
     : {};
 const ok = (v: number) => (Number.isFinite(v) && v > 0 ? v : undefined);
@@ -394,14 +395,16 @@ export function goalRows(
     const obj: Objective | 'explore' = g.obj ? g.obj[part] : 'explore';
     if (obj !== 'explore' && obj.o === 'ignore') continue;
     const meta = PARTS[part];
-    const b = partValue(base.result.cues, part);
-    const n = partValue(now.result.cues, part);
+    const b = partValue(base.result, part);
+    // the latest result's own number is still printed when it is not compared
+    const n =
+      part === 'sc' ? now.result.cues.scale : partValue(now.result, part);
     const row: GoalRow = {
       part,
       obj,
       base: Number.isFinite(b) ? b : null,
       now: Number.isFinite(n) ? n : null,
-      ci: partCi(now.result.cues, part),
+      ci: partCi(now.result, part),
       label: '',
       tone: 'n',
       icon: 'none',
@@ -419,6 +422,8 @@ export function goalRows(
     if (whyNow ?? (obj !== 'explore' && obj.o === 'target' ? null : whyBase)) {
       const why = (whyNow ?? whyBase)!;
       Object.assign(row, {
+        // the latest number alone: no "start → now"
+        base: null,
         label: 'Not compared',
         icon: 'equal-not',
         detail: REASON_TEXT[why],
@@ -464,8 +469,8 @@ export function goalRows(
       continue;
     }
     const rd = (s: Session): Reading => ({
-      value: partValue(s.result.cues, part),
-      ci: partCi(s.result.cues, part),
+      value: partValue(s.result, part),
+      ci: partCi(s.result, part),
       setup: setupOf(s),
     });
     const ch = reliableChange(rd(base), rd(now), sdc);

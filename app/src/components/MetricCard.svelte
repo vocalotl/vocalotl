@@ -22,6 +22,7 @@
     p90,
     noteName,
     missing,
+    compared = true,
     reference,
     children,
     ...rest
@@ -39,6 +40,8 @@
     noteName?: string;
     missing?: { headline: string; line: string } | null;
     reference: Reference | null;
+    /** False where the page rejects the value: the number is printed, not placed among the voices. */
+    compared?: boolean;
     /** A line between the number and its range. */
     children?: Snippet;
     [k: string]: unknown;
@@ -46,7 +49,7 @@
   const id = $props.id();
   const female = $derived(groupBands(reference, 'F', metric));
   const male = $derived(groupBands(reference, 'M', metric));
-  const where = $derived(verdict(value, female, male));
+  const where = $derived(compared ? verdict(value, female, male) : null);
 </script>
 
 <Card as="section" aria-labelledby={id} {...rest}>
@@ -85,19 +88,21 @@
           <span title="Highest 10% above">p90 {format(p90)} {unit}</span>
         {/if}
       </div>
-      <div class="strip">
-        <DistStrip
-          {metric}
-          {reference}
-          {value}
-          {ci}
-          {p90}
-          labels
-          label={name}
-          {female}
-          {male}
-        />
-      </div>
+      {#if compared}
+        <div class="strip">
+          <DistStrip
+            {metric}
+            {reference}
+            {value}
+            {ci}
+            {p90}
+            labels
+            label={name}
+            {female}
+            {male}
+          />
+        </div>
+      {/if}
     {:else if missing}
       <p class="miss" data-testid="{rest['data-testid']}-missing">
         {missing.headline}
