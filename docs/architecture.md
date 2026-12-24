@@ -143,7 +143,7 @@ Other work:
 
    - **Corrected:** an earlier text here said that Heard as must not use what the page rejects, and that it uses all seven or gives no estimate. Neither is true any more. The page rejects resonance at 15 to 20 dB and with 10 to 19 vowels for judging **change**, where a small error matters. Heard as weighs seven measurements, and every limit on the estimate itself holds there. From 5 to 7 kHz it uses six.
    - **Noise and vowels are tested apart.** `assessRecording` names noise first, which hides that a take also has few vowels.
-   - **The range follows the case.** It is computed from the measurements used, with a wider error for a poorer recording: one table of factors in `data/app/constants.json`. The map uses the factor of a good take.
+   - **The range follows the case.** It is computed from the measurements used, with a wider error for a poorer recording: `range_factors` in `data/app/constants.json`, generated from the study's result files. It holds 90 % of the person's **next takes**, so the text says "other recordings", not only "your usual result". Good 1.00, 5 to 7 kHz 1.05, 15 to 20 dB 1.05, 10 to 19 vowels 1.30. The map uses the factor of a good take, so its values stay as they are.
 
 2. **Pitch presets** are generated in step 2: the current middle 80 % of each group, to the nearest 5 Hz. Masculine 95 to 145, Androgynous 145 to 175, Feminine 175 to 230.
 3. **Text.** Vowel spread needs 3 vowels, and shows no noise figure under the 5 it was tested with. The noise clause for "s" goes. "Pitch variation" is the one name. No measured value changes.

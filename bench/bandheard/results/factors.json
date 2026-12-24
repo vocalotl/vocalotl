@@ -1,0 +1,54 @@
+{
+ "cases": {
+  "good": {
+   "factor": 1.0,
+   "groups_near_90": false
+  },
+  "5 to 7 kHz, without s": {
+   "factor": 1.0,
+   "groups_near_90": false
+  },
+  "15 to 20 dB": {
+   "factor": 1.0,
+   "groups_near_90": false
+  },
+  "10 to 19 vowels": {
+   "factor": 1.15,
+   "groups_near_90": true
+  }
+ },
+ "measurements": {
+  "f0_med": {
+   "own": 1.0,
+   "good_is_near_90": false
+  },
+  "f0_p90": {
+   "own": 1.0,
+   "good_is_near_90": false
+  },
+  "f0_sd": {
+   "own": 1.0,
+   "good_is_near_90": false
+  },
+  "ln_s": {
+   "own": 1.0,
+   "good_is_near_90": false
+  },
+  "f2n": {
+   "own": 1.0,
+   "good_is_near_90": false
+  },
+  "ln_speak": {
+   "own": 1.0,
+   "good_is_near_90": false
+  },
+  "vdisp": {
+   "own": 1.1,
+   "good_is_near_90": false
+  }
+ },
+ "map_voice": {
+  "own": 1.0,
+  "good_is_near_90": false
+ }
+}

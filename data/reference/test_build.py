@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The committed map files against their rules. Run: python3 -I data/reference/test_build.py"""
+
 import json
 import os
 import sys
@@ -15,7 +16,11 @@ import measures  # noqa: E402
 VOICES = build.load(build.VOICES)
 ROWS = build.map_voices(list(build.dev_rows()))
 # the dev voices whose "s" peak sits on the edge of the band (data/measures.py cue_blanks)
-BLANKED = sorted(k for k, names in measures.cue_blanks().items() if "s_peak_hz_median" in names and k in {r["_key"] for r in ROWS})
+BLANKED = sorted(
+    k
+    for k, names in measures.cue_blanks().items()
+    if "s_peak_hz_median" in names and k in {r["_key"] for r in ROWS}
+)
 
 
 class Voices(unittest.TestCase):
@@ -26,8 +31,12 @@ class Voices(unittest.TestCase):
             with self.subTest(voice=key):
                 i = keys.index(key)
                 self.assertIsNone(VOICES["values"]["ln_speak"][i])
-                self.assertIsNotNone(ROWS[i]["cues"]["s_peak_hz_median"])  # the table has one; the map file does not
-        empty = [keys[i] for i, v in enumerate(VOICES["values"]["ln_speak"]) if v is None]
+                self.assertIsNotNone(
+                    ROWS[i]["cues"]["s_peak_hz_median"]
+                )  # the table has one; the map file does not
+        empty = [
+            keys[i] for i, v in enumerate(VOICES["values"]["ln_speak"]) if v is None
+        ]
         self.assertEqual(sorted(empty), BLANKED)
 
     def test_seven_measurements_one_row_a_voice(self):
@@ -37,7 +46,21 @@ class Voices(unittest.TestCase):
         self.assertEqual([r["_label"] for r in ROWS], VOICES["label"])
 
     def test_no_speaker_key_but_in_clip_names(self):
-        self.assertEqual(sorted(VOICES), ["clip", "corpus", "dur", "heard", "label", "labels", "n", "schema", "source", "values"])
+        self.assertEqual(
+            sorted(VOICES),
+            [
+                "clip",
+                "corpus",
+                "dur",
+                "heard",
+                "label",
+                "labels",
+                "n",
+                "schema",
+                "source",
+                "values",
+            ],
+        )
 
 
 class Heard(unittest.TestCase):
@@ -45,7 +68,16 @@ class Heard(unittest.TestCase):
         build.heard_of(ROWS)
         for other in (
             ROWS[1:],
-            [{**ROWS[0], "cues": {**ROWS[0]["cues"], "scale": ROWS[0]["cues"]["scale"] + 0.001}}, *ROWS[1:]],
+            [
+                {
+                    **ROWS[0],
+                    "cues": {
+                        **ROWS[0]["cues"],
+                        "scale": ROWS[0]["cues"]["scale"] + 0.001,
+                    },
+                },
+                *ROWS[1:],
+            ],
             [{**ROWS[0], "_blanks": frozenset({"s_peak_hz_median"})}, *ROWS[1:]],
         ):
             with self.assertRaises(build.Stale):
@@ -58,7 +90,9 @@ class Corrections(unittest.TestCase):
         rows = list(build.dev_rows())
         gone = build.map_voices(rows, {key: {"reason": "r", "remove": True}})
         self.assertEqual([r["_key"] for r in gone], [r["_key"] for r in ROWS[1:]])
-        changed = build.map_voices(rows, {key: {"reason": "r", "values": {"f0_sd": None, "f0_p90": 1.5}}})
+        changed = build.map_voices(
+            rows, {key: {"reason": "r", "values": {"f0_sd": None, "f0_p90": 1.5}}}
+        )
         v = build.voice_values(changed[0])
         self.assertIsNone(build.shown("f0_sd", v["f0_sd"]))
         self.assertEqual(v["f0_p90"], 1.5)
@@ -79,7 +113,10 @@ class Corrections(unittest.TestCase):
 class Shapes(unittest.TestCase):
     def test_no_curve_or_median_of_under_ten_voices(self):
         labels = ["F"] * 9 + ["M"] * 30
-        out = build.curves(labels, ("f0_med", [200.0 + i for i in range(9)] + [100.0 + i for i in range(30)]))
+        out = build.curves(
+            labels,
+            ("f0_med", [200.0 + i for i in range(9)] + [100.0 + i for i in range(30)]),
+        )
         self.assertIsNone(out["F"])
         self.assertIsNone(out["median"]["F"])
         self.assertEqual(out["all"], out["M"])
@@ -95,9 +132,25 @@ class Shapes(unittest.TestCase):
 class Presets(unittest.TestCase):
     def test_middle_80_to_the_nearest_5_hz(self):
         constants = build.load(build.CONSTANTS)
-        self.assertEqual(constants["pitch_presets_hz"], {"masc": [95, 145], "andro": [145, 175], "fem": [175, 230]})
         self.assertEqual(
-            constants["resonance_presets_scale"], {"masc": [0.87, 0.98], "andro": [0.98, 1.03], "fem": [1.03, 1.15]}
+            constants["range_factors"],
+            {
+                "heard": {
+                    "good": 1.0,
+                    "band_5_to_7_khz": 1.05,
+                    "noise_15_to_20_db": 1.05,
+                    "vowels_10_to_19": 1.3,
+                },
+                "measurements": {"vdisp": 1.1},
+            },
+        )
+        self.assertEqual(
+            constants["pitch_presets_hz"],
+            {"masc": [95, 145], "andro": [145, 175], "fem": [175, 230]},
+        )
+        self.assertEqual(
+            constants["resonance_presets_scale"],
+            {"masc": [0.87, 0.98], "andro": [0.98, 1.03], "fem": [1.03, 1.15]},
         )
 
 
