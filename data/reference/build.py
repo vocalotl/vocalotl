@@ -25,7 +25,7 @@ CORPORA = {"librispeech": "LibriSpeech", "vctk": "VCTK"}  # the map's, in its or
 TABLE = "data/cues/%s.speakers.v3.jsonl"
 SPLIT = "data/splits/m3_speakers.json"
 EXCLUSIONS = "data/validation/exclusions.json"
-CLIPS = "data/clips/selection.v2.json"
+CLIPS = "data/clips/selection.json"
 CORRECTIONS = "data/reference/corrections.json"
 HEARD = "data/reference/heard.json"
 # what the Heard as results depend on, beside the voices' own values

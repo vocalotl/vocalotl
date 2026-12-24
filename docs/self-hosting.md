@@ -19,18 +19,18 @@ cd vocalotl || exit
 rustup target add wasm32-unknown-unknown
 cargo build --release --target wasm32-unknown-unknown --manifest-path crates/dsp/Cargo.toml
 
-# 2. reference clips (optional, see below): release clips-v2 of the project repository
+# 2. reference clips (optional, see below): release clips-v3 of the project repository
 mkdir -p app/public/clips/webm app/public/clips/m4a
-gh release download clips-v2 -R vocalotl/vocalotl --pattern 'clips-*.tar' --dir /tmp/clips
+gh release download clips-v3 -R vocalotl/vocalotl --pattern 'clips-*.tar' --dir /tmp/clips
 tar -xf /tmp/clips/clips-webm.tar -C app/public/clips/webm
 tar -xf /tmp/clips/clips-m4a.tar -C app/public/clips/m4a
 # without gh: download clips-webm.tar and clips-m4a.tar from the release page
-# https://github.com/vocalotl/vocalotl/releases/tag/clips-v2 into /tmp/clips
+# https://github.com/vocalotl/vocalotl/releases/tag/clips-v3 into /tmp/clips
 
 # 3. the app
 cd app || exit
 npm ci
-npm run prepare-data     # copies the WASM modules, aligner weights, passage, graph and perception model; builds data/reference.json and THIRD-PARTY-NOTICES.txt
+npm run prepare-data     # copies the WASM modules, aligner weights, passage, graph and perception model; data/voices.json and THIRD-PARTY-NOTICES.txt
 npm run check && npm test
 npm run build            # output: app/dist
 ```
@@ -39,14 +39,14 @@ Serve `app/dist` from any static host, under any path (every URL is relative, `b
 
 ## Inputs, by name
 
-| Input                                                             | Where it comes from                                                                                                                                                                                |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crates/dsp` source, built to `vocalotl_dsp.wasm`                 | this repository (step 1)                                                                                                                                                                           |
-| aligner `align.wasm`, `align.bin`, `rainbow.graph`, `rainbow.txt` | committed in `crates/align/models` and `crates/align/data`                                                                                                                                         |
-| perception model `m3_model.json`                                  | committed `bench/m3/m3_model.json` (written by `bench/m3/export_app.py`; aggregates only)                                                                                                          |
-| speaker table (`reference.json`)                                  | built by `app/scripts/prepare-data.mjs` from `data/cues/*.speakers.v3.jsonl`, `data/splits/m3_speakers.json`, `data/validation/exclusions.json` and `data/clips/selection.v2.json` (all committed) |
-| reference clips                                                   | GitHub release `clips-v2` (`clips-webm.tar`, `clips-m4a.tar`), built by `.github/workflows/clips.yml` from LibriSpeech and VCTK (rules in `data/clips/README.md`); never committed                 |
-| listening audit audio                                             | release `listening-v1`, built by `listening.yml`; only for the development-only `#/listen` page. `pages.yml` does not use it; leave it out of a self-hosted copy                                   |
+| Input                                                             | Where it comes from                                                                                                                                                                |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crates/dsp` source, built to `vocalotl_dsp.wasm`                 | this repository (step 1)                                                                                                                                                           |
+| aligner `align.wasm`, `align.bin`, `rainbow.graph`, `rainbow.txt` | committed in `crates/align/models` and `crates/align/data`                                                                                                                         |
+| perception model `m3_model.json`                                  | committed `bench/m3/m3_model.json` (written by `bench/m3/export_app.py`; aggregates only)                                                                                          |
+| speaker table (`voices.json`)                                     | committed `data/app/voices.json`, built by `data/reference/build.py`; `prepare-data.mjs` only copies it                                                                            |
+| reference clips                                                   | GitHub release `clips-v3` (`clips-webm.tar`, `clips-m4a.tar`), built by `.github/workflows/clips.yml` from LibriSpeech and VCTK (rules in `data/clips/README.md`); never committed |
+| listening audit audio                                             | release `listening-v1`, built by `listening.yml`; only for the development-only `#/listen` page. `pages.yml` does not use it; leave it out of a self-hosted copy                   |
 
 Without the clips the app works; "Voices near you" and the map's play buttons then show an error when pressed. To rebuild the clips yourself, run the `clips` workflow (needs the LibriSpeech and VCTK downloads it describes) or follow `data/clips/README.md`.
 

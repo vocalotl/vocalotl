@@ -45,3 +45,28 @@ def values(cues, blanked=frozenset()):
             v = math.log(v) if v > 0 else float("nan")
         out[name] = v
     return out
+
+
+def part_pitch(cues):
+    """(pitch, voiced seconds) of a part of a recording, however short; only for `pooled_pitch`."""
+    return _number(cues.get(MEASURES["f0_med"]["table"])), _number(
+        cues.get("f0g_uncensored_frames")
+    ) * DEFINITIONS["f0_frame_s"]
+
+
+def least_voiced_s():
+    """Voiced seconds a pitch needs."""
+    return MEASURES["f0_med"]["least"]["voiced_s"]
+
+
+def pooled_pitch(parts, least_s):
+    """The pitch of several parts played as one: the median of theirs, weighted by voiced time. NaN under `least_s` voiced seconds."""
+    parts = sorted(p for p in parts if math.isfinite(p[0]) and p[1] > 0)
+    voiced_s = sum(s for _, s in parts)
+    if not parts or voiced_s < least_s:
+        return float("nan")
+    seen = 0.0
+    for pitch, s in parts:
+        seen += s
+        if seen >= voiced_s / 2:
+            return pitch

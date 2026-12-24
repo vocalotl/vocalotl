@@ -40,13 +40,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
-      - name: Reference clips (release clips-v2, built by clips.yml; never committed; the unreferenced ones are pruned below)
+      - name: Reference clips (the release data/clips/selection.json names, built by clips.yml; never committed; the unreferenced ones are pruned below)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           mkdir -p app/public/clips/webm app/public/clips/m4a
-          gh release download clips-v2 --pattern 'clips-*.tar' --dir "$RUNNER_TEMP/clips"
+          gh release download "$(jq -r .release data/clips/selection.json)" --dir "$RUNNER_TEMP/clips"
           tar -xf "$RUNNER_TEMP/clips/clips-webm.tar" -C app/public/clips/webm
           tar -xf "$RUNNER_TEMP/clips/clips-m4a.tar" -C app/public/clips/m4a
           du -sh app/public/clips/webm app/public/clips/m4a
@@ -62,7 +62,7 @@ jobs:
           npm run check
           npm test
           npm run build
-          node scripts/clips.mjs check dist/clips
+          node scripts/clips.mjs check dist/clips "$RUNNER_TEMP/clips/clips.json"
       - name: End-to-end tests (Chromium, fake microphone)
         working-directory: app
         run: |

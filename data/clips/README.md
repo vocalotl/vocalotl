@@ -5,35 +5,34 @@ The map's reference speakers can be played: tap or click a dot (or press Enter o
 Common Voice is never playable (Mozilla Data Collective terms forbid re-hosting). Credit: `ATTRIBUTION.md` and the app's
 "How are these measured?" disclosure.
 
-## Which speakers, which clip (clips v2, owner decisions of 2026-12-13)
+## Which voices, which clip
 
-- Speakers: exactly those of the app's reference table (`app/scripts/prepare-data.mjs`: dev folds of `data/splits/m3_speakers.json`,
-  `data/validation/exclusions.json` applied, status ok, finite F0 and scale). `select.py` rebuilds that set. Every one of the 2023
-  speakers gets a clip (v1: 2008; there were VCTK exclusions and a 3 to 8 s duration window).
-- Rule, the same for everyone, no hand picking (`select.py`, tests in `test_select.py`):
-  1. A candidate utterance is clean: status ok, no clipped samples (`clip_frac` 0), SNR known (cue table, release `cues-v1`).
-  2. Acceptable: SNR at least the speaker's median clean SNR minus 3.01 dB (10 log10 2), i.e. at most twice the noise power of the
-     speaker's typical utterance. Why the median: the SNR estimate has outliers of up to 100 dB at the top, so "within x dB of the
-     best" would leave most speakers with a handful of utterances (tried: median 13.9 s but a quarter of speakers under 8 s); the
-     median is a robust level of the speaker's recording setup. Why a factor 2 of noise power: the 3 dB half-power convention, the
-     smallest step that is a change in noise level you can plausibly hear rather than estimator scatter.
-  3. A clip is a run of consecutive acceptable utterances of one speaker, in order (LibriSpeech: same chapter, consecutive
-     utterance numbers; VCTK: consecutive numbers), joined with a 0.3 s gap, at most 15 s in total (target length: longer is
-     better when the voice quality is good). Among all such runs the longest wins (lengths within one second count as equal),
-     then the higher mean SNR, then the lower id. One utterance alone qualifies; several are joined only when this gives a
-     longer clip, which the rule finds by itself.
-  4. VCTK: the Rainbow Passage first. Its sentences are utterances 006 to 024 of every speaker (001 to 005 are the "Please call
-     Stella" paragraph); the pool is those sentences, the band is taken inside the pool, and among equally long runs the
-     earliest wins, so the clip starts at the first sentence if it can. Any wording of the passage is fine (p310 and p340 read
-     "strikes the raindrops"). Only if a speaker has no clean passage sentence do other utterances count (none needed in the current table).
-  5. If every acceptable utterance is longer than 15 s, the shortest one is used (not needed in the current table). A speaker with
-     no clean utterance at all would have no clip; there is none (0 of 2023).
-- Result: `selection.v2.json` (per clip: `parts`, `snr_db` per part, `dur_s` including gaps, `how`). Re-run:
-  `python3 -I data/clips/select.py LS.utterances.v1.jsonl.gz VCTK.utterances.v1.jsonl.gz data/clips/selection.v2.json`.
-  Tests: `python3 -I data/clips/test_select.py`.
-- Numbers (2023 clips): duration median 14.6 s, quartiles 14.3 and 14.8 (v1: LibriSpeech median 5.0 s, quartiles 4.5 and 5.5; VCTK
-  one 3 to 4 s sentence). 1645 clips are one utterance, 238 two, 112 three, 27 four, 1 five. A LibriSpeech clip is a stretch of a
-  book, not the Rainbow Passage; only the VCTK clips share the user's text (in VCTK the joined sentences are the passage in order).
+Every voice on the map has one clip. The rule is the same for every voice, reads no gender label and has no hand picking (`select.py`, tests in
+`test_select.py`). It was chosen after the map-outlier study (`docs/research/map-outliers.md`) had shown its effect on pitch.
+
+1. A voice's clean utterances: status ok, no clipped samples, signal-to-noise ratio known (utterance tables, release `cues-v3`).
+2. Acceptable: at most twice the noise power (3.01 dB) of the voice's median clean utterance. Not "near the best": the ratio has outliers of up
+   to 100 dB at the top.
+3. A run is one or several consecutive acceptable utterances, in order, of one chapter (LibriSpeech), joined with gaps of 0.3 s, **8 to 15 s** long.
+4. **Pitch**: the run's median pitch is within **1 semitone** of the voice's dot. It is the same speech-gated pitch the dot shows, read through
+   `data/measures.py`; for several parts it is the median of theirs, weighted by voiced time.
+5. **Same voice**: every part sounds like the voice's other recordings: the cosine of its speaker embedding (ECAPA-TDNN) to the mean of about 10
+   (VCTK 24) other utterances is at least **0.511**, the limit the corpus checks use (`data/validation/README.md`). `match.py` measures it, `match.json` holds it.
+6. Of the runs that pass, the longest wins (lengths within one second count as equal), then the higher mean signal-to-noise ratio, then the lower
+   id. VCTK: runs of the Rainbow Passage (utterances 006 to 024) come first, and among equally long ones the earliest.
+7. A voice without any run by rules 1 to 4 may also use utterances with up to 0.1 % clipped samples and runs with under 2 s of voicing (`lenient` in
+   the selection). This was added when a few voices had none.
+
+Result (1,976 voices): 1,639 clips are one utterance, 229 two, 86 three, 22 four. Length: median 14.5 s, quartiles 14.3 and 14.8, shortest 8.9 s. 11 voices
+take a later run because a part of a better one sounds like another voice; a few need rule 7.
+
+`selection.json` holds the result: the parts, their signal-to-noise ratios, the length with gaps, and the pitch in semitones re 100 Hz. To make it again:
+
+```
+python3 -I data/clips/select.py librispeech.utterances.v3.jsonl.gz vctk.utterances.v3.jsonl.gz
+```
+
+If it stops at a part that was not measured, run `clips.yml` with `step=match`, download the `match-*` artifacts and run `match.py merge` on them.
 
 ## Audio
 
@@ -45,6 +44,10 @@ only from 17.4 (iOS 17.4 for iPhone, documentation, not tested here) and older S
 
 ## Build and hosting
 
-`.github/workflows/clips.yml` (manual, about 14 jobs) downloads the parquet shards of LibriSpeech and the VCTK zip, extracts the selected
-utterances (raw), joins and encodes them in 12 shards, and publishes the release `clips-v2` (`clips-webm.tar`, `clips-m4a.tar`, `clips.json`). `pages.yml` unpacks it
-into `app/public/clips/` before the build, so the clips are deployed with the site and never committed. They are fetched only when played.
+`.github/workflows/clips.yml` (manual, `step=clips`) first checks that `selection.json` is what the rule gives. Then it downloads the LibriSpeech
+parquet shards and reads the VCTK zip, extracts the chosen utterances, joins and encodes them, and publishes a release with `clips-webm.tar`,
+`clips-m4a.tar` and `clips.json`. The release is `RELEASE` in `select.py`, now `clips-v3`; `selection.json` passes the name on. A new selection takes a
+new name: a release is never overwritten, and the site changes from one set to the next in one commit.
+
+`pages.yml` unpacks the release into `app/public/clips/` before the build and checks that the clips are the chosen ones, by parts and length. They are
+deployed with the site, never committed, and fetched only when played.
