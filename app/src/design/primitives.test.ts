@@ -50,6 +50,9 @@ import Sheet from './Sheet.svelte';
 import StartPicture from './StartPicture.svelte';
 import Switch from './Switch.svelte';
 import TargetBand from './TargetBand.svelte';
+import BandDefs from './BandDefs.svelte';
+import Peaks from './Peaks.svelte';
+import Trace from './Trace.svelte';
 import Toast from './Toast.svelte';
 
 const text = (t: string) =>
@@ -1398,5 +1401,204 @@ describe('disabled controls do not answer the pointer', () => {
     const hovers = [...src.matchAll(/^\s*([^\n{}/]*:hover[^\n{}]*)[,{]/gm)];
     for (const [, selector] of hovers)
       expect(selector).toMatch(/:not\((:disabled|\[disabled\])\)/);
+  });
+});
+
+describe("Live's looks", () => {
+  const rect = { x: 1, y: 2, width: 8, height: 4 };
+  it.each([
+    ['trace', 0],
+    ['trace-side', 0],
+    ['lane', 2],
+    ['lane-side', 0],
+    ['strip', 0],
+    ['strip-side', 0],
+    ['usual', 0],
+  ] as const)('a %s range is a rect with %i edges', (look, edges) => {
+    const { container } = render(TargetBand, { look, ...rect });
+    expect(container.querySelector('rect')).toHaveClass(look);
+    expect(container.querySelectorAll('line')).toHaveLength(edges);
+  });
+  it('a preset range on a trace is edged only as the target, on a lane always', async () => {
+    const { container, rerender } = render(TargetBand, {
+      look: 'trace-preset',
+      preset: 'andro',
+      prefix: 'p',
+      ...rect,
+    });
+    const r = () => container.querySelector('rect')!;
+    expect(r()).toHaveAttribute('fill', 'url(#p-h)');
+    expect(container.querySelectorAll('line')).toHaveLength(0);
+    await rerender({ chosen: true });
+    expect(r()).toHaveAttribute('fill', 'url(#p-k)');
+    expect(container.querySelectorAll('line.andro')).toHaveLength(2);
+    await rerender({ look: 'lane-preset', chosen: false });
+    expect(r()).toHaveAttribute('fill', 'url(#p-h)');
+    expect(container.querySelectorAll('line.andro')).toHaveLength(2);
+  });
+  it('a movable range on the strip says so, and a start is one line', () => {
+    const open = render(TargetBand, { look: 'strip', open: true, ...rect });
+    expect(open.container.querySelector('rect')).toHaveClass('strip', 'open');
+    const across = render(TargetBand, { look: 'start', ...rect });
+    const a = across.container.querySelector('line')!;
+    expect([a.getAttribute('x2'), a.getAttribute('y2')]).toEqual(['9', '2']);
+    const down = render(TargetBand, { look: 'strip-start', ...rect });
+    const d = down.container.querySelector('line')!;
+    expect([d.getAttribute('x2'), d.getAttribute('y2')]).toEqual(['1', '6']);
+  });
+  it('the hatches carry the prefix of their drawing', () => {
+    const { container } = render(BandDefs, { prefix: 'q' });
+    expect([...container.querySelectorAll('pattern')].map((p) => p.id)).toEqual(
+      ['q-h', 'q-k', 'q-n'],
+    );
+  });
+  it('a trace line keeps its data on the drawn path, under it a halo', () => {
+    const { container } = render(Trace, {
+      part: 'line',
+      unsure: true,
+      d: 'M0 0L1 1',
+      'data-run': 'unsure',
+    });
+    const [halo, line] = container.querySelectorAll('path');
+    expect(halo).toHaveClass('halo');
+    expect(line).toHaveClass('line', 'unsure');
+    expect(line).toHaveAttribute('data-run', 'unsure');
+  });
+  it('silence is fainter than noise', () => {
+    const faint = render(Trace, { part: 'silence', prefix: 'a', x: 0, y: 0 });
+    expect(faint.container.querySelector('rect')).toHaveAttribute(
+      'fill-opacity',
+      '0.5',
+    );
+    const noise = render(Trace, { part: 'silence', strong: true, x: 0, y: 0 });
+    expect(noise.container.querySelector('rect')).toHaveAttribute(
+      'fill-opacity',
+      '1',
+    );
+  });
+  it('a take is a named picture, one bar per peak', () => {
+    const { container } = render(Peaks, { peaks: [0, 1], label: 'A take' });
+    expect(screen.getByRole('img', { name: 'A take' })).toBeInTheDocument();
+    expect(container.querySelectorAll('rect')).toHaveLength(2);
+  });
+  it('a swatch and a vowel are decoration or keep their data', () => {
+    const band = render(Mark, { kind: 'band', preset: 'masc', block: true });
+    expect(band.container.querySelector('span')).toHaveClass('masc', 'block');
+    expect(band.container.querySelector('span')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    const off = render(Mark, {
+      kind: 'dot-off',
+      x: 10,
+      y: 10,
+      way: -1,
+      'data-dot': 'off',
+    });
+    expect(off.container.querySelector('path')).toHaveAttribute(
+      'd',
+      'M5 3l5 7l5 -7',
+    );
+  });
+  it('a knob thumb keeps the ring inside its target', () => {
+    render(RangeSlider, {
+      look: 'knob',
+      thumbs: [{ id: 'a', value: 1, label: 'At', text: '1' }],
+      min: 0,
+      max: 2,
+      y: 0,
+      onchange: vi.fn(),
+    });
+    const t = screen.getByRole('slider', { name: 'At' });
+    expect(t).toHaveClass('knob');
+    expect(t.querySelector('span')).not.toBeNull();
+  });
+  it('a tool keeps its name, shows its words and has no tooltip', () => {
+    render(IconButton, {
+      icon,
+      label: 'Hear it: a tone',
+      words: 'Hear it',
+      'aria-expanded': false,
+    });
+    const b = button('Hear it: a tone');
+    expect(b).toHaveClass('iconbtn', 'round', 'tool');
+    expect(b).toHaveTextContent('Hear it');
+    expect(b).toHaveAttribute('aria-expanded', 'false');
+    expect(b).not.toHaveAttribute('data-tooltip-trigger');
+  });
+  it('the chosen-value chip is a plain button with what leads it', () => {
+    render(Chip, {
+      tone: 'pick',
+      lead: text('swatch'),
+      children: text('Feminine'),
+      'data-testid': 'pick',
+    });
+    const b = screen.getByTestId('pick');
+    expect(b).toHaveClass('chip', 'pick');
+    expect(b).toHaveTextContent(/swatch\s*Feminine/);
+    expect(b).not.toHaveAttribute('aria-expanded');
+    expect(b).not.toHaveAttribute('aria-pressed');
+  });
+  it('a stop button, a muted and a quiet badge, a floating and an inset card', () => {
+    render(Button, { variant: 'stop', children: text('Halt') });
+    expect(button('Halt')).toHaveClass('btn', 'stop');
+    const muted = render(Badge, { kind: 'muted', children: text('Last') });
+    expect(muted.container.querySelector('.badge')).toHaveClass('muted');
+    const quiet = render(Badge, { quiet: true, children: text('vs you') });
+    expect(quiet.container.querySelector('.badge')).toHaveClass('quiet');
+    const card = render(Card, {
+      float: true,
+      inset: true,
+      children: text('In'),
+    });
+    expect(card.container.querySelector('.card')).toHaveClass('float', 'inset');
+  });
+  it('a name that is no heading', () => {
+    const { container } = render(CardHead, {
+      icon,
+      title: 'Pitch',
+      level: 0,
+      tall: 36,
+    });
+    expect(container.querySelector('b.title')).toHaveTextContent('Pitch');
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(container.querySelector('.card-head')).toHaveClass('tall36');
+  });
+  it('a running number, muted while it holds none', () => {
+    const { container } = render(Metric, {
+      size: 'live',
+      value: '—',
+      unit: 'Hz',
+      quiet: true,
+      testid: 'n',
+    });
+    expect(screen.getByTestId('n')).toHaveClass('val', 'quiet');
+    expect(container.querySelector('.label')).toBeNull();
+  });
+  it('a share and a lean are named pictures', () => {
+    render(LevelMeter, { share: 40, label: '40 percent' });
+    expect(
+      screen.getByRole('img', { name: '40 percent' }).querySelector('i'),
+    ).toHaveStyle({ width: '40%' });
+    render(LevelMeter, { pull: { dir: 1, mag: 2 }, label: 'Leans right' });
+    const side = screen
+      .getByRole('img', { name: 'Leans right' })
+      .querySelector<HTMLElement>('.side')!;
+    expect(side).toHaveClass('r');
+    expect(side.style.width).toBe('30%');
+  });
+});
+
+describe('Divided over its first', () => {
+  it('says so', () => {
+    const { container } = render(Divided, { first: true, children: text('A') });
+    expect(container.firstElementChild).toHaveClass('divided', 'first');
+  });
+});
+
+describe('Axis note with a slimmer edge', () => {
+  it('says so on the words', () => {
+    const { container } = render(Axis, { part: 'note', thin: true });
+    expect(container.querySelector('text')).toHaveClass('note', 'thin');
   });
 });

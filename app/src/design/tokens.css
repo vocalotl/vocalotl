@@ -31,6 +31,8 @@
   --fs-4xl: 3rem; /* 48 px: hero metric (Result), onboarding title */
   --fs-reading: 1.2rem; /* a text that is read aloud, on a phone */
   --fs-chart: 12px; /* words inside a drawing that keeps its size when the text grows */
+  --fs-chart-lg: 14px; /* a sentence inside such a drawing */
+  --mark-ring: 1.5px; /* the edge inside a band swatch */
   --lh-none: 1; /* one-line metric values */
   --lh-tight: 1.15;
   --lh-snug: 1.3;

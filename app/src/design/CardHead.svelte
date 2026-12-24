@@ -1,5 +1,7 @@
 <script lang="ts">
   // The header row of a card: icon, title, then what belongs to the title (`children`) and, at the right edge, `end`.
+  // `level={0}`: a name that is no heading, `semi` for a lighter one; `tall` holds the row at the height of what stands
+  // beside the name.
   import type { Component, Snippet } from 'svelte';
   let {
     icon: Icon,
@@ -9,6 +11,8 @@
     iconSize = 20,
     gap = 3,
     wrap,
+    semi = false,
+    tall,
     children,
     end,
   }: {
@@ -16,20 +20,31 @@
     title: string;
     /** For the card's `aria-labelledby`. */
     id?: string;
-    level?: 2 | 3;
+    level?: 0 | 2 | 3;
     iconSize?: 16 | 20;
     /** Space under the row, as a step of the spacing scale. */
     gap?: 0 | 1 | 2 | 3;
     /** What does not fit goes under the title: always, never, or (left out) with large text. */
     wrap?: boolean;
+    semi?: boolean;
+    tall?: 32 | 36;
     children?: Snippet;
     end?: Snippet;
   } = $props();
 </script>
 
-<div class="card-head gap{gap}" class:wrap class:keep={wrap === false}>
+<div
+  class={['card-head', `gap${gap}`, tall && `tall${tall}`]}
+  class:wrap
+  class:keep={wrap === false}
+>
   <span class="ico"><Icon size={iconSize} aria-hidden="true" /></span>
-  <svelte:element this={`h${level}`} {id} class="title">{title}</svelte:element>
+  <svelte:element
+    this={level ? `h${level}` : 'b'}
+    {id}
+    class={['title', semi && 'semi']}
+    >{title}</svelte:element
+  >
   {@render children?.()}
   {#if end}
     <span class="spacer"></span>
@@ -58,6 +73,15 @@
   .title {
     margin: 0;
     font-size: var(--fs-md);
+  }
+  .semi {
+    font-weight: var(--fw-semibold);
+  }
+  .tall32 {
+    min-height: 32px;
+  }
+  .tall36 {
+    min-height: 36px;
   }
   .ico {
     display: grid;

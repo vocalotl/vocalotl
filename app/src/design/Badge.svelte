@@ -1,6 +1,7 @@
 <script lang="ts">
   // The one pill: a short word or value. Colour never says it alone: an icon or the word does. `large`: beside a heading.
-  // `plain`: no pill, the word and its icon in the kind's colour (a verdict in a list).
+  // `plain`: no pill, the word and its icon in the kind's colour (a verdict in a list). `quiet`: a muted note beside a
+  // heading, without a pill. `muted`: a pill that only dates or bounds what it stands by.
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -10,18 +11,20 @@
     icon,
     large = false,
     plain = false,
+    quiet = false,
     picture,
     class: cls,
     children,
     ...rest
   }: {
     /** `record`: a recording that runs, with its red dot. */
-    kind?: 'ok' | 'warn' | 'danger' | 'accent' | 'neutral' | 'record';
+    kind?: 'ok' | 'warn' | 'danger' | 'accent' | 'neutral' | 'muted' | 'record';
     /** Overrides the default status icon (ok, warn and danger have one; accent and neutral have none). `false`: the word
      *  alone says it. */
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }> | false;
     large?: boolean;
     plain?: boolean;
+    quiet?: boolean;
     /** In place of an icon: a small drawing of its own, such as a text's mark. */
     picture?: Snippet;
     class?: string;
@@ -37,7 +40,14 @@
 
 <span
   {...rest}
-  class={['badge', kind, large && 'large', plain && 'plain', cls]}
+  class={[
+    'badge',
+    kind,
+    large && 'large',
+    plain && 'plain',
+    quiet && 'quiet',
+    cls,
+  ]}
 >
   {#if picture}
     {@render picture()}
@@ -107,5 +117,20 @@
   }
   .plain.neutral {
     color: var(--text-muted);
+  }
+  .muted {
+    color: var(--text-muted);
+  }
+  .quiet {
+    flex-shrink: 0;
+    min-height: 0;
+    padding: 0;
+    background: none;
+    color: var(--text-muted);
+    font-weight: var(--fw-regular);
+  }
+  .quiet.large {
+    gap: var(--sp-1);
+    min-height: 32px;
   }
 </style>

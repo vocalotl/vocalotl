@@ -10,6 +10,9 @@
   import ActionMenu from '../design/ActionMenu.svelte';
   import AppNav from '../design/AppNav.svelte';
   import Axis from '../design/Axis.svelte';
+  import BandDefs from '../design/BandDefs.svelte';
+  import Peaks from '../design/Peaks.svelte';
+  import Trace from '../design/Trace.svelte';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import Square from '@lucide/svelte/icons/square';
@@ -82,6 +85,7 @@
     ghost: 'Ghost',
     danger: 'Danger',
     'danger-outline': 'Danger outline',
+    stop: 'Stop',
     record: 'Record',
   };
   const SIZES: Every<ComponentProps<typeof Button>, 'size'> = {
@@ -95,11 +99,13 @@
     danger: 'Problem',
     accent: 'Accent',
     record: 'Recording',
+    muted: 'Muted',
   };
   const DISCLOSURES: Every<ComponentProps<typeof Chip>, 'tone'> = {
     ok: 'Fine',
     warn: 'Note',
     more: 'More',
+    pick: 'Chosen: opens the screen that changes it',
   };
   const GROUPS: Every<ComponentProps<typeof GroupMark>, 'group'> = {
     female: 'Female',
@@ -116,6 +122,7 @@
   const METRICS: Every<ComponentProps<typeof Metric>, 'size'> = {
     lg: 'Large',
     md: 'Medium',
+    live: 'Running',
   };
   const PADS: Every<ComponentProps<typeof Card>, 'pad'> = {
     normal: 'Normal',
@@ -134,6 +141,9 @@
   /** Marks that only a chart draws. */
   const CHART_MARKS = {
     'you-label': 'You',
+    'you-tall': 'You on a lane',
+    dot: 'A vowel',
+    'dot-off': 'A vowel past the scale',
     span: 'Range of voices',
     value: 'A value',
     favourite: 'A favourite voice',
@@ -170,12 +180,25 @@
     'target-outline': 'Target on the map',
     voice: 'A voice with a letter',
     voices: 'Other voices',
+    band: 'A target range',
   };
   const TARGETS: Every<ComponentProps<typeof TargetBand>, 'look'> = {
     band: 'To reach, on a strip',
     area: 'To reach, on a map',
     near: 'To stay near',
     toward: 'The way to go',
+    usual: 'Your usual, on a lane',
+    trace: 'Own range on a trace',
+    'trace-preset': 'Reference range on a trace, chosen',
+    'trace-side': 'Side of a start on a trace',
+    lane: 'Own range on a dot lane',
+    'lane-preset': 'Reference range on a dot lane',
+    'lane-side': 'Side of a start on a dot lane',
+    start: 'Start',
+    strip: 'Own range on the target strip, movable',
+    'strip-preset': 'Reference range on the strip, chosen',
+    'strip-side': 'Side of a start on the strip',
+    'strip-start': 'Start on the strip',
   };
   let range = $state({ lo: 180, hi: 220 });
   let single = $state(40);
@@ -186,6 +209,8 @@
     tick: '200',
     name: 'Pitch (Hz)',
     note: 'brighter',
+    base: 'Base line',
+    say: 'Speak',
   };
   const CHOICES: Every<
     ComponentProps<typeof Choice<ChoiceOption>>,
@@ -296,6 +321,13 @@
       <IconButton icon={Star} label="Round, disabled" round disabled />
       <IconButton icon={Star} label="Link" href="#/gallery" />
       <IconButton icon={Star} label="Round link" round href="#/gallery" />
+      <IconButton icon={Star} label="Tool with words" words="Tool" />
+      <IconButton
+        icon={Star}
+        label="Tool, on"
+        words="Tool, on"
+        aria-pressed="true"
+      />
     </div>
   </section>
 
@@ -489,6 +521,17 @@
     </RangeSlider>
     <RangeSlider
       class="slide"
+      look="knob"
+      min={0}
+      max={100}
+      y={22}
+      thumbs={[{ id: 'knob', value: single, label: 'Flat', text: `${single}` }]}
+      onchange={(_, v) => (single = v)}
+    >
+      <p class="track">Flat thumb, its box the whole target</p>
+    </RangeSlider>
+    <RangeSlider
+      class="slide"
       min={0}
       max={100}
       y={22}
@@ -505,15 +548,82 @@
     {#each entries(TARGETS) as [look, name] (look)}
       <p class="line">
         <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
-          {#if look === 'toward'}
+          <BandDefs prefix="g-{look}" />
+          {#if look === 'toward' || look === 'start'}
             <TargetBand {look} x={8} y={22} width={80} />
           {:else}
-            <TargetBand {look} x={8} y={10} width={80} height={24} />
+            <TargetBand
+              {look}
+              x={8}
+              y={10}
+              width={80}
+              height={24}
+              preset={look.endsWith('-preset') ? 'fem' : undefined}
+              chosen
+            />
           {/if}
         </svg>
         {name}
       </p>
     {/each}
+    <svg class="chart" viewBox="0 0 320 44" aria-hidden="true">
+      <BandDefs prefix="g-p" />
+      {#each ['masc', 'andro', 'fem'] as const as preset, i (preset)}
+        <TargetBand
+          look="strip-preset"
+          {preset}
+          prefix="g-p"
+          x={8 + i * 100}
+          y={4}
+          width={90}
+          height={14}
+        />
+        <TargetBand
+          look="strip-preset"
+          {preset}
+          prefix="g-p"
+          chosen
+          x={8 + i * 100}
+          y={24}
+          width={90}
+          height={14}
+        />
+      {/each}
+    </svg>
+  </section>
+
+  <section aria-labelledby="g-trace">
+    <h2 id="g-trace">Trace, Peaks</h2>
+    <svg class="chart" viewBox="0 0 320 120" aria-hidden="true">
+      <BandDefs prefix="g-t" />
+      <Trace part="ground" x={0} y={0} width={320} height={120} />
+      <Trace part="line" d="M10 80L80 40" />
+      <Trace part="line" unsure d="M80 40L130 60" />
+      <Trace part="now" x={130} y={60} />
+      <Trace part="past" d="M150 14l6 -6l6 6" />
+      <Trace part="guide" x1={10} x2={130} y1={100} y2={90} />
+      <Trace
+        part="silence"
+        prefix="g-t"
+        x={180}
+        y={10}
+        width={60}
+        height={90}
+      />
+      <Trace
+        part="silence"
+        prefix="g-t"
+        strong
+        x={250}
+        y={10}
+        width={60}
+        height={90}
+      />
+      <Trace part="pill" x={190} y={20} width={80} height={28} rx={14} />
+    </svg>
+    <div class="line">
+      <Peaks peaks={[0.1, 0.5, 0.9, 0.3, 0.7]} label="A take" />
+    </div>
   </section>
 
   <section aria-labelledby="g-axis">
@@ -521,7 +631,10 @@
     {#each entries(AXIS) as [part, name] (part)}
       <p class="line">
         <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
-          {#if part === 'grid' || part === 'rule' || part === 'track'}
+          {#if part === 'grid' ||
+          part === 'rule' ||
+          part === 'track' ||
+          part === 'base'}
             <Axis {part} x1={8} x2={88} y1={22} y2={22} />
           {:else}
             <Axis {part} x={48} y={26} text-anchor="middle">{name}</Axis>
@@ -538,6 +651,12 @@
       </svg>
       Thin track, strong tick
     </p>
+    <p class="line">
+      <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+        <Axis part="note" thin x={48} y={26} text-anchor="middle">Name</Axis>
+      </svg>
+      Note with a slimmer edge
+    </p>
   </section>
 
   <section aria-labelledby="g-divided">
@@ -546,6 +665,9 @@
       {#each entries(PICTURES) as [kind, name] (kind)}
         <p class="line"><StartPicture {kind} />{name}</p>
       {/each}
+    </Divided>
+    <Divided first>
+      <p class="line">With a line over the first</p>
     </Divided>
   </section>
 
@@ -617,7 +739,7 @@
   <section aria-labelledby="g-disclosure">
     <h2 id="g-disclosure">Chip that opens a panel</h2>
     <div class="line">
-      {#each entries(DISCLOSURES) as [tone, name] (tone)}
+      {#each entries(DISCLOSURES).filter(([t]) => t !== 'pick') as [tone, name] (tone)}
         <Chip
           {tone}
           icon={tone === 'more' ? Star : undefined}
@@ -634,6 +756,12 @@
       {/each}
     </div>
     <p id="g-panel">The panel.</p>
+    <Chip tone="pick">
+      {#snippet lead()}
+        <Mark kind="band" preset="fem" />
+      {/snippet}
+      {DISCLOSURES.pick}
+    </Chip>
   </section>
 
   <section aria-labelledby="g-segmented">
@@ -741,6 +869,12 @@
       amount={{ name: 'Words heard', value: '38 of 100' }}
       label="38 of 100 words heard; 80 needed."
     />
+    <div class="line">
+      <LevelMeter share={60} label="60 percent of it" />
+    </div>
+    <LevelMeter pull={{ dir: -1, mag: 2 }} label="Leans left" />
+    <LevelMeter pull={{ dir: 0, mag: 0 }} label="No lean" />
+    <LevelMeter pull={{ dir: 1, mag: 3 }} label="Leans right" />
   </section>
 
   <section aria-labelledby="g-fit">
@@ -766,6 +900,28 @@
       Text
     </Card>
     <Card href="#/gallery">Link</Card>
+    <Card float pad="list">
+      <Card inset
+        ><CardHead
+          icon={Star}
+          title="Inset line in a floating panel"
+          level={0}
+          tall={36}
+      /></Card>
+    </Card>
+    <Card>
+      <CardHead
+        icon={Star}
+        title="A name, no heading"
+        level={0}
+        semi
+        gap={0}
+        tall={32}
+      >
+        <Badge quiet icon={Star}>Beside it</Badge>
+        <Badge quiet large icon={Star}>And larger</Badge>
+      </CardHead>
+    </Card>
     <Card lift>
       <CardHead icon={Star} title="Card with one action" gap={1} />
       <Button class="card-cover">Open</Button>
@@ -825,8 +981,12 @@
     <h2 id="g-legend">Legend, Mark</h2>
     <Legend>
       {#each entries(MARKS) as [kind, name] (kind)}
-        <li><Mark {kind} />{name}</li>
+        <li><Mark {kind} preset="fem" />{name}</li>
       {/each}
+      <li><Mark kind="band" preset="masc" />Masculine</li>
+      <li><Mark kind="band" preset="andro" />Androgynous</li>
+      <li><Mark kind="band" preset="goal" />A goal</li>
+      <li><Mark kind="band" preset="none" />Not known yet</li>
     </Legend>
     <Mark kind="you" large />
     <Mark kind="voice" large letter="B" />
@@ -844,6 +1004,9 @@
       <Mark kind="you-range" x={90} y={75} width={60} />
       <Mark kind="you-range" hollow x={170} y={75} width={60} />
       <Mark kind="you-label" x={250} y={80}>{CHART_MARKS['you-label']}</Mark>
+      <Mark kind="you-tall" x={20} y={95} />
+      <Mark kind="dot" x={50} y={108} r={5} />
+      <Mark kind="dot-off" x={80} y={108} way={1} />
     </svg>
     <Legend size="xs" gap={3} near={1} above={2}>
       <li><Mark kind="you" />Small</li>
