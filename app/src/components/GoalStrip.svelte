@@ -11,7 +11,10 @@
     type Objective,
     type PartId,
   } from '../lib/goal';
-  import './goals.css';
+  import Axis from '../design/Axis.svelte';
+  import Mark from '../design/Mark.svelte';
+  import RangeSlider from '../design/RangeSlider.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
 
   let {
     part,
@@ -24,7 +27,6 @@
     labels = false,
     hollow = false,
     onband,
-    focusEnd = null,
   }: {
     part: PartId;
     obj: Objective | 'explore';
@@ -39,7 +41,6 @@
     /** "Not compared": the now marker is hollow and its range dashed (docs/design/bad-recordings.md). */
     hollow?: boolean;
     onband?: (lo: number, hi: number) => void;
-    focusEnd?: 'lo' | 'hi' | null;
   } = $props();
 
   const meta = $derived(PARTS[part]);
@@ -149,221 +150,144 @@
     return bits.join(', ');
   });
 
-  // ---- target ends
-  const GAP = 2; // steps between the ends
-  const round = (v: number) =>
-    Number((Math.round(v / meta.step) * meta.step).toFixed(meta.sdec + 1));
-  let host: HTMLDivElement | undefined = $state();
-  function setEnd(which: 'lo' | 'hi', v: number) {
-    if (!band) return;
-    const [a, b] = dom;
-    const min = GAP * meta.step;
-    let lo = band.lo;
-    let hi = band.hi;
-    v = Math.min(b, Math.max(a, round(v)));
-    if (which === 'lo') lo = Math.min(v, hi - min);
-    else hi = Math.max(v, lo + min);
-    if (lo !== band.lo || hi !== band.hi) onband?.(lo, hi);
+  const unit = $derived(unitOf(meta) ? ` ${unitOf(meta)}` : '');
+  const thumbs = $derived(
+    editable && band
+      ? (
+          [
+            ['lo', band.lo, 'lower end'],
+            ['hi', band.hi, 'upper end'],
+          ] as const
+        ).map(([id, value, end]) => ({
+          id,
+          value,
+          label: `${meta.name} target, ${end}`,
+          text: `${fmtPart(meta, value)}${unit}`,
+          testid: `thumb-${part}-${id}`,
+        }))
+      : [],
+  );
+  function setEnd(id: string, v: number) {
+    if (band) onband?.(id === 'lo' ? v : band.lo, id === 'hi' ? v : band.hi);
   }
-  function down(e: PointerEvent, which: 'lo' | 'hi') {
-    if (!editable) return;
-    frozen = dom;
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    el.focus();
-    const move = (ev: PointerEvent) => {
-      if (!host) return;
-      const r = host.getBoundingClientRect();
-      setEnd(which, inv(((ev.clientX - r.left) / r.width) * W));
-    };
-    const up = () => {
-      frozen = null;
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
-    };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
-    e.preventDefault();
-  }
-  function key(e: KeyboardEvent, which: 'lo' | 'hi') {
-    if (!band) return;
-    const cur = which === 'lo' ? band.lo : band.hi;
-    const s = meta.step;
-    const d =
-      e.key === 'ArrowRight' || e.key === 'ArrowUp'
-        ? s
-        : e.key === 'ArrowLeft' || e.key === 'ArrowDown'
-          ? -s
-          : e.key === 'PageUp'
-            ? 10 * s
-            : e.key === 'PageDown'
-              ? -10 * s
-              : 0;
-    if (e.key === 'Home') setEnd(which, dom[0]);
-    else if (e.key === 'End') setEnd(which, dom[1]);
-    else if (d) setEnd(which, cur + d);
-    else return;
-    e.preventDefault();
-  }
-  const ending = $derived(`${unitOf(meta) ? ' ' + unitOf(meta) : ''}`);
-  const stateRef: { v: 'lo' | 'hi' | null } = { v: null };
-  $effect(() => {
-    if (focusEnd && host && stateRef.v !== focusEnd) {
-      stateRef.v = focusEnd;
-      host.querySelector<HTMLElement>(`[data-end="${focusEnd}"]`)?.focus();
-    }
-  });
 </script>
 
-<div
-  class="g-band"
-  bind:this={host}
-  bind:clientWidth={cw}
-  data-testid="strip-{part}"
->
-  <svg viewBox="0 0 {W} {H}" role="img" aria-label={label} style="height:{H}px">
-    {#each ticks as t (t)}
-      {#if editable}
-        <line
-          x1={x(t)}
-          x2={x(t)}
-          y1={Y - 14}
-          y2={Y + 14}
-          stroke="var(--grid)"
+<div bind:clientWidth={cw}>
+  <RangeSlider
+    {thumbs}
+    min={dom[0]}
+    max={dom[1]}
+    step={meta.step}
+    gap={2 * meta.step}
+    y={Y}
+    position={(v) => x(v) / W}
+    valueAt={(share) => inv(share * W)}
+    onchange={setEnd}
+    onhold={(held) => (frozen = held ? dom : null)}
+    data-testid="strip-{part}"
+  >
+    <svg
+      viewBox="0 0 {W} {H}"
+      role="img"
+      aria-label={label}
+      style="height:{H}px"
+    >
+      {#each ticks as t (t)}
+        {#if editable}
+          <Axis part="grid" x1={x(t)} x2={x(t)} y1={Y - 14} y2={Y + 14} />
+        {/if}
+        <Axis fixed part="tick" x={x(t)} y={H - 2} text-anchor="middle"
+          >{tickText(t)}</Axis
+        >
+      {/each}
+      <Axis part="track" x1={PAD} x2={W - PAD} y1={Y} y2={Y} />
+      {#if band}
+        <TargetBand
+          look="band"
+          x={x(band.lo)}
+          y={Y - 12}
+          width={Math.max(2, x(band.hi) - x(band.lo))}
+          height={24}
+          data-testid="strip-band"
         />
       {/if}
-      <text x={x(t)} y={H - 2} text-anchor="middle">{tickText(t)}</text>
-    {/each}
-    <line
-      x1={PAD}
-      x2={W - PAD}
-      y1={Y}
-      y2={Y}
-      stroke="var(--axis)"
-      stroke-width="4"
-      stroke-linecap="round"
-    />
-    {#if band}
-      <rect
-        x={x(band.lo)}
-        y={Y - 12}
-        width={Math.max(2, x(band.hi) - x(band.lo))}
-        height="24"
-        rx="6"
-        fill="var(--accent-soft)"
-        stroke="var(--accent-data)"
-        stroke-width="1.5"
-        data-testid="strip-band"
-      />
-    {/if}
-    {#if obj !== 'explore' &&
-    (obj.o === 'raise' || obj.o === 'lower') &&
-    xs !== null}
-      {@const d = obj.o === 'raise' ? 1 : -1}
-      {@const ex = Math.min(W - PAD - 2, Math.max(PAD + 2, xs + d * W * 0.22))}
-      <line
-        x1={xs}
-        x2={ex}
-        y1={Y}
-        y2={Y}
-        stroke="var(--accent-data)"
-        stroke-width="4"
-      />
-      <path
-        d="M{ex - d * 10} {Y - 8}L{ex} {Y}L{ex - d * 10} {Y + 8}"
-        fill="none"
-        stroke="var(--accent-data)"
-        stroke-width="3"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    {/if}
-    {#if obj !== 'explore' && obj.o === 'keep' && xs !== null}
-      {@const lo = baseCi ? x(baseCi[0]) - 6 : xs - 10}
-      {@const hi = baseCi ? x(baseCi[1]) + 6 : xs + 10}
-      <rect
-        x={lo}
-        y={Y - 10}
-        width={Math.max(8, hi - lo)}
-        height="20"
-        rx="6"
-        fill="var(--accent-soft)"
-        stroke="var(--accent-data)"
-        stroke-dasharray="3 3"
-      />
-    {/if}
-    {#if xs !== null}
-      <line
-        x1={xs}
-        x2={xs}
-        y1={Y - 16}
-        y2={Y + 16}
-        stroke="var(--text-muted)"
-        stroke-width="1.5"
-        stroke-dasharray="4 3"
-        data-testid="strip-start"
-      />
-      {#if labels}
-        <text
-          x={xs + startDx}
-          y={Y - 24}
-          text-anchor={startAnchor}
-          style="font-weight: 600"
-          data-testid="strip-start-label"
-          >Start</text
-        >
+      {#if obj !== 'explore' &&
+      (obj.o === 'raise' || obj.o === 'lower') &&
+      xs !== null}
+        {@const d = obj.o === 'raise' ? 1 : -1}
+        {@const ex = Math.min(W - PAD - 2, Math.max(PAD + 2, xs + d * W * 0.22))}
+        <TargetBand look="toward" x={xs} y={Y} width={ex - xs} />
       {/if}
-    {/if}
-    {#if xn !== null && now !== null}
-      {#if ci}
-        <line
-          x1={x(ci[0])}
-          x2={x(ci[1])}
-          y1={Y}
-          y2={Y}
-          stroke={hollow ? 'var(--text-muted)' : 'var(--you)'}
-          stroke-width="2"
-          stroke-dasharray={hollow ? '4 3' : undefined}
+      {#if obj !== 'explore' && obj.o === 'keep' && xs !== null}
+        {@const lo = baseCi ? x(baseCi[0]) - 6 : xs - 10}
+        {@const hi = baseCi ? x(baseCi[1]) + 6 : xs + 10}
+        <TargetBand
+          look="near"
+          x={lo}
+          y={Y - 10}
+          width={Math.max(8, hi - lo)}
+          height={20}
         />
       {/if}
-      <path
-        d="M{xn} {Y - 7}L{xn + 7} {Y}L{xn} {Y + 7}L{xn - 7} {Y}Z"
-        fill={hollow ? 'var(--surface)' : 'var(--you)'}
-        stroke={hollow ? 'var(--text-muted)' : 'var(--you-ring)'}
-        stroke-width={hollow ? 2.5 : 2}
-        data-testid={hollow ? 'strip-hollow' : 'strip-now'}
-      />
-      {#if labels}
-        <text
-          x={xn + nowDx}
-          y={Y - 24}
-          text-anchor={nowAnchor}
-          style="font-weight: var(--fw-semibold); fill: var(--text)"
-          data-testid="strip-now-label"
-          >Now</text
-        >
+      {#if xs !== null}
+        <Mark
+          kind="start-line"
+          x={xs}
+          y={Y}
+          height={32}
+          data-testid="strip-start"
+        />
+        {#if labels}
+          <Axis
+            fixed
+            part="tick"
+            strong
+            x={xs + startDx}
+            y={Y - 24}
+            text-anchor={startAnchor}
+            data-testid="strip-start-label"
+            >Start</Axis
+          >
+        {/if}
       {/if}
-    {/if}
-  </svg>
-  {#if editable && band}
-    {#each [{ k: 'lo' as const, v: band.lo, w: 'lower end' }, { k: 'hi' as const, v: band.hi, w: 'upper end' }] as e (e.k)}
-      <span
-        role="slider"
-        tabindex="0"
-        class="thumb"
-        data-end={e.k}
-        data-testid="thumb-{part}-{e.k}"
-        aria-label="{meta.name} target, {e.w}"
-        aria-valuemin={Number(dom[0].toFixed(3))}
-        aria-valuemax={Number(dom[1].toFixed(3))}
-        aria-valuenow={e.v}
-        aria-valuetext="{fmtPart(meta, e.v)}{ending}"
-        style="left:{(x(e.v) / W) * 100}%;top:{Y}px"
-        onpointerdown={(ev) => down(ev, e.k)}
-        onkeydown={(ev) => key(ev, e.k)}
-      ></span>
-    {/each}
-  {/if}
+      {#if xn !== null && now !== null}
+        {#if ci}
+          <Mark
+            kind="you-range"
+            {hollow}
+            x={x(ci[0])}
+            y={Y}
+            width={x(ci[1]) - x(ci[0])}
+          />
+        {/if}
+        <Mark
+          kind="you"
+          {hollow}
+          x={xn}
+          y={Y}
+          data-testid={hollow ? 'strip-hollow' : 'strip-now'}
+        />
+        {#if labels}
+          <Axis
+            fixed
+            part="name"
+            x={xn + nowDx}
+            y={Y - 24}
+            text-anchor={nowAnchor}
+            data-testid="strip-now-label"
+            >Now</Axis
+          >
+        {/if}
+      {/if}
+    </svg>
+  </RangeSlider>
 </div>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+</style>

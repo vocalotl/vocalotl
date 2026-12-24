@@ -48,7 +48,7 @@
     width: 100%;
     max-width: 880px;
     margin: 0 auto;
-    padding: var(--sp-8) var(--sp-6) 10rem;
+    padding: var(--sp-8) var(--sp-6) 0;
     display: flex;
     flex-direction: column;
     gap: var(--sp-5);
@@ -60,10 +60,16 @@
     margin-top: 0;
   }
   .gmain.compact {
-    padding: var(--sp-5) var(--sp-4) 9.375rem;
+    padding: var(--sp-5) var(--sp-4) 0;
   }
-  .gmain:focus {
-    outline: none;
+  /* room for the dock under the last card, which grows with the text: 10 and 9.375 rem with the gap above it */
+  .gmain::after {
+    content: "";
+    flex: none;
+    height: calc(10rem - var(--sp-5));
+  }
+  .gmain.compact::after {
+    height: calc(9.375rem - var(--sp-5));
   }
   .act {
     display: grid;

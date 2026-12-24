@@ -298,6 +298,49 @@ test.describe('critique items, 390 px', () => {
     await page.screenshot({ path: `${SHOTS}/critique-1-start-label-390.png` });
   });
 
+  test('compare voices: each letter lies in its circle, which grows with the text', async ({ page }) => {
+    await seed(page);
+    await setGoal(page, MIX());
+    await page.goto('./#/goal/compare');
+    await expect(page.locator('[data-testid^="voice-"]').first()).toBeVisible();
+    for (const width of [320, 390])
+      for (const scale of [100, 200]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(
+          (size) => (document.documentElement.style.fontSize = `${size}%`),
+          scale,
+        );
+        const discs = await page
+          .locator('[data-testid^="voice-"] svg')
+          .filter({ has: page.locator('text') })
+          .evaluateAll((svgs) =>
+            svgs.map((svg) => {
+              const c = svg.querySelector('circle')!.getBoundingClientRect();
+              const t = svg.querySelector('text')!.getBoundingClientRect();
+              return {
+                size: c.width,
+                inside:
+                  t.left >= c.left &&
+                  t.right <= c.right &&
+                  t.top >= c.top &&
+                  t.bottom <= c.bottom,
+                off: Math.max(
+                  Math.abs(t.left + t.right - c.left - c.right) / 2,
+                  Math.abs(t.top + t.bottom - c.top - c.bottom) / 2,
+                ),
+              };
+            }),
+          );
+        const where = `${width} px at ${scale} %`;
+        expect(discs.length, where).toBeGreaterThanOrEqual(8);
+        for (const d of discs) {
+          expect(d.inside, where).toBe(true);
+          expect(d.off, `${where}: off centre`).toBeLessThanOrEqual(1.5);
+          expect(d.size, where).toBeCloseTo((26.5 * scale) / 100, 0);
+        }
+      }
+  });
+
   test('2 compare strips have tick labels', async ({ page }) => {
     await seed(page);
     await setGoal(page, MIX());
