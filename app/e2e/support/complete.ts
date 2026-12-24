@@ -93,6 +93,21 @@ export async function completeSeeds(page: Page) {
           out[k] = fill(out[k] as Obj, w);
       return out;
     };
+    /** As one analysis writes it: pitch numbers wherever there is the voice for them, one vowel count. */
+    const consistent = (seeded: Obj, row: Obj): Obj => {
+      const given = seeded.result as { cues?: Obj; passage?: Obj };
+      const r = row.result as { cues: Obj; passage: Obj };
+      const c = r.cues;
+      if ((c.f0VoicedSeconds as number) >= 2) {
+        c.f0MedianHz ??= 150;
+        c.f0P90Hz ??= (c.f0MedianHz as number) * 1.2;
+        c.f0SdSt ??= 2;
+      }
+      const tokens =
+        given.passage?.vowelTokens ?? given.cues?.vowelTokens ?? c.vowelTokens;
+      c.vowelTokens = r.passage.vowelTokens = tokens;
+      return row;
+    };
     const open = indexedDB.open('vocalotl');
     const db = await new Promise<IDBDatabase>((ok, fail) => {
       open.onsuccess = () => ok(open.result);
@@ -103,7 +118,7 @@ export async function completeSeeds(page: Page) {
     const all = store.getAll();
     all.onsuccess = () => {
       for (const row of all.result as Obj[])
-        if (!row.recordingOnly) store.put(fill(row, whole));
+        if (!row.recordingOnly) store.put(consistent(row, fill(row, whole)));
     };
     await new Promise((ok) => (tx.oncomplete = ok));
     db.close();

@@ -1,7 +1,8 @@
 <script lang="ts">
   // One measured value: its name, the number with its unit, and its 95% range. `lg` (48 px, 36 px on a phone) heads a
   // card, `md` (36 px) stands in a list. `after` follows the unit, `verdict` ends that line, `children` sit under it,
-  // `more` stands beside the range. Without a value, `missing` says what is missing.
+  // `more` stands beside the range. Without a value, `missing` says what is missing. `live` is the number that runs: 48 px
+  // everywhere, its name said by the card's head, muted while it holds no reading (`quiet`).
   import type { Component, Snippet } from 'svelte';
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
   import GroupMark from './GroupMark.svelte';
@@ -19,12 +20,14 @@
     after,
     children,
     more,
+    quiet = false,
+    testid,
   }: {
-    label: string;
+    label?: string;
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     /** Id of the name, for a landmark that is named by it. */
     id?: string;
-    size?: 'md' | 'lg';
+    size?: 'md' | 'lg' | 'live';
     /** The number as written; none when nothing was measured. */
     value?: string;
     unit: string;
@@ -36,6 +39,8 @@
     after?: Snippet;
     children?: Snippet;
     more?: Snippet;
+    quiet?: boolean;
+    testid?: string;
   } = $props();
   const one = $derived(
     verdict?.groups.length === 1 ? verdict.groups[0] : undefined,
@@ -43,15 +48,19 @@
 </script>
 
 <div class="metric {size}">
-  <div class="label" {id}>
-    {#if Icon}
-      <Icon size={16} aria-hidden="true" />
-    {/if}
-    {label}
-  </div>
+  {#if label}
+    <div class="label" {id}>
+      {#if Icon}
+        <Icon size={16} aria-hidden="true" />
+      {/if}
+      {label}
+    </div>
+  {/if}
   {#if value !== undefined}
     <div class="top">
-      <span class="val num">{value}</span>
+      <span class={['val num', quiet && 'quiet']} data-testid={testid}
+        >{value}</span
+      >
       <span class="unit">{unit}</span>
       {@render after?.()}
       <span class="spacer"></span>
@@ -118,6 +127,23 @@
   }
   .lg .val {
     font-size: var(--fs-4xl);
+  }
+  .live {
+    gap: 0;
+  }
+  .live .top {
+    min-height: 48px;
+  }
+  .live .val {
+    font-size: var(--fs-4xl);
+  }
+  /* the digits' box grows with the text; this keeps it off what comes under it */
+  .live::after {
+    content: "";
+    height: calc(0.75rem - 12px);
+  }
+  .val.quiet {
+    color: var(--text-muted);
   }
   .unit {
     font-size: var(--fs-lg);

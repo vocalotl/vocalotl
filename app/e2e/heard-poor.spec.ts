@@ -11,6 +11,11 @@ const CASES = [
     title: 'Too noisy',
     sentence: 'Too much background noise to estimate this.',
     passage: { snrDb: 14 },
+    // the sound check's own figure differs: the row shows the one that decided
+    checks: {
+      snr_db: 8,
+      findings: [{ id: 'noise', status: 'suspect', value: 8, detail: '' }],
+    },
     flagged: ['Noise14 dB'],
   },
   {
@@ -30,11 +35,17 @@ const CASES = [
   },
 ] as const;
 
-const poor = (passage: object) => ({
+const poor = (passage: object, checks: object = {}) => ({
   ...SESSION,
   result: {
     ...SESSION.result,
+    checks: { ...SESSION.result.checks, ...checks },
     passage: { ...SESSION.result.passage, ...passage },
+    // one count, kept in both places
+    cues: {
+      ...SESSION.result.cues,
+      ...('vowelTokens' in passage ? { vowelTokens: passage.vowelTokens } : {}),
+    },
   },
 });
 
@@ -80,7 +91,11 @@ for (const width of [320, 390])
           await page.setViewportSize({ width, height: 780 });
           await textSize(page, scale);
           const tag = `${'name' in c ? 'both' : c.kind}-${width}-${scheme}-${scale}`;
-          await start(page, 'on', poor(c.passage));
+          await start(
+            page,
+            'on',
+            poor(c.passage, 'checks' in c ? c.checks : {}),
+          );
 
           await page.goto('about:blank');
           await page.goto(`./#/session/${SESSION.id}`);

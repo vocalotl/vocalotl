@@ -22,7 +22,7 @@
     passageInfo,
     type PassageId,
   } from '../lib/passages';
-  import PassageMark from './PassageMark.svelte';
+  import PassageMark from '../design/PassageMark.svelte';
   import NcIcon from './NcIcon.svelte';
   import { reasonText } from '../lib/notcompared';
   import { excludedReason, REASON_TEXT } from '../lib/quality';
@@ -225,7 +225,7 @@
         {/snippet}
         <Chip
           pressed={p.id === chosen}
-          picture={mark}
+          lead={mark}
           count={counts[p.id]}
           onclick={() => (picked = p.id)}
           data-testid="filter-{p.id}">{p.name}</Chip

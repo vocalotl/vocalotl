@@ -103,6 +103,7 @@ describe('typicality (less certain)', () => {
     const lc = cases.filter(
       (c) =>
         c.less_certain &&
+        c.values.f0_med !== null && // without a pitch there is no estimate (heardUse)
         Object.values(c.values).filter((v) => v !== null).length >= 3,
     );
     expect(lc.length).toBeGreaterThan(3);

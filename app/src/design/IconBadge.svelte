@@ -34,8 +34,8 @@
   class:quiet={quiet || tile === 'quiet'}
   data-icon={name}
   aria-hidden="true"
-  style:width="{side}px"
-  style:height="{side}px"
+  style:width={tile ? `${side / 16}rem` : `${side}px`}
+  style:height={tile ? `${side / 16}rem` : `${side}px`}
 >
   <Icon size={drawn} aria-hidden="true" />
 </span>
@@ -51,6 +51,11 @@
   }
   .tile {
     border-radius: var(--r-md);
+  }
+  .tile > :global(svg.lucide) {
+    flex: none;
+    width: var(--icon-md);
+    height: var(--icon-md);
   }
   .quiet {
     background: var(--surface-2);

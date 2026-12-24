@@ -311,7 +311,11 @@ export function analyzeRecording(
   if (an.error) throw new Error(an.error);
   // Method 2 (fuse). When the dsp could not compute fuse (too few usable vowels) it returns the m0avg reading, which is
   // not this method's number: resonance is not measured, the same outcome as too few vowels.
-  if (an.formants.tokens_used === 0 || an.formants.criterion !== 'fuse')
+  if (
+    an.formants.tokens_used === 0 ||
+    an.formants.n_values === 0 ||
+    an.formants.criterion !== 'fuse'
+  )
     throw new Error('no-vowels');
   const q = eng.dsp.quality(pcm, RATE, { speech: iv.speech, noise: iv.noise });
   const dur = pcm.length / RATE;

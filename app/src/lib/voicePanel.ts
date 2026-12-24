@@ -5,6 +5,7 @@ import shapes from '../../../data/app/shapes.json';
 import type { Cues } from './analysis';
 import {
   CUE_IDS,
+  LEFT_OUT_BAND,
   MEASURES,
   MIN_VOICED_S,
   TEXT,
@@ -198,7 +199,9 @@ export function panelRows(
           who,
           value:
             who === 'You' && you?.rejected.includes(id)
-              ? 'Not compared'
+              ? id === 'ln_speak'
+                ? LEFT_OUT_BAND
+                : 'Not compared'
               : 'Not measured',
           range: null,
         };

@@ -13,7 +13,7 @@ describe('a saved result', () => {
   });
   it('keeps an empty number empty, stored as NaN or written as null', () => {
     const r = result();
-    r.cues.f0MedianHz = NaN;
+    r.cues.f2NormMedian = NaN;
     r.passage.snrDb = null;
     expect(() => parseSavedResult(r)).not.toThrow();
     expect(() => parseSavedResult(file(r))).not.toThrow();
@@ -44,5 +44,39 @@ describe('a saved result', () => {
     const r = result();
     r.cues.scale = Infinity;
     expect(() => parseSavedResult(r)).toThrow(/cues.scale/);
+  });
+  it('is refused with a result no analysis can write', () => {
+    type R = ReturnType<typeof result>;
+    const cases: [string, (r: R) => void][] = [
+      ['cues.f0MedianHz', (r) => (r.cues.f0MedianHz = NaN)],
+      ['cues.f0P90Hz', (r) => (r.cues.f0P90Hz = NaN)],
+      ['cues.f0SdSt', (r) => (r.cues.f0SdSt = NaN)],
+      ['cues.f0MedianHz', (r) => (r.cues.f0MedianHz = 0)],
+      ['cues.sPeakHzMedian', (r) => (r.cues.sPeakHzMedian = -1)],
+      ['cues.scale', (r) => (r.cues.scale = 0)],
+      ['cues.scaleCi', (r) => (r.cues.scaleCi = [1.1, 0.9])],
+      ['cues.f0MedianCi', (r) => (r.cues.f0MedianCi = [200, 100])],
+      [
+        'findings[0].value',
+        (r) =>
+          (r.checks.findings = [
+            { id: 'bandlimit', status: 'suspect', value: NaN, detail: '' },
+          ]),
+      ],
+      ['passage.vowelTokens', (r) => (r.passage.vowelTokens += 1)],
+    ];
+    for (const [at, change] of cases) {
+      const r = result();
+      r.cues.f0VoicedSeconds = 20;
+      change(r);
+      expect(() => parseSavedResult(r), at).toThrow(at);
+    }
+  });
+  it('keeps a recording with too little voice for a pitch', () => {
+    const r = result();
+    r.cues.f0VoicedSeconds = 1;
+    r.cues.f0MedianHz = r.cues.f0P90Hz = r.cues.f0SdSt = NaN;
+    r.cues.f0MedianCi = null;
+    expect(() => parseSavedResult(r)).not.toThrow();
   });
 });

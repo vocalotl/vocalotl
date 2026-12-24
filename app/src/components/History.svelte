@@ -19,7 +19,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import FileAudio from '@lucide/svelte/icons/file-audio';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import PassageMark from './PassageMark.svelte';
+  import PassageMark from '../design/PassageMark.svelte';
   import { passageInfo } from '../lib/passages';
 
   // The session list of the Progress page (design v3): one row per session, newest first. The whole row is one link to

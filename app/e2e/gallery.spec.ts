@@ -91,6 +91,21 @@ test('only what can be used answers the pointer', async ({ page }) => {
   }
 });
 
+test('an icon beside words grows with the text', async ({ page }) => {
+  await openGallery(page);
+  const beside =
+    '.badge:not([data-icon]) > svg.lucide, .btn[data-button-root]:not(.record) > svg.lucide, .textlink > svg.lucide, ' +
+    '.notice .ico > svg.lucide, .chip > svg.lucide, .tile > svg.lucide';
+  const widths = () =>
+    page
+      .locator(`.gallery :is(${beside})`)
+      .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().width));
+  const usual = await widths();
+  expect(usual.length).toBeGreaterThan(30);
+  await textSize(page, 200);
+  await expect.poll(widths).toEqual(usual.map((w) => w * 2));
+});
+
 test('no primitive is wider than a 320 px screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await openGallery(page);

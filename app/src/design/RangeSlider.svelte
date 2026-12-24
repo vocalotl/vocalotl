@@ -13,6 +13,7 @@
   // One or two thumbs on a drawn line: drag them, or use the arrow keys (Shift or Page for `big` steps, Home and End).
   // The drawing under them is the caller's; `position` and `valueAt` say where a value sits on it, as a share of its
   // width. Two thumbs never come closer than `gap`; with one, pressing anywhere on the drawing moves it there.
+  // `look="knob"`: the thumb's box is the whole 44 px target, with the ring drawn inside it, flat.
   import type { Snippet } from 'svelte';
   let {
     thumbs = [],
@@ -23,7 +24,7 @@
     big = arrow * 10,
     gap = 0,
     y,
-    look = 'knob',
+    look = 'thumb',
     position = (v: number) => (v - min) / (max - min),
     valueAt = (share: number) => min + share * (max - min),
     disabled = false,
@@ -42,8 +43,8 @@
     gap?: number;
     /** The thumbs' centre line, in px from the top. */
     y: number;
-    /** `line`: a playhead over the whole height of the drawing, `2 * y` tall. */
-    look?: 'knob' | 'line';
+    /** `knob`: see above. `line`: a playhead over the whole height of the drawing, `2 * y` tall. */
+    look?: 'thumb' | 'knob' | 'line';
     position?: (value: number) => number;
     valueAt?: (share: number) => number;
     disabled?: boolean;
@@ -133,7 +134,7 @@
     <span
       role="slider"
       tabindex={disabled ? -1 : 0}
-      class={['thumb', look]}
+      class={look === 'line' ? ['thumb', look] : look}
       data-testid={t.testid}
       aria-label={t.label}
       aria-disabled={disabled || undefined}
@@ -147,7 +148,11 @@
         drag(e, i, e.currentTarget);
       }}
       onkeydown={(e) => key(e, i)}
-    ></span>
+    >
+      {#if look === 'knob'}
+        <span></span>
+      {/if}
+    </span>
   {/each}
 </div>
 
@@ -194,6 +199,31 @@
   }
   .thumb:active {
     cursor: grabbing;
+  }
+  .knob {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    translate: -50% -50%;
+    border-radius: var(--r-full);
+    cursor: grab;
+    touch-action: none;
+  }
+  .knob span {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-full);
+    background: var(--surface);
+    border: 2.5px solid var(--accent);
+  }
+  .knob:focus-visible {
+    outline: none;
+  }
+  .knob:focus-visible span {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .thumb[aria-disabled="true"] {
     border-color: var(--border-strong);

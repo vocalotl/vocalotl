@@ -78,7 +78,10 @@ describe('parseAnalysis', () => {
       (r) => (r.f0.median_hz = null),
       (r) => (r.f0.sd_st = null),
       (r) => (r.duration_s = null),
-      (r) => (r.formants.tokens_used = 3),
+      (r) => {
+        r.formants.tokens_used = 3;
+        r.formants.n_values = 12;
+      },
     ];
     for (const [i, spoil] of bad.entries()) {
       const from = i < 3 ? voiced : silent;

@@ -56,6 +56,11 @@
     align-items: center;
     gap: var(--sp-3);
   }
+  .ico > :global(svg.lucide) {
+    flex: none;
+    width: var(--icon-lg);
+    height: var(--icon-lg);
+  }
   .ico {
     display: grid;
     color: var(--warn);

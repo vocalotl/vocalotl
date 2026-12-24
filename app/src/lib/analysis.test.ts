@@ -13,6 +13,7 @@ import {
 import { parseWav } from './audio';
 import type { M3Model } from './m3';
 import { perceptionView } from './perception';
+import { whisper } from './testkit';
 
 const data = (f: string) => resolve(process.cwd(), 'public/data', f);
 const fixture = resolve(process.cwd(), 'tests/fixtures/fixture.wav');
@@ -339,6 +340,10 @@ describe('analyzeTake: what a take comes to', () => {
         : t.result.checks.findings.find((f) => f.id === 'bandlimit')?.status,
     ).toBe('pass');
     expect(excluded(t)).toEqual({});
+  });
+  it('a whisper with no vowel to measure comes to "no vowels", not to an error', () => {
+    const t = take(whisper(rec.samples, rec.rate, 0.9));
+    expect(t.fatal?.reason).toBe('speech');
   });
   it('the browser kept its processing on: weight not compared', () => {
     const t = analyzeTake(eng, rec.samples, rec.rate, 'rainbow', {

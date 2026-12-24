@@ -1,6 +1,7 @@
 <script lang="ts">
   // Card: surface, radius 16, elevation 1. With `href` the whole card is one link and lifts on hover. `as="section"` with
-  // `aria-labelledby` makes it a landmark; `class` adds the page's own layout.
+  // `aria-labelledby` makes it a landmark; `class` adds the page's own layout. `float`: it lies over the page, as a panel
+  // that opens. `inset`: a flat tinted line inside a card.
   import type { Snippet } from 'svelte';
   let {
     href,
@@ -8,6 +9,8 @@
     lift = false,
     cover,
     pad = 'normal',
+    float = false,
+    inset = false,
     class: cls,
     children,
     ...rest
@@ -22,6 +25,8 @@
      *  the middle of a page. tall: an empty state. */
     pad?:
       'normal' | 'none' | 'row' | 'line' | 'even' | 'list' | 'wide' | 'tall';
+    float?: boolean;
+    inset?: boolean;
     class?: string;
     children: Snippet;
     [k: string]: unknown;
@@ -36,7 +41,14 @@
   <svelte:element
     this={as}
     {...rest}
-    class={['card', lift && 'lift', `pad-${pad}`, cls]}
+    class={[
+      'card',
+      lift && 'lift',
+      float && 'float',
+      inset && 'inset',
+      `pad-${pad}`,
+      cls,
+    ]}
   >
     {#if cover}
       <a class="card-cover" href={cover.href} aria-label={cover.label}></a>
@@ -76,6 +88,16 @@
     .pad-line {
       padding: var(--sp-3);
     }
+  }
+  .float {
+    box-shadow: var(--elev-3);
+  }
+  .inset {
+    border: 0;
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    box-shadow: none;
+    padding: 0 var(--sp-3);
   }
   .link {
     display: block;

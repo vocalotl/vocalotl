@@ -18,7 +18,8 @@ import {
 } from './storage';
 import { ownedSummary } from './reset';
 import { mkSession } from './testkit';
-import { yourValues } from './voicePanel';
+import { panelRows, yourValues } from './voicePanel';
+import { parseVoices } from './reference';
 
 const band = (value: number | null, status: Finding['status'] = 'suspect') => ({
   findings: [{ id: 'bandlimit', status, value, detail: '' }],
@@ -27,7 +28,7 @@ const take = (
   snrDb: number | null = 30,
   vowelTokens = 50,
   checks: { findings: Finding[] } = { findings: [] },
-) => ({ checks, passage: { snrDb, vowelTokens } });
+) => ({ checks, cues: { f0MedianHz: 150 }, passage: { snrDb, vowelTokens } });
 const use = (...a: Parameters<typeof take>) => {
   const u = heardUse(take(...a));
   return u.none ?? `${u.leftOut.join()}x${u.factor}`;
@@ -84,6 +85,10 @@ describe('what Heard as may use of your recording', () => {
     expect(use(19, 50, band(7000))).toBe(noisy);
     expect(use(30, 19, band(6000))).toBe('vowels');
     expect(use(12, 5)).toBe('noise');
+    // the fault that rules it out by itself is named
+    expect(use(17, 9)).toBe('vowels');
+    expect(use(17, 9, band(6000))).toBe('vowels');
+    expect(use(14, 15)).toBe('noise');
     expect(use(12, 5, band(3000))).toBe('band');
   });
 });
@@ -146,6 +151,33 @@ describe('the estimate of a poorer recording', () => {
       change(r);
       expect(perceptionView(model, r).kind).toBe(kind);
     }
+  });
+  it('is none, as for too little speech, when the pitch could not be measured', () => {
+    const r = result();
+    r.cues.f0MedianHz = NaN;
+    r.cues.f0P90Hz = NaN;
+    r.cues.f0SdSt = NaN;
+    expect(heardUse(r).none).toBe('short');
+    expect(perceptionView(model, r).kind).toBe('short');
+  });
+  it('says why the "s" is left out, on the cue and on the map panel', () => {
+    const cut = estimate((r) => (r.checks = { ...r.checks, ...band(6000) }));
+    expect(cut.cues.filter((c) => c.leftOut).map((c) => c.meta.id)).toEqual([
+      'ln_speak',
+    ]);
+    const r = result();
+    r.checks = { ...r.checks, ...band(6000) };
+    const ref = parseVoices(
+      JSON.parse(
+        readFileSync(resolve(process.cwd(), '../data/app/voices.json'), 'utf8'),
+      ),
+    );
+    const row = panelRows(ref, 0, yourValues(r)).find(
+      (x) => x.id === 'ln_speak',
+    )!;
+    expect(row.takes[1].value).toBe(
+      'Left out: this microphone cuts high sounds.',
+    );
   });
   it('the map panel leaves out the same "s"', () => {
     const r = result();

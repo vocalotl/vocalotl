@@ -9,6 +9,8 @@
     /** What a screen reader is told in place of the name. */
     label?: string;
     testid?: string;
+    /** A line above this option: it is the first of a group. */
+    heading?: string;
   }
 </script>
 
@@ -24,8 +26,10 @@
     value,
     onpick,
     press = false,
+    disabled = false,
     picture,
     more,
+    after,
     ...rest
   }: {
     look: 'card' | 'tile' | 'preset' | 'row';
@@ -33,10 +37,14 @@
     value: string | undefined;
     onpick: (id: T['id']) => void;
     press?: boolean;
+    /** Nothing can be chosen for now. */
+    disabled?: boolean;
     /** Before the name: an icon or a small drawing. */
     picture?: Snippet<[T, boolean]>;
     /** Under the name (`tile`). */
     more?: Snippet<[T]>;
+    /** Under an option, outside it: what belongs to it and can be pressed itself. */
+    after?: Snippet<[T]>;
     [k: string]: unknown;
   } = $props();
   let group: HTMLElement | undefined = $state();
@@ -57,13 +65,22 @@
     const next = (i + d + options.length) % options.length;
     if (!press) onpick(options[next].id);
     await tick();
-    (group?.children[next] as HTMLElement | undefined)?.focus();
+    group?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   }
 </script>
 
-<div {...rest} class="choice-{look}" role="radiogroup" bind:this={group}>
+<div
+  {...rest}
+  class="choice-{look}"
+  role="radiogroup"
+  aria-disabled={disabled || undefined}
+  bind:this={group}
+>
   {#each options as o, i (o.id)}
     {@const on = o.id === value}
+    {#if o.heading}
+      <div class="heading">{o.heading}</div>
+    {/if}
     <button
       type="button"
       role="radio"
@@ -72,6 +89,7 @@
       aria-label={o.label}
       tabindex={o.id === entry ? 0 : -1}
       data-testid={o.testid}
+      {disabled}
       onclick={() => onpick(o.id)}
       onkeydown={(e) => move(e, i)}
     >
@@ -108,6 +126,7 @@
         </span>
       {/if}
     </button>
+    {@render after?.(o)}
   {/each}
 </div>
 
@@ -122,7 +141,7 @@
     border-radius: var(--r-md);
     background: var(--surface);
   }
-  .boxed:hover {
+  .boxed:hover:where(:not(:disabled)) {
     background: var(--surface-2);
   }
   .boxed[aria-checked="true"] {
@@ -130,8 +149,23 @@
     background: var(--accent-soft);
     box-shadow: var(--edge-chosen);
   }
-  .boxed[aria-checked="true"]:hover {
+  .boxed[aria-checked="true"]:hover:where(:not(:disabled)) {
     background: var(--accent-soft-hover);
+  }
+  button:disabled {
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+  .boxed:disabled,
+  .boxed:disabled[aria-checked="true"] {
+    background: var(--surface-2);
+    border-style: dashed;
+  }
+  .heading {
+    padding-top: var(--sp-1);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
   }
   .dot {
     flex: none;
