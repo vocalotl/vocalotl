@@ -1,7 +1,7 @@
-// Motion helpers for the map: the design token easing as a function, and token durations read from CSS.
+// Motion helpers for the map: its easing as a function, and token durations read from CSS.
 
 /// A CSS cubic-bezier(x1, y1, x2, y2) timing function as t -> eased t, both in 0..1 (bisection on x; exact enough
-/// for 60 fps). `cubicBezier(.2, .8, .2, 1)` is the `--ease` token.
+/// for 60 fps).
 export function cubicBezier(
   x1: number,
   y1: number,
@@ -33,7 +33,7 @@ export function cubicBezier(
   };
 }
 
-/// The `--ease` token.
+/// How the map eases: quicker at the start than the `--ease-standard` token.
 export const ease = cubicBezier(0.2, 0.8, 0.2, 1);
 
 /// Milliseconds of a CSS duration such as "320ms" or "0.2s" (NaN when it is neither).

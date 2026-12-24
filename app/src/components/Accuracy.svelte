@@ -88,7 +88,7 @@
   .acc :global(.lnk) {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     align-self: flex-start;
     min-height: var(--touch);
     font-weight: var(--fw-semibold);
@@ -154,8 +154,8 @@
     font-family: var(--font-display);
     font-size: var(--fs-4xl);
     font-weight: var(--fw-semibold);
-    line-height: 1;
-    letter-spacing: -0.03em;
+    line-height: var(--lh-none);
+    letter-spacing: var(--tracking-metric);
   }
   .acc :global(.unit) {
     font-size: var(--fs-lg);
@@ -261,11 +261,11 @@
   }
   .acc :global(.mrow .wk) {
     display: flex;
-    gap: 6px;
+    gap: var(--sp-icon);
     color: var(--text-muted);
   }
   .acc :global(.wk svg) {
-    margin-top: 4px;
+    margin-top: var(--sp-1);
   }
   /* References */
   .acc :global(.refs li) {
@@ -292,7 +292,7 @@
   .acc :global(.refs a) {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     min-height: var(--touch);
     font-size: var(--fs-sm);
     overflow-wrap: anywhere;

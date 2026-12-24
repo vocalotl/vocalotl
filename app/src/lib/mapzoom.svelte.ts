@@ -12,7 +12,7 @@ const MAX_K = 12;
 function duration(): number {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
   const css = getComputedStyle(document.documentElement);
-  return parseMs(css.getPropertyValue('--dur-3')) || 320;
+  return parseMs(css.getPropertyValue('--dur-slow')) || 320;
 }
 
 export class MapZoom {

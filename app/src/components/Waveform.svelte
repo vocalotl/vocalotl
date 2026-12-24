@@ -178,7 +178,7 @@
   .wave {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--sp-3);
   }
   .track {
     flex: 1;
@@ -187,12 +187,12 @@
   .scrub {
     position: relative;
     height: 56px;
-    border-radius: var(--radius-md);
+    border-radius: var(--r-sm);
     cursor: pointer;
     touch-action: none;
   }
   .scrub:focus-visible {
-    outline: 3px solid var(--focus);
+    outline: 3px solid var(--focus-ring);
     outline-offset: 2px;
   }
   svg {
@@ -202,7 +202,7 @@
   }
   rect {
     fill: var(--border-strong);
-    transition: fill var(--dur-1) var(--ease);
+    transition: fill var(--dur-instant) var(--ease-standard);
   }
   .scrub:hover rect:not(.played) {
     fill: var(--text-muted);

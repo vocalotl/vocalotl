@@ -188,7 +188,7 @@
     flex-shrink: 0;
     white-space: nowrap;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     font-size: var(--fs-xs);
     color: var(--text-muted);
   }
@@ -201,7 +201,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     height: 32px;
     min-width: 0;
     white-space: nowrap;
@@ -222,7 +222,7 @@
   .key {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     height: 32px;
     font-size: var(--fs-sm);
     color: var(--text-muted);
@@ -238,7 +238,7 @@
      pill's padding tighten. */
   @container (max-width: 290px) {
     .hd {
-      gap: 6px;
+      gap: var(--sp-icon);
     }
     .own .t {
       position: absolute;
@@ -259,7 +259,7 @@
   text {
     font-family: var(--font-sans);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     fill: var(--text);
   }
   :global([data-large-text]) .hd {

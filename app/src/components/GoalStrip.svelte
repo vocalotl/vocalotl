@@ -335,7 +335,7 @@
           x={xn + nowDx}
           y={Y - 24}
           text-anchor={nowAnchor}
-          style="font-weight: 600; fill: var(--text)"
+          style="font-weight: var(--fw-semibold); fill: var(--text)"
           data-testid="strip-now-label"
           >Now</text
         >

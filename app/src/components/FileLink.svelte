@@ -25,7 +25,7 @@
     min-height: var(--touch);
     padding: 0 var(--sp-3);
     border-radius: var(--r-md);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     font-weight: var(--fw-semibold);
     cursor: pointer;
     transition: background-color var(--dur-instant) var(--ease-standard);

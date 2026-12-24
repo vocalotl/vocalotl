@@ -32,12 +32,12 @@
     display: inline-grid;
     place-items: center;
     flex: none;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--accent-soft);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .pulse {
-    animation: breathe 1.6s var(--ease-standard) infinite;
+    animation: breathe var(--dur-pulse) var(--ease-standard) infinite;
   }
   @keyframes breathe {
     0%,

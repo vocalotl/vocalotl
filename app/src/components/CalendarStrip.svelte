@@ -129,7 +129,7 @@
     position: relative;
     margin: 0;
     display: grid;
-    gap: var(--space-2);
+    gap: var(--sp-2);
     --cell: 16px;
   }
   .cal.roomy {
@@ -142,7 +142,7 @@
     display: grid;
     grid-template-columns: 1rem repeat(var(--weeks, 12), var(--cell));
     grid-auto-rows: var(--cell);
-    gap: 4px;
+    gap: var(--sp-1);
     align-items: center;
     width: max-content;
     max-width: 100%;
@@ -153,7 +153,7 @@
   }
   .month,
   .wd {
-    font-size: var(--text-sm);
+    font-size: var(--fs-sm);
     color: var(--text-muted);
     white-space: nowrap;
     overflow: visible;
@@ -165,7 +165,7 @@
     margin-top: calc(18px - 1.125rem);
   }
   .wd {
-    font-size: 0.75rem;
+    font-size: var(--fs-xs);
   }
   .day {
     display: block;
@@ -176,8 +176,8 @@
     border-radius: 4px;
     background: var(--surface-2);
     transition:
-      background-color var(--dur-base) var(--ease),
-      transform var(--dur-base) var(--ease);
+      background-color var(--dur-base) var(--ease-standard),
+      transform var(--dur-base) var(--ease-standard);
   }
   .day.on {
     background: var(--accent-data);

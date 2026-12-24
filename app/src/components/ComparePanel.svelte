@@ -56,7 +56,7 @@
 
 <style>
   .fw4 {
-    font-weight: var(--fw-regular, 400);
+    font-weight: var(--fw-regular);
   }
   .cmp {
     display: grid;

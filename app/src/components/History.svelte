@@ -283,7 +283,7 @@
     height: var(--touch);
     margin: calc(var(--sp-2) * -1) 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: none;
     color: var(--text-muted);
     cursor: pointer;

@@ -478,7 +478,7 @@
   .chosen {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     min-height: 32px;
     padding: 0 var(--sp-3);
     border-radius: var(--r-full);
@@ -519,7 +519,7 @@
   .legend li {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
   }
   .mk.you {
     display: inline-block;
@@ -546,7 +546,7 @@
     font-weight: var(--fw-semibold);
   }
   .favbtn :global(.iconbtn) {
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .favbtn :global(svg) {
     fill: currentColor;
@@ -572,7 +572,7 @@
   .pick .rd {
     width: 20px;
     height: 20px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     border: 2px solid var(--border-strong);
     display: grid;
     place-items: center;
@@ -584,7 +584,7 @@
     content: "";
     width: 9px;
     height: 9px;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     background: var(--accent);
   }
 </style>

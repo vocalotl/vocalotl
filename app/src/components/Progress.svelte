@@ -455,7 +455,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 8px;
+    gap: var(--sp-2);
     min-height: 44px;
     white-space: nowrap;
     padding: 0 var(--sp-3);
@@ -509,7 +509,7 @@
   .legend span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
   }
   .lower {
     display: grid;

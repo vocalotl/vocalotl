@@ -217,7 +217,7 @@
     color: var(--text-muted);
     font-size: var(--fs-sm);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-label);
   }
   .top {
     display: flex;
@@ -229,8 +229,8 @@
     font-family: var(--font-display);
     font-size: var(--fs-3xl);
     font-weight: var(--fw-semibold);
-    line-height: 1;
-    letter-spacing: -0.03em;
+    line-height: var(--lh-none);
+    letter-spacing: var(--tracking-metric);
   }
   .unit {
     font-size: var(--fs-lg);
@@ -254,7 +254,7 @@
   .legend > span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
   }
   .open {
     display: inline-flex;
@@ -267,7 +267,7 @@
     font: inherit;
     font-size: var(--fs-sm);
     font-weight: var(--fw-semibold);
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
     cursor: pointer;
   }
   @media (max-width: 639px) {

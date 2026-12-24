@@ -915,7 +915,7 @@
     font-family: var(--font-sans);
     font-weight: var(--fw-semibold);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-label);
     color: var(--text-muted);
   }
   .srow {
@@ -949,7 +949,7 @@
   }
   .nic {
     display: grid;
-    color: var(--accent-link, var(--accent));
+    color: var(--accent-link);
   }
   .lhead {
     display: flex;
@@ -1067,7 +1067,7 @@
   .src {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
     min-height: var(--touch);
     font-size: var(--fs-sm);
     font-weight: var(--fw-medium);

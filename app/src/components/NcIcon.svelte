@@ -35,7 +35,7 @@
   .nc {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     flex: none;
     color: var(--text-muted);
   }

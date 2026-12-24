@@ -46,11 +46,11 @@
   }
   .bl {
     display: flex;
-    gap: 6px;
+    gap: var(--sp-icon);
   }
   .bl :global(svg) {
     flex: none;
-    margin-top: 4px;
+    margin-top: var(--sp-1);
   }
   b {
     font-variant-numeric: tabular-nums;

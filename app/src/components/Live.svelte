@@ -565,7 +565,7 @@
     flex: none;
     display: grid;
     place-items: center;
-    border-radius: 50%;
+    border-radius: var(--r-full);
     border: 1px solid var(--border-strong);
     background: var(--surface);
     color: var(--text);
@@ -657,7 +657,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: var(--sp-icon);
     height: 32px;
     min-width: 116px;
     padding: 0 var(--sp-3);
@@ -691,8 +691,8 @@
     font-family: var(--font-display);
     font-size: var(--fs-4xl);
     font-weight: var(--fw-semibold);
-    line-height: 1;
-    letter-spacing: -0.03em;
+    line-height: var(--lh-none);
+    letter-spacing: var(--tracking-metric);
     font-variant-numeric: tabular-nums;
   }
   .big.dim {

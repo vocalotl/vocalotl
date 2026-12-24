@@ -63,7 +63,7 @@
 
 <style>
   .grid {
-    stroke: var(--border-soft);
+    stroke: var(--border);
     stroke-width: 1;
     opacity: 0.6;
   }
@@ -77,6 +77,6 @@
   }
   .dir {
     fill: var(--text);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
   }
 </style>
