@@ -146,6 +146,8 @@ jobs:
           python3 -I bench/livevowel/raw_score.py out/live-resonance-raw.json --clean in/resoraw_clean_* --phone in/resoraw_phone_* \
             --free in/resoraw_free_* --held in/resoraw_held_* --synth in/resoraw_synth_*
           rm -rf in
+      - name: Nothing private in what is uploaded
+        run: python3 -I bench/private_out.py out
       - uses: actions/upload-artifact@v4
         with:
           name: live-resonance-raw

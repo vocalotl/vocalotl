@@ -22,11 +22,11 @@ The unit is the scale of Heard as: -1 typical masculine, +1 typical feminine. Va
 | 3.4 kHz, phone   | all but pitch  | -0.53  | -0.35 | 21 %           |
 | 3.9 kHz, link    | nothing        | -1.24  | -0.41 | 19 %           |
 | 3.9 kHz, link    | "s", resonance | -0.49  | -0.02 | 3 %            |
-| 4.7 kHz, steep   | nothing        | -0.47  | -0.11 | under 10 takes |
-| 5.5 kHz, steep   | nothing        | -0.12  | -0.01 | under 10 takes |
-| 5.5 kHz, steep   | "s"            | -0.05  | 0.00  | under 10 takes |
-| 7 kHz, steep     | nothing        | 0.00   | 0.00  | under 10 takes |
-| 8 kHz, Bluetooth | nothing        | 0.00   | 0.00  | under 10 takes |
+| 4.7 kHz, steep   | nothing        | -0.47  | -0.11 | 1 to 2 %       |
+| 5.5 kHz, steep   | nothing        | -0.12  | -0.01 | 0 to 1 %       |
+| 5.5 kHz, steep   | "s"            | -0.05  | 0.00  | 0 to 1 %       |
+| 7 kHz, steep     | nothing        | 0.00   | 0.00  | 0 to 1 %       |
+| 8 kHz, Bluetooth | nothing        | 0.00   | 0.00  | 0 to 1 %       |
 
 - **Pitch only is no way out.** Even on a good recording it stays inside the shown range for only about 85 % of people, and for only about a third of the mixed voices, whose pitch and vowels point different ways.
 - **On a phone band (300 to 3400 Hz) pitch itself is wrong**, above all the upper pitch of low voices: +2.5 noise bands in the male group. The page says "Pitch still counts" there.
@@ -58,7 +58,7 @@ Each figure is the worst cell of its row.
 | under 10 vowels | -0.05, female                   | 91 %                              | no                                | vowel brightness and "s"; vowel spread: too few people |
 
 - Every set without resonance fails somewhere, mostly on "inside the shown range" in the male group: with fewer measurements the estimate wanders more than the shown range says.
-- **This is a much smaller error than a narrow band.** No cell with all seven has 10 people who change side. At 15 to 20 dB and with 10 to 19 vowels all seven meet every limit on the estimate itself. They fail the rule that each measurement used must hold on its own, and they use the resonance the page rejects.
+- **This is a much smaller error than a narrow band.** With all seven, at most 2 % of people change side in any cell. At 15 to 20 dB and with 10 to 19 vowels all seven meet every limit on the estimate itself. They fail the rule that each measurement used must hold on its own, and they use the resonance the page rejects.
 - "s" holds in all this noise.
 
 ## What the rule costs
@@ -96,3 +96,20 @@ Filters, codecs and made-up steady noise, not real devices or rooms. Two groups 
 | 2                   | 51483796126 | 2c7472247a6e2840e415eebf89a322fed0352fcf | `04334c6579241d0a40c6177fedf6ae514fa68571da1311c33a2f96d92e7b6804` |
 
 Between the first run and the second, shared code of the app was rewritten (`data/measures.json`); model, range and measuring code are the same. Per-take lines of the public corpora are artifacts of the runs; those of Common Voice are in the private data repository.
+
+## Notes (2026-12-24, after an independent review)
+
+No outcome changes.
+
+- **Tables.** Anyone can recount the public takes, so an exact pooled share could give away how many private Common Voice people were behind it, even under 10. Where 0 to 9 of them could be meant, the tables and the figures above now give a range that fits all of these numbers (`bench/private_out.py`). Medians, criteria and verdicts are the same. The files in `bench/bandheard/results/` are written by run 51506345806 from the stored takes; in `first.md` "too few" stands where the first scoring said so. The hashes under "To repeat" are those of the tables as first scored. The new ones:
+
+  | Table      | sha256                                                             |
+  | ---------- | ------------------------------------------------------------------ |
+  | `first.md` | `b94626e034ca780bfcde3ac33bf1fe7c3763861b890036443051e16be6fee5e0` |
+  | `all.md`   | `1ac6a46b7c1114646cd9e9be5a28ec5d8ab4288fafbdbc920da71ed1c2952e7d` |
+  | `new.md`   | `f5815f99422db61d8e8147e054b3748bb064b5f7472913295c632c99ab9d2605` |
+  | `part2.md` | `298e3cdfa05418c20a921472b4d7788202f87d77caa6c19f9390e1afe64cac5c` |
+
+- **Pitch on a phone band.** Over all takes the median pitch of the male group reads 1.6 semitones too high (0.42 noise bands). A figure of 1.8 given in the report to the lead came from the public takes of the first run only.
+- **"8 of 10 cells"** under "How the decision came about" counts two cells of wide-band Bluetooth, which is not part of the class from 5 to 8 kHz. Within the class it is 6 of 8. The outcome is the same.
+- **What the app does with this** was decided after the results and departs from them in part: `docs/architecture.md`, "Decided".
