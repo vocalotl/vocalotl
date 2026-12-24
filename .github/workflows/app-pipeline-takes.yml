@@ -60,3 +60,10 @@ jobs:
           BIN=$(find "$PWD" -type f -perm -u+x -name vocalotl-cues -path '*release*' | head -1)
           node bench/apppipeline/compare.mjs work "$BIN" cmudict.dict | tee table.md
           cat table.md >> "$GITHUB_STEP_SUMMARY"
+      - name: The alignment study (docs/research/prereg-app-alignment.md)
+        run: |
+          set -o pipefail
+          (cd app && npx playwright install --with-deps chromium)
+          BIN=$(find "$PWD" -type f -perm -u+x -name vocalotl-cues -path '*release*' | head -1)
+          node bench/apppipeline/alignstudy.mjs work "$BIN" cmudict.dict | tee study.md
+          cat study.md >> "$GITHUB_STEP_SUMMARY"
