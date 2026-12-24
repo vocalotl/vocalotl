@@ -217,6 +217,7 @@
   .acc :global(.list) {
     padding: 0;
     overflow: hidden;
+    container-type: inline-size;
   }
   .acc :global(.list h2) {
     padding: var(--sp-5) var(--sp-5) var(--sp-3);
@@ -300,6 +301,12 @@
   .acc :global(.own) {
     align-self: flex-start;
     margin-top: var(--sp-4);
+  }
+  /* large text on a narrow screen: the row's picture makes room for its words */
+  @container (max-width: 16rem) {
+    .acc :global(.list .ic) {
+      display: none;
+    }
   }
   @media (max-width: 899px) {
     .acc :global(:is(.two, .hero)) {

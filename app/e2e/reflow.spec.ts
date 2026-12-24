@@ -293,7 +293,16 @@ async function seeded(page: Page, found: Found, tag: string) {
   await shot('perception-open', `#/perception?session=${SESSION.id}`, () =>
     open(page),
   );
-  await shot('evidence', '#/perception/evidence');
+  for (const sub of [
+    '',
+    '/heard-as',
+    '/pitch',
+    '/resonance',
+    '/weight-and-breathiness',
+    '/live',
+    '/references',
+  ])
+    await shot(`accuracy${sub}`, `#/accuracy${sub}`);
   await shot('live', '#/live');
   await shot('live-target', '#/live', () =>
     page.getByTestId('target-chip').click(),
