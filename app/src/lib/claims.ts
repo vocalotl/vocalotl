@@ -10,7 +10,7 @@ import {
   type Change,
   type NotComparable,
 } from './change';
-import { noiseRel } from './measures';
+import { UNITS, noiseRel } from './measures';
 import { fmtRes, resPct } from './resonance';
 import { excludedReason, REASON_TEXT } from './quality';
 import type { Session } from './storage';
@@ -87,7 +87,7 @@ export function claimsFor(a: Session, b: Session): Claims {
       name: 'Pitch',
       words: WORDS[pv],
       nums: pitchOk
-        ? `${ca.f0MedianHz.toFixed(0)} → ${cb.f0MedianHz.toFixed(0)} Hz · ${signed(semitones(cb.f0MedianHz, ca.f0MedianHz), 1)} st`
+        ? `${ca.f0MedianHz.toFixed(0)} → ${cb.f0MedianHz.toFixed(0)} Hz · ${signed(semitones(cb.f0MedianHz, ca.f0MedianHz), 1)} ${UNITS.st.short}`
         : 'Missing in a session',
     },
     scale: {

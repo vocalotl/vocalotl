@@ -98,6 +98,13 @@ def changed(path, change):
     return mock.patch.object(build, "load", load)
 
 
+class GoodFactor(unittest.TestCase):
+    def test_another_factor_makes_the_heard_results_stale(self):
+        with mock.patch.object(build, "good_factor", lambda: 1.1):
+            with self.assertRaises(build.Stale):
+                build.heard_of(ROWS)
+
+
 class HeardColumns(unittest.TestCase):
     def test_a_column_that_is_not_what_it_says_is_refused(self):
         def at(column, value):

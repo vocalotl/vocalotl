@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { UNITS } from '../lib/measures';
   import { resPct } from '../lib/resonance';
   // The Map's List view: the voices closest to you with the difference on each axis and its 95% range, clip or no clip, the
   // dataset, and the gender label only when labels are on. A table on a wide screen, a list on a phone.
@@ -178,7 +179,7 @@
             <td class="r"><b>{r.f0.toFixed(0)}</b> Hz</td>
             <td class="r"><b>{resPct(r.scale)}</b> %</td>
             {#if user}
-              <td><b>{sg(r.st[0], 1)}</b> <span class="muted">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></td>
+              <td><b>{sg(r.st[0], 1)}</b> <span class="muted">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} {UNITS.st.short}</span></td>
               {#if r.sc}<td><b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></td>{/if}
             {/if}
             {#if heard}<td class="hd">{@render heardCell(r.i)}</td>{/if}
@@ -218,7 +219,7 @@
           <div class="body">
             <div class="main-t num"><span class="nw">{r.f0.toFixed(0)} Hz · {resPct(r.scale)} %</span>{#if labels}<span class="xs muted">{` ${r.label}`}</span>{/if}</div>
             {#if user}
-              <div class="xs num">Pitch <b>{sg(r.st[0], 1)}</b> <span class="muted nw">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></div>
+              <div class="xs num">Pitch <b>{sg(r.st[0], 1)}</b> <span class="muted nw">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} {UNITS.st.short}</span></div>
               {#if r.sc}<div class="xs num">Resonance <b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted nw">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></div>{/if}
             {/if}
             {#if heard}

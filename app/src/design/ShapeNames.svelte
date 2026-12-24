@@ -40,7 +40,7 @@
   });
 </script>
 
-<div
+<span
   class="names"
   class:fold={!centres}
   aria-hidden="true"
@@ -54,16 +54,17 @@
       >{n.text}</span
     >
   {/each}
-</div>
+</span>
 
 <style>
   .names {
+    display: block;
     position: relative;
     height: 1.5em;
     font-size: var(--fs-xs);
     font-weight: var(--fw-semibold);
   }
-  span {
+  .names > span {
     position: absolute;
     white-space: nowrap;
     transform: translateX(-50%);
@@ -71,7 +72,7 @@
   .fold {
     height: auto;
   }
-  .fold span {
+  .fold > span {
     position: static;
     display: block;
     /* its own width still, which decides whether the names fit side by side again */
