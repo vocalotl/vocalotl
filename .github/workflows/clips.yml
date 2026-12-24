@@ -113,7 +113,9 @@ jobs:
           set -e
           gh release download cues-v3 -p librispeech.utterances.v3.jsonl.gz -p vctk.utterances.v3.jsonl.gz
           python3 -I data/clips/select.py librispeech.utterances.v3.jsonl.gz vctk.utterances.v3.jsonl.gz --out again.json
-          cmp again.json data/clips/selection.json
+          # the choice itself; the last digit of a rounded number depends on the Python version
+          choice() { jq '.clips | map_values(.parts)' "$1"; }
+          cmp <(choice again.json) <(choice data/clips/selection.json)
 
   extract:
     needs: selection
