@@ -1,0 +1,69 @@
+<script lang="ts">
+  // What a goal aims at, inside a chart's svg, in the svg's units: the range to reach on a strip (`band`) or on a map
+  // (`area`), the place to stay (`near`), the way to go (`toward`).
+  let {
+    look,
+    x,
+    y,
+    width,
+    height = 0,
+    ...rest
+  }: {
+    look: 'band' | 'area' | 'near' | 'toward';
+    x: number;
+    /** The top edge; for `toward` the centre line. */
+    y: number;
+    /** For `toward`: how far it goes, negative to the left. */
+    width: number;
+    height?: number;
+    [k: string]: unknown;
+  } = $props();
+  const tip = $derived(x + width);
+  const back = $derived(tip - Math.sign(width) * 10);
+</script>
+
+{#if look === 'toward'}
+  <g {...rest} class="toward">
+    <line x1={x} x2={tip} y1={y} y2={y} />
+    <path d="M{back} {y - 8}L{tip} {y}L{back} {y + 8}" />
+  </g>
+{:else}
+  <rect
+    {...rest}
+    class={look}
+    {x}
+    {y}
+    {width}
+    {height}
+    rx={look === 'area' ? 8 : 6}
+  />
+{/if}
+
+<style>
+  rect {
+    fill: var(--accent-soft);
+    stroke: var(--accent-data);
+  }
+  .band {
+    stroke-width: 1.5;
+  }
+  .area {
+    fill-opacity: 0.55;
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+  }
+  .near {
+    stroke-dasharray: 3 3;
+  }
+  .toward line {
+    stroke: var(--accent-data);
+    stroke-width: 4;
+  }
+  .toward path {
+    fill: none;
+    stroke: var(--accent-data);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>

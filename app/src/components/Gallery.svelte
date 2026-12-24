@@ -38,12 +38,14 @@
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
+  import RangeSlider from '../design/RangeSlider.svelte';
   import RoundButton from '../design/RoundButton.svelte';
   import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
   import ShapeNames from '../design/ShapeNames.svelte';
   import Sheet from '../design/Sheet.svelte';
   import Switch from '../design/Switch.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
   import TextLink from '../design/TextLink.svelte';
   import Tip from '../design/Tip.svelte';
   import Toast from '../design/Toast.svelte';
@@ -131,6 +133,14 @@
     voice: 'A voice with a letter',
     voices: 'Other voices',
   };
+  const TARGETS: Every<ComponentProps<typeof TargetBand>, 'look'> = {
+    band: 'To reach, on a strip',
+    area: 'To reach, on a map',
+    near: 'To stay near',
+    toward: 'The way to go',
+  };
+  let range = $state({ lo: 180, hi: 220 });
+  let single = $state(40);
   const CHOICES: Every<
     ComponentProps<typeof Choice<ChoiceOption>>,
     'look',
@@ -297,6 +307,78 @@
       to
       <NumberField label="To" step={0.1} value={7.5} onchange={none} />
     </p>
+  </section>
+
+  <section aria-labelledby="g-slider">
+    <h2 id="g-slider">RangeSlider</h2>
+    <RangeSlider
+      class="slide"
+      min={100}
+      max={300}
+      gap={2}
+      y={22}
+      thumbs={[
+        {
+          id: 'lo',
+          value: range.lo,
+          label: 'Lower end',
+          text: `${range.lo} Hz`,
+        },
+        {
+          id: 'hi',
+          value: range.hi,
+          label: 'Upper end',
+          text: `${range.hi} Hz`,
+        },
+      ]}
+      onchange={(id, v) => (range = { ...range, [id]: v })}
+    >
+      <p class="track">{range.lo} to {range.hi} Hz</p>
+    </RangeSlider>
+    <RangeSlider
+      class="slide"
+      min={0}
+      max={100}
+      y={22}
+      thumbs={[
+        {
+          id: 'at',
+          value: single,
+          label: 'Position',
+          text: `${single} s`,
+        },
+      ]}
+      onchange={(_, v) => (single = v)}
+    >
+      <p class="track">{single} s</p>
+    </RangeSlider>
+    <RangeSlider
+      class="slide"
+      min={0}
+      max={100}
+      y={22}
+      disabled
+      thumbs={[{ id: 'off', value: 70, label: 'Disabled', text: '70' }]}
+      onchange={none}
+    >
+      <p class="track">Disabled</p>
+    </RangeSlider>
+  </section>
+
+  <section aria-labelledby="g-target">
+    <h2 id="g-target">TargetBand</h2>
+    {#each entries(TARGETS) as [look, name] (look)}
+      <p class="line">
+        <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+          {#if look === 'toward'}
+            <TargetBand {look} x={8} y={22} width={80} />
+          {:else}
+            <TargetBand {look} x={8} y={10} width={80} height={24} />
+          {/if}
+        </svg>
+        {name}
+      </p>
+    {/each}
   </section>
 
   <section aria-labelledby="g-textlink">
@@ -752,6 +834,18 @@
 />
 
 <style>
+  section > :global(.slide) {
+    max-width: 320px;
+    margin: 0 var(--sp-3);
+    height: 44px;
+  }
+  .aim {
+    width: 96px;
+    height: 44px;
+  }
+  .track {
+    padding-top: var(--sp-8);
+  }
   .gallery,
   section {
     display: grid;
