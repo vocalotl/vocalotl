@@ -35,6 +35,7 @@
   import MeasureRow from '../design/MeasureRow.svelte';
   import MicPicker from '../design/MicPicker.svelte';
   import Notice from '../design/Notice.svelte';
+  import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
   import RoundButton from '../design/RoundButton.svelte';
@@ -43,10 +44,10 @@
   import ShapeNames from '../design/ShapeNames.svelte';
   import Sheet from '../design/Sheet.svelte';
   import Switch from '../design/Switch.svelte';
+  import TextLink from '../design/TextLink.svelte';
   import Tip from '../design/Tip.svelte';
   import Toast from '../design/Toast.svelte';
   import TopBar from '../design/TopBar.svelte';
-  import ValuePill from '../design/ValuePill.svelte';
   import VoiceKey from '../design/VoiceKey.svelte';
   import VoiceRange from '../design/VoiceRange.svelte';
   import VoiceShapes from '../design/VoiceShapes.svelte';
@@ -113,6 +114,8 @@
   };
   const MARKS: Every<ComponentProps<typeof Mark>, 'kind'> = {
     you: 'You',
+    female: 'Female',
+    male: 'Male',
     'you-range': 'Your range',
     start: 'Start',
     'start-line': 'Start in a time chart',
@@ -138,6 +141,12 @@
     { id: 'two', name: 'Two', text: 'A line about it' },
     { id: 'three', name: 'Three' },
   ];
+  const LINKS: Every<ComponentProps<typeof TextLink>, 'kind'> = {
+    plain: 'Edit',
+    back: 'Back',
+    onward: 'Open',
+    away: 'Source',
+  };
   const MICS = [
     { id: 'a', label: 'Built-in microphone' },
     { id: 'b', label: 'A USB microphone with a long name (2 channels)' },
@@ -152,6 +161,7 @@
 
   let segment = $state('two');
   let word = $state('');
+  let lowest = $state(185);
   let sheet = $state(false);
   let typing = $state(false);
   let several = $state(false);
@@ -272,6 +282,32 @@
     <Field id="g-word" label="A word to copy" code bind:value={word} />
   </section>
 
+  <section aria-labelledby="g-number">
+    <h2 id="g-number">NumberField</h2>
+    <p class="line">
+      From
+      <NumberField
+        label="From"
+        unit="Hz"
+        min={60}
+        max={400}
+        value={lowest}
+        onchange={(v) => (lowest = v)}
+      />
+      to
+      <NumberField label="To" step={0.1} value={7.5} onchange={none} />
+    </p>
+  </section>
+
+  <section aria-labelledby="g-textlink">
+    <h2 id="g-textlink">TextLink</h2>
+    <div class="line">
+      {#each entries(LINKS) as [kind, name] (kind)}
+        <TextLink {kind} href="#/gallery">{name}</TextLink>
+      {/each}
+    </div>
+  </section>
+
   <section aria-labelledby="g-menu">
     <h2 id="g-menu">ActionMenu, MicPicker</h2>
     <div class="line">
@@ -366,13 +402,19 @@
   </section>
 
   <section aria-labelledby="g-badge">
-    <h2 id="g-badge">Badge, ValuePill, GroupMark</h2>
+    <h2 id="g-badge">Badge, GroupMark</h2>
     <div class="line">
       {#each entries(BADGES) as [kind, name] (kind)}
         <Badge {kind}>{name}</Badge>
         <Badge {kind} icon={Star}>{name}</Badge>
       {/each}
-      <ValuePill>A3</ValuePill>
+    </div>
+    <div class="line">
+      {#each entries(BADGES) as [kind, name] (kind)}
+        <Badge {kind} large icon={Star}>{name}</Badge>
+      {/each}
+      <Badge large {picture}>With a drawing</Badge>
+      <Badge class="num">200 Hz</Badge>
     </div>
     <div class="line">
       {#each entries(GROUPS) as [group, name] (group)}
@@ -482,6 +524,7 @@
         <li><Mark {kind} />{name}</li>
       {/each}
     </Legend>
+    <Mark kind="you" large />
     <Legend size="xs" gap={3} near={1} above={2}>
       <li><Mark kind="you" />Small</li>
       <li><Mark kind="target-outline" />Tight</li>
@@ -658,6 +701,10 @@
     {/each}
   </section>
 </div>
+
+{#snippet picture()}
+  <GroupMark group="female" />
+{/snippet}
 
 {#snippet star()}
   <Star size={20} aria-hidden="true" />

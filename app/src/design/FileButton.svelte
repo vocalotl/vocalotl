@@ -5,7 +5,7 @@
 </script>
 
 <label class="filelink">
-  <Upload size={18} aria-hidden="true" />
+  <Upload size={20} aria-hidden="true" />
   Use a file
   <input
     type="file"

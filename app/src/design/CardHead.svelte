@@ -6,7 +6,7 @@
     title,
     id,
     level = 2,
-    iconSize = 18,
+    iconSize = 20,
     gap = 3,
     wrap,
     children,
@@ -17,7 +17,7 @@
     /** For the card's `aria-labelledby`. */
     id?: string;
     level?: 2 | 3;
-    iconSize?: number;
+    iconSize?: 16 | 20;
     /** Space under the row, as a step of the spacing scale. */
     gap?: 0 | 1 | 2 | 3;
     /** What does not fit goes under the title: always, never, or (left out) with large text. */

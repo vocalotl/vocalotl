@@ -17,7 +17,6 @@
   import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
   import GroupMark from '../design/GroupMark.svelte';
-  import ValuePill from '../design/ValuePill.svelte';
   import DistStrip from './DistStrip.svelte';
   import GoalStrip from './GoalStrip.svelte';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
@@ -81,7 +80,7 @@
               <span class="val num">{fmt(v)}</span>
               <span class="unit">{m.k === 'f0' ? 'Hz' : '%'}</span>
               {#if m.k === 'f0'}
-                <ValuePill>{noteName(v)}</ValuePill>
+                <Badge>{noteName(v)}</Badge>
               {/if}
             </div>
             {#if ci}

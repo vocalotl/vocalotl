@@ -444,46 +444,25 @@
     "typed-space": 3,
     "typed-size": 7
   },
-  "design/Badge.svelte": {
-    "typed-size": 1
-  },
   "design/Button.svelte": {
-    "typed-colour": 1,
-    "typed-shadow": 1,
-    "typed-size": 1
+    "typed-shadow": 1
   },
   "design/CardHead.svelte": {
     "text-switch": 1
   },
-  "design/Chip.svelte": {
-    "typed-size": 2
-  },
   "design/Choice.svelte": {
-    "typed-colour": 1,
     "typed-type": 1,
-    "typed-shadow": 1,
-    "typed-space": 4,
-    "typed-size": 2,
+    "typed-space": 1,
     "typed-breakpoint": 1
-  },
-  "design/Collapsible.svelte": {
-    "typed-size": 1
   },
   "design/Dialog.svelte": {
     "typed-size": 1,
     "text-switch": 1
   },
-  "design/FileButton.svelte": {
-    "typed-size": 1
-  },
   "design/FocusHeader.svelte": {
     "typed-colour": 1,
     "typed-shadow": 1,
-    "typed-size": 1,
     "text-switch": 6
-  },
-  "design/GroupMark.svelte": {
-    "typed-shadow": 1
   },
   "design/IconButton.svelte": {
     "typed-colour": 1
@@ -494,32 +473,20 @@
   "design/Mark.svelte": {
     "typed-type": 1
   },
-  "design/MicPicker.svelte": {
-    "typed-size": 2
-  },
   "design/PlayButton.svelte": {
-    "typed-space": 1,
-    "typed-size": 2
+    "typed-space": 1
   },
   "design/Row.svelte": {
     "typed-space": 1
   },
-  "design/Segmented.svelte": {
-    "typed-space": 2
-  },
   "design/Switch.svelte": {
     "typed-colour": 1
   },
-  "design/Tip.svelte": {
-    "typed-size": 1
-  },
   "design/Toast.svelte": {
-    "typed-shadow": 1,
-    "typed-size": 1
+    "typed-shadow": 1
   },
   "design/TopBar.svelte": {
-    "typed-colour": 1,
-    "typed-size": 1
+    "typed-colour": 1
   },
   "design/base.css": {
     "typed-type": 1,

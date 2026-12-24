@@ -15,10 +15,6 @@ import { seed } from './support/seed';
 // The component gallery (#/gallery) is a development tool: it is not in the production build, so these tests run
 // against the dev server (Playwright project "dev"). The production build must show Home instead (privacy.spec.ts).
 
-/// A fault that the first full gallery found. It goes with the step that fixes it (docs/design/components.md, "Changes to
-/// see first"); the list is exact, so once it is fixed this fails until it is taken off.
-const TONAL_HOVER = /^color-contrast: ([^|]*\.tonal\b[^|]*( \| )?){6}$/;
-
 async function axe(page: Page) {
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -67,9 +63,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await openGallery(page);
     for (const state of ['hover', 'active'] as const) {
       await force(page, `.gallery :is(${CONTROL})`, state);
-      expect(await axe(page), state).toEqual(
-        scheme === 'light' ? [expect.stringMatching(TONAL_HOVER)] : [],
-      );
+      expect(await axe(page), state).toEqual([]);
     }
   });
 

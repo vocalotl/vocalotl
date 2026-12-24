@@ -67,6 +67,7 @@
     <button
       type="button"
       role="radio"
+      class:boxed={look !== 'row'}
       aria-checked={on}
       aria-label={o.label}
       tabindex={o.id === entry ? 0 : -1}
@@ -94,7 +95,7 @@
         {/if}
       {:else if look === 'tile'}
         {#if on}
-          <span class="corner"><Check size={14} aria-hidden="true" /></span>
+          <span class="corner"><Check size={16} aria-hidden="true" /></span>
         {/if}
         {@render picture?.(o, on)}
         <span class="name">{o.name}</span>
@@ -103,7 +104,7 @@
         {@render picture?.(o, on)}
         <span class="name">
           {o.name}
-          <span class="tick" aria-hidden="true"><CircleCheck size={18} /></span>
+          <span class="tick" aria-hidden="true"><CircleCheck size={20} /></span>
         </span>
       {/if}
     </button>
@@ -116,9 +117,28 @@
     font: inherit;
     cursor: pointer;
   }
+  .boxed {
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+  .boxed:hover {
+    background: var(--surface-2);
+  }
+  .boxed[aria-checked="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: var(--edge-chosen);
+  }
+  .boxed[aria-checked="true"]:hover {
+    background: var(--accent-soft-hover);
+  }
   .dot {
+    flex: none;
     display: grid;
     place-items: center;
+    width: 20px;
+    height: 20px;
     border: 2px solid var(--border-strong);
     border-radius: var(--r-full);
   }
@@ -127,6 +147,8 @@
   }
   [aria-checked="true"] .dot::after {
     content: "";
+    width: 10px;
+    height: 10px;
     border-radius: var(--r-full);
     background: var(--accent);
   }
@@ -147,21 +169,7 @@
     gap: var(--sp-4);
     min-height: var(--touch);
     padding: var(--sp-3) var(--sp-4);
-    border: 1.5px solid var(--border);
-    border-radius: var(--r-lg);
-    background: var(--surface);
-    box-shadow: var(--elev-1);
     text-align: left;
-  }
-  .choice-card button:hover {
-    border-color: var(--border-strong);
-    box-shadow: var(--elev-2);
-  }
-  .choice-card [aria-checked="true"],
-  .choice-card [aria-checked="true"]:hover {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent-soft) 70%, var(--surface));
-    box-shadow: 0 0 0 1px var(--accent);
   }
   .pic {
     flex: none;
@@ -194,15 +202,6 @@
     font-size: var(--fs-xs);
     color: var(--text-muted);
   }
-  .choice-card .dot {
-    flex: none;
-    width: 22px;
-    height: 22px;
-  }
-  .choice-card .dot::after {
-    width: 10px;
-    height: 10px;
-  }
 
   .choice-row {
     display: flex;
@@ -219,14 +218,6 @@
     background: transparent;
     text-align: left;
   }
-  .choice-row .dot {
-    width: 20px;
-    height: 20px;
-  }
-  .choice-row .dot::after {
-    width: 9px;
-    height: 9px;
-  }
 
   .choice-tile {
     display: grid;
@@ -241,15 +232,7 @@
     gap: var(--sp-icon);
     min-height: var(--touch);
     padding: var(--sp-3) var(--sp-2);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    background: var(--surface);
     color: var(--text);
-  }
-  .choice-tile [aria-checked="true"] {
-    border: 2px solid var(--accent);
-    padding: calc(var(--sp-3) - 1px) calc(var(--sp-2) - 1px);
-    background: var(--accent-soft);
   }
   .choice-tile .name {
     font-size: var(--fs-sm);
@@ -277,22 +260,10 @@
     gap: var(--sp-2);
     min-height: 64px;
     padding: var(--sp-3);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--r-md);
-    background: var(--surface);
     color: var(--text);
     font-size: var(--fs-sm);
     font-weight: var(--fw-semibold);
     text-align: left;
-  }
-  .choice-preset button:hover {
-    background: var(--surface-2);
-  }
-  .choice-preset [aria-checked="true"],
-  .choice-preset [aria-checked="true"]:hover {
-    padding: calc(var(--sp-3) - 1px);
-    border: 2px solid var(--accent);
-    background: var(--accent-soft);
   }
   .choice-preset .name {
     display: flex;
@@ -310,9 +281,6 @@
   @media (max-width: 639px) {
     .choice-tile button {
       padding: var(--sp-2) var(--sp-1);
-    }
-    .choice-tile [aria-checked="true"] {
-      padding: calc(var(--sp-2) - 1px) 3px;
     }
     .choice-tile .name {
       font-size: var(--fs-xs);

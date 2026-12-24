@@ -63,9 +63,7 @@
       {/if}
       {title}
       {@render after?.()}
-      <span class="chev"
-        ><ChevronDown size={look === 'text' ? 18 : 20} aria-hidden="true"
-      /></span>
+      <span class="chev"><ChevronDown size={20} aria-hidden="true" /></span>
     </summary>
     <div class="body">{@render children()}</div>
   </details>

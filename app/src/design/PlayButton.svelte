@@ -50,8 +50,8 @@
         transform="rotate(-90 22 22)"
       />
     </svg>
-    <span class="icon i-play"><Play size={18} aria-hidden="true" /></span>
-    <span class="icon i-pause"><Pause size={18} aria-hidden="true" /></span>
+    <span class="icon i-play"><Play size={20} aria-hidden="true" /></span>
+    <span class="icon i-pause"><Pause size={20} aria-hidden="true" /></span>
   </button>
   {#if left}
     <span class="num small muted left" aria-hidden="true">{left}</span>

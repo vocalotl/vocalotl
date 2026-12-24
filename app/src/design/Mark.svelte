@@ -4,9 +4,14 @@
   let {
     kind,
     letter = 'A',
+    large = false,
+    x = 0,
+    y = 0,
   }: {
     kind:
       | 'you'
+      | 'female'
+      | 'male'
       | 'you-range'
       | 'start'
       | 'start-line'
@@ -23,11 +28,37 @@
       | 'voices';
     /** For `voice`: the name it has in the chart. */
     letter?: string;
+    /** `you` on a map: with a halo. In a chart `x` and `y` are its centre. */
+    large?: boolean;
+    x?: number;
+    y?: number;
   } = $props();
 </script>
 
-{#if kind === 'you'}
-  <span class="you" aria-hidden="true"></span>
+{#if kind === 'you' && large}
+  <svg
+    x={x - 18}
+    y={y - 18}
+    width="36"
+    height="36"
+    viewBox="-18 -18 36 36"
+    aria-hidden="true"
+  >
+    <path class="halo" d="M0 -16L16 0L0 16L-16 0Z" />
+    <path class="you ring" d="M0 -10L10 0L0 10L-10 0Z" />
+  </svg>
+{:else if kind === 'you'}
+  <svg width="10" height="10" viewBox="-5 -5 10 10" aria-hidden="true">
+    <path class="you" d="M0 -4.2L4.2 0L0 4.2L-4.2 0Z" />
+  </svg>
+{:else if kind === 'female'}
+  <svg width="10" height="10" aria-hidden="true">
+    <circle class="female" cx="5" cy="5" r="5" />
+  </svg>
+{:else if kind === 'male'}
+  <svg width="12" height="10" aria-hidden="true">
+    <path class="male" d="M6 0L12 10H0Z" />
+  </svg>
 {:else if kind === 'you-range'}
   <svg width="16" height="12" aria-hidden="true">
     <rect class="you-range" x="1" y="1" width="14" height="10" rx="2" />
@@ -91,13 +122,24 @@
 {/if}
 
 <style>
+  svg {
+    flex: none;
+  }
   .you {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    background: var(--you);
-    transform: rotate(45deg) scale(0.8);
-    border: 2px solid var(--you-ring);
+    fill: var(--you);
+    stroke: var(--you-ring);
+  }
+  .ring {
+    stroke-width: 2;
+  }
+  .halo {
+    fill: var(--you-halo);
+  }
+  .female {
+    fill: var(--female);
+  }
+  .male {
+    fill: var(--male);
   }
   .you-range {
     fill: var(--you-halo);

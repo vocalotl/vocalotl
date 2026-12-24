@@ -33,7 +33,7 @@
   {@render children()}
   {#if open}
     <div class="open">
-      <ChevronRight size={14} aria-hidden="true" />Open session<kbd>{open}</kbd>
+      <ChevronRight size={16} aria-hidden="true" />Open session<kbd>{open}</kbd>
     </div>
   {/if}
 </div>

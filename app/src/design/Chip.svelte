@@ -32,9 +32,9 @@
   {#if group}
     <GroupMark {group} />
   {:else if pressed}
-    <Check size={14} aria-hidden="true" />
+    <Check size={16} aria-hidden="true" />
   {:else if Icon}
-    <Icon size={14} aria-hidden="true" />
+    <Icon size={16} aria-hidden="true" />
   {/if}
   {@render children()}
   {#if count !== undefined}

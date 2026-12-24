@@ -36,8 +36,8 @@
 <style>
   .notice {
     padding: var(--sp-3) var(--sp-4);
-    border-left: 6px solid var(--warn);
-    border-radius: var(--r-sm);
+    border-left: 4px solid var(--warn);
+    border-radius: var(--r-md);
     background: var(--warn-soft);
   }
   .info {
@@ -48,7 +48,6 @@
     display: flex;
     align-items: center;
     gap: var(--sp-3);
-    border-radius: var(--r-md);
   }
   .ico {
     display: grid;

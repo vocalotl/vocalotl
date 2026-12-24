@@ -48,7 +48,7 @@
   onfocusout={() => (paused = false)}
 >
   {#if Icon}
-    <Icon size={18} aria-hidden="true" />
+    <Icon size={20} aria-hidden="true" />
   {/if}
   <span>{message}</span>
   {#if action}

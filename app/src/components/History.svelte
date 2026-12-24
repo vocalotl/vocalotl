@@ -7,7 +7,6 @@
   import { formatBytes } from '../lib/pcm';
   import ActionMenu, { type MenuAction } from '../design/ActionMenu.svelte';
   import Card from '../design/Card.svelte';
-  import ValuePill from '../design/ValuePill.svelte';
   import CardHead from '../design/CardHead.svelte';
   import Badge from '../design/Badge.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
@@ -124,17 +123,17 @@
               >{s.source === 'file' ? 'from a file' : 'microphone'}</span
             >
           </a>
-          <ValuePill class="num"
+          <Badge class="num"
             ><span class="sr-only">Pitch </span
             >{
               Number.isFinite(s.result.cues.f0MedianHz)
                 ? s.result.cues.f0MedianHz.toFixed(0) + ' Hz'
                 : 'No pitch'
-            }</ValuePill
+            }</Badge
           >
-          <ValuePill class="num"
+          <Badge class="num"
             ><span class="sr-only">Resonance </span
-            >{fmtRes(s.result.cues.scale)}</ValuePill
+            >{fmtRes(s.result.cues.scale)}</Badge
           >
           <span class="spacer"></span>
           {#if s.audio}
@@ -251,11 +250,8 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
   }
-  .li :global(.pillval) {
-    white-space: nowrap;
-  }
-  .li:hover :global(.pillval),
-  .li.is-hover :global(.pillval) {
+  .li:hover :global(.badge.num),
+  .li.is-hover :global(.badge.num) {
     background: transparent;
   }
   .spacer {
@@ -305,7 +301,7 @@
       gap: var(--sp-2);
     }
     .more,
-    .li :global(.badge) {
+    .li :global(.badge:not(.num)) {
       display: none;
     }
   }

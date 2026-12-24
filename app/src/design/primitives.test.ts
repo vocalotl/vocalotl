@@ -21,6 +21,8 @@ import Empty from './Empty.svelte';
 import Field from './Field.svelte';
 import Legend from './Legend.svelte';
 import Mark from './Mark.svelte';
+import NumberField from './NumberField.svelte';
+import TextLink from './TextLink.svelte';
 import Notice from './Notice.svelte';
 import PageHead from './PageHead.svelte';
 import PlayButton from './PlayButton.svelte';
@@ -39,7 +41,6 @@ import Segmented from './Segmented.svelte';
 import Sheet from './Sheet.svelte';
 import Switch from './Switch.svelte';
 import Toast from './Toast.svelte';
-import ValuePill from './ValuePill.svelte';
 
 const text = (t: string) =>
   createRawSnippet(() => ({ render: () => `<span>${t}</span>` }));
@@ -160,7 +161,7 @@ describe('Chip', () => {
       children: text('Male'),
     });
     expect(button('Male')).toHaveClass('male');
-    expect(container.querySelector('.mk.male')).not.toBeNull();
+    expect(container.querySelector('svg path.male')).not.toBeNull();
   });
   it('stays as it is while disabled', async () => {
     render(Chip, { disabled: true, children: text('VCTK') });
@@ -240,27 +241,25 @@ describe('CardHead', () => {
   });
 });
 
-describe('GroupMark, ValuePill, Badge and IconBadge', () => {
+describe('GroupMark, Badge and IconBadge', () => {
   it('a mark is decoration unless it is named', () => {
     const { container, unmount } = render(GroupMark, { group: 'female' });
-    expect(container.querySelector('.mk')).toHaveAttribute(
+    expect(container.querySelector('svg')).toHaveAttribute(
       'aria-hidden',
       'true',
     );
+    expect(container).toHaveTextContent('');
     unmount();
-    const named = render(GroupMark, { group: 'you', label: 'You' });
-    expect(named.container.querySelector('.mk.you')).not.toHaveAttribute(
-      'aria-hidden',
-    );
+    render(GroupMark, { group: 'you', label: 'You' });
     expect(screen.getByText('You')).toBeInTheDocument();
   });
-  it('a value pill keeps its attributes', () => {
-    render(ValuePill, {
+  it('a badge keeps its attributes', () => {
+    render(Badge, {
       class: 'num',
       title: 'Nearest note',
       children: text('G3'),
     });
-    expect(screen.getByTitle('Nearest note')).toHaveClass('pillval', 'num');
+    expect(screen.getByTitle('Nearest note')).toHaveClass('badge', 'num');
   });
   it('a status badge has an icon beside its word; a neutral one has none', () => {
     for (const kind of ['ok', 'warn', 'danger'] as const) {
@@ -623,6 +622,43 @@ describe('Field', () => {
     expect(input).toHaveValue('D');
     expect(input).toHaveAttribute('spellcheck', 'false');
     expect(input).toHaveAttribute('autocapitalize', 'off');
+  });
+});
+
+describe('TextLink, NumberField', () => {
+  it('a link that leaves the app opens a new tab and says so', () => {
+    render(TextLink, {
+      href: 'https://example.org/',
+      kind: 'away',
+      children: text('Source'),
+    });
+    const link = screen.getByRole('link', {
+      name: /Source\s*, opens a new tab/,
+    });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+  it('the arrow of a link is decoration', () => {
+    render(TextLink, { href: '#/', kind: 'back', children: text('Back') });
+    const link = screen.getByRole('link', { name: 'Back' });
+    expect(link).not.toHaveAttribute('target');
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+  it('a number gives what was typed, and shows the old one after an empty field', async () => {
+    const onchange = vi.fn();
+    render(NumberField, {
+      label: 'From',
+      unit: 'Hz',
+      value: 185,
+      min: 60,
+      onchange,
+    });
+    const input = screen.getByRole('spinbutton', { name: /From/ });
+    await fireEvent.change(input, { target: { value: '190' } });
+    expect(onchange).toHaveBeenCalledExactlyOnceWith(190);
+    await fireEvent.change(input, { target: { value: '' } });
+    expect(onchange).toHaveBeenCalledOnce();
+    expect(input).toHaveValue(185);
   });
 });
 

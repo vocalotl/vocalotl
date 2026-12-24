@@ -2,6 +2,7 @@
   // One measurement of a voice (docs/design/mockups/map-measures-final.html). Closed: name, value and your difference,
   // and the small picture, as one button. Open: the full picture, the numbers of both voices and what the measurement is.
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Mark from './Mark.svelte';
   import ShapeNames from './ShapeNames.svelte';
   import VoiceShapes, { type Curves } from './VoiceShapes.svelte';
 
@@ -88,9 +89,7 @@
           {/if}
           {#if diff?.text}
             <span class="diff" aria-hidden="true" data-testid="diff">
-              <svg width="10" height="10" viewBox="-5 -5 10 10">
-                <path d="M0 -4.2l4.2 4.2l-4.2 4.2l-4.2 -4.2z" /></svg
-              >{diff.text}
+              <Mark kind="you" />{diff.text}
             </span>
           {/if}
         </span>
@@ -198,10 +197,6 @@
     font-weight: var(--fw-regular);
     color: var(--text-muted);
     white-space: nowrap;
-  }
-  .diff path {
-    fill: var(--you);
-    stroke: var(--you-ring);
   }
   .picture {
     display: block;
