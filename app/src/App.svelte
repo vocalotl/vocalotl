@@ -32,6 +32,7 @@
     TakeFlow,
     type Step,
   } from './lib/takeflow.svelte';
+  import { pageOf } from './lib/accuracy';
   import { loadThresholds } from './lib/thresholds';
   import { NO_VOICES } from './lib/errors';
   import { FEATURES } from './lib/features';
@@ -48,6 +49,7 @@
   import ConfirmDialog from './design/ConfirmDialog.svelte';
   import FocusHeader from './design/FocusHeader.svelte';
   import Toast from './design/Toast.svelte';
+  import Accuracy from './components/Accuracy.svelte';
   import Analysing from './components/Analysing.svelte';
   import DriveChip from './components/DriveChip.svelte';
   import ErrorMessage from './components/ErrorMessage.svelte';
@@ -59,7 +61,6 @@
   import Live from './components/Live.svelte';
   import MapPage from './components/MapPage.svelte';
   import NotSaved from './components/NotSaved.svelte';
-  import PerceptionEvidence from './components/PerceptionEvidence.svelte';
   import PerceptionWhy from './components/PerceptionWhy.svelte';
   import Progress from './components/Progress.svelte';
   import Reading from './components/Reading.svelte';
@@ -191,7 +192,11 @@
   // A new page (a route, or a take's result shown in place) starts at its top, with the focus on it so keyboard and
   // screen-reader users start there too.
   const pageKey = () =>
-    flow.step === 'results' ? `${router.route} results` : router.route;
+    flow.step === 'results'
+      ? `${router.route} results`
+      : router.route === 'accuracy'
+        ? `accuracy ${pageOf(router.hash)}`
+        : router.route;
   let lastPage = pageKey();
   let byBrand = false;
   function brand() {
@@ -331,7 +336,7 @@
       <TopBar
         {recording}
         time={clock}
-        settings={router.route === 'settings'}
+        settings={router.route === 'settings' || router.route === 'accuracy'}
         onhome={brand}
       />
     {:else}
@@ -387,8 +392,8 @@
         />
       {:else if router.route === 'perception'}
         <PerceptionWhy />
-      {:else if router.route === 'evidence'}
-        <PerceptionEvidence />
+      {:else if router.route === 'accuracy'}
+        <Accuracy />
       {:else if router.route === 'gallery' && import.meta.env.DEV}
         {#await import('./components/Gallery.svelte') then m}
           <m.default />

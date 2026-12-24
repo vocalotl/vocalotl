@@ -316,15 +316,15 @@ for (const vp of sizes)
         page.getByRole('heading', { name: 'No estimate: unusual recording' }),
       ).toBeVisible();
       await checkPage(page, `why less ${vp.name} ${scheme}`);
-      // evidence: in-app tables, no links out
+      // the accuracy figures: in the app
       await page.goto('./#/perception?session=b4');
-      await page.getByTestId('perception-evidence-link').click();
-      await expect(page).toHaveURL(/#\/perception\/evidence$/);
+      await page.getByTestId('perception-accuracy-link').click();
+      await expect(page).toHaveURL(/#\/accuracy\/heard-as$/);
       await expect(
-        page.getByRole('heading', { name: '1,250 held-out voices' }),
+        page.getByRole('heading', { name: 'Matches the dataset label' }),
       ).toBeVisible();
       await expect(page.locator('a[href^="http"]')).toHaveCount(0);
-      await checkPage(page, `evidence ${vp.name} ${scheme}`);
+      await checkPage(page, `accuracy ${vp.name} ${scheme}`);
       // settings
       await page.goto('./#/settings');
       const sw = page.getByTestId('perception-settings');

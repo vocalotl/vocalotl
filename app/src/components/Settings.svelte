@@ -13,6 +13,7 @@
   import FileUp from '@lucide/svelte/icons/file-up';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Gauge from '@lucide/svelte/icons/gauge';
+  import Ruler from '@lucide/svelte/icons/ruler';
   import Info from '@lucide/svelte/icons/info';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Users from '@lucide/svelte/icons/users';
@@ -726,15 +727,20 @@
     </div>
     <div class="srow inline">
       <span class="ic"><FlaskConical size={20} aria-hidden="true" /></span>
-      <div class="t"><b>Cues and evidence</b></div>
-      <Button href="#/perception" data-testid="perception-settings-link">Read</Button>
+      <div class="t"><b>How the estimate works</b><span>Its cues and limits</span></div>
+      <Button href="#/perception" data-testid="perception-settings-link" aria-label="Read how the estimate works">Read</Button>
     </div>
   </Card>
 
   <Card as="section" class="group" aria-labelledby="g-method">
     <h2 id="g-method">Measurement</h2>
-    <div class="srow">
+    <div class="srow inline">
       <span class="ic"><Gauge size={20} aria-hidden="true" /></span>
+      <div class="t"><b>How accurate is it?</b><span>What we tested and what we don’t know</span></div>
+      <Button href="#/accuracy" data-testid="accuracy-link" aria-label="Read how accurate it is">Read</Button>
+    </div>
+    <div class="srow">
+      <span class="ic"><Ruler size={20} aria-hidden="true" /></span>
       <div class="t">
         <b>Measurement method {METHOD_VERSION}</b>
       </div>

@@ -46,7 +46,9 @@
     router.route !== 'session'
       ? router.route === 'compare'
         ? 'map'
-        : router.route
+        : router.route === 'accuracy'
+          ? 'settings'
+          : router.route
       : justSaved.id === router.id
         ? 'home'
         : 'progress',

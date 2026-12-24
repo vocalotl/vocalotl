@@ -21,16 +21,6 @@ import {
 } from './m3';
 import { rangeTitle, takeHeard, type Heard } from './heard';
 
-// ---------- bands ----------
-/// Names of the five probability bands, in the evidence tables.
-export const BAND_TITLE = [
-  'May sound masculine',
-  'May lean masculine',
-  'Could be either',
-  'May lean feminine',
-  'May sound feminine',
-] as const;
-
 // ---------- cues ----------
 export interface CueMeta extends CueText {
   id: M3Cue;

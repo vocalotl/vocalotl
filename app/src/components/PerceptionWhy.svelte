@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The cues, limits and evidence behind the estimate (`#/perception`, optionally `?session=<id>` for one recording's values).
+  // The cues and limits behind the estimate (`#/perception`, optionally `?session=<id>` for one recording's values).
   // docs/design/mockups/perception-why.html, shortened by the owner's "fewer words, more visual cues" rule (2026-12-18):
   // each cue is its name, value, range bar with marker, Experimental tag and pull arrow; the explanation sits behind a tap.
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -10,7 +10,7 @@
   import Info from '@lucide/svelte/icons/info';
   import Minus from '@lucide/svelte/icons/minus';
   import FlaskConical from '@lucide/svelte/icons/flask-conical';
-  import TableIcon from '@lucide/svelte/icons/table-2';
+  import Gauge from '@lucide/svelte/icons/gauge';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
@@ -200,8 +200,8 @@
 
   <Card as="section" aria-label="Evidence and settings">
     <div class="row">
-    <Button variant="secondary" icon={TableIcon} onclick={() => (location.hash = '#/perception/evidence')} data-testid="perception-evidence-link"
-      >Evidence tables</Button
+    <Button variant="secondary" icon={Gauge} href="#/accuracy/heard-as" data-testid="perception-accuracy-link"
+      >How accurate is it?</Button
     >
     <span class="grow"></span>
     {#if perception.setting === 'on'}

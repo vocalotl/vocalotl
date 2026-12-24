@@ -5,6 +5,7 @@
   import Collapsible from '../design/Collapsible.svelte';
   import VoiceQualityHowBody from './VoiceQualityHowBody.svelte';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
+  import Gauge from '@lucide/svelte/icons/gauge';
 
   let {
     voices,
@@ -46,10 +47,20 @@
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
       Clips are loudness-normalised and re-encoded.
     </p>
+    <a class="acc-link" href="#/accuracy"
+      ><Gauge size={18} aria-hidden="true" />How accurate is it?</a
+    >
   </Collapsible>
 </div>
 
 <style>
+  .acc-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--touch);
+    font-weight: var(--fw-semibold);
+  }
   .small {
     font-size: var(--fs-sm);
   }

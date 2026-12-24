@@ -1,0 +1,71 @@
+<script lang="ts">
+  import Card from '../../design/Card.svelte';
+  import Ban from '@lucide/svelte/icons/ban';
+  import AboutTests from './AboutTests.svelte';
+  import ChanceRuler from './ChanceRuler.svelte';
+  import { figures } from '../../lib/accuracy';
+  import { MEASURES } from '../../lib/measures';
+
+  const { weight, dates } = figures;
+  const CARDS = [
+    {
+      id: 'a',
+      name: 'Smallest weight change we report',
+      limit: MEASURES.weight.noise.value,
+    },
+    {
+      id: 'b',
+      name: 'Smallest breathiness change we report',
+      limit: MEASURES.breath.noise.value,
+    },
+  ];
+</script>
+
+<div class="two">
+  {#each CARDS as c (c.id)}
+    <Card as="section" aria-labelledby={c.id}>
+      <h2 id={c.id}>{c.name}</h2>
+      <p class="top2">
+        <span class="val">{c.limit.toFixed(1)}</span>
+        <span class="unit">dB</span>
+      </p>
+      <ChanceRuler lo={-c.limit} hi={c.limit} max={6} unit="dB" />
+      <p class="cap">Shaded: too small to report.</p>
+    </Card>
+  {/each}
+</div>
+<p class="tx">
+  Both differ between recordings, even when nothing has changed. We report a
+  change only when it is larger than this.
+</p>
+
+<Card as="section" aria-labelledby="c">
+  <div class="ban">
+    <Ban size={22} aria-hidden="true" />
+    <div>
+      <h2 id="c">Not compared with other people</h2>
+      <p class="tx">
+        We tested if one person’s values stay steady enough to compare people.
+        They do not. The app compares you only with your own recordings.
+      </p>
+    </div>
+  </div>
+</Card>
+
+<AboutTests
+  rows={[
+    [
+      'Date',
+      `Repeat recordings: ${dates.repeat_voice_quality}. Comparing people: ${dates.comparing_people}.`,
+    ],
+    [
+      'Voices',
+      `People reading different chapters of audiobooks: ${weight.weight_people} for weight, ${weight.breath_people} for breathiness.`,
+    ],
+    [
+      'Not known',
+      'If the numbers match what people hear, and how phones affect them.',
+    ],
+  ]}
+  refs={['librispeech', 'commonvoice', 'iseli', 'houde']}
+/>

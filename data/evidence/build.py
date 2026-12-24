@@ -151,98 +151,39 @@ def heard(c):
         return int(values["n"]), values
 
     core1 = section(t1, "\nCore model\n", "\nCore + voice quality")
-    groups = []
-    for key in ("all", "commonvoice", "librispeech"):
-        n, v = core(core1, key)
-        row = {
-            "id": key,
-            "n": c.show(f"test1 {key}", n, tens=True),
-            "auc": fixed(v["auc"], 3),
-            "ece": fixed(v["ece"], 3),
-        }
-        if key == "all":
-            total = n
-            row["less_certain_pct"] = pct_share(c, "test1 all", 100 * float(v["less_certain"]), 1)
-        groups.append(row)
-    c.split("test1 all", "test1 commonvoice", "test1 librispeech")
-
-    # the three middle steps of the app's bands are one here (too few voices each)
+    total = core(core1, "all")[0]
     steps = bins(t1, "Reliability (all speakers, 10 bins of P(F))")
-    cuts = (("0.10", "0.90"), (0, 1, 9))
-    bands = []
-    for name, part in zip(("low", "middle", "high"), ((0,), tuple(range(1, 9)), (9,))):
-        n = sum(steps.get(s, (0, 0))[0] for s in part)
-        female = sum(steps.get(s, (0, 0))[1] for s in part)
-        key = f"test1 band {name}"
-        row = {"n": c.show(key, n, tens=True)}
-        if female / n < 0.05:
-            c.share(key, "0", "0.05")
-            row["female_under_pct"] = "5"
-        else:
-            row["female_pct"] = pct_share(c, key, 100 * female / n)
-        bands.append(row)
-    c.split("test1 all", "test1 band low", "test1 band middle", "test1 band high")
     right, voices = matched(steps)
     need(voices == total, "the score steps of test 1 hold every voice")
     test_voices = c.show("test1 all", total)
     match = pct_share(c, "test1 all", 100 * right / voices)
 
-    listeners = []
-    for key, label in (("all", "all annotated"), ("F", "label F"), ("M", "label M")):
-        m = find(rf"^\s+{label}\s+(\d+)\s+([\d.]+)\s+\[(-?[\d.]+), (-?[\d.]+)\]", core1 + t1, label)
-        listeners.append(
-            {"id": key, "n": c.show(f"rated {key}", int(m[1])), "rho": fixed(m[2], 2), "low": fixed(m[3], 2), "high": fixed(m[4], 2)}
-        )
-    c.split("rated all", "rated F", "rated M")
+    rated = find(r"^\s+all annotated\s+(\d+)\s", core1 + t1, "rated voices")
+    listeners = {"voices": c.show("rated all", int(rated[1]))}
+    # the page puts a word to each figure: Good, Moderate, Nearly none
+    for key, label, low, high in (("all", "all annotated", 0.75, 0.9), ("male", "label M", 0.4, 0.6), ("female", "label F", 0, 0.2)):
+        rho = find(rf"^\s+{label}\s+\d+\s+([\d.]+)\s+\[", core1 + t1, label)[1]
+        need(low <= float(rho) < high, f"the word for agreement, {label}")
+        listeners[key] = fixed(rho, 2)
 
     # EARS: its exact share would give away a group under 10, so only "more than 9 in 10"
-    n, v = core(section(t2, "core", "reliability (core)"), "core")
+    n = core(section(t2, "core", "reliability (core)"), "core")[0]
     right, voices = matched(bins(t2, "reliability (core):"))
     need(voices == n and right > 0.9 * n, "more than 9 in 10 EARS voices match their label")
-    limit = find(r"EARS ECE bar ([\d.]+) .*reweighted ECE ([\d.]+) -> below", t2, "the EARS limit")
-    ears = {
-        "n": c.show("ears", n, tens=True),
-        "auc": fixed(v["auc"], 3),
-        "ece": fixed(v["ece"], 3),
-        "ece_balanced": fixed(limit[2], 3),
-        "ece_limit": fixed(limit[1], 2),
-        "match_over_in_10": "9",
-    }
+    c.show("ears", n, tens=True)
     c.share("ears", "0.9000001", "1")
 
-    saa = {"groups": [], "pitch": []}
-    for key, title in (("english_l1", "English-L1 speakers"), ("other_l1", "Non-English-L1 speakers"), ("all", "All frozen-list speakers")):
-        m = find(rf"^{title} \(n=(\d+)", t3, title)
-        v = core(t3[m.start() :], "core")[1]
-        row = {"id": key, "n": c.show(f"saa {key}", int(m[1]), tens=True), "auc": fixed(v["auc"], 3), "ece": fixed(v["ece"], 3)}
-        saa["groups"].append(row)
-    c.split("saa all", "saa english_l1", "saa other_l1")
+    saa = int(find(r"^All frozen-list speakers \(n=(\d+)", t3, "all of the accent archive")[1])
     whole = t3[t3.index("All frozen-list speakers") :]
     f0 = whole[whole.index("F0 band (median, Hz)") :]
-    for key, label in (("below145", "<145 Hz"), ("145to165", "145-165 Hz"), ("from165", ">=165 Hz")):
-        line = find(rf"^\s+{re.escape(label)}\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*)$", f0, label)
-        values = re.findall(r"([\d.]+) \[", line[4])  # AUC, log loss, Brier, ECE
-        group = f"saa {key}"
-        saa["pitch"].append(
-            {
-                "id": key,
-                "n": c.show(group, int(line[1]), tens=True),
-                "female": c.show(f"{group} F", int(line[2]), tens=True),
-                "auc": values[0],
-                "ece": values[3],
-            }
-        )
-        c.split(group, f"{group} F")
-    c.split("saa all", "saa below145", "saa 145to165", "saa from165")
+    bands = []
+    for low, high, label in ((None, "145", "<145 Hz"), ("145", "165", "145-165 Hz"), ("165", None, ">=165 Hz")):
+        line = find(rf"^\s+{re.escape(label)}\s+\d+\s+\d+\s+\d+\s+(.*)$", f0, label)
+        ece = re.findall(r"([\d.]+) \[", line[1])[3]  # AUC, log loss, Brier, ECE
+        bands.append({"from_hz": low, "to_hz": high, "gap_points": fixed(100 * Decimal(ece), 1)})
+    need(max(bands, key=lambda b: Decimal(b["gap_points"])) is bands[1], "the middle pitch band is the weakest")
 
-    # test 4 is shown in words (which way the score moved); what the words claim is checked here
-    reruns = int(find(r"^\s+all\s+n=(\d+)", t4, "test 4 voices")[1])
-    both = find(r"^\s+all\s+n=\d+[\s\S]*?hc_both\s+flips (\d+)/", t4, "both shifted")
-    need(int(both[1]) > reruns / 2, "most voices changed side with both shifted")
-    need("share of voices with P(F) rising 116 -> 207: 1.00" in t4, "the score rose with pitch")
-    steps_up = re.findall(r"rising at both steps (\d\.\d\d)", t4)
-    need(steps_up and all(float(x) > 0.5 for x in steps_up), "most rose in the blends")
-
+    set_to = find(r"median F0 set to ([\d, ]+) Hz", t4, "test 4 pitches")[1].split(", ")
     one = find(r"^\| all \| out-of-fold \|.*\| ([\d.]+)% \((\d+)/(\d+)\) \|$", read(OOF), "one short reading")
     c.show("heard out of fold", int(one[3]))
     c.share("heard out of fold", "0.15", "0.25")
@@ -250,13 +191,34 @@ def heard(c):
     return {
         "test_voices": test_voices,
         "match_pct": match,
-        "bands": {"cuts": list(cuts[0]), "rows": bands},
-        "groups": groups,
         "listeners": listeners,
-        "ears": ears,
-        "saa": saa,
-        "reruns": {"voices": c.show("reruns", reruns)},
+        "ears_match_over_in_10": "9",
+        "pitch_voices": c.show("saa all", saa, tens=True),
+        "pitch_bands": bands,
+        "listening_study_hz": set_to[1:4],
         "one_reading_near_middle_in_10": fixed(float(one[1]) / 10, 0),
+    }
+
+
+def dates(c):
+    """When each test was run, as the report or its record says."""
+
+    def day(path, pattern):
+        y, m, d = find(pattern, read(path), f"a date in {path}")[1].split("-")
+        need(m == "12", "the months are named")
+        return f"{int(d)} December {y}"
+
+    return {
+        # no report dates test 1; this is the day its scoring code was recorded
+        "main_test": day("bench/m3/DECISIONS.md", r"^## Locked and external scoring \(implementer, (\d{4}-\d\d-\d\d)"),
+        "one_reading": day(OOF, r"(\d{4}-\d\d-\d\d)"),
+        "praat": day(PRAAT, r'"date": "(\d{4}-\d\d-\d\d)"'),
+        "repeat_recordings": day(SDC, r"(\d{4}-\d\d-\d\d)"),
+        "computer_voices": day(RESO, r"(\d{4}-\d\d-\d\d)"),
+        "repeat_voice_quality": day(VQ, r"(\d{4}-\d\d-\d\d)"),
+        "comparing_people": day("docs/plan.md", r"Result (\d{4}-\d\d-\d\d)\*\* \(`docs/research/prereg-voice-quality-comparison\.md`"),
+        "live_pitch": day(LIVE_PITCH, r"(\d{4}-\d\d-\d\d)"),
+        "live_breathiness": day(LIVE_BREATH, r"(\d{4}-\d\d-\d\d)"),
     }
 
 
@@ -289,10 +251,10 @@ def changes(c):
 def pitch(c):
     praat = json.loads(read(PRAAT))["current_method"]["both"]["all"]
     need(praat["within_1_st"] >= 0.95, "19 of 20 voices within 1 semitone of Praat")
-    c.show("praat", praat["n"])
+    voices = c.show("praat", praat["n"])
     c.share("praat", "0.95", "1")
     low, high = praat["mid95"]
-    return {"praat": {"voices": c.show("praat", praat["n"]), "low_st": fixed(low, 1), "high_st": fixed(high, 1), "within_1_st_in_20": "19"}}
+    return {"praat": {"voices": voices, "low_st": fixed(low, 1), "high_st": fixed(high, 1), "within_st": "1", "within_in_20": "19"}}
 
 
 def resonance(c):
@@ -322,15 +284,20 @@ def live(c):
     goes = find(r"^\| the same: readings over 1\.3 dB off, % \|.*\| ([\d.]+); ([\d.]+) \|$", b, "noise that goes")
     talker = find(r"(\d+) % of the readings are more than 1\.3 dB off with all three", b, "a talker")
 
+    need(close[0].count("within 50 cents") == 1, "close is within half a semitone")
+    off = find(r"readings over ([\d.]+) dB off, %", b, "how far off counts")[1]
+
     def rest(off):
         return fixed(100 - Decimal(off), 0)
 
     return {
         "pitch_people": c.show("live pitch speakers", speakers),
         "pitch_close_pct": fixed(close[1], 0),
+        "close_within": "half a semitone",
         "line_quiet_pct": rest(quiet[1]),
         "line_loud_pct": rest(loud[1]),
         "breath_people": c.show("live breath speakers", fresh),
+        "breath_off_db": off,
         "breath_steady_pct": rest(steady[1]),
         "breath_talker_pct": rest(talker[1]),
         "breath_coming_going_pct": rest(max(goes[1], goes[2], key=Decimal)),
@@ -345,7 +312,7 @@ def plain(x, path="evidence"):
         return [plain(v, f"{path}[{i}]") for i, v in enumerate(x)]
     if isinstance(x, Shown):
         return int(x)
-    if isinstance(x, str):
+    if x is None or isinstance(x, str):
         return x
     raise Leak(f"{path}: a bare number; counts go through Counts, other figures are text")
 
@@ -360,6 +327,7 @@ def build():
         "resonance": resonance(c),
         "weight": weight(c),
         "live": live(c),
+        "dates": dates(c),
     }
     c.check()
     return json.dumps(plain(tree), indent=2, ensure_ascii=False) + "\n"

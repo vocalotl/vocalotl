@@ -169,6 +169,13 @@ test('no hover response on cards, tiles and chips that are not clickable (Live, 
     '#/settings',
     '#/session/u4',
     '#/perception',
+    '#/accuracy',
+    '#/accuracy/heard-as',
+    '#/accuracy/pitch',
+    '#/accuracy/resonance',
+    '#/accuracy/weight-and-breathiness',
+    '#/accuracy/live',
+    '#/accuracy/references',
   ]) {
     await page.goto('./' + hash);
     await page.waitForTimeout(700);

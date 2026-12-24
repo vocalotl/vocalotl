@@ -236,54 +236,6 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.locator('.latest').first().scrollIntoViewIfNeeded();
       await shot(page, `F-home-${w}-${scheme}`);
     });
-
-  for (const [w, h] of [
-    [390, 844],
-    [1280, 800],
-  ])
-    test(`H. Evidence, ${w} px, ${scheme}: ${w >= 640 ? 'row names and values stay on one line' : 'unchanged'}, nothing overflows`, async ({ page }) => {
-      await seed(page, w, h, scheme, 1);
-      await go(page, '#/perception/evidence');
-      await expect(page.locator('table.stk').first()).toBeVisible();
-      const info = await page
-        .locator('table.stk tbody th, table.stk tbody td:not(.barc)')
-        .evaluateAll((els) =>
-          els.map((e) => {
-            const rg = document.createRange();
-            rg.selectNodeContents(e);
-            const tops = new Set(
-              Array.from(rg.getClientRects()).map((r) => Math.round(r.top)),
-            );
-            return {
-              text: e.textContent!.trim(),
-              short:
-                e.textContent!.trim().length <= (e.tagName === 'TH' ? 24 : 16),
-              lines: tops.size,
-            };
-          }),
-        );
-      expect(info.length).toBeGreaterThan(3);
-      if (w >= 640)
-        for (const r of info.filter((r) => r.short))
-          expect(r.lines, r.text).toBeLessThanOrEqual(1); // long sentence names may wrap
-      const over = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      );
-      expect(over).toBeLessThanOrEqual(0);
-      const tables = await page
-        .locator('table.stk')
-        .evaluateAll((ts) =>
-          ts.map(
-            (t) =>
-              t.getBoundingClientRect().right -
-              t.parentElement!.getBoundingClientRect().right,
-          ),
-        );
-      for (const d of tables) expect(d).toBeLessThanOrEqual(0.5);
-      await shot(page, `H-evidence-${w}-${scheme}`);
-    });
 }
 
 test(`G. Goal start, 390 px: no caption leaves one word alone on its last line`, async ({ page }) => {

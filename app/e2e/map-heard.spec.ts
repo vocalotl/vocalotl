@@ -1,5 +1,5 @@
 // Heard-as as one range on one scale (docs/design/heard-range-2.md): inspector or sheet, list with your own row, "Heard as
-// ambiguous", your own card and the Cues and evidence page; Settings' three choices; and nothing left once hidden. 320, 360,
+// ambiguous", your own card and the How it works page; Settings' three choices; and nothing left once hidden. 320, 360,
 // 390 and 1280 px, light and dark: no overflow, collision or wrapped word, keyboard reachable, axe.
 // HEARD_SHOTS=<dir> also writes screenshots.
 import AxeBuilder from '@axe-core/playwright';
@@ -220,13 +220,15 @@ for (const width of [320, 360, 390, 1280])
       await expect(page.locator('body')).not.toContainText(
         'Make a middle result',
       );
-      await scales(why, 'cues and evidence');
+      await scales(why, 'how it works');
       await shot(page, `why-${tag}`);
-      await sound(page, 'cues and evidence');
+      await sound(page, 'how it works');
 
-      await page.goto('./#/perception/evidence');
-      await expect(page.locator('table.stk').first()).toBeVisible();
-      await sound(page, 'evidence');
+      await page.goto('./#/accuracy/heard-as');
+      await expect(
+        page.getByRole('heading', { name: 'Heard as' }),
+      ).toBeVisible();
+      await sound(page, 'accuracy, heard as');
     });
 
 test('the "Heard as" column fits a 1920 px screen with every other column, in a wide font too', async ({ page }) => {
@@ -344,7 +346,9 @@ for (const width of [320, 360, 390, 1280])
     }
     await shot(page, `settings-${width}`);
     // "Read" is at the end of its row, not under the label
-    const label = (await set.getByText('Cues and evidence').boundingBox())!;
+    const label = (await set
+      .getByText('How the estimate works')
+      .boundingBox())!;
     const read = (await set
       .getByTestId('perception-settings-link')
       .boundingBox())!;
@@ -435,7 +439,7 @@ test('every page starts at its top, however far the one before was scrolled', as
   ).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   for (const route of [
-    'perception/evidence',
+    'accuracy/heard-as',
     'settings',
     'progress',
     'perception',
