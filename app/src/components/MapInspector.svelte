@@ -5,13 +5,18 @@
   // selected) and a bottom sheet on a phone. It shows one reference voice (clip, its measurements with yours below,
   // Heard as, nearby voices) or your session (its numbers and a link to its page). Not modal: the map stays usable.
   import { markerPath, type Hit, type MapUser } from '../lib/mapgeom';
-  import { panelRows, type Yours } from '../lib/voicePanel';
+  import { TEXT } from '../lib/measures';
+  import {
+    panelRows,
+    voiceValues,
+    written,
+    type Yours,
+  } from '../lib/voicePanel';
   import MeasureRow from '../design/MeasureRow.svelte';
   import VoiceKey from '../design/VoiceKey.svelte';
   import Collapsible from '../design/Collapsible.svelte';
   import { noteName } from '../lib/describe';
   import { nearestVoices, type Reference } from '../lib/reference';
-  import { roundRows } from '../lib/rounding';
   import ClipButton from './ClipButton.svelte';
   import HeardRange, { type Lane } from '../design/HeardRange.svelte';
   import Badge from '../design/Badge.svelte';
@@ -132,16 +137,18 @@
       .filter((n) => n.index !== i)
       .slice(0, 3);
   });
-  /** The nearby rows rounded as drawn; one more digit only on a row that would read the same as another. */
-  const nearRows = $derived.by(() => {
-    const r = roundRows(
-      near.map((n) => ({
-        f0: reference.f0[n.index],
-        scale: reference.scale[n.index],
-      })),
-    );
-    return near.map((n, k) => ({ j: n.index, ...r[k] }));
-  });
+  /** The nearby rows, written as the panel writes the same two measurements. */
+  const nearRows = $derived(
+    near.map(({ index }) => {
+      const v = voiceValues(reference, index);
+      return {
+        j: index,
+        f0: written('f0_med', v.f0_med),
+        scale: written('ln_s', v.ln_s),
+      };
+    }),
+  );
+  const resonance = TEXT.ln_s.name.toLowerCase();
   // Where this voice sits against your target, one line per axis.
   const inTarget = $derived.by(() => {
     if (!goal || i < 0) return [];
@@ -268,22 +275,24 @@
     <span class="grab" aria-hidden="true"></span>
   {/if}
   {#if i >= 0}
-    <div class="row top">
-      {#if clip}
-        <ClipButton {clip} what={what(i)} />
-      {/if}
-      <div class="title">
-        <div class="named">
-          {@render headMark(14)}
-          <h2 class="name">{title}</h2>
-        </div>
-        <span class="xs muted">{source}</span>
-        {#if !clip}
-          <span class="xs muted">No clip for this voice.</span>
+    <div class="headbox">
+      <div class="row top">
+        {#if clip}
+          <ClipButton {clip} what={what(i)} />
         {/if}
+        <div class="title">
+          <div class="named">
+            {@render headMark(14)}
+            <h2 class="name">{title}</h2>
+          </div>
+          <span class="xs muted">{source}</span>
+          {#if !clip}
+            <span class="xs muted">No clip for this voice.</span>
+          {/if}
+        </div>
+        {@render star()}
+        <IconButton icon={X} label="Close" onclick={onclose} />
       </div>
-      {@render star()}
-      <IconButton icon={X} label="Close" onclick={onclose} />
     </div>
     <section class="measures" aria-label="Measurements">
       <div class="mhead">
@@ -345,14 +354,14 @@
             <li class="li">
               <ClipButton
                 clip={reference.clip?.[j] ?? ''}
-                what={`${n.f0} Hz, resonance ${n.scale}`}
+                what={`${n.f0}, ${resonance} ${n.scale}`}
               />
               {@render marker(reference.label[j] === 'F', 12)}
-              <span class="main-t num grow">{n.f0} Hz · {n.scale}</span>
+              <span class="main-t num grow">{n.f0} · {n.scale}</span>
               <IconButton
                 icon={Locate}
                 size={18}
-                label="Show {n.f0} Hz, resonance {n.scale} on the map"
+                label="Show {n.f0}, {resonance} {n.scale} on the map"
                 onclick={() => onpick(j)}
               />
             </li>
@@ -444,7 +453,7 @@
     gap: var(--sp-2);
     /* the screen less the top bar, the bottom bar and a strip of map */
     max-height: calc(100dvh - var(--tabbar-h) - 2 * var(--topbar-h));
-    padding: var(--sp-2) var(--sp-4) var(--sp-5);
+    padding: var(--sp-2) var(--sp-4) var(--sp-6); /* the last line ends clear of the raised Record button */
     border-left: 0;
     border-bottom: 1px solid var(--border);
     border-radius: var(--r-xl) var(--r-xl) 0 0;
@@ -490,6 +499,23 @@
     flex: 1;
     flex-direction: column;
     min-width: 0;
+  }
+  /* large text in a narrow panel: the name takes a line of its own, under the buttons */
+  .headbox {
+    container-type: inline-size;
+  }
+  @container (max-width: 16rem) {
+    .row.top {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .row.top .title {
+      order: 1;
+      flex-basis: 100%;
+    }
+    .row.top > :global(:first-child:not(.title)) {
+      margin-right: auto;
+    }
   }
   .named {
     display: flex;

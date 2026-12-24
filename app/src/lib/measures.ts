@@ -64,6 +64,15 @@ export type IconKey =
   | 'audio-waveform'
   | 'move-horizontal';
 
+/** The units of data/measures.json as written beside a number (`short`) and as said or spelled out (`long`; a difference
+ *  of percent is in points). */
+export const UNITS: Record<string, { short: string; long: string }> = {
+  Hz: { short: 'Hz', long: 'hertz' },
+  kHz: { short: 'kHz', long: 'kilohertz' },
+  st: { short: 'st', long: 'semitones' },
+  '%': { short: '%', long: 'points' },
+};
+
 export interface CueText<I extends IconKey = IconKey> {
   name: string;
   icon: I;
@@ -71,6 +80,10 @@ export interface CueText<I extends IconKey = IconKey> {
   what: string;
   /** Why the value may be missing. */
   missing: string;
+  /** What it is, in one line, under a voice's value in the map's panel. */
+  means: string;
+  /** Added there when a map voice has no value because of its recordings. */
+  cut?: string;
 }
 
 const noPitch = `Under ${MIN_VOICED_S} s of voiced speech.`;
@@ -81,42 +94,51 @@ export const TEXT = {
     icon: 'audio-lines',
     what: 'Middle pitch of your voiced speech. Same as the Pitch tile.',
     missing: noPitch,
+    means: 'How high the voice is.',
   },
   f0_p90: {
     name: 'Upper pitch',
     icon: 'trending-up',
     what: 'Pitch in your highest 10 %. Same as “highest 10 % above” in the Pitch tile.',
     missing: noPitch,
+    means: 'How high the voice goes in its highest moments.',
   },
   f0_sd: {
     name: 'Pitch variation',
     icon: 'activity',
     what: 'How much your pitch moves, in semitones. Livelier speech is larger.',
     missing: noPitch,
+    means: 'How much the pitch moves up and down.',
   },
   ln_s: {
     name: 'Resonance',
     icon: 'waves',
     what: 'Vocal tract size from the vowels. 100 % is the reference voice; higher is a shorter tract. Same as the Resonance tile.',
     missing: 'No usable range for the resonance.',
+    means:
+      'How bright the voice sounds. Smaller throats and mouths sound brighter.',
   },
   f2n: {
     name: 'Vowel brightness',
     icon: 'scan-search',
     what: 'Second formant of your vowels against a reference voice (0 = reference). Brighter is positive.',
     missing: 'Too few clear vowels.',
+    means: 'How bright the vowels sound. 0 is our reference voice.',
   },
   ln_speak: {
     name: '“s” brightness',
     icon: 'audio-waveform',
     what: 'Where the hiss of your “s” is loudest, in kHz. Sharper is higher.',
     missing: 'No clear “s” sounds.',
+    means: 'How sharp the “s” sounds are.',
+    cut: 'High sounds are cut off in this voice’s recordings.',
   },
   vdisp: {
     name: 'Vowel spread',
     icon: 'move-horizontal',
     what: 'How far apart your vowels are. A weak cue.',
     missing: `Too few different vowels were clear (at least ${MIN_VOWELS} are needed).`,
+    means: 'How different the vowels are from each other.',
   },
 } as const satisfies Record<M3Cue, CueText>;
 

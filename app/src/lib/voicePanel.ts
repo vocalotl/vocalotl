@@ -8,6 +8,7 @@ import {
   MEASURES,
   MIN_VOICED_S,
   TEXT,
+  UNITS,
   fmtCue,
   toModel,
 } from './measures';
@@ -67,53 +68,16 @@ export function shownNumber(id: M3Cue, value: number | null): number {
   return decimals ? Number(x.toFixed(decimals)) : Math.round(x);
 }
 
-/** The words of each measurement: which way a difference points, its unit said aloud, and what it is. A measurement
- *  without a unit says nothing as a bare number, so it is put in words. */
-const WORDS: Record<
-  M3Cue,
-  { less: string; more: string; spoken?: string; means: string }
-> = {
-  f0_med: {
-    less: 'lower',
-    more: 'higher',
-    spoken: 'hertz',
-    means: 'How high the voice is.',
-  },
-  f0_p90: {
-    less: 'lower',
-    more: 'higher',
-    spoken: 'hertz',
-    means: 'How high the voice goes in its highest moments.',
-  },
-  f0_sd: {
-    less: 'less',
-    more: 'more',
-    spoken: 'semitones',
-    means: 'How much the pitch moves up and down.',
-  },
-  ln_s: {
-    less: 'darker',
-    more: 'brighter',
-    spoken: 'points',
-    means:
-      'How bright the voice sounds. Smaller throats and mouths sound brighter.',
-  },
-  f2n: {
-    less: 'darker',
-    more: 'brighter',
-    means: 'How bright the vowels sound. 0 is our reference voice.',
-  },
-  ln_speak: {
-    less: 'darker',
-    more: 'brighter',
-    spoken: 'kilohertz',
-    means: 'How sharp the “s” sounds are.',
-  },
-  vdisp: {
-    less: 'narrower',
-    more: 'wider',
-    means: 'How different the vowels are from each other.',
-  },
+/** Which way each measurement's difference points. A measurement without a unit says nothing as a bare number, so it is
+ *  put in words. */
+const WORDS: Record<M3Cue, { less: string; more: string }> = {
+  f0_med: { less: 'lower', more: 'higher' },
+  f0_p90: { less: 'lower', more: 'higher' },
+  f0_sd: { less: 'less', more: 'more' },
+  ln_s: { less: 'darker', more: 'brighter' },
+  f2n: { less: 'darker', more: 'brighter' },
+  ln_speak: { less: 'darker', more: 'brighter' },
+  vdisp: { less: 'narrower', more: 'wider' },
 };
 /** The order of the panel's rows. */
 const ORDER: M3Cue[] = [
@@ -125,9 +89,11 @@ const ORDER: M3Cue[] = [
   'f0_sd',
   'vdisp',
 ];
-/** The unit as the panel writes it. */
-const unitOf = (id: M3Cue) =>
-  MEASURES[id].unit === 'st' ? 'semitones' : MEASURES[id].unit;
+/** The unit as the panel writes it beside a value: semitones in full. */
+const unitOf = (id: M3Cue) => {
+  const { unit } = MEASURES[id];
+  return unit === UNITS.st.short ? UNITS.st.long : unit;
+};
 /** A shown number written without its unit. */
 const bare = (id: M3Cue, shown: number) => {
   const { unit } = MEASURES[id];
@@ -136,6 +102,9 @@ const bare = (id: M3Cue, shown: number) => {
 };
 const withUnit = (id: M3Cue, shown: number) =>
   [bare(id, shown), unitOf(id)].filter(Boolean).join(' ');
+/** A value with its unit, rounded as the panel writes it. */
+export const written = (id: M3Cue, value: number | null) =>
+  withUnit(id, shownNumber(id, value));
 
 export interface Difference {
   /** The voice minus you, from the two values as shown. */
@@ -157,12 +126,13 @@ export function difference(
   if (!Number.isFinite(d)) return null;
   const n = Number(d.toFixed(decimals)) || 0;
   const size = Math.abs(n).toFixed(decimals);
-  const { less, more, spoken } = WORDS[id];
+  const { less, more } = WORDS[id];
+  const spoken = UNITS[unit]?.long;
   const sign = n > 0 ? '+' : n < 0 ? '−' : '±';
   return {
     n,
     text: spoken
-      ? `${sign}${n ? size : 0}${unit && unit !== 'st' ? ` ${unit}` : ''}`
+      ? `${sign}${n ? size : 0}${unit !== UNITS.st.short ? ` ${unit}` : ''}`
       : '',
     spoken: !n
       ? 'the same as you'
@@ -173,8 +143,8 @@ export function difference(
 /** A measurement without a unit, in words against the middle map voice: "About average" within half its noise limit,
  *  else the direction "than most". Null for a measurement that has a unit, and for no value. */
 export function wordFor(id: M3Cue, value: number | null): string | null {
-  const { less, more, spoken } = WORDS[id];
-  if (spoken || value === null) return null;
+  const { less, more } = WORDS[id];
+  if (MEASURES[id].unit || value === null) return null;
   const middle = shapes.measurements[id].median.all;
   const g = (value - middle) / MEASURES[id].noise.value;
   if (Math.abs(g) <= 0.5) return 'About average';
@@ -253,11 +223,9 @@ export function panelRows(
       voice: spread,
       you: spreadOf(id, mine),
       takes: [take('This voice', v), ...(you ? [take('You', mine)] : [])],
-      means:
-        WORDS[id].means +
-        (id === 'ln_speak' && v === null
-          ? ' High sounds are cut off in this voice’s recordings.'
-          : ''),
+      means: [TEXT[id].means, v === null && 'cut' in TEXT[id] && TEXT[id].cut]
+        .filter(Boolean)
+        .join(' '),
       curves,
       picture:
         labels && F !== null && M !== null

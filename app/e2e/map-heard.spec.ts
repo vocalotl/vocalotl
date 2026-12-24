@@ -189,10 +189,11 @@ for (const width of [320, 360, 390, 1280])
 
       await card.getByTestId('perception-why').click();
       const why = page.getByTestId('perception-scale');
-      await expect(why).toContainText('The diamond marks this take.');
+      await expect(why).toContainText('The diamond marks this recording.');
       await expect(why).toContainText(
-        '9 in 10 times, another recording of yours is on the line.',
+        'The line: where about 9 in 10 of your other recordings land.',
       );
+      await expect(why).toContainText('The thick part: the middle half.');
       await expect(why).toContainText(
         'Near the ends: typical voices the model learned from. Not a share of listeners.',
       );
