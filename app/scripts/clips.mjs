@@ -1,4 +1,4 @@
-// Which reference clips the site deploys. The release `clips-v2` holds a clip for every voice of data/clips/selection.json, which can
+// Which reference clips the site deploys. The release named in data/clips/selection.json holds a clip for every voice of data/clips/selection.json, which can
 // include voices excluded from the map since then (data/validation/exclusions.json). The app only plays the clips that
 // reference.json names, so the build keeps exactly those: `prune` deletes the rest from the working copy (never from the
 // release), `compareClips` checks that both sets are equal, and `compareMade` that the files are the ones chosen.

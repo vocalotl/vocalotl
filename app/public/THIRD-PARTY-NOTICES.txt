@@ -12,7 +12,7 @@ The playable reference clips and the reference-speaker table are made from
   - CSTR VCTK Corpus 0.92: Yamagishi, Veaux, MacDonald (2019), University of Edinburgh,
     doi.org/10.7488/ds/2645, CC BY 4.0.
 Licence: https://creativecommons.org/licenses/by/4.0/
-Changes made: one clip per speaker (up to 15 s: one utterance, or consecutive utterances of the
+Changes made: one clip per speaker (8 to 15 s: one utterance, or consecutive utterances of the
 speaker joined with 0.3 s gaps), loudness-normalised (EBU R128, -18 LUFS), mono, re-encoded to
 Opus (WebM) and AAC (MP4) at 24 kbit/s. The aligner model was trained on LibriSpeech with other
 open data (see docs/assets-inventory.md), using phone labels we made with Montreal Forced Aligner

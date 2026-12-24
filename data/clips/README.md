@@ -23,6 +23,9 @@ Every voice on the map has one clip. The rule is the same for every voice, reads
 7. A voice without any run by rules 1 to 4 may also use utterances with up to 0.1 % clipped samples and runs with under 2 s of voicing (`lenient` in
    the selection). This was added when two voices had none.
 
+Result (1,976 voices): 1,639 clips are one utterance, 229 two, 86 three, 22 four. Length: median 14.5 s, quartiles 14.3 and 14.8, shortest 8.9 s. 11 voices
+take a later run because a part of a better one sounds like another voice; 2 need rule 7.
+
 `selection.json` holds the result: the parts, their signal-to-noise ratios, the length with gaps, and the pitch in semitones re 100 Hz. To make it again:
 
 ```
@@ -41,6 +44,10 @@ only from 17.4 (iOS 17.4 for iPhone, documentation, not tested here) and older S
 
 ## Build and hosting
 
-`.github/workflows/clips.yml` (manual, about 14 jobs) downloads the parquet shards of LibriSpeech and the VCTK zip, extracts the selected
-utterances (raw), joins and encodes them in 12 shards, and publishes the release `clips-v2` (`clips-webm.tar`, `clips-m4a.tar`, `clips.json`). `pages.yml` unpacks it
-into `app/public/clips/` before the build, so the clips are deployed with the site and never committed. They are fetched only when played.
+`.github/workflows/clips.yml` (manual, `step=clips`) first checks that `selection.json` is what the rule gives. Then it downloads the LibriSpeech
+parquet shards and reads the VCTK zip, extracts the chosen utterances, joins and encodes them, and publishes a release with `clips-webm.tar`,
+`clips-m4a.tar` and `clips.json`. The release is `RELEASE` in `select.py`, now `clips-v3`; `selection.json` passes the name on. A new selection takes a
+new name: a release is never overwritten, and the site changes from one set to the next in one commit.
+
+`pages.yml` unpacks the release into `app/public/clips/` before the build and checks that the clips are the chosen ones, by parts and length. They are
+deployed with the site, never committed, and fetched only when played.

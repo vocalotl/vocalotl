@@ -1,4 +1,5 @@
-# Builds the playable reference clips of the app's map (data/clips/README.md) and publishes them as the release `clips-v2`
+# Builds the playable reference clips of the app's map (data/clips/README.md) and publishes them as the release
+# that data/clips/selection.json names
 # (clips-webm.tar, clips-m4a.tar, clips.json). pages.yml downloads that release into the site. Audio is never committed.
 # Phases: extract (the selected utterances of LibriSpeech parquet shards and the VCTK zip, raw FLAC), encode (join the parts of
 # each clip, loudnorm, Opus and AAC; 12 hash shards of the speakers), publish.
@@ -232,6 +233,7 @@ jobs:
           done
           tar -C merged/webm -cf clips-webm.tar .
           tar -C merged/m4a -cf clips-m4a.tar .
-          gh release delete clips-v2 --yes --cleanup-tag || true
-          gh release create clips-v2 clips-webm.tar clips-m4a.tar merged/clips.json \
-            --title "Reference clips v2" --notes "Reference-speaker clips (LibriSpeech and VCTK, CC BY 4.0), built by clips.yml. See data/clips/README.md."
+          # never over an existing release: the site may be playing from it
+          release=$(jq -r .release data/clips/selection.json)
+          gh release create "$release" clips-webm.tar clips-m4a.tar merged/clips.json \
+            --title "Reference clips ${release#clips-}" --notes "Reference-speaker clips (LibriSpeech and VCTK, CC BY 4.0), built by clips.yml. See data/clips/README.md."

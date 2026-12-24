@@ -30,24 +30,44 @@ A voice can have several causes, so the last column adds up to more than 1,914.
 4. **Clip.** The clip is about 15 seconds; the dot is about 20 minutes. By the trackers, 39 clips are more than 3.8 semitones from their dot and 216 more than 2. In 17 a part of the clip does not match the reader's own voice in the rest of the recordings (speaker embedding), which fits character voices. The published files match their source utterances (99 % within 0.3 semitones), so none is mixed up.
 5. **Label or several speakers.** No outlier shows either. LibriTTS-P listeners agree with the corpus label for every annotated outlier.
 
-## Proposal (nothing is changed yet)
+## Decisions
 
-None of these reads the label or knows which voices are outliers.
+None of the rules reads the label or knows which voices are outliers.
 
-| rule | voices it touches | outliers among them |
+| rule | state | voices it touches |
 |---|---|---|
-| A. Plot the gated pitch | all; 33 move by more than 1 semitone | under 10 |
-| B. Choose the clip so that it sounds like its dot | 1,037 get another clip (52 %) | 54 %, the same share |
-| C. Leave out voices whose resonance is not settled | 21 (1.1 %) | under 10 |
+| A. Plot the gated pitch | live since e3947c4 | all; 33 move by more than 1 semitone |
+| B. Choose the clip so that it sounds like its dot | live, by pitch only | 729 get another clip (37 %) |
+| C. Leave out voices whose resonance is not settled | waits, see below | none so far |
 
-- **B** (`data/validation/map_outliers/clip_rule.py`): the present clip rules, plus: the clip's own pitch within 1 semitone and its resonance within 3 % of the plotted values, at least 8 s. Checked with the independent trackers: clips more than 3.8 semitones off go from 39 to 0, more than 2 from 216 to 23, clips in a different voice from 17 to 10. Length stays at 14.5 s (median). **The resonance part did not help:** by Praat the clip's distance from its voice is unchanged (95 % within 5 %), because 15 seconds hold too few vowels. It can be dropped; 1,229 voices then keep their clip instead of 939. The clips still in a different voice need a next candidate, chosen by the embedding.
-- **C**: leave a voice out when Praat differs by more than 3 SDs and the pipeline's own second estimate (`scale_m0avg`) moves at least half as far the same way. This second condition was added after seeing the results, and that estimate shares the pipeline's formant tracks, so C is the weakest of the three. It wants a third independent method first. Until then, keep the voices.
-- **Everyone else stays where they are**, above all the outliers that hold up. Voices that overlap between labels are what the map is for.
+**B** (`data/clips/select.py`, rules in `data/clips/README.md`): the clip rules of before, plus: 8 to 15 s, the clip's own gated pitch within 1 semitone of its dot, and every part in the reader's usual voice (speaker embedding at least 0.511, as in finding 4).
 
-What would change: A `app/scripts/prepare-data.mjs` (so `reference.json`); B `data/clips/selection.v2.json` as a new version, a new clips release, `clip` and `dur` in `reference.json`; C a new map-only list read by `prepare-data.mjs`, and the matching rows of `reference.json`.
-What must not change: the cue tables, `exclusions.json` and the splits built from it, the frozen gender model and its tables, `data/heard/map_heard.v1.json` (already computed from gated pitch and looked up by key).
+- **Chosen after seeing the results.** The rule first tested also asked for a resonance within 3 % of the dot. That gave no measurable gain (by Praat 95 % of clips are within 5 % either way, because 15 seconds hold too few vowels) and changed about 290 more clips, so it was dropped.
+- 1,247 voices keep their clip. Every voice has a clip that passes, also the ten that still had a part in another voice under the rule first tested. 11 voices take a later choice because a part of a better one is in another voice. Two voices had no clip by these rules, one because almost all its recordings are clipped, one because it is almost never voiced; for them up to 0.1 % clipped samples and under 2 s of voicing are allowed, and the pitch and voice conditions still hold.
 
-**One existing rule conflicts with the principle.** 39 voices are missing from the map because LibriTTS-P listeners disagreed with the corpus label or were tied (rule R1, made for fitting the model). For the map that removes voices because of their label. They could return to the map without touching the model's data.
+| clips | before | now |
+|---|---|---|
+| pitch more than 1 semitone from the dot | 721 | 0 |
+| more than 2 semitones | 241 | 0 |
+| more than 3.8 semitones | 50 | 0 |
+| typical distance (median) | 0.70 semitones | 0.44 semitones |
+| a part in another voice | 17 | 0 |
+| length, median (shortest) | 14.6 s (7.1 s) | 14.5 s (8.9 s) |
+
+The pitch in this table is the pipeline's own, which the rule itself uses. The independent trackers measured the clips of the rule first tested (more than 2 semitones off: from 216 to 23), not each of these.
+
+**C waits.** The rule would leave out a voice (21, 1.1 %) when Praat differs by more than 3 SDs and the pipeline's own second estimate (`scale_m0avg`) moves at least half as far the same way. The second condition was added after seeing the results, and that estimate shares the pipeline's formant tracks. A third method has to break the tie. Before it is used on the map it would have to show:
+
+1. **Independence:** no formant tracks from the pipeline or Praat, and no linear prediction, since both rest on it. For example the frequency warp that best fits a voice's vowel spectra to a common model.
+2. **It is right where the answer is known:** on synthetic vowels and on resynthesised voices with a known scale, an error of at most 2.6 % (robust SD, the present gap between the two methods), also above 200 Hz, where both present methods are weakest.
+3. **It is steady:** two halves of one voice's recordings agree within 2 % (robust SD), and its error does not follow pitch, noise or band limit (rank correlation within 0.1).
+4. **It settles the case:** over all map voices it correlates with both methods at 0.9 or more. With limits and rule registered first, a voice is left out only when the third method sides with Praat against the pipeline by more than 3 of its own SDs. The same rule on ordinary voices has to give the false share, and nothing in it reads a label.
+
+Data it needs: the audio of the same 24,875 utterances (`data/validation/map_outliers/sample.tsv.gz`; LibriSpeech and VCTK, on Actions) with their vowel times; synthetic vowels over a grid of pitch and scale; resynthesised dev voices with known shifts (Praat's uniform shift, as in `bench/m3/resynth`). Hand-measured formants would be the best truth, but the known sets are closed to this: Hillenbrand 1995 and the TIMIT sample are locked test sets, and VTR-Formants was found unusable. Nothing of this has been started.
+
+**Everyone else stays where they are**, above all the outliers that hold up. Voices that overlap between labels are what the map is for. The cue tables, `exclusions.json`, the frozen gender model and its tables, and `data/heard/map_heard.v1.json` are unchanged.
+
+**One existing rule conflicts with the principle.** 39 voices are missing from the map because LibriTTS-P listeners disagreed with the corpus label or were tied (rule R1, made for fitting the model). For the map that removes voices because of their label. They could return to the map without touching the model's data. They stay out for now; the owner decides.
 
 ## Limits
 

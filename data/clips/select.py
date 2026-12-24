@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import measures
 
 ROOT = os.path.join(HERE, "../..")
+RELEASE = "clips-v3"  # where clips.yml publishes the clips and the site takes them from; a new name for every new selection
 TARGET_S = 15.0  # longest clip, gaps included
 LEAST_S = 8.0  # shortest clip
 GAP_S = 0.3
@@ -173,6 +174,7 @@ def main():
         sys.exit(f"no clip for {without}")
     out = {
         "schema": "vocalotl-clips-selection/3",
+        "release": RELEASE,
         "longest_s": TARGET_S,
         "least_s": LEAST_S,
         "gap_s": GAP_S,
