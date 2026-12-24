@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   CONTROL,
@@ -13,7 +14,7 @@ import { goalOf, seed, setGoal, SIX } from './support/seed';
 
 // Pictures of the gallery and of every screen, to see whether a change moved a pixel. They are compared on one machine,
 // before and after, and are never committed; without VISUAL_DIR nothing here runs. In app/:
-//   VISUAL_DIR=/tmp/before npx playwright test visual --update-snapshots      on the state before
+//   VISUAL_DIR=/tmp/before npx playwright test visual --update-snapshots=all      on the state before
 //   VISUAL_DIR=/tmp/before npx playwright test visual                         on the change; the report shows each difference
 test.skip(!process.env.VISUAL_DIR, 'needs VISUAL_DIR');
 
@@ -43,15 +44,55 @@ async function shot(
   await textSize(page, view.text);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500); // the charts and textSize.ts answer a size a few frames later
+  const picture = `${name}-${view.width}-${view.scheme}-${view.text}.png`;
+  const file = `${process.env.VISUAL_DIR}/${picture}`;
   await expect
     .soft(page)
-    .toHaveScreenshot(`${name}-${view.width}-${view.scheme}-${view.text}.png`, {
+    .toHaveScreenshot(picture, {
       fullPage,
       threshold: 0,
       maxDiffPixels: noise,
       timeout: 20_000,
     });
+  // The report leaves out what looks like antialiasing, and with it a change of a small mark: those are counted here.
+  if (test.info().config.updateSnapshots !== 'missing') return;
+  const now = await page.screenshot({
+    fullPage,
+    animations: 'disabled',
+    caret: 'hide',
+    scale: 'css',
+  });
+  expect
+    .soft(
+      await clearlyDifferent(page, readFileSync(file), now),
+      `${picture}: pixels that clearly differ`,
+    )
+    .toBeLessThanOrEqual(noise);
 }
+
+/// How many pixels of two pictures differ by more than 40 of 255. Antialiasing alone moves a few by less.
+const clearlyDifferent = (page: Page, a: Buffer, b: Buffer) =>
+  page.evaluate(
+    async (pictures) => {
+      const [x, y] = await Promise.all(
+        pictures.map(async (p) => {
+          const bytes = Uint8Array.from(atob(p), (c) => c.charCodeAt(0));
+          const image = await createImageBitmap(new Blob([bytes]));
+          const c = new OffscreenCanvas(image.width, image.height).getContext(
+            '2d',
+          )!;
+          c.drawImage(image, 0, 0);
+          return c.getImageData(0, 0, image.width, image.height).data;
+        }),
+      );
+      if (x.length !== y.length) return Infinity;
+      let n = 0;
+      for (let i = 0; i < x.length; i += 4)
+        if ([0, 1, 2].some((k) => Math.abs(x[i + k] - y[i + k]) > 40)) n++;
+      return n;
+    },
+    [a.toString('base64'), b.toString('base64')],
+  );
 
 /// Waits until nothing in the page has changed for half a second: a control that is drawn again would lose its forced state.
 const quiet = (page: Page) =>
