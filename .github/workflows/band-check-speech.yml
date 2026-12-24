@@ -213,7 +213,7 @@ jobs:
           test "$(ls in | wc -l)" = 9
           python3 -I bench/bandcheck/judge.py bandcheck.md bandcheck.json in/*.jsonl cv/*.jsonl
           rm -rf cv
-          sha256sum bandcheck.md bandcheck.json
+
       - name: Nothing private in what is uploaded
         run: python3 -I bench/private_out.py bandcheck.md bandcheck.json
       - uses: actions/upload-artifact@v4

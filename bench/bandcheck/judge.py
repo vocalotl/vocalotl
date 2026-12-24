@@ -3,14 +3,15 @@
     python3 -I judge.py OUT.md OUT.json ROWS.jsonl [ROWS.jsonl ...]        # rows of join.py
 
 The rule is rule.py: decide(features) -> {"high": bool, "low": bool}. Today's check is the finding of the app in the same row. Only
-pooled figures leave this script; a share with under 10 takes on one side is given as a bound."""
+pooled figures leave this script, written by bench/private_out.py."""
 
 import json, math, os, sys
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..", "bandheard")]
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "bandheard"), os.path.join(HERE, "..")]
+import private_out as P  # noqa: E402
 import score as S  # noqa: E402
 
 VOICES = ["soft s", "lisp", "few s", "dull voice"]
@@ -24,6 +25,9 @@ CUT = [
     "4.7 gentle",
 ]
 CUT += ["5.5 gentle", "3 soft", "4.5 soft", "3.9 gentle, hiss after"]
+CUT += ["6 steep", "6.5 steep", "3.9 link, hiss after", "GSM", "Opus 12 kbps"]
+CUT += ["3.9 gentle, noise suppressed", "3.9 gentle, automatic gain"]
+NOISY = ["noise 18", "noise suppressed", "automatic gain"]
 LOW = ["300 steep", "300 gentle", "200 gentle"]
 SHIFT = 0.2  # Heard as moved by at least this: truly shifted
 PITCH = 1.0  # semitones of the median pitch
@@ -34,14 +38,25 @@ NOISE = 0.05  # criterion 5
 LEAST = 50  # takes a cell needs to be judged
 
 
-def share(k, n):
-    if not n:
+def share(c):
+    """The rate of a cell for print. Its people are counted for the privacy rule, its takes for the rate."""
+    (k, n), (kp, m) = c["public"], c["private"]
+    if not n + m:
         return "–"
-    if k < 10:
-        return f"under {math.ceil(1000 / n)} %" if n >= 20 else "too few"
-    if n - k < 10:
-        return f"over {math.floor(100 - 1000 / n)} %"
-    return f"{100 * k / n:.0f} %"
+    if c["one_take"]:
+        return P.share((k, n), (kp, m))
+    # several takes per person: under 10 private people on one side could stand behind an exact rate
+    if m and min(c["people_hit"], c["people_not"]) < P.SMALL:
+        return f"about {5 * round(20 * (k + kp) / (n + m))} %"
+    return f"{100 * (k + kp) / (n + m):.0f} %"
+
+
+def tens(c):
+    """The number of takes of a cell for print."""
+    n, m = c["public"][1], c["private"][1]
+    if c["one_take"] or not m or c["people"] >= P.SMALL:
+        return P.tens(n, m)
+    return f"about {50 * round((n + m) / 50)}"
 
 
 def today(r):
@@ -81,7 +96,19 @@ def cell(ps, versions, counts, hit):
     """hit rate over the versions where counts(person, version) holds"""
     h = [[int(hit(p[v])) for v in versions if v in p and counts(p, v)] for p in ps]
     k, n = sum(map(sum, h)), sum(map(len, h))
-    return {"k": k, "n": n, "rate": k / n if n else math.nan, "high": upper(h)}
+    own = [x for p, x in zip(ps, h) if p["private"] and x]
+    kp, m = sum(map(sum, own)), sum(map(len, own))
+    return {
+        "n": n,
+        "rate": k / n if n else math.nan,
+        "high": upper(h),
+        "public": (k - kp, n - m),
+        "private": (kp, m),
+        "one_take": len(versions) == 1,
+        "people": len(own),
+        "people_hit": sum(any(x) for x in own),
+        "people_not": sum(not all(x) for x in own),
+    }
 
 
 def score(rows, decide, label):
@@ -104,18 +131,24 @@ def score(rows, decide, label):
             "refused": cell(ps, [S.FULL], always, any_),
             "refused today": cell(ps, [S.FULL], always, today),
             "pitch": cell(ps, CUT + LOW, pitch_off, lambda r: not r["new"]["low"]),
-            "noise": cell(ps, ["noise 18"], always, any_),
         }
+        still = lambda p, v: not moved(p, v)
+        for v in NOISY:
+            c[v] = cell(ps, [v], still, any_)
+            c[v + " today"] = cell(ps, [v], still, today)
         for v in VOICES:
             c[v] = cell(ps, [v], always, any_)
             c[v + " today"] = cell(ps, [v], always, today)
         for v in CUT + LOW:
             c["found " + v] = cell(ps, [v], always, any_)
             c["found " + v + " today"] = cell(ps, [v], always, today)
-            c["moved " + v] = cell(
-                ps, [v], lambda p, w: shift(p, w) is not None, lambda r: True
-            )
-            c["moved " + v]["k"] = sum(moved(p, v) for p in ps if v in p)
+            # the hit is of the person here, so the row is looked up again
+            there = [
+                {"private": p["private"], v: moved(p, v)}
+                for p in ps
+                if v in p and shift(p, v) is not None
+            ]
+            c["moved " + v] = cell(there, [v], always, bool)
     return out, dropped, kept
 
 
@@ -155,8 +188,8 @@ def verdicts(out):
         bool(low),
     )
     res["5 noise taken for a cut"] = (
-        all(rate(k, "noise") <= NOISE for k in keys),
-        big("noise"),
+        all(rate(k, v) <= NOISE for k in keys for v in NOISY),
+        big(*NOISY),
     )
     return res
 
@@ -189,10 +222,8 @@ def table(out, names, heads):
     for title, new, old in names:
         for (g, l), c in out.items():
             a = c[new]
-            row = f"| {title} | {'female' if g == 'F' else 'male'}, {l}, {S.tens(a['n'])} | {share(a['k'], a['n'])} |"
-            md.append(
-                row + (f" {share(c[old]['k'], c[old]['n'])} |" if old else " – |")
-            )
+            row = f"| {title} | {'female' if g == 'F' else 'male'}, {l}, {tens(a)} | {share(a)} |"
+            md.append(row + (f" {share(c[old])} |" if old else " – |"))
     return md
 
 
@@ -213,7 +244,12 @@ def main():
     ]
     md += [
         "",
-        "Left out: " + "; ".join(f"{k}: {S.tens(n)}" for k, n in dropped.items()) + ".",
+        "Left out: "
+        + "; ".join(
+            f"{k}: {S.tens(who, lambda key: key[0] == 'cv')}"
+            for k, who in dropped.items()
+        )
+        + ".",
         "",
     ]
     names = [
@@ -221,7 +257,7 @@ def main():
         ("good takes refused", "refused", "refused today"),
         *[(f"{x}: taken for a microphone", x, x + " today") for x in VOICES],
         ("wrong pitch, not told", "pitch", None),
-        ("noise 18 dB taken for a cut", "noise", None),
+        *[(f"{x}, not shifted: taken for a cut", x, x + " today") for x in NOISY],
     ]
     md += table(out, names, ["New", "Today"]) + [
         "",
@@ -236,8 +272,8 @@ def main():
         for (g, l), c in out.items():
             a, b, m = c["found " + x], c[f"found {x} today"], c["moved " + x]
             md.append(
-                f"| {x} | {'female' if g == 'F' else 'male'}, {l}, {S.tens(a['n'])} | {share(m['k'], m['n'])} | "
-                f"{share(a['k'], a['n'])} | {share(b['k'], b['n'])} |"
+                f"| {x} | {'female' if g == 'F' else 'male'}, {l}, {tens(a)} | {share(m)} | "
+                f"{share(a)} | {share(b)} |"
             )
     for c in sorted({r["corpus"] for r in rows}):
         part, _, _ = score([r for r in rows if r["corpus"] == c], rule.decide, lab)
@@ -258,7 +294,7 @@ def main():
         for p in kept.values():
             cells["studio"].append(p[S.FULL])
             for x in p:
-                if x in ("label", S.FULL) or (d := shift(p, x)) is None:
+                if x in ("label", "private", S.FULL) or (d := shift(p, x)) is None:
                     continue
                 name = (
                     "shifted by 0.2 or more"
@@ -270,9 +306,7 @@ def main():
                 cells[name].append(p[x])
         for name, rs in cells.items():
             n, a = len(rs), sum(r["new"]["high"] or r["new"]["low"] for r in rs)
-            md.append(
-                f"| {name}: {S.tens(n)} | {share(a, n)} | {share(sum(map(today, rs)), n)} |"
-            )
+            md.append(f"| {name}: {n} | {a} of {n} | {sum(map(today, rs))} of {n} |")
     with open(out_md, "w") as f:
         f.write("\n".join(md) + "\n")
     with open(out_json, "w") as f:

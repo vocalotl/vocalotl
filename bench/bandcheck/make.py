@@ -22,7 +22,10 @@ import versions as V  # noqa: E402
 
 CUT = ["3.4 phone", "3.9 link", "4.7 steep", "5.5 steep", "3.4 gentle", "3.9 gentle"]
 CUT += ["4.7 gentle", "5.5 gentle", "3 soft", "4.5 soft", "3.9 gentle, hiss after"]
+CUT += ["6 steep", "6.5 steep", "3.9 link, hiss after", "GSM", "Opus 12 kbps"]
+CUT += ["3.9 gentle, noise suppressed", "3.9 gentle, automatic gain"]
 LOW = ["300 steep", "300 gentle", "200 gentle"]
+OPUS = ["-c:a", "libopus", "-b:a", "12k", "-application", "voip"]
 VOICES = ["soft s", "lisp", "few s", "dull voice"]
 
 
@@ -76,24 +79,59 @@ def with_noise(x, rate, take, level):
     return (x + v * 10 ** (-level / 20)).astype(np.float32)
 
 
+def through(x, rate, chain):
+    """An ffmpeg audio filter at the take's rate."""
+    pcm = ["-f", "f32le", "-ar", str(rate), "-ac", "1"]
+    y = V.ffmpeg(x.astype("<f4").tobytes(), pcm, ["-af", chain, *pcm])
+    return V.fit(np.frombuffer(y, "<f4").astype(np.float32), len(x))
+
+
+def suppressed(x, rate, noise):
+    """Noise suppression as in calls: every band falls by up to 20 dB while it holds only noise."""
+    floor = np.clip(20 * np.log10(np.sqrt(np.mean(noise**2)) + 1e-9), -80, -20)
+    return through(x, rate, f"afftdn=nr=20:nf={floor:.1f}:tn=1")
+
+
+def automatic_gain(x, rate):
+    """Quiet stretches are made up to 20 dB louder, within about a second."""
+    return through(x, rate, "dynaudnorm=f=250:g=5:m=10")
+
+
+def coded(x, rate, enc, fmt, own):
+    """Through a low-bitrate phone codec at its own rate."""
+    y = V.codec(V.resample(x, rate, own), own, enc, fmt)
+    return V.fit(V.resample(y, own, rate), len(x))
+
+
 def variants(x, rate, take):
     if take.get("as_is"):
         return {take["as_is"]: x}
     old = V.variants(x, rate)
-    g39 = old["3.9 gentle"]
+    g39, noisy = old["3.9 gentle"], with_noise(x, rate, take, 18)
     out = {k: old[k] for k in ["full", *CUT] if k in old}
     out |= {
         "4.7 gentle": V.gentle(x, rate, 4700),
         "3 soft": V.gentle(x, rate, 3000, 2),
         "4.5 soft": V.gentle(x, rate, 4500, 2),
         "3.9 gentle, hiss after": with_noise(g39, rate, take, 25),
+        "6 steep": V.fir(x, rate, 0, 6000),
+        "6.5 steep": V.fir(x, rate, 0, 6500),
+        "3.9 link, hiss after": with_noise(old["3.9 link"], rate, take, 25),
+        "GSM": coded(x, rate, ["-c:a", "libgsm"], "gsm", 8000),
+        "Opus 12 kbps": coded(x, rate, OPUS, "ogg", 16000),
+        "3.9 gentle, noise suppressed": suppressed(
+            V.gentle(noisy, rate, 3900), rate, noisy - x
+        ),
+        "3.9 gentle, automatic gain": automatic_gain(V.gentle(noisy, rate, 3900), rate),
         "300 steep": shaped(
             x, rate, lambda f: 1 / (1 + np.exp(np.clip((300 - f) / 6, -60, 60)))
         ),
         "300 gentle": high_pass(x, rate, 300),
         "200 gentle": high_pass(x, rate, 200),
         **{k: voice(x, rate, k) for k in VOICES},
-        "noise 18": with_noise(x, rate, take, 18),
+        "noise 18": noisy,
+        "noise suppressed": suppressed(noisy, rate, noisy - x),
+        "automatic gain": automatic_gain(noisy, rate),
     }
     return out
 

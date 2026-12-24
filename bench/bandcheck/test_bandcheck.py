@@ -23,7 +23,7 @@ class Versions(unittest.TestCase):
         cls.f = {k: F.features(v) for k, v in cls.out.items()}
 
     def test_every_version_is_there(self):
-        self.assertEqual(set(self.out), {S.FULL, "noise 18", *J.CUT, *J.LOW, *J.VOICES})
+        self.assertEqual(set(self.out), {S.FULL, *J.NOISY, *J.CUT, *J.LOW, *J.VOICES})
 
     def drop(self, v, group, hz):
         return self.f["full"][group][band(hz)] - self.f[v][group][band(hz)]
@@ -58,7 +58,7 @@ def rows(new, moved=lambda v, g: 0.0, n=320, edge=lambda w: None):
         for w in who:
             at = (1 if g == "F" else -1) * rng.uniform(0.5, 0.9)
             for length in S.LENGTHS:
-                for v in [S.FULL, "noise 18", *J.CUT, *J.LOW, *J.VOICES]:
+                for v in [S.FULL, *J.NOISY, *J.CUT, *J.LOW, *J.VOICES]:
                     a = at + (moved(v, g) if v != S.FULL else 0)
                     e = edge(v)
                     out.append(
@@ -92,7 +92,7 @@ class Scorer(unittest.TestCase):
             "2": lambda v: {**GOOD(v), "high": v in J.CUT or v == S.FULL},
             "3": lambda v: {**GOOD(v), "high": v in J.CUT or v == "lisp"},
             "4": lambda v: {"high": v in J.CUT + J.LOW, "low": False},
-            "5": lambda v: {**GOOD(v), "low": v in J.LOW or v == "noise 18"},
+            "5": lambda v: {**GOOD(v), "low": v in J.LOW or v == "automatic gain"},
         }
         for k, new in cases.items():
             r = outcome(rows(new, MOVE))
@@ -110,10 +110,42 @@ class Scorer(unittest.TestCase):
         self.assertFalse(outcome(rows(GOOD, MOVE, n=40))["2"][1])
 
     def test_small_counts_are_bounds(self):
-        self.assertEqual(
-            [J.share(3, 200), J.share(195, 200), J.share(50, 200)],
-            ["under 5 %", "over 95 %", "25 %"],
+        one = lambda k, kp: J.cell(
+            [
+                {"private": p, "v": i < h}
+                for p, h, n in ((False, k, 100), (True, kp, 100))
+                for i in range(n)
+            ],
+            ["v"],
+            lambda p, v: True,
+            bool,
         )
+        got = [J.share(one(k, kp)) for k, kp in ((0, 3), (100, 97), (20, 30))]
+        self.assertEqual(got, ["0 to 4 %", "96 to 100 %", "25 %"])
+        many = J.cell(
+            [{"private": True, "a": i < 4, "b": i < 4} for i in range(60)],
+            ["a", "b"],
+            lambda p, v: True,
+            bool,
+        )
+        self.assertEqual(J.share(many), "about 5 %")
+
+    def test_the_tables_are_written(self):
+        import json, subprocess, tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            p = lambda n: os.path.join(d, n)
+            with open(p("rule.py"), "w") as f:
+                f.write("def decide(f):\n    return f\n")
+            with open(p("rows.jsonl"), "w") as f:
+                f.writelines(json.dumps(r) + "\n" for r in rows(GOOD, MOVE, n=120))
+            code = f"import sys; sys.path[:0] = [{d!r}, {HERE!r}]; import judge; judge.main()"
+            args = [p("out.md"), p("out.json"), p("rows.jsonl")]
+            subprocess.run([sys.executable, "-c", code, *args], check=True)
+            check = os.path.join(HERE, "../private_out.py")
+            subprocess.run([sys.executable, check, *args[:2]], check=True)
+            with open(p("out.md")) as f:
+                self.assertIn("| GSM |", f.read())
 
 
 if __name__ == "__main__":
