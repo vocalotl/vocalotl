@@ -1,15 +1,14 @@
 # Components: one way to draw each thing
 
-Status: 2026-12-24. The check runs. Step 1 is done where the look stays the same: the missing primitives exist and the hand-made parts that looked like them use them. The three voice parts are approved and being built. The visible changes wait for the owner.
+Status: 2026-12-24. The check runs and step 1 is done: the missing primitives exist, the hand-made parts that looked like them use them, and the nine visible changes the owner approved are in the primitives. Steps 2 to 7 bring them to the screens.
 
 Screens place things; `app/src/design` draws them. A screen that needs a new look gets it as a variant there, after the owner has seen a mockup. This is the "Show" layer of [the architecture](../architecture.md). Colours, type and spacing are in [the design system](design-system.md).
 
 ## Today
 
-- 43 primitives. The screens still draw by hand: 60 controls, 17 small svg marks, 5 boxes with a primitive's class, 22 hover styles.
-- Built with step 1: `Choice`, `Dialog`, `Dock`, `Empty`, `Field` (text), `Legend`, `Mark`, `Notice`, `PageHead`, `PlayButton`, `Row`, `Tip`; more looks for `Card` and `Collapsible`. `TopBar` and `FileButton` moved in.
-- Where the same thing had several looks, the primitive has them all, each with a name (`Choice`: card, tile, preset, row). The visible changes below make them one.
-- Not built: `TextLink`, the number `Field`, one `Badge`, `Metric`, `TargetBand`, `Axis`, `Range`, `RangeSlider`, the round `IconButton`.
+- 44 primitives. The screens still draw by hand: 60 controls, 17 small svg marks, 5 boxes with a primitive's class, 22 hover styles.
+- Built with step 1: `Choice`, `Dialog`, `Dock`, `Empty`, `Field`, `Legend`, `Mark`, `Notice`, `NumberField`, `PageHead`, `PlayButton`, `Row`, `TextLink`, `Tip`; more looks for `Card` and `Collapsible`. `TopBar` and `FileButton` moved in, `ValuePill` went into `Badge`.
+- Built by the step that needs it first: `Metric`, the round `IconButton` and `Range` (4), `RangeSlider` and `TargetBand` (2), `Axis` (6), the chip that opens a panel (4).
 - `goals.css` is shared by five goal screens.
 
 ## Target set
@@ -18,19 +17,19 @@ Screens place things; `app/src/design` draws them. A screen that needs a new loo
 
 ### Controls
 
-| Primitive     | Variants and sizes                                                                 | Accessibility                                         | Takes in                                                                    |
-| ------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------- |
-| `Button`      | primary, secondary, tonal, ghost, danger, danger outline; 44 and 56 px; busy, link | Text is the name; busy keeps the focus                | Live's and Reading's start and stop buttons                                 |
-| `IconButton`  | plain, boxed, round; link                                                          | `label` is name and tooltip                           | `RoundButton`; the round buttons in History, Voices near you, top bar, Live |
-| `PlayButton`  | 44 and 56 px; still, playing, failed                                               | Name says what plays; time left is text               | `ClipButton`, Live's replay                                                 |
-| `TextLink`    | plain, back, onward, leaves the app                                                | A link that opens a new tab says so                   | nine hand-made links                                                        |
-| `Chip`        | filter (on, off, female, male), opens a panel (fine, note, more)                   | `aria-pressed` or `aria-expanded`                     | `DisclosureChip`, map preset chips, Live's target chip                      |
-| `Segmented`   | 2 to 5 options, with or without icons                                              | radio group, arrow keys                               | the goal's and Live's aim buttons                                           |
-| `Choice`      | card, row, tile                                                                    | radio group, arrow keys, the whole card is the target | storage, goal start, goal voices, Live's presets, reading texts             |
-| `Switch`      | on, off                                                                            | always a visible label                                | none                                                                        |
-| `Field`       | text, number with unit; fine, wrong                                                | label, unit and fault are tied to the input           | goal and Live numbers, goal name, "Delete everything" word, file input      |
-| `RangeSlider` | one or two thumbs                                                                  | slider with a spoken value                            | goal band, Live's target handles, recording position                        |
-| `ActionMenu`  | actions, one of several                                                            | menu, arrow keys                                      | `MicPicker` becomes a use of it                                             |
+| Primitive              | Variants and sizes                                                                 | Accessibility                                         | Takes in                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------- |
+| `Button`               | primary, secondary, tonal, ghost, danger, danger outline; 44 and 56 px; busy, link | Text is the name; busy keeps the focus                | Live's and Reading's start and stop buttons                                 |
+| `IconButton`           | plain, boxed, round; link                                                          | `label` is name and tooltip                           | `RoundButton`; the round buttons in History, Voices near you, top bar, Live |
+| `PlayButton`           | still, playing, failed                                                             | Name says what plays; time left is text               | `ClipButton`, Live's replay                                                 |
+| `TextLink`             | plain, back, onward, leaves the app                                                | A link that opens a new tab says so                   | nine hand-made links                                                        |
+| `Chip`                 | filter (on, off, female, male), opens a panel (fine, note, more)                   | `aria-pressed` or `aria-expanded`                     | `DisclosureChip`, map preset chips, Live's target chip                      |
+| `Segmented`            | 2 to 5 options, with or without icons                                              | radio group, arrow keys                               | the goal's and Live's aim buttons                                           |
+| `Choice`               | card, tile, preset, row                                                            | radio group, arrow keys, the whole card is the target | storage, goal start, goal voices, Live's presets, reading texts             |
+| `Switch`               | on, off                                                                            | always a visible label                                | none                                                                        |
+| `Field`, `NumberField` | a line of text under its name; a number with its unit in a line of words           | the name is tied to the input                         | goal and Live numbers, goal name, "Delete everything" word                  |
+| `RangeSlider`          | one or two thumbs                                                                  | slider with a spoken value                            | goal band, Live's target handles, recording position                        |
+| `ActionMenu`           | actions, one of several                                                            | menu, arrow keys                                      | `MicPicker` becomes a use of it                                             |
 
 ### Surfaces and text
 
@@ -39,13 +38,13 @@ Screens place things; `app/src/design` draws them. A screen that needs a new loo
 | `Card`                  | plain, section, link, with one action; normal, tight, wide padding                      | a section is named by its head                              | hand-made cards; `CardHead` stays its first row      |
 | `Row`                   | plain, link, with an action at the end                                                  | list item; one main target                                  | the ten kinds of list rows                           |
 | `MeasureRow`            | closed: name, small `VoiceShapes` and `VoiceRange`; open: the full ones and the numbers | one button at least 52 px high that says whether it is open | the map panel's rows, later the session's voice rows |
-| `Collapsible`           | card, plain, in a line of text                                                          | native details                                              | seven hand-made disclosures                          |
+| `Collapsible`           | box, text, line of text, `plain` (more of a list)                                       | native details                                              | seven hand-made disclosures                          |
 | `Dialog`                | confirm, with content                                                                   | alert dialog, focus stays inside                            | `ConfirmDialog`, "Delete everything", import         |
 | `Sheet`                 | side, bottom                                                                            | dialog, Escape closes                                       | none                                                 |
 | `Toast`                 | message, with an action, failure                                                        | status                                                      | none                                                 |
 | `Notice`                | information, note, problem                                                              | icon and words, never colour alone                          | `.notice`, `ErrorMessage`, `Findings`, checks        |
 | `Empty`                 | page, card                                                                              | icon is decoration                                          | five empty states, `IconBadge` with fixed sizes      |
-| `Badge`                 | neutral, fine, note, problem, accent; 24 and 32 px                                      | icon and word                                               | `ValuePill`, nine hand-made pills                    |
+| `Badge`                 | neutral, fine, note, problem, accent; 24 and 32 px                                      | icon and word                                               | nine hand-made pills                                 |
 | `Metric`                | label, value, unit, range; 36 and 48 px                                                 | read as one sentence                                        | Latest, session, Live and map numbers                |
 | `PageHead`              | title, back link, actions                                                               | one `h1`                                                    | five page heads                                      |
 | `Dock`                  | bottom of a focus screen                                                                | reachable at 200 % text                                     | goal, Live and Reading docks                         |
@@ -68,11 +67,11 @@ One definition each, as svg and as a legend mark, for the map, the strips, Progr
 | `Legend`      | `Mark` and a word, one gap                                                                                                                                                    |
 | `Tip`         | the box beside a picked point: map and Progress                                                                                                                               |
 
-`VoiceRange`, `VoiceShapes` and `MeasureRow` are approved ([mockup](mockups/map-measures-final.html), build notes under `?view=notes`) and are being built with the map's voice panel. `HeardRange` keeps its scale and words and draws `VoiceRange`; `HeardKey` goes. Other screens take them from there.
+`VoiceRange`, `VoiceShapes` and `MeasureRow` are approved ([mockup](mockups/map-measures-final.html), build notes under `?view=notes`) and in the map's voice panel. `HeardRange` keeps its scale and words and draws `VoiceRange`; `HeardKey` goes. Other screens take them from there.
 
 The map, the pitch chart, the strips and the calendar stay in `components/` and are made of these.
 
-To go: `RoundButton`, `DisclosureChip`, `ValuePill`, `ConfirmDialog` (into `Dialog`), `MicPicker`, `GroupMark` (into `Mark`), `goals.css`. Gone: `Tooltip` (into `IconButton`), `RangeStrip`, the old token names.
+To go: `RoundButton`, `DisclosureChip`, `ConfirmDialog` (into `Dialog`), `MicPicker`, `GroupMark` (into `Mark`), `goals.css`. Gone: `Tooltip` (into `IconButton`), `RangeStrip`, `ValuePill`, the old token names.
 
 ## Rules
 
@@ -95,13 +94,13 @@ For every component and stylesheet:
 
 | Rule               | Not allowed                                                        | Now | Zero after |
 | ------------------ | ------------------------------------------------------------------ | --- | ---------- |
-| `typed-colour`     | a colour outside `tokens.css`                                      | 12  | 7          |
+| `typed-colour`     | a colour outside `tokens.css`                                      | 10  | 7          |
 | `typed-type`       | a size, weight, line height or tracking outside `tokens.css`       | 36  | 7          |
 | `typed-radius`     | a corner outside `tokens.css`                                      | 8   | 7          |
-| `typed-shadow`     | a shadow outside `tokens.css`                                      | 13  | 7          |
+| `typed-shadow`     | a shadow outside `tokens.css`                                      | 11  | 7          |
 | `typed-motion`     | a duration or curve outside `tokens.css`                           | 4   | 4          |
-| `typed-space`      | a margin, padding or gap outside `tokens.css`                      | 61  | 7          |
-| `typed-size`       | a size in pixels other than the icon sizes 16, 20 and 24           | 110 | 7          |
+| `typed-space`      | a margin, padding or gap outside `tokens.css`                      | 56  | 7          |
+| `typed-size`       | a size in pixels other than the icon sizes 16, 20 and 24           | 94  | 7          |
 | `typed-breakpoint` | a width other than 640, 900 and 1024                               | 7   | 7          |
 | `text-switch`      | a layout that a script switches for large text (`data-large-text`) | 25  | 7          |
 | `token-name`       | an unknown or old token, or a fallback for a token                 | 0   | now        |
@@ -138,31 +137,31 @@ VISUAL_DIR=/tmp/before npx playwright test visual                      # after i
 
 They cover the gallery, 14 screens and 15 states that no address opens (first use, sound check, recording, not saved, Live while it runs, sheets, dialogs, opened details), each at rest, hovered and focused, light and dark, 320 and 1280 px, 100 and 200 % text. The screens come from the built app, because the workers do not run on the development server. Drive is not in them; `drive.spec.ts` covers it. They are made on one machine and never committed.
 
-## Changes to see first
+## What each thing looks like
 
-Everything else keeps its pixels. These make several versions equal, so they need the owner's yes before they are built:
+Approved by the owner on 2026-12-24. The primitives have it; a screen gets it with its step.
 
-1. Pills: one look, 24 px in cards and 32 px beside a heading.
+1. Pills: one look, 24 px in cards and 32 px beside a heading. Each keeps its own icon.
 2. Choices: one card, 1 px border, 2 px accent when chosen, 20 px dot.
 3. Segmented control: 44 px high everywhere.
 4. Text links: one gap, one arrow for back, one for onward.
 5. Number fields: 44 px high, 12 px corner.
 6. Your mark: one diamond. Small in text and legends, without a halo; large on maps, with one. `VoiceRange` keeps its own point, cut out of the bar.
 7. Warnings: 4 px edge, 12 px corner.
-8. Icons: only 16, 20 and 24 px, as the design system says.
-9. The soft button's word gets darker under the pointer: it is 4.2 : 1 today and needs 4.5 : 1.
+8. Icons: only 16, 20 and 24 px. The large ones of `IconBadge` are pictures, not icons.
+9. The soft button's word gets darker under the pointer.
 
 ## Steps
 
 Each step leaves `main` released, starts and ends with the pictures, and lowers the counts. Step 1 comes first. Steps 2 to 7 share no files and can run side by side. A step that needs a change to a primitive makes it in its own small push.
 
-| Step                    | Files                                                                                                                                                                                                                                   | Findings |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| 1. Primitives           | `src/design`, `tokens.css`, the gallery. Build the missing ones, merge, name the last sizes. Done where nothing looks different; the rest waits for the changes above and for the map, session and Live files that others are changing. | 64       |
-| 2. Goal                 | `Goal*`, `goals.css`                                                                                                                                                                                                                    | 214      |
-| 3. Recording            | Reading, sound check, first use, storage choice, not saved, top bar, notices                                                                                                                                                            | 226      |
-| 4. Progress and session | `Progress`, `History`, `Session*`, charts, strips, voice quality, recording checks, player                                                                                                                                              | 350      |
-| 5. Live                 | `Live*`, `PullBar`                                                                                                                                                                                                                      | 252      |
-| 6. Map                  | `Map*`, `VoiceMap`, `NearVoices`, `SessionMapCard`, `Heard*`; what the new voice panel leaves                                                                                                                                           | 312      |
-| 7. Home and the rest    | Home, Latest, Settings, "How you may sound", accuracy pages, `App.svelte`                                                                                                                                                               | 355      |
-| 8. End                  | Delete `textSize.ts`, the counts file and the code for it: every rule is then simply zero.                                                                                                                                              | 0        |
+| Step                    | Files                                                                                             | Findings |
+| ----------------------- | ------------------------------------------------------------------------------------------------- | -------- |
+| 1. Primitives           | Done. What is left in `src/design` goes with step 8, or with the step that changes the primitive. | 39       |
+| 2. Goal                 | `Goal*`, `goals.css`                                                                              | 214      |
+| 3. Recording            | Reading, sound check, first use, storage choice, not saved, top bar, notices                      | 226      |
+| 4. Progress and session | `Progress`, `History`, `Session*`, charts, strips, voice quality, recording checks, player        | 350      |
+| 5. Live                 | `Live*`, `PullBar`                                                                                | 252      |
+| 6. Map                  | `Map*`, `VoiceMap`, `NearVoices`, `SessionMapCard`, `Heard*`; what the new voice panel leaves     | 312      |
+| 7. Home and the rest    | Home, Latest, Settings, "How you may sound", accuracy pages, `App.svelte`                         | 355      |
+| 8. End                  | Delete `textSize.ts`, the counts file and the code for it: every rule is then simply zero.        | 0        |
