@@ -14,14 +14,14 @@ const SIZES = [
 /** A voice with a clip, far from every other and from the edges, so that a tap on it picks it alone. */
 const lone = (page: Page) =>
   page.evaluate(async () => {
-    const r = await (await fetch('./data/reference.json')).json();
+    const r = await (await fetch('./data/voices.json')).json();
     const unit = (a: number[]) => {
       const lo = Math.min(...a);
       const span = Math.max(...a) - lo;
       return a.map((v) => (v - lo) / span);
     };
-    const x = unit(r.f0);
-    const y = unit(r.scale);
+    const x = unit(r.values.f0_med);
+    const y = unit(r.values.ln_s);
     let best = { i: -1, d: 0 };
     for (let i = 0; i < r.n; i++) {
       if (

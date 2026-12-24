@@ -76,13 +76,21 @@
 
   let w = $state(320);
   const phone = $derived(w < 500);
-  const ML = $derived(phone ? 40 : 52);
-  const MR = $derived(phone ? 82 : 86);
+  // The margins hold words, so they grow with the text size. When that would leave no room for the plot, the words in
+  // the right margin go (the legend under the charts names both lines).
+  const zoom = $derived(
+    w && typeof document !== 'undefined'
+      ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
+      : 1,
+  );
+  const ML = $derived((phone ? 40 : 52) * zoom);
+  const tight = $derived(zoom > 1 && w - ML - (phone ? 82 : 86) * zoom < 100);
+  const MR = $derived(tight ? 30 : (phone ? 82 : 86) * zoom);
   const MT = 14;
-  const MB = 30;
-  const H = $derived(w < 640 ? 200 : 230);
+  const MB = $derived(30 * zoom);
+  const H = $derived((w < 640 ? 200 : 230) + MB - 30);
   const PH = $derived(H - MT - MB);
-  const pw = $derived(Math.max(100, w - ML - MR));
+  const pw = $derived(Math.max(tight ? 40 : 100, w - ML - MR));
   const x = $derived(xScale(domain, 0, pw));
   const y = $derived(
     yScale(
@@ -284,7 +292,7 @@
           {#if a.line}
             <line class="gl" x1={x(a.t)} x2={x(a.t)} y1="0" y2={PH} />
           {/if}
-          <text class="tick" x={x(a.t) + 4} y={PH + 20}>{a.label}</text>
+          <text class="tick" x={x(a.t) + 4} y={PH + 20 * zoom}>{a.label}</text>
         {/each}
         {#if tband}
           <rect
@@ -340,7 +348,7 @@
             {/if}
           {/if}
         {/each}
-        {#if baseline}
+        {#if baseline && !tight}
           <text
             class="mlab"
             x={mx + 24}
@@ -350,7 +358,7 @@
             >Start</text
           >
         {/if}
-        {#if tband}
+        {#if tband && !tight}
           <text
             class="mlab tl"
             x={mx + 24}

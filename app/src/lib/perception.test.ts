@@ -5,7 +5,6 @@ import type { Cues } from './analysis';
 import type { CheckReport, Finding } from './dsp';
 import type { M3Cue, M3Model } from './m3';
 import {
-  BAND_TITLE,
   CUES,
   effectOf,
   effectWords,
@@ -18,15 +17,6 @@ import { fmtCue } from './measures';
 import { parsePerception } from './perceptionSetting';
 import { rangeTitle } from './heard';
 import { fmtRes, fmtResRange, resPct } from './resonance';
-import {
-  SAA_GROUPS,
-  SAA_PITCH,
-  TEST1_BANDS,
-  TEST1_GROUPS,
-} from './perceptionEvidence';
-import * as evidence from './perceptionEvidence';
-import PerceptionEvidence from '../components/PerceptionEvidence.svelte';
-import { cleanup, render } from '@testing-library/svelte';
 import fixture from './m3_parity.fixture.json';
 
 const root = path.join(__dirname, '../../..');
@@ -70,15 +60,6 @@ const full = (pred: (c: Case) => boolean) =>
   )!;
 
 describe('bands', () => {
-  it('five band names of two to four words (the evidence tables)', () => {
-    expect(BAND_TITLE).toHaveLength(5);
-    for (const t of BAND_TITLE) {
-      expect(t.split(' ').length).toBeGreaterThanOrEqual(2);
-      expect(t.split(' ').length).toBeLessThanOrEqual(4);
-      expect(t).toMatch(/masculine|feminine|either/);
-      expect(t).not.toMatch(/male|female|\d/);
-    }
-  });
   it('the band of every fixture case follows the cut points 0.10, 0.35, 0.65, 0.90', () => {
     expect(model.bands.cut_points).toEqual([0.1, 0.35, 0.65, 0.9]);
     for (const p of [0.02, 0.2, 0.5, 0.8, 0.97]) {
@@ -259,45 +240,5 @@ describe('setting', () => {
     expect(parsePerception('on')).toBe('on');
     expect(parsePerception('off')).toBe('off');
     expect(parsePerception('map')).toBe('map');
-  });
-});
-
-describe('no count under 10 speakers on the evidence page', () => {
-  // a cell that is only a whole number is a count; "n of m" gives away m - n
-  const small = (text: string) =>
-    (/^[\d,]+$/.test(text) && Number(text.replaceAll(',', '')) < 10) ||
-    /\b\d+ of \d+\b|\b\d+( \/ \d+)+\b|under 10/.test(text);
-  const leaves = (v: unknown): string[] =>
-    typeof v === 'object' && v !== null
-      ? Object.values(v).flatMap(leaves)
-      : [String(v)];
-
-  it('has none in its numbers', () => {
-    expect(leaves({ ...evidence }).filter(small)).toEqual([]);
-  });
-  it('has none in the rendered tables', () => {
-    const { container } = render(PerceptionEvidence);
-    const cells = [...container.querySelectorAll('th, td, h2, h3, li')].map(
-      (e) => e.textContent!.trim(),
-    );
-    expect(cells.length).toBeGreaterThan(30);
-    expect(cells.filter(small)).toEqual([]);
-    cleanup();
-  });
-  it('shows no project file name and no "middle" as a result', () => {
-    const { container } = render(PerceptionEvidence);
-    expect(container.textContent).not.toMatch(/\w\.(md|txt|jsonl?)\b/i);
-    expect(container.textContent).not.toMatch(/\bmiddle\b|in between/i);
-    cleanup();
-  });
-  it('leaves no small rest between a total and its parts', () => {
-    // counts that could be subtracted from one another are rounded down to tens
-    for (const n of [
-      ...TEST1_BANDS.map((b) => b.n),
-      ...TEST1_GROUPS.map((g) => g[1]),
-      ...SAA_GROUPS.map((g) => g[1]),
-      ...SAA_PITCH.flatMap((r) => [r[1], r[2]]),
-    ])
-      expect(Number(n.replaceAll(',', '')) % 10, n).toBe(0);
   });
 });

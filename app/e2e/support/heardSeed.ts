@@ -66,6 +66,9 @@ export const SESSION = {
   },
 };
 
+/** The same session, dated `createdAt`. */
+export const heardSession = (createdAt: string) => ({ ...SESSION, createdAt });
+
 /** null: a first visit, no choice made. */
 export async function start(
   page: Page,
@@ -106,7 +109,7 @@ export async function start(
 /** A voice of the real table: clearly on the feminine side, running past an end, or less certain. */
 export async function voice(page: Page, kind: 'clear' | 'past' | 'less') {
   return page.evaluate(async (kind) => {
-    const r = await (await fetch('./data/reference.json')).json();
+    const r = await (await fetch('./data/voices.json')).json();
     const { less, lo, hi } = r.heard;
     const i = (r.clip as string[]).findIndex((clip, i) =>
       !clip

@@ -1,5 +1,5 @@
 // The map's voices are plotted with the same pitch as the user's: the speech-gated, hum-cleaned median (f0g_median_hz).
-// Reads public/data/reference.json, so run `npm run prepare-data` first (as for the other reference-table tests).
+// Reads data/app/voices.json.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -36,8 +36,8 @@ describe('reference table pitch', () => {
         .map((l) => JSON.parse(l) as Row),
     )
     .filter((r) => r.status === 'ok' && dev.has(`${r.corpus}/${r.speaker}`));
-  const ref = JSON.parse(read('app/public/data/reference.json')) as {
-    f0: number[];
+  const ref = JSON.parse(read('data/app/voices.json')) as {
+    values: { f0_med: number[] };
   };
 
   it('is the gated median of every dev voice, never the ungated one', () => {
@@ -50,6 +50,8 @@ describe('reference table pitch', () => {
       ),
     ).toBe(true);
     // no voice is left out for want of a gated value, and there is no fallback
-    expect(ref.f0).toEqual(rows.map((r) => +r.cues.f0g_median_hz.toFixed(2)));
+    expect(ref.values.f0_med).toEqual(
+      rows.map((r) => +r.cues.f0g_median_hz.toFixed(2)),
+    );
   });
 });

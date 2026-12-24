@@ -51,7 +51,7 @@
     display: flex;
     align-items: center;
     gap: var(--sp-2);
-    height: var(--topbar-h);
+    min-height: var(--topbar-h);
     padding: 0 var(--sp-2) 0 var(--sp-4);
     background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: blur(12px);

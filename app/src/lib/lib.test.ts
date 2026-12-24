@@ -45,8 +45,6 @@ const ref: Reference = {
   n: 4,
   f0: [100, 120, 200, 220],
   scale: [0.9, 0.95, 1.1, 1.15],
-  lo: [],
-  hi: [],
   label: ['M', 'M', 'F', 'F'],
   corpus: ['VCTK', 'VCTK', 'LibriSpeech', 'LibriSpeech'],
 };
@@ -163,8 +161,6 @@ describe('map scales without data', () => {
       n: 0,
       f0: [],
       scale: [],
-      lo: [],
-      hi: [],
       label: [],
       corpus: [],
     };

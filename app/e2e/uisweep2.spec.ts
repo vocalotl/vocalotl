@@ -304,26 +304,6 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(rs.length).toBeGreaterThan(0);
       for (const r of rs) expect(r, r.text).toMatchObject({ lines: 1 });
     });
-
-  test(`Evidence, 390 px, ${scheme}: values read from the left and empty cells take no line`, async ({ page }) => {
-    await seed(page, 390, 844, scheme, 1);
-    await go(page, '#/perception/evidence');
-    await expect(page.locator('table.stk').first()).toBeVisible();
-    const cells = await page
-      .locator('table.stk td.r')
-      .evaluateAll((els) =>
-        els.map((e) => ({
-          align: getComputedStyle(e).textAlign,
-          blank: e.textContent!.trim() === '',
-          shown: (e as HTMLElement).offsetHeight > 0,
-        })),
-      );
-    expect(cells.some((c) => c.blank)).toBe(true);
-    for (const c of cells) {
-      expect(c.align).toBe('left');
-      if (c.blank) expect(c.shown).toBe(false);
-    }
-  });
 }
 
 for (const [w, h] of [

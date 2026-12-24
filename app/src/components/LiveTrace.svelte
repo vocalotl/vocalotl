@@ -7,6 +7,7 @@
     PITCH_PRESETS,
     PRESET_IDS,
     PRESET_SHORT,
+    PRESET_TICKS,
     toneHz,
     type PitchTarget,
   } from '../lib/livetarget';
@@ -85,7 +86,7 @@
   };
   const gapFrom = $derived(last ? x(last.t) : P.l);
   const ticks = $derived(
-    [95, 145, 170, 230].filter((v) => v >= dom[0] && v <= dom[1]),
+    PRESET_TICKS.filter((v) => v >= dom[0] && v <= dom[1]),
   );
   const clamped = $derived(
     points

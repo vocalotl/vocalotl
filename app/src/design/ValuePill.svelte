@@ -14,7 +14,7 @@
   .pillval {
     display: inline-flex;
     align-items: center;
-    height: 26px;
+    min-height: 26px;
     padding: 0 var(--sp-2);
     border-radius: var(--r-sm);
     background: var(--surface-2);

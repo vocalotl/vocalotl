@@ -98,10 +98,9 @@ class Built(unittest.TestCase):
         text = build.build()
         tree = json.loads(text)
         self.assertNotIn("ptmv", text.lower())
-        self.assertEqual(
-            sorted(tree["heard"]["ears"]),
-            ["auc", "ece", "ece_balanced", "ece_limit", "match_over_in_10", "n"],
-        )
+        # EARS: the words "more than 9 in 10" and no figure of its own
+        self.assertEqual(tree["heard"]["ears_match_over_in_10"], "9")
+        self.assertEqual([k for k, _ in walk(tree) if "ears" in k], ["ears_match_over_in_10"])
         for key, value in walk(tree):
             if isinstance(value, int):
                 self.assertGreaterEqual(value, 10, key)

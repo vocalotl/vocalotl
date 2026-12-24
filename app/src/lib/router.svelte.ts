@@ -1,6 +1,7 @@
+import { noteArrival } from './accuracy';
 import { justSaved } from './sessionsStore.svelte';
 import { memoryAudio } from './storage';
-// Hash router: `#/` Home, `#/progress` Progress, `#/map` Map, `#/live` (Live: full-screen, the Live tab in the navigation; the old `#/practice`, `#/practice/live` and `#/practice/drill/*` addresses go there), `#/gallery` (component gallery, not in the navigation), `#/listen` (blinded listening audit, dev and test builds only like the gallery, not in the navigation), `#/goal` (choose a starting point), `#/goal/edit` (edit the goal; `?new=1` is step 2 of the first set-up), `#/goal/compare` (compare voices for the goal; belongs to Map), `#/settings`, `#/session/<id>` (the details page of one saved session, also the result right after a recording; not in the navigation). An unknown hash is Home. Static hosting needs no server rules.
+// Hash router: `#/` Home, `#/progress` Progress, `#/map` Map, `#/live` (Live: full-screen, the Live tab in the navigation; the old `#/practice`, `#/practice/live` and `#/practice/drill/*` addresses go there), `#/gallery` (component gallery, not in the navigation), `#/listen` (blinded listening audit, dev and test builds only like the gallery, not in the navigation), `#/goal` (choose a starting point), `#/goal/edit` (edit the goal; `?new=1` is step 2 of the first set-up), `#/goal/compare` (compare voices for the goal; belongs to Map), `#/settings`, `#/accuracy` and its pages (lib/accuracy.ts), `#/session/<id>` (the details page of one saved session, also the result right after a recording; not in the navigation). An unknown hash is Home. Static hosting needs no server rules.
 export type Route =
   | 'home'
   | 'progress'
@@ -13,7 +14,7 @@ export type Route =
   | 'settings'
   | 'listen'
   | 'perception'
-  | 'evidence'
+  | 'accuracy'
   | 'session';
 export const ROUTES: { id: Route; hash: string; label: string }[] = [
   { id: 'home', hash: '#/', label: 'Home' },
@@ -24,11 +25,7 @@ export const ROUTES: { id: Route; hash: string; label: string }[] = [
   { id: 'settings', hash: '#/settings', label: 'Settings' },
   { id: 'listen', hash: '#/listen', label: 'Listening audit' },
   { id: 'perception', hash: '#/perception', label: 'How the estimate works' },
-  {
-    id: 'evidence',
-    hash: '#/perception/evidence',
-    label: 'Evidence for the estimate',
-  },
+  { id: 'accuracy', hash: '#/accuracy', label: 'How accurate is it?' },
 ];
 /// The destinations shown in the navigation (the gallery and `#/listen`, an internal research tool, are reached by their address only; Settings has its own link at the foot of the sidebar and in the top bar).
 export const NAV_ROUTES = ROUTES.filter(
@@ -37,10 +34,10 @@ export const NAV_ROUTES = ROUTES.filter(
     r.id !== 'settings' &&
     r.id !== 'listen' &&
     r.id !== 'perception' &&
-    r.id !== 'evidence',
+    r.id !== 'accuracy',
 );
 
-function pathOf(hash: string): string {
+export function pathOf(hash: string): string {
   return hash.replace(/^#\/?/, '').split(/[?#]/)[0].replace(/\/+$/, '');
 }
 
@@ -52,21 +49,21 @@ export function sessionIdOf(hash: string): string | null {
 
 /// The session id of a Map address `#/map?session=<id>` (the map focused on that session), or null.
 export function mapSessionOf(hash: string): string | null {
-  return mapParam(hash, 'session');
+  return paramOf(hash, 'session');
 }
 
 /// The session of `#/perception?session=<id>` (the cues page for that session), or null.
 export function perceptionSessionOf(hash: string): string | null {
-  return mapParam(hash, 'session');
+  return paramOf(hash, 'session');
 }
 
 /// The voice of `#/map?voice=<clip name>` (the map with that reference voice selected and centred), or null. The clip
 /// name is the voice's id in the reference table.
 export function mapVoiceOf(hash: string): string | null {
-  return mapParam(hash, 'voice');
+  return paramOf(hash, 'voice');
 }
 
-function mapParam(hash: string, name: string): string | null {
+export function paramOf(hash: string, name: string): string | null {
   const q = hash.split('?')[1]?.split('#')[0];
   return q ? new URLSearchParams(q).get(name) : null;
 }
@@ -78,15 +75,19 @@ export function mapHref(voice: string, session?: string): string {
   return `#/map?${q}`;
 }
 
-/// The Live address an old Practice address stands for, or null for any other address.
-export function liveRedirect(hash: string): string | null {
-  return /^practice(\/|$)/.test(pathOf(hash)) ? '#/live' : null;
+/// The address an old one stands for (Practice is Live now; the evidence tables are in "How accurate is it?"), or null.
+export function redirectOf(hash: string): string | null {
+  const path = pathOf(hash);
+  if (/^practice(\/|$)/.test(path)) return '#/live';
+  return path === 'perception/evidence' ? '#/accuracy/heard-as' : null;
 }
 
 export function parseHash(hash: string): Route {
   const path = pathOf(hash);
   if (sessionIdOf(hash) !== null) return 'session';
-  if (liveRedirect(hash)) return 'live';
+  const moved = redirectOf(hash);
+  if (moved) return parseHash(moved);
+  if (path === 'accuracy' || path.startsWith('accuracy/')) return 'accuracy';
   if (path === 'goal') return 'goal';
   if (path === 'goal/edit') return 'goaledit';
   if (path === 'goal/compare') return 'compare';
@@ -100,9 +101,12 @@ export function parseHash(hash: string): Route {
 export const router = $state<{
   route: Route;
   id: string | null;
+  /** The address shown. */
+  hash: string;
 }>({
   route: typeof location === 'undefined' ? 'home' : parseHash(location.hash),
   id: typeof location === 'undefined' ? null : sessionIdOf(location.hash),
+  hash: typeof location === 'undefined' ? '' : location.hash,
 });
 
 export const sessionHash = (id: string) =>
@@ -115,11 +119,14 @@ export function startRouter(busy: () => boolean = () => false): () => void {
   // first navigation to anything else.
   const on = (e?: HashChangeEvent) => {
     const h = e ? new URL(e.newURL).hash : location.hash;
-    if (liveRedirect(h)) {
-      location.replace('#/live');
+    const moved = redirectOf(h);
+    if (moved) {
+      location.replace(moved);
       return;
     }
     const from = router.route;
+    if (e) noteArrival(new URL(e.oldURL).hash, h);
+    router.hash = h;
     router.route = parseHash(h);
     router.id = sessionIdOf(h);
     if (justSaved.unseen) {
@@ -141,7 +148,7 @@ export function startRouter(busy: () => boolean = () => false): () => void {
 
 /// `#/goal/edit?new=1`: the details step of the first set-up (a step header with Back, not Cancel).
 export const goalNewOf = (hash: string): boolean =>
-  mapParam(hash, 'new') === '1';
+  paramOf(hash, 'new') === '1';
 
 /** Live and the goal screens draw their own header: no navigation, so no Stop and no notices. */
 export const drawsOwnHeader = (r: Route) =>

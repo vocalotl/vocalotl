@@ -7,13 +7,8 @@ on:
         "app/**",
         "crates/dsp/**",
         "crates/align/**",
-        "data/cues/**",
-        "data/splits/**",
         "data/clips/**",
-        "data/validation/exclusions.json",
         "bench/m3/m3_model.json",
-        "bench/map_dimensions_frozen.json",
-        "data/heard/**",
         "data/measures.json",
         "data/app/**",
         ".github/workflows/pages.yml"

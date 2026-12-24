@@ -34,6 +34,8 @@
 <style>
   .seg {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     gap: 2px;
     padding: 3px;
     border-radius: var(--r-full);

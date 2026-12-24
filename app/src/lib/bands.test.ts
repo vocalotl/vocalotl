@@ -16,8 +16,6 @@ describe('bands', () => {
       n: 24,
       f0: [...Array(12).fill(200), ...Array(12).fill(110)],
       scale: Array(24).fill(1),
-      lo: [],
-      hi: [],
       label: [...Array(12).fill('F'), ...Array(12).fill('M')],
       corpus: [],
     };
@@ -33,8 +31,6 @@ describe('bands', () => {
         ...Array(101).fill(5),
       ],
       scale: Array(202).fill(1),
-      lo: [],
-      hi: [],
       label: [...Array(101).fill('F'), ...Array(101).fill('M')],
       corpus: [],
     };

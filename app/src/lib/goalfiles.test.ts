@@ -62,8 +62,6 @@ function grid(): Reference {
     n: 0,
     f0: [],
     scale: [],
-    lo: [],
-    hi: [],
     label: [],
     corpus: [],
     clip: [],

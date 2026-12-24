@@ -375,7 +375,7 @@
   }
   .cuerow {
     display: grid;
-    grid-template-columns: minmax(130px, 200px) minmax(72px, 1fr) 24px;
+    grid-template-columns: minmax(8.125rem, 12.5rem) minmax(72px, 1fr) 24px;
     gap: var(--sp-4);
     align-items: center;
     padding: var(--sp-3) 0;
@@ -483,8 +483,25 @@
       flex-direction: column;
     }
     .cuerow {
-      grid-template-columns: minmax(min-content, 1fr) minmax(72px, 110px) 20px; /* the name keeps its longest word; the bar gives way */
+      grid-template-columns: minmax(min-content, 1fr) minmax(40px, 110px) 20px; /* the name keeps its longest word; the bar gives way */
       gap: var(--sp-3);
     }
+  }
+  /* large text on a phone: the name takes its own line, the bar and arrow the next */
+  @media (max-width: 639px) {
+    :global([data-large-text]) .cuerow:not(.two) {
+      grid-template-columns: minmax(0, 1fr) 24px;
+      row-gap: var(--sp-2);
+    }
+    :global([data-large-text]) .cuerow:not(.two) .nm {
+      grid-column: 1 / -1;
+    }
+  }
+  :global([data-large-text]) .head {
+    flex-wrap: wrap;
+  }
+  /* the spacer needs no gap of its own: it takes up what is free anyway, and a narrow card needs the 8 px */
+  .head .spacer {
+    margin-left: calc(-1 * var(--sp-2));
   }
 </style>

@@ -7,7 +7,7 @@
 The utterance tables are the release `cues-v3`. match.json (from match.py) says how much each part sounds like the voice's other recordings; choosing
 stops when a run it needs has not been measured. Voices of the locked test fold are skipped before their line is parsed."""
 
-import argparse, collections, gzip, json, math, os, re, statistics, sys
+import argparse, collections, gzip, importlib.util, json, math, os, re, statistics, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -27,20 +27,11 @@ CORPORA = ("librispeech", "vctk")
 
 
 def map_voices():
-    """{"corpus/speaker": pitch of its dot} of the voices on the map: dev folds, not excluded, pitch and resonance measured."""
-    with open(f"{ROOT}/data/splits/m3_speakers.json", encoding="utf-8") as f:
-        split = json.load(f)["speakers"]
-    with open(f"{ROOT}/data/validation/exclusions.json", encoding="utf-8") as f:
-        excluded = set(json.load(f)["speakers"])
-    dev = {f"{s['corpus']}/{s['speaker']}" for s in split if s["fold"] not in ("test", "excluded")} - excluded
-    out = {}
-    for corpus in CORPORA:
-        with open(f"{ROOT}/data/cues/{corpus}.speakers.v3.jsonl", encoding="utf-8") as f:
-            for key, r in rows(f, corpus, dev):
-                v = measures.values(r["cues"]) if r["status"] == "ok" else {}
-                if v and math.isfinite(v["f0_med"]) and math.isfinite(v["ln_s"]):
-                    out[key] = v["f0_med"]
-    return out
+    """{"corpus/speaker": pitch of its dot} of the voices on the map, by the one rule (data/reference/build.py)."""
+    spec = importlib.util.spec_from_file_location("reference_build", f"{ROOT}/data/reference/build.py")
+    reference = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reference)
+    return {r["_key"]: reference.voice_values(r)["f0_med"] for r in reference.map_voices(list(reference.dev_rows()))}
 
 
 def rows(lines, corpus, want):

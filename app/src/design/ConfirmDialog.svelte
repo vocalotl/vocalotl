@@ -58,4 +58,7 @@
     gap: var(--sp-3);
     margin-top: var(--sp-5);
   }
+  :global([data-large-text]) .actions {
+    flex-wrap: wrap;
+  }
 </style>

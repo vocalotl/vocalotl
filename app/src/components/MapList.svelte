@@ -319,8 +319,8 @@
     border-top: 1px solid var(--border);
   }
   .li .body {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 0;
+    min-width: min(7.5rem, 100%);
   }
   .main-t {
     font-weight: var(--fw-semibold);
@@ -407,5 +407,8 @@
   }
   .favbtn.on :global(svg) {
     fill: currentColor;
+  }
+  :global([data-large-text]) .li {
+    flex-wrap: wrap;
   }
 </style>

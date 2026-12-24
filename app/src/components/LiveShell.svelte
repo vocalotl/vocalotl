@@ -69,7 +69,7 @@
     width: 100%;
     max-width: 640px;
     margin: 0 auto;
-    padding: var(--sp-6) var(--sp-6) 160px;
+    padding: var(--sp-6) var(--sp-6) 10rem;
     display: flex;
     flex-direction: column;
     gap: var(--sp-4);
@@ -78,10 +78,10 @@
     margin-top: 0;
   }
   .pmain.compact {
-    padding: var(--sp-5) var(--sp-4) 150px;
+    padding: var(--sp-5) var(--sp-4) 9.375rem;
   }
   .pmain.compact.tall {
-    padding-bottom: 210px;
+    padding-bottom: 13.125rem;
   }
   .pmain:focus {
     outline: none;
@@ -97,6 +97,7 @@
     box-shadow: var(--elev-3);
   }
   .in {
+    flex-wrap: wrap;
     max-width: 640px;
     margin: 0 auto;
     display: flex;

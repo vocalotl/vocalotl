@@ -3,7 +3,7 @@ import {
   mapHref,
   mapSessionOf,
   mapVoiceOf,
-  liveRedirect,
+  redirectOf,
   parseHash,
   sessionIdOf,
 } from './router.svelte';
@@ -64,8 +64,8 @@ describe('old Practice addresses', () => {
       '#/practice/live',
       '#/practice/drill/both',
     ])
-      expect(liveRedirect(h)).toBe('#/live');
+      expect(redirectOf(h)).toBe('#/live');
     for (const h of ['#/live', '#/', '#/practiced', '#/map?x=practice'])
-      expect(liveRedirect(h)).toBeNull();
+      expect(redirectOf(h)).toBeNull();
   });
 });

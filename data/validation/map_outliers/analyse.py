@@ -20,7 +20,7 @@ import vcommon as V
 
 sp = V.load_splits()
 rows = []
-want = json.load(open(R + "data/heard/map_heard.v1.json"))["key"]
+want = json.load(open(R + "data/reference/heard.json"))["key"]
 T = {}
 for c in ("librispeech", "vctk"):
     for s, r in V.speaker_table(c, "v3").items():

@@ -3,126 +3,36 @@
   "heard": {
     "test_voices": 1254,
     "match_pct": "97",
-    "bands": {
-      "cuts": [
-        "0.10",
-        "0.90"
-      ],
-      "rows": [
-        {
-          "n": 830,
-          "female_under_pct": "5"
-        },
-        {
-          "n": 50,
-          "female_pct": "28"
-        },
-        {
-          "n": 360,
-          "female_pct": "97"
-        }
-      ]
+    "listeners": {
+      "voices": 299,
+      "all": "0.83",
+      "male": "0.41",
+      "female": "0.11"
     },
-    "groups": [
+    "ears_match_over_in_10": "9",
+    "pitch_voices": 2970,
+    "pitch_bands": [
       {
-        "id": "all",
-        "n": 1250,
-        "auc": "0.993",
-        "ece": "0.026",
-        "less_certain_pct": "1.2"
+        "from_hz": null,
+        "to_hz": "145",
+        "gap_points": "1.2"
       },
       {
-        "id": "commonvoice",
-        "n": 940,
-        "auc": "0.992",
-        "ece": "0.033"
+        "from_hz": "145",
+        "to_hz": "165",
+        "gap_points": "8.3"
       },
       {
-        "id": "librispeech",
-        "n": 300,
-        "auc": "0.993",
-        "ece": "0.012"
+        "from_hz": "165",
+        "to_hz": null,
+        "gap_points": "0.8"
       }
     ],
-    "listeners": [
-      {
-        "id": "all",
-        "n": 299,
-        "rho": "0.83",
-        "low": "0.80",
-        "high": "0.86"
-      },
-      {
-        "id": "F",
-        "n": 139,
-        "rho": "0.11",
-        "low": "−0.08",
-        "high": "0.29"
-      },
-      {
-        "id": "M",
-        "n": 160,
-        "rho": "0.41",
-        "low": "0.25",
-        "high": "0.53"
-      }
+    "listening_study_hz": [
+      "145",
+      "155",
+      "165"
     ],
-    "ears": {
-      "n": 100,
-      "auc": "0.998",
-      "ece": "0.057",
-      "ece_balanced": "0.047",
-      "ece_limit": "0.10",
-      "match_over_in_10": "9"
-    },
-    "saa": {
-      "groups": [
-        {
-          "id": "english_l1",
-          "n": 650,
-          "auc": "0.994",
-          "ece": "0.013"
-        },
-        {
-          "id": "other_l1",
-          "n": 2310,
-          "auc": "0.996",
-          "ece": "0.012"
-        },
-        {
-          "id": "all",
-          "n": 2970,
-          "auc": "0.995",
-          "ece": "0.007"
-        }
-      ],
-      "pitch": [
-        {
-          "id": "below145",
-          "n": 1270,
-          "female": 10,
-          "auc": "0.872",
-          "ece": "0.012"
-        },
-        {
-          "id": "145to165",
-          "n": 200,
-          "female": 50,
-          "auc": "0.931",
-          "ece": "0.083"
-        },
-        {
-          "id": "from165",
-          "n": 1490,
-          "female": 1440,
-          "auc": "0.966",
-          "ece": "0.008"
-        }
-      ]
-    },
-    "reruns": {
-      "voices": 20
-    },
     "one_reading_near_middle_in_10": "2"
   },
   "changes": {
@@ -156,7 +66,8 @@
       "voices": 1966,
       "low_st": "−0.3",
       "high_st": "1.0",
-      "within_1_st_in_20": "19"
+      "within_st": "1",
+      "within_in_20": "19"
     }
   },
   "resonance": {
@@ -171,11 +82,24 @@
   "live": {
     "pitch_people": 24,
     "pitch_close_pct": "98",
+    "close_within": "half a semitone",
     "line_quiet_pct": "83",
     "line_loud_pct": "62",
     "breath_people": 240,
+    "breath_off_db": "1.3",
     "breath_steady_pct": "92",
     "breath_talker_pct": "82",
     "breath_coming_going_pct": "78"
+  },
+  "dates": {
+    "main_test": "16 December 2026",
+    "one_reading": "22 December 2026",
+    "praat": "23 December 2026",
+    "repeat_recordings": "17 December 2026",
+    "computer_voices": "15 December 2026",
+    "repeat_voice_quality": "21 December 2026",
+    "comparing_people": "17 December 2026",
+    "live_pitch": "22 December 2026",
+    "live_breathiness": "23 December 2026"
   }
 }
