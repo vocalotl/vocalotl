@@ -56,9 +56,10 @@
     <a class="back" href="#/progress"
       ><ChevronLeft size={18} aria-hidden="true" />Progress</a
     >
-    <span class="spacer"></span>
-    <SessionNav older={saved.older} newer={saved.newer} />
-    <SessionMenu {session} ondelete={(w) => dialog?.ask(w)} />
+    <div class="topacts">
+      <SessionNav older={saved.older} newer={saved.newer} />
+      <SessionMenu {session} ondelete={(w) => dialog?.ask(w)} />
+    </div>
   </div>
 {/if}
 <div class="pagehead">
@@ -222,8 +223,15 @@
   }
   .toprow {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-1);
+  }
+  .topacts {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    margin-left: auto;
   }
   .back {
     display: inline-flex;

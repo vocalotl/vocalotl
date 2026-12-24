@@ -39,7 +39,6 @@ import IconBadge from './IconBadge.svelte';
 import IconButton from './IconButton.svelte';
 import LevelMeter from './LevelMeter.svelte';
 import MicPicker from './MicPicker.svelte';
-import RoundButton from './RoundButton.svelte';
 import Segmented from './Segmented.svelte';
 import Sheet from './Sheet.svelte';
 import StartPicture from './StartPicture.svelte';
@@ -112,6 +111,19 @@ describe('IconButton', () => {
     render(IconButton, { icon, label: 'Zoom in', disabled: true });
     expect(button('Zoom in')).toBeDisabled();
   });
+  it('is a link with href, with the same name and the round look', () => {
+    render(IconButton, { icon, label: 'Next', round: true, href: '#/x' });
+    const a = screen.getByRole('link', { name: 'Next' });
+    expect(a).toHaveAttribute('href', '#/x');
+    expect(a).toHaveClass('iconbtn', 'round');
+    expect(a).not.toHaveAttribute('type');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+  it('disabled is a disabled button, never a link that still works', () => {
+    render(IconButton, { icon, label: 'Next', href: '#/x', disabled: true });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(button('Next')).toBeDisabled();
+  });
   it('shows its name and shortcut as a tooltip when the keyboard reaches it', async () => {
     render(IconButton, { icon, label: 'Zoom in', shortcut: '+' });
     const b = button('Zoom in');
@@ -120,28 +132,6 @@ describe('IconButton', () => {
     flushSync();
     await waitFor(() => expect(screen.getByText('+')).toBeInTheDocument());
     expect(document.querySelector('.tip')).toHaveTextContent('Zoom in');
-  });
-});
-
-describe('RoundButton', () => {
-  it('is a link with href and a button without, with the same name', () => {
-    const { unmount } = render(RoundButton, {
-      icon,
-      label: 'Next',
-      href: '#/x',
-    });
-    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
-      'href',
-      '#/x',
-    );
-    unmount();
-    render(RoundButton, { icon, label: 'Next', plain: true });
-    expect(button('Next')).toHaveClass('round', 'plain');
-  });
-  it('disabled is a disabled button, never a link that still works', () => {
-    render(RoundButton, { icon, label: 'Next', href: '#/x', disabled: true });
-    expect(screen.queryByRole('link')).toBeNull();
-    expect(button('Next')).toBeDisabled();
   });
 });
 

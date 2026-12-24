@@ -3,7 +3,7 @@
   import { downloadRecording } from '../lib/download';
   import type { Session } from '../lib/storage';
   import ActionMenu, { type MenuAction } from '../design/ActionMenu.svelte';
-  import RoundButton from '../design/RoundButton.svelte';
+  import IconButton from '../design/IconButton.svelte';
   import Download from '@lucide/svelte/icons/download';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import MicOff from '@lucide/svelte/icons/mic-off';
@@ -46,11 +46,10 @@
 
 <ActionMenu {items} sideOffset={6}>
   {#snippet trigger({ props })}
-    <RoundButton
+    <IconButton
       {...props}
       icon={Ellipsis}
       label="Session actions"
-      plain
       data-testid="session-menu"
     />
   {/snippet}

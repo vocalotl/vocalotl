@@ -337,6 +337,8 @@ for (const width of [390, 800, 1440]) {
       await page.goto('./#/session/s5');
       await expect(page.getByTestId('no-recording')).toBeVisible();
       await page.getByTestId('checks-chip').click();
+      // Escape gave the menu button the focus and with it its tooltip, which the click takes away again
+      await expect(page.locator('.tip')).toHaveCount(0);
       await scan('no recording, a problem found');
     });
   }

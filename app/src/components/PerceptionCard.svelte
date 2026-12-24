@@ -21,7 +21,7 @@
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
   import ActionMenu, { type MenuAction } from '../design/ActionMenu.svelte';
-  import RoundButton from '../design/RoundButton.svelte';
+  import IconButton from '../design/IconButton.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import PullBar from './PullBar.svelte';
   import HeardRange from '../design/HeardRange.svelte';
@@ -88,11 +88,10 @@
     <span class="more">
       <ActionMenu items={actions} sideOffset={6}>
         {#snippet trigger({ props })}
-          <RoundButton
+          <IconButton
             {...props}
             icon={Ellipsis}
             label="Perception estimate options"
-            plain
             data-testid="perception-menu"
           />
         {/snippet}
