@@ -217,13 +217,14 @@
   let owned = $state<Awaited<ReturnType<typeof ownedSummary>> | null>(null);
   const allInfo = $derived(
     stats && owned
-      ? `${plural(owned.sessions, 'session')}, ${plural(stats.recordings, 'recording')}`
+      ? `${plural(owned.sessions, 'session')}, ${plural(stats.recordings + stats.elsewhere, 'recording')}`
       : '',
   );
   async function askEverything() {
     owned = await ownedSummary();
     if (
       !owned.sessions &&
+      !owned.recordings &&
       !owned.localKeys.length &&
       !owned.listening &&
       !driveUi.linked
