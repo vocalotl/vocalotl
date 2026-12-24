@@ -2,6 +2,7 @@
   // "Voices near you" on the result and session pages: the five closest reference speakers with a clip, each with its play
   // ring, group marker, numbers, source and the pitch difference in semitones. Two rows that would show the same numbers get
   // one more digit.
+  import { UNITS } from '../lib/measures';
   import { nearestVoices, type Reference } from '../lib/reference';
   import { semitones } from '../lib/units';
   import { REASON_TEXT, type Reason } from '../lib/quality';
@@ -89,7 +90,7 @@
               <div class="main-t num">{r.f0} Hz · {r.scale}</div>
               <div class="sub-t">{r.source}</div>
             </div>
-            <span class="delta num">{r.st} st</span>
+            <span class="delta num">{r.st} {UNITS.st.short}</span>
             <a
               class="iconbtn locate"
               href={mapHref(r.clip, sessionId)}

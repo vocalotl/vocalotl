@@ -171,6 +171,7 @@ def run(paths, cfg, model_json, sigma_e_json, draws=DRAWS, log=print, cv_table=N
     shipped = shipped_model(model_json)
     sigma_e = json.loads(Path(sigma_e_json).read_text())["sigma_e"]
     noise = take_noise(sigma_e, shipped[0].scale, len(voices), draws)
+    noise = noise * build.good_factor()  # the one source of constants.json's too
     refits = {}
     for k in sorted(set(folds)):
         log("refit without fold %s: %d speakers" % (k, (folds != k).sum()))
