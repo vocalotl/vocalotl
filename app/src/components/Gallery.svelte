@@ -20,7 +20,6 @@
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import Dialog from '../design/Dialog.svelte';
   import Divided from '../design/Divided.svelte';
-  import DisclosureChip from '../design/DisclosureChip.svelte';
   import Dock from '../design/Dock.svelte';
   import Empty from '../design/Empty.svelte';
   import Field from '../design/Field.svelte';
@@ -86,10 +85,10 @@
     danger: 'Problem',
     accent: 'Accent',
   };
-  const DISCLOSURES: Every<ComponentProps<typeof DisclosureChip>, 'tone'> = {
+  const DISCLOSURES: Every<ComponentProps<typeof Chip>, 'tone'> = {
     ok: 'Fine',
     warn: 'Note',
-    accent: 'More',
+    more: 'More',
   };
   const GROUPS: Every<ComponentProps<typeof GroupMark>, 'group'> = {
     female: 'Female',
@@ -536,14 +535,17 @@
   </section>
 
   <section aria-labelledby="g-disclosure">
-    <h2 id="g-disclosure">DisclosureChip</h2>
+    <h2 id="g-disclosure">Chip that opens a panel</h2>
     <div class="line">
       {#each entries(DISCLOSURES) as [tone, name] (tone)}
-        <DisclosureChip {tone} open={false} controls="g-panel"
-          >{name}</DisclosureChip
+        <Chip {tone} icon={tone === 'more' ? Star : undefined} controls="g-panel"
+          >{name}</Chip
         >
-        <DisclosureChip {tone} open controls="g-panel"
-          >{name}, open</DisclosureChip
+        <Chip
+          {tone}
+          icon={tone === 'more' ? Star : undefined}
+          open
+          controls="g-panel">{name}, open</Chip
         >
       {/each}
     </div>

@@ -71,7 +71,7 @@ One definition each, as svg and as a legend mark, for the map, the strips, Progr
 
 The map, the pitch chart, the strips and the calendar stay in `components/` and are made of these.
 
-To go: `DisclosureChip`, `ConfirmDialog` (into `Dialog`), `MicPicker`, `GroupMark` (into `Mark`), `goals.css`. Gone: `RoundButton` and `Tooltip` (both into `IconButton`), `RangeStrip`, `ValuePill`, the old token names.
+To go: `ConfirmDialog` (into `Dialog`), `MicPicker`, `GroupMark` (into `Mark`), `goals.css`. Gone: `DisclosureChip` (into `Chip`), `RoundButton` and `Tooltip` (both into `IconButton`), `RangeStrip`, `ValuePill`, the old token names.
 
 ## Rules
 
