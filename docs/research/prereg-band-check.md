@@ -87,3 +87,37 @@ The first explore run (51503928673) was stopped before it ended; nothing of it w
 **Privacy**, instead of the paragraph above: shares and numbers are written by `bench/private_out.py`, which gives a range where under 10 private people could be meant. A rate over several versions per person is rounded to 5 % in that case. DAPS is public and is given in counts.
 
 **Expected:** hiss after the link is missed most (criterion 1 now 45 %), and noise suppression is the noise case most often taken for a cut (criterion 5: 60 %). All five: 25 %.
+
+## Amendment 2 (2026-12-24, after the explore set, before any confirm take was built)
+
+**The study as registered ends here: a plain rule is not enough.** On the explore set (run 51511415448, 247 people), the best of about 700 plain measures and their pairs still misses 29 to 32 % of the takes shifted by a cut in the high end; the limit of criterion 1 is 10 %. A trained model with several hundred weights misses 9 to 12 %, on speakers it has not seen. A gentle roll-off looks too much like a dull voice.
+
+A plain rule is still much better than today's check. That smaller claim is tested here, on the confirm speakers named above, once.
+
+**The rule** (`bench/bandcheck/rule.py`, frozen with this amendment; three numbers, no pause needed):
+
+- **High sounds are cut** when both hold at 6 to 8 kHz: the s-like sounds, with the room noise taken off, are 41 dB under the vowels' body; and the middle of all speech frames is 31 dB under 2.5 to 3.5 kHz.
+- **Low sounds are cut** when 100 to 250 Hz is 8 dB under 300 to 500 Hz.
+- A fall of 20 dB from one band to the next marks a **sudden** end and says whether it is over 5 kHz. This only picks the words, and what Heard as leaves out. It never decides whether something is said.
+
+**Two candidates:** the **simple check** is this rule. **Either check** is this rule or today's finding of an end under 5 kHz; today's finds half of the steep links with hiss after the cut, which the rule does not.
+
+**Choice, fixed now:** "either check" lets fewer shifted takes through, so it is taken if it meets all criteria below. If not, the simple check is taken if it does. If neither does, nothing is taken.
+
+**Criteria**, per label group and length, intervals as above:
+
+| | Criterion | Limit |
+| --- | --- | --- |
+| A | sudden ends under 5 kHz (3.4 phone, 3.9 link, 4.7 steep, GSM) not found | at most 5 %, upper end at most 10 % |
+| B | shifted takes that slip through, all cut versions | at most 45 %, and at least 15 points fewer than today |
+| C | good takes refused | criterion 2, unchanged |
+| D | voices taken for a microphone | criterion 3, unchanged |
+| E | noise taken for a cut | criterion 5, unchanged |
+| F | missing low end (3.4 phone, 300 Hz steep) not found | at most 5 %, upper end at most 10 % |
+| G | sudden ends, when found, on the wrong side of 5 kHz (5.5 kHz steep; the four of A, and 3.4 and 3.9 kHz gentle) | at most 5 % |
+
+**Also reported:** what is said about each version (no cut, sudden end under 5 kHz, sudden end over 5 kHz, gradual, low end cut); how often the pitch is truly wrong by a semitone when the low end is said to be cut; the first criteria; DAPS.
+
+**Seen on explore:** the simple check meets A to G. It lets 29 to 35 % through (today 54 to 69 %). Either check fails D: men with few "s" sounds reach 6 %, because of today's check. When the rule says that the low end is cut, the pitch is truly wrong for 20 to 29 % of women and 71 to 77 % of men with a steep cut.
+
+**Expected on confirm:** A, F and G hold (85 %). C holds (65 %): Common Voice has poor microphones that nobody labelled, and the check may be right about them. D (60 %), E (75 %), B (80 %). Simple check taken 40 %, either check 10 %, none 50 %.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Ids and fields of the public Common Voice speaker tables (commonvoice.speakers.<version>.public.jsonl). Standard library only.
-A public line has a random id (cv_ + 16 hex digits, drawn once per speaker and the same in every version), no accents and no hum keys; the lines are in the order of the random ids.
+"""Ids and fields of the Common Voice speaker tables with random ids (commonvoice.speakers.<version>.public.jsonl). Standard library only.
+The tables were public until 2026-12-24 and are private now (data/private_files.json); the names stay. A public line has a random id (cv_ + 16 hex digits, drawn once per speaker and the same in every version), no accents and no hum keys; the lines are in the order of the random ids.
 The id map (id in the private data -> public id) is commonvoice_public_ids.json in the private repository vocalotl/vocalotl-data. Never print, commit, cache or upload it, or a row of it, here.
 Usage: public_ids.py check TABLE.jsonl ...               exit 1 if a public table has an accents or hum key, or an id that is not a random public id (prints counts only)
        public_ids.py restore MAP.json PUBLIC.jsonl OUT   for private runs: the table with the ids and the line order of the private data (OUT must not be published)"""

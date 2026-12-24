@@ -78,7 +78,11 @@ def outcome(data):
     return {k[0]: v for k, v in J.verdicts(out).items()}
 
 
-GOOD = lambda v: {"high": v in J.CUT, "low": v in J.LOW}
+GOOD = lambda v: {
+    "high": v in J.CUT,
+    "low": v in J.LOW or v == "3.4 phone",
+    "end": ("over 5" if v == "5.5 steep" else "under 5") if v in J.CUT else None,
+}
 MOVE = lambda v, g: -0.3 if v in J.CUT[:4] else 0.0
 
 
@@ -88,21 +92,63 @@ class Scorer(unittest.TestCase):
 
     def test_each_fault_fails_its_own_criterion(self):
         cases = {
-            "1": lambda v: {**GOOD(v), "high": v in J.CUT[1:]},
+            "1": lambda v: {**GOOD(v), "high": v in J.CUT and v != "3.9 link"},
             "2": lambda v: {**GOOD(v), "high": v in J.CUT or v == S.FULL},
             "3": lambda v: {**GOOD(v), "high": v in J.CUT or v == "lisp"},
-            "4": lambda v: {"high": v in J.CUT + J.LOW, "low": False},
+            "4": lambda v: {**GOOD(v), "high": v in J.CUT + J.LOW, "low": False},
             "5": lambda v: {**GOOD(v), "low": v in J.LOW or v == "automatic gain"},
         }
         for k, new in cases.items():
             r = outcome(rows(new, MOVE))
             self.assertEqual({q for q, (ok, _) in r.items() if not ok}, {k})
 
+    def test_each_fault_fails_its_own_criterion_of_amendment_2(self):
+        def second(new):
+            out, _, _ = J.score(rows(new, MOVE), lambda f: f, S.labels())
+            bad = {q[0] for q, (ok, j) in J.second(out).items() if not (ok and j)}
+            return bad
+
+        self.assertEqual(second(GOOD), set())
+        cases = {
+            "A": lambda v: {**GOOD(v), "high": v in J.CUT and v != "GSM"},
+            "C": lambda v: {**GOOD(v), "low": GOOD(v)["low"] or v == S.FULL},
+            "D": lambda v: {**GOOD(v), "high": v in J.CUT or v == "few s"},
+            "E": lambda v: {**GOOD(v), "high": v in J.CUT or v == "noise 18"},
+            "F": lambda v: {**GOOD(v), "low": v in J.LOW},
+            "G": lambda v: {**GOOD(v), "end": "gradual"},
+        }
+        for k, new in cases.items():
+            self.assertEqual(second(new), {k})
+        self.assertIn("B", second(lambda v: {"high": False, "low": False, "end": None}))
+
+    def test_the_choice(self):
+        good, bad = {"A": (True, True)}, {"A": (False, True)}
+        got = [J.choose(a, b) for a, b in ((good, good), (good, bad), (bad, bad))]
+        self.assertEqual(got, ["either check", "simple check", None])
+        self.assertIsNone(J.choose({"A": (True, False)}, bad))
+        found = {"band": {"status": "suspect", "edge": 3500}}
+        self.assertEqual(J.either(found, GOOD(S.FULL))["end"], "under 5")
+        self.assertEqual(J.either(found, GOOD("5.5 steep"))["end"], "over 5")
+
+    def test_the_rule_on_the_test_clip(self):
+        sys.path.insert(0, HERE)
+        import rule
+
+        x = np.fromfile(CLIP, "<f4")
+        out = M.variants(x, 16000, {"id": "a_long", "speaker": "a"})
+        got = {k: rule.decide(F.features(v)) for k, v in out.items()}
+        for v in (S.FULL, *J.VOICES):
+            self.assertEqual((got[v]["high"], got[v]["low"]), (False, False), v)
+        for v in J.STEEP:
+            self.assertEqual(got[v]["end"], "under 5", v)
+        self.assertEqual(got["5.5 steep"]["end"], "over 5")
+        self.assertTrue(got["300 steep"]["low"] and got["3.4 phone"]["low"])
+
     def test_as_good_as_today_is_not_enough(self):
         data = rows(
-            lambda v: {**GOOD(v), "high": v in J.CUT[1:]},
+            lambda v: {**GOOD(v), "high": v in J.CUT and v != "3.9 link"},
             MOVE,
-            edge=lambda v: 3500 if v in J.CUT[1:] else None,
+            edge=lambda v: 3500 if v in J.CUT and v != "3.9 link" else None,
         )
         self.assertFalse(outcome(data)["1"][0])
 
@@ -139,7 +185,7 @@ class Scorer(unittest.TestCase):
                 f.write("def decide(f):\n    return f\n")
             with open(p("rows.jsonl"), "w") as f:
                 f.writelines(json.dumps(r) + "\n" for r in rows(GOOD, MOVE, n=120))
-            code = f"import sys; sys.path[:0] = [{d!r}, {HERE!r}]; import judge; judge.main()"
+            code = f"import sys; sys.path[:0] = [{d!r}, {HERE!r}]; import rule, judge; judge.main()"
             args = [p("out.md"), p("out.json"), p("rows.jsonl")]
             subprocess.run([sys.executable, "-c", code, *args], check=True)
             check = os.path.join(HERE, "../private_out.py")

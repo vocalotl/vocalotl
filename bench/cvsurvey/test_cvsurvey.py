@@ -255,9 +255,20 @@ class SurveyTest(unittest.TestCase):
         self.assertNotIn("SECRET", str(e.exception))
 
     def test_known_lists_are_hashed_ids(self):
-        ids = V.known_ids()
-        self.assertGreater(len(ids), 6000)
-        self.assertTrue(all(len(i) == 16 for i in ids))
+        made_up = ["%016x" % (0xABCDEF0123456789 + i) for i in range(3)]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(V, "REPO", d):
+            with self.assertRaises(FileNotFoundError):  # never an empty list
+                os.makedirs(f"{d}/data/splits")
+                V.known_ids()
+            os.makedirs(f"{d}/bench/real")
+            with open(f"{d}/data/splits/rosters_commonvoice.tsv", "w") as f:
+                f.write("corpus\tspeaker\tlabel\n")
+                f.writelines(f"commonvoice\t{i}\tF\n" for i in made_up[:2])
+            with open(f"{d}/bench/real/x_commonvoice.json", "w") as f:
+                json.dump({"sex": {made_up[2]: "M"}}, f)
+            self.assertEqual(V.known_ids(), set(made_up))
+        if os.path.exists(os.path.join(V.REPO, "data/splits/rosters_commonvoice.tsv")):
+            self.assertGreater(len(V.known_ids()), 6000)  # a private run
 
 
 if __name__ == "__main__":

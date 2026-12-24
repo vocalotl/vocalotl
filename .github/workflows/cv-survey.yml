@@ -54,6 +54,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: python3 -I bench/cvsurvey/cv_store.py verify "$SLUG" "$RUNNER_TEMP/w"
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        if: inputs.mode == 'survey'
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Survey the private copy (aggregates only)
         if: inputs.mode == 'survey'
         env:

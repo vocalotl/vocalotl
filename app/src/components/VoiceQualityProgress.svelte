@@ -13,6 +13,7 @@
     type VqMeasure,
   } from '../lib/voicequality';
   import { REASON_TEXT } from '../lib/quality';
+  import { leftOut } from '../lib/progress';
   import CardHead from '../design/CardHead.svelte';
   import Legend from '../design/Legend.svelte';
   import Mark from '../design/Mark.svelte';
@@ -84,10 +85,26 @@
     const hidden = m.points.filter(
       (p) => p.state === 'quiet' || p.state === 'f0',
     ).length;
-    return { shown, dev, strip, H, B, span, n, step, x, y, every, nb, hidden };
+    const left = leftOut(shown.filter((p) => p.state === 'excluded'));
+    return {
+      shown,
+      dev,
+      strip,
+      H,
+      B,
+      span,
+      n,
+      step,
+      x,
+      y,
+      every,
+      nb,
+      hidden,
+      left,
+    };
   }
   const aria = (m: VqMeasure, name: string, c: ReturnType<typeof chart>) =>
-    `${name} change from baseline over ${c.n} recordings, with the noise band of plus or minus ${m.bandDb.toFixed(1)} decibels. ${chartCaption(m)}.`;
+    `${name} change from baseline over ${c.n} recordings, with the noise band of plus or minus ${m.bandDb.toFixed(1)} decibels. ${chartCaption(m)}.${c.left.said}`;
 </script>
 
 {#if ready}
@@ -178,7 +195,7 @@
                   stroke-width="2"
                   stroke-dasharray="3 2"
                 />
-                {#if p.state === 'excluded' && p.why}
+                {#if p.why && p === c.left.written}
                   <text
                     x={c.x(i)}
                     y={c.H - c.B - 4}
@@ -199,13 +216,15 @@
                   stroke-dasharray="3 2"
                   data-testid="vq-hollow"
                 />
-                <text
-                  x={c.x(i)}
-                  y={c.y(p.change as number) - 12}
-                  text-anchor="middle"
-                  data-testid="vq-hollow-label"
-                  >{REASON_TEXT[p.why]}</text
-                >
+                {#if p === c.left.written}
+                  <text
+                    x={c.x(i)}
+                    y={c.y(p.change as number) - 12}
+                    text-anchor="middle"
+                    data-testid="vq-hollow-label"
+                    >{REASON_TEXT[p.why]}</text
+                  >
+                {/if}
               {:else}
                 <circle
                   cx={c.x(i)}

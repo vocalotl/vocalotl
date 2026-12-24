@@ -100,7 +100,7 @@ For every component and stylesheet:
 | `typed-shadow`     | a shadow outside `tokens.css`                                      | 11  | 7          |
 | `typed-motion`     | a duration or curve outside `tokens.css`                           | 4   | 4          |
 | `typed-space`      | a margin, padding or gap outside `tokens.css`                      | 56  | 7          |
-| `typed-size`       | a size in pixels other than the icon sizes 16, 20 and 24           | 94  | 7          |
+| `typed-size`       | a size in pixels other than the icon sizes 16, 20 and 24           | 87  | 7          |
 | `typed-breakpoint` | a width other than 640, 900 and 1024                               | 7   | 7          |
 | `text-switch`      | a layout that a script switches for large text (`data-large-text`) | 25  | 7          |
 | `token-name`       | an unknown or old token, or a fallback for a token                 | 0   | now        |
@@ -157,7 +157,7 @@ Each step leaves `main` released, starts and ends with the pictures, and lowers 
 
 | Step                    | Files                                                                                             | Findings |
 | ----------------------- | ------------------------------------------------------------------------------------------------- | -------- |
-| 1. Primitives           | Done. What is left in `src/design` goes with step 8, or with the step that changes the primitive. | 39       |
+| 1. Primitives           | Done. What is left in `src/design` goes with step 8, or with the step that changes the primitive. | 32       |
 | 2. Goal                 | `Goal*`, `goals.css`                                                                              | 214      |
 | 3. Recording            | Reading, sound check, first use, storage choice, not saved, top bar, notices                      | 226      |
 | 4. Progress and session | `Progress`, `History`, `Session*`, charts, strips, voice quality, recording checks, player        | 350      |

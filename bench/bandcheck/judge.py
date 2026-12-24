@@ -35,6 +35,13 @@ MISSED, MISSED_HIGH, OF_TODAY = 0.10, 0.15, 0.5  # criterion 1 (and 4 without OF
 REFUSED, APART = 0.03, 0.02  # criterion 2
 VOICE, VOICE_APART = 0.05, 0.03  # criterion 3
 NOISE = 0.05  # criterion 5
+# Amendment 2
+STEEP = ["3.4 phone", "3.9 link", "4.7 steep", "GSM"]  # sudden ends under 5 kHz
+UNDER = [*STEEP, "3.4 gentle", "3.9 gentle"]
+FOUND, FOUND_LOW = 0.95, 0.90
+SLIP, BETTER = 0.45, 0.15
+PLACED = 0.05
+ENDS = [None, "under 5", "over 5", "gradual"]
 LEAST = 50  # takes a cell needs to be judged
 
 
@@ -111,9 +118,18 @@ def cell(ps, versions, counts, hit):
     }
 
 
-def score(rows, decide, label):
+def either(r, new):
+    """The new check or today's: today's finding is a sudden end under 5 kHz."""
+    if new["high"] or not today(r):
+        return new
+    return {**new, "high": True, "end": "under 5"}
+
+
+def score(rows, decide, label, both=False):
     for r in rows:
         r["new"] = decide(r["f"])
+        if both:
+            r["new"] = either(r, r["new"])
     kept, dropped = S.people(rows, label)
     group = {
         (g, l): [p for q, p in kept.items() if p["label"] == g and q[2] == l]
@@ -123,11 +139,22 @@ def score(rows, decide, label):
     any_ = lambda r: r["new"]["high"] or r["new"]["low"]
     moved = lambda p, v: (d := shift(p, v)) is not None and abs(d) >= SHIFT
     always = lambda p, v: True
+    told = lambda p, v: p[v]["new"]["high"]
     out = {}
     for key, ps in group.items():
         c = out[key] = {
             "missed": cell(ps, CUT + LOW, moved, lambda r: not any_(r)),
             "missed today": cell(ps, CUT + LOW, moved, lambda r: not today(r)),
+            "steep missed": cell(ps, STEEP, always, lambda r: not r["new"]["high"]),
+            "low missed": cell(
+                ps, ["3.4 phone", "300 steep"], always, lambda r: not r["new"]["low"]
+            ),
+            "5.5 placed under 5": cell(
+                ps, ["5.5 steep"], told, lambda r: r["new"]["end"] != "over 5"
+            ),
+            "placed over 5": cell(
+                ps, UNDER, told, lambda r: r["new"]["end"] == "over 5"
+            ),
             "refused": cell(ps, [S.FULL], always, any_),
             "refused today": cell(ps, [S.FULL], always, today),
             "pitch": cell(ps, CUT + LOW, pitch_off, lambda r: not r["new"]["low"]),
@@ -149,6 +176,24 @@ def score(rows, decide, label):
                 if v in p and shift(p, v) is not None
             ]
             c["moved " + v] = cell(there, [v], always, bool)
+        for v in [S.FULL, *VOICES, *NOISY, *CUT, *LOW]:
+            here = [p for p in ps if v in p]
+            c["says " + v] = [
+                [
+                    sum(
+                        p[v]["new"]["end"] == e for p in here if p["private"] == private
+                    )
+                    for private in (False, True)
+                ]
+                for e in ENDS
+            ]
+            c["says low " + v] = cell(here, [v], always, lambda r: r["new"]["low"])
+            fired = [
+                {"private": p["private"], v: pitch_off(p, v)}
+                for p in here
+                if v != S.FULL and p[v]["new"]["low"]
+            ]
+            c["pitch wrong " + v] = cell(fired, [v], always, bool)
     return out, dropped, kept
 
 
@@ -194,6 +239,64 @@ def verdicts(out):
     return res
 
 
+def second(out):
+    """The criteria of Amendment 2; those on good takes, voices and noise are those of verdicts()."""
+    big = lambda *n: all(c[x]["n"] >= LEAST for c in out.values() for x in n)
+    rare = lambda x: all(
+        c[x]["rate"] <= 1 - FOUND and c[x]["high"] <= 1 - FOUND_LOW
+        for c in out.values()
+    )
+    old = verdicts(out)
+    return {
+        "A sudden ends found": (rare("steep missed"), big("steep missed")),
+        "B fewer shifted takes slip through": (
+            all(
+                c["missed"]["rate"] <= min(SLIP, c["missed today"]["rate"] - BETTER)
+                for c in out.values()
+            ),
+            big("missed"),
+        ),
+        "C good takes refused": old["2 good takes refused"],
+        "D voices taken for a microphone": old["3 voices taken for a microphone"],
+        "E noise taken for a cut": old["5 noise taken for a cut"],
+        "F missing low end found": (rare("low missed"), big("low missed")),
+        "G sudden ends on the right side of 5 kHz": (
+            all(
+                c[x]["rate"] <= PLACED
+                for c in out.values()
+                for x in ("5.5 placed under 5", "placed over 5")
+            ),
+            big("5.5 placed under 5", "placed over 5"),
+        ),
+    }
+
+
+def choose(simple, both):
+    """The candidate that is taken, from their second() verdicts: "either check" if it meets all, or else the simple one if it does."""
+    good = lambda v: all(ok and judged for ok, judged in v.values())
+    return "either check" if good(both) else "simple check" if good(simple) else None
+
+
+def says(out):
+    """What the check says about each version, and how often the pitch is wrong when it says that low sounds are cut."""
+    md = [
+        "| Version | Group | No cut | End under 5 kHz | End from 5 kHz | Gradual | Low end cut | Pitch wrong when it says so |",
+        "|" + "---|" * 8,
+    ]
+    for v in [S.FULL, *VOICES, *NOISY, *CUT, *LOW]:
+        for (g, l), c in out.items():
+            ends = P.shares([tuple(x) for x in c["says " + v]])
+            pitch = c["pitch wrong " + v]
+            # the number of takes behind the last column would tell how many private people there are
+            last = share(pitch) if pitch["n"] >= LEAST else "too few"
+            md.append(
+                f"| {v} | {'female' if g == 'F' else 'male'}, {l} | "
+                + " | ".join([*ends, share(c["says low " + v]), last])
+                + " |"
+            )
+    return md
+
+
 def labels():
     """The corpora's labels; DAPS names its readers f1 to f10 and m1 to m10."""
     d = S.labels()
@@ -228,6 +331,7 @@ def table(out, names, heads):
 
 
 def main():
+    sys.path.insert(0, HERE)  # bench/ has a features.py of its own
     import rule
 
     out_md, out_json, files = sys.argv[1], sys.argv[2], sys.argv[3:]
@@ -235,41 +339,58 @@ def main():
     room = daps_rows(rows)
     rows = [r for r in rows if r["corpus"] != "daps"]
     lab = labels()
-    out, dropped, _ = score(rows, rule.decide, lab)
-    v = verdicts(out)
-    md = ["## Criteria", "", "| Criterion | Outcome |", "|---|---|"]
-    md += [
-        f"| {k} | {'holds' if ok and j else 'fails' if j else 'not judged'} |"
-        for k, (ok, j) in v.items()
-    ]
-    md += [
+    outs = {"simple check": score(rows, rule.decide, lab)}
+    simple, dropped, _ = outs["simple check"]
+    outs = {
+        "simple check": simple,
+        "either check": score(rows, rule.decide, lab, True)[0],
+    }
+    v = {name: second(out) for name, out in outs.items()}
+    word = lambda ok, judged: "holds" if ok and judged else "fails" if judged else "not judged"
+    old = verdicts(simple)
+    taken = choose(v["simple check"], v["either check"])
+    md = [
+        "## Criteria of Amendment 2",
         "",
-        "Left out: "
-        + "; ".join(
-            f"{k}: {S.tens(who, lambda key: key[0] == 'cv')}"
-            for k, who in dropped.items()
-        )
-        + ".",
-        "",
+        "| Criterion | Simple check | Either check |",
     ]
+    md += ["|---|---|---|"]
+    md += [
+        f"| {k} | {word(*v['simple check'][k])} | {word(*v['either check'][k])} |"
+        for k in v["simple check"]
+    ]
+    md += ["", f"Taken: {taken or 'none'}.", ""]
+    md += ["## Criteria as first registered, simple check", ""]
+    md += ["| Criterion | Outcome |", "|---|---|"]
+    md += [f"| {k} | {word(*x)} |" for k, x in old.items()]
+    left_out = "; ".join(
+        f"{k}: {S.tens(who, lambda key: key[0] == 'cv')}" for k, who in dropped.items()
+    )
+    md += ["", f"Left out: {left_out}.", ""]
     names = [
         ("shifted takes that slip through", "missed", "missed today"),
+        ("sudden ends under 5 kHz, not found", "steep missed", None),
+        ("phone band and 300 Hz steep, low end not found", "low missed", None),
+        ("5.5 kHz steep, found, not placed over 5 kHz", "5.5 placed under 5", None),
+        ("ends under 5 kHz, found, placed over 5 kHz", "placed over 5", None),
         ("good takes refused", "refused", "refused today"),
         *[(f"{x}: taken for a microphone", x, x + " today") for x in VOICES],
         ("wrong pitch, not told", "pitch", None),
         *[(f"{x}, not shifted: taken for a cut", x, x + " today") for x in NOISY],
     ]
-    md += table(out, names, ["New", "Today"]) + [
-        "",
-        "## Each version: found, and share truly shifted",
+    for name, out in outs.items():
+        md += [f"## The {name}", "", *table(out, names, ["New", "Today"]), ""]
+        md += ["What it says:", "", *says(out), ""]
+    md += [
+        "## Each version: truly shifted, and found by the simple check and today",
         "",
     ]
     md += [
-        "| Version | Takes | Shifted | Found, new | Found, today |",
+        "| Version | Takes | Shifted | Found, simple | Found, today |",
         "|---|---|---|---|---|",
     ]
     for x in CUT + LOW:
-        for (g, l), c in out.items():
+        for (g, l), c in simple.items():
             a, b, m = c["found " + x], c[f"found {x} today"], c["moved " + x]
             md.append(
                 f"| {x} | {'female' if g == 'F' else 'male'}, {l}, {tens(a)} | {share(m)} | "
@@ -278,7 +399,7 @@ def main():
     for c in sorted({r["corpus"] for r in rows}):
         part, _, _ = score([r for r in rows if r["corpus"] == c], rule.decide, lab)
         md += ["", f"## Good takes refused, {S.CORPUS[c]}", ""]
-        md += table(part, [names[1]], ["New", "Today"])
+        md += table(part, [names[5]], ["Simple", "Today"])
     if room:
         for r in room:
             r["new"] = rule.decide(r["f"])
@@ -310,11 +431,11 @@ def main():
     with open(out_md, "w") as f:
         f.write("\n".join(md) + "\n")
     with open(out_json, "w") as f:
-        json.dump(
-            {k: {"holds": ok and j, "judged": j} for k, (ok, j) in v.items()},
-            f,
-            indent=1,
-        )
+        tell = lambda x: {
+            k: {"holds": bool(ok and j), "judged": bool(j)} for k, (ok, j) in x.items()
+        }
+        js = {"taken": taken, "as first registered": tell(old)}
+        json.dump(js | {name: tell(x) for name, x in v.items()}, f, indent=1)
 
 
 if __name__ == "__main__":

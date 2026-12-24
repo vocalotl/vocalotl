@@ -1,0 +1,62 @@
+name: app-pipeline-takes
+
+# The app's measuring against the batch pipeline on about 60 public development readings (VCTK, LibriSpeech dev):
+# bench/apppipeline. Prints a table of differences per measurement to the job log and summary; uploads nothing.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Rust toolchain, the dsp WASM and the pipeline
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          (cd crates/dsp && cargo build --release --target wasm32-unknown-unknown)
+          (cd crates/pipeline && cargo build --release --bin vocalotl-cues)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The app's code and data
+        working-directory: app
+        run: npm ci && npm run prepare-data
+      - name: Python, ffmpeg, CMUdict (pinned by sha256)
+        run: |
+          sudo python3 -m pip install --quiet --break-system-packages pyarrow "numpy>=2,<2.8"
+          command -v ffmpeg || (sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg)
+          curl -sSL --fail --retry 5 -o cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict
+          echo "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22  cmudict.dict" | sha256sum -c -
+      - name: Readings
+        env:
+          CMUDICT: ${{ github.workspace }}/cmudict.dict
+        run: |
+          set -euo pipefail
+          python3 -I -c "
+          import json, sys
+          sys.path.insert(0, 'bench/apppipeline')
+          import devtakes
+          json.dump({'vctk': {'explore': devtakes.speakers('vctk'), 'confirm': []}}, open('vl.json', 'w'))"
+          for i in 1 2 3 4 5 6; do python3 -I bench/rejection/fetch_vctk.py vl.json vw 48000 > fetch.log 2>&1 && break; tail -2 fetch.log; sleep $((60 * i)); done
+          tail -1 fetch.log
+          python3 -I bench/apppipeline/devtakes.py vctk vw work
+          for s in dev-clean dev-other; do
+            for i in 1 2 3; do python3 -I bench/apppipeline/devtakes.py libri "$s" "work-$s" && break; rm -rf "work-$s"; sleep $((60 * i)); done
+            cat "work-$s/manifest.jsonl" >> work/manifest.jsonl
+          done
+      - name: Compare
+        run: |
+          set -o pipefail
+          BIN=$(find "$PWD" -type f -perm -u+x -name vocalotl-cues -path '*release*' | head -1)
+          node bench/apppipeline/compare.mjs work "$BIN" cmudict.dict | tee table.md
+          cat table.md >> "$GITHUB_STEP_SUMMARY"

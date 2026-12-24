@@ -1,0 +1,47 @@
+{
+ "note": "Kept privately since 2026-12-24 (vocalotl/vocalotl-data, from-public/). data/private_files.py puts them back in a private run.",
+ "files": [
+  {
+   "path": "data/splits/m3_speakers_commonvoice.json",
+   "sha256": "dfc0c3bf7400ea38dd5f5c5171e1ec5e8f50a829ecbf0b8714436e2f723b35b9",
+   "git_blob": "b5a5dc5c3d080acbcda493a325aefed94815fced",
+   "bytes": 1361564
+  },
+  {
+   "path": "data/splits/m3_speakers_commonvoice_base.json",
+   "sha256": "d51e03dd772495d5820b81b63a3b014b047b2885cba5005a3053a6438b87c40a",
+   "git_blob": "51207ac45d056d71294db03134f617d39e1862f0",
+   "bytes": 1358686
+  },
+  {
+   "path": "data/splits/rosters_commonvoice.tsv",
+   "sha256": "7bca95adbf2ea132469ccc11550e9b267d3a1dc6fbbf14db662bcf7cd1a2a82c",
+   "git_blob": "0339f5f83496027083d663db12bfa0ea19b07f8f",
+   "bytes": 520873
+  },
+  {
+   "path": "data/validation/band_limited_commonvoice.json",
+   "sha256": "399705d31e8d0340eb05e0cb6e057c4cf1fc7ce252821a57ba22ef29bae7109a",
+   "git_blob": "3f011be56a412d43b59bf47d9335e2162b5ab9fd",
+   "bytes": 6118
+  },
+  {
+   "path": "bench/real/m3b_test_list_v3_commonvoice.json",
+   "sha256": "857e0ca3d572083f4800121d585ff76e1f5bb004ec4e14f7b1e1cf2141ba1187",
+   "git_blob": "6c347270122a250a955c010f663750316e03365f",
+   "bytes": 6081
+  },
+  {
+   "path": "data/cues/commonvoice.speakers.v21.public.jsonl",
+   "sha256": "289f701817a9a5d6c57b3ff5bee19af5c85f13ee2d4d7716ca3a1a4e5bdf9227",
+   "git_blob": "b8b0aef01384e01e38091fdc1139ab6a18712331",
+   "bytes": 28092103
+  },
+  {
+   "path": "data/cues/commonvoice.speakers.v3.public.jsonl",
+   "sha256": "bb5f977ec923a781ef59337e1bc7817b87b58e10816d7e16461922958f082657",
+   "git_blob": "5f705fd8a74957b3f658b07b998f922a109b49e3",
+   "bytes": 28720529
+  }
+ ]
+}

@@ -139,7 +139,8 @@
         aria-current={current(r.id)}
         data-testid="nav-{r.id}"
       >
-        <span class="pill"><Ic size={22} aria-hidden="true" /></span>{r.label}
+        <span class="pill"><Ic size={22} aria-hidden="true" /></span
+        ><span class="word">{r.label}</span>
       </a>
     {/each}
     <button
@@ -167,7 +168,8 @@
         aria-current={current(r.id)}
         data-testid="nav-{r.id}"
       >
-        <span class="pill"><Ic size={22} aria-hidden="true" /></span>{r.label}
+        <span class="pill"><Ic size={22} aria-hidden="true" /></span
+        ><span class="word">{r.label}</span>
       </a>
     {/each}
   </nav>
@@ -312,9 +314,9 @@
 
   /* ---------- tab bar (< 640 px) ---------- */
   .tabbar {
-    /* five equal tabs; when their words do not fit in one row (large text), they take a second one */
+    /* five equal tabs in one row */
+    container-type: inline-size;
     display: flex;
-    flex-wrap: wrap;
     position: fixed;
     left: 0;
     right: 0;
@@ -328,7 +330,7 @@
   .tab {
     flex: 1 1 0;
     padding-inline: 0; /* a button's own padding would widen its share */
-    min-width: max-content;
+    min-width: 0;
     min-height: 63px;
     display: flex;
     flex-direction: column;
@@ -396,5 +398,35 @@
   }
   .reclbl {
     margin-top: 34px;
+  }
+  /* The words do not fit side by side (large text, a narrow screen): only the current page is written out, the other
+     names are read and not seen. */
+  @container (max-width: 19rem) {
+    .tab:not([aria-current="page"]) .word,
+    .reclbl {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    /* the icons stay level, whether a word stands under one or not */
+    .tab {
+      position: relative;
+      justify-content: flex-start;
+      padding-block: var(--sp-2);
+    }
+    /* the current page's word may be wider than its tab: it grows toward the middle from the outer ones */
+    .word {
+      white-space: nowrap;
+    }
+    .tab[aria-current="page"]:first-child {
+      align-items: flex-start;
+    }
+    .tab[aria-current="page"]:last-child {
+      align-items: flex-end;
+    }
   }
 </style>

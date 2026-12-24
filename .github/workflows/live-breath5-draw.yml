@@ -30,6 +30,10 @@ jobs:
           persist-credentials: false
       - name: Tests (synthetic)
         run: python3 -m pip install --quiet numpy && python3 bench/livebreath4/test_draw28.py && python3 bench/livebreath5/test_draw5.py
+      - name: Private files back at their paths (data/private_files.json; runner only)
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: python3 -I data/private_files.py restore
       - name: Draw and extract (counts only in the log)
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}

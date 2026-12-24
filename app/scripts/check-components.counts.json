@@ -441,8 +441,7 @@
   },
   "design/AppNav.svelte": {
     "typed-colour": 2,
-    "typed-space": 3,
-    "typed-size": 7
+    "typed-space": 3
   },
   "design/Button.svelte": {
     "typed-shadow": 1
