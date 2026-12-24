@@ -90,6 +90,7 @@
 }
 
 .g-obj {
+  flex-wrap: wrap;
   display: inline-flex;
   background: var(--surface-2);
   border-radius: var(--r-full);
@@ -242,7 +243,7 @@
 }
 .g-cue {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 12.5rem minmax(0, 1fr);
   gap: var(--sp-3) var(--sp-5);
   padding: var(--sp-4) 0;
   align-items: start;
@@ -279,7 +280,7 @@
 }
 @media (max-width: 639px) {
   .g-cue {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--sp-3);
   }
 }
@@ -290,7 +291,7 @@
 }
 .g-row {
   display: grid;
-  grid-template-columns: 28px 130px minmax(0, 1fr) auto;
+  grid-template-columns: 28px 8.125rem minmax(0, 1fr) auto;
   gap: var(--sp-3);
   align-items: center;
   padding: var(--sp-3) 0;
@@ -315,7 +316,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
+  min-height: 24px;
   padding: 0 var(--sp-2);
   border-radius: var(--r-full);
   font-size: var(--fs-xs);

@@ -66,6 +66,9 @@ export const SESSION = {
   },
 };
 
+/** The same session, dated `createdAt`. */
+export const heardSession = (createdAt: string) => ({ ...SESSION, createdAt });
+
 /** null: a first visit, no choice made. */
 export async function start(
   page: Page,

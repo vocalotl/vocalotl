@@ -177,7 +177,7 @@
     display: flex;
     align-items: center;
     gap: var(--sp-2);
-    height: 36px;
+    min-height: 36px;
   }
   .ico {
     display: grid;
@@ -261,5 +261,8 @@
     font-size: 12px;
     font-weight: 600;
     fill: var(--text);
+  }
+  :global([data-large-text]) .hd {
+    flex-wrap: wrap;
   }
 </style>

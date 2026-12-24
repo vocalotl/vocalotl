@@ -174,9 +174,6 @@
     font-weight: var(--fw-semibold);
   }
   .sub-t {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     font-size: var(--fs-sm);
     color: var(--text-muted);
   }
@@ -201,5 +198,12 @@
     .locate {
       display: none;
     }
+  }
+  :global([data-large-text]) .li {
+    flex-wrap: wrap;
+  }
+  :global([data-large-text]) .txt {
+    flex: 1 1 0;
+    min-width: min(4.5rem, 100%);
   }
 </style>

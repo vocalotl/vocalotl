@@ -282,4 +282,7 @@
       min-width: 5.5rem;
     }
   }
+  :global([data-large-text]) .vqhead {
+    flex-wrap: wrap;
+  }
 </style>

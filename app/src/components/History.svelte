@@ -308,4 +308,13 @@
       display: none;
     }
   }
+  /* large text, or a phone too narrow for a row: it takes a second line */
+  :global([data-large-text]) .li {
+    flex-wrap: wrap;
+  }
+  @media (max-width: 359px) {
+    .li {
+      flex-wrap: wrap;
+    }
+  }
 </style>

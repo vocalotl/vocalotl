@@ -70,7 +70,7 @@
   }
   .rates li {
     display: grid;
-    grid-template-columns: 8.5em 1fr 3em;
+    grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr) 3em;
     align-items: center;
     gap: var(--sp-3);
   }
