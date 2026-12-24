@@ -45,13 +45,13 @@ jobs:
           python3 -I -c "
           import json, sys
           sys.path.insert(0, 'bench/apppipeline')
-          import takes
-          json.dump({'vctk': {'explore': takes.speakers('vctk'), 'confirm': []}}, open('vl.json', 'w'))"
+          import devtakes
+          json.dump({'vctk': {'explore': devtakes.speakers('vctk'), 'confirm': []}}, open('vl.json', 'w'))"
           for i in 1 2 3 4 5 6; do python3 -I bench/rejection/fetch_vctk.py vl.json vw 48000 > fetch.log 2>&1 && break; tail -2 fetch.log; sleep $((60 * i)); done
           tail -1 fetch.log
-          python3 -I bench/apppipeline/takes.py vctk vw work
+          python3 -I bench/apppipeline/devtakes.py vctk vw work
           for s in dev-clean dev-other; do
-            for i in 1 2 3; do python3 -I bench/apppipeline/takes.py libri "$s" "work-$s" && break; rm -rf "work-$s"; sleep $((60 * i)); done
+            for i in 1 2 3; do python3 -I bench/apppipeline/devtakes.py libri "$s" "work-$s" && break; rm -rf "work-$s"; sleep $((60 * i)); done
             cat "work-$s/manifest.jsonl" >> work/manifest.jsonl
           done
       - name: Compare

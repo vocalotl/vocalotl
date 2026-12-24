@@ -1,7 +1,7 @@
 """One long reading per public development speaker, with its text: the input of compare.mjs.
 
-    python3 -I takes.py vctk  WORK OUT     # WORK from bench/rejection/fetch_vctk.py ... 48000
-    python3 -I takes.py libri SUBSET OUT   # dev-clean or dev-other, from OpenSLR
+    python3 -I devtakes.py vctk  WORK OUT     # WORK from bench/rejection/fetch_vctk.py ... 48000
+    python3 -I devtakes.py libri SUBSET OUT   # dev-clean or dev-other, from OpenSLR
 
 The speakers are the first of the narrow-band study's list that are not test speakers of data/splits/m3_speakers.json;
 the takes are that study's long takes (bench/bandheard/readings.py)."""
