@@ -11,6 +11,7 @@ import {
   type M3Cue,
   type M3Model,
 } from './m3';
+import { WIDENING } from './voiceRange';
 
 export interface Range {
   lo: number;
@@ -19,6 +20,8 @@ export interface Range {
 export interface Heard extends Range {
   /** This take (for a map voice, all its speech). */
   at: number;
+  /** The middle half of the takes (25th to 75th percentile of the same draws as the ends). */
+  mid?: Range;
 }
 /** Per voice, aligned with the reference table; `at`, `lo`, `hi` are null when less certain. */
 export interface HeardTable {
@@ -26,6 +29,9 @@ export interface HeardTable {
   at: (number | null)[];
   lo: (number | null)[];
   hi: (number | null)[];
+  /** The middle half: both columns or neither; for a voice, `at`, `lo`, `hi`, `q1`, `q3` are null together. */
+  q1?: (number | null)[];
+  q3?: (number | null)[];
 }
 
 /** A voice of the table: its result, null when less certain, undefined when the table has none. */
@@ -36,7 +42,11 @@ export function heardOf(
   if (!t || !(i >= 0 && i < t.less.length)) return undefined;
   const [at, lo, hi] = [t.at[i], t.lo[i], t.hi[i]];
   if (t.less[i] || at === null || lo === null || hi === null) return null;
-  return { at, lo, hi };
+  const q1 = t.q1?.[i];
+  const q3 = t.q3?.[i];
+  return typeof q1 === 'number' && typeof q3 === 'number'
+    ? { at, lo, hi, mid: { lo: q1, hi: q3 } }
+    : { at, lo, hi };
 }
 
 /** The range has both sides of the middle in it. */
@@ -70,15 +80,19 @@ export function rangeText(r: Range): string {
   const b = place(r.hi);
   return `${a === b ? a : `from ${a} to ${b}`}, ${share(r)} % of the scale`;
 }
-/** The headline, from the range alone: where the bar lies against the middle mark. */
-export function rangeTitle(r: Range): string {
-  if (share(r) >= 50) return 'Wide range';
-  if (r.lo > 0.2) return 'May sound feminine';
-  if (r.hi < -0.2) return 'May sound masculine';
-  const feminine = r.lo >= 0 ? 1 : r.hi <= 0 ? 0 : r.hi / (r.hi - r.lo);
-  // a side is named alone only if the bar does not reach past the middle to the other one
-  if (feminine >= 2 / 3 && r.lo >= -0.2) return 'Ambiguous to feminine';
-  if (feminine <= 1 / 3 && r.hi <= 0.2) return 'Masculine to ambiguous';
+/** The part of the scale a position is in: -1 masculine, 0 ambiguous, 1 feminine. */
+export const partOf = (x: number) => (x < -0.2 ? -1 : x > 0.2 ? 1 : 0);
+/** The headline names the parts of the scale that the range covers; when it covers all three, the point decides. A range
+ *  over half the scale or more says only that. */
+export function rangeTitle(h: Heard): string {
+  if (share(h) >= 50) return 'Wide range';
+  const lo = partOf(h.lo);
+  const hi = partOf(h.hi);
+  if (lo === hi)
+    return lo ? `May sound ${lo > 0 ? 'feminine' : 'masculine'}` : 'Ambiguous';
+  const at = partOf(h.at);
+  if (lo === 0 || (hi === 1 && at === 1)) return 'Ambiguous to feminine';
+  if (hi === 0 || at === -1) return 'Masculine to ambiguous';
   return 'Ambiguous';
 }
 /** Your take and its range, for a screen reader. */
@@ -122,13 +136,15 @@ function quantile(sorted: Float64Array, q: number): number {
 }
 
 /** The 5th to 95th percentile position of this recording's cues plus one session's cross-session error (Σ_e, `take_error` of
- *  data/app/constants.json, in the model's standardised units), less-certain draws left out; null if none is left. */
+ *  data/app/constants.json, in the model's standardised units, widened by `WIDENING`), and the middle half, less-certain
+ *  draws left out; null if none is left. */
 export function takeSpan(
   m: M3Model,
   values: Record<M3Cue, number>,
   vLnS: number,
   sigma: number[][] = take_error,
-): Range | null {
+  widening = WIDENING,
+): (Range & { mid: Range }) | null {
   const cues = m.cues as M3Cue[];
   const { center, scale } = m.standardisation;
   const k = cues.length;
@@ -142,19 +158,23 @@ export function takeSpan(
   let count = 0;
   for (let n = 0; n < DRAWS; n++) {
     for (let i = 0; i < k; i++) {
-      let v = at[i];
+      let v = 0;
       for (let j = 0; j <= i; j++) v += L[i][j] * z[n * k + j];
-      x[i] = v;
+      x[i] = at[i] + widening * v;
     }
     const llr = llrOf(x);
     if (!Number.isNaN(llr)) kept[count++] = onSide(llr, typical);
   }
   if (!count) return null;
   const sorted = kept.subarray(0, count).sort();
-  return { lo: quantile(sorted, 0.05), hi: quantile(sorted, 0.95) };
+  const between = (q: number) => ({
+    lo: quantile(sorted, q),
+    hi: quantile(sorted, 1 - q),
+  });
+  return { ...between(0.05), mid: between(0.25) };
 }
 
-/** Your own recording: this take's position and the range. */
+/** Your own recording: this take's position, the range and its middle half. */
 export function takeHeard(
   m: M3Model,
   values: Record<M3Cue, number>,
@@ -165,5 +185,12 @@ export function takeHeard(
     typicalLlr(m, values, vLnS),
   );
   // every draw less certain: nothing to spread, so only the take is marked
-  return { at, ...(takeSpan(m, values, vLnS) ?? { lo: at, hi: at }) };
+  return {
+    at,
+    ...(takeSpan(m, values, vLnS) ?? {
+      lo: at,
+      hi: at,
+      mid: { lo: at, hi: at },
+    }),
+  };
 }

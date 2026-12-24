@@ -112,15 +112,21 @@ describe('the drawn scale and its words', () => {
   it('counts exactly 0.2 as the middle in the headline as in the words', () => {
     expect(place(0.2)).toBe('ambiguous');
     expect(place(-0.2)).toBe('ambiguous');
-    expect(rangeTitle({ lo: 0.2, hi: 1.1 })).toBe('Ambiguous to feminine');
-    expect(rangeTitle({ lo: -1.1, hi: -0.2 })).toBe('Masculine to ambiguous');
+    expect(rangeTitle({ lo: 0.2, at: 0.6, hi: 1.1 })).toBe(
+      'Ambiguous to feminine',
+    );
+    expect(rangeTitle({ lo: -1.1, at: -0.6, hi: -0.2 })).toBe(
+      'Masculine to ambiguous',
+    );
   });
   it('never headlines away a side the bar covers beyond 0.2', () => {
     const omits: string[] = [];
     for (let a = -60; a <= 60; a++)
       for (let b = a; b <= 60; b++) {
-        const r = { lo: a / 20, hi: b / 20 };
+        const r = { lo: a / 20, at: (a + b) / 40, hi: b / 20 };
         const t = rangeTitle(r);
+        // a range over all three parts is named by where its point is
+        if (r.lo < -0.2 && r.hi > 0.2) continue;
         if (
           r.lo < -0.2 &&
           /^(May sound feminine|Ambiguous to feminine)$/.test(t)
@@ -146,23 +152,20 @@ describe('the drawn scale and its words', () => {
       'This take: the feminine side. Possible range: the feminine side, 20 % of the scale.',
     );
   });
-  it('headlines a range by where it lies against the middle', () => {
-    const title = (lo: number, hi: number) => rangeTitle({ lo, hi });
+  it('names the parts of the scale a range covers, and lets the point decide when it covers all three', () => {
+    const title = (lo: number, hi: number, at = (lo + hi) / 2) =>
+      rangeTitle({ lo, at, hi });
     expect(title(-0.7, 0.8)).toBe('Wide range'); // half the scale
     expect(title(-0.7, 0.75)).not.toBe('Wide range');
     expect(title(0.21, 1.1)).toBe('May sound feminine');
     expect(title(-1.1, -0.21)).toBe('May sound masculine');
+    expect(title(-0.2, 0.2)).toBe('Ambiguous');
     expect(title(0.19, 1.1)).toBe('Ambiguous to feminine');
-    expect(title(-0.2, 0.41)).toBe('Ambiguous to feminine'); // two thirds
-    expect(title(-0.2, 0.39)).toBe('Ambiguous');
-    expect(title(-0.41, 0.2)).toBe('Masculine to ambiguous'); // two thirds
-    expect(title(-0.39, 0.2)).toBe('Ambiguous');
-    // most of the bar on one side, but it reaches past the middle on the other
-    expect(title(-0.3, 0.9)).toBe('Ambiguous');
-    expect(title(-0.9, 0.3)).toBe('Ambiguous');
-    expect(title(-0.4, 0.4)).toBe('Ambiguous');
-    expect(title(1.7, 2.4)).toBe('May sound feminine'); // wholly past an end
-    expect(title(-2.4, -1.7)).toBe('May sound masculine');
+    expect(title(-0.2, 0.21)).toBe('Ambiguous to feminine'); // two parts, however little of the second
+    expect(title(-0.21, 0.2)).toBe('Masculine to ambiguous');
+    expect(title(-0.41, 0.6, 0.5)).toBe('Ambiguous to feminine'); // all three
+    expect(title(-0.6, 0.41, -0.5)).toBe('Masculine to ambiguous');
+    expect(title(-0.5, 0.5, 0.1)).toBe('Ambiguous');
   });
 });
 
@@ -207,16 +210,22 @@ describe('takeSpan (one take of your own recording)', () => {
     expect(middle.hi).toBeGreaterThan(0);
     const lop = span(0.68);
     expect(lop.lo).toBeGreaterThan(middle.lo);
-    expect(rangeTitle(lop)).toBe('Ambiguous to feminine');
+    expect(rangeTitle({ ...lop, at: (lop.lo + lop.hi) / 2 })).toBe(
+      'Ambiguous to feminine',
+    );
     const clear = span(0.95);
-    expect(rangeTitle(clear)).toBe('May sound feminine');
+    expect(rangeTitle({ ...clear, at: (clear.lo + clear.hi) / 2 })).toBe(
+      'May sound feminine',
+    );
     expect(share(middle)).toBeLessThan(40);
   });
   it('is longer when pitch and resonance were not measured', () => {
     const all = share(span(0.68));
     const few = span(0.68, NO_PITCH_RES);
     expect(share(few)).toBeGreaterThan(all * 1.5);
-    expect(rangeTitle(few)).toBe('Wide range');
+    expect(rangeTitle({ ...few, at: (few.lo + few.hi) / 2 })).toBe(
+      'Wide range',
+    );
   });
   it('runs past either end, and lies wholly past it for a voice far beyond the typical ones', () => {
     expect(span(1.2).hi).toBeGreaterThan(1.5);
@@ -286,7 +295,7 @@ describe('the words for a range', () => {
       points
         .filter((hi) => hi >= lo)
         .flatMap((hi) => [
-          rangeTitle({ lo, hi }),
+          rangeTitle({ lo, hi, at: (lo + hi) / 2 }),
           rangeText({ lo, hi }),
           takeText({ lo, hi, at: (lo + hi) / 2 }),
         ]),
