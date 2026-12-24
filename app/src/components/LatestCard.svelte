@@ -6,7 +6,11 @@
   import { describePitch, noteName } from '../lib/describe';
   import { partCi, type Goal, type PartId } from '../lib/goal';
   import type { Reference } from '../lib/reference';
-  import { REASON_TEXT, resonanceOf } from '../lib/quality';
+  import {
+    REASON_TEXT,
+    resonanceOf,
+    resonanceShownNotCompared,
+  } from '../lib/quality';
   import { resPct } from '../lib/resonance';
   import type { Session } from '../lib/storage';
   import Badge from '../design/Badge.svelte';
@@ -35,8 +39,8 @@
     reference: Reference | null;
     onopen: (s: Session) => void;
   } = $props();
-  // resonance the page rejects is printed, and drawn on no strip
-  const why = $derived(resonanceOf(session.result).why);
+  // resonance the page rejects is drawn hollow, with its reason, and against neither a goal nor a start
+  const left = $derived(resonanceShownNotCompared(session.result));
   const problems = $derived(
     session.result.flags.filter((f) => f.level === 'problem').length,
   );
@@ -89,9 +93,32 @@
             <p class="miss">{describePitch(c).headline}</p>
           {/if}
         </div>
-        {#if m.k === 'scale' && why}
-          <div class="strip xs muted" data-testid="home-resonance-excluded">
-            <b>Not compared</b> · {REASON_TEXT[why]}
+        {#if m.k === 'scale' && left}
+          <div class="strip" data-testid="home-resonance-excluded">
+            {#if goal}
+              <GoalStrip
+                part="sc"
+                obj="explore"
+                base={null}
+                now={left.scale}
+                ci={left.ci}
+                hollow
+              />
+            {:else}
+              <DistStrip
+                metric="scale"
+                {reference}
+                value={left.scale}
+                ci={left.ci}
+                label={m.t}
+                female={groupBands(reference, 'F', 'scale')}
+                male={groupBands(reference, 'M', 'scale')}
+                hollow
+              />
+            {/if}
+            <div class="xs muted">
+              <b>Not compared</b> · {REASON_TEXT[left.why]}
+            </div>
           </div>
         {:else if Number.isFinite(v) && goal}
           {@const pid = (m.k === 'f0' ? 'f0' : 'sc') as PartId}

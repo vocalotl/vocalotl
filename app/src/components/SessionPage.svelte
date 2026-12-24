@@ -9,7 +9,11 @@
   import { syncNow } from '../lib/drive/destination';
   import { driveUi, takeSync, type TakeSync } from '../lib/drive/store.svelte';
   import { media } from '../lib/media.svelte';
-  import { REASON_TEXT, resonanceOf } from '../lib/quality';
+  import {
+    REASON_TEXT,
+    resonanceOf,
+    resonanceShownNotCompared,
+  } from '../lib/quality';
   import { resPct } from '../lib/resonance';
   import { sessionsRev, type TakeStatus } from '../lib/sessionsStore.svelte';
   import { checkSummary, comparePair, placeOf } from '../lib/sessionview';
@@ -91,9 +95,12 @@
   const session = $derived(transient ?? at?.session ?? null);
   const cues = $derived(session?.result.cues);
   const checks = $derived(session ? checkSummary(session) : null);
-  // a recording problem that rejects resonance: the number is printed, and nothing places, ranks or draws by it
+  // a recording problem that rejects resonance: nothing places or ranks by it; its own card shows it hollow
   const res = $derived(session ? resonanceOf(session.result) : null);
   const scaleWhy = $derived(res?.why ?? null);
+  const hollow = $derived(
+    session ? resonanceShownNotCompared(session.result) : null,
+  );
 
   // The latest session is always compared with the one before it; an earlier one can close its comparison.
   const pair = $derived(at ? comparePair(at) : null);
@@ -194,9 +201,9 @@
         icon={Waves}
         unit="%"
         format={(v) => String(resPct(v))}
-        value={cues.scale}
-        ci={cues.scaleCi}
-        compared={!scaleWhy}
+        value={hollow?.scale ?? cues.scale}
+        ci={hollow?.ci ?? cues.scaleCi}
+        compared={!hollow}
         {reference}
         data-testid="resonance"
       >

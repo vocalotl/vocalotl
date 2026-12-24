@@ -46,6 +46,8 @@ A take with several failures shows the first fatal reason in this order: Too qui
 
 The sound check before the reading keeps blocking on its own set (`BLOCKING`): unchanged.
 
+**Where a rejected resonance appears (2026-12-24):** shown hollow on your own result (session card, Home latest card) and Progress, never placed on a map or used to pick voices.
+
 ## Mockup coverage
 
 Fatal: Didn't match the text, Too short, Too quiet, Too noisy, Voice Isolation on, Not enough speech (`badrec.html?s=text|short|quiet|noise|isolation|speech`). Caveat: result screen (too loud) and the Progress hollow point (`badrec-caveat.html`, `?s=progress`). Not mocked: a caveat that covers one measure only (the card would say which: same pattern, hollow on that card only) and the checks list wording.

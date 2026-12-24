@@ -1,6 +1,6 @@
 // The latest recording's resonance is rejected (a cut band, or noise): the number is still printed on its own page and in
-// lists, and no screen places, ranks or compares by
-// it; Progress draws it hollow, marked "Not compared". An earlier clean session is there to compare with.
+// lists, its own page, Home and Progress show it hollow, marked "Not compared", and no screen places it on a map or picks
+// voices by it (docs/design/bad-recordings.md). An earlier clean session is there to compare with.
 // HEARD_SHOTS=<dir> also writes screenshots.
 import { expect, test, type Page } from '@playwright/test';
 import { openMap, SESSION, start } from './support/heardSeed';
@@ -56,8 +56,14 @@ for (const [why, said] of [
       await page.goto(`./#/session/${SESSION.id}`);
       const card = page.getByTestId('resonance');
       await expect(card).toContainText(`Not compared · ${said}`);
-      await expect(card.getByTestId('dist-strip')).toHaveCount(0);
-      await expect(card).not.toContainText(/range of|between|female|male/i);
+      // the approved caveat design: the strip, with a hollow marker and a dashed range
+      await expect(card.getByTestId('you-hollow')).toHaveCount(1);
+      await expect(card.getByTestId('you-mark')).toHaveCount(0);
+      await expect(card.getByTestId('you-range')).toHaveAttribute(
+        'stroke-dasharray',
+        '4 3',
+      );
+      await expect(card.locator('.verdict')).toHaveCount(0);
       await expect(
         page.getByTestId('pitch').getByTestId('dist-strip'),
       ).toHaveCount(1);
@@ -69,16 +75,26 @@ for (const [why, said] of [
       await expect(page.getByTestId('near-by-pitch')).toHaveText(
         `${said}: near you by pitch only.`,
       );
+      await shot(page, `rejected-session-${why}`);
+
+      // Home without a goal: the same hollow marker on the card's strip
+      await page.goto('./#/');
+      const latest = page.getByTestId('home-resonance-excluded');
+      await expect(latest).toContainText(`Not compared · ${said}`);
+      await expect(latest.getByTestId('you-hollow')).toHaveCount(1);
+      await shot(page, `rejected-latest-${why}`);
     });
 
     test('Home, Progress and the goal pages', async ({ page }) => {
       await seed(page, why);
       await setGoal(page, GOAL);
       await page.goto('./#/');
-      await expect(page.getByTestId('home-resonance-excluded')).toHaveText(
-        `Not compared · ${said}`,
-      );
-      await expect(page.getByTestId('strip-sc')).toHaveCount(0);
+      const latest = page.getByTestId('home-resonance-excluded');
+      await expect(latest).toContainText(`Not compared · ${said}`);
+      // with a goal: the hollow marker alone, no start and no target
+      await expect(latest.getByTestId('strip-hollow')).toHaveCount(1);
+      await expect(latest.getByTestId('strip-start')).toHaveCount(0);
+      await expect(latest.getByTestId('strip-band')).toHaveCount(0);
       await expect(page.getByTestId('strip-f0')).toHaveCount(1);
       const row = page.getByTestId('goal-row-sc');
       await expect(row).toContainText('Not compared');
