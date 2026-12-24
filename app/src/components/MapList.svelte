@@ -69,12 +69,14 @@
   let tbl = $state<HTMLTableElement>();
   const table = $derived(!media.compact && cardW >= need);
   $effect(() => {
-    void [labels, !!user, canFav, !!heard, you];
+    void [labels, !!user, res, canFav, !!heard, you];
     need = 0;
   });
   $effect(() => {
     if (tbl && table && tbl.scrollWidth > cardW + 1) need = tbl.scrollWidth;
   });
+  // false where the page rejects your resonance: nothing of yours to print beside the others' or to differ from
+  const res = $derived(!!user && Number.isFinite(user.scale));
   const sg = (v: number, d: number) => {
     const r = Number(v.toFixed(d));
     return r === 0 ? (0).toFixed(d) : `${r < 0 ? '−' : '+'}${Math.abs(r).toFixed(d)}`;
@@ -141,7 +143,7 @@
           <th scope="col" class="r">Resonance</th>
           {#if user}
             <th scope="col" class="vs">Pitch vs you</th>
-            <th scope="col" class="vs">Resonance vs you</th>
+            {#if res}<th scope="col" class="vs">Resonance vs you</th>{/if}
           {/if}
           {#if heard}<th scope="col">Heard as</th>{/if}
           <th scope="col">Clip</th>
@@ -156,8 +158,8 @@
             {#if canFav}<td></td>{/if}
             <td><span class="youm"><GroupMark group="you" /></span></td>
             <td class="r"><b>{user.f0.toFixed(0)}</b> Hz</td>
-            <td class="r"><b>{resPct(user.scale)}</b> %</td>
-            <td colspan="2"><b>You</b></td>
+            <td class="r">{#if res}<b>{resPct(user.scale)}</b> %{:else}<span class="sr-only">Not compared</span><span aria-hidden="true">–</span>{/if}</td>
+            <td colspan={res ? 2 : 1}><b>You</b></td>
             {#if heard}<td class="hd">{@render youCell()}</td>{/if}
             <td></td>
             {#if labels}<td></td>{/if}
@@ -179,7 +181,7 @@
             <td class="r"><b>{resPct(r.scale)}</b> %</td>
             {#if user}
               <td><b>{sg(r.st[0], 1)}</b> <span class="muted">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></td>
-              <td><b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></td>
+              {#if r.sc}<td><b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></td>{/if}
             {/if}
             {#if heard}<td class="hd">{@render heardCell(r.i)}</td>{/if}
             <td>
@@ -200,7 +202,7 @@
         <div class="li" data-testid="list-you">
           <span class="youm"><GroupMark group="you" /></span>
           <div class="body">
-            <div class="main-t num">You <span class="xs muted nw">{user.f0.toFixed(0)} Hz · {resPct(user.scale)} %</span></div>
+            <div class="main-t num">You <span class="xs muted nw">{user.f0.toFixed(0)} Hz{res ? ` · ${resPct(user.scale)} %` : ''}</span></div>
             {#if heard && you !== undefined}
               <div class="hline"><span class="hic"><Ear size={14} aria-hidden="true" /></span><div class="g">{@render youCell()}</div></div>
             {/if}
@@ -219,7 +221,7 @@
             <div class="main-t num"><span class="nw">{r.f0.toFixed(0)} Hz · {resPct(r.scale)} %</span>{#if labels}<span class="xs muted">{` ${r.label}`}</span>{/if}</div>
             {#if user}
               <div class="xs num">Pitch <b>{sg(r.st[0], 1)}</b> <span class="muted nw">{sg(r.st[1], 1)} to {sg(r.st[2], 1)} st</span></div>
-              <div class="xs num">Resonance <b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted nw">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></div>
+              {#if r.sc}<div class="xs num">Resonance <b>{sg(r.sc[0] * 100, 0)}</b> <span class="muted nw">{sg(r.sc[1] * 100, 0)} to {sg(r.sc[2] * 100, 0)} pts</span></div>{/if}
             {/if}
             {#if heard}
               <div class="hline"><span class="hic"><Ear size={14} aria-hidden="true" /></span><div class="g">{@render heardCell(r.i)}</div></div>

@@ -78,7 +78,7 @@
   );
   const val = (s: Session | null, p: PartId) => {
     if (!s) return null;
-    const v = partValue(s.result.cues, p);
+    const v = partValue(s.result, p);
     return Number.isFinite(v) && v > 0 ? v : null;
   };
   const day = (t: string) => dateText(t, { weekday: true });
@@ -202,8 +202,8 @@
                 obj={g.obj[p]}
                 base={val(sl.base, p)}
                 now={val(sl.now, p)}
-                ci={sl.now ? partCi(sl.now.result.cues, p) : null}
-                baseCi={sl.base ? partCi(sl.base.result.cues, p) : null}
+                ci={sl.now ? partCi(sl.now.result, p) : null}
+                baseCi={sl.base ? partCi(sl.base.result, p) : null}
                 hasFavs={(p === 'f0' || p === 'sc') && favVoices.length > 0}
                 onaim={(a) => aim(p, a)}
                 onband={(lo, hi) => band(p, lo, hi)}
@@ -230,8 +230,8 @@
                 ? {
                     f0: nowV.f0,
                     sc: nowV.sc,
-                    f0ci: partCi(sl.now.result.cues, 'f0'),
-                    scci: partCi(sl.now.result.cues, 'sc'),
+                    f0ci: partCi(sl.now.result, 'f0'),
+                    scci: partCi(sl.now.result, 'sc'),
                   }
                 : null
             }

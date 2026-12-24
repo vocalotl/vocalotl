@@ -9,7 +9,7 @@
   import { syncNow } from '../lib/drive/destination';
   import { driveUi, takeSync, type TakeSync } from '../lib/drive/store.svelte';
   import { media } from '../lib/media.svelte';
-  import { excludedReason, REASON_TEXT } from '../lib/quality';
+  import { REASON_TEXT, resonanceOf } from '../lib/quality';
   import { resPct } from '../lib/resonance';
   import { sessionsRev, type TakeStatus } from '../lib/sessionsStore.svelte';
   import { checkSummary, comparePair, placeOf } from '../lib/sessionview';
@@ -91,10 +91,9 @@
   const session = $derived(transient ?? at?.session ?? null);
   const cues = $derived(session?.result.cues);
   const checks = $derived(session ? checkSummary(session) : null);
-  // a recording problem that leaves resonance out of comparisons, trends and goals (the number itself is still shown)
-  const scaleWhy = $derived(
-    session ? excludedReason(session.result, 'scale') : null,
-  );
+  // a recording problem that rejects resonance: the number is printed, and nothing places, ranks or draws by it
+  const res = $derived(session ? resonanceOf(session.result) : null);
+  const scaleWhy = $derived(res?.why ?? null);
 
   // The latest session is always compared with the one before it; an earlier one can close its comparison.
   const pair = $derived(at ? comparePair(at) : null);
@@ -197,6 +196,7 @@
         format={(v) => String(resPct(v))}
         value={cues.scale}
         ci={cues.scaleCi}
+        compared={!scaleWhy}
         {reference}
         data-testid="resonance"
       >
@@ -222,9 +222,10 @@
         {reference}
         user={{
           f0: cues.f0MedianHz,
-          scale: cues.scale,
+          scale: res!.scale,
           f0Ci: cues.f0MedianCi,
-          ci: cues.scaleCi,
+          ci: res!.ci ?? [NaN, NaN],
+          why: scaleWhy,
         }}
         youLabel={fresh ? 'You' : dateText(session.createdAt)}
       />
@@ -232,7 +233,8 @@
         <NearVoices
           {reference}
           f0={cues.f0MedianHz}
-          scale={cues.scale}
+          scale={res!.scale}
+          why={scaleWhy}
           sessionId={session.id}
           title={fresh ? 'Voices near you' : 'Voices near this session'}
         />

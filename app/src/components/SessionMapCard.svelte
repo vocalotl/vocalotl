@@ -1,6 +1,7 @@
 <script lang="ts">
   // The map preview of a session page: this session among the comparison voices, with a link to the map focused on it.
   import type { MapUser } from '../lib/mapgeom';
+  import { REASON_TEXT } from '../lib/quality';
   import type { Reference } from '../lib/reference';
   import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
@@ -50,10 +51,17 @@
     {href}
     {youLabel}
   />
+  {#if user.why}
+    <p class="small muted" data-testid="not-placed">
+      {REASON_TEXT[user.why]}, so you are not on the map.
+    </p>
+  {/if}
   <div class="legend">
     <span><GroupMark group="female" />Female</span>
     <span><GroupMark group="male" />Male</span>
-    <span><GroupMark group="you" />&nbsp;{youLabel}</span>
+    {#if !user.why}
+      <span><GroupMark group="you" />&nbsp;{youLabel}</span>
+    {/if}
   </div>
 </Card>
 

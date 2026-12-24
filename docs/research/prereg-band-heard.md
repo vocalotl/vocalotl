@@ -84,3 +84,14 @@ People are resampled for medians (2,000 draws, seed 20261223); Wilson intervals 
 ## Limits
 
 Filters and codecs, not real devices; no noise suppression or gain control, which phone links also have. Readers of texts, mostly with typical voices for their label. Two groups by corpus label; nothing here speaks for people outside them. A narrow band together with noise is not tested.
+
+## Amendment 1 (2026-12-24, after the first scoring, before any of the new takes was built)
+
+**What went wrong.** The first run (51461951483, commit of the registration) left about 210 female takes per length. Criterion 3 needs 250 in each label group to be judged (4 % must be at least 10 people). So it could be judged for no set, not even for all seven at full band, and by the rule above nothing passed. That is a fault of the size planned here, not a finding. The first results have been seen:
+
+- Under 5 kHz every set fails criteria 1 or 2 somewhere, by far. Nothing below can change "no estimate" there.
+- From 5 to 8 kHz "s" fails on its own at 5.5 kHz, all seven are pushed by -0.12 to -0.14 in the female group, and leaving out "s" was inside every limit that could be judged. This is the one open decision.
+
+**What is added.** The next 120 female and 60 male speakers of LibriSpeech train-clean-360 in the same seeded order (development folds, in no locked list), measured by the same code; `speakers.json` key `more`, workflow input `first_run`. All limits, sets and the decision rule stay as they are. The decision is made on all takes together. Because the first part had been seen, the new speakers are also scored alone (`bandheard_new`), and set 2 is recommended only if it does not fail criterion 1, 2 or 4 there. A set that passes on all takes but fails there is reported as not settled.
+
+**One change in the scoring code**, in how a verdict is named: a set that fails criterion 1 or 2 is now "no" even where criterion 3 cannot be judged; before it was "too few". No set can pass by this.

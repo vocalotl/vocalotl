@@ -30,7 +30,9 @@ export class Announcer {
   }
 }
 
-/** Shows a value only after it has held for `holdMs`, so a pill does not flicker at a band edge. */
+/** Shows a value only after it has held for `holdMs`, so a pill does not flicker at a band edge. Values that are the
+ *  `same` differ only in what rides along (the number beside a status): that follows at once, and waits while another
+ *  status has yet to hold, so the two are never of different moments. */
 export class Settle<T> {
   #cand: T;
   #since = 0;
@@ -38,17 +40,16 @@ export class Settle<T> {
   constructor(
     initial: T,
     private readonly holdMs = 300,
+    private readonly same: (a: T, b: T) => boolean = Object.is,
   ) {
     this.#cand = initial;
     this.#shown = initial;
   }
   update(v: T, nowMs: number): T {
-    if (v !== this.#cand) {
-      this.#cand = v;
-      this.#since = nowMs;
-    }
-    if (this.#cand !== this.#shown && nowMs - this.#since >= this.holdMs)
-      this.#shown = this.#cand;
+    if (!this.same(v, this.#cand)) this.#since = nowMs;
+    this.#cand = v;
+    if (this.same(v, this.#shown) || nowMs - this.#since >= this.holdMs)
+      this.#shown = v;
     return this.#shown;
   }
 

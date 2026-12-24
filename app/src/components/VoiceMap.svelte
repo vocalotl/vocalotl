@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { REASON_TEXT } from '../lib/quality';
   import { resPct, fmtRes } from '../lib/resonance';
   // The map page body (design v3 step 5): title and view switch, filter chips, the zoomable plot with its toolbar (overview,
   // zoom, reset, find me), the legend, the inspector (side panel or phone sheet) and the table view. `variant="preview"` is
@@ -71,7 +72,9 @@
   // The table arrives as deep reactive state from the app; the map reads it thousands of times per frame, so it works on a
   // plain copy.
   const reference = $derived($state.snapshot(given_ref) as Reference);
-  // No pitch (too little steady voice) or no scale: you are absent from the map, with a note.
+  // With a pitch you are compared (the list, the inspector): by pitch alone where the page rejects the resonance.
+  const near = $derived(given && Number.isFinite(given.f0) ? given : undefined);
+  // No pitch (too little steady voice) or no resonance: you are not placed on the map, with a note.
   const user = $derived(
     given && Number.isFinite(given.f0) && Number.isFinite(given.scale)
       ? given
@@ -100,7 +103,7 @@
     perception.setting === 'off' ? undefined : reference.heard,
   );
   const yours = $derived(
-    heard && user && perception.setting === 'on' ? you : undefined,
+    heard && near && perception.setting === 'on' ? you : undefined,
   );
   let between = $state(false);
   const goal = $derived(goalState.goal);
@@ -209,8 +212,12 @@
       <Segmented label="View" bind:value={view} options={VIEWS} />
     </header>
     {#if given && !user}
-      <p class="small muted" role="note">
-        Your pitch could not be measured, so you are not on the map.
+      <p class="small muted" role="note" data-testid="not-placed">
+        {
+          near?.why
+            ? `${REASON_TEXT[near.why]}, so you are not on the map.`
+            : 'Your pitch could not be measured, so you are not on the map.'
+        }
       </p>
     {:else if !user}
       <p class="small muted">
@@ -407,7 +414,7 @@
       <MapList
         {reference}
         {mask}
-        {user}
+        user={near}
         favs={favClips}
         canFav={!!goal}
         {labels}
@@ -425,7 +432,7 @@
     bind:this={inspector}
     bind:height={inspectorH}
     {reference}
-    {user}
+    user={near}
     {hasAudio}
     {selected}
     sheet={media.compact}

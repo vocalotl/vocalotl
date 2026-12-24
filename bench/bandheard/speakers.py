@@ -4,7 +4,8 @@
 
 Development folds (0-4) of data/splits/m3_speakers.json, never named in a locked list (bench/real/lists.py), not in
 data/validation/exclusions.json. VCTK: all of bench/recfx/speakers.json. LibriSpeech: every such speaker of dev-clean, dev-other,
-test-clean and test-other, and 40 per label of train-clean-360 in the order of sha256("20261223:bandheard:<speaker>")."""
+test-clean and test-other, and 40 per label of train-clean-360 in the order of sha256("20261223:bandheard:<speaker>").
+"more" (Amendment 1): the next 120 female and 60 male speakers of train-clean-360 in the same order."""
 
 import hashlib, json, os, sys
 
@@ -14,6 +15,7 @@ import lists  # noqa: E402
 
 SMALL = ("dev-clean", "dev-other", "test-clean", "test-other")
 BIG, PER_LABEL = "train-clean-360", 40
+MORE = {"F": 120, "M": 60}
 
 
 def load(p):
@@ -42,6 +44,7 @@ def main():
             if f"vctk/{s}" in ok
         },
         "librispeech": {},
+        "more": {},
     }
     lib = [s for s in ok.values() if s["corpus"] == "librispeech"]
     order = lambda s: hashlib.sha256(
@@ -50,7 +53,10 @@ def main():
     pick = [s for s in lib if s["subset"] in SMALL]
     for label in "FM":
         big = [s for s in lib if s["subset"] == BIG and s["label"] == label]
-        pick += sorted(big, key=order)[:PER_LABEL]
+        big.sort(key=order)
+        pick += big[:PER_LABEL]
+        for s in big[PER_LABEL : PER_LABEL + MORE[label]]:
+            res["more"][s["speaker"]] = label
     for s in sorted(pick, key=lambda s: (s["subset"], int(s["speaker"]))):
         res["librispeech"].setdefault(s["subset"], {})[s["speaker"]] = s["label"]
     print(json.dumps(res, indent=1, sort_keys=True))

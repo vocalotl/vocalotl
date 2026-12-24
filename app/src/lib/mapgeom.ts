@@ -5,6 +5,7 @@ import { extent } from 'd3-array';
 import { contours } from 'd3-contour';
 import { Delaunay } from 'd3-delaunay';
 import type { Reference } from './reference';
+import type { Reason } from './quality';
 
 export interface MapUser {
   /** The session this point is (for the link to its page). */
@@ -17,6 +18,8 @@ export interface MapUser {
   scale: number;
   /** 95% range of the scale. */
   ci: [number, number];
+  /** Why the page rejects the resonance; `scale` is then NaN and you are not placed. */
+  why?: Reason | null;
 }
 /// An earlier session shown as a faded trail point.
 export interface MapPast {

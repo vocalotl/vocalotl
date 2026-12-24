@@ -6,6 +6,7 @@
   import { describePitch, noteName } from '../lib/describe';
   import { partCi, type Goal, type PartId } from '../lib/goal';
   import type { Reference } from '../lib/reference';
+  import { REASON_TEXT, resonanceOf } from '../lib/quality';
   import { resPct } from '../lib/resonance';
   import type { Session } from '../lib/storage';
   import Badge from '../design/Badge.svelte';
@@ -34,6 +35,8 @@
     reference: Reference | null;
     onopen: (s: Session) => void;
   } = $props();
+  // resonance the page rejects is printed, and drawn on no strip
+  const why = $derived(resonanceOf(session.result).why);
   const problems = $derived(
     session.result.flags.filter((f) => f.level === 'problem').length,
   );
@@ -86,12 +89,16 @@
             <p class="miss">{describePitch(c).headline}</p>
           {/if}
         </div>
-        {#if Number.isFinite(v) && goal}
+        {#if m.k === 'scale' && why}
+          <div class="strip xs muted" data-testid="home-resonance-excluded">
+            <b>Not compared</b> · {REASON_TEXT[why]}
+          </div>
+        {:else if Number.isFinite(v) && goal}
           {@const pid = (m.k === 'f0' ? 'f0' : 'sc') as PartId}
           {@const bv = base
             ? pid === 'f0'
               ? base.result.cues.f0MedianHz
-              : base.result.cues.scale
+              : resonanceOf(base.result).scale
             : null}
           <div class="strip" data-testid="goal-strip-{pid}">
             <GoalStrip
@@ -100,7 +107,7 @@
               base={bv !== null && Number.isFinite(bv) ? bv : null}
               now={v}
               {ci}
-              baseCi={base ? partCi(base.result.cues, pid) : null}
+              baseCi={base ? partCi(base.result, pid) : null}
               labels
             />
           </div>

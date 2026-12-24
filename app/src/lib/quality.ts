@@ -463,6 +463,21 @@ export function assessRecording(i: RecordingInput): {
 }
 
 /// The reason a result leaves a measure out, or null.
+/** A result's resonance for every reader that places, ranks, compares or draws by it: none (NaN, no range) where the
+ *  page rejects it, with the reason. Only printing the result's own number reads `cues` directly. */
+export function resonanceOf(r: {
+  cues: { scale: number; scaleCi?: [number, number] };
+  quality?: Quality;
+}): {
+  scale: number;
+  ci: [number, number] | null;
+  why: Reason | null;
+} {
+  const why = excludedReason(r, 'scale');
+  return why
+    ? { scale: NaN, ci: null, why }
+    : { scale: r.cues.scale, ci: r.cues.scaleCi ?? null, why };
+}
 export const excludedReason = (
   r: { quality?: Quality } | undefined,
   m: Measure,
