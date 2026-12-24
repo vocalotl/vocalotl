@@ -12,31 +12,14 @@
   "components/Analysing.svelte": {
     "typed-size": 1
   },
-  "components/CalendarStrip.svelte": {
-    "raw-control": 1,
-    "look": 23,
-    "hover-style": 3,
-    "typed-type": 1,
-    "typed-radius": 2,
-    "typed-space": 2,
-    "unstyled-class": 1
-  },
   "components/ClaimMark.svelte": {
     "look": 6
   },
   "components/ClaimsHow.svelte": {
     "look": 9
   },
-  "components/ComparePanel.svelte": {
-    "look": 7,
-    "typed-space": 1
-  },
   "components/DeleteEverythingDialog.svelte": {
     "look": 3
-  },
-  "components/DistStrip.svelte": {
-    "look": 19,
-    "typed-type": 2
   },
   "components/DriveChip.svelte": {
     "raw-control": 1,
@@ -102,14 +85,6 @@
     "look": 12,
     "css-import": 1,
     "typed-type": 1
-  },
-  "components/History.svelte": {
-    "raw-control": 2,
-    "look": 25,
-    "hover-style": 5,
-    "typed-size": 2,
-    "typed-breakpoint": 1,
-    "text-switch": 1
   },
   "components/Home.svelte": {
     "raw-control": 1,
@@ -281,11 +256,6 @@
     "typed-radius": 1,
     "typed-space": 2
   },
-  "components/RangeBar.svelte": {
-    "look": 11,
-    "typed-radius": 1,
-    "typed-space": 1
-  },
   "components/Reading.svelte": {
     "raw-control": 2,
     "drawn-mark": 2,
@@ -298,19 +268,9 @@
     "typed-size": 5,
     "text-switch": 2
   },
-  "components/RecordingChecks.svelte": {
-    "raw-control": 2,
-    "look": 18,
-    "typed-size": 1,
-    "typed-breakpoint": 1,
-    "text-switch": 1
-  },
   "components/SessionMapCard.svelte": {
     "raw-control": 1,
     "look": 5
-  },
-  "components/SessionPage.svelte": {
-    "look": 8
   },
   "components/Settings.svelte": {
     "raw-control": 6,
@@ -318,10 +278,6 @@
     "hover-style": 1,
     "typed-shadow": 1,
     "typed-size": 2
-  },
-  "components/SinceCard.svelte": {
-    "raw-control": 1,
-    "look": 1
   },
   "components/SoundCheck.svelte": {
     "look": 43,
@@ -349,18 +305,6 @@
     "hover-style": 1,
     "typed-space": 1,
     "typed-size": 5
-  },
-  "components/VoiceQuality.svelte": {
-    "look": 21,
-    "typed-space": 1,
-    "text-switch": 1
-  },
-  "components/Waveform.svelte": {
-    "raw-control": 2,
-    "look": 10,
-    "hover-style": 1,
-    "typed-radius": 1,
-    "typed-space": 1
   },
   "components/accuracy/AboutTests.svelte": {
     "raw-control": 1,

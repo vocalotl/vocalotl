@@ -29,6 +29,16 @@ import TextLink from './TextLink.svelte';
 import Notice from './Notice.svelte';
 import PageHead from './PageHead.svelte';
 import PlayButton from './PlayButton.svelte';
+import CheckTiles from './CheckTiles.svelte';
+import DayGrid from './DayGrid.svelte';
+import Wave from './Wave.svelte';
+import ChangeRow from './ChangeRow.svelte';
+import LikelyRange from './LikelyRange.svelte';
+import NoiseBar from './NoiseBar.svelte';
+import VoiceStrip from './VoiceStrip.svelte';
+import Compare from './Compare.svelte';
+import CompareRow from './CompareRow.svelte';
+import Note from './Note.svelte';
 import Plot from './Plot.svelte';
 import Range from './Range.svelte';
 import Trend from './Trend.svelte';
@@ -1260,5 +1270,255 @@ describe('Plot', () => {
     expect(onkeydown).toHaveBeenCalledOnce();
     await rerender({ link: true });
     expect(p).toHaveClass('link');
+  });
+});
+
+describe('Note', () => {
+  it('is an icon that says nothing and the words beside it', () => {
+    const { container } = render(Note, {
+      icon: Star,
+      children: text('left out'),
+      'data-testid': 'n',
+    });
+    expect(screen.getByTestId('n')).toHaveTextContent('left out');
+    expect(container.querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+  });
+});
+
+describe('Compare', () => {
+  it('names itself and what it compares with, on one line or two', async () => {
+    const { container, rerender } = render(Compare, {
+      label: 'Since last',
+      note: 'Dec 1',
+      children: text('x'),
+    });
+    expect(
+      screen.getByRole('region', { name: 'Since last' }),
+    ).toHaveTextContent('Dec 1');
+    expect(container.querySelector('br')).not.toBeNull();
+    await rerender({ stacked: true });
+    expect(container.querySelector('br')).toBeNull();
+  });
+  it('a row has its mark, its words and its numbers, and may take both columns', async () => {
+    const { container, rerender } = render(CompareRow, {
+      mark: text('m'),
+      children: text('Pitch'),
+    });
+    const row = container.querySelector('.compare-row')!;
+    expect(row).toHaveTextContent(/m\s*Pitch/);
+    expect(row.querySelector('.note')).toBeNull();
+    await rerender({ note: '180 → 190 Hz', wide: true });
+    expect(row.querySelector('.note')).toHaveTextContent('180 → 190 Hz');
+    expect(row).toHaveClass('wide');
+  });
+});
+
+describe('Card with a cover, and the quiet badge', () => {
+  it('draws the one link that covers it, named for where it goes', () => {
+    render(Card, {
+      lift: true,
+      cover: { href: '#/progress', label: 'Open Progress' },
+      children: text('x'),
+    });
+    expect(screen.getByRole('link', { name: 'Open Progress' })).toHaveAttribute(
+      'href',
+      '#/progress',
+    );
+  });
+  it('a quiet badge stays a circle', () => {
+    const { container } = render(IconBadge, {
+      icon: Star,
+      name: 'star',
+      quiet: true,
+    });
+    expect(container.querySelector('.badge')).toHaveClass('quiet');
+    expect(container.querySelector('.badge')).not.toHaveClass('tile');
+  });
+});
+
+describe('Chip with a picture', () => {
+  it('draws the picture in the place of an icon, at touch height', () => {
+    render(Chip, {
+      picture: text('p'),
+      pressed: true,
+      children: text('Rainbow'),
+    });
+    const chip = screen.getByRole('button', { pressed: true });
+    expect(chip).toHaveTextContent(/p\s*Rainbow/);
+    expect(chip).toHaveClass('pictured');
+    expect(chip.querySelector('svg')).toBeNull();
+  });
+});
+
+describe('CheckTiles', () => {
+  it('says in words whether each check is fine, and marks the one to look at', () => {
+    render(CheckTiles, {
+      tiles: (['ok', 'warn', 'skip'] as const).map((status) => ({
+        id: status,
+        icon,
+        label: status,
+        value: '1',
+        status,
+      })),
+    });
+    expect(screen.getByTestId('check-ok')).toHaveTextContent('fine');
+    expect(screen.getByTestId('check-warn')).toHaveTextContent('needs a look');
+    expect(screen.getByTestId('check-warn')).toHaveClass('warn');
+    expect(screen.getByTestId('check-skip')).not.toHaveTextContent('fine');
+  });
+});
+
+describe('Row that opens one thing', () => {
+  it('has its words as the link, a chevron at the end and its controls beside', async () => {
+    const onclick = vi.fn((e?: Event) => e?.preventDefault());
+    const { container, rerender } = render(Row, {
+      words: text('Dec 1'),
+      picture: text('p'),
+      link: { href: '#/x', label: 'Open it', testid: 'o', onclick },
+      children: text('200 Hz'),
+    });
+    const link = screen.getByRole('link', { name: 'Open it' });
+    expect(link).toHaveAttribute('href', '#/x');
+    await fireEvent.click(link);
+    expect(onclick).toHaveBeenCalledOnce();
+    const row = container.querySelector('.ds-row')!;
+    expect(row).toHaveClass('linked');
+    expect(row.querySelector('.ico')).toBeNull();
+    expect(row.querySelector('.end .go')).not.toBeNull();
+    await rerender({ selected: true });
+    expect(row).toHaveClass('selected');
+  });
+});
+
+describe('DayGrid', () => {
+  const day = { n: 0, title: 'Mon' };
+  it('is a picture, or a group of buttons where days open', async () => {
+    const onclick = vi.fn();
+    const weeks = [
+      [
+        { n: 1, label: 'Open Dec 1', tip: 'Dec 1', onclick, latest: true },
+        day,
+        day,
+        day,
+        day,
+        day,
+        { n: 0, future: true },
+      ],
+    ];
+    const { container, rerender } = render(DayGrid, {
+      label: 'Days',
+      months: ['Dec'],
+      weeks,
+    });
+    expect(screen.getByRole('img', { name: 'Days' })).toBeInTheDocument();
+    await rerender({ opens: true });
+    expect(screen.getByRole('group', { name: 'Days' })).toBeInTheDocument();
+    const b = screen.getByRole('button', { name: 'Open Dec 1' });
+    expect(b).toHaveClass('latest');
+    await fireEvent.focus(b);
+    expect(container.querySelector('.caltip')).toHaveTextContent('Dec 1');
+    await fireEvent.blur(b);
+    expect(container.querySelector('.caltip')).toBeNull();
+    await fireEvent.click(b);
+    expect(onclick).toHaveBeenCalledOnce();
+    expect(container.querySelector('.day.future')).not.toBeNull();
+  });
+});
+
+describe('Wave', () => {
+  it('draws one bar for each stretch and colours those played', () => {
+    const { container } = render(Wave, { peaks: [1, 1, 1, 1], played: 0.5 });
+    expect(container.querySelectorAll('rect')).toHaveLength(4);
+    expect(container.querySelectorAll('rect.played')).toHaveLength(2);
+  });
+});
+
+describe('RangeSlider with a line', () => {
+  it('moves by its arrow step, not by the step of a drag', async () => {
+    const onchange = vi.fn();
+    render(RangeSlider, {
+      look: 'line',
+      y: 28,
+      min: 0,
+      max: 20,
+      step: 0.01,
+      arrow: 2,
+      thumbs: [{ id: 'at', value: 4, label: 'Place', text: '4 s' }],
+      onchange,
+    });
+    const t = screen.getByRole('slider', { name: 'Place' });
+    expect(t).toHaveClass('line');
+    await fireEvent.keyDown(t, { key: 'ArrowRight' });
+    expect(onchange).toHaveBeenLastCalledWith('at', 6);
+  });
+});
+
+describe('ChangeRow', () => {
+  it('names the measure and what became of it, with a number only where there is one', async () => {
+    const { container, rerender } = render(ChangeRow, {
+      name: 'Weight',
+      id: 'w',
+      said: { icon, text: 'Higher', out: true, testid: 'v' },
+    });
+    expect(screen.getByTestId('v')).toHaveTextContent('Higher');
+    expect(screen.getByTestId('v')).toHaveClass('out');
+    expect(container.querySelector('.meas')).toBeNull();
+    await rerender({ value: '+2.0 dB' });
+    expect(container.querySelector('.value')).toHaveTextContent('+2.0 dB');
+  });
+});
+
+describe('NoiseBar', () => {
+  it('places the band and the value, with a zero and its ends only when asked', async () => {
+    const { container, rerender } = render(NoiseBar, {
+      label: 'bar',
+      band: [20, 60],
+      at: 90,
+    });
+    expect(screen.getByRole('img', { name: 'bar' })).toBeInTheDocument();
+    expect(container.querySelector<HTMLElement>('.band')!.style.width).toBe(
+      '40%',
+    );
+    expect(container.querySelector('.zero')).toBeNull();
+    await rerender({ zero: true, span: 3, inside: true });
+    expect(container.querySelector('.axis')).toHaveTextContent('−30+3');
+    expect(container.querySelector('.dot')).toHaveClass('in');
+  });
+});
+
+describe('LikelyRange and VoiceStrip', () => {
+  it('draws the stroke only for a value', () => {
+    const { container } = render(LikelyRange, {
+      lo: 20,
+      hi: 80,
+      ends: ['1', '2'],
+      summary: 'range',
+    });
+    expect(screen.getByRole('img', { name: 'range' })).toHaveTextContent(
+      /1\s*2/,
+    );
+    expect(container.querySelector('.you')).toBeNull();
+  });
+  it('marks a value that is not compared as hollow', async () => {
+    const band = { n: 5, p10: 1, p25: 2, p50: 3, p75: 4, p90: 5 };
+    const { rerender } = render(VoiceStrip, {
+      dom: [0, 10],
+      grid: [0, 10],
+      densities: null,
+      female: band,
+      male: band,
+      value: 5,
+      ci: [4, 6],
+      ticks: () => [5],
+      tickText: (v: number) => v,
+      summary: 'strip',
+    });
+    expect(screen.getByTestId('you-mark')).not.toHaveClass('hollow');
+    await rerender({ hollow: true });
+    expect(screen.getByTestId('you-hollow')).toHaveClass('hollow');
+    expect(screen.getByTestId('you-range')).toHaveClass('hollow');
   });
 });

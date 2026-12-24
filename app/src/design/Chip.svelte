@@ -60,6 +60,7 @@
   <button
     type="button"
     class="chip {group ?? ''}"
+    class:pictured={!!picture}
     aria-pressed={pressed}
     onclick={() => (pressed = !pressed)}
     {...rest}
@@ -117,6 +118,10 @@
   .chip.male[aria-pressed="true"] {
     background: var(--male-band);
     border-color: var(--male);
+  }
+  /* a picture is 24 px: the chip is as tall as a thumb needs, on a desktop too */
+  .pictured {
+    min-height: var(--touch);
   }
   .opens {
     min-height: var(--touch);

@@ -40,6 +40,17 @@
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
+  import EqualNot from '@lucide/svelte/icons/equal-not';
+  import CheckTiles from '../design/CheckTiles.svelte';
+  import DayGrid from '../design/DayGrid.svelte';
+  import Wave from '../design/Wave.svelte';
+  import ChangeRow from '../design/ChangeRow.svelte';
+  import NoiseBar from '../design/NoiseBar.svelte';
+  import VoiceStrip from '../design/VoiceStrip.svelte';
+  import LikelyRange from '../design/LikelyRange.svelte';
+  import Compare from '../design/Compare.svelte';
+  import CompareRow from '../design/CompareRow.svelte';
+  import Note from '../design/Note.svelte';
   import Plot from '../design/Plot.svelte';
   import Range from '../design/Range.svelte';
   import RangeSlider from '../design/RangeSlider.svelte';
@@ -503,6 +514,175 @@
     </svg>
   </section>
 
+  <section aria-labelledby="g-note">
+    <h2 id="g-note">Note</h2>
+    <Note icon={EqualNot}><b>Not compared</b> · too much noise</Note>
+  </section>
+
+  <section aria-labelledby="g-compare">
+    <h2 id="g-compare">Compare</h2>
+    <Compare label="Since the last one" note="Dec 1">
+      <CompareRow note="180 → 190 Hz">
+        {#snippet mark()}
+          <IconBadge icon={Star} name="star" tile="quiet" />
+        {/snippet}
+        Pitch <b>rose</b>
+      </CompareRow>
+    </Compare>
+    <Compare label="Since the last one" note="Dec 1" stacked>
+      <CompareRow wide note="too much noise">
+        {#snippet mark()}
+          <IconBadge icon={Star} name="star" quiet />
+        {/snippet}
+        <b>Not compared</b>
+      </CompareRow>
+    </Compare>
+  </section>
+
+  <section aria-labelledby="g-checktiles">
+    <h2 id="g-checktiles">CheckTiles</h2>
+    <CheckTiles
+      tiles={[
+        {
+          id: 'g-ok',
+          icon: Star,
+          label: 'Volume',
+          value: '-18 dB',
+          status: 'ok',
+        },
+        {
+          id: 'g-warn',
+          icon: Star,
+          label: 'Noise',
+          value: 'high',
+          status: 'warn',
+        },
+        {
+          id: 'g-skip',
+          icon: Star,
+          label: 'Band',
+          value: 'not checked',
+          status: 'skip',
+        },
+      ]}
+    />
+  </section>
+
+  <section aria-labelledby="g-daygrid">
+    <h2 id="g-daygrid">DayGrid</h2>
+    {#each [false, true] as roomy (roomy)}
+      <DayGrid
+        label={roomy ? 'Days that open' : 'Days'}
+        {roomy}
+        opens={roomy}
+        months={['Nov', '']}
+        weeks={[0, 1].map((w) =>
+          [0, 1, 2, 3, 4, 5, 6].map((d) => ({
+            n: (w + d) % 3 === 0 ? 1 : 0,
+            latest: w === 1 && d === 2,
+            future: w === 1 && d > 4,
+            ...(roomy && (w + d) % 3 === 0
+              ? {
+                  label: `Day ${w * 7 + d}`,
+                  tip: 'Dec 1',
+                  onclick: () => {},
+                }
+              : {}),
+          })),
+        )}
+      />
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-wave">
+    <h2 id="g-wave">Wave</h2>
+    <RangeSlider
+      look="line"
+      y={28}
+      min={0}
+      max={10}
+      thumbs={[
+        {
+          id: 'g-at',
+          value: 4,
+          label: 'Place in a recording',
+          text: '4 s',
+        },
+      ]}
+      onchange={() => {}}
+    >
+      <Wave peaks={[0.2, 0.6, 1, 0.5, 0.3, 0.8, 0.4, 0.2]} played={0.4} />
+    </RangeSlider>
+  </section>
+
+  <section aria-labelledby="g-change">
+    <h2 id="g-change">ChangeRow and NoiseBar</h2>
+    <ChangeRow
+      name="Weight"
+      id="g-weight"
+      said={{ icon: Star, text: 'Higher', out: true }}
+      value="+2.0 dB"
+    >
+      <NoiseBar
+        label="Above the noise band"
+        band={[35, 65]}
+        at={80}
+        zero
+        span={3}
+      />
+    </ChangeRow>
+    <ChangeRow
+      name="Breathiness"
+      id="g-breath"
+      said={{ icon: Star, text: 'Baseline' }}
+      value="12.0 dB"
+    >
+      <NoiseBar
+        label="The limit of this measure"
+        band={[10, 90]}
+        at={50}
+        inside
+      />
+    </ChangeRow>
+  </section>
+
+  <section aria-labelledby="g-likely">
+    <h2 id="g-likely">LikelyRange</h2>
+    <LikelyRange
+      lo={20}
+      hi={80}
+      you={60}
+      ends={['1.0', '2.0']}
+      summary="Likely range 1.0 to 2.0"
+    />
+  </section>
+
+  <section aria-labelledby="g-voicestrip">
+    <h2 id="g-voicestrip">VoiceStrip</h2>
+    {#each [false, true] as hollow (hollow)}
+      <VoiceStrip
+        dom={[0, 10]}
+        grid={[0, 2.5, 5, 7.5, 10]}
+        densities={[
+          [0, 1, 2, 1, 0],
+          [0, 2, 1, 0, 0],
+        ]}
+        female={{ n: 5, p10: 3, p25: 4, p50: 5, p75: 6, p90: 7 }}
+        male={{ n: 5, p10: 1, p25: 2, p50: 3, p75: 4, p90: 5 }}
+        value={6}
+        ci={[5, 7]}
+        p90={8}
+        ticks={() => [2, 5, 8]}
+        tickText={(v) => v}
+        summary={
+          hollow ? 'A value that is not compared' : 'A value among voices'
+        }
+        labels
+        {hollow}
+      />
+    {/each}
+  </section>
+
   <section aria-labelledby="g-plot">
     <h2 id="g-plot">Plot</h2>
     {#each [false, true] as link (link)}
@@ -512,6 +692,28 @@
         </svg>
       </Plot>
     {/each}
+  </section>
+
+  <section aria-labelledby="g-linked">
+    <h2 id="g-linked">Row that opens</h2>
+    {#snippet rowWords()}
+      <b>Dec 1</b>
+      <span>microphone</span>
+    {/snippet}
+    {#each [false, true] as on (on)}
+      <Row
+        words={rowWords}
+        picture={rowPicture}
+        link={{ href: '#/gallery', label: 'Open the take' }}
+        selected={on}
+        data-testid="g-linked"
+      >
+        <Badge>200 Hz</Badge>
+      </Row>
+    {/each}
+    {#snippet rowPicture()}
+      <IconBadge icon={Star} name="star" tile="quiet" />
+    {/snippet}
   </section>
 
   <section aria-labelledby="g-divided">

@@ -214,19 +214,20 @@ test('your recording on the result screen: a waveform you can scrub, with the pl
   const slider = wave.getByRole('slider', {
     name: 'Position in your recording',
   });
+  const scrub = wave.locator('.scrub');
   await expect(slider).toHaveAttribute('aria-valuemax', '20');
   const ring = wave.locator('button.ring'); // its name flips between Play and Stop
   // scrubbing from a stopped recording starts it at that point
-  const b = (await slider.boundingBox())!;
+  const b = (await wave.locator('.scrub').boundingBox())!;
   await page.mouse.click(b.x + b.width * 0.25, b.y + b.height / 2);
   await expect(ring).toHaveAttribute('data-state', 'playing');
   await expect
-    .poll(async () => Number(await slider.getAttribute('data-pos')))
+    .poll(async () => Number(await scrub.getAttribute('data-pos')))
     .toBeGreaterThan(0.2);
   // scrub to the middle with the pointer while it plays
   await page.mouse.click(b.x + b.width * 0.5, b.y + b.height / 2);
   await expect
-    .poll(async () => Number(await slider.getAttribute('data-pos')))
+    .poll(async () => Number(await scrub.getAttribute('data-pos')))
     .toBeGreaterThan(0.45);
   const ringP = () => ring.getAttribute('data-progress').then(Number);
   await expect.poll(ringP).toBeGreaterThan(0.45);
@@ -235,7 +236,7 @@ test('your recording on the result screen: a waveform you can scrub, with the pl
   await slider.focus();
   await page.keyboard.press('Home');
   await expect
-    .poll(async () => Number(await slider.getAttribute('data-pos')))
+    .poll(async () => Number(await scrub.getAttribute('data-pos')))
     .toBeLessThan(0.15);
   // a session with no recording says so
   await page.getByRole('link', { name: 'Progress' }).first().click();
