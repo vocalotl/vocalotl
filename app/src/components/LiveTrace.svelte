@@ -3,6 +3,7 @@
   // them (a solid band with dashed edges, or a start line with the target side shaded), a smoothed line that is dotted
   // while the reading is uncertain, and one overlay for no voice or noise that never changes the layout.
   import type { Frame } from '../lib/livepitch';
+  import { placeHint, type Box, type Placed } from '../lib/livehint';
   import {
     PITCH_PRESETS,
     PRESET_IDS,
@@ -39,7 +40,7 @@
     current?: boolean;
     /** The resonance dots are under it: a low window gets a shorter chart, so the card stays clear of the dock. */
     crowded?: boolean;
-    /** Ask to speak while there is no reading. */
+    /** Ask to speak while there is no reading; a guide says what to do instead. */
     prompt?: boolean;
     label: string;
   } = $props();
@@ -114,40 +115,53 @@
       .map(([lo, hi]) => (y(hi) + y(lo)) / 2 + 4),
   );
   const namesX = $derived(W - P.r - 8 - 40);
-  let emptyText = $state<SVGGElement>();
-  let emptyW = $state(0);
+  const HINT = 'Speak and your pitch appears'.split(' ');
+  const hinting = $derived(prompt && !guide && !gap && !points.length);
+  let hint = $state<SVGGElement>();
+  // one line at mid height until the drawing can be measured; null where no place is free
+  let placed = $state<Placed | null | undefined>();
   $effect(() => {
-    emptyW = emptyText?.querySelector('text')?.getComputedTextLength?.() ?? 0;
-  });
-  const emptyY = $derived.by(() => {
-    const start =
-      target.kind === 'above' || target.kind === 'below'
-        ? startLabelY(y(target.start), target.kind === 'above')
-        : null;
-    const clearOfStart = (c: number) =>
-      start === null || Math.abs(c - start) >= 22;
-    if (P.l + 8 + emptyW <= namesX)
-      return [0, -34, 34].map((d) => H / 2 + d).find(clearOfStart) ?? H / 2;
-    // the message reaches the band names: take the nearest place clear of them and of the dashed target lines
-    const edges =
+    const text = hint?.querySelector('text');
+    // a drawing that cannot be measured (no layout) keeps the one line
+    if (!text?.getBBox) return;
+    const area = { l: P.l + 8, t: P.t + 2, r: W - P.r - 4, b: H - P.b - 2 };
+    const edges = (
       target.kind === 'band'
-        ? [y(target.lo), y(target.hi)]
+        ? [target.lo, target.hi]
         : target.kind === 'none'
           ? []
-          : [y(target.start)];
-    const places = Array.from(
-      { length: 40 },
-      (_, i) => H / 2 + (i % 2 ? -(i + 1) : i),
-    );
-    return (
-      places.find(
-        (c) =>
-          clearOfStart(c) &&
-          nameYs.every((n) => Math.abs(c - n) >= 18) &&
-          edges.every((e) => e < c - 14 || e > c + 5),
-      ) ?? H / 2
-    );
+          : [target.start]
+    ).map((f): Box => ({ l: P.l, t: y(f) - 3, r: W - P.r, b: y(f) + 3 }));
+    // the other labels move with these: measure once they are drawn
+    void [nameYs, ticks];
+    const frame = requestAnimationFrame(() => {
+      const { widthOf, fontSize, labels } = measured(text);
+      placed = placeHint(HINT, widthOf, fontSize, area, [...labels, ...edges]);
+    });
+    return () => cancelAnimationFrame(frame);
   });
+  /** The hint's widths and letter size, and the boxes of the other labels, a halo wide. */
+  function measured(text: SVGTextElement) {
+    const style = getComputedStyle(text);
+    const pen = document.createElement('canvas').getContext('2d')!;
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    if (style.letterSpacing !== 'normal')
+      pen.letterSpacing = style.letterSpacing;
+    const widthOf = (from: number, to: number) =>
+      pen.measureText(HINT.slice(from, to).join(' ')).width;
+    const labels = [...text.ownerSVGElement!.querySelectorAll('text')]
+      .filter((t) => !hint!.contains(t))
+      .map((t): Box => {
+        const b = t.getBBox();
+        return {
+          l: b.x - 3,
+          t: b.y - 2,
+          r: b.x + b.width + 3,
+          b: b.y + b.height + 2,
+        };
+      });
+    return { widthOf, fontSize: parseFloat(style.fontSize), labels };
+  }
   const pillW = $derived(gap === 'noise' ? 60 : 80);
   // the pill ends left of a band name that reaches up to it
   const pillEnd = $derived(
@@ -257,11 +271,19 @@
         data-testid="live-gap-label"
         >{gap === 'noise' ? 'Noise' : 'No voice'}</Axis
       >
-    {:else if !points.length && prompt}
-      <g bind:this={emptyText}>
-        <Axis part="say" x={P.l + 8} y={emptyY}
-          >Speak and your pitch appears</Axis
-        >
+    {/if}
+    {#if hinting}
+      <!-- kept while there is no free place, so it can be measured again -->
+      <g bind:this={hint} visibility={placed === null ? 'hidden' : undefined}>
+        <!-- a text each line: what lies under a short line is not over the words -->
+        {#each placed?.lines ?? [HINT.join(' ')] as line, i (i)}
+          <Axis
+            part="say"
+            x={P.l + 8}
+            y={placed ? placed.y + i * placed.lineHeight : H / 2}
+            >{`${line} `}</Axis
+          >
+        {/each}
       </g>
     {/if}
     {#each clamped as c (c.t)}
