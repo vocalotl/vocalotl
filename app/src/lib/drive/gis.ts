@@ -28,6 +28,7 @@ const oauth2 = (): Oauth2 | undefined =>
     ?.accounts?.oauth2;
 
 let token: string | null = null;
+let ends = 0;
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 let client: TokenClient | null = null;
 let scriptP: Promise<void> | null = null;
@@ -45,6 +46,8 @@ const changed = () => listeners.forEach((f) => f());
 export const hasToken = () => token !== null;
 /// The bearer token, for the Drive client only.
 export const bearer = () => token;
+/// When Google stops taking the token given last, on the clock of this page (`performance.now()`), which nobody can set.
+export const tokenEnds = () => ends;
 
 export function dropToken() {
   const had = token !== null;
@@ -84,7 +87,9 @@ export function loadGis(): Promise<void> {
 function setToken(r: TokenResponse) {
   token = r.access_token ?? null;
   clearTimeout(expiryTimer);
-  const secs = Math.max(0, Number(r.expires_in ?? 0) - 60);
+  const life = Number(r.expires_in ?? 0);
+  ends = performance.now() + life * 1000;
+  const secs = Math.max(0, life - 60);
   expiryTimer = setTimeout(dropToken, secs * 1000);
   if (!hideHooked) {
     hideHooked = true;

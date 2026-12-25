@@ -228,7 +228,7 @@ Recommendation: memory only, in one module-scoped variable in the Drive module. 
 - `google.accounts.oauth2.revoke(token, done)` removes all scopes the user gave the app, and needs a valid access token [10]. The raw revoke endpoint does not allow CORS [2]. Use the GIS function.
 - Revoking does not delete files. Delete first, then revoke.
 - Files in the app data folder cannot be trashed [14]. `files.delete` is final. "Delete everything" must say so in the confirm dialog (approved copy: 23 words).
-- Order: ask for the account's id, note what was confirmed in this browser, mark `store.json` as closing. Only when Drive has that mark: empty this browser, delete every file, `store.json` last, then revoke, then clear the store id. When the answer is unknown, nothing is deleted until Drive can say. If a delete fails, stop before revoke, so the next sync can go on. Details in `docs/architecture.md`, "Deletes and the cloud".
+- Order: ask for the account's id, announce the closing request on `store.json` with the moment after which its token no longer works, note what was confirmed in this browser, mark `store.json` as closing. That mark is never taken back. Only when Drive has it: empty this browser, delete every file, `store.json` last, then revoke, then clear the store id. When the answer is unknown, nothing is deleted until Drive can say. If a delete fails, stop before revoke, so the next sync can go on. Details in `docs/architecture.md`, "Deletes and the cloud".
 
 ### 3.7 Shared or public computers
 

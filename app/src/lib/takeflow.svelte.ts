@@ -32,8 +32,13 @@ import {
   justSaved,
   type TakeStatus,
 } from './sessionsStore.svelte';
-import { storageSettings, updateSettings } from './settingsStore.svelte';
+import {
+  settingsOf,
+  storageSettings,
+  updateSettings,
+} from './settingsStore.svelte';
 import { memoryAudio, type Session } from './storage';
+import type { StorageSettings } from './storageSettings';
 import { sessionOf, storedStatus, withAudio } from './takeresult';
 import type { Thresholds } from './thresholds';
 
@@ -129,6 +134,8 @@ export class TakeFlow {
   /** The take or file in hand. Work that awaits keeps the number it started with and, once it is old, changes nothing. */
   #take = 0;
   #readingSince = 0;
+  /** The storage settings when the take began. */
+  #settings = settingsOf();
   #stoppedAt = -Infinity;
   /** The last take analysed came from the microphone: "Again" after it opens one if it has been closed. */
   #fromMic = false;
@@ -442,6 +449,7 @@ export class TakeFlow {
 
   startReading = () => {
     if (!this.#mic) return;
+    this.#settings = settingsOf();
     this.#startTake(this.#mic, 200);
     this.#readingSince = performance.now();
     this.step = 'recording';
@@ -482,6 +490,7 @@ export class TakeFlow {
   };
   async #processFile(f: File) {
     this.step = 'analyzing';
+    this.#settings = settingsOf();
     this.saveThis = true; // a file has no sound check, so no switch: the settings decide
     const take = ++this.#take;
     try {
@@ -504,6 +513,7 @@ export class TakeFlow {
     const processed = !file && this.#settingsFlags().length > 0;
     const check = this.check ?? undefined;
     const keep = this.saveThis;
+    const began = this.#settings;
     // stopped from another page: nothing there would show a microphone kept for another try
     if (router.route !== 'home') this.#closeMic();
     this.step = 'analyzing';
@@ -551,7 +561,7 @@ export class TakeFlow {
       // Always made, at 16 kHz mono, so the analysis can be run on it again: a take that is not stored still plays from
       // memory until the page closes.
       const pcm = await pcmOf(audio, rate);
-      await this.#store(s, pcm, keep, id);
+      await this.#store(s, pcm, keep, began, id);
       if (id !== this.#take) return;
       this.#closeMic();
       this.step = this.unsaved ? 'results' : 'start';
@@ -583,17 +593,19 @@ export class TakeFlow {
     s: Session,
     pcm: Int16Array | null,
     keep: boolean,
+    began: StorageSettings,
     take: number,
   ) {
+    const settings = settingsOf(began);
     const inMemory = () => {
       if (pcm) memoryAudio.set(s.id, { id: s.id, rate: STORE_RATE, pcm });
     };
     try {
       const saved = await saveTake(
         {
-          ...$state.snapshot(storageSettings),
-          keepRecordings: storageSettings.keepRecordings && keep,
-          keepProgress: storageSettings.keepProgress && keep,
+          ...settings,
+          keepRecordings: settings.keepRecordings && keep,
+          keepProgress: settings.keepProgress && keep,
         },
         $state.snapshot(s) as Session,
         pcm,

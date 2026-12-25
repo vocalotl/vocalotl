@@ -32,7 +32,17 @@ interface DFile {
   name: string;
   appProperties: Record<string, string>;
   bytes: Uint8Array;
+  /// When its content was last written (a change of its properties alone does not count), in Google's time.
+  modified?: number;
 }
+/// Google's own time: every write is later than the one before.
+export class Clock {
+  now = Date.UTC(2026, 0, 1);
+  tick(ms = 1) {
+    return (this.now += ms);
+  }
+}
+const TOKEN_MS = 3599_000;
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -58,6 +68,9 @@ const about = (f: DFile, fields: string, sums: boolean) => ({
   ...(fields.includes('size') ? { size: String(f.bytes.length) } : {}),
   ...(fields.includes('sha256Checksum') && sums
     ? { sha256Checksum: sha256(f.bytes) }
+    : {}),
+  ...(fields.includes('modifiedTime')
+    ? { modifiedTime: new Date(f.modified ?? 0).toISOString() }
     : {}),
   ...(fields.includes('appProperties')
     ? { appProperties: f.appProperties }
@@ -104,7 +117,10 @@ export class FakeDrive {
     string,
     { meta: Record<string, unknown>; fileId?: string }
   >();
-  constructor(public account: string) {}
+  constructor(
+    public account: string,
+    private clock = new Clock(),
+  ) {}
 
   count(kind?: string) {
     return [...this.files.values()].filter(
@@ -188,18 +204,7 @@ export class FakeDrive {
     }
     if (mm && m === 'PATCH') {
       const meta = JSON.parse(dec.decode(r.body));
-      const res = this.store(
-        mm[1],
-        meta,
-        this.files.get(mm[1])?.bytes ?? r.body,
-      );
-      const f = this.files.get(mm[1]);
-      return f
-        ? json(
-            200,
-            about(f, u.searchParams.get('fields') ?? '', this.checksums),
-          )
-        : res;
+      return this.told(u, this.store(mm[1], meta));
     }
     if (mm && m === 'DELETE') {
       if (!this.files.delete(mm[1])) return err(404, 'notFound');
@@ -215,7 +220,7 @@ export class FakeDrive {
           r.body,
           r.headers['content-type'] ?? '',
         );
-        return this.store(existing, meta, data);
+        return this.told(u, this.store(existing, meta, data));
       }
       if (type === 'resumable') {
         this.resumable++;
@@ -239,16 +244,26 @@ export class FakeDrive {
     return err(404, 'notFound');
   }
 
+  /// The answer to a write: what the file is now, as far as the address asks for it.
+  private told(u: URL, res: Res): Res {
+    const fields = u.searchParams.get('fields');
+    if (res.status !== 200 || !fields) return res;
+    const { id } = JSON.parse(res.body as string) as { id: string };
+    return json(200, about(this.files.get(id)!, fields, this.checksums));
+  }
   private store(
     existing: string | undefined,
     meta: Record<string, unknown>,
-    data: Uint8Array,
+    data?: Uint8Array,
   ): Res {
     const props = (meta.appProperties ?? {}) as Record<string, string>;
     if (existing) {
       const f = this.files.get(existing);
       if (!f) return err(404, 'notFound');
-      f.bytes = data;
+      if (data) {
+        f.bytes = data;
+        f.modified = this.clock.tick();
+      }
       const next = { ...f.appProperties } as Record<string, string | null>;
       for (const [k, v] of Object.entries(
         props as Record<string, string | null>,
@@ -268,7 +283,8 @@ export class FakeDrive {
       id,
       name: String(meta.name ?? id),
       appProperties: props,
-      bytes: data,
+      bytes: data ?? new Uint8Array(),
+      modified: this.clock.tick(),
     });
     return json(200, { id });
   }
@@ -277,8 +293,9 @@ export class FakeDrive {
 export class FakeGoogle {
   private drives = new Map<string, FakeDrive>();
   private seq = 0;
-  /// token -> account
-  private tokens = new Map<string, string>();
+  clock = new Clock();
+  /// token -> when it ends, in Google's time
+  private tokens = new Map<string, number>();
   private dead = new Set<string>();
   faults: Fault[] = [];
   revoked: string[] = [];
@@ -287,7 +304,7 @@ export class FakeGoogle {
 
   drive(account = 'A'): FakeDrive {
     let d = this.drives.get(account);
-    if (!d) this.drives.set(account, (d = new FakeDrive(account)));
+    if (!d) this.drives.set(account, (d = new FakeDrive(account, this.clock)));
     return d;
   }
   /// Issue a token for an account (the GIS script in the page issues "tok:<account>:<n>"; the fake learns it here).
@@ -303,6 +320,14 @@ export class FakeGoogle {
     this.faults.push({ times: 1, ...f });
   }
 
+  /// Whether a request would come with a token that Google still takes.
+  takes(r: Req): boolean {
+    const token = (r.headers['authorization'] ?? '').replace(/^Bearer /, '');
+    const ends = this.tokens.get(token) ?? Infinity;
+    return (
+      !!this.tokenFor(token) && !this.dead.has(token) && this.clock.now < ends
+    );
+  }
   /// Answer one request to `www.googleapis.com`.
   handle(r: Req): Res {
     const u = new URL(r.url);
@@ -312,7 +337,9 @@ export class FakeGoogle {
     const account = this.tokenFor(token);
     if (!account) return err(401, 'authError');
     if (this.dead.has(token)) return err(401, 'authError');
-    this.tokens.set(token, account);
+    const ends = this.tokens.get(token) ?? this.clock.now + TOKEN_MS;
+    this.tokens.set(token, ends);
+    if (this.clock.tick() > ends) return err(401, 'authError');
     for (const f of this.faults) {
       const hit =
         !f.when ||

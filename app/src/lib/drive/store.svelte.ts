@@ -18,6 +18,8 @@ export const driveUi = $state({
   pendingParts: { sessions: 0, recordings: 0 },
   /// How many "Delete everything" are not finished.
   unfinished: 0,
+  /// The stores of those that wait for another account than the one used now (`dismissUnfinished`).
+  unfinishedElsewhere: [] as string[],
   lastSyncAt: null as number | null,
   error: null as { kind: string; message: string } | null,
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
@@ -34,7 +36,9 @@ export async function refreshDriveUi() {
   driveUi.linked = st.linked && !st.signedOut;
   driveUi.signedOut = st.signedOut;
   driveUi.signedIn = hasToken();
-  driveUi.unfinished = Object.keys(st.wiping ?? {}).length;
+  const open = Object.keys(st.wiping ?? {});
+  driveUi.unfinished = open.length;
+  driveUi.unfinishedElsewhere = open.filter((id) => id !== st.storeId);
   driveUi.lastSyncAt = st.lastSyncAt ?? null;
   driveUi.error = st.lastError ?? null;
   driveUi.conflicts = st.lastConflicts;

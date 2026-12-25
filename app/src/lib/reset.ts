@@ -211,20 +211,28 @@ export async function deleteAllVocalotlData(
     if (!keep(key)) await tx.objectStore('gone').delete(key);
   await tx.done;
   await clearDatabase(LISTEN_DB);
+  // what is here now came since, and is still chosen for Drive where it was
+  const { saved, blobs } = await stored();
+  const used = saved.size + blobs.size > 0;
   try {
     for (const [k, v] of Object.entries(settings))
-      if (fingerprint(localStorage.getItem(k) ?? '') === v)
+      // whoever recorded since goes on with the choices that were made for it
+      if (
+        !(used && k === STORAGE_SETTINGS_KEY) &&
+        fingerprint(localStorage.getItem(k) ?? '') === v
+      )
         localStorage.removeItem(k);
   } catch {
     /* storage blocked */
   }
   if (goalMark() === goal) clearGoal(goals.filter((id) => keep(`goal/${id}`)));
   reloadGoal();
-  // what is here now came since, and is still chosen for Drive where it was
-  const { saved, blobs } = await stored();
   const since = new Set([
     ...[...saved.keys()].map((id) => `progress/${id}`),
     ...[...blobs.values()].map((b) => `recording/${b.rec}`),
+    ...[...saved].flatMap(([id, r]) =>
+      r.audio ? [`recording/${recordingOf(id, r)}`] : [],
+    ),
     `goal/${loadGoal()?.id}`,
   ]);
   const { items: entries, ...drive } = loadDriveState();

@@ -15,8 +15,9 @@ export interface DriveState {
   storeId?: string;
   /// What was confirmed with "Delete everything" and is not finished, by the store it is for.
   wiping?: Record<string, Wipe>;
-  /// The store was not there at the last sync: another account, or it was emptied elsewhere.
-  away?: boolean;
+  /// The store was not there at the last sync: `emptied` by "Delete everything" on another device, or `unknown`, which may
+  /// also mean another account.
+  away?: 'emptied' | 'unknown';
   items: Entries;
   /// "Keep here" was chosen on the move offer.
   moveDeclined: boolean;
@@ -37,8 +38,8 @@ export interface Confirmed {
   settings: Record<string, string>;
 }
 export interface Wipe {
-  /// The turn of the store that the closing flag was sent for.
-  turn: string;
+  /// When the closing request can no longer arrive, in Google's time.
+  until: number;
   /// A fingerprint of the account of this store. It goes with this note.
   account: string;
   /// Drive has the flag: this will be carried through. Until then nothing is deleted anywhere.
@@ -77,11 +78,11 @@ const isTexts = (v: unknown): v is string[] =>
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null;
 function parseWipe(v: unknown): Wipe | null {
-  if (!isObject(v) || typeof v.turn !== 'string') return null;
+  if (!isObject(v) || typeof v.until !== 'number') return null;
   if (typeof v.account !== 'string') return null;
   const h = v.here;
   return {
-    turn: v.turn,
+    until: v.until,
     account: v.account,
     ...(v.sure === true ? { sure: true } : {}),
     ...(isObject(h) &&
@@ -113,7 +114,7 @@ export function parseState(text: string | null): DriveState {
     b('signedOut');
     b('allowSwitch');
     b('moveDeclined');
-    if (o.away === true) s.away = true;
+    if (o.away === 'emptied' || o.away === 'unknown') s.away = o.away;
     if (isObject(o.wiping))
       for (const [store, v] of Object.entries(o.wiping)) {
         const w = parseWipe(v);

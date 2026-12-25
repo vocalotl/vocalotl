@@ -7,17 +7,18 @@
 //   - Rate limits and server errors are retried with truncated exponential backoff.
 import { API_URL, UPLOAD_URL } from './config';
 import { DriveError } from './errors';
-import { bearer, dropToken } from './gis';
+import { bearer, dropToken, tokenEnds } from './gis';
 import type { DriveFile, DriveMark, Kind, Listing } from './plan';
 
 /// The file that tells one Drive store from another; its file id is the id of the store. `closing`: "Delete everything"
-/// was confirmed and is under way. The flag names the turn it was meant for (`flag`) and holds only while that is the
-/// store's `turn`. So whoever changes the turn first knows that a request still on its way will not count.
+/// was confirmed and is under way. That flag is only ever set. `asks`: who is about to set it, each with the moment, in
+/// Google's time, after which its request can no longer arrive.
 export interface Store {
   id: string;
   closing: boolean;
-  turn: string;
-  flag?: string;
+  asks: Record<string, number>;
+  /// When the file was last written, in Google's time: that moment has passed.
+  time: number;
 }
 export interface Folder extends Listing {
   stores: Store[];
@@ -28,7 +29,12 @@ export interface Folder extends Listing {
 }
 
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const FIELDS = 'id,size,sha256Checksum,appProperties';
+const FIELDS = 'id,size,sha256Checksum,modifiedTime,appProperties';
+const ASK = 'asked-';
+/// For a request that Google took at the last moment, and for clocks that differ within Google.
+const MARGIN_MS = 10 * 60_000;
+/// A closing request without an answer is given up after this long.
+const CLOSE_MS = 30_000;
 const RESUMABLE_ABOVE = 5 * 1024 * 1024;
 const MAX_TRIES = 5;
 
@@ -78,6 +84,7 @@ async function once(
   url: string,
   body?: BodyInit,
   headers: Record<string, string> = {},
+  signal?: AbortSignal,
 ): Promise<Response> {
   const t = bearer();
   if (!t) throw new DriveError('auth', 'Sign in with Google to continue.');
@@ -89,6 +96,7 @@ async function once(
       body,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
+      signal,
     });
   } catch {
     throw new DriveError('offline', 'You are offline.');
@@ -123,6 +131,7 @@ interface RawFile {
   id?: string;
   size?: string;
   sha256Checksum?: string;
+  modifiedTime?: string;
   appProperties?: Props;
 }
 const isKind = (k: string | undefined): k is Kind =>
@@ -138,9 +147,15 @@ function read(f: RawFile, into: Folder) {
   const p = f.appProperties;
   if (!f.id || p?.v !== VERSION) return;
   if (p.kind === 'store') {
-    const turn = p.turn ?? '';
-    const flag = p.closing === '1' ? (p.for ?? '') : undefined;
-    into.stores.push({ id: f.id, closing: flag === turn, turn, flag });
+    const asks = Object.entries(p).flatMap(([key, until]) =>
+      // one that cannot be read never runs out
+      key.startsWith(ASK) ? [[key, Number(until) || Infinity] as const] : []);
+    into.stores.push({
+      id: f.id,
+      closing: p.closing === '1',
+      asks: Object.fromEntries(asks),
+      time: Date.parse(f.modifiedTime ?? '') || 0,
+    });
     return;
   }
   if (!isId(p.id)) return;
@@ -273,7 +288,7 @@ export type FileProps = (
         >
       >)
   | ({ kind: 'mark' } & DriveMark)
-  | { kind: 'store'; turn: string }
+  | { kind: 'store' }
 ) & { in?: string };
 
 function describe(p: FileProps): { name: string; appProperties: Props } {
@@ -361,10 +376,15 @@ export async function note(
   return file;
 }
 
-const amend = (file: string, appProperties: Props) =>
+const NOW = 'id,modifiedTime,appProperties';
+const amend = (
+  file: string,
+  appProperties: Record<string, string | null>,
+  fields = NOW,
+) =>
   [
     'PATCH',
-    `${API_URL}/files/${file}?fields=id,appProperties`,
+    `${API_URL}/files/${file}?fields=${fields}`,
     JSON.stringify({ appProperties }),
     { 'Content-Type': 'application/json; charset=UTF-8' },
   ] as const;
@@ -389,33 +409,82 @@ async function changed(res: Response, id: string): Promise<Store> {
   if (!out.stores.length) throw odd();
   return out.stores[0];
 }
-/// Say that a store is being emptied. `refused`: it certainly did not take effect: Google answered no, or the store has
-/// had another turn since. After no answer, or an error of the server, that is unknown.
+/// Write the store's content anew, which changes nothing, to learn Google's time. Null: the store is gone.
+export async function touch(id: string): Promise<Store | null> {
+  const m = multipart(
+    { appProperties: {} },
+    new TextEncoder().encode(JSON.stringify(crypto.randomUUID())),
+  );
+  try {
+    return await changed(
+      await call(
+        'PATCH',
+        `${UPLOAD_URL}/files/${id}?uploadType=multipart&fields=${NOW}`,
+        m.body,
+        { 'Content-Type': m.type },
+      ),
+      id,
+    );
+  } catch (e) {
+    if (e instanceof DriveError && e.kind === 'notfound') return null;
+    throw e;
+  }
+}
+/// Say on a store that a closing request may come, before it is sent. `until`: when it can no longer arrive, because
+/// Google does not take its token (`ends`) any more. Null: the store is gone.
+export async function ask(
+  s: Store,
+): Promise<{ until: number; ends: number } | null> {
+  const ends = tokenEnds();
+  const left = ends - performance.now();
+  const now = await touch(s.id);
+  if (!now) return null;
+  // without a new time from Google nobody could tell when the request is out of date
+  if (now.time <= s.time) throw odd();
+  const until = Math.ceil(now.time + left + MARGIN_MS);
+  const key = `${ASK}${crypto.randomUUID().slice(0, 8)}`;
+  const over = Object.entries(now.asks).filter(([, t]) => t < now.time);
+  const said = await changed(
+    await call(
+      ...amend(s.id, {
+        [key]: String(until),
+        ...Object.fromEntries(over.map(([k]) => [k, null])),
+      }),
+    ),
+    s.id,
+  );
+  if (said.asks[key] !== until) throw odd();
+  return { until, ends };
+}
+/// The one request whose address ends in `fields=id,appProperties`: the check with a real account blocks it by that.
+const CLOSE = 'id,appProperties';
+/// Say that a store is being emptied, with the token that was announced (`ask`). `refused`: it certainly did not take
+/// effect. After no answer, or an error of the server, that is unknown.
 export async function closeStore(
-  s: Pick<Store, 'id' | 'turn'>,
+  id: string,
+  ends: number,
 ): Promise<{ refused?: DriveError; unknown?: DriveError }> {
-  const flag: Props = { closing: '1', for: s.turn };
   let unknown: DriveError | undefined;
-  for (let n = 0; ; n++)
+  for (let n = 0; ; n++) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), CLOSE_MS);
     try {
-      const now = await changed(await once(...amend(s.id, flag)), s.id);
-      return now.closing ? {} : { refused: odd() };
+      if (tokenEnds() !== ends)
+        throw new DriveError('auth', 'Sign in with Google to continue.');
+      const said = await once(
+        ...amend(id, { closing: '1' }, CLOSE),
+        stop.signal,
+      );
+      if (!(await changed(said, id)).closing) throw odd();
+      return {};
     } catch (e) {
       if (!(e instanceof DriveError)) throw e;
       if (e.kind === 'server' || e.kind === 'offline') unknown = e;
       if (e.retryable && n < MAX_TRIES - 1) await sleep(backoffMs(n));
       else return unknown ? { unknown } : { refused: e };
+    } finally {
+      clearTimeout(timer);
     }
-}
-export const newTurn = () => crypto.randomUUID();
-/// Give the store another turn, so that a closing request which arrives later does not count. Returns the store with what
-/// had arrived before.
-export async function nextTurn(id: string): Promise<Store | null> {
-  try {
-    return await changed(await call(...amend(id, { turn: newTurn() })), id);
-  } catch (e) {
-    if (e instanceof DriveError && e.kind === 'notfound') return null;
-    throw e;
   }
 }
 /// The id of the account that is signed in, and nothing else of it. Asked for only while a "Delete everything" is

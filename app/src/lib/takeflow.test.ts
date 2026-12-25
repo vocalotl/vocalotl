@@ -5,7 +5,7 @@ import { openMic, type Mic } from './capture';
 import { saveTake } from './destination';
 import type { CheckReport } from './dsp';
 import { justSaved } from './sessionsStore.svelte';
-import { updateSettings } from './settingsStore.svelte';
+import { reloadSettings, updateSettings } from './settingsStore.svelte';
 import { parseHash, router, startRouter, sessionHash } from './router.svelte';
 import { memoryAudio } from './storage';
 import {
@@ -579,6 +579,33 @@ describe('storing the take', () => {
     expect(flow.unsaved?.id).toBe(s.id);
     expect(flow.statusOf(s.id)).toBe('none');
     expect(memoryAudio.has(s.id)).toBe(true);
+  });
+  it('keeps the settings it began with when "Delete everything" in another tab resets them; a choice made since counts', async () => {
+    const chosen = {
+      keepRecordings: true,
+      keepProgress: false,
+      destinationId: 'drive',
+    };
+    const reset = () => {
+      localStorage.clear();
+      reloadSettings();
+    };
+    const turnedOff = () => updateSettings({ keepRecordings: false });
+    for (const [meanwhile, asked] of [
+      [reset, chosen],
+      [turnedOff, { ...chosen, keepRecordings: false }],
+    ] as const) {
+      updateSettings({ ...chosen, introduced: true });
+      flow.reset();
+      await flow.startMic();
+      await vi.advanceTimersByTimeAsync(10_000);
+      flow.toPassage();
+      flow.startReading();
+      await vi.advanceTimersByTimeAsync(1000);
+      meanwhile();
+      await flow.stopReading();
+      expect(vi.mocked(saveTake).mock.lastCall![0]).toMatchObject(asked);
+    }
   });
   it('a recording that did not fit is said on the saved result', async () => {
     vi.mocked(saveTake).mockResolvedValue({

@@ -160,6 +160,36 @@ describe('sign-in', () => {
     expect(JSON.stringify(loadDriveState())).not.toContain(token);
   });
 
+  it('gives up on a closing request that hangs, and nothing is deleted', async () => {
+    await queue('s1');
+    await signIn();
+    expect(await syncNow()).toBe('done');
+    const answers = globalThis.fetch;
+    let gaveUp = 0;
+    globalThis.fetch = ((url: string, init: RequestInit) =>
+      String(init.body).includes('"closing"')
+        ? new Promise((_, fail) =>
+            init.signal!.addEventListener('abort', () => {
+              gaveUp++;
+              fail(new DOMException('aborted', 'AbortError'));
+            }),
+          )
+        : answers(url, init)) as typeof fetch;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const said = deleteEverything().catch((e: Error) => e.message);
+      await vi.waitFor(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(gaveUp).toBe(1);
+      });
+      expect(await said).toBe('Google Drive did not answer.');
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await listSessions()).toHaveLength(1);
+    expect(Object.keys(loadDriveState().wiping!)).toHaveLength(1);
+  });
+
   it('drops the token when it expires, on a 401, on sign-out and on pagehide', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     gis.expiresIn = 120;

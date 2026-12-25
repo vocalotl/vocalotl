@@ -743,7 +743,7 @@ test.describe('conflicts, a second device, a different account', () => {
       .files.set('b1', {
         id: 'b1',
         name: 'store.json',
-        appProperties: { v: '3', kind: 'store', turn: 't' },
+        appProperties: { v: '3', kind: 'store' },
         bytes: new Uint8Array(),
       });
     await page.evaluate(

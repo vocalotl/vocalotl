@@ -27,6 +27,8 @@ export interface Call {
   req: Req;
   answer: (r: Res | 'lost') => void;
 }
+/// A request that its page has given up and that Google has not received yet.
+export type Late = Pick<Call, 'by' | 'req'> & { account: string };
 class Memory {
   map = new Map<string, string>();
   getItem = (k: string) => this.map.get(k) ?? null;
@@ -63,6 +65,8 @@ export class Browser {
 export class Browsers {
   google = new FakeGoogle();
   waiting: Call[] = [];
+  /// Requests that are still on their way (`delay`), in the order they were sent.
+  late: Late[] = [];
   /// Called when a request is about to take effect.
   watch: (c: Call) => void = () => {};
   private constructor(public all: Browser[]) {}
@@ -95,6 +99,7 @@ export class Browsers {
   /// Every browser and Drive as new.
   async reset() {
     this.google = new FakeGoogle();
+    this.late = [];
     for (const b of this.all)
       await b.run(async (a) => {
         a.storage.resetDb();
@@ -163,6 +168,18 @@ export class Browsers {
       this.held.delete(c.by);
       c.answer(c.by.cut ? 'lost' : res);
     };
+  }
+  /// The page hears nothing of its request, as if it were lost, and the request arrives when the test says so (`arrive`).
+  delay(c: Call) {
+    this.waiting.splice(this.waiting.indexOf(c), 1);
+    this.late.push({ by: c.by, req: c.req, account: c.by.account });
+    c.answer('lost');
+  }
+  arrive(x: Late | undefined = this.late[0]): Res | undefined {
+    if (!x) return undefined;
+    this.late.splice(this.late.indexOf(x), 1);
+    this.watch({ ...x, answer: () => {} });
+    return this.google.handle(x.req);
   }
   /// The page is closed, whatever it was doing, and opened again: storage stays, the token does not.
   async reopen(b: Browser) {

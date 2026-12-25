@@ -28,6 +28,7 @@ import {
   allInDrive,
   chooseGoal,
   clearHere,
+  dropWipe,
   enroll,
   fetchRemote,
   listRemoteItems,
@@ -249,6 +250,13 @@ export async function deleteEverything(): Promise<{
     sessions,
     left: isDriveError(left) ? left.message : 'Google Drive was not emptied.',
   };
+}
+
+/// The person does not want to wait any longer for a "Delete everything" in an account they do not use any more
+/// (`driveUi.unfinishedElsewhere`). Only the note of it goes; nothing is deleted, here or in Drive.
+export async function dismissUnfinished(store: string): Promise<void> {
+  dropWipe(store);
+  await refreshDriveUi();
 }
 
 /// Move: every item on this device joins the sync (recordings by this explicit choice), then a sync runs. Done only when

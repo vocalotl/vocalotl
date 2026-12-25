@@ -16,9 +16,9 @@ import { mkSession } from '../testkit';
 const SEEDS = Number(process.env.SEEDS ?? 16);
 const FROM = Number(process.env.FROM ?? 1);
 const STEPS = Number(process.env.STEPS ?? 40);
-/// core: one account. accounts: two. wipe: "Delete everything" too, often cut off or with the page closed. lag: lists that
-/// show Drive as it was some writes ago, or skip a file.
-const PARTS = ['core', 'accounts', 'wipe', 'lag'] as const;
+/// core: one account. accounts: two. wipe: "Delete everything" too, often cut off, with the page closed, or with a request
+/// that arrives late, at any moment, followed by a cut. late: most closing requests are late, on devices in use. lag: lists that show Drive as it was some writes ago, or skip a file.
+const PARTS = ['core', 'accounts', 'wipe', 'lag', 'late'] as const;
 type Part = (typeof PARTS)[number];
 const partOf = (seed: number) =>
   (process.env.PART as Part | undefined) ?? PARTS[seed % PARTS.length];
@@ -88,7 +88,7 @@ beforeAll(async () => {
 async function sequence(seed: number) {
   const part = partOf(seed);
   const accounts = part === 'accounts' ? ['X', 'Y'] : ['X'];
-  const wipes = part === 'wipe' || part === 'accounts';
+  const wipes = ['wipe', 'accounts', 'late'].includes(part);
   await w.reset();
   w.watch = () => {};
   const pick = random(seed);
@@ -119,9 +119,7 @@ async function sequence(seed: number) {
       marks: of('mark').map((f) => f.appProperties),
       stores: of('store').map((f) => ({
         id: f.id,
-        closing:
-          f.appProperties.closing === '1' &&
-          f.appProperties.for === f.appProperties.turn,
+        closing: f.appProperties.closing === '1',
       })),
       files: ['progress', 'recording', 'goal'].flatMap((kind) =>
         of(kind).map((f) => ({
@@ -190,6 +188,15 @@ async function sequence(seed: number) {
   const silent = new Set<number>(); // recordings kept alone that were deleted on their device
   const ownGoal: (string | null)[] = [null, null, null]; // set here, not yet in Drive
   let wiped = false;
+  /// Requests are counted. `read`: when a device last asked for a store by its id. `at`: when the closing request of a
+  /// token was announced on a store.
+  let count = 0;
+  const announced = {
+    read: new Map<Browser, number>(),
+    at: new Map<string, number>(),
+  };
+  /// Recordings that a device let go of because Drive has them, and when it had last asked for the store.
+  const letGo = new Map<number, number>();
 
   /// The ids an item had, from this one on.
   const later = (kind: Kind, id: string): string[] => {
@@ -281,6 +288,8 @@ async function sequence(seed: number) {
             if (r?.alone && kind === 'progress' && (alone || !r.rec)) continue;
             if (r?.alone && r.rec && gone('recording', { ...p, id: r.rec }))
               continue;
+            if (kind === 'progress' && hollow(was.devices[p.device], p.session))
+              continue;
             // a device lets go of a copy only for one that stays in Drive
             const there = now.some(
               (q) =>
@@ -288,6 +297,8 @@ async function sequence(seed: number) {
                 !drives.get(q.drive!)!.files.find((f) => f.file === q.file)!
                   .out,
             );
+            if (there && kind === 'recording')
+              letGo.set(is, announced.read.get(w.all[p.device]) ?? 0);
             if (there) continue;
             fail(
               `${why}: ${kind} ${is} (${p.id}) left ${w.all[p.device].name}`,
@@ -391,19 +402,38 @@ async function sequence(seed: number) {
     b.run((a) => a.gis.hasToken()) && driveState(b).linked;
   const doing = new Map<Browser, string>();
   const flagged = new Map<string, Set<string>>(); // store -> what was in it when it was closed
+  const emptied = new Set<string>(); // the recordings that were in Drive then
+  /// Nothing is left of a recording kept without results that was only in Drive.
+  const hollow = (d: Device, id: string) => {
+    const { alone, rec } = d.rows.get(id)!;
+    return alone && !!rec && emptied.has(rec) && !d.blobs.has(id);
+  };
   w.watch = (c: Call) => {
     const body = dec.decode(c.req.body);
     const file = c.req.url.replace(/^.*files\/|\?.*$/g, '');
     if (c.req.method !== 'GET') writes.set(c.by, (writes.get(c.by) ?? 0) + 1);
-    if (body.includes('"closing":"1"')) {
-      const d = driveNow(c.by.account);
-      const { turn } =
-        w.google.drive(c.by.account).files.get(file)?.appProperties ?? {};
-      if (turn && body.includes(`"for":"${turn}"`) && !flagged.has(file))
-        flagged.set(
-          file,
-          new Set(d.files.filter((f) => f.in === file).map((f) => f.file)),
-        );
+    count++;
+    const account = /tok:(\w+)/.exec(c.req.headers.authorization)![1];
+    const token = `${c.req.headers.authorization} ${file}`;
+    const d = driveNow(account);
+    if (c.req.method === 'GET' && d.stores.some((s) => s.id === file))
+      announced.read.set(c.by, count);
+    if (body.includes('"asked-') && !announced.at.has(token))
+      announced.at.set(token, count);
+    if (body.includes('"closing":"1"') && w.google.takes(c.req)) {
+      const its = d.files.filter((f) => f.in === file);
+      if (!flagged.has(file) && d.stores.some((s) => s.id === file))
+        flagged.set(file, new Set(its.map((f) => f.file)));
+      for (const f of its) if (f.kind === 'recording') emptied.add(f.id);
+      // what a device could know to be in danger is still on a device
+      for (const f of its)
+        if (
+          f.kind === 'recording' &&
+          !gone('recording', { id: f.id, session: f.of }) &&
+          (letGo.get(f.is) ?? 0) > (announced.at.get(token) ?? Infinity) &&
+          !devices.some((x) => [...x.blobs.values()].some((b) => b.is === f.is))
+        )
+          problems.push(`recording ${f.is} was let go of and is erased`);
     }
     if (
       doing.get(c.by) === 'take out' &&
@@ -469,21 +499,19 @@ async function sequence(seed: number) {
       const said = await f(a);
       const calm = !disturbed.has(b) && !lagging && before === others(b);
       if (calm) await screen(b, move && said === 'done');
-      if (driveState(b).lastError?.kind !== 'account') return;
-      const { storeId } = driveState(b);
-      const { stores } = driveNow(b.account);
-      if (
-        stores.some((x) => x.id === storeId) &&
-        !stores.some((x) => x.closing)
-      )
+      const { storeId, lastError } = driveState(b);
+      const its = driveNow(b.account).stores.find((x) => x.id === storeId);
+      if (its && lastError?.kind === 'account')
         problems.push(`${b.name} was told of another account`);
+      if (its && !its.closing && lastError?.kind === 'emptied')
+        problems.push(`${b.name} was told that Drive was emptied`);
     };
   const problems: string[] = [];
   const wipe =
     (b: Browser, i: number, broken: boolean) =>
     async (a: Browser['app']) => {
       if (broken) b.idb.databases = () => Promise.reject(new Error('locked'));
-      const before = [...devices[i].rows.keys()];
+      const had = devices[i];
       const { linked, signedOut, storeId } = driveState(b);
       try {
         const { left } = await a.destination.deleteEverything();
@@ -505,6 +533,7 @@ async function sequence(seed: number) {
           return;
         }
         const { rows } = await deviceNow(b);
+        const before = [...had.rows.keys()].filter((id) => !hollow(had, id));
         const gone = before.filter(
           (id) => !deleted.progress.has(id) && !rows.has(id),
         );
@@ -698,6 +727,12 @@ async function sequence(seed: number) {
       await reopen(b);
       return 'close the page and open it';
     },
+    time() {
+      if (!wipes || pick(2)) return false;
+      const minutes = 5 + pick(60);
+      w.google.clock.tick(minutes * 60_000);
+      return `${minutes} minutes later`;
+    },
     wipe(b, i) {
       if (!wipes || !idle(b) || pick(3)) return false;
       if (driveState(b).linked && !signedIn(b)) return false;
@@ -724,18 +759,46 @@ async function sequence(seed: number) {
     ' ',
   );
   const names = [...Object.keys(acts), ...often];
+  /// While a request is on its way, the others go on recording.
+  const meanwhile = 'save sync save sync sign_in move wipe'.split(' ');
+  const choice = () => {
+    if (w.late.length && pick(3)) return one(meanwhile);
+    return part === 'late' && !pick(8) ? 'wipe' : one(names);
+  };
 
   /// One request takes effect and is answered, or the connection ends before or after it.
   const answerOne = async (calm = false): Promise<boolean> => {
     await w.quiet();
     await look(`after ${log.at(-1) ?? ''}`);
+    if (w.late.length && !pick(25)) {
+      const x = one(w.late);
+      const said = w.arrive(x)!.status;
+      const then = pick(3);
+      if (then) x.by.cut = true;
+      if (then) disturbed.add(x.by);
+      if (then === 2) await reopen(x.by);
+      const end = ['', ', cut off', ', closed'][then];
+      log.push(`a late request of ${x.by.name} arrives: ${said}${end}`);
+      await w.quiet();
+      await look('a late request');
+      if (problems.length) fail(problems.join(', '));
+    }
     if (!w.waiting.length) return false;
     const c = one(w.waiting);
     const flag = dec.decode(c.req.body).includes('"closing"');
-    const roll = calm ? 9 : pick(flag ? 6 : 60);
+    const ask = dec.decode(c.req.body).includes('"asked-');
+    const loses = flag && part === 'late' && pick(3) > 0;
+    const roll = calm ? 9 : loses ? 4 : pick(flag ? 6 : ask ? 12 : 60);
+    if ((flag || ask) && roll > 3 && roll < 6) {
+      if (roll === 4) c.by.cut = true;
+      disturbed.add(c.by);
+      w.delay(c);
+      log.push(`${c.by.name}: the ${flag ? 'flag' : 'announcement'} is late`);
+      return true;
+    }
     if (roll === 0) c.by.cut = true;
     if (roll === 2) w.google.fail({ status: 503, times: 1 });
-    if (roll < 3) disturbed.add(c.by);
+    if (roll < 3 || !w.google.takes(c.req)) disturbed.add(c.by);
     const answer = w.effect(c);
     if (roll === 1) c.by.cut = true;
     const what = `${c.by.name} ${c.req.method} ${c.req.url.slice(35, 65)}`;
@@ -752,10 +815,15 @@ async function sequence(seed: number) {
     return true;
   };
   await look('start');
+  if (part === 'late')
+    for (const [i, b] of w.all.entries()) {
+      await acts.sign_in(b, i);
+      while (await answerOne(true));
+    }
   for (let k = 0; k < STEPS; k++) {
     const i = pick(3);
     if (!idle(w.all[i])) disturbed.add(w.all[i]);
-    const did = await acts[one(names)](w.all[i], i);
+    const did = await acts[choice()](w.all[i], i);
     if (did) {
       log.push(`${w.all[i].name} ${did}`);
       await look(did);
@@ -772,6 +840,14 @@ async function sequence(seed: number) {
   await finish();
   lagging = false;
   doing.clear();
+  // what is still on its way comes when Google does not take its token any more, or never
+  if (wipes) {
+    w.google.clock.tick(3 * 3_600_000);
+    for (const b of w.all) b.run((a) => a.gis.dropToken());
+    while (w.late.length)
+      if (pick(2)) w.arrive();
+      else w.late.shift();
+  }
   log.push('settle');
   const visit = async (account: string) => {
     for (const b of w.all) {

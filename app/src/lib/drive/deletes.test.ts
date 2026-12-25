@@ -758,7 +758,7 @@ describe('Delete everything', () => {
     const go = () =>
       w.do(B, (a) => a.destination.syncNow({ interactive: true }));
     expect(await go()).toBe('failed');
-    expect(state(B).lastError?.kind).toBe('account');
+    expect(state(B).lastError?.kind).toBe('emptied');
     expect(w.google.drive('X').files.size).toBe(0);
     expect(await rows(B)).toHaveLength(1);
     expect(await go()).toBe('failed');
@@ -817,12 +817,7 @@ describe('Delete everything', () => {
   const isFlag = (c: Call) => text(c).includes('"closing"');
   const open = (account = 'X') =>
     [...w.google.drive(account).files.values()].filter(
-      (f) =>
-        isStore(f) &&
-        !(
-          f.appProperties.closing &&
-          f.appProperties.for === f.appProperties.turn
-        ),
+      (f) => isStore(f) && !f.appProperties.closing,
     );
   const notes = (b: Browser) => Object.keys(state(b).wiping ?? {}).length;
   const view = (b: Browser) =>
@@ -843,6 +838,24 @@ describe('Delete everything', () => {
     w.effect = plainEffect;
     b.cut = false;
     return said;
+  };
+  /// "Delete everything", and its page gives up on the closing request, which is still on its way (`w.arrive`).
+  const delayed = async (b: Browser) => {
+    w.effect = (c) => {
+      if (c.by !== b || !isFlag(c)) return plainEffect.call(w, c);
+      b.cut = true;
+      w.delay(c);
+      return () => {};
+    };
+    const said = await wipe(b).catch((e: Error) => e);
+    w.effect = plainEffect;
+    b.cut = false;
+    return said;
+  };
+  /// Google does not take any token of before any more.
+  const tokensEnd = (minutes = 80) => {
+    w.google.clock.tick(minutes * 60_000);
+    w.all.forEach(reload);
   };
   /// The database of the listening page cannot be read, so emptying this browser fails.
   const locked = async <T>(b: Browser, f: () => Promise<T>): Promise<T> => {
@@ -873,8 +886,13 @@ describe('Delete everything', () => {
       expect([notes(A), await view(A)]).toEqual([1, '1 change waiting']);
       await sync(A);
       expect([notes(A), (await rows(A)).length, inFolder().length]).toEqual(
-        arrives ? [0, 0, 0] : [0, 1, 3],
+        arrives ? [0, 0, 0] : [1, 1, 3],
       );
+      if (arrives) continue;
+      tokensEnd();
+      await sync(A);
+      expect([notes(A), await view(A)]).toEqual([0, 'Up to date']);
+      expect([(await rows(A)).length, inDrive().length]).toEqual([1, 2]);
     }
   });
 
@@ -893,9 +911,9 @@ describe('Delete everything', () => {
         };
       };
       const said = await wipe(A).catch((e: Error) => e);
-      expect((said as Error).name).toBe(arrives ? undefined : 'DriveError');
+      expect((said as Error).name).toBe(arrives ? undefined : 'Error');
       expect([(await rows(A)).length, inFolder().length, notes(A)]).toEqual(
-        arrives ? [0, 0, 0] : [1, 3, 0],
+        arrives ? [0, 0, 0] : [1, 3, 1],
       );
     }
   });
@@ -907,6 +925,7 @@ describe('Delete everything', () => {
     await save(B, 'new');
     await sync(B);
     await w.reopen(A);
+    tokensEnd();
     await both();
     expect(await rows(A)).toHaveLength(2);
     expect(await rows(B)).toHaveLength(2);
@@ -915,27 +934,51 @@ describe('Delete everything', () => {
     expect([await rows(A), inFolder()]).toEqual([[], []]);
   });
 
-  it('that arrives after it was given up is void, for every device', async () => {
+  it('that arrives late costs no recording that was made since, on any device, and nothing goes up again without Move', async () => {
+    for (const released of [false, true]) {
+      await w.reset();
+      await save(A);
+      await both();
+      if (released) await save(B, 'old');
+      await both();
+      expect(await delayed(A)).toMatchObject({ name: 'Error' });
+      await save(A, 'newA');
+      await save(B, 'newB');
+      await both(3);
+      expect(inDrive()).toHaveLength(released ? 8 : 6);
+      expect([await blobs(A), await blobs(B)]).toEqual([['newA'], ['newB']]);
+      expect(w.arrive()?.status).toBe(200);
+      for (let i = 0; i < 2; i++)
+        for (const b of [B, A])
+          await w.do(b, (a) => a.destination.syncNow({ interactive: true }));
+      await signOut(B);
+      await both(3);
+      expect([notes(A), inDrive()]).toEqual([0, []]);
+      const linked = async (b: Browser) =>
+        (await rows(b)).filter((x) => x.audio).map((x) => x.id);
+      expect([await blobs(A), await blobs(B)]).toEqual([['newA'], ['newB']]);
+      expect((await rows(A)).map((x) => x.id)).toEqual(['newA', 'newB']);
+      expect([await linked(A), await linked(B)]).toEqual([['newA'], ['newB']]);
+      await move(A);
+      await move(B);
+      expect(inDrive()).toContain('recording/newA');
+      expect(inDrive()).toContain('recording/newB');
+    }
+  });
+
+  it('that arrives after Google stopped taking its token is void', async () => {
     await save(A);
     await both();
-    let late: Call | undefined;
-    w.effect = (c) => {
-      if (!isFlag(c)) return plainEffect.call(w, c);
-      w.waiting.splice(w.waiting.indexOf(c), 1);
-      late = c;
-      A.cut = true;
-      return () => c.answer('lost');
-    };
-    await wipe(A).catch(() => {});
-    w.effect = plainEffect;
-    A.cut = false;
+    await delayed(A);
+    tokensEnd(50);
     await sync(A);
-    expect(notes(A)).toBe(0);
-    w.google.handle(late!.req);
-    expect(inFolder().find(isStore)!.appProperties.closing).toBe('1');
+    expect(notes(A)).toBe(1);
+    tokensEnd(20);
+    expect(w.arrive()?.status).toBe(401);
+    await sync(A);
+    expect([notes(A), open().length]).toEqual([0, 1]);
     await both();
     for (const b of [A, B]) expect(await rows(b)).toHaveLength(1);
-    expect(inDrive()).toHaveLength(2);
     await wipe(B); // a later one still works
     expect(inFolder()).toEqual([]);
   });
@@ -943,23 +986,196 @@ describe('Delete everything', () => {
   it('that arrives while it is being given up counts', async () => {
     await save(A);
     await sync(A);
-    let late: Call | undefined;
+    await delayed(A);
+    // the last moment: Google has said its time, and the store is read once more
     w.effect = (c) => {
-      if (isFlag(c) && !late) {
-        w.waiting.splice(w.waiting.indexOf(c), 1);
-        late = c;
-        A.cut = true;
-        return () => c.answer('lost');
+      const answer = plainEffect.call(w, c);
+      if (w.late.length && c.req.url.includes('uploadType=multipart')) {
+        w.google.clock.tick(3_000_000);
+        w.arrive();
       }
-      // between the question and the new turn
-      if (text(c).startsWith('{"appProperties":{"turn"'))
-        w.google.handle(late!.req);
-      return plainEffect.call(w, c);
+      return answer;
     };
-    await wipe(A).catch(() => {});
-    A.cut = false;
     await sync(A);
     expect([await rows(A), inFolder(), notes(A)]).toEqual([[], [], 0]);
+  });
+
+  it('waits as long, whatever the clock of the device says', async () => {
+    const real = Date.now;
+    for (const years of [-5, 5]) {
+      await w.reset();
+      await save(A);
+      await sync(A);
+      await delayed(A);
+      Date.now = () => real() + years * 365 * 86_400_000;
+      try {
+        await w.reopen(A);
+        await sync(A);
+        expect(notes(A)).toBe(1);
+        tokensEnd();
+        await sync(A);
+        expect(notes(A)).toBe(0);
+      } finally {
+        Date.now = real;
+      }
+    }
+  });
+
+  describe('is announced before it is sent', () => {
+    const isAsk = (c: Call) => text(c).includes('"asked-');
+    const asks = () =>
+      inFolder()
+        .filter(isStore)
+        .map((f) =>
+          Object.entries(f.appProperties)
+            .filter(([k]) => k.startsWith('asked-'))
+            .map(([, v]) => Number(v)),
+        );
+    /// Whether B keeps a recording that it has just sent.
+    const keeps = async (id: string) => {
+      await save(B, id);
+      await sync(B);
+      expect(inDrive()).toContain(`recording/${id}`);
+      return (await blobs(B)).includes(id);
+    };
+
+    it('without an answer nothing is sent, and nothing is deleted', async () => {
+      for (const arrives of [false, true]) {
+        await w.reset();
+        await save(A);
+        await both();
+        let flags = 0;
+        w.effect = (c) => {
+          if (isFlag(c)) flags++;
+          if (!isAsk(c)) return plainEffect.call(w, c);
+          A.cut = true;
+          w.delay(c);
+          return () => {};
+        };
+        await expect(wipe(A)).rejects.toMatchObject({ name: 'DriveError' });
+        w.effect = plainEffect;
+        A.cut = false;
+        expect([flags, notes(A), (await rows(A)).length]).toEqual([0, 0, 1]);
+        if (arrives) w.arrive();
+        expect(await keeps('b1')).toBe(arrives);
+        tokensEnd();
+        await sync(B);
+        expect(await blobs(B)).toEqual([]);
+        expect(inDrive()).toHaveLength(4);
+      }
+    });
+
+    it('and one does not shorten another: the latest that is still running counts', async () => {
+      await save(A);
+      await both();
+      await delayed(A);
+      const [[first]] = asks();
+      tokensEnd(40);
+      await signIn(A);
+      await delayed(A);
+      expect(asks()[0]).toHaveLength(2);
+      expect(Math.max(...asks()[0])).toBeGreaterThan(first);
+      await signIn(B);
+      await delayed(B);
+      expect(asks()[0]).toHaveLength(3);
+      tokensEnd(35); // the first has run out
+      expect(await keeps('b1')).toBe(true);
+      tokensEnd(40);
+      expect(await keeps('b2')).toBe(false);
+      expect(await blobs(B)).toEqual([]);
+      // what has run out is not kept for ever
+      await signIn(A);
+      await delayed(A);
+      expect(asks()[0]).toHaveLength(1);
+    });
+
+    it('and one that cannot be read never runs out', async () => {
+      await save(A);
+      await both();
+      inFolder().find(isStore)!.appProperties['asked-x'] = 'soon';
+      tokensEnd();
+      expect(await keeps('b1')).toBe(true);
+    });
+
+    it('on every store of the account before the first closing request, and on one that shows up later', async () => {
+      for (const later of [false, true]) {
+        await w.reset();
+        await save(A);
+        await both();
+        const second = () => {
+          const [first] = inFolder().filter(isStore);
+          w.google.drive('X').files.set('another', {
+            ...first,
+            id: 'another',
+            appProperties: Object.fromEntries(
+              Object.entries(first.appProperties).filter(
+                ([k]) => k !== 'closing' && !k.startsWith('asked-'),
+              ),
+            ),
+          });
+        };
+        const seen: number[] = [];
+        w.watch = (c) => {
+          if (isFlag(c)) seen.push(asks().filter((l) => !l.length).length);
+        };
+        if (later) when(isFlag, second);
+        else second();
+        await wipe(A);
+        w.watch = () => {};
+        expect(seen).toEqual([0, 0]);
+        expect(inFolder()).toEqual([]);
+      }
+    });
+
+    it('with the token it was announced for, or not at all', async () => {
+      await save(A);
+      await sync(A);
+      let flags = 0;
+      w.effect = (c) => {
+        if (isFlag(c)) flags++;
+        const answer = plainEffect.call(w, c);
+        if (!isAsk(c)) return answer;
+        return async () => {
+          await A.run((a) => a.gis.requestToken(''));
+          await answer();
+        };
+      };
+      await expect(wipe(A)).rejects.toMatchObject({ name: 'DriveError' });
+      expect([flags, notes(A), (await rows(A)).length]).toEqual([0, 0, 1]);
+    });
+
+    it('not without a new time from Google', async () => {
+      await save(A);
+      await sync(A);
+      const { clock } = w.google;
+      clock.now = inFolder().find(isStore)!.modified!;
+      clock.tick = () => clock.now;
+      await expect(wipe(A)).rejects.toMatchObject({ name: 'DriveError' });
+      expect([asks(), open().length, notes(A)]).toEqual([[[]], 1, 0]);
+    });
+
+    it('a device that is full meanwhile says that the recording is not saved', async () => {
+      await save(A);
+      await both();
+      await delayed(A);
+      expect(await keeps('b1')).toBe(true);
+      const { put } = IDBObjectStore.prototype;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.name === 'audio')
+          throw new DOMException('full', 'QuotaExceededError');
+        return put.apply(this, args);
+      };
+      try {
+        expect(await save(B, 'b2')).toMatchObject({
+          progressSaved: true,
+          recordingSaved: false,
+          recordingFailed: true,
+        });
+      } finally {
+        IDBObjectStore.prototype.put = put;
+      }
+      expect(await blobs(B)).toEqual(['b1']);
+    });
   });
 
   it('on two devices, one after the other: each empties itself only when it is heard', async () => {
@@ -976,31 +1192,149 @@ describe('Delete everything', () => {
     expect([await rows(A), notes(A)]).toEqual([[], 0]);
   });
 
-  it('given up on one device does not undo the one that another device got through', async () => {
+  it('and another device that closes the store meanwhile: it is carried through', async () => {
     await save(A);
     await both();
     await lost(A, false);
-    // B closes the store between A's question and A's new turn, and is cut off
-    let between = false;
-    w.effect = (c) => {
-      if (
-        c.by === A &&
-        !between &&
-        text(c).startsWith('{"appProperties":{"turn"')
-      ) {
-        between = true;
-        const { turn } = inFolder().find(isStore)!.appProperties;
-        Object.assign(inFolder().find(isStore)!.appProperties, {
-          closing: '1',
-          for: turn,
-        });
-      }
-      return plainEffect.call(w, c);
-    };
+    await lost(B, true);
     await sync(A);
-    w.effect = plainEffect;
-    expect(between).toBe(true);
-    expect([await rows(A), inFolder()]).toEqual([[], []]);
+    expect([await rows(A), inFolder(), notes(A)]).toEqual([[], [], 0]);
+    await sync(B);
+    expect([await rows(B), notes(B)]).toEqual([[], 0]);
+  });
+
+  it('while another device is emptying Drive goes through, and a sync does not take it for another account', async () => {
+    await save(A);
+    await both();
+    await lost(A, true);
+    await save(B, 'b1', { drive: false });
+    expect(await wipe(B)).toEqual({ sessions: 2 });
+    expect([await rows(B), inFolder(), notes(B)]).toEqual([[], [], 0]);
+
+    await w.reset();
+    await save(A);
+    await both();
+    await lost(A, true);
+    for (let i = 0; i < 2; i++) {
+      await w.do(B, (a) => a.destination.syncNow());
+      expect(state(B).lastError?.kind).toBe('emptied');
+    }
+    expect(state(B).lastError?.message).not.toContain('account');
+    expect(await rows(B)).toMatchObject([{ id: 's1', audio: undefined }]);
+    await expect(wipe(B)).rejects.toMatchObject({ kind: 'emptied' });
+    expect(await rows(B)).toHaveLength(1);
+  });
+
+  it('that another device presses between the list and the look at the store is not another account either', async () => {
+    await save(A);
+    await both();
+    const pressed = when(
+      (c) =>
+        c.by === B && c.req.method === 'GET' && c.req.url.includes('/files?'),
+      () => {
+        inFolder().find(isStore)!.appProperties.closing = '1';
+      },
+    );
+    await w.do(B, (a) => a.destination.syncNow());
+    expect(pressed()).toBe(true);
+    expect([state(B).lastError?.kind, state(B).away]).toEqual([
+      'emptied',
+      'emptied',
+    ]);
+  });
+
+  it('that waits for an account nobody signs in to can be dismissed: only the note goes', async () => {
+    await save(A);
+    await sync(A);
+    await lost(A, true);
+    const [store] = Object.keys(state(A).wiping!);
+    const elsewhere = () => [...A.app.ui.driveUi.unfinishedElsewhere];
+    expect([await view(A), elsewhere()]).toEqual(['1 change waiting', []]);
+    await signOut(A);
+    await signIn(A, 'Y');
+    await sync(A);
+    expect([await view(A), elsewhere()]).toEqual(['1 change waiting', [store]]);
+    await A.run((a) => a.destination.dismissUnfinished(store));
+    expect([await view(A), elsewhere()]).toEqual(['Up to date', []]);
+    expect([(await rows(A)).length, inDrive().length]).toEqual([1, 2]);
+  });
+
+  it('that is unfinished does not stop the sync when Google does not say whose account it is', async () => {
+    await save(A);
+    await sync(A);
+    await lost(A, false);
+    w.google.fail({ when: '/about', status: 403, times: Infinity });
+    await save(A, 'n1');
+    await sync(A);
+    expect([inDrive().length, notes(A)]).toEqual([4, 1]);
+    // the store is gone: whose account this is matters now
+    const { faults } = w.google;
+    w.google.faults = [];
+    await sync(B);
+    await wipe(B);
+    w.google.faults = faults;
+    await w.do(A, (a) => a.destination.syncNow());
+    expect([(await rows(A)).length, notes(A)]).toEqual([2, 1]);
+    w.google.faults = [];
+    await sync(A);
+    expect([(await rows(A)).map((x) => x.id), notes(A)]).toEqual([['n1'], 0]);
+
+    // a store that has the flag says itself whose it is
+    await w.reset();
+    await save(A);
+    await sync(A);
+    await lost(A, true);
+    w.google.fail({ when: '/about', status: 403, times: Infinity });
+    await sync(A);
+    expect([await rows(A), inFolder(), notes(A)]).toEqual([[], [], 0]);
+
+    // and the note of one account does not hold up another
+    await w.reset();
+    await save(A);
+    await sync(A);
+    await lost(A, true);
+    await signOut(A);
+    await signIn(A, 'Y');
+    await sync(A);
+    w.google.fail({ when: '/about', status: 403, times: Infinity });
+    await save(A, 'y1');
+    await sync(A);
+    expect([inDrive('Y').length, notes(A)]).toEqual([2, 1]);
+  });
+
+  it('asked for twice: Google refuses the second, and the first can still arrive', async () => {
+    await save(A);
+    await sync(A);
+    await delayed(A);
+    w.google.fail({
+      when: (q) => q.url.endsWith('=id,appProperties'),
+      status: 403,
+    });
+    await expect(wipe(A)).rejects.toMatchObject({ name: 'Error' });
+    expect([notes(A), (await rows(A)).length]).toEqual([1, 1]);
+    w.arrive();
+    await sync(A);
+    expect([await rows(A), inFolder(), notes(A)]).toEqual([[], [], 0]);
+  });
+
+  it('made up for later leaves the storage settings to whoever has recorded since', async () => {
+    const kept = () =>
+      A.run((a) => {
+        a.settings.reloadSettings();
+        const { keepRecordings, destinationId } = a.settings.storageSettings;
+        return [keepRecordings, destinationId];
+      });
+    for (const since of [true, false]) {
+      await w.reset();
+      await save(A);
+      await sync(A);
+      await lost(A, true);
+      reload(A);
+      if (since) await save(A, 'since');
+      await sync(A);
+      expect((await rows(A)).length).toBe(since ? 1 : 0);
+      expect(kept()).toEqual(since ? [true, 'drive'] : [false, 'browser']);
+    }
   });
 
   it('is not taken for finished when the answer says nothing', async () => {
@@ -1024,25 +1358,6 @@ describe('Delete everything', () => {
     expect(await w.do(A, (a) => a.destination.syncNow())).toBe('failed');
     w.effect = plainEffect;
     expect([(await rows(A)).length, notes(A)]).toEqual([1, 1]);
-  });
-
-  it('is refused when another device has given the store another turn meanwhile', async () => {
-    await save(A);
-    await both();
-    await lost(A, false);
-    let first = true;
-    w.effect = (c) => {
-      if (c.by !== B || !isFlag(c) || !first) return plainEffect.call(w, c);
-      first = false;
-      const store = inFolder().find(isStore)!;
-      store.appProperties = { ...store.appProperties, turn: 'another' };
-      return plainEffect.call(w, c);
-    };
-    await expect(wipe(B)).rejects.toMatchObject({ name: 'DriveError' });
-    w.effect = plainEffect;
-    expect([(await rows(B)).length, open().length]).toEqual([1, 1]);
-    await sync(B);
-    expect(inDrive()).toHaveLength(2);
   });
 
   it('asked for twice is not said to have deleted nothing while the first is unknown', async () => {
@@ -1078,7 +1393,6 @@ describe('Delete everything', () => {
     await sync(A);
     expect([notes(A), (await rows(A)).length]).toEqual([0, 2]);
     // what was saved for Drive since is still to go there; the import needs Move
-    await keepRecordings(A, true); // the storage settings went too
     await sync(A);
     expect(inDrive()).toContain('progress/later');
     expect(inDrive()).toContain('recording/later');
@@ -1114,6 +1428,45 @@ describe('Delete everything', () => {
     await wipe(A);
     expect((await rows(A)).map((r) => r.id)).toEqual(['mid']);
     expect(await blobs(A)).toEqual(['mid']);
+  });
+
+  it('leaves what came while a sync was still running: a take with its recording, and no dead link', async () => {
+    await save(A);
+    await both();
+    await save(B, 'b1');
+    let ended: Promise<unknown> | undefined;
+    const during = when(
+      (c) => c.by === A && c.req.method === 'GET',
+      async () => {
+        ended = A.run((a) => a.destination.deleteEverything());
+        await new Promise((r) => setTimeout(r, 20));
+        await A.run((a) =>
+          a.saving.saveTake(
+            { keepRecordings: true, keepProgress: true, destinationId: '' },
+            mkSession('since', '2026-01-01T00:00:00Z'),
+            pcm(),
+            a.destination.driveDestination,
+          ),
+        );
+      },
+    );
+    let sent: string[] = [];
+    w.watch = (c) => {
+      if (isFlag(c)) sent = inDrive();
+    };
+    await sync(A);
+    await w.do(A, () => ended);
+    w.watch = () => {};
+    expect(during()).toBe(true);
+    expect(sent).toContain('recording/since');
+    expect(inFolder()).toEqual([]);
+    const audio = await blobs(A);
+    expect(
+      (await rows(A)).map((r) => [r.id, !!r.audio, audio.includes(r.id)]),
+    ).toEqual([
+      ['b1', false, false],
+      ['since', true, true],
+    ]);
   });
 
   it('leaves a recording that an import has given a session since', async () => {
@@ -1222,6 +1575,7 @@ describe('Delete everything', () => {
     ]);
     await lost(A, false);
     expect(JSON.stringify(state(A))).not.toMatch(/account-X|example/);
+    tokensEnd();
     await sync(A);
     const n = asked.length;
     await both();
@@ -1297,6 +1651,8 @@ describe('Delete everything', () => {
     let still = 0;
     w.effect = (c) => {
       if (c.req.method === 'DELETE') still += open().length;
+      // the check with a real account blocks this one request by its address
+      expect(c.req.url.endsWith('fields=id,appProperties')).toBe(isFlag(c));
       return plainEffect.call(w, c);
     };
     await wipe(A);
@@ -1332,7 +1688,8 @@ describe('Delete everything', () => {
         await w.do(B, (a) => a.destination.syncNow());
       }
       expect(inFolder()).toEqual([]);
-      expect(state(B).lastError?.kind).toBe('account');
+      // cut off, it cannot tell that from another account
+      expect(state(B).lastError?.kind).toBe(cut ? 'account' : 'emptied');
       expect(await blobs(B)).toEqual(['s2']);
     }
   });
@@ -1478,7 +1835,7 @@ describe('a list that is out of date', () => {
       const now = w.effect;
       w.effect = (c) => {
         const answer = plainEffect.call(w, c);
-        if (c.by === B && c.req.method === 'PATCH') B.cut = true;
+        if (c.by === B && /"(out|closing)":/.test(text(c))) B.cut = true;
         return answer;
       };
       return () => {

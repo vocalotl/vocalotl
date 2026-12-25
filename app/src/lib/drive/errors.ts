@@ -16,6 +16,7 @@ export type DriveErrorKind =
   | 'exists' // a file with this id already exists (a retry after a timeout)
   | 'mismatch' // the copy read back differs from what was sent
   | 'account' // a different Google account than this browser used before
+  | 'emptied' // "Delete everything" on another device emptied the Drive this browser belongs to
   | 'framed' // the page is inside another page
   | 'invalid' // data from Drive that fails validation
   | 'other';
