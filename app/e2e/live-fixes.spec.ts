@@ -533,6 +533,39 @@ test.describe('desktop 1440', () => {
   });
 });
 
+for (const width of [320, 390])
+  for (const text of [100, 200])
+    test(`Hear it and Guide at ${width} px, text ${text} %: the open choices never cover their button`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('./#/live');
+      await expect(page.getByTestId('guide-btn')).toBeVisible();
+      await page.evaluate((t) => {
+        document.documentElement.style.fontSize = `${t}%`;
+      }, text);
+      for (const [button, choice] of [
+        ['hear-btn', 'hear-pop'],
+        ['guide-btn', 'guide-glide'],
+      ]) {
+        await page.getByTestId(button).click();
+        await expect(page.getByTestId(choice)).toBeVisible();
+        const under = await page
+          .getByTestId(choice)
+          .evaluate(
+            (e, id) =>
+              e.closest('.pop')!.getBoundingClientRect().top -
+              document
+                .querySelector(`[data-testid=${id}]`)!
+                .getBoundingClientRect().bottom,
+            button,
+          );
+        expect(under, button).toBeGreaterThanOrEqual(0);
+        expect(under, button).toBeLessThan(24);
+        // the same button closes it
+        await page.getByTestId(button).click();
+        await expect(page.getByTestId(choice)).toHaveCount(0);
+      }
+    });
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`target sheet ${scheme}`, () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: scheme });

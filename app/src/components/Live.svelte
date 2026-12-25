@@ -554,6 +554,8 @@
             {chipReady ? choiceName(choice, goal) : ''}
           </Chip>
         </div>
+        <!-- the two stay on one line, so that what they open hangs under both -->
+        <div class="aids">
         <IconButton
           icon={Headphones}
           words="Hear it"
@@ -614,6 +616,7 @@
             </Card>
           </div>
         {/if}
+        </div>
       </div>
       <div class="lvmeter">
         <Card as="section" aria-label="Live meter" data-testid="pitch-now">
@@ -767,6 +770,10 @@
     gap: var(--sp-2);
     align-items: center;
   }
+  .aids {
+    display: flex;
+    gap: var(--sp-2);
+  }
   .tslot {
     display: flex;
     flex: 1;
@@ -781,7 +788,8 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 52px;
+    /* under the row of buttons, however many lines it takes */
+    top: calc(100% + var(--sp-1));
     z-index: 5;
   }
   .exl {
@@ -845,6 +853,10 @@
     }
     .tslot {
       flex: none;
+    }
+    /* one under another, each with what it opens */
+    .aids {
+      display: contents;
     }
     .pop {
       position: static;
