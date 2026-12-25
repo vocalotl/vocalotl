@@ -13,10 +13,11 @@
     wrap,
     semi = false,
     tall,
+    tabindex,
     children,
     end,
   }: {
-    icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
+    icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     title: string;
     /** For the card's `aria-labelledby`. */
     id?: string;
@@ -28,6 +29,8 @@
     wrap?: boolean;
     semi?: boolean;
     tall?: 32 | 36;
+    /** -1: the title takes the focus when the page sends it there. */
+    tabindex?: -1;
     children?: Snippet;
     end?: Snippet;
   } = $props();
@@ -38,10 +41,13 @@
   class:wrap
   class:keep={wrap === false}
 >
-  <span class="ico"><Icon size={iconSize} aria-hidden="true" /></span>
+  {#if Icon}
+    <span class="ico"><Icon size={iconSize} aria-hidden="true" /></span>
+  {/if}
   <svelte:element
     this={level ? `h${level}` : 'b'}
     {id}
+    {tabindex}
     class={['title', semi && 'semi']}
     >{title}</svelte:element
   >

@@ -21,7 +21,7 @@ async function check(page: Page, name: string, roots: Locator[]) {
   const dir = process.env.LAYOUT_SHOTS;
   if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
   const found: string[] = [];
-  for (const r of roots) found.push(...(await overlaps(r, '.favstar'))); // favourites are drawn last by design
+  for (const r of roots) found.push(...(await overlaps(r, '.fav'))); // favourites are drawn last by design
   const over = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );

@@ -48,68 +48,11 @@
     "look": 7,
     "typed-radius": 1
   },
-  "components/MapAxes.svelte": {
-    "look": 8,
-    "typed-type": 2
-  },
-  "components/MapChooser.svelte": {
-    "raw-control": 2,
-    "drawn-mark": 1,
-    "look": 17,
-    "hover-style": 1,
-    "typed-space": 1
-  },
-  "components/MapFilters.svelte": {
-    "look": 2
-  },
-  "components/MapInspector.svelte": {
-    "drawn-mark": 1,
-    "look": 43,
-    "typed-size": 1
-  },
-  "components/MapList.svelte": {
-    "look": 24,
-    "typed-size": 7,
-    "text-switch": 1
-  },
-  "components/MapMark.svelte": {
-    "look": 7
-  },
-  "components/MapOverview.svelte": {
-    "look": 8,
-    "typed-colour": 1
-  },
-  "components/MapPage.svelte": {
-    "look": 1
-  },
   "components/MapPlot.svelte": {
-    "raw-control": 1,
-    "look": 49,
-    "typed-type": 2,
-    "unstyled-class": 1
-  },
-  "components/MapTip.svelte": {
-    "drawn-mark": 2,
-    "look": 17,
-    "typed-size": 1
-  },
-  "components/MapTrail.svelte": {
-    "raw-control": 1,
-    "look": 16
-  },
-  "components/MapYou.svelte": {
-    "look": 16,
-    "typed-type": 2
+    "raw-control": 1
   },
   "components/NcIcon.svelte": {
     "look": 1
-  },
-  "components/NearVoices.svelte": {
-    "raw-control": 3,
-    "raw-primitive": 2,
-    "look": 20,
-    "hover-style": 1,
-    "typed-size": 2
   },
   "components/PerceptionCard.svelte": {
     "look": 40,
@@ -126,10 +69,6 @@
     "typed-breakpoint": 1,
     "text-switch": 1
   },
-  "components/SessionMapCard.svelte": {
-    "raw-control": 1,
-    "look": 5
-  },
   "components/Settings.svelte": {
     "raw-control": 6,
     "look": 31,
@@ -140,14 +79,6 @@
   "components/StartCard.svelte": {
     "drawn-mark": 2,
     "look": 5
-  },
-  "components/VoiceMap.svelte": {
-    "raw-control": 1,
-    "drawn-mark": 6,
-    "look": 26,
-    "hover-style": 1,
-    "typed-space": 1,
-    "typed-size": 5
   },
   "components/accuracy/AboutTests.svelte": {
     "raw-control": 1,

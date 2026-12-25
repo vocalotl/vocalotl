@@ -247,7 +247,7 @@ async function look(page: Page, found: Found, state: string, tag: string) {
   if (scale !== '200') return;
   const bad = [
     ...(await faults(page)),
-    ...(await overlaps(page.locator('body'), '.favstar, .you, .trailline')),
+    ...(await overlaps(page.locator('body'), '.fav, .you, .trail')),
   ];
   if (bad.length) found.set(state, bad);
 }

@@ -7,11 +7,13 @@
   import { semitones } from '../lib/units';
   import { REASON_TEXT, type Reason } from '../lib/quality';
   import { roundRows } from '../lib/rounding';
-  import GroupMark from '../design/GroupMark.svelte';
+  import Collapsible from '../design/Collapsible.svelte';
+  import IconButton from '../design/IconButton.svelte';
+  import Mark from '../design/Mark.svelte';
+  import Row from '../design/Row.svelte';
   import ClipButton from './ClipButton.svelte';
   import { mapHref } from '../lib/router.svelte';
   import Locate from '@lucide/svelte/icons/locate-fixed';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Users from '@lucide/svelte/icons/users';
 
   let {
@@ -63,148 +65,70 @@
   });
 </script>
 
+{#snippet count()}
+  <span class="xs muted num">{rows.length}</span>
+{/snippet}
+
 {#if rows.length}
-  <section class="card near" aria-labelledby="near-h" data-testid="near-voices">
-    <details>
-      <summary class="card-head">
-        <span class="ico"><Users size={18} aria-hidden="true" /></span>
-        <h2 id="near-h">{title}</h2>
-        <span class="spacer"></span>
-        <span class="xs muted num">{rows.length}</span>
-        <span class="chev"><ChevronDown size={20} aria-hidden="true" /></span>
-      </summary>
+  <section class="near" aria-label={title} data-testid="near-voices">
+    <Collapsible {title} heading icon={Users} after={count}>
       {#if why}
         <p class="small muted" data-testid="near-by-pitch">
           {REASON_TEXT[why]}: near you by pitch only.
         </p>
       {/if}
-      <ol class="list">
+      <ol>
         {#each rows as r (r.i)}
-          <li class="li">
-            <ClipButton clip={r.clip} what="{r.f0} Hz, resonance {r.scale}" />
-            <GroupMark
-              group={r.female ? 'female' : 'male'}
-              label={r.female ? 'Female' : 'Male'}
-            />
-            <div class="txt">
-              <div class="main-t num">{r.f0} Hz · {r.scale}</div>
-              <div class="sub-t">{r.source}</div>
-            </div>
-            <span class="delta num">{r.st} {UNITS.st.short}</span>
-            <a
-              class="iconbtn locate"
-              href={mapHref(r.clip, sessionId)}
-              aria-label="Show {r.f0} Hz, resonance {r.scale} on the map"
-              title="Show on map"
-            >
-              <Locate size={18} aria-hidden="true" />
-            </a>
-          </li>
+          <Row as="li" short flush>
+            {#snippet picture()}
+              <span class="start">
+                <ClipButton
+                  clip={r.clip}
+                  what="{r.f0} Hz, resonance {r.scale}"
+                />
+                <Mark kind={r.female ? 'female' : 'male'} />
+                <span class="sr-only">{r.female ? 'Female' : 'Male'}</span>
+              </span>
+            {/snippet}
+            {#snippet words()}
+              <b class="num">{r.f0} Hz · {r.scale}</b>
+              <span>{r.source}</span>
+            {/snippet}
+            <span class="xs muted num">{r.st} {UNITS.st.short}</span>
+            <span class="locate">
+              <IconButton
+                icon={Locate}
+                href={mapHref(r.clip, sessionId)}
+                label="Show {r.f0} Hz, resonance {r.scale} on the map"
+              />
+            </span>
+          </Row>
         {/each}
       </ol>
-    </details>
+    </Collapsible>
   </section>
 {/if}
 
 <style>
   /* Closed, the card is as tall as its header, not stretched to the map card beside it (session page, 1280 px). */
-  .near:not(:has(details[open])) {
+  .near:not(:has(:global(details[open]))) {
     align-self: start;
   }
-  .card-head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    cursor: pointer;
-    list-style: none;
-    min-height: var(--touch);
-  }
-  .card-head::-webkit-details-marker {
-    display: none;
-  }
-  .chev {
-    display: inline-flex;
-    color: var(--text-muted);
-    transition: transform var(--dur-base) var(--ease-standard);
-  }
-  details[open] .chev {
-    transform: rotate(180deg);
-  }
-  .list {
-    margin-top: var(--sp-3);
-  }
-  .card-head h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    font-family: var(--font-display);
-  }
-  .ico {
-    display: grid;
-    color: var(--text-muted);
-  }
-  .spacer {
-    flex: 1;
-  }
-  .xs {
-    font-size: var(--fs-xs);
-  }
-  .list {
+  ol {
+    container-type: inline-size;
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .li {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    min-height: 56px;
-    padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--r-md);
-  }
-  .li + .li {
-    border-top: 1px solid var(--border);
-  }
-  .txt {
-    flex: 1;
-    min-width: 0;
-  }
-  .main-t {
-    font-weight: var(--fw-semibold);
-  }
-  .sub-t {
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-  }
-  .delta {
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-  }
-  .locate {
-    display: inline-grid;
-    place-items: center;
-    width: var(--touch);
-    height: var(--touch);
-    border-radius: var(--r-full);
-    color: var(--text-muted);
-    text-decoration: none;
-  }
-  .locate:hover {
-    background: var(--surface-2);
-    color: var(--text);
   }
   @media (max-width: 639px) {
     .locate {
       display: none;
     }
   }
-  /* large text on a narrow screen: the words take a line to themselves when they need it */
-  .li {
-    flex-wrap: wrap;
-  }
-  .txt {
-    flex: 1 1 7rem;
+  .start {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-icon);
   }
 </style>

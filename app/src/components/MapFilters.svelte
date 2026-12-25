@@ -33,9 +33,9 @@
   } = $props();
 </script>
 
-<div class="chips" role="group" aria-label="Show">
+<div class="chips" data-fade-end role="group" aria-label="Show">
   <Chip icon={Tag} bind:pressed={labels} data-chip="labels">Gender labels</Chip>
-  <span class="sep" aria-hidden="true"></span>
+  <span class="sep" data-divider aria-hidden="true"></span>
   {#if betweenCount !== null}
     <Chip
       bind:pressed={between}
@@ -43,7 +43,7 @@
       data-chip="between"
       >Heard as ambiguous</Chip
     >
-    <span class="sep" aria-hidden="true"></span>
+    <span class="sep" data-divider aria-hidden="true"></span>
   {/if}
   {#if hasTarget}
     <Chip bind:pressed={showTarget} data-chip="target">Your target</Chip>
@@ -56,7 +56,7 @@
       data-chip="favourites"
       >Favourites</Chip
     >
-    <span class="sep" aria-hidden="true"></span>
+    <span class="sep" data-divider aria-hidden="true"></span>
   {/if}
   <Chip
     bind:pressed={filters.librispeech}
@@ -70,7 +70,7 @@
     data-chip="vctk"
     >VCTK</Chip
   >
-  <span class="sep" aria-hidden="true"></span>
+  <span class="sep" data-divider aria-hidden="true"></span>
   <Chip
     icon={Volume2}
     bind:pressed={filters.clipOnly}
@@ -91,7 +91,6 @@
     width: 1px;
     height: 24px;
     margin: 0 var(--sp-1);
-    background: var(--border);
   }
   /* phone: one row that scrolls sideways, the last chip fading out at the edge */
   @media (max-width: 639px) {
@@ -101,11 +100,6 @@
       margin-right: calc(-1 * var(--sp-4));
       padding-right: var(--sp-4);
       scrollbar-width: none;
-      mask-image: linear-gradient(
-        to right,
-        #000 calc(100% - 40px),
-        transparent
-      );
     }
   }
 </style>

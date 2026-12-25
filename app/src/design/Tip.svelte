@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The box beside a picked point of a chart. `open` says what opens the point's session, in its last line.
+  // The box beside a picked point of a chart. `open` says what opens the point's session, in its last line. `pick`: it
+  // holds controls, such as the voices at one spot, so it takes the pointer.
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import type { Snippet } from 'svelte';
   let {
@@ -8,6 +9,8 @@
     above = false,
     width = $bindable(0),
     open,
+    pick = false,
+    el = $bindable(),
     children,
     ...rest
   }: {
@@ -17,6 +20,8 @@
     above?: boolean;
     width?: number;
     open?: string;
+    pick?: boolean;
+    el?: HTMLElement;
     children: Snippet;
     [k: string]: unknown;
   } = $props();
@@ -26,6 +31,8 @@
   {...rest}
   class="chart-tip"
   class:above
+  class:pick
+  bind:this={el}
   style:left="{x}px"
   style:top="{y}px"
   bind:clientWidth={width}
@@ -52,6 +59,16 @@
     font-size: var(--fs-sm);
     pointer-events: none;
     animation: fade var(--dur-fast) var(--ease-standard);
+  }
+  .pick {
+    display: grid;
+    gap: var(--sp-1);
+    width: 15rem;
+    max-height: 18rem;
+    overflow: auto;
+    padding: var(--sp-2);
+    border-color: var(--border-strong);
+    pointer-events: auto;
   }
   .above {
     transform: translateY(-100%);
