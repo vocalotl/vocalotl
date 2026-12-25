@@ -1182,6 +1182,7 @@
       <div class="line">
         <Badge quiet large icon={Star}>And larger</Badge>
         <Badge quiet fold icon={Star}>Folds</Badge>
+        <Badge large wrap icon={Star}>Wraps when narrow</Badge>
       </div>
     </Card>
     <Card lift>
