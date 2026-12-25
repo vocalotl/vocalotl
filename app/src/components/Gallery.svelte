@@ -51,6 +51,19 @@
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
   import PlayButton from '../design/PlayButton.svelte';
+  import EqualNot from '@lucide/svelte/icons/equal-not';
+  import CheckTiles from '../design/CheckTiles.svelte';
+  import DayGrid from '../design/DayGrid.svelte';
+  import Wave from '../design/Wave.svelte';
+  import ChangeRow from '../design/ChangeRow.svelte';
+  import NoiseBar from '../design/NoiseBar.svelte';
+  import VoiceStrip from '../design/VoiceStrip.svelte';
+  import LikelyRange from '../design/LikelyRange.svelte';
+  import Compare from '../design/Compare.svelte';
+  import CompareRow from '../design/CompareRow.svelte';
+  import Note from '../design/Note.svelte';
+  import Plot from '../design/Plot.svelte';
+  import Range from '../design/Range.svelte';
   import RangeSlider from '../design/RangeSlider.svelte';
   import Row from '../design/Row.svelte';
   import Segmented from '../design/Segmented.svelte';
@@ -62,6 +75,7 @@
   import TextLink from '../design/TextLink.svelte';
   import Tip from '../design/Tip.svelte';
   import Toast from '../design/Toast.svelte';
+  import Trend from '../design/Trend.svelte';
   import TopBar from '../design/TopBar.svelte';
   import VoiceKey from '../design/VoiceKey.svelte';
   import VoiceRange from '../design/VoiceRange.svelte';
@@ -137,6 +151,7 @@
   const NOTICES: Every<ComponentProps<typeof Notice>, 'kind'> = {
     warn: 'Something to look at',
     info: 'Good to know',
+    idle: 'Nothing to show yet',
   };
   /** Marks that only a chart draws. */
   const CHART_MARKS = {
@@ -147,6 +162,8 @@
     span: 'Range of voices',
     value: 'A value',
     favourite: 'A favourite voice',
+    picked: 'The picked session',
+    period: 'The first recordings',
   };
   const PICTURES: Every<ComponentProps<typeof StartPicture>, 'kind'> = {
     higher: 'Higher',
@@ -187,6 +204,7 @@
     area: 'To reach, on a map',
     near: 'To stay near',
     toward: 'The way to go',
+    'over-time': 'To reach, over time',
     usual: 'Your usual, on a lane',
     trace: 'Own range on a trace',
     'trace-preset': 'Reference range on a trace, chosen',
@@ -659,6 +677,243 @@
     </p>
   </section>
 
+  <section aria-labelledby="g-timechart">
+    <h2 id="g-timechart">Range, Trend</h2>
+    <svg class="chart" viewBox="0 0 320 120" aria-hidden="true">
+      <Range kind="session" x={20} top={30} bottom={70} height={110} />
+      <Range kind="session" x={40} top={-10} bottom={130} height={110} />
+      {#each ['female', 'male'] as const as group, i (group)}
+        <Range
+          kind="spread"
+          {group}
+          x={60 + i * 12}
+          usual={[20, 90]}
+          middle={[40, 70]}
+          height={110}
+        />
+        <Range
+          kind="spread"
+          {group}
+          x={90 + i * 12}
+          usual={[130, 180]}
+          middle={[140, 160]}
+          height={110}
+        />
+      {/each}
+      <Trend part="line" d="M120 90L150 60L180 70" />
+      <Trend part="area" d="M190 80L220 50L250 60V90L190 100Z" />
+      <Trend part="small" d="M190 90L220 70L250 75" />
+      <Trend part="ghost" d="M260 90C270 90 290 40 310 40" />
+      <Trend part="guide" x1={270} x2={270} y1={0} y2={110} />
+      <Trend part="zero" x1={120} x2={250} y1={105} y2={105} />
+      <Trend part="point">
+        <Mark kind="session" x={300} y={90} r={5.5} />
+      </Trend>
+    </svg>
+  </section>
+
+  <section aria-labelledby="g-note">
+    <h2 id="g-note">Note</h2>
+    <Note icon={EqualNot}><b>Not compared</b> · too much noise</Note>
+  </section>
+
+  <section aria-labelledby="g-compare">
+    <h2 id="g-compare">Compare</h2>
+    <Compare label="Since the last one" note="Dec 1">
+      <CompareRow note="180 → 190 Hz">
+        {#snippet mark()}
+          <IconBadge icon={Star} name="star" tile="quiet" />
+        {/snippet}
+        Pitch <b>rose</b>
+      </CompareRow>
+    </Compare>
+    <Compare label="Since the last one" note="Dec 1" stacked>
+      <CompareRow wide note="too much noise">
+        {#snippet mark()}
+          <IconBadge icon={Star} name="star" quiet />
+        {/snippet}
+        <b>Not compared</b>
+      </CompareRow>
+    </Compare>
+  </section>
+
+  <section aria-labelledby="g-checktiles">
+    <h2 id="g-checktiles">CheckTiles</h2>
+    <CheckTiles
+      tiles={[
+        {
+          id: 'g-ok',
+          icon: Star,
+          label: 'Volume',
+          value: '-18 dB',
+          status: 'ok',
+        },
+        {
+          id: 'g-warn',
+          icon: Star,
+          label: 'Noise',
+          value: 'high',
+          status: 'warn',
+        },
+        {
+          id: 'g-skip',
+          icon: Star,
+          label: 'Band',
+          value: 'not checked',
+          status: 'skip',
+        },
+      ]}
+    />
+  </section>
+
+  <section aria-labelledby="g-daygrid">
+    <h2 id="g-daygrid">DayGrid</h2>
+    {#each [false, true] as roomy (roomy)}
+      <DayGrid
+        label={roomy ? 'Days that open' : 'Days'}
+        {roomy}
+        opens={roomy}
+        months={['Nov', '']}
+        weeks={[0, 1].map((w) =>
+          [0, 1, 2, 3, 4, 5, 6].map((d) => ({
+            n: (w + d) % 3 === 0 ? 1 : 0,
+            latest: w === 1 && d === 2,
+            future: w === 1 && d > 4,
+            ...(roomy && (w + d) % 3 === 0
+              ? {
+                  label: `Day ${w * 7 + d}`,
+                  tip: 'Dec 1',
+                  onclick: () => {},
+                }
+              : {}),
+          })),
+        )}
+      />
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-wave">
+    <h2 id="g-wave">Wave</h2>
+    <RangeSlider
+      look="line"
+      y={28}
+      min={0}
+      max={10}
+      thumbs={[
+        {
+          id: 'g-at',
+          value: 4,
+          label: 'Place in a recording',
+          text: '4 s',
+        },
+      ]}
+      onchange={() => {}}
+    >
+      <Wave peaks={[0.2, 0.6, 1, 0.5, 0.3, 0.8, 0.4, 0.2]} played={0.4} />
+    </RangeSlider>
+  </section>
+
+  <section aria-labelledby="g-change">
+    <h2 id="g-change">ChangeRow and NoiseBar</h2>
+    <ChangeRow
+      name="Weight"
+      id="g-weight"
+      said={{ icon: Star, text: 'Higher', out: true }}
+      value="+2.0 dB"
+    >
+      <NoiseBar
+        label="Above the noise band"
+        band={[35, 65]}
+        at={80}
+        zero
+        span={3}
+      />
+    </ChangeRow>
+    <ChangeRow
+      name="Breathiness"
+      id="g-breath"
+      said={{ icon: Star, text: 'Baseline' }}
+      value="12.0 dB"
+    >
+      <NoiseBar
+        label="The limit of this measure"
+        band={[10, 90]}
+        at={50}
+        inside
+      />
+    </ChangeRow>
+  </section>
+
+  <section aria-labelledby="g-likely">
+    <h2 id="g-likely">LikelyRange</h2>
+    <LikelyRange
+      lo={20}
+      hi={80}
+      you={60}
+      ends={['1.0', '2.0']}
+      summary="Likely range 1.0 to 2.0"
+    />
+  </section>
+
+  <section aria-labelledby="g-voicestrip">
+    <h2 id="g-voicestrip">VoiceStrip</h2>
+    {#each [false, true] as hollow (hollow)}
+      <VoiceStrip
+        dom={[0, 10]}
+        grid={[0, 2.5, 5, 7.5, 10]}
+        densities={[
+          [0, 1, 2, 1, 0],
+          [0, 2, 1, 0, 0],
+        ]}
+        female={{ n: 5, p10: 3, p25: 4, p50: 5, p75: 6, p90: 7 }}
+        male={{ n: 5, p10: 1, p25: 2, p50: 3, p75: 4, p90: 5 }}
+        value={6}
+        ci={[5, 7]}
+        p90={8}
+        ticks={() => [2, 5, 8]}
+        tickText={(v) => v}
+        summary={
+          hollow ? 'A value that is not compared' : 'A value among voices'
+        }
+        labels
+        {hollow}
+      />
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-plot">
+    <h2 id="g-plot">Plot</h2>
+    {#each [false, true] as link (link)}
+      <Plot {link} aria-label={link ? 'A chart that opens' : 'A chart'}>
+        <svg class="aim" viewBox="0 0 96 44" aria-hidden="true">
+          <Axis part="rule" x1={8} x2={88} y1={22} y2={22} />
+        </svg>
+      </Plot>
+    {/each}
+  </section>
+
+  <section aria-labelledby="g-linked">
+    <h2 id="g-linked">Row that opens</h2>
+    {#snippet rowWords()}
+      <b>Dec 1</b>
+      <span>microphone</span>
+    {/snippet}
+    {#each [false, true] as on (on)}
+      <Row
+        words={rowWords}
+        picture={rowPicture}
+        link={{ href: '#/gallery', label: 'Open Dec 1 microphone' }}
+        selected={on}
+        data-testid="g-linked"
+      >
+        <Badge>200 Hz</Badge>
+      </Row>
+    {/each}
+    {#snippet rowPicture()}
+      <IconBadge icon={Star} name="star" tile="quiet" />
+    {/snippet}
+  </section>
+
   <section aria-labelledby="g-divided">
     <h2 id="g-divided">Divided, StartPicture</h2>
     <Divided>
@@ -728,6 +983,10 @@
       <Chip>Off</Chip>
       <Chip pressed>On</Chip>
       <Chip icon={Star}>With an icon</Chip>
+      {#snippet picture()}
+        <span aria-hidden="true">Aa</span>
+      {/snippet}
+      <Chip {picture} count={3}>With a picture</Chip>
       <Chip icon={Star} pressed count="1,918">With a count</Chip>
       <Chip group="female" count={986}>Female</Chip>
       <Chip group="female" count={986} pressed>Female</Chip>
@@ -1004,6 +1263,18 @@
       <Mark kind="you-range" x={90} y={75} width={60} />
       <Mark kind="you-range" hollow x={170} y={75} width={60} />
       <Mark kind="you-label" x={250} y={80}>{CHART_MARKS['you-label']}</Mark>
+      <Mark kind="period" x={10} y={96} width={60} height={20} />
+      <Mark kind="start-line" x={80} y={108} width={50} />
+      <Mark kind="female" x={145} y={108} />
+      <Mark kind="male" x={160} y={108} />
+      <Mark kind="session" x={180} y={108} r={5.5} />
+      <Mark kind="session" x={198} y={108} r={7} hollow />
+      <Mark kind="picked" x={198} y={108} />
+      <Mark kind="inside" x={220} y={108} />
+      <Mark kind="outside" x={236} y={108} />
+      <Mark kind="other-mic" x={252} y={108} />
+      <Mark kind="other-mic-session" x={272} y={108} />
+      <Mark kind="not-compared" x={292} y={108} />
       <Mark kind="you-tall" x={20} y={95} />
       <Mark kind="dot" x={50} y={108} r={5} />
       <Mark kind="dot-off" x={80} y={108} way={1} />

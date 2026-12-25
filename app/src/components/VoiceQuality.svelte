@@ -15,6 +15,8 @@
   } from '../lib/voicequality';
   import { REASON_TEXT } from '../lib/quality';
   import Card from '../design/Card.svelte';
+  import ChangeRow from '../design/ChangeRow.svelte';
+  import NoiseBar from '../design/NoiseBar.svelte';
   import CardHead from '../design/CardHead.svelte';
   import Badge from '../design/Badge.svelte';
   import EqualNot from '@lucide/svelte/icons/equal-not';
@@ -53,6 +55,27 @@
   // the shaded chance band around a plain reading: half-width as a share of the bar
   const BAND_W = { weight: 40, breath: 40 } as const;
   const v1 = (x: number) => x.toFixed(1);
+  // the words and the icon at the end of a measure's name
+  function said(p: VqPoint) {
+    const verdict = verdictOf(p);
+    if (verdict === 'higher')
+      return { icon: MoveUpRight, text: 'Higher', out: true };
+    if (verdict === 'lower')
+      return { icon: MoveDownRight, text: 'Lower', out: true };
+    if (verdict) return { icon: Equal, text: 'Within noise' };
+    if (p.state === 'excluded' && !p.why)
+      return { icon: EqualNot, text: 'Not compared' };
+    if (p.state === 'quiet') return { icon: AudioLines, text: 'Not measured' };
+    if (p.state === 'device') return { icon: Mic, text: 'Other mic' };
+    if (p.state === 'f0')
+      return { icon: AudioLines, text: 'Pitch out of range' };
+    if (p.state === 'nobase')
+      return {
+        icon: Hourglass,
+        text: `No baseline ${p.nOnSetup}/${BASELINE_N}`,
+      };
+    return { icon: Equal, text: 'Baseline' };
+  }
 </script>
 
 <Card as="section" aria-labelledby="hv" data-testid="vq-card">
@@ -67,113 +90,50 @@
       {@const p = at(m)}
       {@const id = `vq-${r.kind}`}
       {@const verdict = verdictOf(p)}
-      <div class="vqrow" data-testid={id} data-state={p.state}>
-        <div class="vqhead">
-          <span class="nm" {id}>{r.name}</span>
-          {#if verdict}
-            <span
-              class="chip"
-              class:out={verdict !== 'within'}
-              data-testid="{id}-verdict"
-            >
-              {#if verdict === 'higher'}
-                <MoveUpRight size={16} aria-hidden="true" />Higher
-              {:else if verdict === 'lower'}
-                <MoveDownRight size={16} aria-hidden="true" />Lower
-              {:else}
-                <Equal size={16} aria-hidden="true" />Within noise
-              {/if}
-            </span>
-          {:else if p.state === 'excluded' && !p.why}
-            <span class="chip"
-              ><EqualNot size={16} aria-hidden="true" />Not compared</span
-            >
-          {:else if p.state === 'quiet'}
-            <span class="chip"
-              ><AudioLines size={16} aria-hidden="true" />Not measured</span
-            >
-          {:else if p.state === 'device'}
-            <span class="chip"
-              ><Mic size={16} aria-hidden="true" />Other mic</span
-            >
-          {:else if p.state === 'f0'}
-            <span class="chip"
-              ><AudioLines size={16} aria-hidden="true" />Pitch out of
-              range</span
-            >
-          {:else if p.state === 'nobase'}
-            <span class="chip"
-              ><Hourglass size={16} aria-hidden="true" />No baseline
-              {p.nOnSetup}/{BASELINE_N}</span
-            >
-          {:else}
-            <span class="chip"
-              ><Equal size={16} aria-hidden="true" />Baseline</span
-            >
-          {/if}
-        </div>
+      <ChangeRow
+        name={r.name}
+        {id}
+        said={{ ...said(p), testid: verdict ? `${id}-verdict` : undefined }}
+        value={
+          p.state === 'compared' && !p.inBaseline
+            ? `${signedDb(p.change as number)} dB`
+            : (p.state === 'excluded' && p.why) ||
+                p.state === 'nobase' ||
+                p.inBaseline
+              ? `${v1(p.value as number)} dB`
+              : undefined
+        }
+        data-testid={id}
+        data-state={p.state}
+      >
         {#if p.state === 'compared' && !p.inBaseline}
           {@const span = spanFor(m.bandDb, [p.change as number])}
           {@const d = p.change as number}
-          <div class="meas">
-            <span class="val num">{signedDb(d)} dB</span>
-            <div
-              class="trk"
-              role="img"
-              aria-label="{r.name}: {signedDb(d)} decibels from your baseline, {p.out
+          <NoiseBar
+            label="{r.name}: {signedDb(d)} decibels from your baseline, {p.out
               ? (d > 0 ? 'higher' : 'lower') + ', outside'
               : 'within'} the noise band of plus or minus {v1(m.bandDb)} decibels"
-            >
-              <div class="vqtrack" aria-hidden="true">
-                <div class="rail"></div>
-                <div
-                  class="band"
-                  style="left:{pct(-m.bandDb, span)}%;width:{pct(m.bandDb, span) - pct(-m.bandDb, span)}%"
-                ></div>
-                <div class="zero"></div>
-                <div
-                  class="dot"
-                  class:in={!p.out}
-                  style="left:{pct(d, span)}%"
-                ></div>
-              </div>
-              <div class="vqaxis" aria-hidden="true">
-                <span>−{span}</span><span class="mid">0</span
-                ><span>+{span}</span>
-              </div>
-            </div>
-          </div>
+            band={[pct(-m.bandDb, span), pct(m.bandDb, span)]}
+            at={pct(d, span)}
+            inside={!p.out}
+            zero
+            {span}
+          />
         {:else if p.state === 'excluded' && p.why}
-          <div class="meas">
-            <span class="val num">{v1(p.value as number)} dB</span>
-            <span class="muted" data-testid="{id}-excluded"
-              ><b>Not compared</b> · {REASON_TEXT[p.why]}</span
-            >
-          </div>
-        {:else if p.state === 'nobase' || p.inBaseline}
+          <span class="muted" data-testid="{id}-excluded"
+            ><b>Not compared</b> · {REASON_TEXT[p.why]}</span
+          >
+        {:else if p.state === 'nobase'}
           {@const bandW = BAND_W[r.kind]}
-          <div class="meas">
-            <span class="val num">{v1(p.value as number)} dB</span>
-            {#if p.state === 'nobase'}
-              <div
-                class="trk"
-                role="img"
-                data-testid="{id}-limit"
-                aria-label="{r.name}: {v1(p.value as number)} decibels, {limitText(r.kind, p.f0Hz)}"
-              >
-                <div class="vqtrack" aria-hidden="true">
-                  <div class="rail"></div>
-                  <div
-                    class="band"
-                    style="left:{50 - bandW}%;width:{bandW * 2}%"
-                  ></div>
-                  <div class="dot in" style="left: 50%"></div>
-                </div>
-              </div>
-            {/if}
-          </div>
+          <NoiseBar
+            label="{r.name}: {v1(p.value as number)} decibels, {limitText(r.kind, p.f0Hz)}"
+            band={[50 - bandW, 50 + bandW]}
+            at={50}
+            inside
+            data-testid="{id}-limit"
+          />
         {/if}
-      </div>
+      </ChangeRow>
     {/each}
   </div>
 </Card>
@@ -183,111 +143,5 @@
     display: flex;
     flex-direction: column;
     gap: var(--sp-4);
-  }
-  .vqrow {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-    padding-top: var(--sp-4);
-    border-top: 1px solid var(--border);
-  }
-  .vqhead {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-  }
-  .nm {
-    font-weight: var(--fw-semibold);
-  }
-  .chip {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
-    font-weight: var(--fw-semibold);
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-  }
-  .chip.out {
-    color: var(--accent-link);
-  }
-  .meas {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-4);
-  }
-  .val {
-    font-size: var(--fs-lg);
-    font-weight: var(--fw-semibold);
-    min-width: 6.5rem;
-  }
-  .trk {
-    flex: 1;
-    min-width: 0;
-  }
-  .vqtrack {
-    position: relative;
-    height: 36px;
-    margin: var(--sp-1) 0;
-  }
-  .rail {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 17px;
-    height: 2px;
-    background: var(--border-strong);
-  }
-  .band {
-    position: absolute;
-    top: 6px;
-    height: 24px;
-    background: var(--surface-2);
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--r-sm);
-  }
-  .zero {
-    position: absolute;
-    left: 50%;
-    top: 2px;
-    bottom: 2px;
-    width: 2px;
-    background: var(--text-muted);
-    transform: translateX(-1px);
-  }
-  .dot {
-    position: absolute;
-    top: 10px;
-    width: 16px;
-    height: 16px;
-    margin-left: -8px;
-    border-radius: var(--r-full);
-    background: var(--accent-data);
-    border: 2px solid var(--surface);
-  }
-  .dot.in {
-    background: var(--surface);
-    border: 2px solid var(--text-muted);
-  }
-  .vqaxis {
-    display: flex;
-    justify-content: space-between;
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-    position: relative;
-  }
-  .vqaxis .mid {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-  @media (max-width: 639px) {
-    .val {
-      min-width: 5.5rem;
-    }
-  }
-  :global([data-large-text]) .vqhead {
-    flex-wrap: wrap;
   }
 </style>

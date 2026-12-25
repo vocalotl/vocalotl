@@ -20,13 +20,14 @@
     min,
     max,
     step = 1,
-    big = step * 10,
+    arrow = step,
+    big = arrow * 10,
     gap = 0,
     y,
+    look = 'thumb',
     position = (v: number) => (v - min) / (max - min),
     valueAt = (share: number) => min + share * (max - min),
     disabled = false,
-    look = 'thumb',
     onchange,
     onhold,
     children,
@@ -36,14 +37,17 @@
     min: number;
     max: number;
     step?: number;
+    /** What an arrow key moves by, when that is more than a drag's `step`. */
+    arrow?: number;
     big?: number;
     gap?: number;
     /** The thumbs' centre line, in px from the top. */
     y: number;
+    /** `knob`: see above. `line`: a playhead over the whole height of the drawing, `2 * y` tall. */
+    look?: 'thumb' | 'knob' | 'line';
     position?: (value: number) => number;
     valueAt?: (share: number) => number;
     disabled?: boolean;
-    look?: 'thumb' | 'knob';
     onchange: (id: string, value: number) => void;
     /** A thumb is taken or let go: a caller whose scale follows the values keeps it still meanwhile. */
     onhold?: (held: boolean) => void;
@@ -104,7 +108,7 @@
       PageUp: 1,
       PageDown: -1,
     };
-    const by = e.shiftKey || e.key.startsWith('Page') ? big : step;
+    const by = e.shiftKey || e.key.startsWith('Page') ? big : arrow;
     if (e.key === 'Home') set(i, min);
     else if (e.key === 'End') set(i, max);
     else if (way[e.key]) set(i, thumbs[i].value + way[e.key] * by);
@@ -116,7 +120,12 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   {...rest}
-  class={['rangeslider', thumbs.length === 1 && 'one', rest.class]}
+  class={[
+    'rangeslider',
+    thumbs.length === 1 && 'one',
+    look === 'line' && 'lined',
+    rest.class,
+  ]}
   bind:this={host}
   onpointerdown={press}
 >
@@ -125,7 +134,7 @@
     <span
       role="slider"
       tabindex={disabled ? -1 : 0}
-      class={look}
+      class={look === 'line' ? ['thumb', look] : look}
       data-testid={t.testid}
       aria-label={t.label}
       aria-disabled={disabled || undefined}
@@ -165,6 +174,17 @@
     box-shadow: var(--elev-1);
     cursor: grab;
     touch-action: none;
+  }
+  .lined {
+    cursor: pointer;
+  }
+  .thumb.line {
+    width: 2px;
+    height: 100%;
+    border: 0;
+    background: var(--text);
+    box-shadow: none;
+    pointer-events: none;
   }
   /* the target is 44 px */
   .thumb::after {

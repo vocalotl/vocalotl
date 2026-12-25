@@ -95,6 +95,7 @@
   --dur-chart: 450ms; /* chart domain change (zoom buttons, filter), point drop-in */
   --dur-count: 600ms; /* number tween on a new result */
   --dur-pulse: 1.6s; /* the slow ring while the microphone opens */
+  --dur-stagger: 30ms; /* between the points of a chart as they appear */
   --dur-tick: 250ms; /* a ring that follows the clock, from one tick to the next */
   --dur-cue: 600ms; /* the one pulse that points at a button */
 

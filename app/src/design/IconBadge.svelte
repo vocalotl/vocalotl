@@ -11,6 +11,7 @@
     tile,
     tone,
     hero = false,
+    quiet = false,
   }: {
     icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     name: string;
@@ -22,10 +23,18 @@
     tone?: 'warn';
     /** The one picture of a screen: 96 px, 72 on a phone. */
     hero?: boolean;
+    /** The grey 40 px circle beside words: something that is not there. */
+    quiet?: boolean;
   } = $props();
   const SMALL = 64; // below this it stands beside words and has the icon of a control
   const side = $derived(
-    tile ? (tile === 'accent' ? 44 : 36) : (size ?? (tone ? 72 : 96)),
+    tile
+      ? tile === 'accent'
+        ? 44
+        : 36
+      : quiet
+        ? 40
+        : (size ?? (tone ? 72 : 96)),
   );
   const drawn = $derived(side < SMALL ? 20 : Math.round(side * 0.44));
 </script>
@@ -34,7 +43,7 @@
   class="badge"
   class:pulse
   class:tile={!!tile}
-  class:quiet={tile === 'quiet'}
+  class:quiet={quiet || tile === 'quiet'}
   class:warn={tone === 'warn'}
   class:hero
   data-icon={name}
