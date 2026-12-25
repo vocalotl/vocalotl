@@ -1,7 +1,7 @@
 // The goal in export/import, and the Compare and List helpers. Synthetic data only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportJson, parseExportFull } from './storage';
-import { newGoal, setAim } from './goal';
+import { loadGoal, newGoal, setAim } from './goal';
 import { goalState, importGoal, setGoal, starVoice } from './goalStore.svelte';
 import { toggleFav } from './goal';
 import { samePitch, sameResonance } from './compare';
@@ -47,7 +47,11 @@ describe('goal in export and import', () => {
     setGoal(newGoal('lower'));
     expect(localStorage.getItem('vocalotl-goal')).toContain('"start":"lower"');
     setGoal(null);
-    expect(localStorage.getItem('vocalotl-goal')).toBeNull();
+    expect(loadGoal()).toBeNull();
+    // what is left says when it was removed, for a sync to follow
+    expect(localStorage.getItem('vocalotl-goal')).toMatch(
+      /^\{"deletedAt":\d+\}$/,
+    );
   });
   it('starring needs a goal', () => {
     expect(starVoice('c1', toggleFav)).toBe(false);

@@ -625,3 +625,27 @@ export function saveGoal(
     return false;
   }
 }
+
+/// The person removes the goal: what is left says so and when, in one write, for the cloud to follow.
+export function deleteGoal(
+  at: number,
+  store: Pick<Storage, 'setItem'> = localStorage,
+): boolean {
+  try {
+    store.setItem(GOAL_KEY, JSON.stringify({ deletedAt: at }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+/// When the goal was removed here, if it was and no sync has followed yet.
+export function goalDeletedAt(
+  store: Pick<Storage, 'getItem'> = localStorage,
+): number | null {
+  try {
+    const v = JSON.parse(store.getItem(GOAL_KEY) ?? 'null');
+    return typeof v?.deletedAt === 'number' ? v.deletedAt : null;
+  } catch {
+    return null;
+  }
+}
