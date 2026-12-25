@@ -401,6 +401,31 @@ async function seeded(page: Page, found: Found, tag: string) {
     '/references',
   ])
     await shot(`accuracy${sub}`, `#/accuracy${sub}`);
+  // too much noise: resonance and breathiness are "Not compared", with the reason
+  const noisy = session(
+    { ...SIX[0], id: 'noisy', daysAgo: 1, breath: 14 },
+    NOW.getTime(),
+  );
+  await store(
+    page,
+    [
+      {
+        ...noisy,
+        result: {
+          ...noisy.result,
+          passage: { ...noisy.result.passage, snrDb: 17 },
+          quality: {
+            excluded: { scale: 'noise', breath: 'noise' },
+            notes: [],
+          },
+        },
+      },
+    ],
+    {},
+  );
+  await shot('session-noisy', '#/session/noisy', () =>
+    expect(page.getByTestId('vq-breath-excluded')).toBeVisible(),
+  );
   await shot('live', '#/live');
   await shot('live-target', '#/live', () =>
     page.getByTestId('target-chip').click(),
