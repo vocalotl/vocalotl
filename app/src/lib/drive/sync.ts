@@ -13,11 +13,13 @@ import {
   recordingOf,
   rootOf,
   setHeldElsewhere,
+  stored,
   type AudioMeta,
   type AudioRecord,
   type StoredRow,
 } from '../storage';
 import { announceSessionsChanged } from '../crosstab';
+import { deleteAllVocalotlData } from '../reset';
 import { STORE_RATE } from '../pcm';
 import * as api from './api';
 import { DriveError } from './errors';
@@ -30,6 +32,8 @@ import {
   loadDriveState,
   saveDriveState,
   updateDriveState,
+  type Confirmed,
+  type Wipe,
 } from './state';
 import {
   choose,
@@ -108,34 +112,6 @@ async function sumOf(key: string, bytes: () => Promise<Uint8Array>) {
   const sum = await api.sha256(await bytes());
   sums.set(key, sum);
   return sum;
-}
-
-/// The saved rows and which recordings are here, read together. A readable row knows the size of its recording; only
-/// without one the recording itself is read, because together they can be large.
-async function stored() {
-  const tx = (await db()).transaction(['sessions', 'audio', 'gone']);
-  const audio = tx.objectStore('audio');
-  const [rows, held, gone] = await Promise.all([
-    tx.objectStore('sessions').getAll(),
-    audio.getAllKeys(),
-    tx.objectStore('gone').getAllKeys(),
-  ]);
-  const saved = new Map(rows.map((r) => [r.id, r]));
-  const blobs = new Map<string, { rec: string; size: number }>();
-  for (const id of held) {
-    const r = saved.get(id);
-    if (r?.audio && !isDamaged(r))
-      blobs.set(id, { rec: recordingOf(id, r), size: r.audio.bytes });
-    else {
-      const a = (await audio.get(id))!;
-      blobs.set(id, {
-        rec: recordingOf(id, undefined, a),
-        size: a.pcm.byteLength,
-      });
-    }
-  }
-  await tx.done;
-  return { saved, blobs, gone };
 }
 
 /// What this browser holds now. `drive`: the recordings in Drive; one here of the same size as one of them is compared by
@@ -232,20 +208,20 @@ async function empty(store: string, known: string[] = []) {
       failed.add(id);
     }
   };
-  const close = async (id: string) => {
-    const { refused, unknown } = await api.closeStore(id);
+  const close = async (s: api.Store) => {
+    const { refused, unknown } = await api.closeStore(s);
     if (refused?.kind !== 'notfound' && (refused ?? unknown))
       throw refused ?? unknown;
   };
   let wait = 0;
   for (let n = 0; n < MAX_LISTS && !failed.size; n++) {
     const now = await api.store(store);
-    if (now && !now.closing) await close(store);
+    if (now && !now.closing) await close(now);
     const d = await api.listAll();
     // two devices that began at the same moment made a store each: both are emptied
     if (now)
       for (const s of d.stores)
-        if (s.id !== store && !s.closing) await close(s.id);
+        if (s.id !== store && !s.closing) await close(s);
     // without the store, what is there belongs to a new one, except what was left from this one
     const files = [...(now ? d.all : d.strays), ...known].filter(
       (id) => id !== store && !erased.has(id),
@@ -266,26 +242,78 @@ async function empty(store: string, known: string[] = []) {
     `Some files were not deleted (${all.filter((id) => !erased.has(id)).length} left).`,
   );
 }
-/// Drive is empty: this browser lets go of it.
-async function unlink() {
+/// Drive is empty: this browser lets go of it. What was saved for Drive since the person confirmed is still to go there.
+async function unlink(store: string) {
   await revokeToken();
-  const items = leaveStore(loadDriveState().items);
-  if (Object.keys(items).length) saveDriveState({ ...emptyState(), items });
+  const { items: all, wiping } = loadDriveState();
+  const items = Object.fromEntries(
+    Object.entries(all).map(([key, e]) => [
+      key,
+      {
+        stores: e.stores.filter((s) => s !== store),
+        ...(e.want ? { want: true } : {}),
+        ...(e.explicit ? { explicit: true } : {}),
+      },
+    ]),
+  );
+  if (wiping || Object.keys(items).length)
+    saveDriveState({ ...emptyState(), items, ...(wiping ? { wiping } : {}) });
   else clearDriveState();
 }
-/// Go on with a "Delete everything" that was confirmed here. True: it is complete, and there is nothing to sync with.
-async function resume(): Promise<boolean> {
-  const { wiping, storeId, allowSwitch } = loadDriveState();
-  if (!wiping) return false;
-  const ours = storeId === wiping.store;
-  if (await api.store(wiping.store)) await empty(wiping.store);
-  // not found after a new sign-in: perhaps another account, so it is asked again when that changes
-  else if (!ours || allowSwitch) return false;
+
+const setWipe = (store: string, f: (w: Wipe) => Wipe | null) =>
   updateDriveState((s) => {
-    delete s.wiping;
+    const { [store]: old, ...others } = s.wiping ?? {};
+    const now = old && f(old);
+    if (now) s.wiping = { ...others, [store]: now };
+    else if (Object.keys(others).length) s.wiping = others;
+    else delete s.wiping;
   });
-  if (ours) await unlink();
-  return ours;
+const accountNow = async () => fingerprint(await api.account());
+/// Whether Drive heard of a confirmed "Delete everything": its flag in the store decides, and nothing else.
+/// - `away`: signed in to another account. Nothing is known.
+/// - `no`: it did not, and no longer can: the store has another turn now, so a request still on its way is void. The note
+///   is dropped; nothing was deleted, and the person can confirm again.
+/// - `yes`: it did, or the store is gone already. It is carried through.
+async function heard(store: string): Promise<'away' | 'no' | 'yes'> {
+  const w = loadDriveState().wiping![store];
+  if (w.account !== (await accountNow())) return 'away';
+  const mine = (s: api.Store | null) => !s || s.closing || s.flag === w.turn;
+  if (
+    !w.sure &&
+    !mine(await api.store(store)) &&
+    !mine(await api.nextTurn(store))
+  ) {
+    setWipe(store, () => null);
+    return 'no';
+  }
+  setWipe(store, (x) => ({ ...x, sure: true }));
+  return 'yes';
+}
+/// Remove here what a "Delete everything" was confirmed for, once it is sure. Needs no network.
+export async function clearHere(): Promise<number> {
+  let n = 0;
+  for (const [store, w] of Object.entries(loadDriveState().wiping ?? {})) {
+    if (!w.sure || !w.here) continue;
+    n += await deleteAllVocalotlData(w.here, [store]);
+    setWipe(store, ({ here: _, ...x }) => x);
+  }
+  return n;
+}
+/// Go on with every "Delete everything" that was confirmed here. True: the one for the store of this browser is complete,
+/// and there is nothing to sync with.
+async function resume(): Promise<boolean> {
+  let done = false;
+  for (const store of Object.keys(loadDriveState().wiping ?? {})) {
+    if ((await heard(store)) !== 'yes') continue;
+    await clearHere();
+    await empty(store);
+    setWipe(store, () => null);
+    if (loadDriveState().storeId !== store) continue;
+    await unlink(store);
+    done = true;
+  }
+  return done;
 }
 
 /// Erase what was sent while its store was being emptied.
@@ -318,7 +346,7 @@ async function open(): Promise<boolean> {
   const id =
     loadDriveState().storeId ??
     there.sort()[0] ??
-    (await api.note({ kind: 'store' }));
+    (await api.note({ kind: 'store', turn: api.newTurn() }));
   updateDriveState((s) => {
     s.storeId = id;
     s.allowSwitch = false;
@@ -326,44 +354,68 @@ async function open(): Promise<boolean> {
   return true;
 }
 
-/// "Delete everything". That it was confirmed is saved here first, and then said in Drive in one request. Only when that
-/// request certainly did not take effect is this undone, and the error thrown: nothing was deleted. Then `clearHere`
-/// empties this browser (it is told which stores are being emptied), then Drive. `left`: Drive could not be emptied yet;
-/// the next sync goes on with it.
-export const wipe = <T>(clearHere: (stores: string[]) => Promise<T>) =>
-  exclusive(async (): Promise<{ here: T; left?: unknown }> => {
-    const { storeId: known, wiping } = loadDriveState();
-    // confirmed before and not finished: nothing can be taken back any more
-    const again = !!known && wiping?.store === known;
-    if (!again && !(known && (await api.store(known))) && !(await open()))
-      return { here: await clearHere([]) };
-    const { storeId, items } = loadDriveState();
-    const store = storeId!;
-    const files = Object.values(items).flatMap((e) =>
-      e.file && e.stores.includes(store) ? [e.file] : [],
-    );
-    updateDriveState((s) => {
-      s.wiping = { store, here: new Date().toISOString() };
-    });
-    const { refused } = await api.closeStore(store);
-    if (refused && !again) {
-      updateDriveState((s) => {
-        delete s.wiping;
+/// "Delete everything", of what is in `here`. The flag in the store file is the one moment that counts: before Drive has
+/// it, nothing is deleted, here or there. A `DriveError` means that it did not get there: nothing was deleted. Any other
+/// error means that this is not known yet, or that this browser could not be emptied: it goes on at the next sync.
+/// `left`: Drive could not be emptied yet; the next sync goes on with it.
+export const wipe = (here: Confirmed) =>
+  exclusive(async (): Promise<{ sessions: number; left?: unknown }> => {
+    const known = loadDriveState().storeId;
+    const before = known && loadDriveState().wiping?.[known];
+    const unknown = () => new Error('Google Drive did not answer.');
+    const again = async (store: string) => {
+      const said = await heard(store).catch((e) => {
+        throw e instanceof DriveError ? unknown() : e;
       });
-      throw refused.kind === 'notfound' ? otherStore() : refused;
+      if (said === 'away') throw otherStore();
+      return said === 'yes';
+    };
+    let store = known;
+    let sure = false;
+    if (known && before) {
+      setWipe(known, (w) => ({ ...w, here: merged(w.here, here) }));
+      sure = await again(known);
     }
-    const here = await clearHere([store]).catch(() => clearHere([store]));
-    updateDriveState((s) => {
-      if (s.wiping) delete s.wiping.here;
-    });
+    if (!sure) {
+      let s = known ? await api.store(known) : null;
+      if (!s || s.closing) {
+        await open();
+        s = await api.store(loadDriveState().storeId!);
+        if (!s) throw otherStore();
+      }
+      store = s.id;
+      const { turn } = s;
+      const account = await accountNow();
+      updateDriveState((x) => {
+        (x.wiping ??= {})[s.id] = { turn, account, here };
+      });
+      const { refused, unknown: lost } = await api.closeStore(s);
+      if (refused) {
+        setWipe(s.id, () => null);
+        throw refused.kind === 'notfound' ? otherStore() : refused;
+      }
+      if (lost && !(await again(s.id))) throw lost;
+      setWipe(s.id, (w) => ({ ...w, sure: true }));
+    }
+    const files = Object.values(loadDriveState().items).flatMap((e) =>
+      e.file && e.stores.includes(store!) ? [e.file] : [],
+    );
+    const sessions = await clearHere().catch(clearHere);
     try {
-      await empty(store, files);
-      await unlink();
-      return { here };
+      await empty(store!, files);
+      setWipe(store!, () => null);
+      await unlink(store!);
+      return { sessions };
     } catch (left) {
-      return { here, left };
+      return { sessions, left };
     }
   });
+/// The person confirmed twice: both count.
+const merged = (a: Confirmed | undefined, b: Confirmed): Confirmed => ({
+  ...b,
+  sessions: [...new Set([...(a?.sessions ?? []), ...b.sessions])],
+  recordings: [...new Set([...(a?.recordings ?? []), ...b.recordings])],
+});
 
 // ---------------------------------------------------------------------------------------------------------------
 // The sync.
@@ -383,9 +435,19 @@ export const runSync = (opts: { allowAudio: boolean; move?: boolean }) =>
       skipped: 0,
     };
     sums.clear();
-    if (!(await open())) return sum;
-    await rounds(opts, sum);
+    confirmed.clear();
+    try {
+      if (!(await open())) return sum;
+      await rounds(opts, sum);
+    } catch (e) {
+      if (e instanceof DriveError && e.kind === 'account')
+        updateDriveState((s) => {
+          s.away = true;
+        });
+      throw e;
+    }
     updateDriveState((s) => {
+      delete s.away;
       s.lastSyncAt = Date.now();
       delete s.lastError;
     });
@@ -701,23 +763,14 @@ async function split({ id, own, with: file }: Step & { do: 'split' }) {
   if (alone) enroll('progress', own);
 }
 
-/// A recording here goes only after Drive has shown that very file, with the same sound, in a store that stays. The file is
-/// asked for last, right before the transaction.
+/// A recording here goes only after Drive has shown one that sounds the same (`plan.ts`), in a store that nobody is
+/// emptying, and that very file is still there: it is asked for last, right before the transaction.
 async function release(id: string, of: DriveFile) {
-  const blob = await (await db()).get('audio', id);
-  if (!blob) return;
-  const bytes = pcmBytes(blob.pcm);
-  const same = of.sha
-    ? of.sha === (await api.sha256(bytes))
-    : api.sameBytes(await api.download(of.file), bytes);
-  if (!same) return;
   await confirmStore();
-  const there = await api.alive(of.file);
-  if (!there || (there.sha && there.sha !== of.sha)) return;
-  await changeRows([id], ({ row, blob: now }) => {
-    if (!row?.audio || !now || recordingOf(id, row, now) !== of.id) return;
-    if (!sameSound(now, blob)) return;
-    return [{ row: withAudio(row, metaOf(id, now, null)), blob: null }];
+  if (!(await api.alive(of.file))) return;
+  await changeRows([id], ({ row, blob }) => {
+    if (!row?.audio || !blob || recordingOf(id, row, blob) !== of.id) return;
+    return [{ row: withAudio(row, metaOf(id, blob, null)), blob: null }];
   });
 }
 
@@ -786,6 +839,7 @@ async function outgoing(
   const d = await db();
   const row = await d.get('sessions', of);
   if (!row || isDamaged(row)) return null;
+  const a = await d.get('audio', of);
   if (kind === 'progress')
     return {
       props: {
@@ -794,11 +848,11 @@ async function outgoing(
         root: rootOf(row),
         hash: rowHash(row),
         alone: isRecordingOnly(row),
+        ...(a ? { awaits: recordingOf(of, row, a) } : {}),
         ...inStore(),
       },
       bytes: enc.encode(rowText(row)),
     };
-  const a = await d.get('audio', of);
   if (!a || recordingOf(of, row, a) !== id) return null;
   return {
     props: { kind, id, of, rate: a.rate, ...inStore() },
@@ -841,11 +895,17 @@ async function send(
     const o = await outgoing(s.kind, s.id, s.of);
     if (!o) return;
     const file = await api.generateId();
-    setEntry(key, (x) => {
-      const { storeId } = loadDriveState();
-      Object.assign(x, { want: true, file, unsure: true });
+    const { storeId } = loadDriveState();
+    const knows = (x: Entry) => {
       if (storeId && !x.stores.includes(storeId)) x.stores.push(storeId);
+    };
+    setEntry(key, (x) => {
+      Object.assign(x, { want: true, file, unsure: true });
+      knows(x);
     });
+    // Drive is told of the recording that is to follow, so it has to hear of its delete
+    if (o.props.kind === 'progress' && o.props.awaits)
+      setEntry(keyOf('recording', o.props.awaits), knows);
     await api.upload(file, o.props, o.bytes).catch((err) => {
       if (!(err instanceof DriveError && err.kind === 'exists')) throw err;
     });
@@ -868,9 +928,12 @@ async function send(
   }
   throw mismatch();
 }
+/// Files that Drive has shown by their id in this sync, with the right content.
+const confirmed = new Set<string>();
 const sure = (key: string, file: string, p: api.FileProps) =>
   setEntry(key, (e) => {
     if (e.file !== file) return;
+    confirmed.add(file);
     delete e.unsure;
     if (p.kind === 'goal') e.agreed = p.hash;
   });
@@ -918,8 +981,11 @@ export async function pendingParts(
   for (const i of items) {
     if (!i.readable) continue;
     const p = entries[keyOf('progress', i.id)];
-    if (p?.want && !p.up) n.sessions++;
-    if (onItsWay(entries, i, allowAudio)) n.recordings++;
+    const going = onItsWay(entries, i, allowAudio);
+    // one kept without results goes with its recording, or not at all
+    if (p?.want && !p.up && (going || !i.alone || i.blob === undefined))
+      n.sessions++;
+    if (going) n.recordings++;
   }
   const g = goal && entries[keyOf('goal', goal.id)];
   // the goal waits like one more session
@@ -932,10 +998,34 @@ export async function pendingCount(allowAudio: boolean): Promise<number> {
   return p.sessions + p.recordings;
 }
 
+/// Whether everything here is in Drive now: each file is asked for by its id, unless this sync has just done that.
+export async function allInDrive(): Promise<boolean> {
+  const { items: entries } = loadDriveState();
+  const { items, goal } = await look();
+  const keys = items
+    .filter((i) => i.readable && !(i.alone && !i.link && i.blob === undefined))
+    .flatMap((i) => [
+      keyOf('progress', i.id),
+      ...(i.blob === undefined ? [] : [keyOf('recording', i.rec)]),
+    ]);
+  if (goal) keys.push(keyOf('goal', goal.id));
+  const files = keys.map((key) => {
+    const e = entries[key];
+    return e?.want && !e.unsure ? e.file : undefined;
+  });
+  const ask = files.filter((f) => !f || !confirmed.has(f));
+  while (ask.length)
+    for (const there of await Promise.all(
+      ask.splice(0, 8).map((f) => (f ? api.alive(f) : null)),
+    ))
+      if (!there) return false;
+  return true;
+}
+
 /// Is this item (a session id) fully in Drive? Used by the status line on the result.
 export async function itemSynced(id: string): Promise<boolean> {
-  const { items } = loadDriveState();
-  if (!items[keyOf('progress', id)]?.up) return false;
+  const { items, away } = loadDriveState();
+  if (away || !items[keyOf('progress', id)]?.up) return false;
   const blob = await (await db()).get('audio', id);
   const rec = blob && recordingOf(id, undefined, blob);
   return !rec || !items[keyOf('recording', rec)]?.want;
@@ -953,7 +1043,9 @@ export function enroll(kind: ItemKind, id: string, explicit = false) {
 }
 
 /// The saved items that are not in Drive and not on their way. A recording is chosen with its session.
-async function notChosen(): Promise<{
+async function notChosen(
+  allowAudio: boolean,
+): Promise<{
   sessions: HereItem[];
   recordings: HereItem[];
 }> {
@@ -969,13 +1061,16 @@ async function notChosen(): Promise<{
       (i) => free('progress', i.id) && !(i.alone && i.blob === undefined),
     ),
     recordings: readable.filter(
-      (i) => i.blob !== undefined && free('recording', i.rec),
+      (i) =>
+        i.blob !== undefined &&
+        !entries[keyOf('recording', i.rec)]?.up &&
+        !onItsWay(entries, i, allowAudio),
     ),
   };
 }
 /// How many there are (the Move offer). A recording kept alone counts as a recording.
-export async function movable() {
-  const { sessions, recordings } = await notChosen();
+export async function movable(allowAudio: boolean) {
+  const { sessions, recordings } = await notChosen(allowAudio);
   return {
     sessions: sessions.filter((i) => !i.alone).length,
     recordings: recordings.length,
@@ -983,7 +1078,7 @@ export async function movable() {
 }
 /// Move: every item here is chosen for Drive, its recording too.
 export async function chooseAll() {
-  const { sessions } = await notChosen();
+  const { sessions } = await notChosen(true);
   const held = (await look()).items.filter(
     (i) => i.readable && i.blob !== undefined,
   );
@@ -1095,8 +1190,13 @@ export const takeOut = (which: { kind: ItemKind; id?: string }) =>
         which.kind === 'recording' &&
         recordings.get(f.id)?.every((r) => wanted.includes(r)),
     );
-    for (const f of [...rows, ...wanted])
+    for (const f of [...rows, ...wanted]) {
       await erase([f.file], 'removed', removal(f));
+      updateDriveState(({ items: mine }) => {
+        for (const [key, { stores, file }] of Object.entries(mine))
+          if (file === f.file) mine[key] = { stores };
+      });
+    }
     updateDriveState((s) => {
       s.moveDeclined = false; // Move is the way back
     });

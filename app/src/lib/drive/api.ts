@@ -11,10 +11,13 @@ import { bearer, dropToken } from './gis';
 import type { DriveFile, DriveMark, Kind, Listing } from './plan';
 
 /// The file that tells one Drive store from another; its file id is the id of the store. `closing`: "Delete everything"
-/// was confirmed and is under way.
+/// was confirmed and is under way. The flag names the turn it was meant for (`flag`) and holds only while that is the
+/// store's `turn`. So whoever changes the turn first knows that a request still on its way will not count.
 export interface Store {
   id: string;
   closing: boolean;
+  turn: string;
+  flag?: string;
 }
 export interface Folder extends Listing {
   stores: Store[];
@@ -135,7 +138,9 @@ function read(f: RawFile, into: Folder) {
   const p = f.appProperties;
   if (!f.id || p?.v !== VERSION) return;
   if (p.kind === 'store') {
-    into.stores.push({ id: f.id, closing: p.closing === '1' });
+    const turn = p.turn ?? '';
+    const flag = p.closing === '1' ? (p.for ?? '') : undefined;
+    into.stores.push({ id: f.id, closing: flag === turn, turn, flag });
     return;
   }
   if (!isId(p.id)) return;
@@ -165,6 +170,7 @@ function read(f: RawFile, into: Folder) {
       hash: p.hash ?? '',
       n: count(p.n),
       alone: p.alone === '1',
+      ...(isId(p.awaits) ? { awaits: p.awaits } : {}),
       rate: count(p.rate),
       ...(p.out === 'deleted' || p.out === 'removed' ? { out: p.out } : {}),
     });
@@ -227,6 +233,8 @@ async function one(file: string): Promise<Folder | null> {
     const f = (await (
       await call('GET', `${API_URL}/files/${file}?${q}`)
     ).json()) as RawFile;
+    // an answer that is not about this file says nothing about it
+    if (f.id !== file) throw odd();
     const out = nothing();
     read(f, out);
     return out;
@@ -235,6 +243,8 @@ async function one(file: string): Promise<Folder | null> {
     throw e;
   }
 }
+const odd = () =>
+  new DriveError('server', 'Google Drive had a problem. Try again.');
 /// An item, unless it is gone or about to be erased.
 export async function alive(file: string): Promise<DriveFile | null> {
   const f = (await one(file))?.files[0];
@@ -256,9 +266,14 @@ export async function generateId(): Promise<string> {
 /// What a new file is. `in`: the store it belongs to.
 export type FileProps = (
   | ({ kind: Kind } & Pick<DriveFile, 'id'> &
-      Partial<Pick<DriveFile, 'of' | 'root' | 'hash' | 'n' | 'alone' | 'rate'>>)
+      Partial<
+        Pick<
+          DriveFile,
+          'of' | 'root' | 'hash' | 'n' | 'alone' | 'rate' | 'awaits'
+        >
+      >)
   | ({ kind: 'mark' } & DriveMark)
-  | { kind: 'store' }
+  | { kind: 'store'; turn: string }
 ) & { in?: string };
 
 function describe(p: FileProps): { name: string; appProperties: Props } {
@@ -349,7 +364,7 @@ export async function note(
 const amend = (file: string, appProperties: Props) =>
   [
     'PATCH',
-    `${API_URL}/files/${file}?fields=id`,
+    `${API_URL}/files/${file}?fields=id,appProperties`,
     JSON.stringify({ appProperties }),
     { 'Content-Type': 'application/json; charset=UTF-8' },
   ] as const;
@@ -366,22 +381,52 @@ export async function announce(
     throw e;
   }
 }
-/// Say that a store is being emptied: one request, which holds for every device. `refused`: Google answered no, so it
-/// certainly did not take effect. After no answer, or an error of the server, that is unknown.
+/// The store as the answer to a change shows it.
+async function changed(res: Response, id: string): Promise<Store> {
+  const f = (await res.json()) as RawFile;
+  const out = nothing();
+  if (f.id === id) read(f, out);
+  if (!out.stores.length) throw odd();
+  return out.stores[0];
+}
+/// Say that a store is being emptied. `refused`: it certainly did not take effect: Google answered no, or the store has
+/// had another turn since. After no answer, or an error of the server, that is unknown.
 export async function closeStore(
-  id: string,
+  s: Pick<Store, 'id' | 'turn'>,
 ): Promise<{ refused?: DriveError; unknown?: DriveError }> {
+  const flag: Props = { closing: '1', for: s.turn };
   let unknown: DriveError | undefined;
   for (let n = 0; ; n++)
     try {
-      await once(...amend(id, { closing: '1' }));
-      return {};
+      const now = await changed(await once(...amend(s.id, flag)), s.id);
+      return now.closing ? {} : { refused: odd() };
     } catch (e) {
       if (!(e instanceof DriveError)) throw e;
       if (e.kind === 'server' || e.kind === 'offline') unknown = e;
       if (e.retryable && n < MAX_TRIES - 1) await sleep(backoffMs(n));
       else return unknown ? { unknown } : { refused: e };
     }
+}
+export const newTurn = () => crypto.randomUUID();
+/// Give the store another turn, so that a closing request which arrives later does not count. Returns the store with what
+/// had arrived before.
+export async function nextTurn(id: string): Promise<Store | null> {
+  try {
+    return await changed(await call(...amend(id, { turn: newTurn() })), id);
+  } catch (e) {
+    if (e instanceof DriveError && e.kind === 'notfound') return null;
+    throw e;
+  }
+}
+/// The id of the account that is signed in, and nothing else of it. Asked for only while a "Delete everything" is
+/// unfinished: a store that is not found is gone only when this is its account.
+export async function account(): Promise<string> {
+  const j = (await (
+    await call('GET', `${API_URL}/about?fields=user(permissionId)`)
+  ).json()) as { user?: { permissionId?: string } };
+  const id = j.user?.permissionId;
+  if (!id) throw odd();
+  return id;
 }
 /// Before a list is asked for again because it was out of date.
 export const pause = (n: number) => sleep(backoffMs(n));

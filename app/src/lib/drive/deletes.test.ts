@@ -516,9 +516,9 @@ describe('a restore', () => {
       },
     );
     await move(B);
-    expect(inDrive()).toEqual(['progress/s1', `progress/${id}`].sort());
+    // the recording of B's copy is still to come: until then the copy stays, whatever becomes of the original
     await sync(A);
-    expect(inDrive()).toEqual(['progress/s1']);
+    expect(inDrive()).toEqual(['progress/s1', `progress/${id}`].sort());
     B.cut = false;
     await sync(B);
     expect(await rows(B)).toMatchObject([{ id: 's1', audio: { id } }]);
@@ -815,98 +815,453 @@ describe('Delete everything', () => {
   });
 
   const isFlag = (c: Call) => text(c).includes('"closing"');
-  it('goes on when nobody knows whether Drive heard of it, and says what is left', async () => {
-    await save(A);
-    await sync(A);
-    when(isFlag, () => {
-      A.cut = true;
+  const open = (account = 'X') =>
+    [...w.google.drive(account).files.values()].filter(
+      (f) =>
+        isStore(f) &&
+        !(
+          f.appProperties.closing &&
+          f.appProperties.for === f.appProperties.turn
+        ),
+    );
+  const notes = (b: Browser) => Object.keys(state(b).wiping ?? {}).length;
+  const view = (b: Browser) =>
+    b.run(async (a) => {
+      await a.ui.refreshDriveUi();
+      return a.ui.syncView().title;
     });
-    const { sessions, left } = await wipe(A);
-    expect([sessions, !!left]).toEqual([1, true]);
-    expect(await rows(A)).toEqual([]);
-    A.cut = false;
-    await sync(A);
-    expect(inFolder()).toEqual([]);
-    expect(state(A).wiping).toBeUndefined();
-  });
+  /// "Delete everything", and the closing request is lost before (`arrives` false) or after it took effect.
+  const lost = async (b: Browser, arrives: boolean) => {
+    w.effect = (c) => {
+      if (c.by !== b || !isFlag(c)) return plainEffect.call(w, c);
+      if (!arrives) b.cut = true;
+      const answer = plainEffect.call(w, c);
+      b.cut = true;
+      return answer;
+    };
+    const said = await wipe(b).catch((e: Error) => e);
+    w.effect = plainEffect;
+    b.cut = false;
+    return said;
+  };
+  /// The database of the listening page cannot be read, so emptying this browser fails.
+  const locked = async <T>(b: Browser, f: () => Promise<T>): Promise<T> => {
+    const { idb } = b;
+    const real = idb.databases;
+    idb.databases = () => Promise.reject(new Error('The storage is locked.'));
+    try {
+      return await f();
+    } finally {
+      idb.databases = real;
+    }
+  };
 
-  it('asked for twice is not said to have deleted nothing while the first is unfinished', async () => {
-    await save(A);
-    await sync(A);
-    when(isFlag, () => {
-      A.cut = true;
-    });
-    expect((await wipe(A)).left).toBeTruthy();
-    await save(A, 's2');
-    expect((await wipe(A)).left).toBeTruthy();
-    expect(await rows(A)).toEqual([]);
-    A.cut = false;
-    await sync(A);
-    expect(inFolder()).toEqual([]);
-  });
-
-  it('also when the flag never arrived, and in a page that was closed', async () => {
+  it('deletes nothing, here or in Drive, while nobody knows whether Drive heard of it', async () => {
     for (const arrives of [true, false]) {
       await w.reset();
       await save(A);
       await sync(A);
-      A.start((a) => a.destination.deleteEverything());
-      for (;;) {
-        await w.quiet();
-        const c = w.waiting[0];
-        if (isFlag(c)) {
-          if (arrives) w.effect(c);
-          break;
-        }
-        await w.effect(c)();
-      }
+      const said = await lost(A, arrives);
+      expect(said).toMatchObject({
+        name: 'Error',
+        message: 'Google Drive did not answer.',
+      });
       await w.reopen(A);
-      expect(await rows(A)).toEqual([]);
+      expect(await rows(A)).toHaveLength(1);
       expect(inDrive()).toHaveLength(2);
+      await signIn(A);
+      expect([notes(A), await view(A)]).toEqual([1, '1 change waiting']);
       await sync(A);
-      expect(inFolder()).toEqual([]);
+      expect([notes(A), (await rows(A)).length, inFolder().length]).toEqual(
+        arrives ? [0, 0, 0] : [0, 1, 3],
+      );
     }
   });
 
-  it('keeps what was saved after it was confirmed, when this browser is emptied only later', async () => {
+  it('is settled at once when only the answer was lost', async () => {
+    for (const arrives of [true, false]) {
+      await w.reset();
+      await save(A);
+      await sync(A);
+      w.effect = (c) => {
+        if (!isFlag(c)) return plainEffect.call(w, c);
+        A.cut = !arrives;
+        plainEffect.call(w, c);
+        return () => {
+          A.cut = false;
+          c.answer('lost');
+        };
+      };
+      const said = await wipe(A).catch((e: Error) => e);
+      expect((said as Error).name).toBe(arrives ? undefined : 'DriveError');
+      expect([(await rows(A)).length, inFolder().length, notes(A)]).toEqual(
+        arrives ? [0, 0, 0] : [1, 3, 0],
+      );
+    }
+  });
+
+  it('that never reached Drive does not come back when the others have gone on', async () => {
     await save(A);
-    await sync(A);
-    await A.run(async (a) => {
-      a.state.updateDriveState((s) => {
-        s.wiping = { store: s.storeId!, here: '2026-02-01T00:00:00Z' };
-      });
-      await a.storage.saveSession(mkSession('later', '2026-03-01T00:00:00Z'));
-    });
+    await both();
+    await lost(A, false);
+    await save(B, 'new');
+    await sync(B);
     await w.reopen(A);
-    expect((await rows(A)).map((r) => r.id)).toEqual(['later']);
+    await both();
+    expect(await rows(A)).toHaveLength(2);
+    expect(await rows(B)).toHaveLength(2);
+    expect(inDrive()).toHaveLength(4);
+    await wipe(A); // confirmed again
+    expect([await rows(A), inFolder()]).toEqual([[], []]);
+  });
+
+  it('that arrives after it was given up is void, for every device', async () => {
+    await save(A);
+    await both();
+    let late: Call | undefined;
+    w.effect = (c) => {
+      if (!isFlag(c)) return plainEffect.call(w, c);
+      w.waiting.splice(w.waiting.indexOf(c), 1);
+      late = c;
+      A.cut = true;
+      return () => c.answer('lost');
+    };
+    await wipe(A).catch(() => {});
+    w.effect = plainEffect;
+    A.cut = false;
     await sync(A);
+    expect(notes(A)).toBe(0);
+    w.google.handle(late!.req);
+    expect(inFolder().find(isStore)!.appProperties.closing).toBe('1');
+    await both();
+    for (const b of [A, B]) expect(await rows(b)).toHaveLength(1);
+    expect(inDrive()).toHaveLength(2);
+    await wipe(B); // a later one still works
     expect(inFolder()).toEqual([]);
   });
 
-  it('that this browser cannot follow at once is not said to have deleted nothing, and goes on', async () => {
+  it('that arrives while it is being given up counts', async () => {
     await save(A);
     await sync(A);
-    const locked = () => Promise.reject(new Error('The storage is locked.'));
-    const said = await w
-      .do(A, (a) => a.sync.wipe(locked))
-      .catch((e: Error) => e);
-    expect(said).toMatchObject({
-      name: 'Error',
-      message: 'The storage is locked.',
-    });
-    await w.reopen(A);
-    expect(await rows(A)).toEqual([]);
+    let late: Call | undefined;
+    w.effect = (c) => {
+      if (isFlag(c) && !late) {
+        w.waiting.splice(w.waiting.indexOf(c), 1);
+        late = c;
+        A.cut = true;
+        return () => c.answer('lost');
+      }
+      // between the question and the new turn
+      if (text(c).startsWith('{"appProperties":{"turn"'))
+        w.google.handle(late!.req);
+      return plainEffect.call(w, c);
+    };
+    await wipe(A).catch(() => {});
+    A.cut = false;
     await sync(A);
-    expect(inFolder()).toEqual([]);
+    expect([await rows(A), inFolder(), notes(A)]).toEqual([[], [], 0]);
+  });
+
+  it('on two devices, one after the other: each empties itself only when it is heard', async () => {
+    await save(A);
+    await save(B, 'b');
+    await both();
+    await lost(A, false);
+    await lost(B, true);
+    await sync(B);
+    expect([await rows(B), inFolder(), notes(B)]).toEqual([[], [], 0]);
+    expect(await rows(A)).toHaveLength(2);
+    // the store that A asked to close is gone
+    await sync(A);
+    expect([await rows(A), notes(A)]).toEqual([[], 0]);
+  });
+
+  it('given up on one device does not undo the one that another device got through', async () => {
+    await save(A);
+    await both();
+    await lost(A, false);
+    // B closes the store between A's question and A's new turn, and is cut off
+    let between = false;
+    w.effect = (c) => {
+      if (
+        c.by === A &&
+        !between &&
+        text(c).startsWith('{"appProperties":{"turn"')
+      ) {
+        between = true;
+        const { turn } = inFolder().find(isStore)!.appProperties;
+        Object.assign(inFolder().find(isStore)!.appProperties, {
+          closing: '1',
+          for: turn,
+        });
+      }
+      return plainEffect.call(w, c);
+    };
+    await sync(A);
+    w.effect = plainEffect;
+    expect(between).toBe(true);
+    expect([await rows(A), inFolder()]).toEqual([[], []]);
+  });
+
+  it('is not taken for finished when the answer says nothing', async () => {
+    await save(A);
+    await sync(A);
+    await lost(A, false);
+    w.effect = (c) => {
+      const answer = plainEffect.call(w, c);
+      if (c.req.method !== 'GET' || !/\/files\/fid\w+\?fields/.test(c.req.url))
+        return answer;
+      return () => {
+        w['held'].delete(c.by);
+        c.answer({
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        });
+      };
+    };
+    await signIn(A);
+    expect(await w.do(A, (a) => a.destination.syncNow())).toBe('failed');
+    w.effect = plainEffect;
+    expect([(await rows(A)).length, notes(A)]).toEqual([1, 1]);
+  });
+
+  it('is refused when another device has given the store another turn meanwhile', async () => {
+    await save(A);
+    await both();
+    await lost(A, false);
+    let first = true;
+    w.effect = (c) => {
+      if (c.by !== B || !isFlag(c) || !first) return plainEffect.call(w, c);
+      first = false;
+      const store = inFolder().find(isStore)!;
+      store.appProperties = { ...store.appProperties, turn: 'another' };
+      return plainEffect.call(w, c);
+    };
+    await expect(wipe(B)).rejects.toMatchObject({ name: 'DriveError' });
+    w.effect = plainEffect;
+    expect([(await rows(B)).length, open().length]).toEqual([1, 1]);
+    await sync(B);
+    expect(inDrive()).toHaveLength(2);
+  });
+
+  it('asked for twice is not said to have deleted nothing while the first is unknown', async () => {
+    await save(A);
+    await sync(A);
+    await lost(A, true);
+    await save(A, 's2', { drive: false });
+    A.cut = true;
+    await expect(wipe(A)).rejects.toMatchObject({ name: 'Error' });
+    A.cut = false;
+    await sync(A);
+    expect([await rows(A), inFolder()]).toEqual([[], []]);
+  });
+
+  it('takes only what was here when it was confirmed, whatever its date', async () => {
+    await setGoal(A, goal('Before'));
+    await save(A);
+    const file = await backup(A);
+    await sync(A);
+    A.run(() => localStorage.setItem('vocalotl-theme', 'dark'));
+    const said = await locked(A, () => wipe(A).catch((e: Error) => e));
+    expect(said).toMatchObject({ message: 'The storage is locked.' });
+    reload(A); // no sync before the page is opened again
+    await restore(A, file);
+    await save(A, 'later');
+    await setGoal(A, goal('Since'));
+    await w.reopen(A);
+    expect(await rows(A)).toHaveLength(2);
+    expect(await blobs(A)).toHaveLength(2);
+    expect((await rows(A)).map((r) => r.id)).not.toContain('s1');
+    expect(goalOf(A)?.name).toBe('Since');
+    expect(A.run(() => localStorage.getItem('vocalotl-theme'))).toBeNull();
+    await sync(A);
+    expect([notes(A), (await rows(A)).length]).toEqual([0, 2]);
+    // what was saved for Drive since is still to go there; the import needs Move
+    await keepRecordings(A, true); // the storage settings went too
+    await sync(A);
+    expect(inDrive()).toContain('progress/later');
+    expect(inDrive()).toContain('recording/later');
+    expect(inDrive()).not.toContain('progress/s1');
+    expect(inDrive()).toHaveLength(3); // with the goal
+  });
+
+  it('that was confirmed for Drive too never empties only this browser', async () => {
+    await save(A);
+    await sync(A);
+    const said = w
+      .do(A, (a) => {
+        const done = a.destination.deleteEverything();
+        void a.destination.signOut();
+        return done;
+      })
+      .catch((e: Error) => e);
+    expect(await said).toMatchObject({ name: 'DriveError' });
+    expect([(await rows(A)).length, inDrive().length]).toEqual([1, 2]);
+  });
+
+  it('leaves a take that was saved while the closing request was on its way', async () => {
+    await save(A);
+    await sync(A);
+    when(isFlag, () =>
+      A.run((a) =>
+        a.storage.saveSessionWithAudio(
+          mkSession('mid', '2020-01-01T00:00:00Z'),
+          pcm(),
+        ),
+      ).then(() => {}),
+    );
+    await wipe(A);
+    expect((await rows(A)).map((r) => r.id)).toEqual(['mid']);
+    expect(await blobs(A)).toEqual(['mid']);
+  });
+
+  it('leaves a recording that an import has given a session since', async () => {
+    await save(A);
+    const file = await backup(A);
+    await deleteAudio(A);
+    await sync(A);
+    await lost(A, true);
+    await restore(A, file);
+    await sync(A);
+    expect([await blobs(A), inFolder()]).toEqual([['s1'], []]);
+  });
+
+  it('a session whose recording is only in another account does not become one with a copy, whose delete would take it', async () => {
+    await save(A);
+    const file = await backup(A);
+    await restore(B, edited(file));
+    const [{ id }] = await rows(B);
+    await signIn(B, 'Y');
+    await move(B);
+    expect(inDrive('Y')).toEqual([`progress/${id}`, `recording/${id}`]);
+    await sync(A);
+    await deleteAudio(A);
+    await sync(A);
+    await signOut(B);
+    await signIn(B, 'X');
+    await sync(B);
+    expect(await rows(B)).toHaveLength(2);
+    await deleteSession(A);
+    await sync(A);
+    await sync(B);
+    await signOut(B);
+    await signIn(B, 'Y');
+    await sync(B);
+    expect(inDrive('Y')).toEqual([`progress/${id}`, `recording/${id}`]);
+    expect(await rows(B)).toMatchObject([{ id }]);
+  });
+
+  describe('with two accounts', () => {
+    it('is not taken for finished in another account, chosen with or without signing out', async () => {
+      for (const out of [true, false]) {
+        await w.reset();
+        await save(A);
+        await sync(A);
+        await lost(A, true);
+        if (out) await signOut(A);
+        else await w.reopen(A);
+        await signIn(A, 'Y');
+        await w.do(A, (a) => a.destination.syncNow({ interactive: true }));
+        expect([notes(A), (await rows(A)).length]).toEqual([1, 1]);
+        expect(await view(A)).not.toBe('Up to date');
+        await signOut(A);
+        await signIn(A, 'X');
+        await sync(A);
+        expect([notes(A), await rows(A), inDrive()]).toEqual([0, [], []]);
+      }
+    });
+
+    it('finds out that another device has finished it, also after a new sign-in', async () => {
+      await save(A);
+      await both();
+      await lost(A, true);
+      await w.do(B, (a) => a.destination.syncNow());
+      expect(inFolder()).toEqual([]);
+      await w.reopen(A);
+      expect(await rows(A)).toHaveLength(1);
+      await sync(A);
+      expect([notes(A), await rows(A)]).toEqual([0, []]);
+    });
+
+    it('one note for each: the second does not make the first forgotten', async () => {
+      await save(A);
+      await sync(A);
+      await lost(A, true);
+      await signOut(A);
+      await signIn(A, 'Y');
+      await sync(A);
+      await save(A, 'y1');
+      await sync(A);
+      await lost(A, true);
+      expect(notes(A)).toBe(2);
+      await sync(A);
+      expect([notes(A), inDrive('Y')]).toEqual([1, []]);
+      expect(inDrive('X')).toHaveLength(2);
+      await signIn(A, 'X');
+      await sync(A);
+      expect([notes(A), inDrive()]).toEqual([0, []]);
+    });
+  });
+
+  it('asks for the account only while it is confirmed or unfinished, and only for its id', async () => {
+    const asked: string[] = [];
+    w.watch = (c) => {
+      if (c.req.url.includes('/about')) asked.push(c.req.url);
+    };
+    await save(A);
+    await both();
+    await signOut(A);
+    await signIn(A);
+    await both();
+    expect(asked).toEqual([]);
+    w.google.fail({ when: '/about', status: 403 });
+    await expect(wipe(A)).rejects.toMatchObject({ name: 'DriveError' });
+    expect([notes(A), (await rows(A)).length, open().length]).toEqual([
+      0, 1, 1,
+    ]);
+    await lost(A, false);
+    expect(JSON.stringify(state(A))).not.toMatch(/account-X|example/);
+    await sync(A);
+    const n = asked.length;
+    await both();
+    expect(asked).toHaveLength(n);
+    expect(JSON.stringify(state(A))).not.toContain('account');
+    expect(new Set(asked.map((u) => u.replace(/^.*\/about/, '')))).toEqual(
+      new Set(['?fields=user(permissionId)']),
+    );
+    w.watch = () => {};
+  });
+
+  it('that is unfinished is never "Up to date", and Move does not say that all is there', async () => {
+    await save(A);
+    await sync(A);
+    w.google.fail({
+      when: (r) => r.method === 'DELETE',
+      status: 403,
+      times: Infinity,
+    });
+    expect((await wipe(A)).left).toBeTruthy();
+    expect(await view(A)).toBe('1 change waiting');
+    await w.do(A, (a) =>
+      a.storage.saveSessionWithAudio(
+        mkSession('n1', '2026-01-01T00:00:00Z'),
+        pcm(),
+      ),
+    );
+    w.google.faults = [];
+    expect(await move(A)).not.toBe('done');
+    expect(await move(A)).toBe('done');
+    expect(inDrive()).toEqual(['progress/n1', 'recording/n1']);
   });
 
   it('is not said to be done while a list is old, and is done when it is said', async () => {
     const hadFlag = () => inFolder().some((f) => f.appProperties.closing);
-    const open = (f: DriveFile) => {
+    const noFlag = (f: DriveFile) => {
       delete f.appProperties.closing;
       return f;
     };
-    for (const see of [open, (f: DriveFile) => (isStore(f) ? f : null)]) {
+    for (const see of [noFlag, (f: DriveFile) => (isStore(f) ? f : null)]) {
       for (const n of [1, 2]) {
         await w.reset();
         await save(A);
@@ -920,7 +1275,7 @@ describe('Delete everything', () => {
     }
     await save(A);
     await sync(A);
-    oldLists(Infinity, open, hadFlag);
+    oldLists(Infinity, noFlag, hadFlag);
     expect((await wipe(A)).left).toBeTruthy();
     w.effect = plainEffect;
     await sync(A);
@@ -939,16 +1294,13 @@ describe('Delete everything', () => {
       id: 'another',
       appProperties: { ...first.appProperties },
     });
-    let open = 0;
+    let still = 0;
     w.effect = (c) => {
-      if (c.req.method === 'DELETE')
-        open += inFolder().filter(
-          (f) => isStore(f) && !f.appProperties.closing,
-        ).length;
+      if (c.req.method === 'DELETE') still += open().length;
       return plainEffect.call(w, c);
     };
     await wipe(A);
-    expect([open, inFolder()]).toEqual([0, []]);
+    expect([still, inFolder()]).toEqual([0, []]);
   });
 
   it('takes along an upload that arrives after Drive was emptied, also when its device is cut off', async () => {
@@ -1093,6 +1445,110 @@ describe('a list that is out of date', () => {
     expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
   });
 
+  describe('before the recording here goes', () => {
+    /// A sends s1, and `act` happens after A has seen it in a list and before A lets go of its recording.
+    const between = async (act: () => Promise<unknown>) => {
+      await save(B, 'b');
+      await sync(B);
+      await save(A);
+      let done = false;
+      w.effect = (c) => {
+        const answer = plainEffect.call(w, c);
+        if (
+          done ||
+          c.by !== A ||
+          c.req.method !== 'GET' ||
+          !c.req.url.includes('/files?') ||
+          !fileOf('recording/s1')
+        )
+          return answer;
+        done = true;
+        return async () => {
+          await act();
+          w.effect = plainEffect;
+          B.cut = false;
+          await answer();
+        };
+      };
+      await w.do(A, (a) => a.destination.syncNow({ interactive: true }));
+      expect(done).toBe(true);
+    };
+    /// B is cut off right after its first change of a file.
+    const cutAfterPatch = () => {
+      const now = w.effect;
+      w.effect = (c) => {
+        const answer = plainEffect.call(w, c);
+        if (c.by === B && c.req.method === 'PATCH') B.cut = true;
+        return answer;
+      };
+      return () => {
+        w.effect = now;
+      };
+    };
+    it('a file that says it is about to be erased does not count', async () => {
+      await between(async () => {
+        const back = cutAfterPatch();
+        await takeOut(B, 'recording').catch(() => {});
+        back();
+        expect(fileOf('recording/s1').appProperties.out).toBe('removed');
+      });
+      await both();
+      expect(await blobs(A)).toEqual(['s1']);
+      expect(inDrive()).not.toContain('recording/s1');
+    });
+    it('a store that is being emptied does not count', async () => {
+      await between(async () => {
+        const back = cutAfterPatch();
+        await wipe(B).catch(() => {});
+        back();
+        expect(inFolder().find(isStore)!.appProperties.closing).toBe('1');
+      });
+      await sync(B);
+      expect(inDrive()).toEqual([]);
+      expect(await blobs(A)).toEqual(['s1']);
+    });
+  });
+
+  it('an answer about nothing is not "gone"', async () => {
+    let places = 0;
+    for (let at = 1; ; at++) {
+      await w.reset();
+      await save(A);
+      await both();
+      await save(A, 's2');
+      let n = 0;
+      w.effect = (c) => {
+        const answer = plainEffect.call(w, c);
+        if (
+          c.req.method !== 'GET' ||
+          !/\/files\/fid\w+\?fields/.test(c.req.url) ||
+          ++n !== at
+        )
+          return answer;
+        return () => {
+          w['held'].delete(c.by);
+          c.answer({
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+            body: '{}',
+          });
+        };
+      };
+      await w.do(A, (a) => a.destination.syncNow());
+      w.effect = plainEffect;
+      if (n < at) break;
+      places++;
+      await both();
+      expect([at, inDrive().length, (await rows(B)).length]).toEqual([
+        at,
+        4,
+        2,
+      ]);
+      expect((await rows(A)).filter((r) => r.audio)).toHaveLength(2);
+    }
+    expect(places).toBeGreaterThan(1);
+  });
+
   it('says so when what is to be deleted from Drive is not there', async () => {
     await save(A);
     await sync(A);
@@ -1207,10 +1663,10 @@ describe('a recording has an id of its own', () => {
     expect(sounds.sort((x, y) => x - y)).toEqual([-400, 77]);
   });
 
-  it('another one stays when a device took its session for a copy before it went up', async () => {
+  it('another one that is still on its way: its session is no copy of the original, on any device', async () => {
     await save(A);
     const file = edited(await backup(A));
-    await sync(A);
+    await both();
     await restore(C, file);
     const [{ id }] = await rows(C);
     when(
@@ -1220,14 +1676,88 @@ describe('a recording has an id of its own', () => {
       },
     );
     await move(C);
-    expect(inDrive()).toContain(`progress/${id}`);
-    await sync(A);
-    expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
+    await both();
+    expect(inDrive()).toEqual(
+      [`progress/${id}`, 'progress/s1', 'recording/s1'].sort(),
+    );
+    // the original is deleted while C is away
+    await deleteSession(B);
+    await both();
     C.cut = false;
     await sync(C);
     await both();
-    expect(await rows(C)).toHaveLength(2);
-    expect(inDrive()).toHaveLength(4);
+    expect(inDrive()).toEqual([`progress/${id}`, `recording/${id}`]);
+    expect(await rows(C)).toHaveLength(1);
+  });
+
+  it('one that was announced and then deleted does not keep a copy apart for ever', async () => {
+    await save(C);
+    const file = await backup(C);
+    when(
+      (c) => c.by === C && text(c).includes('"kind":"progress"'),
+      () => {
+        C.cut = true;
+      },
+    );
+    await w.do(C, (a) => a.destination.syncNow({ interactive: true }));
+    expect(inDrive()).toEqual(['progress/s1']);
+    await deleteAudio(C);
+    C.cut = false;
+    await sync(C); // the last time C is used
+    await restore(B, file);
+    await move(B);
+    await sync(B);
+    expect(await rows(B)).toMatchObject([{ id: 's1' }]);
+    expect(inDrive()).toHaveLength(2);
+  });
+
+  it('another one that an import gives a copy which had become one with the original gets a session of its own', async () => {
+    for (const alsoHere of [false, true]) {
+      await w.reset();
+      await save(A);
+      const file = await backup(A);
+      // without its recording in Drive, an import can bring that one back here
+      if (alsoHere) await keepRecordings(A, false);
+      await sync(A);
+      await restore(C, file);
+      const [{ id }] = await rows(C);
+      const its = await backup(C);
+      await C.run((a) => a.storage.deleteAllAudio());
+      // C says that its copy goes on as the original, and is cut off
+      C.run((a) => a.sync.enroll('progress', id));
+      const { hash } = fileOf('progress/s1').appProperties;
+      when(
+        (c) => c.by === C && text(c).includes('"kind":"progress"'),
+        () => {
+          fileOf('progress/s1').appProperties.hash = hash;
+        },
+      );
+      fileOf('progress/s1').appProperties.hash = 'other';
+      const marked = () =>
+        inFolder().some((f) => f.appProperties.why === 'copy');
+      C.start((a) => a.destination.syncNow({ interactive: true }));
+      while (!marked()) {
+        await w.quiet();
+        await w.effect(w.waiting[0])();
+      }
+      await w.reopen(C);
+      expect((await rows(C)).map((x) => x.id).sort()).toEqual(
+        [id, 's1'].sort(),
+      );
+      expect(await restore(C, edited(its))).toBe(1);
+      if (alsoHere) expect(await restore(C, file)).toBe(1);
+      expect(await blobs(C)).toContain(id);
+      await move(C);
+      if (alsoHere) await keepRecordings(A, true);
+      await both();
+      expect(await rows(C)).toHaveLength(2);
+      expect(
+        inFolder()
+          .filter((f) => f.appProperties.kind === 'recording')
+          .map((f) => new Int16Array(f.bytes.slice().buffer)[0])
+          .sort((a, b) => a - b),
+      ).toEqual([-400, 77]);
+    }
   });
 
   it('two different ones that two devices send for one session at the same moment both stay, in a session each', async () => {
@@ -1312,5 +1842,74 @@ describe('a goal set on two devices', () => {
     await both();
     for (const b of [A, B]) expect(goalOf(b)?.name).toBe('Edited on A');
     expect(B.app.ui.driveUi.conflicts).toBe(1);
+  });
+});
+
+describe('what the screen says', () => {
+  const said = (b: Browser, id = 's1') =>
+    b.run(async (a) => {
+      await a.ui.refreshDriveUi();
+      return [a.ui.syncView().title, await a.ui.takeSync(id)];
+    });
+  it('a session is not "in Drive" after Drive was emptied elsewhere', async () => {
+    await save(A);
+    await both();
+    expect(await said(B)).toEqual(['Up to date', 'synced']);
+    await wipe(A);
+    await w.do(B, (a) => a.destination.syncNow());
+    expect(await said(B)).toEqual(['Last sync failed', 'failed']);
+    await signOut(B);
+    expect((await said(B))[1]).toBe('waiting');
+    await sync(B);
+    expect((await said(B))[1]).toBe('waiting');
+  });
+
+  it('nor after it was taken out here and the sync that follows did not run', async () => {
+    await save(A);
+    await sync(A);
+    when(
+      (c) => c.req.method === 'DELETE',
+      () => A.run((a) => a.destination.signOut()),
+    );
+    await takeOut(A, 'progress');
+    expect(inDrive()).toEqual(['recording/s1']);
+    expect((await said(A))[1]).not.toBe('synced');
+  });
+
+  it('Move is done only when Drive has every file, asked for by its id', async () => {
+    await save(A, 's1', { drive: false });
+    await signIn(A);
+    expect(await move(A)).toBe('done');
+    // another device takes it out at the end of the next one
+    let lists = 0;
+    w.effect = (c) => {
+      const answer = plainEffect.call(w, c);
+      if (c.by === A && c.req.url.includes('/files?') && ++lists === 2)
+        return async () => {
+          for (const f of inFolder())
+            if (f.appProperties.id === 's1')
+              w.google.drive('X').files.delete(f.id);
+          await answer();
+        };
+      return answer;
+    };
+    expect(await move(A)).toBe('failed');
+    expect(lists).toBeGreaterThan(1);
+  });
+
+  it('a recording kept alone is offered for Move when recordings may not go up by themselves', async () => {
+    await save(A, 's1', { keepProgress: false });
+    await keepRecordings(A, false);
+    await sync(A);
+    expect(inDrive()).toEqual([]);
+    const offer = () =>
+      A.run(async (a) => {
+        await a.ui.refreshDriveUi();
+        return [a.ui.driveUi.pending, { ...a.ui.driveUi.movable }];
+      });
+    expect(await offer()).toEqual([0, { sessions: 0, recordings: 1 }]);
+    expect(await move(A)).toBe('done');
+    expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
+    expect(await offer()).toEqual([0, { sessions: 0, recordings: 0 }]);
   });
 });

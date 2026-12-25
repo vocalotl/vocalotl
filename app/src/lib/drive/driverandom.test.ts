@@ -58,6 +58,12 @@ interface Drive {
   marks: Record<string, string>[];
   stores: { id: string; closing: boolean }[];
 }
+interface Confirm {
+  store: string | null;
+  account: string;
+  sessions: Set<string>;
+  recordings: Set<string>;
+}
 interface Place {
   id: string;
   session: string;
@@ -113,7 +119,9 @@ async function sequence(seed: number) {
       marks: of('mark').map((f) => f.appProperties),
       stores: of('store').map((f) => ({
         id: f.id,
-        closing: f.appProperties.closing === '1',
+        closing:
+          f.appProperties.closing === '1' &&
+          f.appProperties.for === f.appProperties.turn,
       })),
       files: ['progress', 'recording', 'goal'].flatMap((kind) =>
         of(kind).map((f) => ({
@@ -175,8 +183,9 @@ async function sequence(seed: number) {
   const into = new Map<string, string>(); // `kind/id` -> the id it goes on under
   const asked = new Set<string>(); // files the person took out of Drive
   const askedItems = new Set<string>(); // and their items
-  const cleared = new Set<number>(); // devices being emptied
-  const wiping = new Set<number>(); // and those whose person waits for it
+  /// What was on a device when its person confirmed "Delete everything", for each store (or none), until it is finished.
+  const confirmed = new Map<number, Confirm[]>();
+  const wiping = new Set<number>(); // devices whose person waits for it
   const muted = new Set<number>(); // devices whose recordings were just deleted
   const silent = new Set<number>(); // recordings kept alone that were deleted on their device
   const ownGoal: (string | null)[] = [null, null, null]; // set here, not yet in Drive
@@ -232,10 +241,18 @@ async function sequence(seed: number) {
     ]);
   const closing = (d: Drive | undefined, store: string) =>
     !d?.stores.some((s) => s.id === store && !s.closing);
+  /// Confirmed on this device while this was there, and Drive knows of it.
+  const cleared = (kind: Kind, p: Place) =>
+    (confirmed.get(p.device!) ?? []).some(
+      (c) =>
+        (kind === 'progress' ? c.sessions : c.recordings).has(p.id) &&
+        (!c.store || closing(driveNow(c.account), c.store)),
+    );
 
   /// Look again and compare: whatever left a place has to be somewhere else, or to have been deleted.
   const look = async (why: string) => {
     const was = { devices, drives };
+    const waited = new Set(wiping); // one may end while this looks
     devices = await Promise.all(w.all.map(deviceNow));
     drives = new Map(accounts.map((a) => [a, driveNow(a)]));
     for (const d of drives.values())
@@ -257,7 +274,7 @@ async function sequence(seed: number) {
           if (gone(kind, p)) continue;
           const alone = kind === 'progress' && isOut('recording', p.id);
           if (p.device !== undefined) {
-            if (cleared.has(p.device)) continue;
+            if (cleared(kind, p)) continue;
             const r = was.devices[p.device].rows.get(p.session);
             if (muted.has(p.device) && (kind === 'recording' || r?.alone))
               continue;
@@ -291,7 +308,7 @@ async function sequence(seed: number) {
         }
       }
     devices.forEach((d, i) => {
-      if (cleared.has(i) && d.goal === 'null') ownGoal[i] = null;
+      if (confirmed.has(i) && d.goal === 'null') ownGoal[i] = null;
       if (d.goal === was.devices[i]?.goal) return;
       const own = ownGoal[i];
       if (!own || d.goal === own) return;
@@ -314,9 +331,16 @@ async function sequence(seed: number) {
               ownGoal[i] = null;
           });
     muted.clear();
-    for (const i of cleared)
-      if (!wiping.has(i) && !driveState(w.all[i]).wiping?.here)
-        cleared.delete(i);
+    for (const i of confirmed.keys()) {
+      const open = Object.keys(driveState(w.all[i]).wiping ?? {});
+      if (waited.has(i) || wiping.has(i)) continue;
+      const left = confirmed
+        .get(i)!
+        .map((c) => ({ ...c, store: c.store ?? open[0] })) // its first store
+        .filter((c) => c.store && open.includes(c.store));
+      if (left.length) confirmed.set(i, left);
+      else confirmed.delete(i);
+    }
   };
 
   // --- lists that are out of date
@@ -355,6 +379,12 @@ async function sequence(seed: number) {
     }
 
   // --- what the person can do
+  /// The page is closed and opened again, and the browser works.
+  const reopen = async (b: Browser) => {
+    delete (b.idb as { databases?: unknown }).databases;
+    await w.reopen(b);
+    wiping.delete(w.all.indexOf(b));
+  };
   const idle = (b: Browser) =>
     !b.busy && !b.app.ui.driveUi.busy && !w.waiting.some((c) => c.by === b);
   const signedIn = (b: Browser) =>
@@ -364,9 +394,12 @@ async function sequence(seed: number) {
   w.watch = (c: Call) => {
     const body = dec.decode(c.req.body);
     const file = c.req.url.replace(/^.*files\/|\?.*$/g, '');
-    if (body === '{"appProperties":{"closing":"1"}}') {
+    if (c.req.method !== 'GET') writes.set(c.by, (writes.get(c.by) ?? 0) + 1);
+    if (body.includes('"closing":"1"')) {
       const d = driveNow(c.by.account);
-      if (d.stores.some((s) => s.id === file) && !flagged.has(file))
+      const { turn } =
+        w.google.drive(c.by.account).files.get(file)?.appProperties ?? {};
+      if (turn && body.includes(`"for":"${turn}"`) && !flagged.has(file))
         flagged.set(
           file,
           new Set(d.files.filter((f) => f.in === file).map((f) => f.file)),
@@ -386,11 +419,56 @@ async function sequence(seed: number) {
     b.cut = false;
     b.start(f);
   };
+  const writes = new Map<Browser, number>();
+  const others = (b: Browser) =>
+    [...writes].reduce((sum, [x, k]) => (x === b ? sum : sum + k), 0);
+  const disturbed = new Set<Browser>();
+  /// What the screen says after a sync, when nothing else happened meanwhile.
+  const screen = async (b: Browser, moved: boolean) => {
+    await b.run((a) => a.ui.refreshDriveUi());
+    const { key } = b.run((a) => a.ui.syncView());
+    const { items, wiping: open } = driveState(b);
+    const here = await deviceNow(b);
+    const there = driveNow(b.account).files.filter((f) => !f.out);
+    const has = (kind: string, is: number) =>
+      there.some((f) => f.kind === kind && f.is === is);
+    const keeps = b.app.settings.storageSettings.keepRecordings;
+    if (key === 'ok' && open)
+      problems.push(`${b.name} is up to date with an unfinished wipe`);
+    for (const [id, r] of here.rows) {
+      if (r.bad) continue;
+      const blob = here.blobs.get(id);
+      const wants = !!items[`progress/${id}`]?.want;
+      const alone = r.alone && !!blob && !has('recording', blob.is);
+      if (
+        (moved || (key === 'ok' && wants && !alone)) &&
+        !has('progress', r.is)
+      )
+        if (!r.alone || blob)
+          problems.push(`${b.name}: session ${r.is} is not in Drive`);
+      if (
+        blob &&
+        (moved ||
+          (key === 'ok' &&
+            keeps &&
+            wants &&
+            items[`recording/${blob.rec}`]?.want)) &&
+        !has('recording', blob.is)
+      )
+        problems.push(`${b.name}: recording ${blob.is} is not in Drive`);
+      if ((await b.run((a) => a.sync.itemSynced(id))) && !has('progress', r.is))
+        problems.push(`${b.name}: session ${r.is} is said to be in Drive`);
+    }
+  };
   /// Sync, and check what the app says of it.
   const syncs =
-    (b: Browser, f: Parameters<Browser['start']>[0]) =>
+    (b: Browser, f: Parameters<Browser['start']>[0], move = false) =>
     async (a: Browser['app']) => {
-      await f(a);
+      disturbed.delete(b);
+      const before = others(b);
+      const said = await f(a);
+      const calm = !disturbed.has(b) && !lagging && before === others(b);
+      if (calm) await screen(b, move && said === 'done');
       if (driveState(b).lastError?.kind !== 'account') return;
       const { storeId } = driveState(b);
       const { stores } = driveNow(b.account);
@@ -402,39 +480,44 @@ async function sequence(seed: number) {
     };
   const problems: string[] = [];
   const wipe =
-    (b: Browser, i: number) =>
+    (b: Browser, i: number, broken: boolean) =>
     async (a: Browser['app']) => {
-      const before = [...(await deviceNow(b)).rows.keys()];
-      const { linked, storeId } = driveState(b);
-      cleared.add(i);
-      wiping.add(i);
+      if (broken) b.idb.databases = () => Promise.reject(new Error('locked'));
+      const before = [...devices[i].rows.keys()];
+      const { linked, signedOut, storeId } = driveState(b);
       try {
         const { left } = await a.destination.deleteEverything();
+        if (!linked || signedOut) return;
         const d = driveNow(b.account);
         const old = [...(flagged.get(storeId ?? '') ?? [])];
-        if (
-          linked &&
-          !left &&
-          old.some((id) => d.files.some((f) => f.file === id))
-        )
+        if (!left && old.some((id) => d.files.some((f) => f.file === id)))
           problems.push(`${b.name} was told that Drive is empty`);
-        if (
-          linked &&
-          !left &&
-          storeId &&
-          d.stores.some((s) => s.id === storeId)
-        )
+        if (!left && storeId && d.stores.some((s) => s.id === storeId))
           problems.push(`${b.name} was told that the store is gone`);
+        if (left && !driveState(b).wiping)
+          problems.push(`${b.name} forgot what is left`);
       } catch (e) {
-        const now = driveState(b);
-        const said = (e as Error).name === 'DriveError';
-        if (!said) problems.push(`${b.name}: ${String(e)}`);
+        const { message, name } = e as Error;
+        const open = !!driveState(b).wiping?.[storeId ?? ''];
+        if (message === 'locked') {
+          if (linked && !signedOut && !driveState(b).wiping)
+            problems.push(`${b.name} forgot to empty itself`);
+          return;
+        }
         const { rows } = await deviceNow(b);
-        const left = before.filter((id) => !deleted.progress.has(id));
-        if (now.wiping || (left.length && !left.some((id) => rows.has(id))))
-          problems.push(`${b.name} was told that nothing was deleted`);
+        const gone = before.filter(
+          (id) => !deleted.progress.has(id) && !rows.has(id),
+        );
+        if (gone.length === before.length && gone.length)
+          problems.push(`${b.name} is empty and was told: ${message}`);
+        if (name === 'DriveError' && open && message.includes('Nothing'))
+          return; // another account: the earlier one stays open
+        if (name === 'DriveError' ? open : !driveState(b).wiping)
+          problems.push(`${b.name}, note ${open}, was told: ${message}`);
+      } finally {
+        delete (b.idb as { databases?: unknown }).databases;
+        wiping.delete(i);
       }
-      wiping.delete(i);
     };
 
   const files: string[] = [];
@@ -524,7 +607,7 @@ async function sequence(seed: number) {
         go(
           b,
           'move',
-          syncs(b, (a) => a.destination.moveAllToDrive()),
+          syncs(b, (a) => a.destination.moveAllToDrive(), true),
         );
       else await b.run((a) => a.sync.chooseAll());
       return 'move';
@@ -541,7 +624,8 @@ async function sequence(seed: number) {
     sign_in(b) {
       if (!idle(b) || signedIn(b)) return false;
       const s = driveState(b);
-      if (!s.linked || s.signedOut) b.account = one(accounts);
+      // also another account without signing out
+      if (!s.linked || s.signedOut || !pick(4)) b.account = one(accounts);
       go(
         b,
         'sign in',
@@ -611,16 +695,29 @@ async function sequence(seed: number) {
     },
     async close(b) {
       if (pick(3)) return false;
-      await w.reopen(b);
-      wiping.delete(w.all.indexOf(b));
+      await reopen(b);
       return 'close the page and open it';
     },
     wipe(b, i) {
       if (!wipes || !idle(b) || pick(3)) return false;
       if (driveState(b).linked && !signedIn(b)) return false;
       wiped = true;
-      go(b, 'wipe', wipe(b, i));
-      return 'DELETE EVERYTHING';
+      const { linked, signedOut, storeId } = driveState(b);
+      const { rows, blobs } = devices[i];
+      const now = {
+        store: linked && !signedOut ? (storeId ?? null) : null,
+        account: b.account,
+        sessions: new Set(rows.keys()),
+        recordings: new Set([
+          ...[...blobs.values()].map((x) => x.rec),
+          ...[...rows.values()].flatMap((x) => x.rec ?? []),
+        ]),
+      };
+      confirmed.set(i, [...(confirmed.get(i) ?? []), now]);
+      wiping.add(i);
+      const broken = !pick(4);
+      go(b, 'wipe', wipe(b, i, broken));
+      return `DELETE EVERYTHING${broken ? ', and the browser fails' : ''}`;
     },
   };
   const often = 'save open_file save_file move sync sign_in take_out'.split(
@@ -638,6 +735,7 @@ async function sequence(seed: number) {
     const roll = calm ? 9 : pick(flag ? 6 : 60);
     if (roll === 0) c.by.cut = true;
     if (roll === 2) w.google.fail({ status: 503, times: 1 });
+    if (roll < 3) disturbed.add(c.by);
     const answer = w.effect(c);
     if (roll === 1) c.by.cut = true;
     const what = `${c.by.name} ${c.req.method} ${c.req.url.slice(35, 65)}`;
@@ -645,8 +743,7 @@ async function sequence(seed: number) {
       log.push(`${what}: ${['cut before', 'cut after', '503'][roll]}`);
     await look(what);
     if (roll === 3 && flag) {
-      await w.reopen(c.by);
-      wiping.delete(w.all.indexOf(c.by));
+      await reopen(c.by);
       log.push(`${c.by.name} closed after the flag`);
     } else await answer();
     await w.quiet();
@@ -657,6 +754,7 @@ async function sequence(seed: number) {
   await look('start');
   for (let k = 0; k < STEPS; k++) {
     const i = pick(3);
+    if (!idle(w.all[i])) disturbed.add(w.all[i]);
     const did = await acts[one(names)](w.all[i], i);
     if (did) {
       log.push(`${w.all[i].name} ${did}`);
@@ -740,6 +838,8 @@ async function sequence(seed: number) {
     }
   }
   devices.forEach((d, i) => {
+    if (driveState(w.all[i]).wiping)
+      fail(`${w.all[i].name} still has an unfinished wipe`);
     for (const [id, r] of d.rows) {
       if (r.bad && there('progress', id))
         fail(`still damaged on ${w.all[i].name}: ${id}`);

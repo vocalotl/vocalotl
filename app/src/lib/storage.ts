@@ -78,6 +78,33 @@ export const recordingOf = (
   row?: StoredRow,
   blob?: AudioRecord,
 ): string => blob?.rec ?? (blob ? id : (row?.audio?.id ?? id));
+/// The saved rows and which recordings are here, read together. A readable row knows the size of its recording; only
+/// without one the recording itself is read, because together they can be large.
+export async function stored() {
+  const tx = (await db()).transaction(['sessions', 'audio', 'gone']);
+  const audio = tx.objectStore('audio');
+  const [rows, held, gone] = await Promise.all([
+    tx.objectStore('sessions').getAll(),
+    audio.getAllKeys(),
+    tx.objectStore('gone').getAllKeys(),
+  ]);
+  const saved = new Map(rows.map((r) => [r.id, r]));
+  const blobs = new Map<string, { rec: string; size: number }>();
+  for (const id of held) {
+    const r = saved.get(id);
+    if (r?.audio && !isDamaged(r))
+      blobs.set(id, { rec: recordingOf(id, r), size: r.audio.bytes });
+    else {
+      const a = (await audio.get(id))!;
+      blobs.set(id, {
+        rec: recordingOf(id, undefined, a),
+        size: a.pcm.byteLength,
+      });
+    }
+  }
+  await tx.done;
+  return { saved, blobs, gone };
+}
 /// Give a recording its id: nothing is written where it is the session's.
 export const named = (session: string, rec: string) =>
   rec === session ? {} : { id: rec };

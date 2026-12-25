@@ -24,6 +24,8 @@ export interface DriveFile {
   n: number;
   /// A recording kept without results: nothing without its recording.
   alone: boolean;
+  /// The recording this session had on the device that sent it. Until that is in Drive, the session is no copy of another.
+  awaits?: string;
   /// Samples per second of a recording.
   rate?: number;
   /// About to be erased, and why: said on the file itself before anything else.
@@ -454,9 +456,41 @@ export function plan(here: Here, d: Listing, stores: string[]): Step[] {
     recordings(id).every(
       (r) => r.sha && recordings(top).some((x) => x.sha === r.sha),
     );
+  const inDrive = new Set([...v.recordings.values()].flat().map((f) => f.id));
+  /// A recording of this session is still to come: it may be a different one, and is on one device only.
+  const waits = (f: DriveFile) => {
+    const r = f.awaits && v.now('recording', f.awaits);
+    return (
+      !!r &&
+      !inDrive.has(r) &&
+      !v.dead('recording', r) &&
+      !v.taken.has(keyOf('recording', r))
+    );
+  };
+  /// Its recording is only in the Drive of another account, so here nobody can tell whether it is a different one.
+  const elsewhere = (i: HereItem | undefined) =>
+    !!i?.link &&
+    i.blob === undefined &&
+    !inDrive.has(i.rec) &&
+    !!entries[keyOf('recording', i.rec)]?.stores.some(
+      (s) => !stores.includes(s),
+    );
+  /// The same, of one that came here after the session was sent.
+  const holds = (id: string, top: string) => {
+    const i = here.items.find((x) => x.id === id);
+    return (
+      i?.blob !== undefined &&
+      !inDrive.has(i.rec) &&
+      recordings(top).length > 0 &&
+      !recordings(top).some((r) => r.sha && r.sha === i.sha)
+    );
+  };
   for (const f of sessions) {
     const top = tops.get(group(f))!;
-    if (top.id !== f.id && fits(f.id, top.id)) steps.push(giveUp(f, top));
+    if (top.id === f.id || waits(f) || holds(f.id, top.id)) continue;
+    if (elsewhere(here.items.find((i) => i.id === f.id))) continue;
+    if (waits(top) && recordings(f.id).length) continue;
+    if (fits(f.id, top.id)) steps.push(giveUp(f, top));
   }
   for (const f of d.files) {
     const id = v.now(f.kind, f.id);
@@ -498,9 +532,12 @@ export function plan(here: Here, d: Listing, stores: string[]): Step[] {
     } else if (
       top &&
       top.id !== i.id &&
+      !elsewhere(i) &&
       !v.live.has(keyOf('progress', i.id)) &&
       fits(i.id, top.id) &&
-      (i.blob === undefined || !recordings(top.id).length || twin(top.id))
+      (i.blob === undefined ||
+        (!recordings(top.id).length && !waits(top)) ||
+        twin(top.id))
     ) {
       leaving.add(i.id);
       steps.push(
@@ -524,7 +561,6 @@ export function plan(here: Here, d: Listing, stores: string[]): Step[] {
 
   // --- sessions and recordings
   const items = new Map(here.items.map((i) => [i.id, i]));
-  const heard = new Set([...v.recordings.values()].flat().map((f) => f.id));
   for (const f of sessions) {
     const i = items.get(f.id);
     const [r] = recordings(f.id);
@@ -548,7 +584,7 @@ export function plan(here: Here, d: Listing, stores: string[]): Step[] {
         });
     } else if (
       p?.want &&
-      (!i.alone || i.blob !== undefined || heard.has(i.rec))
+      (!i.alone || inDrive.has(i.rec) || onItsWay(entries, i, here.allowAudio))
     )
       steps.push({ do: 'send', kind: 'progress', id: i.id, of: i.id });
     const has = i.link || i.blob !== undefined;

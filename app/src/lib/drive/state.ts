@@ -13,9 +13,10 @@ export interface DriveState {
   allowSwitch: boolean;
   /// The id of this app folder's `store.json`, to notice a different Google account.
   storeId?: string;
-  /// "Delete everything" was confirmed and is not finished: which store is to be emptied, and, until this browser is
-  /// empty, when it was confirmed.
-  wiping?: { store: string; here?: string };
+  /// What was confirmed with "Delete everything" and is not finished, by the store it is for.
+  wiping?: Record<string, Wipe>;
+  /// The store was not there at the last sync: another account, or it was emptied elsewhere.
+  away?: boolean;
   items: Entries;
   /// "Keep here" was chosen on the move offer.
   moveDeclined: boolean;
@@ -23,6 +24,27 @@ export interface DriveState {
   lastError?: { kind: string; message: string };
   /// Goals that changed on both sides (the Drive copy was kept), until the notice is read.
   lastConflicts: number;
+}
+
+/// What was here when the person confirmed "Delete everything": only this is ever removed here.
+export interface Confirmed {
+  /// Ids of sessions, and of recordings.
+  sessions: string[];
+  recordings: string[];
+  /// The goal and its edit count.
+  goal?: string;
+  /// The settings, by a fingerprint of their value.
+  settings: Record<string, string>;
+}
+export interface Wipe {
+  /// The turn of the store that the closing flag was sent for.
+  turn: string;
+  /// A fingerprint of the account of this store. It goes with this note.
+  account: string;
+  /// Drive has the flag: this will be carried through. Until then nothing is deleted anywhere.
+  sure?: boolean;
+  /// What is still to be removed here.
+  here?: Confirmed;
 }
 
 export const emptyState = (): DriveState => ({
@@ -50,6 +72,34 @@ function parseEntry(v: unknown): Entry | null {
   };
 }
 
+const isTexts = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === 'string');
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null;
+function parseWipe(v: unknown): Wipe | null {
+  if (!isObject(v) || typeof v.turn !== 'string') return null;
+  if (typeof v.account !== 'string') return null;
+  const h = v.here;
+  return {
+    turn: v.turn,
+    account: v.account,
+    ...(v.sure === true ? { sure: true } : {}),
+    ...(isObject(h) &&
+    isTexts(h.sessions) &&
+    isTexts(h.recordings) &&
+    isObject(h.settings)
+      ? {
+          here: {
+            sessions: h.sessions,
+            recordings: h.recordings,
+            settings: h.settings as Record<string, string>,
+            ...(typeof h.goal === 'string' ? { goal: h.goal } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 export function parseState(text: string | null): DriveState {
   const s = emptyState();
   if (!text) return s;
@@ -63,12 +113,12 @@ export function parseState(text: string | null): DriveState {
     b('signedOut');
     b('allowSwitch');
     b('moveDeclined');
-    const w = o.wiping as { store?: unknown; here?: unknown } | undefined;
-    if (typeof w?.store === 'string')
-      s.wiping = {
-        store: w.store,
-        ...(typeof w.here === 'string' ? { here: w.here } : {}),
-      };
+    if (o.away === true) s.away = true;
+    if (isObject(o.wiping))
+      for (const [store, v] of Object.entries(o.wiping)) {
+        const w = parseWipe(v);
+        if (w) (s.wiping ??= {})[store] = w;
+      }
     if (typeof o.storeId === 'string') s.storeId = o.storeId;
     if (typeof o.lastSyncAt === 'number') s.lastSyncAt = o.lastSyncAt;
     if (typeof o.lastConflicts === 'number') s.lastConflicts = o.lastConflicts;

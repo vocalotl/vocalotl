@@ -16,6 +16,8 @@ export const driveUi = $state({
   busy: false,
   pending: 0,
   pendingParts: { sessions: 0, recordings: 0 },
+  /// How many "Delete everything" are not finished.
+  unfinished: 0,
   lastSyncAt: null as number | null,
   error: null as { kind: string; message: string } | null,
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
@@ -32,6 +34,7 @@ export async function refreshDriveUi() {
   driveUi.linked = st.linked && !st.signedOut;
   driveUi.signedOut = st.signedOut;
   driveUi.signedIn = hasToken();
+  driveUi.unfinished = Object.keys(st.wiping ?? {}).length;
   driveUi.lastSyncAt = st.lastSyncAt ?? null;
   driveUi.error = st.lastError ?? null;
   driveUi.conflicts = st.lastConflicts;
@@ -43,7 +46,7 @@ export async function refreshDriveUi() {
     driveUi.pendingParts = await pendingParts(storageSettings.keepRecordings);
     driveUi.pending =
       driveUi.pendingParts.sessions + driveUi.pendingParts.recordings;
-    driveUi.movable = await movable();
+    driveUi.movable = await movable(storageSettings.keepRecordings);
   } catch {
     /* storage unavailable */
   }
@@ -118,10 +121,11 @@ export function syncView(): { key: SyncKey; title: string; detail: string } {
       title: 'Last sync failed',
       detail: `${driveUi.error.message} ${last}`,
     };
-  if (driveUi.pending > 0)
+  const waiting = driveUi.pending + driveUi.unfinished;
+  if (waiting > 0)
     return {
       key: 'pending',
-      title: `${driveUi.pending} ${driveUi.pending === 1 ? 'change' : 'changes'} waiting`,
+      title: `${waiting} ${waiting === 1 ? 'change' : 'changes'} waiting`,
       detail: when,
     };
   return {

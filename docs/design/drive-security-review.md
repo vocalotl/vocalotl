@@ -228,7 +228,7 @@ Recommendation: memory only, in one module-scoped variable in the Drive module. 
 - `google.accounts.oauth2.revoke(token, done)` removes all scopes the user gave the app, and needs a valid access token [10]. The raw revoke endpoint does not allow CORS [2]. Use the GIS function.
 - Revoking does not delete files. Delete first, then revoke.
 - Files in the app data folder cannot be trashed [14]. `files.delete` is final. "Delete everything" must say so in the confirm dialog (approved copy: 23 words).
-- Order: note the decision in this browser, mark `store.json` as closing, empty this browser, delete every file, `store.json` last, then revoke, then clear the store id. Only when the mark was certainly refused is nothing deleted; an unknown answer counts as confirmed. If a delete fails, stop before revoke, so the next sync can go on. Details in `docs/architecture.md`, "Deletes and the cloud".
+- Order: ask for the account's id, note what was confirmed in this browser, mark `store.json` as closing. Only when Drive has that mark: empty this browser, delete every file, `store.json` last, then revoke, then clear the store id. When the answer is unknown, nothing is deleted until Drive can say. If a delete fails, stop before revoke, so the next sync can go on. Details in `docs/architecture.md`, "Deletes and the cloud".
 
 ### 3.7 Shared or public computers
 
@@ -265,7 +265,7 @@ Conflicts:
 - What a sync does with changes and deletes on two devices is in `docs/architecture.md`, "Deletes and the cloud". Sessions and recordings never change after they are created, so only the goal can conflict.
 - Drive v3 has no documented conditional write (`If-Match`) [27] **(unverified)**, so no rule may depend on one.
 
-Account switch: on first connect, write `store.json` and keep its Drive file id in this browser. On every connect, ask for it by that id. If it is not there, the user picked a different Google account, or everything in this one was deleted on another device. Stop, and upload nothing until the user signs out and in again; what was in the first account goes to the second only with Move. This needs no email and no extra scope.
+Account switch: on first connect, write `store.json` and keep its Drive file id in this browser. On every connect, ask for it by that id. If it is not there, the user picked a different Google account, or everything in this one was deleted on another device. Stop, and upload nothing until the user signs out and in again; what was in the first account goes to the second only with Move. This needs no email and no extra scope. While "Delete everything" is unfinished, the app also asks for `user.permissionId` (`about.get`, the same scope) and keeps a short code made from it in that note, so that another account is not taken for an emptied one.
 
 ### 3.10 Export and import
 

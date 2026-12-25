@@ -25,7 +25,9 @@ import { loadDriveState, updateDriveState } from './state';
 import { driveUi, refreshDriveUi } from './store.svelte';
 import {
   chooseAll,
+  allInDrive,
   chooseGoal,
+  clearHere,
   enroll,
   fetchRemote,
   listRemoteItems,
@@ -35,7 +37,7 @@ import {
   takeOut,
   wipe,
 } from './sync';
-import { deleteAllVocalotlData } from '../reset';
+import { confirmNow, deleteAllVocalotlData } from '../reset';
 import { onGoalChange } from '../goalStore.svelte';
 import { ID_RE } from './validate';
 
@@ -90,12 +92,10 @@ export async function syncNow(opts: {
   }
 }
 
-/// A "Delete everything" that was confirmed and could not empty this browser: go on with it before anything else.
+/// A "Delete everything" that Drive has heard of and that could not empty this browser: go on with it before anything else.
 export async function resumeHere() {
-  const { wiping } = loadDriveState();
-  if (!wiping?.here) return;
-  clearAudioCache();
-  await deleteAllVocalotlData([wiping.store], wiping.here);
+  if (loadDriveState().wiping) clearAudioCache();
+  await clearHere();
 }
 
 async function syncOnce(opts: {
@@ -226,35 +226,39 @@ function needDrive() {
     throw new DriveError('auth', 'Sign in with Google to continue.');
 }
 
-/// "Delete everything": in this browser, and in Drive when it is connected. A `DriveError` means that nothing was deleted,
-/// any other error that this browser could not be emptied (it is tried again when the app opens, and at the next sync).
-/// `left` says why Drive is not empty yet: the next sync goes on with it.
+/// "Delete everything": what is here now, and in Drive when it is connected. A `DriveError` means that nothing was deleted;
+/// any other error, that Drive did not say whether it knows, or that this browser could not be emptied: it goes on at the
+/// next sync. `left` says why Drive is not empty yet: the next sync goes on with that too.
 export async function deleteEverything(): Promise<{
   sessions: number;
   left?: string;
 }> {
-  clearAudioCache();
   const { linked, signedOut } = loadDriveState();
-  if (!linked || signedOut) {
-    const sessions = await deleteAllVocalotlData();
+  const withDrive = linked && !signedOut;
+  if (withDrive) needDrive();
+  const here = await confirmNow();
+  clearAudioCache();
+  if (!withDrive) {
+    const sessions = await deleteAllVocalotlData(here);
     await refreshDriveUi();
     return { sessions };
   }
-  needDrive();
-  const { here, left } = await wipe(deleteAllVocalotlData);
-  await refreshDriveUi();
-  if (!left) return { sessions: here };
+  const { sessions, left } = await wipe(here).finally(refreshDriveUi);
+  if (!left) return { sessions };
   return {
-    sessions: here,
+    sessions,
     left: isDriveError(left) ? left.message : 'Google Drive was not emptied.',
   };
 }
 
-/// Move: every item on this device joins the sync (recordings by this explicit choice), then a sync runs.
+/// Move: every item on this device joins the sync (recordings by this explicit choice), then a sync runs. Done only when
+/// Drive has them all.
 export async function moveAllToDrive(): Promise<SyncOutcome> {
   await chooseAll();
   await refreshDriveUi();
-  return syncNow({ interactive: true, move: true });
+  const said = await syncNow({ interactive: true, move: true });
+  if (said !== 'done') return said;
+  return (await allInDrive().catch(() => false)) ? 'done' : 'failed';
 }
 export async function keepHere() {
   updateDriveState((s) => {

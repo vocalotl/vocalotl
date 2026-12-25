@@ -136,6 +136,20 @@ export class FakeDrive {
         ),
       });
     }
+    if (path === '/drive/v3/about' && m === 'GET') {
+      const fields = u.searchParams.get('fields') ?? '';
+      if (!fields) return err(400, 'required');
+      const user = {
+        permissionId: `account-${this.account}`,
+        emailAddress: `${this.account}@example.com`,
+        displayName: `Person ${this.account}`,
+      };
+      return json(200, {
+        user: Object.fromEntries(
+          Object.entries(user).filter(([k]) => fields.includes(k)),
+        ),
+      });
+    }
     if (path === '/drive/v3/files' && m === 'GET') {
       if (u.searchParams.get('spaces') !== 'appDataFolder')
         return err(400, 'badRequest');
@@ -174,7 +188,18 @@ export class FakeDrive {
     }
     if (mm && m === 'PATCH') {
       const meta = JSON.parse(dec.decode(r.body));
-      return this.store(mm[1], meta, this.files.get(mm[1])?.bytes ?? r.body);
+      const res = this.store(
+        mm[1],
+        meta,
+        this.files.get(mm[1])?.bytes ?? r.body,
+      );
+      const f = this.files.get(mm[1]);
+      return f
+        ? json(
+            200,
+            about(f, u.searchParams.get('fields') ?? '', this.checksums),
+          )
+        : res;
     }
     if (mm && m === 'DELETE') {
       if (!this.files.delete(mm[1])) return err(404, 'notFound');

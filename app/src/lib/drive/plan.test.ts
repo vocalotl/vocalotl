@@ -165,6 +165,41 @@ describe('copies', () => {
       keep: 'F-a',
     });
   });
+  it('are no copies while a recording that may differ is still to come', () => {
+    const marked = (
+      list: DriveFile[],
+      marks: DriveMark[] = [],
+      here: Partial<Here> = {},
+    ) =>
+      run(here, list, marks).some(
+        (s) => s.do === 'mark' && s.mark.why === 'copy',
+      );
+    const [a, c] = files;
+    const waiting = { ...c, awaits: 'c' };
+    const heard = recording('a', 'a', 'x');
+    expect(marked([a, heard, waiting])).toBe(false);
+    expect(marked([a, heard, waiting, recording('c', 'c', 'x')])).toBe(true);
+    // it will not come any more
+    expect(
+      marked([a, heard, waiting], [mark('deleted', 'recording', 'c')]),
+    ).toBe(true);
+    // the original's own is still to come
+    const first = { ...a, awaits: 'a' };
+    expect(marked([first, c, recording('c', 'c', 'x')])).toBe(false);
+    // an import has given the copy one since
+    const items = [item('c', { root: 'a', ...held('c', 'y') })];
+    expect(marked([a, heard, c], [], { items })).toBe(false);
+  });
+  it('that are only here keep their id while their recording is, or may be, a different one', () => {
+    const joins = (top: DriveFile[], c: HereItem) =>
+      run({ items: [item('a'), c] }, top).some((s) => s.do === 'adopt');
+    const c = (sha: string) => item('c', { root: 'a', ...held('c', sha) });
+    const heard = [session('a'), recording('a', 'a', 'x')];
+    expect(joins(heard, c('x'))).toBe(true);
+    expect(joins(heard, c('y'))).toBe(false);
+    expect(joins([session('a')], c('y'))).toBe(true);
+    expect(joins([session('a', { awaits: 'a' })], c('y'))).toBe(false);
+  });
   it('stay apart when their recordings differ', () => {
     const both = [...files, recording('a', 'a'), recording('c', 'c')];
     const items = [
