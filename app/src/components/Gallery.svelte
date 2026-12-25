@@ -863,8 +863,11 @@
         tall={32}
       >
         <Badge quiet icon={Star}>Beside it</Badge>
-        <Badge quiet large icon={Star}>And larger</Badge>
       </CardHead>
+      <div class="line">
+        <Badge quiet large icon={Star}>And larger</Badge>
+        <Badge quiet fold icon={Star}>Folds</Badge>
+      </div>
     </Card>
     <Card lift>
       <CardHead icon={Star} title="Card with one action" gap={1} />

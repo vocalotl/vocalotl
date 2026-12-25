@@ -61,9 +61,12 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
+  /* the input itself is a whole target, as high as the field */
   input {
     width: 4ch;
-    min-width: 0;
+    min-width: var(--touch);
+    height: var(--touch);
+    margin-block: calc(-1 * var(--sp-1));
     padding: 0;
     border: 0;
     outline: 0;

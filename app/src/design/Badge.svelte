@@ -1,7 +1,8 @@
 <script lang="ts">
   // The one pill: a short word or value. Colour never says it alone: an icon or the word does. `large`: beside a heading.
   // `plain`: no pill, the word and its icon in the kind's colour (a verdict in a list). `quiet`: a muted note beside a
-  // heading, without a pill. `muted`: a pill that only dates or bounds what it stands by.
+  // heading, without a pill; `fold` leaves its words to the icon and screen readers where the container
+  // is narrower than 290 px. `muted`: a pill that only dates or bounds what it stands by.
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -12,6 +13,7 @@
     large = false,
     plain = false,
     quiet = false,
+    fold = false,
     picture,
     class: cls,
     children,
@@ -23,6 +25,7 @@
     large?: boolean;
     plain?: boolean;
     quiet?: boolean;
+    fold?: boolean;
     /** In place of an icon: a small drawing of its own, such as a text's mark. */
     picture?: Snippet;
     class?: string;
@@ -43,6 +46,7 @@
     large && 'large',
     plain && 'plain',
     quiet && 'quiet',
+    fold && 'fold',
     cls,
   ]}
 >
@@ -51,7 +55,11 @@
   {:else if Icon}
     <Icon size={16} aria-hidden="true" />
   {/if}
-  {@render children()}
+  {#if fold}
+    <span class="words">{@render children()}</span>
+  {:else}
+    {@render children()}
+  {/if}
 </span>
 
 <style>
@@ -116,6 +124,16 @@
     background: none;
     color: var(--text-muted);
     font-weight: var(--fw-regular);
+  }
+  @container (max-width: 290px) {
+    .fold .words {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
   .quiet.large {
     gap: var(--sp-1);
