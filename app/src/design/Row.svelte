@@ -10,10 +10,12 @@
     title,
     text,
     words,
+    lead,
     as = 'div',
     danger = false,
     dim = false,
     short = false,
+    flush = false,
     href,
     class: cls,
     children,
@@ -24,12 +26,16 @@
     text?: string;
     /** In place of `title` and `text`: a `b` and `span`s that need more than words. */
     words?: Snippet;
+    /** In place of the icon: a control or picture at the start, such as a play button. */
+    lead?: Snippet;
     as?: 'div' | 'li';
     danger?: boolean;
     /** Its control has nothing to act on. */
     dim?: boolean;
     /** The name and the control stay on one line. */
     short?: boolean;
+    /** Its box already has the space at the sides. */
+    flush?: boolean;
     href?: string;
     class?: string;
     children?: Snippet;
@@ -55,14 +61,19 @@
       danger && 'danger',
       dim && 'dim',
       short && 'short',
+      flush && 'flush',
       cls,
     ]}
   >
-    <span class="ico">
-      {#if Icon}
-        <Icon size={20} aria-hidden="true" />
-      {/if}
-    </span>
+    {#if lead}
+      <span class="lead">{@render lead()}</span>
+    {:else}
+      <span class="ico">
+        {#if Icon}
+          <Icon size={20} aria-hidden="true" />
+        {/if}
+      </span>
+    {/if}
     <div class="words">
       {#if words}
         {@render words()}
@@ -136,6 +147,16 @@
     background: var(--surface-2);
     color: var(--text-muted);
     flex: none;
+  }
+  .lead {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-icon);
+  }
+  .ds-row.flush {
+    gap: var(--sp-3);
+    padding-inline: var(--sp-1);
   }
   .danger .ico {
     background: var(--danger-soft);

@@ -77,7 +77,6 @@
   <line {...rest} class="edge short" x1={x} x2={x} y1={y} y2={y + height} />
 {:else}
   <rect
-    {...rest}
     class={[look, preset, chosen && 'chosen', open && 'open']}
     {x}
     {y}
@@ -93,6 +92,7 @@
             ? 3
             : undefined
     }
+    {...rest}
   />
   {#if lines}
     {#each [y, y + height] as ly (ly)}

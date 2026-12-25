@@ -43,6 +43,7 @@
       | 'span'
       | 'value'
       | 'favourite'
+      | 'ambiguous'
       | 'band'
       | 'you-tall'
       | 'dot'
@@ -55,7 +56,7 @@
     hollow?: boolean;
     x?: number;
     y?: number;
-    /** In a chart: `span` and `you-range` cover this from `x`, `y` down (a range without `height` is a line), and
+    /** `you-label`: as wide as its words need. In a chart: `span` and `you-range` cover this from `x`, `y` down (a range without `height` is a line), and
      *  `start-line` stands this tall. */
     width?: number;
     height?: number;
@@ -76,6 +77,8 @@
     [k: string]: unknown;
   } = $props();
   const inChart = $derived(x !== undefined);
+  const STAR =
+    'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z';
 </script>
 
 {#if kind === 'band'}
@@ -148,19 +151,24 @@
   {/if}
 {:else if kind === 'span'}
   <rect {...rest} class="noise span" {x} {y} {width} {height} />
+{:else if kind === 'ambiguous'}
+  <svg width="12" height="12" aria-hidden="true">
+    <circle class="ambiguous" cx="6" cy="6" r="4.5" />
+  </svg>
+{:else if kind === 'favourite' && !inChart}
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+    <path class="fav" d={STAR} />
+  </svg>
 {:else if kind === 'favourite'}
   <g {...rest} transform="translate({x! - 8} {y! - 8}) scale(.6667)">
-    <path
-      class="fav"
-      d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"
-    />
+    <path class="fav" d={STAR} />
   </g>
 {:else if kind === 'value'}
   <circle {...rest} class="value" cx={x} cy={y} r="5" />
 {:else if kind === 'you-label'}
   <g {...rest} transform="translate({x} {y})">
-    <rect class="you" x="0" y="-15" width="44" height="22" rx="11" />
-    <text class="on-you" x="22" y="0" text-anchor="middle"
+    <rect class="you" x="0" y="-15" width={width || 44} height="22" rx="11" />
+    <text class="on-you" x={(width || 44) / 2} y="0" text-anchor="middle"
       >{@render children?.()}</text
     >
   </g>
@@ -434,6 +442,11 @@
     fill: var(--accent-data);
     stroke: var(--surface);
     stroke-width: 1.5;
+  }
+  .ambiguous {
+    fill: var(--surface);
+    stroke: var(--text);
+    stroke-width: 2;
   }
   .fav {
     fill: var(--accent-data);
