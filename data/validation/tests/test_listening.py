@@ -3,89 +3,8 @@ import json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../listening"))
 import score as S
-import select_items as L
 
 ITEMS = os.path.join(HERE, "../listening/items.v1.json")
-
-
-def speakers(n=60):
-    out = {}
-    for i in range(n):
-        f = i % 2 == 0
-        out[f"librispeech/{i}"] = {
-            "label": "F" if f else "M",
-            "f0": (210 if f else 110) * (1 + 0.01 * (i % 7)),
-            "scale": (1.1 if f else 0.92) * (1 + 0.003 * (i % 5)),
-            "libritts_p": "none" if i % 10 == 0 else ("F" if f else "M"),
-            "corpus": "librispeech",
-        }
-    # a female label on a clearly male voice, and the reverse
-    out["librispeech/900"] = {
-        "label": "F",
-        "f0": 100.0,
-        "scale": 0.9,
-        "libritts_p": "F",
-        "corpus": "librispeech",
-    }
-    out["librispeech/901"] = {
-        "label": "M",
-        "f0": 230.0,
-        "scale": 1.12,
-        "libritts_p": "M",
-        "corpus": "librispeech",
-    }
-    return out
-
-
-def test_posterior_flags_cue_outliers_only():
-    post = L.own_label_posterior(speakers())
-    assert post["librispeech/900"] < 0.05 and post["librispeech/901"] < 0.05
-    assert sum(p < 0.05 for p in post.values()) == 2
-
-
-def test_selection_is_deterministic_and_has_the_groups():
-    a, _ = L.select_speakers(speakers())
-    b, _ = L.select_speakers(dict(reversed(list(speakers().items()))))
-    assert a == b
-    cue = {k for k, g in a.items() if "cue" in g}
-    nolabel = {k for k, g in a.items() if "nolabel" in g}
-    control = {k for k, g in a.items() if "control" in g}
-    assert cue == {"librispeech/900", "librispeech/901"}
-    assert nolabel == {f"librispeech/{i}" for i in range(0, 60, 10)}
-    assert len(control) == len(cue | nolabel)
-    assert not control & (cue | nolabel)
-
-
-def test_repeat_share_and_determinism():
-    keys = [f"k{i}" for i in range(50)]
-    r = L.repeats(keys)
-    assert len(r) == 10 and r == L.repeats(list(reversed(keys)))
-
-
-def utts(rows):
-    return [
-        {"utt": u, "group": "c", "idx": i, "snr": s, "dur": d} for u, i, s, d in rows
-    ]
-
-
-def test_utterance_avoids_the_map_clip_and_targets_10_s():
-    u = utts(
-        [("a-1", 1, 30, 14), ("a-2", 2, 30, 9.5), ("a-3", 3, 30, 4), ("a-4", 4, 5, 10)]
-    )
-    w = L.choose(u, set())
-    assert [i["utt"] for i in w] == [
-        "a-2"
-    ]  # 9.5 s: closest to 10 s; a-4 is too noisy (SNR 5 < median 30 - 3 dB)
-    assert "a-2" not in [i["utt"] for i in L.choose(u, {"a-2"})]
-
-
-def test_short_utterances_are_joined_when_closer_to_10_s():
-    u = utts([("p-1", 1, 30, 4), ("p-2", 2, 30, 4), ("p-3", 3, 30, 4)])
-    w = L.choose(u, set())
-    assert [i["utt"] for i in w] == [
-        "p-1",
-        "p-2",
-    ]  # 8.3 s; three would be 12.6 s, over the limit
 
 
 def test_committed_items_are_dev_only_and_blinded_ids():

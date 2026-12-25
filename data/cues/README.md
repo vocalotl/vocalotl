@@ -1,51 +1,24 @@
-# Per-speaker cue tables (v1)
+# Per-speaker cue tables (v3)
 
 Cue extraction with `vocalotl-cues` (`crates/pipeline/README.md`; schema `vocalotl-cues/1`), one JSON line per speaker (all of the speaker's utterances pooled).
-Produced on GitHub Actions (`.github/workflows/extract-cues.yml`, LibriSpeech from the Hugging Face parquet shards, VCTK from the datashare zip) on 2026-12-12.
-
-**Pipeline commit.** The Rust extraction code (`crates/pipeline/src`, `crates/dsp`, `crates/align`, model embedded) is byte-identical in the three commits the runs used
-(`868bbfdb`, `a5d4565f`, `db7b205a`, the `git` field of each line; between them only adapters, workflow files and align training scripts changed). The data
-splits are `data/splits/m3_speakers.json` (committed before these tables existed in the repository and before any distribution analysis).
+Produced on GitHub Actions (`.github/workflows/extract-cues.yml`, LibriSpeech from the Hugging Face parquet shards, VCTK from the datashare zip). The data
+splits are `data/splits/m3_speakers.json` (committed before any table was in the repository and before any distribution analysis). The runs and pipeline commits are under "v3" below.
 
 ## Files
 
 | file | content | where |
 |---|---|---|
-| `librispeech.speakers.v1.jsonl`, `vctk.speakers.v1.jsonl` | speaker lines (cues, quality, `meta`) | this folder |
-| `*.stats.v1.json` | counts, hours, failures by reason, pipeline versions, sha256 of both tables | this folder |
-| `*.utterances.v1.jsonl.gz` (157 MB, 20 MB) | per-utterance lines | release `cues-v1` of this repository (workflow `cues-release.yml` rebuilds it from the run artifacts and checks the sha256 of the speaker tables against the committed ones) |
+| `librispeech.speakers.v3.jsonl`, `vctk.speakers.v3.jsonl` | speaker lines (cues, quality, `meta`) | this folder |
+| `*.stats.v3.json` | counts, hours, failures by reason, pipeline versions, sha256 of both tables | this folder |
+| `*.utterances.v3.jsonl.gz` | per-utterance lines | release `cues-v3` of this repository (workflow `cues-release.yml` rebuilds it from the run artifacts and checks the sha256 of the speaker tables against the committed ones) |
 
 `meta.sex` is the corpus label (never used by a measurement), `meta.sex_src` its source: LibriSpeech `SPEAKERS.TXT` (assigned by the corpus authors, not self-reported; 1.5% disagree
 with the LibriTTS-P listeners), VCTK `speaker-info.txt`. LibriSpeech lines also carry `libritts_p_sum` (sum of the three annotators' femininity scores, slightly/plain/very = 1/2/3; absent = empty)
 and `libritts_p_majority` (F, M, tie, none = speaker not annotated): an extra column, no relabelling (`docs/research/datasets.md`, label audit).
 
-## Counts
-
-| corpus | speakers (ok / failed) | speakers F / M | utterances ok / all | hours (ok) | failures |
-|---|---|---|---|---|---|
-| LibriSpeech train-clean-360, train-other-500, dev-clean, dev-other, test-clean, test-other (not train-clean-100) | 2233 / 0 | 1076 / 1157 | 263098 / 263828 | 881.2 | utterance: no transcript word in the dictionary: 32; utterance: no vowel token long enough for the formant tracker: 698 |
-| VCTK 0.92 mic1 | 109 / 0 | 63 / 46 | 40471 / 44283 | 38.5 | utterance: no vowel token long enough for the formant tracker: 3812 |
-
-Speaker failure rate 0% in both corpora (stop limit was 5%). Every utterance failure is a single utterance (a speaker line is still produced from the rest). VCTK p315 has no text in the corpus
-(a known issue), so it has no row; its entry in the split file stays (dev fold 2) and is simply empty. All speaker ids of the split file are in the tables, except p315.
-
-## Licences
-
-- LibriSpeech: CC BY 4.0 (OpenSLR 12). VCTK 0.92: CC BY 4.0 (Edinburgh DataShare 10283/3443). LibriTTS-P annotation columns: CC BY 4.0 (github.com/line/LibriTTS-P). The tables contain derived numbers
-  only (no audio, no transcripts, no speaker names; `SPEAKERS.TXT` names are not carried).
-
-## Common Voice
-
-Not in these tables yet. Status and the fetch/quota rules: `crates/pipeline/README.md`, section Common Voice. Quota note: the MDC daily limit is 7 downloads a day; the 429 response said
-`retry-after: 57774` s at 07:57 UTC on 2026-12-12, i.e. a reset at about 00:00 UTC (midnight UTC, not Pacific).
-
-## Older versions
-
-The v2 and v2.1 tables are no longer in the tree; commit `65d232f` is the last that has them (and the v1 tables). Their per-utterance releases `cues-v2` and `cues-v21` stay.
-
 ## v3
 
-**v3** (method 2, fuse resonance): extracted with `extract-cues.yml` (`scale_method=2`; Common Voice `drop_clients=true`), 150 shards dispatched 2026-12-15 at `edfae70`, merged by `cues-release.yml` run 49731735852 (`drop=true`). VCTK shard 20/32 failed three times on download and was re-extracted at `d19b667`: that code is byte-identical in output except CPPS dB values (at most about 1e-15 relative, `docs/research/pipeline-perf.md`); the shas are in `vctk.stats.v3.json`. Committed: LibriSpeech and VCTK speaker tables and all three stats files. LibriSpeech and VCTK per-utterance tables: release `cues-v3`.
+**v3** (method 2, fuse resonance): extracted with `extract-cues.yml` (`scale_method=2`; Common Voice `drop_clients=true`), 150 shards dispatched 2026-12-15 at `edfae70`, merged by `cues-release.yml` run 49731735852 (`drop=true`). VCTK shard 20/32 failed three times on download and was re-extracted at `d19b667`: that code is byte-identical in output except CPPS dB values (at most about 1e-15 relative, `docs/research/pipeline-perf.md`); the shas are in `vctk.stats.v3.json`. Committed: LibriSpeech and VCTK speaker tables and all three stats files. LibriSpeech and VCTK per-utterance tables: release `cues-v3`. VCTK p315 has no text in the corpus (a known issue), so it has no row; its entry in the split file stays (dev fold 2) and is simply empty.
 
 | corpus | speakers (failed) | utterances ok / total | speaker hours |
 |---|---|---|---|
@@ -56,6 +29,15 @@ The v2 and v2.1 tables are no longer in the tree; commit `65d232f` is the last t
 Common Voice failures by reason: no vowel token long enough 13,330; no transcript word in dictionary 45; audio too short for the transcript 9. At most 350 clips per speaker (clips with the smallest sha256 of the file name); speakers under 60 s of speech after conversion are dropped. `dropped_r3` is 0 in the merge because the adapter already removed the R3 list (`drop_clients=true`): `cv-r3` counted 14,871 clients, 573 dropped (label changes within a subset), 14,298 kept before the 60 s rule, the cap and dedupe by client_id; the merge found no listed speaker left. The Common Voice speaker tables are private (below).
 
 Common Voice splits: `data/splits/rosters_commonvoice.tsv` and `data/splits/m3_speakers_commonvoice_base.json` (committed before any cue distribution of Common Voice was looked at; private since 2026-12-24, hashes in `data/private_files.json`). Base counts: F test 229, folds 260/260/259/259/259; M test 737, folds 836/835/835/835/835. Duplicate-voice groups and exclusions come later from `cv-validate.yml` on dev speakers and are proposals until approved.
+
+## Licences
+
+- LibriSpeech: CC BY 4.0 (OpenSLR 12). VCTK 0.92: CC BY 4.0 (Edinburgh DataShare 10283/3443). LibriTTS-P annotation columns: CC BY 4.0 (github.com/line/LibriTTS-P). The tables contain derived numbers
+  only (no audio, no transcripts, no speaker names; `SPEAKERS.TXT` names are not carried).
+
+## Older versions
+
+The v1, v2 and v2.1 tables are no longer in the tree; commit `65d232f` is the last that has them. Their per-utterance releases `cues-v1`, `cues-v2` and `cues-v21` stay.
 
 ## Common Voice privacy rule (from v3)
 

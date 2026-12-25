@@ -1,4 +1,4 @@
-# Re-runs only the MFA agreement of validate.yml on the shard artifacts (valmfa-*) of an earlier validate run (run_id), e.g. after a fix in
+# Re-runs only the MFA agreement of validate.yml (in git up to commit 65d232f) on the shard artifacts (valmfa-*) of an earlier validate run (run_id), e.g. after a fix in
 # the arrange step or mfa_compare.py. Same steps as the `mfa` job there.   gh workflow run validate-mfa.yml -f run_id=48992569409
 name: validate-mfa
 on:

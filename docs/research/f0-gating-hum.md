@@ -2,6 +2,8 @@
 
 Code: `crates/dsp/src/hum.rs`, `f0.rs` (`summary_gated`, `speech_mask`), `checks.rs` (`level_segments`, finding `hum`), `analysis.rs`. Data: `results/f0_gate.json` (run 49082601333), `results/hum_sim.json` (run 49086544381). DEV speakers only.
 
+The check’s workflow (`f0-gate.yml`), its scripts (`gate_fetch.py`, `f0_gate_merge.py`) and the v1 tables it compared with are no longer in the tree; commit `65d232f` is the last that has them.
+
 ## Methods
 - Gating: F0 statistics only over frames inside speech. Pipeline and app both have the aligner: speech = aligner speech segments, pauses = its silence. Without them (`analyze` with no intervals) the level rule of the checks is used (two-level energy endpoints, Rabiner and Sambur 1975). `creak_frac` = floor-censored share of voiced speech frames; `hum_frac` = share of pause frames tracked voiced at the floor.
 - Detection: Thomson (1982) multitaper harmonic F-test, 0.5 s blocks of pauses at 1 kHz, DPSS NW=3, K=5, harmonics 1 to 4 of 50 and 60 Hz; exact p = (1+F/(K-1))^-(K-1); Fisher combination over non-overlapping blocks, Bonferroni over the two families, alpha 0.01. p-values are taken at the nominal frequencies (a frequency search made them too small: 197 of 200 noise recordings were flagged before, 0 of 200 after).
