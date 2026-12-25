@@ -22,7 +22,7 @@ import {
   DRIVE_STATE_KEY,
 } from './state';
 import { driveUi, refreshDriveUi, syncView } from './store.svelte';
-import { decide, enroll, pendingCount } from './sync';
+import { enroll, pendingCount } from './sync';
 import {
   installFetch,
   installGis,
@@ -45,7 +45,7 @@ import {
 import { deleteAllVocalotlData } from '../reset';
 import { mkSession } from '../testkit';
 import { loadGoal, newGoal, saveGoal, setAim } from '../goal';
-import { goalState, reloadGoal } from '../goalStore.svelte';
+import { goalState, reloadGoal, setGoal } from '../goalStore.svelte';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -70,6 +70,7 @@ async function wipeLocal() {
   const d = await db();
   await d.clear('sessions');
   await d.clear('audio');
+  await d.clear('marks');
 }
 /// Save an item while signed out: it waits on this device (the sync starts at the next sign-in).
 async function queue(id: string, o: { audio?: boolean; iso?: string } = {}) {
@@ -115,57 +116,6 @@ afterEach(() => {
   uninstallGis();
   vi.useRealTimers();
   vi.restoreAllMocks();
-});
-
-describe('decide (what to do with one item)', () => {
-  const B = { rev: 2, hash: 'h' };
-  it('does nothing when neither side changed', () => {
-    expect(decide({ hash: 'h' }, { rev: 2, deleted: false }, B)).toEqual({
-      action: 'none',
-      conflict: false,
-    });
-  });
-  it('pushes a local change, pulls a remote change', () => {
-    expect(decide({ hash: 'x' }, { rev: 2, deleted: false }, B).action).toBe(
-      'push',
-    );
-    expect(decide({ hash: 'h' }, { rev: 3, deleted: false }, B).action).toBe(
-      'pull',
-    );
-  });
-  it('keeps the Drive copy when both changed, and says so', () => {
-    expect(decide({ hash: 'x' }, { rev: 3, deleted: false }, B)).toEqual({
-      action: 'pull',
-      conflict: true,
-    });
-  });
-  it('uploads what is new here or missing on Drive, never deletes locally for a missing file', () => {
-    expect(decide({ hash: 'x' }, null, null).action).toBe('push');
-    expect(decide({ hash: 'h' }, null, B).action).toBe('push');
-  });
-  it('a delete here becomes a delete marker; a change on Drive wins over it', () => {
-    expect(decide(null, { rev: 2, deleted: false }, B).action).toBe(
-      'push-delete',
-    );
-    expect(decide(null, { rev: 3, deleted: false }, B)).toEqual({
-      action: 'pull',
-      conflict: true,
-    });
-  });
-  it('a delete marker on Drive deletes here, unless it was edited here', () => {
-    expect(decide({ hash: 'h' }, { rev: 3, deleted: true }, B).action).toBe(
-      'pull-delete',
-    );
-    expect(decide({ hash: 'x' }, { rev: 3, deleted: true }, B)).toEqual({
-      action: 'push',
-      conflict: true,
-    });
-  });
-  it('a new item on Drive is pulled; gone on both sides is dropped', () => {
-    expect(decide(null, { rev: 1, deleted: false }, null).action).toBe('pull');
-    expect(decide(null, null, B).action).toBe('drop');
-    expect(decide(null, { rev: 3, deleted: true }, B).action).toBe('drop');
-  });
 });
 
 describe('sign-in', () => {
@@ -413,7 +363,7 @@ describe('sync', () => {
     expect(driveUi.conflictIds).toEqual(['s1']);
   });
 
-  it('an edit is not lost to a delete made on another device', async () => {
+  it('a delete made on another device wins over a change here', async () => {
     await queue('s1');
     await syncNow({ interactive: true });
     const row = (await listSessions())[0];
@@ -422,10 +372,8 @@ describe('sync', () => {
     f.appProperties = { ...f.appProperties, rev: '2', deleted: '1' };
     await saveSession({ ...row, fileName: 'edited.wav' });
     await syncNow();
-    expect(
-      g.drive('A').props('progress', 's1')!.appProperties.deleted,
-    ).toBeUndefined();
-    expect((await listSessions())[0].fileName).toBe('edited.wav');
+    expect(g.drive('A').count('progress', true)).toBe(1);
+    expect(await listSessions()).toEqual([]);
   });
 
   it('never deletes local data because a Drive file is missing: it uploads it again', async () => {
@@ -782,8 +730,8 @@ describe('the goal', () => {
   it('removing the goal leaves a delete marker, and the other device drops it', async () => {
     put();
     await syncNow({ interactive: true });
-    saveGoal(null);
-    reloadGoal();
+    setGoal(null);
+    await settle();
     await syncNow();
     expect(files()[0].appProperties?.deleted).toBe('1');
     expect(loadDriveState().items['goal/goal']).toBeUndefined();

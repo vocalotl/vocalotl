@@ -102,6 +102,30 @@ The typical reading differs by little; single readings differ by up to 1.4 times
 
 What it does not catch: a wrong sentence without a number, typed evidence figures, and very common numbers (such as 2 or 20) typed again. Those stay with review.
 
+## Deletes and the cloud
+
+With Google Drive on, a browser and Drive hold the same items: sessions, recordings and the goal. **Something missing is unknown, never deleted**: a row that is damaged or lost, a recording stripped by an export or never downloaded removes nothing anywhere. Drive loses an item only through a delete the person made, recorded in the same transaction as the removal (store `marks`; for the goal, a note in its place) and carried out by the next sync, before anything else.
+
+| The person                                         | Recorded                      | In Drive                                    | On other devices                 |
+| -------------------------------------------------- | ----------------------------- | ------------------------------------------- | -------------------------------- |
+| deletes a session                                  | delete: session and recording | both files become delete markers            | removed                          |
+| deletes a recording                                | delete: recording             | its file becomes a delete marker            | recording removed, session stays |
+| removes the goal                                   | delete: goal                  | delete marker, unless a newer goal is there | removed, unless set again since  |
+| imports a backup                                   | restore: what was added       | a marker older than the import is replaced  | pulled                           |
+| “Delete recordings” on this device                 | nothing                       | nothing changes; the link stays             | nothing changes                  |
+| “Delete recordings” in Drive, or one from its list | nothing: done at once         | marker “Drive copy only”                    | copies stay and stop syncing     |
+| “Delete everything”                                | nothing: done at once         | every file removed, if signed in            | upload again at their next sync  |
+
+What a sync does with one session, once the recorded deletes are carried out (`decide`; recordings follow the same lines):
+
+| Here          | Drive: none | Drive: a copy                                       | Delete marker                 | “Drive copy only” marker              |
+| ------------- | ----------- | --------------------------------------------------- | ----------------------------- | ------------------------------------- |
+| nothing       | nothing     | pull                                                | nothing                       | nothing                               |
+| a damaged row | nothing     | pull                                                | remove                        | stays                                 |
+| a row         | upload      | upload or pull the side that changed; both: Drive's | remove, unless imported since | stays; uploads if chosen again (Move) |
+
+A pull never removes a recording, looks at the row again in the transaction that writes it, and a recording in Drive whose row lost its link gets it back. The order of a delete and an import on two devices comes from their clocks. Drive has no compare-and-swap, so two devices writing the same item in the same seconds are not ordered; a delete marker wins over a second file of its item.
+
 ## What goes
 
 - `prepare-data.mjs`: all field picking. `reference.json` columns `lo` and `hi`, which nothing reads.

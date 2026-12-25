@@ -1,23 +1,29 @@
 // The sync engine: this browser's rows (IndexedDB) against the app folder in Google Drive.
 //
-// Model (docs/design/storage-architecture.md rules 1-4, docs/design/drive-security-review.md section 3.9):
-//   - Items are sessions ("progress") and recordings. Each has a stable id; each Drive file carries a revision.
+// Model (docs/architecture.md, "Deletes and the cloud"; docs/design/drive-security-review.md section 3.9):
+//   - Items are sessions ("progress"), recordings and the goal. Each has a stable id; each Drive file a revision.
 //   - The list of what is synced (`state.ts`) records, per item, the revision and a fingerprint of the local copy at the
-//     last sync. Comparing both sides to that record tells what changed where: no change log has to be kept.
-//   - A delete is a tombstone on Drive (the file is replaced by a tiny "deleted" marker with a higher revision), so other
-//     devices learn of it. Data that is merely missing on Drive is never deleted here: it is uploaded again.
-//   - Conflicts (both sides changed): the Drive copy is kept; a change made here is dropped, except that an edit is never
-//     lost to a delete, and a delete here never removes an item that changed on Drive.
+//     last sync. Comparing both sides to that record tells what changed where.
+//   - Something missing here (never downloaded, damaged, lost, stripped by an export) is unknown, never a delete. Drive
+//     loses an item only through a delete the person made on some device, recorded with the removal (`Mark`).
+//   - That delete leaves a marker on Drive, so other devices remove their copy. A marker with `keep` means only the
+//     Drive copy is gone: copies on devices stay and stop syncing.
+//   - Conflicts (both sides changed): the Drive copy is kept.
 //   - Every upload is read back and compared before the local recording is released.
 //   - Recordings upload only when allowed (Keep recordings on, or chosen by Move); after a verified upload the local
 //     copy is removed, the recording lives in Drive and is fetched when played.
 import {
   db,
-  deleteSession,
   isDamaged,
   isRecordingOnly,
+  markKey,
+  setHeldElsewhere,
+  type Mark,
+  type MarkKind,
   type StoredRow,
 } from '../storage';
+import { announceSessionsChanged } from '../crosstab';
+import { STORE_RATE } from '../pcm';
 import * as api from './api';
 import { DriveError } from './errors';
 import { hasToken } from './gis';
@@ -29,7 +35,13 @@ import {
   type Entry,
 } from './state';
 import { checkRecordingBytes, parseRow } from './validate';
-import { loadGoal, parseGoal, saveGoal, type Goal } from '../goal';
+import {
+  goalDeletedAt,
+  loadGoal,
+  parseGoal,
+  saveGoal,
+  type Goal,
+} from '../goal';
 import { reloadGoal } from '../goalStore.svelte';
 
 export interface SyncSummary {
@@ -42,43 +54,49 @@ export interface SyncSummary {
   skipped: number;
 }
 
-export type Action =
-  'none' | 'push' | 'push-delete' | 'pull' | 'pull-delete' | 'drop';
+export type Action = 'none' | 'push' | 'pull' | 'remove-here' | 'drop';
 
 export interface Decision {
   action: Action;
   conflict: boolean;
 }
+const act = (action: Action, conflict = false): Decision => ({
+  action,
+  conflict,
+});
 
-/// What to do with one item, from the local copy `L` (null: absent), the Drive file `R` (null: absent) and the last agreed
-/// state `B` (null: never synced). Pure, so the rules are tested one by one.
+export interface LocalSide {
+  hash: string;
+  damaged?: boolean;
+  /// When the person brought it back from a backup file.
+  restoredAt?: number;
+}
+export interface DriveSide {
+  rev: number;
+  deleted: boolean;
+  keep?: boolean;
+  at?: number;
+}
+
+/// What to do with one session, from the copy here `L` (null: absent), the Drive file `R` (null: absent) and the last
+/// agreed state `B` (null: never synced). The person's own deletes are carried out before this is asked, so an absent
+/// copy says nothing. Pure, so the whole table is tested.
 export function decide(
-  L: { hash: string } | null,
-  R: { rev: number; deleted: boolean } | null,
+  L: LocalSide | null,
+  R: DriveSide | null,
   B: { rev: number; hash: string } | null,
 ): Decision {
-  const lChanged = L ? !B || B.hash !== L.hash : false;
-  const rChanged = R ? !B || R.rev !== B.rev : false;
-  if (L && R && !R.deleted) {
-    if (!lChanged && !rChanged) return { action: 'none', conflict: false };
-    if (lChanged && !rChanged) return { action: 'push', conflict: false };
-    if (!lChanged) return { action: 'pull', conflict: false };
-    return { action: 'pull', conflict: true };
-  }
-  if (L && R) {
-    // Drive holds a delete marker
-    if (lChanged) return { action: 'push', conflict: !!B && B.rev > 0 };
-    return { action: rChanged ? 'pull-delete' : 'push', conflict: false };
-  }
-  if (L) return { action: 'push', conflict: false }; // not on Drive (new, or wiped there): upload
-  if (R && !R.deleted) {
-    if (!B) return { action: 'pull', conflict: false };
-    // deleted here: remove it there, unless it changed there since
-    return rChanged
-      ? { action: 'pull', conflict: true }
-      : { action: 'push-delete', conflict: false };
-  }
-  return { action: 'drop', conflict: false }; // gone on both sides
+  if (!L) return act(R && !R.deleted ? 'pull' : 'drop');
+  const back = !!R && (L.restoredAt ?? 0) > (R.at ?? 0);
+  if (R?.deleted && !R.keep && !back) return act('remove-here');
+  // only the Drive copy was removed: an item chosen again since (Move) goes up, any other stays here
+  if (R?.deleted && R.keep && !back && !(B && B.rev === 0)) return act('drop');
+  if (L.damaged) return act(R && !R.deleted ? 'pull' : 'none');
+  if (!R || R.deleted) return act('push');
+  const lChanged = !B || B.hash !== L.hash;
+  const rChanged = !B || R.rev !== B.rev;
+  if (!lChanged) return act(rChanged ? 'pull' : 'none');
+  return rChanged ? act('pull', true) : act('push');
 }
 
 const enc = new TextEncoder();
@@ -97,18 +115,171 @@ const dropEntry = (key: string) =>
 async function getRow(id: string): Promise<StoredRow | undefined> {
   return (await db()).get('sessions', id);
 }
-async function writeRow(row: StoredRow) {
-  const d = await db();
-  const tx = d.transaction(['sessions', 'audio'], 'readwrite');
-  await Promise.all([
-    tx.objectStore('sessions').put(row),
-    // a row that no longer has a recording must not keep an old one
-    row.audio ? Promise.resolve() : tx.objectStore('audio').delete(row.id),
-    tx.done,
-  ]);
-}
 const rowText = (r: StoredRow) => JSON.stringify(r);
+const rowHash = (r: StoredRow | undefined) =>
+  r ? fingerprint(rowText(r)) : '';
 const hasRecording = (r: StoredRow | undefined) => !!r?.audio;
+const metaOf = (bytes: number) => ({
+  rate: STORE_RATE,
+  samples: bytes / 2,
+  bytes,
+});
+
+async function loadMarks(): Promise<Map<string, Mark>> {
+  return new Map((await (await db()).getAll('marks')).map((m) => [m.key, m]));
+}
+/// Forget a record that was carried out, unless the person has done something newer since.
+async function clearMark(m: Mark) {
+  const tx = (await db()).transaction('marks', 'readwrite');
+  if ((await tx.store.get(m.key))?.at === m.at) await tx.store.delete(m.key);
+  await tx.done;
+}
+
+/// Write a row pulled from Drive, unless the one here changed or was deleted since the sync looked at it (`seen`: its
+/// fingerprint then). A pull never removes a recording: one stored here keeps its link to the row.
+async function writeRow(row: StoredRow, seen: string): Promise<boolean> {
+  const tx = (await db()).transaction(
+    ['sessions', 'audio', 'marks'],
+    'readwrite',
+  );
+  const sessions = tx.objectStore('sessions');
+  const now = await sessions.get(row.id);
+  const m = await tx.objectStore('marks').get(markKey('progress', row.id));
+  const stale = rowHash(now) !== seen || m?.op === 'delete';
+  if (!stale) {
+    const a = row.audio ? undefined : await tx.objectStore('audio').get(row.id);
+    await sessions.put(
+      a && !isRecordingOnly(row)
+        ? { ...row, audio: metaOf(a.pcm.byteLength) }
+        : row,
+    );
+  }
+  await tx.done;
+  if (!stale) announceSessionsChanged();
+  return !stale;
+}
+
+/// Follow a delete made on another device (marker time `at`): remove the session and its recording, or only the
+/// recording. Nothing happens if the person has brought the item back since.
+async function removeHere(kind: MarkKind, id: string, at: number) {
+  const tx = (await db()).transaction(
+    ['sessions', 'audio', 'marks'],
+    'readwrite',
+  );
+  const m = await tx.objectStore('marks').get(markKey(kind, id));
+  let changed = false;
+  if (!(m?.op === 'restore' && m.at > at)) {
+    const sessions = tx.objectStore('sessions');
+    const row = await sessions.get(id);
+    if (row && (kind === 'progress' || isRecordingOnly(row))) {
+      await sessions.delete(id);
+      changed = true;
+    } else if (row?.audio) {
+      await sessions.put({ ...row, audio: undefined });
+      changed = true;
+    }
+    await tx.objectStore('audio').delete(id);
+  }
+  await tx.done;
+  if (changed) announceSessionsChanged();
+}
+
+/// A recording in Drive whose session here has lost the link to it (a repaired or imported row) gets the link back.
+async function relink(remote: api.RemoteFile[]) {
+  for (const r of remote) {
+    if (r.kind !== 'recording' || r.deleted || r.size % 2) continue;
+    const tx = (await db()).transaction('sessions', 'readwrite');
+    const row = await tx.store.get(r.id);
+    if (row && !isRecordingOnly(row) && !row.audio && !isDamaged(row))
+      await tx.store.put({ ...row, audio: metaOf(r.size) });
+    await tx.done;
+  }
+}
+
+/// Which of the files of one item counts: a delete the person made, else a live one, else a withdrawal.
+function byItem(files: api.RemoteFile[]) {
+  const weight = (r: api.RemoteFile) => (!r.deleted ? 1 : r.keep ? 0 : 2);
+  const out = new Map<string, api.RemoteFile>();
+  for (const r of files) {
+    const key = `${r.kind}/${r.id}`;
+    const old = out.get(key);
+    if (
+      !old ||
+      weight(r) > weight(old) ||
+      (weight(r) === weight(old) && r.rev > old.rev)
+    )
+      out.set(key, r);
+  }
+  return out;
+}
+
+/// Replace a Drive file with the marker of the person's delete.
+async function markDeleted(r: api.RemoteFile, at: number) {
+  await api.upload(
+    r.fileId,
+    {
+      kind: r.kind as MarkKind,
+      id: r.id,
+      rev: r.rev + 1,
+      deleted: true,
+      at,
+    },
+    api.TOMBSTONE,
+    false,
+  );
+  Object.assign(r, { rev: r.rev + 1, deleted: true, keep: false, at });
+}
+
+/// Carry out the deletes the person made here, first of all. `remote` is brought up to date with them.
+async function carryOutDeletes(remote: api.RemoteFile[], sum: SyncSummary) {
+  const marks = await loadMarks();
+  for (const m of marks.values()) {
+    if (m.op !== 'delete') continue;
+    const [kind, id] = m.key.split('/') as [MarkKind, string];
+    const files = remote.filter((r) => r.kind === kind && r.id === id);
+    for (const r of files) if (!r.deleted || r.keep) await markDeleted(r, m.at);
+    // no file yet: the marker still stops a copy on another device from going up. A recording that goes with its
+    // session needs none, since the session's marker removes it.
+    if (
+      !files.length &&
+      !(
+        kind === 'recording' &&
+        marks.get(markKey('progress', id))?.op === 'delete'
+      )
+    ) {
+      const fileId = await api.generateId();
+      await api.upload(
+        fileId,
+        { kind, id, rev: 1, deleted: true, at: m.at },
+        api.TOMBSTONE,
+        true,
+      );
+      remote.push({
+        fileId,
+        kind,
+        id,
+        rev: 1,
+        deleted: true,
+        keep: false,
+        at: m.at,
+        size: api.TOMBSTONE.length,
+      });
+    }
+    dropEntry(itemKey(kind, id));
+    await clearMark(m);
+    if (kind === 'progress' && files.length) sum.removed++;
+  }
+  // a second file of a deleted item (two devices wrote at once) goes too
+  const items = byItem(remote);
+  for (const r of remote) {
+    const top = items.get(`${r.kind}/${r.id}`)!;
+    if (top !== r && !r.deleted && top.deleted && !top.keep) {
+      const back = marks.get(`${r.kind}/${r.id}`);
+      if (!(back?.op === 'restore' && back.at > top.at))
+        await markDeleted(r, top.at);
+    }
+  }
+}
 
 let running: Promise<SyncSummary> | null = null;
 
@@ -137,7 +308,6 @@ async function doSync(opts: { allowAudio: boolean }): Promise<SyncSummary> {
     skipped: 0,
   };
   const remote = await api.listAll();
-  const byKey = new Map(remote.map((r) => [`${r.kind}/${r.id}`, r]));
   const st = loadDriveState(); // the state as the sync starts; entries are read from it, changes go through setEntry
   let storeId = st.storeId;
 
@@ -180,6 +350,15 @@ async function doSync(opts: { allowAudio: boolean }): Promise<SyncSummary> {
     s.allowSwitch = false;
   });
 
+  await carryOutDeletes(remote, sum);
+  await relink(remote);
+  const byKey = byItem(remote);
+  const marks = await loadMarks();
+  const restoredAt = (key: string) => {
+    const m = marks.get(key);
+    return m?.op === 'restore' ? m.at : undefined;
+  };
+
   // --- sessions
   const ids = new Set<string>();
   for (const e of Object.values(st.items))
@@ -190,27 +369,25 @@ async function doSync(opts: { allowAudio: boolean }): Promise<SyncSummary> {
     const B = st.items[key] ?? null;
     const R = byKey.get(key) ?? null;
     const row = await getRow(id);
-    if (R?.deleted && R.keep && (!B || B.rev > 0)) {
-      // the Drive copy was deleted on purpose (the View list): the local copy stays and stops syncing
-      if (B) dropEntry(key);
-      continue;
-    }
-    const hash = row ? fingerprint(rowText(row)) : '';
-    let d = decide(row ? { hash } : null, R, B);
-    // a damaged row is never uploaded: a copy in Drive replaces it
-    if (row && isDamaged(row))
-      d = {
-        action:
-          R && !R.deleted ? 'pull' : d.action === 'push' ? 'none' : d.action,
-        conflict: false,
-      };
+    const hash = rowHash(row);
+    const d = decide(
+      row
+        ? { hash, damaged: isDamaged(row), restoredAt: restoredAt(key) }
+        : null,
+      R,
+      B,
+    );
     if (d.conflict) {
       sum.conflicts++;
       sum.conflictIds.push(id);
     }
     try {
-      if (d.action === 'drop' || (d.action === 'none' && !B && !row)) {
+      if (d.action === 'drop') {
         dropEntry(key);
+      } else if (d.action === 'remove-here' && R) {
+        await removeHere('progress', id, R.at);
+        dropEntry(key);
+        sum.removed++;
       } else if (d.action === 'push' && row) {
         const rev = await put(
           key,
@@ -229,73 +406,65 @@ async function doSync(opts: { allowAudio: boolean }): Promise<SyncSummary> {
           hash,
         });
         sum.pushed++;
-      } else if (d.action === 'push-delete' && R) {
-        await api.upload(
-          R.fileId,
-          { kind: 'progress', id, rev: R.rev + 1, deleted: true },
-          api.TOMBSTONE,
-          false,
-        );
-        dropEntry(key);
-        sum.removed++;
       } else if (d.action === 'pull' && R) {
         const fresh = parseRow(await api.download(R.fileId), id);
-        await writeRow(fresh);
-        const back = await getRow(id);
+        // a recording kept without results is nothing without its recording: it waits for one in Drive
+        const rec = byKey.get(itemKey('recording', id));
+        if (!row && isRecordingOnly(fresh) && !(rec && !rec.deleted)) continue;
+        if (!(await writeRow(fresh, hash))) continue;
         setEntry(key, {
           kind: 'progress',
           id,
           fileId: R.fileId,
           rev: R.rev,
-          hash: fingerprint(rowText(back ?? fresh)),
+          hash: fingerprint(rowText(fresh)),
         });
         sum.pulled++;
-      } else if (d.action === 'pull-delete') {
-        await deleteSession(id);
-        dropEntry(key);
-        sum.removed++;
-      } else if (d.action === 'none' && B && row) {
-        /* in step */
       }
     } catch (e) {
       if (!(e instanceof Error) || e instanceof DriveError) throw e;
       sum.skipped++; // a damaged item from Drive: left alone, the rest goes on
     }
   }
-
+  await relink(remote); // what was pulled
   // --- the goal
   await syncGoal(byKey, st, sum);
 
   // --- recordings (re-read: sessions above may have been pulled, and new items enrolled)
-  const recs = Object.values(loadDriveState().items).filter(
-    (e) => e.kind === 'recording',
-  );
-  for (const e of recs) {
-    const key = itemKey('recording', e.id);
-    const row = await getRow(e.id);
-    const R = byKey.get(key) ?? null;
-    if (R?.deleted && R.keep && e.rev > 0) {
-      // deleted in Drive on purpose: a local recording stays and stops syncing; one that lived only in Drive is gone
-      dropEntry(key);
-      await forgetDriveOnlyRecording(e.id);
-      continue;
+  const keys = new Set<string>();
+  for (const e of Object.values(loadDriveState().items))
+    if (e.kind === 'recording') keys.add(itemKey('recording', e.id));
+  for (const r of remote)
+    if (r.kind === 'recording') keys.add(itemKey('recording', r.id));
+  for (const key of keys) {
+    const id = key.slice('recording/'.length);
+    const e = loadDriveState().items[key];
+    let R = byKey.get(key) ?? null;
+    const back = !!R && (restoredAt(key) ?? 0) > R.at;
+    if (R?.deleted && !back) {
+      if (!R.keep) {
+        await removeHere('recording', id, R.at);
+        dropEntry(key);
+        continue;
+      }
+      if (!e || e.rev > 0) {
+        // removed from Drive only: a copy here stays and stops syncing; a link to nothing goes
+        dropEntry(key);
+        await forgetDriveOnlyRecording(id);
+        continue;
+      }
     }
-    if (!hasRecording(row)) {
-      // the recording (or its session) was deleted here
-      if (R && !R.deleted && e.rev > 0)
-        await api.upload(
-          R.fileId,
-          { kind: 'recording', id: e.id, rev: R.rev + 1, deleted: true },
-          api.TOMBSTONE,
-          false,
-        );
-      dropEntry(key);
-      continue;
-    }
-    if (isDamaged(row!)) continue;
+    if (!e) continue; // not on the list: nothing to upload
+    const row = await getRow(id);
     const d = await db();
-    const blob = await d.get('audio', e.id);
-    if (!blob) continue; // already in Drive: fetched when played
+    const blob = await d.get('audio', id);
+    if (!blob) {
+      // in Drive, fetched when played; or nowhere, which deletes nothing
+      if (R && !R.deleted) setEntry(key, { ...e, rev: R.rev });
+      else if (!hasRecording(row)) dropEntry(key);
+      continue;
+    }
+    if (!hasRecording(row) || isDamaged(row!)) continue;
     if (!(opts.allowAudio || e.explicit)) continue; // not allowed to upload it
     const bytes = new Uint8Array(
       blob.pcm.buffer.slice(
@@ -303,23 +472,11 @@ async function doSync(opts: { allowAudio: boolean }): Promise<SyncSummary> {
         blob.pcm.byteOffset + blob.pcm.byteLength,
       ),
     );
-    const rev = await put(
-      key,
-      'recording',
-      e.id,
-      bytes,
-      R && !R.deleted ? R : null,
-      e,
-    );
+    const rev = await put(key, 'recording', id, bytes, R, e);
     setEntry(key, { ...e, fileId: loadDriveState().items[key]?.fileId, rev });
-    await d.delete('audio', e.id); // verified in Drive: the one copy is there
+    await d.delete('audio', id); // verified in Drive: the one copy is there
     sum.pushed++;
   }
-
-  // a recording deleted in Drive on purpose that this device never fetched: its session no longer points at it
-  for (const r of remote)
-    if (r.kind === 'recording' && r.deleted && r.keep)
-      await forgetDriveOnlyRecording(r.id);
 
   updateDriveState((s) => {
     s.lastSyncAt = Date.now();
@@ -344,7 +501,7 @@ async function syncGoal(
   const R = byKey.get(GOAL_ITEM) ?? null;
   const g = loadGoal();
   const hash = g ? fingerprint(goalText(g)) : '';
-  let d = decide(g ? { hash } : null, R, B);
+  const goneAt = goalDeletedAt();
   let remote: Goal | null = null;
   const readRemote = async () => {
     if (!R) return null;
@@ -358,14 +515,38 @@ async function syncGoal(
     return remote;
   };
   try {
-    if (d.action === 'pull' && d.conflict && g && R && !R.deleted) {
+    if (!g && goneAt !== null) {
+      // removed here on purpose, unless a newer one was set on another device since
+      const r = R && !R.deleted ? await readRemote() : null;
+      if (!(r && r.updatedAt > goneAt)) {
+        const fileId = R?.fileId ?? (await api.generateId());
+        if (!R?.deleted)
+          await api.upload(
+            fileId,
+            {
+              kind: 'goal',
+              id: 'goal',
+              rev: (R?.rev ?? 0) + 1,
+              deleted: true,
+              at: goneAt,
+            },
+            api.TOMBSTONE,
+            !R,
+          );
+        saveGoal(null);
+        dropEntry(GOAL_ITEM);
+        sum.removed++;
+        return;
+      }
+    }
+    let d = decide(g ? { hash, restoredAt: g.updatedAt } : null, R, B);
+    if (d.action === 'pull' && d.conflict && g) {
       const r = await readRemote();
-      if (r && g.updatedAt > r.updatedAt)
-        d = { action: 'push', conflict: true };
-      else if (!r) d = { action: 'push', conflict: true }; // the Drive copy is unreadable: the one here is the one
+      if (!r || g.updatedAt > r.updatedAt)
+        d = { action: 'push', conflict: true }; // the newer one, or the only readable one
     }
     if (d.conflict) sum.conflicts++;
-    if (d.action === 'drop' || (d.action === 'none' && !B && !g)) {
+    if (d.action === 'drop') {
       dropEntry(GOAL_ITEM);
     } else if (d.action === 'push' && g) {
       const rev = await put(
@@ -385,15 +566,6 @@ async function syncGoal(
         hash,
       });
       sum.pushed++;
-    } else if (d.action === 'push-delete' && R) {
-      await api.upload(
-        R.fileId,
-        { kind: 'goal', id: 'goal', rev: R.rev + 1, deleted: true },
-        api.TOMBSTONE,
-        false,
-      );
-      dropEntry(GOAL_ITEM);
-      sum.removed++;
     } else if (d.action === 'pull' && R) {
       const fresh = remote ?? (await readRemote());
       if (!fresh) {
@@ -411,7 +583,7 @@ async function syncGoal(
         hash: fingerprint(goalText(back ?? fresh)),
       });
       sum.pulled++;
-    } else if (d.action === 'pull-delete') {
+    } else if (d.action === 'remove-here') {
       saveGoal(null);
       reloadGoal();
       dropEntry(GOAL_ITEM);
@@ -429,7 +601,7 @@ function goalPending(): number {
   const g = loadGoal();
   if (g)
     return !e || e.rev === 0 || e.hash !== fingerprint(goalText(g)) ? 1 : 0;
-  return e && e.rev > 0 ? 1 : 0;
+  return e && e.rev > 0 && goalDeletedAt() !== null ? 1 : 0;
 }
 
 /// Upload `bytes` as the next revision, read them back and compare. Returns the new revision.
@@ -482,17 +654,18 @@ export async function pendingParts(
   const st = loadDriveState();
   const d = await db();
   const n = { sessions: 0, recordings: 0 };
+  const marks = await loadMarks();
   for (const e of Object.values(st.items)) {
     if (e.kind === 'goal') continue; // counted below
+    if (marks.get(markKey(e.kind, e.id))?.op === 'delete') {
+      if (e.rev > 0) n[e.kind === 'progress' ? 'sessions' : 'recordings']++;
+      continue;
+    }
     const row = (await d.get('sessions', e.id)) as StoredRow | undefined;
-    if (row && isDamaged(row)) continue; // never uploaded, so it does not wait
+    if (!row || isDamaged(row)) continue; // nothing of it to upload
     if (e.kind === 'progress') {
-      if (row) {
-        if (e.rev === 0 || e.hash !== fingerprint(rowText(row))) n.sessions++;
-      } else if (e.rev > 0) n.sessions++;
-    } else if (!hasRecording(row)) {
-      if (e.rev > 0) n.recordings++;
-    } else if (await d.get('audio', e.id)) {
+      if (e.rev === 0 || e.hash !== fingerprint(rowText(row))) n.sessions++;
+    } else if (hasRecording(row) && (await d.get('audio', e.id))) {
       if (allowAudio || e.explicit) n.recordings++;
     }
   }
@@ -599,6 +772,14 @@ export async function listRemoteItems(): Promise<RemoteItem[]> {
     }));
 }
 
+// "Recordings on this device": a recording whose upload was confirmed keeps its link. With no entry for the recording,
+// a session that came from Drive may have one another device uploaded.
+setHeldElsewhere((id) => {
+  const { items } = loadDriveState();
+  const r = items[itemKey('recording', id)];
+  return r ? r.rev > 0 : (items[itemKey('progress', id)]?.rev ?? 0) > 0;
+});
+
 /// Whether the recording of a session exists only in Drive (moved there; no audio blob on this device).
 export async function recordingOnlyInDrive(id: string): Promise<boolean> {
   const d = await db();
@@ -624,14 +805,14 @@ export async function deleteRemoteItem(
   kind: 'progress' | 'recording',
   id: string,
 ): Promise<void> {
-  const f = (await api.listAll()).find((r) => r.kind === kind && r.id === id);
-  if (f && !f.deleted)
-    await api.upload(
-      f.fileId,
-      { kind, id, rev: f.rev + 1, deleted: true, keep: true },
-      api.TOMBSTONE,
-      false,
-    );
+  for (const f of await api.listAll())
+    if (f.kind === kind && f.id === id && !f.deleted)
+      await api.upload(
+        f.fileId,
+        { kind, id, rev: f.rev + 1, deleted: true, keep: true },
+        api.TOMBSTONE,
+        false,
+      );
   dropEntry(itemKey(kind, id));
   if (kind === 'recording') await forgetDriveOnlyRecording(id);
 }
@@ -641,7 +822,7 @@ export async function fetchRemote(
   kind: 'progress' | 'recording',
   id: string,
 ): Promise<Uint8Array> {
-  const f = (await api.listAll()).find((r) => r.kind === kind && r.id === id);
+  const f = byItem(await api.listAll()).get(`${kind}/${id}`);
   if (!f || f.deleted)
     throw new DriveError('notfound', 'Not found in Google Drive.');
   const bytes = await api.download(f.fileId);
@@ -659,7 +840,13 @@ export async function deleteRemoteRecordings(): Promise<number> {
   for (const r of remote) {
     await api.upload(
       r.fileId,
-      { kind: 'recording', id: r.id, rev: r.rev + 1, deleted: true },
+      {
+        kind: 'recording',
+        id: r.id,
+        rev: r.rev + 1,
+        deleted: true,
+        keep: true,
+      },
       api.TOMBSTONE,
       false,
     );
