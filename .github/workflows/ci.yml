@@ -17,6 +17,16 @@ jobs:
         run: python3 -I data/cues/test_cues.py
       - name: Private Common Voice files, speaker ids and same-voice groups stay out of the tree, artifacts and caches
         run: python3 -I data/validation/tests/test_private_files.py
+  fences:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: The app reads no raw data, and no field pick, preset or limit is typed a second time
+        run: python3 -I data/check_layers.py && python3 -I data/test_check_layers.py
+      - name: Every file a frozen study pins still matches its pin
+        run: python3 -I bench/test_pins.py
   passage-graphs:
     runs-on: ubuntu-latest
     steps:
@@ -43,8 +53,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Listening audit tests (item selection, scoring)
-        run: python3 -m pip install --quiet pytest && python3 -m pytest data/validation/tests/test_listening.py -q
+      - name: Listening audit tests (items, scoring) and the shared audio check functions
+        run: python3 -m pip install --quiet pytest numpy scipy && python3 -m pytest data/validation/tests/test_listening.py data/validation/tests/test_validation.py -q
   voice-quality-compare:
     runs-on: ubuntu-latest
     steps:

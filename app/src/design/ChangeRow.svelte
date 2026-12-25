@@ -71,8 +71,10 @@
   .out {
     color: var(--accent-link);
   }
+  /* large text on a phone: the words go under the number */
   .meas {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-4);
   }

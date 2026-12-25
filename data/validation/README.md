@@ -3,6 +3,9 @@
 Plan: `docs/plan.md`, section "M2 data validation". Run on 2026-12-12 on the two extracted corpora (tables `data/cues/`, per-utterance release `cues-v1`).
 Common Voice is not fetched yet: see "Pending for Common Voice".
 
+**Finished.** `validate.yml`, `f0-refresh.yml`, `f0-gate.yml`, the scripts only they used (`table_checks.py`, `audio_merge.py`, `f0_refresh_merge.py`, `f0_gate_merge.py`, `gate_fetch.py`), `f0_floor_check.py`,
+`select_f0_refresh.py`, `select_samples.py` and the v1 tables are no longer in the tree; commit `65d232f` is the last that has them. The results and the selection files stay, and the commands below are as of that commit.
+
 **Honest evaluation.** Every statistic that reads a cue value, a label or an alignment is computed on the 5 dev folds only (`data/splits/m3_speakers.json`).
 Test-fold speakers are used for counts, for their ids in the selection file, and for audio embeddings (the label-free split-integrity checks: duplicates,
 wrong speaker). No test-fold cue, quality field, alignment or distribution was read (`select_samples.py`, `table_checks.py`, `audio_shard.py` have the guards;

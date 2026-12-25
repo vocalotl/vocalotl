@@ -9,8 +9,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Table version (v1)
-        default: v1
+        description: Table version (v3)
+        default: v3
       since:
         description: Only artifacts and Common Voice shards created after this time
         default: "2026-12-12T05:00:00Z"
