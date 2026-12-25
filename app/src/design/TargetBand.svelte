@@ -5,7 +5,7 @@
   // (`band`) or on a map (`area`), the place to stay (`near`), the way to go (`toward`), your usual on a lane (`usual`).
   // On Live's running trace (`trace…`), its dot lane (`lane…`) and the strip of its target sheet (`strip…`): a range of
   // your own, a `-preset` range of the reference voices, the `-side` of a start to go to, and the start itself
-  // (`start`, `strip-start`). An Androgynous range is a hatch of the `BandDefs` with the same `prefix`.
+  // (`start`, `strip-start`). On a chart over time, the range between two dotted edges (`over-time`). An Androgynous range is a hatch of the `BandDefs` with the same `prefix`.
   import type { PresetId } from '../lib/livetarget';
 
   let {
@@ -26,6 +26,7 @@
       | 'near'
       | 'toward'
       | 'usual'
+      | 'over-time'
       | 'trace'
       | 'trace-preset'
       | 'trace-side'
@@ -71,6 +72,23 @@
     <line x1={x} x2={tip} y1={y} y2={y} />
     <path d="M{back} {y - 8}L{tip} {y}L{back} {y + 8}" />
   </g>
+{:else if look === 'over-time'}
+  <rect
+    {...rest}
+    class="over-time"
+    {x}
+    {y}
+    {width}
+    height={Math.max(1, height)}
+  />
+  <line class="time-edge" x1={x} x2={x + width} y1={y} y2={y} />
+  <line
+    class="time-edge"
+    x1={x}
+    x2={x + width}
+    y1={y + height}
+    y2={y + height}
+  />
 {:else if look === 'start'}
   <line {...rest} class="edge" x1={x} x2={tip} y1={y} y2={y} />
 {:else if look === 'strip-start'}
@@ -121,6 +139,14 @@
   .trace,
   .strip {
     stroke: var(--accent-data);
+  }
+  .over-time {
+    fill: var(--accent-soft);
+    stroke: none;
+  }
+  .time-edge {
+    stroke: var(--accent-data);
+    stroke-dasharray: 2 3;
   }
   .band {
     stroke-width: 1.5;

@@ -9,6 +9,7 @@
     size = 96,
     pulse = false,
     tile,
+    quiet = false,
   }: {
     icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     name: string;
@@ -16,9 +17,13 @@
     pulse?: boolean;
     /** A rounded square beside words in place of the circle: `accent` 44 px, `quiet` 36 px. */
     tile?: 'accent' | 'quiet';
+    /** The grey 40 px circle beside words: something that is not there. */
+    quiet?: boolean;
   } = $props();
   const SMALL = 64; // below this it stands beside words and has the icon of a control
-  const side = $derived(tile ? (tile === 'accent' ? 44 : 36) : size);
+  const side = $derived(
+    tile ? (tile === 'accent' ? 44 : 36) : quiet ? 40 : size,
+  );
   const drawn = $derived(side < SMALL ? 20 : Math.round(side * 0.44));
 </script>
 
@@ -26,7 +31,7 @@
   class="badge"
   class:pulse
   class:tile={!!tile}
-  class:quiet={tile === 'quiet'}
+  class:quiet={quiet || tile === 'quiet'}
   data-icon={name}
   aria-hidden="true"
   style:width={tile ? `${side / 16}rem` : `${side}px`}

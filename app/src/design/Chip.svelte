@@ -30,6 +30,7 @@
     controls?: string;
     open?: boolean;
     tone?: 'ok' | 'warn' | 'more' | 'pick';
+    /** In place of an icon: a small drawing of its own, such as a text's mark. */
     lead?: Snippet;
     children: Snippet;
     [k: string]: unknown;
@@ -66,11 +67,14 @@
   <button
     type="button"
     class="chip {group ?? ''}"
+    class:pictured={!!lead}
     aria-pressed={pressed}
     onclick={() => (pressed = !pressed)}
     {...rest}
   >
-    {#if group}
+    {#if lead}
+      {@render lead()}
+    {:else if group}
       <GroupMark {group} />
     {:else if pressed}
       <Check size={16} aria-hidden="true" />
@@ -128,6 +132,10 @@
   .chip.male[aria-pressed="true"] {
     background: var(--male-band);
     border-color: var(--male);
+  }
+  /* a picture is 24 px: the chip is as tall as a thumb needs, on a desktop too */
+  .pictured {
+    min-height: var(--touch);
   }
   .pick {
     width: 100%;

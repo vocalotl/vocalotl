@@ -14,6 +14,10 @@
   } from '../lib/voicequality';
   import { REASON_TEXT } from '../lib/quality';
   import { leftOut } from '../lib/progress';
+  import Axis from '../design/Axis.svelte';
+  import Button from '../design/Button.svelte';
+  import Notice from '../design/Notice.svelte';
+  import Trend from '../design/Trend.svelte';
   import CardHead from '../design/CardHead.svelte';
   import Legend from '../design/Legend.svelte';
   import Mark from '../design/Mark.svelte';
@@ -132,117 +136,108 @@
           <span class="xs muted unit">dB from baseline</span>
         </CardHead>
         {#if !m.baseline}
-          <div class="vqgrey">
-            <Hourglass size={18} aria-hidden="true" />
-            <b>No baseline</b>
-          </div>
+          <Notice kind="idle" icon={Hourglass}><b>No baseline</b></Notice>
         {:else}
           <svg
-            class="vqsvg"
             width="100%"
             viewBox="0 0 {W} {c.H}"
             role="img"
             aria-label={aria(m, ch.name, c)}
           >
-            <rect
+            <Mark
+              kind="span"
               x={L}
               y={c.y(m.bandDb)}
               width={W - L - R}
               height={c.y(-m.bandDb) - c.y(m.bandDb)}
-              fill="var(--surface-2)"
-              stroke="var(--border-strong)"
-              stroke-dasharray="4 3"
             />
             {#if c.nb}
-              <rect
+              <Mark
+                kind="period"
                 x={c.x(0) - c.step / 2}
                 y={T}
                 width={c.step * c.nb}
                 height={c.H - T - c.B}
-                fill="var(--accent-soft)"
-                fill-opacity=".5"
               />
-              <text
+              <Axis
+                part="tick"
+                fixed
                 x={c.x(0) - c.step / 2 + (c.step * c.nb) / 2}
                 y={T + 11}
-                text-anchor="middle"
-                >Baseline</text
+                text-anchor="middle">Baseline</Axis
               >
             {/if}
-            <line
-              x1={L}
-              x2={W - R}
-              y1={c.y(0)}
-              y2={c.y(0)}
-              stroke="var(--text-muted)"
-              stroke-width="1.5"
-            />
+            <Trend part="zero" x1={L} x2={W - R} y1={c.y(0)} y2={c.y(0)} />
             {#each [-c.span, 0, c.span] as t (t)}
-              <text x={L - 6} y={c.y(t) + 4} text-anchor="end"
-                >{mark(t)}{Math.abs(t)}</text
+              <Axis
+                part="tick"
+                fixed
+                x={L - 6}
+                y={c.y(t) + 4}
+                text-anchor="end">{mark(t)}{Math.abs(t)}</Axis
               >
             {/each}
-            <text x={L - 6} y={c.H - c.B + 22} text-anchor="end">dB</text>
+            <Axis
+              part="tick"
+              fixed
+              x={L - 6}
+              y={c.H - c.B + 22}
+              text-anchor="end">dB</Axis
+            >
             {#each c.shown as p, i (p.id)}
               {#if c.strip(p)}
-                <rect
-                  x={c.x(i) - 6}
-                  y={c.H - c.B + 4}
-                  width="12"
-                  height="12"
-                  fill="var(--surface)"
-                  stroke="var(--text-muted)"
-                  stroke-width="2"
-                  stroke-dasharray="3 2"
+                <Mark
+                  kind="other-mic-session"
+                  x={c.x(i)}
+                  y={c.H - c.B + 10}
                 />
                 {#if p.why && p === c.left.written}
-                  <text
+                  <Axis
+                    part="tick"
+                    fixed
                     x={c.x(i)}
                     y={c.H - c.B - 4}
                     text-anchor="middle"
-                    data-testid="vq-hollow-label"
-                    >{REASON_TEXT[p.why]}</text
+                    data-testid="vq-hollow-label">{REASON_TEXT[p.why]}</Axis
                   >
                 {/if}
               {:else if p.state === 'excluded' && p.why}
                 <!-- left out of the baseline and every comparison: hollow, dashed, named -->
-                <circle
-                  cx={c.x(i)}
-                  cy={c.y(p.change as number)}
-                  r="6"
-                  fill="var(--surface)"
-                  stroke="var(--text-muted)"
-                  stroke-width="2"
-                  stroke-dasharray="3 2"
+                <Mark
+                  kind="other-mic"
+                  x={c.x(i)}
+                  y={c.y(p.change as number)}
                   data-testid="vq-hollow"
                 />
                 {#if p === c.left.written}
-                  <text
+                  <Axis
+                    part="tick"
+                    fixed
                     x={c.x(i)}
                     y={c.y(p.change as number) - 12}
                     text-anchor="middle"
-                    data-testid="vq-hollow-label"
-                    >{REASON_TEXT[p.why]}</text
+                    data-testid="vq-hollow-label">{REASON_TEXT[p.why]}</Axis
                   >
                 {/if}
               {:else}
-                <circle
-                  cx={c.x(i)}
-                  cy={c.y(p.change as number)}
-                  r="6"
-                  fill={p.out ? 'var(--accent-data)' : 'var(--surface)'}
-                  stroke={p.out ? 'var(--surface)' : 'var(--text-muted)'}
-                  stroke-width="2"
+                <Mark
+                  kind={p.out ? 'outside' : 'inside'}
+                  x={c.x(i)}
+                  y={c.y(p.change as number)}
                 />
               {/if}
               {#if i % c.every === 0}
-                <text x={c.x(i)} y={c.H - 6} text-anchor="middle"
-                  >{day(p.t)}</text
+                <Axis
+                  part="tick"
+                  fixed
+                  x={c.x(i)}
+                  y={c.H - 6}
+                  text-anchor="middle">{day(p.t)}</Axis
                 >
               {/if}
             {/each}
           </svg>
-          <div class="vqnum" data-testid="vq-caption-{ch.kind}">
+          <div class="small muted" data-testid="vq-caption-{ch.kind}">
             {chartCaption(m)}
             {#if c.hidden}
               {chartCaption(m) ? ' · ' : ''}{c.hidden} not shown
@@ -266,9 +261,11 @@
         <li><Mark kind="other-mic-session" />Other mic</li>
       {/if}
     </Legend>
-    <button type="button" class="linkbtn" onclick={() => (howOpen = true)}>
-      <Info size={14} aria-hidden="true" />How this is measured
-    </button>
+    <div class="how">
+      <Button variant="ghost" icon={Info} onclick={() => (howOpen = true)}
+        >How this is measured</Button
+      >
+    </div>
     <VoiceQualityHow bind:open={howOpen} />
   </div>
 {:else}
@@ -276,10 +273,9 @@
     <CardHead icon={Activity} title="Weight and breathiness" id="vqp-h" wrap>
       <Badge icon={FlaskConical}>Experimental</Badge>
     </CardHead>
-    <div class="vqgrey">
-      <Hourglass size={18} aria-hidden="true" />
+    <Notice kind="idle" icon={Hourglass}>
       <b>No baseline {Math.min(have, BASELINE_N)}/{BASELINE_N}</b>
-    </div>
+    </Notice>
   </Card>
 {/if}
 
@@ -298,47 +294,11 @@
   }
   .vqphead h2 {
     margin: 0;
-    font-size: var(--fs-xl);
   }
   .unit {
     margin-left: auto;
   }
-  .vqnum {
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .vqsvg text {
-    font-family: var(--font-sans);
-    font-size: 11px;
-    fill: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .vqgrey {
-    display: flex;
-    gap: var(--sp-3);
-    align-items: center;
-    padding: var(--sp-3) var(--sp-4);
-    background: var(--surface-2);
-    border-radius: var(--r-md);
-    font-size: var(--fs-sm);
-  }
-  .vqgrey :global(svg) {
-    color: var(--text-muted);
-    flex: none;
-  }
-  .linkbtn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
+  .how {
     align-self: flex-start;
-    font-size: var(--fs-sm);
-    background: none;
-    border: 0;
-    padding: 0;
-    font: inherit;
-    color: var(--accent-link);
-    text-decoration: underline;
-    cursor: pointer;
   }
 </style>
