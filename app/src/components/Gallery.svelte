@@ -1225,6 +1225,13 @@
       />
       <Segmented label="With icons" bind:value={segment} options={OPTIONS} />
       <Segmented label="Edged" edged bind:value={segment} options={OPTIONS} />
+      <div class="narrowbox">
+        <Segmented
+          label="Narrow, words only"
+          bind:value={segment}
+          options={OPTIONS}
+        />
+      </div>
     </div>
   </section>
 
@@ -1595,6 +1602,7 @@
       Text
     </Collapsible>
     <Collapsible title="Text" look="text" open>Text</Collapsible>
+    <Collapsible title="Arrow by the title" look="text" near>Text</Collapsible>
     <Collapsible look="more" title="More measurements">
       <p>Text</p>
     </Collapsible>
@@ -1738,6 +1746,10 @@
 />
 
 <style>
+  .narrowbox {
+    container-type: inline-size;
+    width: 18rem;
+  }
   section > :global(.slide) {
     max-width: 320px;
     margin: 0 var(--sp-3);

@@ -2337,3 +2337,38 @@ describe('Badge that wraps', () => {
     expect(container.querySelector('.badge')).toHaveClass('large', 'wrap');
   });
 });
+
+describe('narrow and shared lines', () => {
+  const icon = Star;
+  const opt = (id: string) => ({ id, label: id, icon });
+  it('only three or more choices with icons give them up where narrow', () => {
+    for (const [ids, iconed] of [
+      [['a', 'b', 'c'], true],
+      [['a', 'b'], false],
+    ] as const) {
+      const { container, unmount } = render(Segmented, {
+        label: 'S',
+        options: ids.map(opt),
+        value: 'a',
+      });
+      expect(
+        container.querySelector('.wrap')!.classList.contains('iconed'),
+      ).toBe(iconed);
+      unmount();
+    }
+  });
+  it('a disclosure whose line is shared keeps its arrow by the title', () => {
+    for (const near of [true, false]) {
+      const { container, unmount } = render(Collapsible, {
+        title: 'T',
+        look: 'text',
+        near,
+        children: createRawSnippet(() => ({ render: () => '<p>x</p>' })),
+      });
+      expect(
+        container.querySelector('details')!.classList.contains('near'),
+      ).toBe(near);
+      unmount();
+    }
+  });
+});

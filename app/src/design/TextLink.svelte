@@ -8,11 +8,13 @@
   let {
     href,
     kind = 'plain',
+    class: cls,
     children,
     ...rest
   }: {
     href: string;
     kind?: 'plain' | 'back' | 'onward' | 'away' | 'inline';
+    class?: string;
     children: Snippet;
     [k: string]: unknown;
   } = $props();
@@ -25,7 +27,7 @@
   {...rest}
   {...tab}
   {href}
-  class={['textlink', kind === 'inline' && 'inline']}
+  class={['textlink', kind === 'inline' && 'inline', cls]}
 >
   {#if kind === 'back'}
     <ChevronLeft size={16} aria-hidden="true" />
