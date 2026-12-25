@@ -894,7 +894,6 @@
         >
       {/snippet}
       <Segmented
-        fill
         edged
         label="Show how a recording may sound"
         options={PERCEPTION_OPTIONS}
@@ -1124,9 +1123,17 @@
   }
   @media (max-width: 639px) {
     /* the three choices take the whole row */
-    .set :global(.perc .end) {
+    .set :global(.perc .end),
+    .set :global(.perc .seg) {
       width: 100%;
       margin-left: 0;
+    }
+    .set :global(.perc .seg button) {
+      flex: 1;
+      justify-content: center;
+      min-height: var(--touch);
+      white-space: nowrap;
+      padding: 0 var(--sp-1); /* all three fit 320 px in a wide system font too */
     }
     .ctl {
       justify-content: flex-start;
@@ -1150,7 +1157,7 @@
     flex: 1 1 9rem;
   }
   @container (max-width: 12rem) {
-    h2:not(.sr-only) {
+    .set :global(.heading.h-group) {
       padding-inline: var(--sp-2);
     }
   }

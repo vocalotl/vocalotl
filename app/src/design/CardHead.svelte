@@ -59,7 +59,6 @@
     display: flex;
     align-items: center;
     gap: var(--sp-2);
-    container-type: inline-size;
   }
   .wrap {
     flex-wrap: wrap;
@@ -90,16 +89,16 @@
     display: grid;
     color: var(--text-muted);
   }
-  /* grows with the text as far as the row has room: never under 20 px (16), never so much that a long word of the title
-   * is pushed off a narrow card */
+  /* grows with the text as far as the screen has room: never under 20 px (16), never so much that a long word of the title
+   * is pushed off a narrow screen */
   .ico > :global(svg.lucide) {
     flex: none;
-    width: min(var(--icon-md), max(20px, 8cqi));
-    height: min(var(--icon-md), max(20px, 8cqi));
+    width: min(var(--icon-md), max(20px, 6.5vw));
+    height: min(var(--icon-md), max(20px, 6.5vw));
   }
   .i16 > :global(svg.lucide) {
-    width: min(var(--icon-sm), max(16px, 8cqi));
-    height: min(var(--icon-sm), max(16px, 8cqi));
+    width: min(var(--icon-sm), max(16px, 6.5vw));
+    height: min(var(--icon-sm), max(16px, 6.5vw));
   }
   .spacer {
     flex: 1;
