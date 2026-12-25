@@ -222,6 +222,25 @@ describe('sign-in', () => {
     expect(loadDriveState()).toMatchObject({ linked: false, signedOut: true });
   });
 
+  it('a sign-out that Google is slow to answer does not undo the sign-in after it', async () => {
+    await signIn();
+    let answer = () => {};
+    const { oauth2 } = (
+      globalThis as unknown as {
+        google: { accounts: { oauth2: { revoke: unknown } } };
+      }
+    ).google.accounts;
+    oauth2.revoke = (_: string, done: () => void) => {
+      answer = done;
+    };
+    const out = signOut();
+    await signIn();
+    answer();
+    await out;
+    expect(hasToken()).toBe(true);
+    expect(loadDriveState()).toMatchObject({ linked: true, signedOut: false });
+  });
+
   it('is not connected when the Drive permission was unticked', async () => {
     gis.noScope = true;
     await expect(signIn()).rejects.toMatchObject({ kind: 'scope' });

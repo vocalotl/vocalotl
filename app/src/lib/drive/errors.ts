@@ -7,6 +7,7 @@ export type DriveErrorKind =
   | 'denied' // the person said no, or Google refused
   | 'scope' // the person unticked the Drive folder permission
   | 'auth' // no token, or Google rejected it (expired)
+  | 'ended' // the sign-in this was started on ended, or another one took its place
   | 'rate'
   | 'quota' // the person's Google storage is full
   | 'forbidden'
@@ -28,6 +29,10 @@ export class DriveError extends Error {
   ) {
     super(message);
     this.name = 'DriveError';
+  }
+  /// It takes a sign-in to go on.
+  get signedOut() {
+    return this.kind === 'auth' || this.kind === 'ended';
   }
   /// Worth trying again after a pause.
   get retryable() {

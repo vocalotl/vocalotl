@@ -111,6 +111,8 @@ With Google Drive on, a browser and Drive hold the same items: sessions, recordi
 
 **A list of Drive may start work, but never justifies removing anything.** A list can be out of date. Before a step that cannot be undone, `sync.ts` asks Drive for that very file by its id and looks at the item here again in the same transaction that changes it. Not found by its id means gone; missing from a list means unknown.
 
+**One run, one sign-in.** A sync, “Delete everything”, a move, a delete in Drive and a read each get one `Drive` object (`api.ts`), which holds the sign-in they were started on (`SignIn`, `gis.ts`). No request can be made without it, and nothing looks up who is signed in now. When the token ends, or another sign-in takes its place, even in the same account, the run stops before its next request, a second try after a pause included, and an answer that still comes changes nothing here. It is reported as not finished, and the next sync goes on with it.
+
 The two rules hold without comparing clocks, because of what is never changed:
 
 - **An item keeps its content for life.** An import adds a new item with a new id, which names the one it came from (`origin`). Only the goal changes; it counts its edits.
@@ -186,7 +188,7 @@ Known limits:
 - The ids of deleted items stay, in the browser and as marks in Drive, until “Delete everything”. A signed-out “Delete everything” keeps those that a Drive has yet to hear of.
 - A goal file in Drive that cannot be read is downloaded again at every sync.
 
-`driverandom.test.ts` runs random sequences of actions, devices, accounts, cut-offs, failures, closed pages and old lists on the real code. It checks the two rules by content, and that what the app said was true; `SEEDS`, `FROM`, `STEPS` and `PART` make it longer or pick a part. `deletes.test.ts` has one test for each known way to break the rules, and `plan.test.ts` tests the plan alone.
+`driverandom.test.ts` runs random sequences of actions, devices, accounts, cut-offs, failures, closed pages and old lists on the real code. It checks the two rules by content, and that what the app said was true; `SEEDS`, `FROM`, `STEPS` and `PART` make it longer or pick a part. `deletes.test.ts` has one test for each known way to break the rules, `onesignin.test.ts` ends or changes the sign-in at every request of every kind of run, and `plan.test.ts` tests the plan alone.
 
 ### To check with a real Google account
 

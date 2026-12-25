@@ -1,7 +1,7 @@
 // Google Identity Services, token model (docs/design/drive-security-review.md sections 1 and 3.3).
 // - The script is loaded only when the person asks to connect (`loadGis`), never on a visit.
-// - The access token lives in the module variable below and nowhere else: not in storage, a URL, a message or a log.
-//   It is dropped before it expires, on a 401, on sign-out and when the page is hidden for good.
+// - The access token lives in the `SignIn` below and nowhere else: not in storage, a URL, a message or a log. It is
+//   dropped before it expires, on a 401, on sign-out and when the page is hidden for good.
 // - There is no refresh token: a new token needs a click (the Google popup usually closes by itself).
 import { DRIVE_SCOPE, GIS_URL, GOOGLE_CLIENT_ID } from './config';
 import { DriveError } from './errors';
@@ -27,8 +27,39 @@ const oauth2 = (): Oauth2 | undefined =>
   (globalThis as { google?: { accounts?: { oauth2?: Oauth2 } } }).google
     ?.accounts?.oauth2;
 
-let token: string | null = null;
-let ends = 0;
+/// One sign-in, from the token that Google gave until that is dropped or replaced. What starts on one stays on it.
+export class SignIn {
+  readonly #token: string;
+  constructor(
+    token: string,
+    /// When Google stops taking the token, on the clock of this page (`performance.now()`), which nobody can set.
+    readonly ends: number,
+  ) {
+    this.#token = token;
+  }
+  get over() {
+    return held !== this;
+  }
+  /// The value of the `Authorization` header, for the Drive client only.
+  bearer() {
+    return `Bearer ${this.#token}`;
+  }
+  /// Revoke the token (removes the app's access to this Google account) and drop it, if this is still the sign-in.
+  async revoke(): Promise<void> {
+    if (this.over) return;
+    dropToken();
+    const g = oauth2();
+    if (!g) return;
+    await new Promise<void>((done) => {
+      const stop = setTimeout(done, 5000);
+      g.revoke(this.#token, () => {
+        clearTimeout(stop);
+        done();
+      });
+    });
+  }
+}
+let held: SignIn | null = null;
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 let client: TokenClient | null = null;
 let scriptP: Promise<void> | null = null;
@@ -43,15 +74,13 @@ export function onAuthChange(f: () => void): () => void {
 }
 const changed = () => listeners.forEach((f) => f());
 
-export const hasToken = () => token !== null;
-/// The bearer token, for the Drive client only.
-export const bearer = () => token;
-/// When Google stops taking the token given last, on the clock of this page (`performance.now()`), which nobody can set.
-export const tokenEnds = () => ends;
+export const hasToken = () => held !== null;
+/// The sign-in of this page now, for what is about to start.
+export const signInNow = () => held;
 
 export function dropToken() {
-  const had = token !== null;
-  token = null;
+  const had = held !== null;
+  held = null;
   clearTimeout(expiryTimer);
   if (had) changed();
 }
@@ -85,10 +114,9 @@ export function loadGis(): Promise<void> {
 }
 
 function setToken(r: TokenResponse) {
-  token = r.access_token ?? null;
   clearTimeout(expiryTimer);
   const life = Number(r.expires_in ?? 0);
-  ends = performance.now() + life * 1000;
+  held = new SignIn(r.access_token!, performance.now() + life * 1000);
   const secs = Math.max(0, life - 60);
   expiryTimer = setTimeout(dropToken, secs * 1000);
   if (!hideHooked) {
@@ -150,23 +178,6 @@ export function requestToken(prompt: '' | 'select_account'): Promise<void> {
     pending = null;
   });
   return pending;
-}
-
-/// Revoke the held token (removes the app's access to this Google account) and drop it. Without a token there is
-/// nothing to revoke here; the person can remove access in their Google account.
-export async function revokeToken(): Promise<boolean> {
-  const t = token;
-  dropToken();
-  const g = oauth2();
-  if (!t || !g) return false;
-  await new Promise<void>((done) => {
-    const stop = setTimeout(done, 5000);
-    g.revoke(t, () => {
-      clearTimeout(stop);
-      done();
-    });
-  });
-  return true;
 }
 
 /// Test hook.

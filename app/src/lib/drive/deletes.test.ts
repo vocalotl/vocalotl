@@ -2228,7 +2228,7 @@ describe('what the screen says', () => {
       (c) => c.req.method === 'DELETE',
       () => A.run((a) => a.destination.signOut()),
     );
-    await takeOut(A, 'progress');
+    await expect(takeOut(A, 'progress')).rejects.toThrow('Sign in');
     expect(inDrive()).toEqual(['recording/s1']);
     expect((await said(A))[1]).not.toBe('synced');
   });

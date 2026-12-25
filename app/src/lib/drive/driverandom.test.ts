@@ -439,7 +439,7 @@ async function sequence(seed: number) {
       doing.get(c.by) === 'take out' &&
       body === '{"appProperties":{"out":"removed"}}'
     ) {
-      const f = driveNow(c.by.account).files.find((x) => x.file === file);
+      const f = d.files.find((x) => x.file === file);
       asked.add(file);
       if (f) askedItems.add(`${f.kind}/${f.id}`);
     }
@@ -513,10 +513,11 @@ async function sequence(seed: number) {
       if (broken) b.idb.databases = () => Promise.reject(new Error('locked'));
       const had = devices[i];
       const { linked, signedOut, storeId } = driveState(b);
+      const { account } = b;
       try {
         const { left } = await a.destination.deleteEverything();
         if (!linked || signedOut) return;
-        const d = driveNow(b.account);
+        const d = driveNow(account);
         const old = [...(flagged.get(storeId ?? '') ?? [])];
         if (!left && old.some((id) => d.files.some((f) => f.file === id)))
           problems.push(`${b.name} was told that Drive is empty`);
@@ -666,6 +667,14 @@ async function sequence(seed: number) {
       if (!signedIn(b) || pick(2) || (!idle(b) && pick(3))) return false;
       await b.run((a) => a.destination.signOut());
       return 'sign out';
+    },
+    async switch(b) {
+      if (accounts.length < 2 || idle(b) || !signedIn(b)) return false;
+      const out = !pick(2);
+      if (out) await b.run((a) => a.destination.signOut());
+      b.account = one(accounts);
+      await b.run((a) => a.destination.signIn());
+      return `sign ${out ? 'out and ' : ''}in to ${b.account} meanwhile`;
     },
     lapse(b) {
       if (!signedIn(b) || pick(3)) return false;

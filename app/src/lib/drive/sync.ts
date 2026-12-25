@@ -2,7 +2,8 @@
 // asks again until nothing is left to do. The rules are in docs/architecture.md, "Deletes and the cloud".
 //
 // The person and other tabs act between any two awaits here. So every write to this browser looks at the row again in its
-// own transaction, and every change of the list of items (`state.ts`) reads it afresh.
+// own transaction, and every change of the list of items (`state.ts`) reads it afresh. A run has one `Drive`, so one sign-in,
+// from start to end: once that is over it stops, and a step that has begun changes nothing here any more.
 import {
   db,
   forgetItem,
@@ -22,8 +23,9 @@ import { announceSessionsChanged } from '../crosstab';
 import { deleteAllVocalotlData } from '../reset';
 import { STORE_RATE } from '../pcm';
 import * as api from './api';
+import type { Drive } from './api';
 import { DriveError } from './errors';
-import { hasToken, revokeToken } from './gis';
+import { hasToken } from './gis';
 import {
   clearDriveState,
   emptyState,
@@ -33,6 +35,7 @@ import {
   saveDriveState,
   updateDriveState,
   type Confirmed,
+  type DriveState,
   type Wipe,
 } from './state';
 import {
@@ -82,8 +85,13 @@ export interface SyncSummary {
 type ItemKind = 'progress' | 'recording';
 
 const enc = new TextEncoder();
-const setEntry = (key: string, f: (e: Entry) => void) =>
-  void updateDriveState((s) => {
+/// Change what this browser remembers of Drive, after an answer.
+const remember = (drive: Drive, f: (s: DriveState) => void) => {
+  drive.check();
+  updateDriveState(f);
+};
+const setEntry = (drive: Drive, key: string, f: (e: Entry) => void) =>
+  remember(drive, (s) => {
     f((s.items[key] ??= { stores: [] }));
   });
 
@@ -161,10 +169,9 @@ async function look(
 // One thing at a time: here, and across tabs where the browser has Web Locks.
 
 let last: Promise<unknown> = Promise.resolve();
-function exclusive<T>(f: () => Promise<T>): Promise<T> {
+function exclusive<T>(drive: Drive, f: () => Promise<T>): Promise<T> {
   const go = async (): Promise<T> => {
-    if (!hasToken())
-      throw new DriveError('auth', 'Sign in with Google to continue.');
+    drive.check();
     const locks = (navigator as { locks?: LockManager }).locks;
     return locks ? await locks.request('vocalotl-drive-sync', f) : await f();
   };
@@ -186,9 +193,9 @@ const otherStore = () =>
 /// The same, where this browser knows that it was emptied: it saw the flag, or the store was there a moment ago.
 const emptied = () => new DriveError('emptied', 'Not found in Google Drive.');
 /// The store of this sync, asked for by its id: still there, and nobody is emptying it.
-async function confirmStore(): Promise<api.Store> {
+async function confirmStore(drive: Drive): Promise<api.Store> {
   const { storeId } = loadDriveState();
-  const s = storeId ? await api.store(storeId) : null;
+  const s = storeId ? await drive.store(storeId) : null;
   if (!s || s.closing) throw emptied();
   return s;
 }
@@ -198,17 +205,17 @@ let timed = false;
 /// How many "Delete everything" have been confirmed here and are not through: a sync that still runs is let end first.
 let confirmedHere = 0;
 /// Whether a closing request may still arrive at the store. Until it cannot, no recording here goes for one in Drive.
-async function mayClose(): Promise<boolean> {
+async function mayClose(drive: Drive): Promise<boolean> {
   if (confirmedHere) return true;
   const asked = async () => {
-    const s = await confirmStore();
+    const s = await confirmStore(drive);
     clock = Math.max(clock, s.time);
     return Object.values(s.asks).some((until) => until >= clock);
   };
   if (!(await asked())) return false;
   if (timed) return true;
   timed = true;
-  await api.touch(loadDriveState().storeId!);
+  await drive.touch(loadDriveState().storeId!);
   return asked();
 }
 
@@ -216,31 +223,30 @@ const MAX_LISTS = 7;
 /// Carry a confirmed "Delete everything" through: every file goes, the store last, so that any device can finish what
 /// another began. `known`: files this device knows of. Done only when Drive says that the store is gone, after a list that
 /// showed it being emptied and nothing else; a list can be out of date, so it is asked for again.
-async function empty(store: string, known: string[] = []) {
+async function empty(drive: Drive, store: string, known: string[] = []) {
   const erased = new Set<string>();
   const failed = new Set<string>();
   const erase = async (id: string) => {
     try {
-      await api.remove(id);
+      await drive.remove(id);
       erased.add(id);
       failed.delete(id);
     } catch (e) {
-      if (!(e instanceof DriveError) || ['auth', 'offline'].includes(e.kind))
+      if (!(e instanceof DriveError) || e.signedOut || e.kind === 'offline')
         throw e;
       failed.add(id);
     }
   };
   const close = async (s: api.Store) => {
-    const asked = await api.ask(s);
-    if (!asked) return;
-    const { refused, unknown } = await api.closeStore(s.id, asked.ends);
+    if ((await drive.ask(s)) === null) return;
+    const { refused, unknown } = await drive.closeStore(s.id);
     if (refused?.kind !== 'notfound' && (refused ?? unknown))
       throw refused ?? unknown;
   };
   let wait = 0;
   for (let n = 0; n < MAX_LISTS && !failed.size; n++) {
-    const now = await api.store(store);
-    const d = await api.listAll();
+    const now = await drive.store(store);
+    const d = await drive.listAll();
     // two devices that began at the same moment made a store each: both are emptied
     if (now)
       for (const s of d.stores)
@@ -259,28 +265,31 @@ async function empty(store: string, known: string[] = []) {
       await erase(store);
     else await api.pause(wait++);
   }
-  const { all } = await api.listAll();
+  const { all } = await drive.listAll();
   throw new DriveError(
     'other',
     `Some files were not deleted (${all.filter((id) => !erased.has(id)).length} left).`,
   );
 }
 /// The store is gone for good: a session whose recording was only there does not point to it any more.
-async function cutLinks(store: string) {
+async function cutLinks(drive: Drive, store: string) {
   const { items } = loadDriveState();
   for (const i of (await look()).items) {
     const e = items[keyOf('recording', i.rec)];
     if (!i.link || i.blob !== undefined || !e?.stores.length) continue;
     if (e.stores.some((s) => s !== store)) continue;
-    if (e.file && (await api.alive(e.file))) continue;
-    await cutLink(i.id, i.rec);
+    if (e.file && (await drive.alive(e.file))) continue;
+    await cutLink(drive, i.id, i.rec);
   }
 }
-/// Drive is empty: this browser lets go of it. What was in it does not go up again by itself; what was saved for Drive
-/// and never sent still does, a goal edited since too.
-async function unlink(store: string) {
-  await revokeToken();
-  const { items: all, wiping } = loadDriveState();
+/// Drive is empty: the note goes, and this browser lets go of the store if it is its own. What was in it does not go up
+/// again by itself; what was saved for Drive and never sent still does, a goal edited since too. True: it was its own.
+async function unlink(drive: Drive, store: string): Promise<boolean> {
+  await cutLinks(drive, store);
+  drive.check();
+  dropWipe(store);
+  const { storeId, items: all, wiping } = loadDriveState();
+  if (storeId !== store) return false;
   const goal = loadGoal();
   const items = Object.fromEntries(
     Object.entries(all).map(([key, e]) => {
@@ -302,6 +311,8 @@ async function unlink(store: string) {
   if (wiping || Object.keys(items).length)
     saveDriveState({ ...emptyState(), items, ...(wiping ? { wiping } : {}) });
   else clearDriveState();
+  await drive.revoke();
+  return true;
 }
 
 const setWipe = (store: string, f: (w: Wipe) => Wipe | null) =>
@@ -313,22 +324,25 @@ const setWipe = (store: string, f: (w: Wipe) => Wipe | null) =>
     else delete s.wiping;
   });
 export const dropWipe = (store: string) => void setWipe(store, () => null);
-const accountNow = async () => fingerprint(await api.account());
+const accountNow = async (drive: Drive) => fingerprint(await drive.account());
 /// Whether Drive heard of a confirmed "Delete everything": its flag in the store decides, and nothing else.
 /// - `away`: the store is not in this account, or nobody can say whose it is. Nothing is known.
 /// - `waits`: it has not, and the request may still arrive.
 /// - `no`: it has not, and no longer can: Google does not take that token any more. The note is dropped; nothing was
 ///   deleted, and the person can confirm again.
 /// - `yes`: it has, or the store is gone already. It is carried through.
-async function heard(store: string): Promise<'away' | 'waits' | 'no' | 'yes'> {
+async function heard(
+  drive: Drive,
+  store: string,
+): Promise<'away' | 'waits' | 'no' | 'yes'> {
   const w = loadDriveState().wiping?.[store];
   if (!w) return 'away';
-  let s = await api.store(store);
+  let s = await drive.store(store);
   // a store that is there says itself whose it is
-  if (!s && w.account !== (await accountNow())) return 'away';
+  if (!s && w.account !== (await accountNow(drive))) return 'away';
   if (s && !s.closing && !w.sure) {
-    const { time } = (await api.touch(store)) ?? { time: 0 };
-    s = await api.store(store);
+    const { time } = (await drive.touch(store)) ?? { time: 0 };
+    s = await drive.store(store);
     if (s && !s.closing) {
       if (time <= w.until) return 'waits';
       dropWipe(store);
@@ -350,56 +364,52 @@ export async function clearHere(): Promise<number> {
 }
 /// Go on with every "Delete everything" that was confirmed here. True: the one for the store of this browser is complete,
 /// and there is nothing to sync with.
-async function resume(): Promise<boolean> {
+async function resume(drive: Drive): Promise<boolean> {
   let done = false;
   for (const store of Object.keys(loadDriveState().wiping ?? {})) {
-    const said = await heard(store).catch((e) => {
+    const said = await heard(drive, store).catch((e) => {
       // the account is unknown for now: only this note waits
-      if (e instanceof DriveError && !['auth', 'offline'].includes(e.kind))
+      if (e instanceof DriveError && !e.signedOut && e.kind !== 'offline')
         return 'away';
       throw e;
     });
     if (said !== 'yes') continue;
     await clearHere();
-    await empty(store);
-    await cutLinks(store);
-    dropWipe(store);
-    if (loadDriveState().storeId !== store) continue;
-    await unlink(store);
-    done = true;
+    await empty(drive, store);
+    if (await unlink(drive, store)) done = true;
   }
   return done;
 }
 
 /// Erase what was sent while its store was being emptied.
-async function sweep(d: api.Folder) {
-  for (const id of d.strays) await api.remove(id);
+async function sweep(drive: Drive, d: api.Folder) {
+  for (const id of d.strays) await drive.remove(id);
 }
 /// Make sure this is the store this browser belongs to; a new browser joins the one it finds, or starts one. False: a
 /// "Delete everything" of this browser is now complete, and there is nothing to sync with.
-async function open(): Promise<boolean> {
-  if (await resume()) return false;
+async function open(drive: Drive): Promise<boolean> {
+  if (await resume(drive)) return false;
   const { storeId, allowSwitch } = loadDriveState();
-  let d = await api.listAll(storeId);
+  let d = await drive.listAll(storeId);
   if (d.stores.some((s) => s.id === storeId && s.closing))
-    updateDriveState((s) => {
+    remember(drive, (s) => {
       s.away = 'emptied';
     });
   for (const s of d.stores)
-    if (s.closing && (await api.store(s.id))) await empty(s.id);
-  if (d.stores.some((s) => s.closing)) d = await api.listAll(storeId);
-  await sweep(d);
+    if (s.closing && (await drive.store(s.id))) await empty(drive, s.id);
+  if (d.stores.some((s) => s.closing)) d = await drive.listAll(storeId);
+  await sweep(drive, d);
   const there: string[] = [];
   for (const { id } of d.stores)
-    if (!(await api.store(id))?.closing) there.push(id);
+    if (!(await drive.store(id))?.closing) there.push(id);
   if (storeId && !there.includes(storeId)) {
     // the list showed it, and now it is closing or gone: that happened in between
     const known =
       loadDriveState().away === 'emptied' ||
       d.stores.some((s) => s.id === storeId);
-    if (known) await cutLinks(storeId);
+    if (known) await cutLinks(drive, storeId);
     if (!allowSwitch) throw known ? emptied() : otherStore();
-    updateDriveState((s) => {
+    remember(drive, (s) => {
       delete s.storeId;
       s.moveDeclined = false;
       const g = loadGoal();
@@ -410,8 +420,8 @@ async function open(): Promise<boolean> {
   const id =
     loadDriveState().storeId ??
     there.sort()[0] ??
-    (await api.note({ kind: 'store' }));
-  updateDriveState((s) => {
+    (await drive.note({ kind: 'store' }));
+  remember(drive, (s) => {
     s.storeId = id;
     s.allowSwitch = false;
   });
@@ -422,28 +432,29 @@ async function open(): Promise<boolean> {
 /// it, nothing is deleted, here or there. A `DriveError` means that it did not get there: nothing was deleted. Any other
 /// error means that this is not known yet, or that this browser could not be emptied: it goes on at the next sync.
 /// `left`: Drive could not be emptied yet; the next sync goes on with it.
-export const wipe = (here: Confirmed) => {
+export const wipe = (drive: Drive, here: Confirmed) => {
   confirmedHere++;
-  return exclusive(async (): Promise<{ sessions: number; left?: unknown }> => {
+  return exclusive(drive, async (): Promise<{
+    sessions: number;
+    left?: unknown;
+  }> => {
     const known = loadDriveState().storeId;
     let store: string;
     if (known && loadDriveState().wiping?.[known]) {
       setWipe(known, (w) => ({ ...w, here: merged(w.here, here) }));
-      store = await again(known).catch((e) => {
+      store = await again(drive, known).catch((e) => {
         // whether the first one was heard is still not known
         throw isOpen(e) ? unanswered() : e;
       });
-    } else store = await commit(await mine(known), here);
+    } else store = await commit(drive, await mine(drive, known), here);
     setWipe(store, (w) => ({ ...w, sure: true }));
     const files = Object.values(loadDriveState().items).flatMap((e) =>
       e.file && e.stores.includes(store) ? [e.file] : [],
     );
     const sessions = await clearHere().catch(clearHere);
     try {
-      await empty(store, files);
-      await cutLinks(store);
-      dropWipe(store);
-      await unlink(store);
+      await empty(drive, store, files);
+      await unlink(drive, store);
       return { sessions };
     } catch (left) {
       return { sessions, left };
@@ -453,28 +464,32 @@ export const wipe = (here: Confirmed) => {
 const unanswered = () => new Error('Google Drive did not answer.');
 const isOpen = (e: unknown) => e instanceof DriveError && e.kind !== 'account';
 /// The store of this browser; it joins or starts one where it has none.
-async function mine(known?: string): Promise<api.Store> {
-  let s = known ? await api.store(known) : null;
+async function mine(drive: Drive, known?: string): Promise<api.Store> {
+  let s = known ? await drive.store(known) : null;
   if (!s) {
-    await open();
-    s = await api.store(loadDriveState().storeId!);
+    await open(drive);
+    s = await drive.store(loadDriveState().storeId!);
   }
   if (!s) throw emptied();
   return s;
 }
 /// Confirmed once more while the first is not finished: what was confirmed then and now is in its note.
-async function again(store: string): Promise<string> {
-  const s = await api.store(store);
+async function again(drive: Drive, store: string): Promise<string> {
+  const s = await drive.store(store);
   const { here } = loadDriveState().wiping?.[store] ?? {};
-  if (s) return commit(s, here);
-  if ((await heard(store)) === 'away') throw otherStore();
+  if (s) return commit(drive, s, here);
+  if ((await heard(drive, store)) === 'away') throw otherStore();
   return store;
 }
 /// Get the flag into the store, and return only when it is there. The note is written before the request goes out; an
 /// earlier request that may still arrive keeps its own.
-async function commit(s: api.Store, here?: Confirmed): Promise<string> {
+async function commit(
+  drive: Drive,
+  s: api.Store,
+  here?: Confirmed,
+): Promise<string> {
   const before = loadDriveState().wiping?.[s.id];
-  const account = before?.account ?? (await accountNow());
+  const account = before?.account ?? (await accountNow(drive));
   const write = (until: number) => {
     updateDriveState((x) => {
       (x.wiping ??= {})[s.id] = {
@@ -486,22 +501,22 @@ async function commit(s: api.Store, here?: Confirmed): Promise<string> {
     return s.id;
   };
   if (s.closing) return write(0);
-  let own: Awaited<ReturnType<typeof api.ask>> = null;
-  for (const x of (await api.listAll(s.id)).stores) {
+  let own: number | null = null;
+  for (const x of (await drive.listAll(s.id)).stores) {
     if (x.closing) continue;
-    const asked = await api.ask(x);
+    const asked = await drive.ask(x);
     if (x.id === s.id) own = asked;
   }
   // closed or emptied by another device a moment ago
-  if (!own) return write(0);
-  write(own.until);
-  const { refused, unknown } = await api.closeStore(s.id, own.ends);
+  if (own === null) return write(0);
+  write(own);
+  const { refused, unknown } = await drive.closeStore(s.id);
   if (refused && refused.kind !== 'notfound') {
     setWipe(s.id, () => before ?? null);
     throw refused;
   }
   if (!unknown) return s.id;
-  const said = await heard(s.id).catch((e) => {
+  const said = await heard(drive, s.id).catch((e) => {
     throw e instanceof DriveError ? unanswered() : e;
   });
   if (said === 'no') throw unknown;
@@ -523,8 +538,11 @@ const MAX_ROUNDS = 12;
 const MAX_WAITS = 3;
 
 /// `move`: the person chose Move. What is here is chosen only after Drive has said what was taken out of it.
-export const runSync = (opts: { allowAudio: boolean; move?: boolean }) =>
-  exclusive(async (): Promise<SyncSummary> => {
+export const runSync = (
+  drive: Drive,
+  opts: { allowAudio: boolean; move?: boolean },
+) =>
+  exclusive(drive, async (): Promise<SyncSummary> => {
     const sum: SyncSummary = {
       pushed: 0,
       pulled: 0,
@@ -537,16 +555,16 @@ export const runSync = (opts: { allowAudio: boolean; move?: boolean }) =>
     clock = 0;
     timed = false;
     try {
-      if (!(await open())) return sum;
-      await rounds(opts, sum);
+      if (!(await open(drive))) return sum;
+      await rounds(drive, opts, sum);
     } catch (e) {
       if (e instanceof DriveError && ['account', 'emptied'].includes(e.kind))
-        updateDriveState((s) => {
+        remember(drive, (s) => {
           s.away = e.kind === 'emptied' ? 'emptied' : 'unknown';
         });
       throw e;
     }
-    updateDriveState((s) => {
+    remember(drive, (s) => {
       delete s.away;
       s.lastSyncAt = Date.now();
       delete s.lastError;
@@ -555,6 +573,7 @@ export const runSync = (opts: { allowAudio: boolean; move?: boolean }) =>
   });
 
 async function rounds(
+  drive: Drive,
   opts: { allowAudio: boolean; move?: boolean },
   sum: SyncSummary,
 ) {
@@ -567,18 +586,18 @@ async function rounds(
   let late = 0;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const { storeId } = loadDriveState();
-    const d = await api.listAll(storeId);
+    const d = await drive.listAll(storeId);
     if (
       !d.stores.some((s) => s.id === storeId) ||
       d.stores.some((s) => s.closing)
     ) {
-      await sweep(d);
+      await sweep(drive, d);
       throw emptied();
     }
-    await addSums(d.files);
+    await addSums(drive, d.files);
     const stores = d.stores.map((s) => s.id);
     const here = await look(d.files.filter((f) => f.kind === 'recording'));
-    updateDriveState((s) => {
+    remember(drive, (s) => {
       s.items = reconcile(s.items, d, here.gone, stores);
       const g = here.goal;
       const e = g && s.items[keyOf('goal', g.id)];
@@ -603,7 +622,8 @@ async function rounds(
     for (const s of steps) {
       done.add(JSON.stringify(s));
       try {
-        await carry(s, sum, sent);
+        drive.check();
+        await carry(drive, s, sum, sent);
       } catch (e) {
         if (e instanceof DriveError && e.kind !== 'notfound') throw e;
         if (e instanceof DriveError) continue; // taken away by another device
@@ -615,13 +635,13 @@ async function rounds(
   }
 }
 /// Recordings of one size are told apart by their checksum. Drive gives it "if available"; else the file is read.
-async function addSums(files: DriveFile[]) {
+async function addSums(drive: Drive, files: DriveFile[]) {
   const all = files.filter((f) => f.kind === 'recording' && !f.out);
   const here = [...(await stored()).blobs.values()];
   const sizes = [...all, ...here].map((x) => x.size);
   for (const f of all)
     if (!f.sha && sizes.filter((n) => n === f.size).length > 1)
-      f.sha = await sumOf(`file ${f.file}`, () => api.download(f.file)).catch(
+      f.sha = await sumOf(`file ${f.file}`, () => drive.download(f.file)).catch(
         (e) => {
           if (e instanceof DriveError && e.kind === 'notfound')
             return undefined;
@@ -643,6 +663,7 @@ interface Change {
 /// Change saved sessions and their recordings in one transaction, unless they were deleted for good. `f` gets what is
 /// there now, in the order of `ids`, and says what each becomes.
 async function changeRows(
+  drive: Drive,
   ids: string[],
   f: (...now: Now[]) => (Change | undefined)[] | undefined,
 ) {
@@ -661,6 +682,7 @@ async function changeRows(
       blob: await audio.get(id),
       gone,
     });
+  drive.check();
   const to = ids.some((id) => gone('progress', id)) ? [] : (f(...now) ?? []);
   for (const [n, c] of to.entries()) {
     if (c?.row) await sessions.put(c.row);
@@ -700,7 +722,12 @@ const rekey = (from: string, to: string | null) =>
     if (e && !e.file && !e.stores.length) delete items[from];
   });
 
-async function carry(s: Step, sum: SyncSummary, sent: Set<string>) {
+async function carry(
+  drive: Drive,
+  s: Step,
+  sum: SyncSummary,
+  sent: Set<string>,
+) {
   switch (s.do) {
     case 'forget':
       if (s.kind === 'goal') {
@@ -710,49 +737,49 @@ async function carry(s: Step, sum: SyncSummary, sent: Set<string>) {
       sum.removed++;
       return;
     case 'adopt':
-      return adopt(s);
+      return adopt(drive, s);
     case 'split':
-      return split(s);
+      return split(drive, s);
     case 'relabel':
-      await changeRows([s.id], ({ row, blob }) => {
+      await changeRows(drive, [s.id], ({ row, blob }) => {
         if (!blob || recordingOf(s.id, row, blob) !== s.from) return;
         const b = as(s.id, s.to, blob);
         return [{ row: row && withAudio(row, metaOf(s.id, b, null)), blob: b }];
       });
       return void rekey(keyOf('recording', s.from), keyOf('recording', s.to));
     case 'link':
-      return changeRows([s.id], ({ row, blob, gone }) => {
+      return changeRows(drive, [s.id], ({ row, blob, gone }) => {
         const rec = blob ? recordingOf(s.id, row, blob) : s.to?.id;
         if (!row || !rec || gone('recording', rec)) return;
         if (blob ? row.audio : !s.to) return;
         return [{ row: withAudio(row, metaOf(s.id, blob, s.to)) }];
       });
     case 'unlink':
-      if (s.file && (await api.alive(s.file))) return;
-      return cutLink(s.id, s.rec);
+      if (s.file && (await drive.alive(s.file))) return;
+      return cutLink(drive, s.id, s.rec);
     case 'release':
-      return release(s.id, s.of);
+      return release(drive, s.id, s.of);
     case 'mark':
-      if (await api.alive(s.keep)) await note(s.mark);
+      if (await drive.alive(s.keep)) await note(drive, s.mark);
       return;
     case 'erase':
-      if (s.keep && !(await api.alive(s.keep))) return;
-      if (s.unless && (await api.alive(s.unless))) return;
-      return erase(s.files, s.why, s.mark);
+      if (s.keep && !(await drive.alive(s.keep))) return;
+      if (s.unless && (await drive.alive(s.unless))) return;
+      return erase(drive, s.files, s.why, s.mark);
     case 'fetch':
-      return fetchItem(s, sum);
+      return fetchItem(drive, s, sum);
     case 'send':
-      return send(s, sum, sent);
+      return send(drive, s, sum, sent);
     case 'check':
-      return void (await check(s));
+      return void (await check(drive, s));
     case 'write-goal': {
-      if ((await api.alive(s.file))?.hash !== s.base) return;
+      if ((await drive.alive(s.file))?.hash !== s.base) return;
       const o = await outgoing('goal', s.id, s.id);
       if (!o) return;
       for (let i = 0; i < 2; i++) {
-        await api.upload(s.file, o.props, o.bytes, true);
-        if (api.sameBytes(await api.download(s.file), o.bytes)) {
-          sure(keyOf('goal', s.id), s.file, o.props);
+        await drive.upload(s.file, o.props, o.bytes, true);
+        if (api.sameBytes(await drive.download(s.file), o.bytes)) {
+          sure(drive, keyOf('goal', s.id), s.file, o.props);
           sum.pushed++;
           return;
         }
@@ -763,17 +790,19 @@ async function carry(s: Step, sum: SyncSummary, sent: Set<string>) {
 }
 
 const inStore = () => ({ in: loadDriveState().storeId });
-const note = (m: DriveMark) => api.note({ kind: 'mark', ...m, ...inStore() });
+const note = (drive: Drive, m: DriveMark) =>
+  drive.note({ kind: 'mark', ...m, ...inStore() });
 /// Erase files in Drive. Each file says so itself first, then the mark, so that any device can finish it, and nothing that
 /// asks for the file still counts on it.
 async function erase(
+  drive: Drive,
   files: string[],
   why?: 'deleted' | 'removed',
   mark?: DriveMark,
 ) {
-  if (why) for (const f of files) await api.announce(f, why);
-  if (mark) await note(mark);
-  for (const f of files) await api.remove(f);
+  if (why) for (const f of files) await drive.announce(f, why);
+  if (mark) await note(drive, mark);
+  for (const f of files) await drive.remove(f);
 }
 
 /// What a row says of its recording: the one stored here, or the one in Drive.
@@ -792,10 +821,10 @@ function metaOf(
 }
 
 /// A session goes on under another id. Its recording comes along; a second one gets a session of its own.
-async function adopt(s: Step & { do: 'adopt' }) {
-  if (s.keep && !(await api.alive(s.keep))) return;
+async function adopt(drive: Drive, s: Step & { do: 'adopt' }) {
+  if (s.keep && !(await drive.alive(s.keep))) return;
   let alone = false;
-  await changeRows([s.id, s.into, s.own], (from, to, own) => {
+  await changeRows(drive, [s.id, s.into, s.own], (from, to, own) => {
     const { row, blob } = from;
     const target = to.row && !isDamaged(to.row) ? to.row : undefined;
     const readable = row && !isDamaged(row) ? row : undefined;
@@ -840,9 +869,12 @@ const sameSound = (a: AudioRecord, b: AudioRecord) =>
   a.rate === b.rate && api.sameBytes(pcmBytes(a.pcm), pcmBytes(b.pcm));
 
 /// A session has two recordings: the one here, or one in Drive (`with`), goes to a session of its own.
-async function split({ id, own, with: file }: Step & { do: 'split' }) {
+async function split(
+  drive: Drive,
+  { id, own, with: file }: Step & { do: 'split' },
+) {
   let alone = false;
-  await changeRows([id, own], ({ row, blob }, other) => {
+  await changeRows(drive, [id, own], ({ row, blob }, other) => {
     if (!row || isDamaged(row) || other.blob) return;
     const rec = recordingOf(id, row, blob);
     const its = file ? rec === file.id : true;
@@ -861,29 +893,29 @@ async function split({ id, own, with: file }: Step & { do: 'split' }) {
 }
 
 /// A session does not point to a recording that is nowhere; one kept without results goes with it.
-const cutLink = (id: string, rec: string) =>
-  changeRows([id], ({ row, blob }) => {
+const cutLink = (drive: Drive, id: string, rec: string) =>
+  changeRows(drive, [id], ({ row, blob }) => {
     if (!row?.audio || blob || recordingOf(id, row) !== rec) return;
     return [{ row: isRecordingOnly(row) ? null : withAudio(row) }];
   });
 
 /// A recording here goes only after Drive has shown one that sounds the same (`plan.ts`), in a store that nobody is
 /// emptying or may be about to, and that very file is still there: it is asked for last, right before the transaction.
-async function release(id: string, of: DriveFile) {
-  if ((await mayClose()) || !(await api.alive(of.file))) return;
-  await changeRows([id], ({ row, blob }) => {
+async function release(drive: Drive, id: string, of: DriveFile) {
+  if ((await mayClose(drive)) || !(await drive.alive(of.file))) return;
+  await changeRows(drive, [id], ({ row, blob }) => {
     if (!row?.audio || !blob || recordingOf(id, row, blob) !== of.id) return;
     return [{ row: withAudio(row, metaOf(id, blob, null)), blob: null }];
   });
 }
 
-async function fetchGoal(from: DriveFile, sum: SyncSummary) {
-  const f = await api.alive(from.file);
+async function fetchGoal(drive: Drive, from: DriveFile, sum: SyncSummary) {
+  const f = await drive.alive(from.file);
   const before = loadGoal();
   const text = before && goalText(before);
   if (!f || (text && fingerprint(text) === f.hash)) return;
   const fresh = parseGoal(
-    JSON.parse(new TextDecoder().decode(await api.download(f.file))),
+    JSON.parse(new TextDecoder().decode(await drive.download(f.file))),
   );
   if (fresh?.id !== f.id || fingerprint(goalText(fresh)) !== f.hash)
     throw new Error('The goal in Google Drive is damaged.');
@@ -904,17 +936,21 @@ async function fetchGoal(from: DriveFile, sum: SyncSummary) {
     });
   }
   saveGoal(fresh);
-  setEntry(keyOf('goal', f.id), (e) => {
+  setEntry(drive, keyOf('goal', f.id), (e) => {
     e.agreed = f.hash;
   });
   reloadGoal();
   sum.pulled++;
 }
-async function fetchItem(s: Step & { do: 'fetch' }, sum: SyncSummary) {
+async function fetchItem(
+  drive: Drive,
+  s: Step & { do: 'fetch' },
+  sum: SyncSummary,
+) {
   const f = s.from;
-  if (f.kind === 'goal') return fetchGoal(f, sum);
-  const fresh = parseRow(await api.download(f.file), f.id);
-  await changeRows([f.id], ({ row, blob, gone }) => {
+  if (f.kind === 'goal') return fetchGoal(drive, f, sum);
+  const fresh = parseRow(await drive.download(f.file), f.id);
+  await changeRows(drive, [f.id], ({ row, blob, gone }) => {
     if (row && !isDamaged(row)) return;
     const there = s.link && !gone('recording', s.link.id) ? s.link : null;
     const audio = metaOf(f.id, blob, there);
@@ -973,6 +1009,7 @@ const mismatch = () =>
 /// hear of it, and a retry asks for this very file. The file names its store: if that is emptied meanwhile, the file goes
 /// too, here or at the next sync of any device.
 async function send(
+  drive: Drive,
   s: Step & { do: 'send' },
   sum: SyncSummary,
   sent: Set<string>,
@@ -981,60 +1018,60 @@ async function send(
   for (let i = 0; i < 2; i++) {
     const e = loadDriveState().items[key];
     if (e?.file) {
-      const there = await api.alive(e.file);
+      const there = await drive.alive(e.file);
       if (!there && !e.unsure) {
         // it was there and is gone: not sent again by itself. Move offers it, and a later list may say why it went
-        setEntry(key, (x) => {
+        setEntry(drive, key, (x) => {
           delete x.want;
           delete x.explicit;
         });
         return;
       }
       if (there) {
-        if (!e.unsure || (await check({ ...s, file: e.file })))
+        if (!e.unsure || (await check(drive, { ...s, file: e.file })))
           return void sent.add(e.file);
       }
     }
     const o = await outgoing(s.kind, s.id, s.of);
     if (!o) return;
-    const file = await api.generateId();
+    const file = await drive.generateId();
     const { storeId } = loadDriveState();
     const knows = (x: Entry) => {
       if (storeId && !x.stores.includes(storeId)) x.stores.push(storeId);
     };
-    setEntry(key, (x) => {
+    setEntry(drive, key, (x) => {
       Object.assign(x, { want: true, file, unsure: true });
       knows(x);
     });
     // Drive is told of the recording that is to follow, so it has to hear of its delete
     if (o.props.kind === 'progress' && o.props.awaits)
-      setEntry(keyOf('recording', o.props.awaits), knows);
-    await api.upload(file, o.props, o.bytes).catch((err) => {
+      setEntry(drive, keyOf('recording', o.props.awaits), knows);
+    await drive.upload(file, o.props, o.bytes).catch((err) => {
       if (!(err instanceof DriveError && err.kind === 'exists')) throw err;
     });
-    if (api.sameBytes(await api.download(file), o.bytes)) {
+    if (api.sameBytes(await drive.download(file), o.bytes)) {
       try {
-        await confirmStore();
+        await confirmStore(drive);
       } catch (err) {
         if (err instanceof DriveError && err.kind === 'emptied') {
-          await api.remove(file);
-          await sweep(await api.listAll(loadDriveState().storeId));
+          await drive.remove(file);
+          await sweep(drive, await drive.listAll(loadDriveState().storeId));
         }
         throw err;
       }
-      sure(key, file, o.props);
+      sure(drive, key, file, o.props);
       sent.add(file);
       sum.pushed++;
       return;
     }
-    await api.remove(file);
+    await drive.remove(file);
   }
   throw mismatch();
 }
 /// Files that Drive has shown by their id in this sync, with the right content.
 const confirmed = new Set<string>();
-const sure = (key: string, file: string, p: api.FileProps) =>
-  setEntry(key, (e) => {
+const sure = (drive: Drive, key: string, file: string, p: api.FileProps) =>
+  setEntry(drive, key, (e) => {
     if (e.file !== file) return;
     confirmed.add(file);
     delete e.unsure;
@@ -1042,26 +1079,29 @@ const sure = (key: string, file: string, p: api.FileProps) =>
   });
 
 /// Compare what this device sent with the copy here. False: it arrived damaged, is erased and has to be sent anew.
-async function check(s: {
-  kind: Kind;
-  id: string;
-  of: string;
-  file: string;
-}): Promise<boolean> {
+async function check(
+  drive: Drive,
+  s: {
+    kind: Kind;
+    id: string;
+    of: string;
+    file: string;
+  },
+): Promise<boolean> {
   const key = keyOf(s.kind, s.id);
   const mine = () => {
     const e = loadDriveState().items[key];
     return e?.file === s.file && !!e.unsure;
   };
-  const bytes = await api.download(s.file);
+  const bytes = await drive.download(s.file);
   const o = await outgoing(s.kind, s.id, s.of);
   if (!o || !mine()) return true;
   if (api.sameBytes(bytes, o.bytes)) {
-    sure(key, s.file, o.props);
+    sure(drive, key, s.file, o.props);
     return true;
   }
-  await api.remove(s.file);
-  setEntry(key, (e) => {
+  await drive.remove(s.file);
+  setEntry(drive, key, (e) => {
     if (e.file !== s.file) return;
     delete e.file;
     delete e.unsure;
@@ -1102,7 +1142,7 @@ export async function pendingCount(allowAudio: boolean): Promise<number> {
 }
 
 /// Whether everything here is in Drive now: each file is asked for by its id, unless this sync has just done that.
-export async function allInDrive(): Promise<boolean> {
+export async function allInDrive(drive: Drive): Promise<boolean> {
   const { items: entries } = loadDriveState();
   const { items, goal } = await look();
   const keys = items
@@ -1119,7 +1159,7 @@ export async function allInDrive(): Promise<boolean> {
   const ask = files.filter((f) => !f || !confirmed.has(f));
   while (ask.length)
     for (const there of await Promise.all(
-      ask.splice(0, 8).map((f) => (f ? api.alive(f) : null)),
+      ask.splice(0, 8).map((f) => (f ? drive.alive(f) : null)),
     ))
       if (!there) return false;
   return true;
@@ -1215,9 +1255,9 @@ export interface RemoteItem {
   of: string;
   bytes: number;
 }
-const listed = () => api.listAll(loadDriveState().storeId);
+const listed = (drive: Drive) => drive.listAll(loadDriveState().storeId);
 export async function listRemoteItems(): Promise<RemoteItem[]> {
-  const { items, recordings } = liveFiles(await listed());
+  const { items, recordings } = liveFiles(await listed(api.connect()));
   return [
     ...items.flatMap((f) =>
       f.kind === 'progress'
@@ -1257,7 +1297,7 @@ export async function recordingPlaces(): Promise<{
     e.up && kindOf(key) === 'recording' ? [idOf(key)] : [],
   );
   if (hasToken() && navigator.onLine) {
-    const d = await listed();
+    const d = await listed(api.connect());
     if (storeId && !d.stores.some((s) => s.id === storeId)) throw otherStore();
     there = [...liveFiles(d).recordings.values()].flat().map((f) => f.id);
   }
@@ -1270,10 +1310,10 @@ export async function recordingPlaces(): Promise<{
 
 /// Delete files from Drive only. Each leaves a mark, so that no device sends them again; copies on devices stay.
 /// Returns how many recordings or sessions went.
-export const takeOut = (which: { kind: ItemKind; id?: string }) =>
-  exclusive(async (): Promise<number> => {
-    if (!(await open())) return 0;
-    const d = await listed();
+export const takeOut = (drive: Drive, which: { kind: ItemKind; id?: string }) =>
+  exclusive(drive, async (): Promise<number> => {
+    if (!(await open(drive))) return 0;
+    const d = await listed(drive);
     const { items, recordings } = liveFiles(d);
     const wanted = d.files.filter(
       (f) =>
@@ -1282,7 +1322,7 @@ export const takeOut = (which: { kind: ItemKind; id?: string }) =>
     if (which.id !== undefined && !wanted.length) {
       const { file } =
         loadDriveState().items[keyOf(which.kind, which.id)] ?? {};
-      const f = file && (await api.alive(file)); // an old list
+      const f = file && (await drive.alive(file)); // an old list
       if (!f) throw new DriveError('notfound', 'Not found in Google Drive.');
       wanted.push(f);
     }
@@ -1294,13 +1334,17 @@ export const takeOut = (which: { kind: ItemKind; id?: string }) =>
         recordings.get(f.id)?.every((r) => wanted.includes(r)),
     );
     for (const f of [...rows, ...wanted]) {
-      await erase([f.file], 'removed', removal(f));
-      updateDriveState(({ items: mine }) => {
+      // no longer "in Drive", even if this is stopped before the answer
+      remember(drive, ({ items: mine }) => {
+        for (const e of Object.values(mine)) if (e.file === f.file) delete e.up;
+      });
+      await erase(drive, [f.file], 'removed', removal(f));
+      remember(drive, ({ items: mine }) => {
         for (const [key, { stores, file }] of Object.entries(mine))
           if (file === f.file) mine[key] = { stores };
       });
     }
-    updateDriveState((s) => {
+    remember(drive, (s) => {
       s.moveDeclined = false; // Move is the way back
     });
     return wanted.length;
@@ -1311,12 +1355,13 @@ export async function fetchRemote(
   kind: ItemKind,
   id: string,
 ): Promise<Uint8Array> {
-  const { items, recordings } = liveFiles(await listed());
+  const drive = api.connect();
+  const { items, recordings } = liveFiles(await listed(drive));
   const f = [...items, ...[...recordings.values()].flat()].find(
     (x) => x.kind === kind && x.id === id,
   );
   if (!f) throw new DriveError('notfound', 'Not found in Google Drive.');
-  const bytes = await api.download(f.file);
+  const bytes = await drive.download(f.file);
   if (kind === 'recording') checkRecordingBytes(bytes);
   else parseRow(bytes, id);
   return bytes;

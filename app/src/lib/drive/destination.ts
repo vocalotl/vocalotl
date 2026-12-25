@@ -20,7 +20,8 @@ import {
 } from '../storage';
 import { storageSettings } from '../settingsStore.svelte';
 import { DriveError, isDriveError } from './errors';
-import { hasToken, loadGis, requestToken, revokeToken } from './gis';
+import { connect, type Drive } from './api';
+import { hasToken, loadGis, requestToken, signInNow } from './gis';
 import { loadDriveState, updateDriveState } from './state';
 import { driveUi, refreshDriveUi } from './store.svelte';
 import {
@@ -76,8 +77,10 @@ let again = false;
 /// the state the Settings row shows; this never throws.
 export async function syncNow(opts: {
   interactive?: boolean;
-  /// The person chose Move.
+  /// The person chose Move: done only when Drive has everything.
   move?: boolean;
+  /// The sign-in of the click, where there was one.
+  drive?: Drive;
 } = {}): Promise<SyncOutcome> {
   while (inflight) await inflight.catch(() => {});
   const run = syncOnce(opts);
@@ -102,19 +105,24 @@ export async function resumeHere() {
 async function syncOnce(opts: {
   interactive?: boolean;
   move?: boolean;
+  drive?: Drive;
 }): Promise<SyncOutcome> {
   driveUi.busy = true;
+  let { drive } = opts;
   try {
     await resumeHere();
-    if (!hasToken()) {
+    if (!drive && !hasToken()) {
       if (!opts.interactive) return 'needs-sign-in';
       await signIn();
     }
+    drive ??= connect();
     if (!navigator.onLine) throw new DriveError('offline', 'You are offline.');
-    await runSync({
+    await runSync(drive, {
       allowAudio: storageSettings.keepRecordings,
       move: opts.move,
     });
+    if (opts.move && !(await allInDrive(drive).catch(() => false)))
+      return 'failed';
     return 'done';
   } catch (e) {
     const err = isDriveError(e)
@@ -125,13 +133,11 @@ async function syncOnce(opts: {
       await refreshDriveUi();
       return 'failed';
     }
-    if (err.kind !== 'auth' && err.kind !== 'popup-closed')
-      updateDriveState((s) => {
-        s.lastError = { kind: err.kind, message: err.message };
-      });
-    return err.kind === 'auth' || err.kind === 'popup-closed'
-      ? 'needs-sign-in'
-      : 'failed';
+    if (err.signedOut || err.kind === 'popup-closed') return 'needs-sign-in';
+    updateDriveState((s) => {
+      s.lastError = { kind: err.kind, message: err.message };
+    });
+    return 'failed';
   } finally {
     driveUi.busy = false;
     await refreshDriveUi();
@@ -204,11 +210,13 @@ export async function dismissConflicts() {
 /// Sign out of this browser: the token is revoked (Google removes this app's access to the account) and dropped. What
 /// is saved in Drive stays; what is waiting stays here.
 export async function signOut(): Promise<void> {
-  await revokeToken();
+  const revoked = signInNow()?.revoke();
+  // at once: the next sign-in may come before Google answers
   updateDriveState((s) => {
     s.linked = false;
     s.signedOut = true;
   });
+  await revoked;
   await refreshDriveUi();
 }
 
@@ -217,14 +225,13 @@ export const remoteItems = listRemoteItems;
 export { fetchRemote, recordingPlaces };
 
 /// What needs Drive at once: a connection, and a token (the caller signs in first, from the click).
-function needDrive() {
+function needDrive(): Drive {
   if (!navigator.onLine)
     throw new DriveError(
       'offline',
       'You are offline. Google Drive was not touched.',
     );
-  if (!hasToken())
-    throw new DriveError('auth', 'Sign in with Google to continue.');
+  return connect();
 }
 
 /// "Delete everything": what is here now, and in Drive when it is connected. A `DriveError` means that nothing was deleted;
@@ -236,15 +243,15 @@ export async function deleteEverything(): Promise<{
 }> {
   const { linked, signedOut } = loadDriveState();
   const withDrive = linked && !signedOut;
-  if (withDrive) needDrive();
+  const drive = withDrive ? needDrive() : null;
   const here = await confirmNow();
   clearAudioCache();
-  if (!withDrive) {
+  if (!drive) {
     const sessions = await deleteAllVocalotlData(here);
     await refreshDriveUi();
     return { sessions };
   }
-  const { sessions, left } = await wipe(here).finally(refreshDriveUi);
+  const { sessions, left } = await wipe(drive, here).finally(refreshDriveUi);
   if (!left) return { sessions };
   return {
     sessions,
@@ -262,11 +269,10 @@ export async function dismissUnfinished(store: string): Promise<void> {
 /// Move: every item on this device joins the sync (recordings by this explicit choice), then a sync runs. Done only when
 /// Drive has them all.
 export async function moveAllToDrive(): Promise<SyncOutcome> {
+  const drive = hasToken() ? connect() : undefined;
   await chooseAll();
   await refreshDriveUi();
-  const said = await syncNow({ interactive: true, move: true });
-  if (said !== 'done') return said;
-  return (await allInDrive().catch(() => false)) ? 'done' : 'failed';
+  return syncNow({ interactive: true, move: true, drive });
 }
 export async function keepHere() {
   updateDriveState((s) => {
@@ -277,10 +283,10 @@ export async function keepHere() {
 
 /// Delete one item (`id`: of a recording, its own), or every recording, from Drive only: sessions and recordings on this device stay. The sync after it
 /// takes away links to what is gone.
-async function deleteInDrive(which: Parameters<typeof takeOut>[0]) {
-  needDrive();
+async function deleteInDrive(which: Parameters<typeof takeOut>[1]) {
+  const drive = needDrive();
   clearAudioCache();
-  const n = await takeOut(which);
+  const n = await takeOut(drive, which);
   await syncNow();
   return n;
 }
