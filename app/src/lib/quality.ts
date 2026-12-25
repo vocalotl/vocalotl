@@ -69,7 +69,7 @@ export const CHECK_COPY: Record<string, CheckCopy> = {
   noise: {
     title: 'There is too much background noise.',
     fix: 'Find a quieter room and hold the microphone closer.',
-    effect: `Below ${RECORDING_RULE.measureSnrDb} dB, breathiness and resonance are not compared. Below ${RECORDING_RULE.fatalSnrDb} dB the take is not saved. Pitch still counts.`,
+    effect: `Below ${RECORDING_RULE.measureSnrDb} dB, breathiness and resonance are not compared. Below ${RECORDING_RULE.fatalSnrDb} dB the take is not saved. Pitch still counts, unless someone else was talking.`,
     cutEffect: `Below ${RECORDING_RULE.measureSnrDb} dB, breathiness and resonance are not compared. Below ${RECORDING_RULE.fatalSnrDb} dB the take is not saved.`,
   },
   gate: {

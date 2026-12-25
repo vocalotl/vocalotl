@@ -1,6 +1,7 @@
 // The goal as reactive state: screens read `goalState.goal`; `setGoal` keeps it on this device (localStorage) and tells the Drive
 // destination that the goal changed. `saved` is false when the browser would not keep it (a private window).
-import { loadGoal, saveGoal, type Goal } from './goal';
+import { deleteGoal, loadGoal, saveGoal, type Goal } from './goal';
+import { stamp } from './storage';
 
 export const goalState = $state<{ goal: Goal | null; saved: boolean }>({
   goal: typeof localStorage === 'undefined' ? null : loadGoal(),
@@ -16,7 +17,7 @@ export const onGoalChange = (f: () => void) => {
 
 export function setGoal(g: Goal | null) {
   goalState.goal = g;
-  goalState.saved = saveGoal(g);
+  goalState.saved = g ? saveGoal(g) : deleteGoal(stamp());
   for (const f of listeners) f();
 }
 

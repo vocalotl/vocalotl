@@ -213,6 +213,26 @@ test.describe('a saved take with a softer problem leaves one measure out', () =>
     );
     await expect(page.getByTestId('vq-weight-excluded')).toHaveCount(0);
     expect(await stored(page)).toBeGreaterThan(0);
+    // the noise note's sentence fits a narrow screen with text at 200 %
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.evaluate(
+      () => (document.documentElement.style.fontSize = '200%'),
+    );
+    await page
+      .getByRole('button', { name: /of \d+ fine|note/ })
+      .first()
+      .click();
+    const note = page.getByTestId('flag-noise');
+    await note.getByText('Why', { exact: true }).click();
+    const why = note.getByText(
+      'Pitch still counts, unless someone else was talking.',
+    );
+    await expect(why).toBeVisible();
+    const box = (await why.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(
+      await why.evaluate((e) => e.scrollWidth - e.clientWidth),
+    ).toBeLessThanOrEqual(0);
   });
 
   test('a band under 5 kHz: resonance and weight, not breathiness', async ({ page }) => {

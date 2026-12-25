@@ -215,9 +215,10 @@ test('a goal is kept over a reload, written to the export, and removed with the 
     .getByTestId('goal-remove-dialog')
     .getByRole('button', { name: /Remove/ })
     .click();
+  // what is left only says when it was removed, for a Drive sync to follow
   expect(
     await page.evaluate(() => localStorage.getItem('vocalotl-goal')),
-  ).toBeNull();
+  ).toMatch(/^\{"deletedAt":\d+\}$/);
 });
 
 test('"Play A to D" stops when a clip cannot be played', async ({ page }) => {

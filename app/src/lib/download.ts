@@ -29,11 +29,15 @@ export async function downloadExport(withAudio: boolean): Promise<number> {
   const alone = withAudio ? await listRecordingOnly() : [];
   const goal = loadGoal();
   if (!sessions.length && !alone.length && !goal) return 0;
+  // only the recordings of what is in the file: a damaged item's stays out with its row
+  const kept = new Set([...sessions, ...alone].map((r) => r.id));
   const blob = new Blob(
     [
       exportJson(
         sessions,
-        withAudio ? await listAudio() : undefined,
+        withAudio
+          ? (await listAudio()).filter((a) => kept.has(a.id))
+          : undefined,
         alone,
         goal,
       ),

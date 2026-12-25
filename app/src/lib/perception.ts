@@ -137,6 +137,12 @@ export type PerceptionView =
 /** Your result on the map: the estimate, null when less certain, or why the recording allows none. */
 export type YourHeard = Heard | null | NoEstimate;
 
+/** The same for a recording with under 2 s of voiced speech. */
+export const TOO_SHORT = {
+  title: 'Too little speech',
+  text: 'Read the whole passage.',
+};
+
 /** Why a recording allows no estimate: the short words, and the sentence. */
 export const NO_ESTIMATE: Record<NoEstimate, { title: string; text: string }> =
   {

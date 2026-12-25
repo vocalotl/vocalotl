@@ -4,12 +4,12 @@
 import { announceSessionsChanged } from './crosstab';
 import { THEME_KEY } from '../design/theme';
 import { MIC_KEY } from './micpref';
-import { GOAL_KEY } from './goal';
+import { GOAL_KEY, goalDeletedAt } from './goal';
 import { STORAGE_SETTINGS_KEY } from './storageSettings';
 import { PERCEPTION_KEY } from './perceptionSetting';
 import { PASSAGE_KEY } from './passages';
 import { DRIVE_STATE_KEY } from './drive/state';
-import { countDamaged, listAudio, listSessions } from './storage';
+import { countDamaged, db, listSessions } from './storage';
 
 /// Name of the listening-audit database (the dev-only #/listen page, lib/listen.ts); kept here so a reset still empties ratings of an earlier session without shipping the page.
 export const LISTEN_DB = 'vocalotl-listening';
@@ -28,7 +28,7 @@ export const OWNED_STORAGE = {
   ],
   /// IndexedDB databases and the object stores in them.
   indexedDB: {
-    vocalotl: ['sessions', 'audio'],
+    vocalotl: ['sessions', 'audio', 'marks'],
     [LISTEN_DB]: ['state'],
   } as Record<string, string[]>,
   /// Not used by Vocalotl, listed so that a reader sees they were checked: no cookies, sessionStorage, Cache API,
@@ -53,7 +53,8 @@ export async function ownedSummary(): Promise<{
         k !== DRIVE_STATE_KEY &&
         k !== PERCEPTION_KEY &&
         k !== PASSAGE_KEY &&
-        localStorage.getItem(k) !== null
+        localStorage.getItem(k) !== null &&
+        !(k === GOAL_KEY && goalDeletedAt() !== null) // a removed goal
       )
         localKeys.push(k);
   } catch {
@@ -61,7 +62,7 @@ export async function ownedSummary(): Promise<{
   }
   return {
     sessions: (await listSessions()).length + (await countDamaged()),
-    recordings: (await listAudio()).length,
+    recordings: await (await db()).count('audio'),
     localKeys,
     listening: await listeningHasData(),
   };
