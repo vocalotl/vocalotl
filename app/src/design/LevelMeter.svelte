@@ -32,7 +32,7 @@
     thin?: boolean;
     /** The words under the three zones. */
     scale?: boolean;
-    /** A word under the bar's left end, and `word` for the zone at the good one. */
+    /** A word under the bar; `word`, what the zone says, takes its place. */
     caption?: string;
     word?: string;
     /** 0 to 1, where the amount needed is. */
@@ -106,12 +106,11 @@
 {:else if scale || caption}
   <div class="said">
     {@render bar()}
-    <div class="scale" aria-hidden="true">
-      {#if caption}
+    <div class={['scale', !caption && 'zones']} aria-hidden="true">
+      {#if word}
+        <span class="zone {zone}">{word}</span>
+      {:else if caption}
         <span>{caption}</span>
-        {#if word}
-          <span class="zone {zone}">{word}</span>
-        {/if}
       {:else}
         <span>{ZONE_LABEL.quiet}</span
         ><span class="zone good">{ZONE_LABEL.good}</span
@@ -129,7 +128,7 @@
     flex-direction: column;
     gap: var(--sp-2);
   }
-  /* the second word starts where the good zone does; large text takes what does not fit to a new line */
+  /* "Good" starts where its zone does; large text takes what does not fit to a new line */
   .scale {
     display: flex;
     flex-wrap: wrap;
@@ -138,10 +137,13 @@
     font-size: var(--fs-xs);
     color: var(--text-muted);
   }
-  .scale > :first-child {
+  .scale:not(.zones) > span {
+    white-space: nowrap;
+  }
+  .zones > :first-child {
     min-width: calc(52% - var(--sp-2) / 2);
   }
-  .scale > :nth-child(2) {
+  .zones > :nth-child(2) {
     flex: 1 1 0;
   }
   .zone.good {

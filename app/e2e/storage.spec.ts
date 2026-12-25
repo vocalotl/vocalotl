@@ -111,9 +111,36 @@ test.describe('first use: Before you record', () => {
     await expect(
       page.getByRole('radio', { name: /This browser/ }),
     ).toBeChecked();
-    await expect(page.getByText('Cloud storage')).toHaveCount(0); // Drive is behind a flag, off in this build
     await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
     expect(await settingsOf(page)).toBeNull(); // nothing is stored until Continue
+  });
+
+  test('offers no cloud storage in a build without Drive', async ({ page }) => {
+    test.skip(
+      process.env.E2E_DRIVE === '1',
+      'Drive sync is on in this build (run without E2E_DRIVE)',
+    );
+    await openFirstUse(page);
+    await expect(
+      page.getByRole('radio', { name: /This browser/ }),
+    ).toBeVisible();
+    await expect(page.getByText('Cloud storage')).toHaveCount(0);
+  });
+
+  test('at 320 px the place has no picture, so its words keep two lines', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openFirstUse(page);
+    const radio = page.getByRole('radio', { name: /This browser/ });
+    await expect(radio.locator('.pic')).toBeHidden();
+    const hint = radio.getByText('Anyone who uses this browser');
+    expect(
+      await hint.evaluate((e) =>
+        Math.round(
+          e.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(e).lineHeight),
+        ),
+      ),
+    ).toBeLessThanOrEqual(2);
   });
 
   test('the place is dimmed, with its reason, only while both switches are off', async ({ page }) => {

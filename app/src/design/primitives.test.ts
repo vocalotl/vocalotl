@@ -573,6 +573,9 @@ describe('ActionMenu and MicPicker', () => {
       onpick,
     });
     expect(screen.getByTestId('mic-picker')).toBeDisabled();
+    expect(screen.getByTestId('mic-picker')).toHaveAccessibleName(
+      'Microphone: Built-in',
+    );
     expect(screen.getByTestId('mic-picker')).toHaveAttribute(
       'title',
       'Finish the take to change microphone',
@@ -874,8 +877,12 @@ describe('the recording screens', () => {
       caption: 'Level',
     });
     expect(container.querySelector('.zone')).toBeNull();
+    expect(container.querySelector('.scale')).toHaveTextContent('Level');
     await rerender({ word: 'Too loud' });
     expect(container.querySelector('.zone')).toHaveClass('loud');
+    expect(container.querySelector('.scale')!.textContent!.trim()).toBe(
+      'Too loud',
+    );
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0.9');
   });
   it('an amount against a need is one picture with words', () => {
@@ -1028,6 +1035,10 @@ describe('PageHead, Dock', () => {
     expect(screen.getByRole('region', { name: 'Controls' })).toHaveTextContent(
       /Save\s*Stop/,
     );
+  });
+  it('a tight dock says so, for the smallest phones', () => {
+    render(Dock, { label: 'Take', tight: true, children: text('Stop') });
+    expect(screen.getByRole('region', { name: 'Take' })).toHaveClass('tight');
   });
 });
 

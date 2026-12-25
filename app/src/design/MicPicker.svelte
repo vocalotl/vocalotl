@@ -28,7 +28,7 @@
     value: current ?? '',
     options: mics.map((m) => ({
       value: m.id,
-      label: shortMicLabel(m.label, 40),
+      label: shortMicLabel(m.label, Infinity),
       title: m.label,
       testid: 'mic-option',
     })),
@@ -45,6 +45,9 @@
       class="micpick"
       {disabled}
       title={disabled ? 'Finish the take to change microphone' : label}
+      aria-label="Microphone{label
+        ? `: ${shortMicLabel(label, Infinity)}`
+        : ''}"
       data-testid="mic-picker"
     >
       <Mic size={16} aria-hidden="true" />
@@ -90,5 +93,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* no room for about eight characters beside the two icons: the icons alone */
+  @container mic (max-width: calc(4.5em + 76px)) {
+    .name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+    }
   }
 </style>
