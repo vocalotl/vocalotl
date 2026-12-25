@@ -75,6 +75,14 @@ main[tabindex="-1"]:focus {
 .muted {
   color: var(--text-muted);
 }
+/* The sidebar/rail background and divider: one grid cell of the app as tall as the page, behind the sticky 100dvh nav. */
+[data-ground]::before {
+  content: "";
+  grid-column: 1;
+  grid-row: 1;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
 /* the mockups' shared utilities (docs/design/mockups/assets/ui.css) */
 .sm {
   font-size: var(--fs-sm);
@@ -126,6 +134,8 @@ a.card.pressable:hover {
     padding: var(--sp-4);
   }
 }
+/* digits of one width, for numbers that stand in columns or change in place */
+.tnum,
 .num,
 table,
 meter,

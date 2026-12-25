@@ -36,7 +36,9 @@
         ? 40
         : (size ?? (tone ? 72 : 96)),
   );
-  const drawn = $derived(side < SMALL ? 20 : Math.round(side * 0.44));
+  const drawn = $derived(
+    side >= SMALL ? Math.round(side * 0.44) : side < 56 ? 20 : 24,
+  );
 </script>
 
 <span

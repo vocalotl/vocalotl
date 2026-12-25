@@ -95,7 +95,8 @@ test('an icon beside words grows with the text', async ({ page }) => {
   await openGallery(page);
   const beside =
     '.badge:not([data-icon]) > svg.lucide, .btn[data-button-root]:not(.record) > svg.lucide, .textlink > svg.lucide, ' +
-    '.notice .ico > svg.lucide, .chip > svg.lucide, .tile > svg.lucide';
+    '.notice .ico > svg.lucide, .chip > svg.lucide, .tile > svg.lucide, ' +
+    '.card-head > .ico > svg.lucide, .seg button > svg.lucide, .icontext > svg.lucide';
   const widths = () =>
     page
       .locator(`.gallery :is(${beside})`)
@@ -112,6 +113,20 @@ test('an icon beside words grows with the text', async ({ page }) => {
   await expect.poll(widths).toEqual(usual.map((w) => w * 2));
   expect(await tiles()).toContain(64);
   expect(await tiles()).toContain(56);
+});
+
+test('an icon in a menu grows with the text', async ({ page }) => {
+  await openGallery(page);
+  const menu = OVERLAYS.find((o) => o.name === 'menu')!;
+  await menu.open(page);
+  const widths = () =>
+    page
+      .locator('.menu-item > svg.lucide')
+      .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().width));
+  await expect.poll(async () => (await widths())[0]).toBe(16);
+  const usual = await widths();
+  await textSize(page, 200);
+  await expect.poll(widths).toEqual(usual.map((w) => w * 2));
 });
 
 test('no primitive is wider than a 320 px screen', async ({ page }) => {

@@ -1,4 +1,8 @@
 <script lang="ts">
+  import IconText from '../../design/IconText.svelte';
+  import Row from '../../design/Row.svelte';
+  import Divided from '../../design/Divided.svelte';
+  import Heading from '../../design/Heading.svelte';
   import Card from '../../design/Card.svelte';
   import Users from '@lucide/svelte/icons/users';
   import Ear from '@lucide/svelte/icons/ear';
@@ -9,7 +13,6 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Ban from '@lucide/svelte/icons/ban';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { accuracyHref, figures, PAGES } from '../../lib/accuracy';
   import { MEASURES } from '../../lib/measures';
 
@@ -50,58 +53,46 @@
   ] as const;
 </script>
 
-<Card as="section" class="unk" aria-labelledby="u">
-  <h2 id="u">What we can’t tell you yet</h2>
+<Card as="section" edge aria-labelledby="u">
+  <Heading id="u" class="what">What we can’t tell you yet</Heading>
   <ul class="open2">
-    <li>
-      <Users size={22} aria-hidden="true" />
-      <div>
-        <h3>Trans and non‑binary voices</h3>
-        <p>Accuracy for these voices is not established.</p>
-      </div>
-    </li>
-    <li>
-      <Ear size={22} aria-hidden="true" />
-      <div>
-        <h3>How people hear you</h3>
-        <p>We have not done a listening study of our own.</p>
-      </div>
-    </li>
+    <IconText as="li" icon={Users} size="lg" tone="muted">
+      <Heading level={3} size="item">Trans and non‑binary voices</Heading>
+      <p>Accuracy for these voices is not established.</p>
+    </IconText>
+    <IconText as="li" icon={Ear} size="lg" tone="muted">
+      <Heading level={3} size="item">How people hear you</Heading>
+      <p>We have not done a listening study of our own.</p>
+    </IconText>
   </ul>
 </Card>
 
-<Card as="section" class="list" aria-labelledby="w">
-  <h2 id="w">What we tested</h2>
-  <ul>
-    {#each ROWS as r (r.page)}
-      {@const Icon = r.icon}
-      <li>
-        <a class="mrow" href={accuracyHref(r.page)}>
-          <span class="ic"><Icon size={20} aria-hidden="true" /></span>
-          <span class="t">
-            <b>{PAGES[r.page]}</b>
-            <span>{r.text}</span>
-            <span class="wk">
-              {#if 'ban' in r}
-                <Ban size={16} aria-hidden="true" />
-              {:else}
-                <TriangleAlert size={16} aria-hidden="true" />
-              {/if}
-              <span>{r.weak}</span>
-            </span>
-          </span>
-          <ChevronRight size={20} aria-hidden="true" />
-        </a>
-      </li>
-    {/each}
-  </ul>
+<Card as="section" pad="none" class="list" aria-labelledby="w">
+  <Divided>
+    <Heading id="w" class="listhead">What we tested</Heading>
+    <Divided as="ul">
+      {#each ROWS as r (r.page)}
+        <li>
+          <Row href={accuracyHref(r.page)} list icon={r.icon}>
+            {#snippet words()}
+              <b>{PAGES[r.page]}</b>
+              <span>{r.text}</span>
+              <IconText class="muted" icon={'ban' in r ? Ban : TriangleAlert}
+                >{r.weak}</IconText
+              >
+            {/snippet}
+          </Row>
+        </li>
+      {/each}
+    </Divided>
+  </Divided>
 </Card>
 
-<Card href={accuracyHref('references')} class="mrow">
-  <span class="ic"><BookOpen size={20} aria-hidden="true" /></span>
-  <span class="t">
-    <b>References</b>
-    <span>The voice collections, studies and programs we used</span>
-  </span>
-  <ChevronRight size={20} aria-hidden="true" />
+<Card pad="none" class="list">
+  <Row href={accuracyHref('references')} list icon={BookOpen}>
+    {#snippet words()}
+      <b>References</b>
+      <span>The voice collections, studies and programs we used</span>
+    {/snippet}
+  </Row>
 </Card>

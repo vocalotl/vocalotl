@@ -310,6 +310,7 @@
   class="app"
   class:focus={focus || ownHeader}
   class:compact={media.compact}
+  data-ground={!focus && !ownHeader && !media.compact ? '' : undefined}
   class:inspector={router.route === 'map' && !focus && !media.compact}
 >
   {#if router.route === 'goal'}
@@ -547,14 +548,6 @@
   .app.compact {
     display: block;
   }
-  /* The sidebar/rail background and divider: one grid cell as tall as the page, behind the sticky 100dvh nav. */
-  .app:not(.focus, .compact)::before {
-    content: "";
-    grid-column: 1;
-    grid-row: 1;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
-  }
   .app:not(.focus, .compact) > :global(.sidebar) {
     grid-column: 1;
     grid-row: 1;
@@ -586,9 +579,6 @@
   .toasts.high {
     bottom: calc(var(--tabbar-h) + var(--sp-8));
   }
-  main:focus {
-    outline: none;
-  }
   .page {
     width: 100%;
     max-width: 46rem;
@@ -608,12 +598,12 @@
   }
   .page.focusmain {
     max-width: 760px;
-    padding: var(--sp-8) var(--sp-6) 10rem; /* room for the reading dock */
+    padding: var(--sp-8) var(--sp-6) var(--page-end); /* room for the reading dock */
   }
   .compact .page {
     padding: var(--sp-4) var(--sp-4) calc(var(--tabbar-h) + var(--sp-8));
   }
   .compact .page.focusmain {
-    padding: var(--sp-5) var(--sp-4) 9.375rem;
+    padding: var(--sp-5) var(--sp-4) var(--page-end-phone);
   }
 </style>

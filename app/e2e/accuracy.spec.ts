@@ -15,7 +15,7 @@ const PAGES: [string, string][] = [
 ];
 
 const h1 = (page: Page) => page.locator('.acc h1');
-const back = (page: Page) => page.locator('.acc a.back');
+const back = (page: Page) => page.locator('.acc .up a');
 /** On page `path` under #/accuracy, titled `title`, with the focus on the title and at the top. */
 async function at(page: Page, path: string, title: string) {
   await expect(page).toHaveURL(new RegExp(`#/accuracy${path}$`));
@@ -29,7 +29,7 @@ test('from Settings to every page and back again', async ({ page }) => {
   await page.getByTestId('accuracy-link').click();
   await at(page, '', 'How accurate is it?');
   for (const [path, title] of PAGES.slice(1)) {
-    await page.locator(`.acc a.mrow[href="#/accuracy${path}"]`).click();
+    await page.locator(`.acc a.ds-row[href="#/accuracy${path}"]`).click();
     await expect(h1(page)).toHaveText(title);
     await expect(back(page)).toHaveText('How accurate is it?');
     await back(page).click();
@@ -91,7 +91,7 @@ test('from the foot of a result, and Back returns to it', async ({ page }) => {
     .click();
   await at(page, '', 'How accurate is it?');
   await expect(back(page)).toHaveText('Result');
-  await page.locator('.acc a.mrow[href="#/accuracy/pitch"]').click();
+  await page.locator('.acc a.ds-row[href="#/accuracy/pitch"]').click();
   await back(page).click();
   await back(page).click();
   await expect(page).toHaveURL(/#\/session\/f$/);
@@ -180,7 +180,7 @@ test('only what can be clicked changes under the pointer', async ({ page }) => {
       // a list row is its link: the pointer is then on the link
       const onLink = await still
         .nth(i)
-        .evaluate((e) => !!e.querySelector(':scope > a.mrow'));
+        .evaluate((e) => !!e.querySelector(':scope > a.ds-row'));
       if (!onLink) expect(await look(i), `${path} ${i}`).toBe(before);
     }
   }
