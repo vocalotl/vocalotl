@@ -67,8 +67,11 @@
     column-gap: var(--sp-3);
   }
   h1 {
-    min-width: 0;
     margin: 0;
+  }
+  /* a long title may shrink to wrap; the short row of a phone keeps its word whole */
+  .pagehead:not(.compact) h1 {
+    min-width: 0;
   }
   h1:focus {
     outline: none;
