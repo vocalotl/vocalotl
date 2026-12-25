@@ -260,6 +260,7 @@
     sub: 'Smaller head of a card',
     item: 'One thing in a card',
     minor: 'Above a few lines',
+    group: 'Over a card of rows',
   };
   const ICON_TEXTS: Every<ComponentProps<typeof IconText>, 'size'> = {
     sm: 'Small',
@@ -423,6 +424,12 @@
       />
       <PlayButton label="Play, failed" on={false} failed onclick={none} />
       <FileButton onfile={none} />
+      <FileButton
+        look="button"
+        label="Import"
+        testid="gallery-import"
+        onfile={none}
+      />
     </div>
   </section>
 
@@ -1102,6 +1109,7 @@
         bind:value={aim}
       />
       <Segmented label="With icons" bind:value={segment} options={OPTIONS} />
+      <Segmented label="Edged" edged bind:value={segment} options={OPTIONS} />
     </div>
   </section>
 
@@ -1262,6 +1270,7 @@
         {/snippet}
       </Row>
       <Row text="More on the row above" />
+      <Row sub title="3 · 96 KB"><Button variant="ghost">Refresh</Button></Row>
     </Card>
     <Card pad="none">
       <Divided as="ul">

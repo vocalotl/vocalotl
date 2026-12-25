@@ -149,13 +149,6 @@
     "raw-control": 1,
     "look": 5
   },
-  "components/Settings.svelte": {
-    "raw-control": 6,
-    "look": 31,
-    "hover-style": 1,
-    "typed-shadow": 1,
-    "typed-size": 2
-  },
   "components/SoundCheck.svelte": {
     "look": 43,
     "typed-type": 1,

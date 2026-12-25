@@ -22,6 +22,7 @@
     link,
     picture,
     selected = false,
+    sub = false,
     class: cls,
     children,
     ...rest
@@ -48,6 +49,8 @@
     /** In place of the icon's square: a small drawing of its own. */
     picture?: Snippet;
     selected?: boolean;
+    /** The line over a list that says how much is in it: shaded, low, without an icon. */
+    sub?: boolean;
     class?: string;
     children?: Snippet;
     [k: string]: unknown;
@@ -89,6 +92,7 @@
       danger && 'danger',
       dim && 'dim',
       short && 'short',
+      sub && 'sub short',
       link && 'linked',
       selected && 'is-hover',
       cls,
@@ -235,6 +239,16 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--sp-2);
+  }
+  .sub {
+    min-height: 0;
+    padding-block: var(--sp-2);
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .sub > .ico {
+    display: none;
   }
   @media (max-width: 639px) {
     .ds-row {

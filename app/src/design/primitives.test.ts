@@ -17,6 +17,7 @@ import VerdictMark from './VerdictMark.svelte';
 import BarList from './BarList.svelte';
 import ChanceRuler from './ChanceRuler.svelte';
 import DotCount from './DotCount.svelte';
+import FileButton from './FileButton.svelte';
 import Heading from './Heading.svelte';
 import IconText from './IconText.svelte';
 import Badge from './Badge.svelte';
@@ -992,6 +993,44 @@ describe('Answer, Checks, Facts, ProgressBar, VerdictMark', () => {
       tone: 'warn',
     });
     expect(container.querySelector('.badge')).toHaveClass('warn');
+  });
+});
+
+describe('the variants of Settings', () => {
+  it('a group heading is told apart', () => {
+    render(Heading, { size: 'group', children: text('Delete') });
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass('h-group');
+  });
+  it('an edged segmented control says so', () => {
+    const { container } = render(Segmented, {
+      label: 'Show',
+      edged: true,
+      value: 'a',
+      options: [{ id: 'a', label: 'A' }],
+    });
+    expect(container.querySelector('.wrap')).toHaveClass('edged');
+  });
+  it('the line over a list is short and shaded', () => {
+    const { container } = render(Row, { sub: true, title: '3 items' });
+    expect(container.querySelector('.ds-row')).toHaveClass('sub', 'short');
+  });
+  it('a file button of a row opens the chooser and hands over the file', async () => {
+    const onfile = vi.fn();
+    render(FileButton, {
+      look: 'button',
+      label: 'Import',
+      accept: '.json',
+      inputLabel: 'Import file',
+      testid: 'import-input',
+      onfile,
+    });
+    const input = screen.getByTestId('import-input');
+    const click = vi.spyOn(input, 'click');
+    await fireEvent.click(button('Import'));
+    expect(click).toHaveBeenCalledOnce();
+    await fireEvent.change(input);
+    expect(onfile).toHaveBeenCalledOnce();
+    expect(input).toHaveAttribute('accept', '.json');
   });
 });
 

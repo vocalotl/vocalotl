@@ -10,8 +10,8 @@
   }: {
     level?: 2 | 3;
     /** card: the head of a card. sub: the same, smaller, on a page of many short cards. item: one thing in a card. minor: a
-     *  word above a few lines. */
-    size?: 'card' | 'sub' | 'item' | 'minor';
+     *  word above a few lines. group: the small capitals over a card of rows. */
+    size?: 'card' | 'sub' | 'item' | 'minor' | 'group';
     class?: string;
     children: Snippet;
     [k: string]: unknown;
@@ -27,6 +27,7 @@
     size === 'sub' && 'h-sub',
     size === 'item' && 'h-item',
     size === 'minor' && 'h-minor',
+    size === 'group' && 'h-group',
     cls,
   ]}
   >{@render children()}</svelte:element
@@ -50,5 +51,13 @@
   }
   .h-minor {
     font-size: var(--fs-sm);
+  }
+  .h-group {
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-label);
   }
 </style>

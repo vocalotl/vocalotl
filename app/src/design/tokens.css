@@ -78,6 +78,7 @@
   --inspector-w: 360px;
   --topbar-h: 56px;
   --tabbar-h: 64px;
+  --ring-inset: inset 0 0 0 2px var(--border-strong);
   /* Under the last thing of a page: room for what stays at the bottom; it grows with the text. */
   /* The room the longest word of an answer needs. */
   --answer-room: 6.25em;
