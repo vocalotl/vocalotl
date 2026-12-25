@@ -302,5 +302,10 @@
     .short .words {
       min-width: 100%;
     }
+    /* a row that opens one thing keeps its picture beside its words: it reaches further into the card instead */
+    .linked {
+      margin-inline: calc(var(--sp-2) * -1);
+      padding-inline: var(--sp-1);
+    }
   }
 </style>

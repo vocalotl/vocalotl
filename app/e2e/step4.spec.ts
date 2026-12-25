@@ -395,13 +395,25 @@ test('the progress charts make room for larger text that arrives after they are 
   await expect(plot).toHaveAttribute('transform', 'translate(80 14)');
 });
 
-test('at 320 px and 200 % text a session row keeps its date beside the text mark', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
-  await seedAt(page, SIX_AT);
-  await page.goto('./#/progress');
-  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
-  const row = page.getByTestId('session-row').first();
-  const mark = (await row.locator('.pmark').boundingBox())!;
-  const date = (await row.locator('.main-t').boundingBox())!;
-  expect(date.x).toBeGreaterThan(mark.x + mark.width);
-});
+for (const font of ['app', 'wide'] as const)
+  test(`at 320 px and 200 % text a session row keeps its date beside the text mark, ${font} font`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await seedAt(page, SIX_AT);
+    // there before anything is styled, as a user's own setting is: a rem container query is not asked again
+    await page.addInitScript((wide) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const s = document.documentElement.style;
+        s.fontSize = '200%';
+        if (wide)
+          for (const v of ['--font-sans', '--font-display'])
+            s.setProperty(v, '"DejaVu Sans"');
+      });
+    }, font === 'wide');
+    await page.goto('./#/progress');
+    const row = page.getByTestId('session-row').first();
+    const mark = (await row.locator('.pmark').boundingBox())!;
+    const date = (await row.locator('.main-t').boundingBox())!;
+    const box = (await row.boundingBox())!;
+    expect(date.x).toBeGreaterThan(mark.x + mark.width);
+    expect(date.x + date.width).toBeLessThanOrEqual(box.x + box.width);
+  });
