@@ -124,6 +124,11 @@ for (const { w, h } of SIZES) {
       await expect(
         page.locator('[data-testid^="voice-"]').first(),
       ).toBeVisible();
+      for (const testid of ['voice-A', 'voice-E']) {
+        const plain = page.getByTestId(testid).locator('.info .muted').first();
+        await expect(plain).toHaveCSS('font-variant-numeric', /tabular-nums/);
+        await expect(plain).toHaveCSS('font-weight', '400');
+      }
       await inBoth(page, 'goal-compare');
     });
 
@@ -139,8 +144,12 @@ for (const { w, h } of SIZES) {
         await expect(page.getByTestId('goal-card')).toBeVisible();
         if (name === 'explore')
           await expect(page.getByTestId('goal-row-f0')).toBeVisible();
-        if (name === 'mix')
+        if (name === 'mix') {
           await expect(page.getByTestId('goal-row-f0')).toContainText('target');
+          const range = page.getByTestId('goal-row-f0').getByText('95% range');
+          await expect(range).toHaveCSS('font-variant-numeric', /tabular-nums/);
+          await expect(range).toHaveCSS('font-weight', '400');
+        }
         await inBoth(page, `home-goal-${name}`);
       });
     }

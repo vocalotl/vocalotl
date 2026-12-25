@@ -8,6 +8,7 @@
   import Download from '@lucide/svelte/icons/download';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Button from '../design/Button.svelte';
+  import ProgressBar from '../design/ProgressBar.svelte';
   import Card from '../design/Card.svelte';
   import Notice from '../design/Notice.svelte';
   import Switch from '../design/Switch.svelte';
@@ -208,15 +209,8 @@
           <span class="num" data-testid="progress-text"
             >{idx + 1} of {items.length}</span
           >
-          <div
-            class="bar"
-            role="progressbar"
-            aria-label="Progress"
-            aria-valuemin={0}
-            aria-valuemax={items.length}
-            aria-valuenow={done}
-          >
-            <span style:width="{(100 * done) / items.length}%"></span>
+          <div class="bar">
+            <ProgressBar label="Progress" value={done} max={items.length} />
           </div>
         </div>
         <div class="row">
@@ -244,7 +238,7 @@
               data-testid="rate-{s.value}"
               aria-keyshortcuts={String(i + 1)}
             >
-              <span class="key num">{i + 1}</span>{s.label}
+              <span class="key muted num">{i + 1}</span>{s.label}
             </Button>
           {/each}
         </div>
@@ -254,14 +248,14 @@
             onclick={() => void rate('unsure')}
             data-testid="rate-unsure"
             aria-keyshortcuts="8"
-            ><span class="key num">8</span>Can't tell (too noisy)</Button
+            ><span class="key muted num">8</span>Can't tell (too noisy)</Button
           >
           <Button
             variant="ghost"
             onclick={() => void rate('multi')}
             data-testid="rate-multi"
             aria-keyshortcuts="9"
-            ><span class="key num">9</span>More than one voice</Button
+            ><span class="key muted num">9</span>More than one voice</Button
           >
         </div>
         <div class="row">
@@ -280,7 +274,7 @@
             >Pause</Button
           >
         </div>
-        <p class="hint">
+        <p class="sm muted">
           Keyboard: 1 to 7 to rate, 8 for can't tell, 9 for more than one voice,
           R to play again.
         </p>
@@ -316,7 +310,6 @@
   }
   h1 {
     margin: 0;
-    font-size: var(--fs-2xl);
   }
   .body {
     padding: var(--sp-5);
@@ -340,15 +333,6 @@
   }
   .bar {
     flex: 1;
-    height: 8px;
-    border-radius: 4px;
-    background: var(--surface-2);
-    overflow: hidden;
-  }
-  .bar span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
   }
   .scale {
     display: grid;
@@ -356,11 +340,6 @@
     gap: var(--sp-2);
   }
   .key {
-    color: var(--text-muted);
     margin-right: var(--sp-2);
-  }
-  .hint {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
   }
 </style>

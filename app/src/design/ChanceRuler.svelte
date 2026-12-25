@@ -50,7 +50,7 @@
     background: var(--accent-soft);
     border: solid var(--accent-data);
     border-width: 1px 3px;
-    border-radius: 3px;
+    border-radius: var(--r-xs);
   }
   .m {
     position: absolute;
@@ -58,7 +58,7 @@
     top: 0;
     bottom: 0;
     width: 2px;
-    margin-left: -1px;
+    transform: translateX(-50%);
     background: var(--text);
   }
   .ax {

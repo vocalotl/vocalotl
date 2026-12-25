@@ -34,6 +34,7 @@
   --fs-chart-lg: 14px; /* a sentence inside such a drawing */
   --mark-ring: 1.5px; /* the edge inside a band swatch */
   --lh-none: 1; /* one-line metric values */
+  --lh-front: 1.05; /* the large title of the first screen */
   --lh-tight: 1.15;
   --lh-snug: 1.3;
   --lh-body: 1.5;
@@ -81,6 +82,12 @@
   --inspector-w: 360px;
   --topbar-h: 56px;
   --tabbar-h: 64px;
+  --ring-inset: inset 0 0 0 2px var(--border-strong);
+  /* Under the last thing of a page: room for what stays at the bottom; it grows with the text. */
+  /* The room the longest word of an answer needs. */
+  --answer-room: 6.25em;
+  --page-end: 10rem;
+  --page-end-phone: 9.375rem;
   --content-max: 1080px;
 
   /* Motion. One standard curve for entering/moving, one for leaving.
@@ -101,9 +108,13 @@
 
   /* On something chosen: with its 1 px border an edge of 2 px. */
   --edge-chosen: inset 0 0 0 1px var(--accent);
+  /* Around the empty part of a bar. */
+  --track-edge: inset 0 0 0 1px var(--border);
   /* The outline of a track whose ends must be seen. */
   --edge-track: inset 0 0 0 1px var(--border-strong);
   /* --accent-soft under the pointer. */
+  /* A card that is mostly --surface. */
+  --accent-tint: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
   --accent-soft-hover: color-mix(in srgb, var(--accent) 18%, var(--surface));
 
   /* Z layers. */

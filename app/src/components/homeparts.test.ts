@@ -6,6 +6,7 @@ import Analysing from './Analysing.svelte';
 import FileButton from '../design/FileButton.svelte';
 import HomeFirst from './HomeFirst.svelte';
 import LatestCard from './LatestCard.svelte';
+import { newGoal, withBand } from '../lib/goal';
 import SinceCard from './SinceCard.svelte';
 import TopBar from '../design/TopBar.svelte';
 
@@ -73,6 +74,12 @@ describe('LatestCard', () => {
     expect(screen.getByTestId('home-resonance')).toHaveTextContent('100');
     await fireEvent.click(screen.getByRole('button', { name: 'Open session' }));
     expect(onopen).toHaveBeenCalledWith(b);
+  });
+  it('its legend draws the target as the strip does, filled with a solid edge', () => {
+    const goal = withBand(newGoal('mix'), 'f0', 180, 210);
+    render(LatestCard, { ...props, goal, onopen: noop });
+    const item = screen.getByText('Target').closest('li')!;
+    expect(item.querySelector('.band')).toHaveClass('goal');
   });
   it('counts the problems of the recording', () => {
     const session = structuredClone(b);

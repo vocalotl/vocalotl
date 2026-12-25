@@ -1,5 +1,5 @@
 <script lang="ts">
-  import FitHeadings from '../design/FitHeadings.svelte';
+  import Hero from '../design/Hero.svelte';
   // Home before the first session: what the app does, an example of a result, and the three steps.
   import type { Reference } from '../lib/reference';
   import { visibleMask, ALL_ON } from '../lib/mapfilter';
@@ -38,146 +38,84 @@
     ci: [0.95, 1.28] as [number, number],
   };
   const STEPS = [
-    { icon: Ear, name: 'Sound check', text: '5 seconds. Skip any time.' },
+    {
+      icon: Ear,
+      id: 'ear',
+      name: 'Sound check',
+      text: '5 seconds. Skip any time.',
+    },
     {
       icon: BookOpen,
+      id: 'book-open',
       name: 'Read aloud',
       text: 'Read the text shown on screen.',
     },
     {
       icon: ChartSpline,
+      id: 'chart-spline',
       name: 'See your result',
       text: 'See your pitch and resonance on a map. The result is saved in Progress.',
     },
   ];
 </script>
 
-<FitHeadings>
-  <section class="hero" aria-labelledby="home-h">
-    <div class="copy">
-      <div class="trust" data-testid="banner">
-        <Badge kind="accent" icon={ShieldCheck}
-          >Saved only on this device</Badge
-        >
-        <Badge icon={Info}>Early version</Badge>
-      </div>
-      <h1 id="home-h">See how your voice compares.</h1>
-      <p class="lead">
-        Read a short passage aloud for about a minute. You get your pitch and
-        resonance, shown next to {voices ?? 'thousands of'} other voices.
-      </p>
-      <div class="ctas">
-        <Button
-          variant="secondary"
-          size="lg"
-          icon={MicIcon}
-          onclick={onrecord}
-          busy={opening}
-          data-testid="start-mic"
-          >Start recording</Button
-        >
-        <FileButton {onfile} />
-      </div>
-    </div>
-    <div class="art">
-      {#if reference}
-        <div class="preview" aria-hidden="true">
-          <div class="cap">Example of your result</div>
-          <MapPlot
-            {reference}
-            user={SAMPLE}
-            past={NONE}
-            {mask}
-            selected={null}
-            onselect={() => {}}
-            interactive={false}
-            preview
-            describe={() => ''}
-          />
-        </div>
-      {/if}
-      <div class="badge-art">
-        <IconBadge icon={AudioLines} name="audio-lines" size={88} />
-      </div>
-    </div>
-  </section>
-</FitHeadings>
+<Hero
+  id="home-h"
+  title="See how your voice compares."
+  lead="Read a short passage aloud for about a minute. You get your pitch and resonance, shown next to {voices ??
+    'thousands of'} other voices."
+  icon={AudioLines}
+  name="audio-lines"
+  example={reference ? example : undefined}
+  caption="Example of your result"
+>
+  {#snippet pills()}
+    <span class="trust" data-testid="banner">
+      <Badge kind="accent" icon={ShieldCheck}>Saved only on this device</Badge>
+      <Badge icon={Info}>Early version</Badge>
+    </span>
+  {/snippet}
+  {#snippet actions()}
+    <Button
+      variant="secondary"
+      size="lg"
+      icon={MicIcon}
+      onclick={onrecord}
+      busy={opening}
+      data-testid="start-mic"
+      >Start recording</Button
+    >
+    <FileButton {onfile} />
+  {/snippet}
+</Hero>
+{#snippet example()}
+  <MapPlot
+    reference={reference!}
+    user={SAMPLE}
+    past={NONE}
+    {mask}
+    selected={null}
+    onselect={() => {}}
+    interactive={false}
+    preview
+    describe={() => ''}
+  />
+{/snippet}
 <section class="steps" aria-label="How it works">
   {#each STEPS as s (s.name)}
     <div class="step">
-      <span class="n"><s.icon size={22} aria-hidden="true" /></span>
+      <IconBadge icon={s.icon} name={s.id} tile="accent" />
       <div>
         <b>{s.name}</b>
-        <span class="small muted">{s.text}</span>
+        <span class="sm muted">{s.text}</span>
       </div>
     </div>
   {/each}
 </section>
 
 <style>
-  .small {
-    font-size: var(--fs-sm);
-  }
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-    gap: var(--sp-8);
-    align-items: center;
-    background: linear-gradient(160deg, var(--accent-soft), var(--surface) 60%);
-    border: 1px solid var(--border);
-    border-radius: var(--r-xl);
-    padding: var(--sp-12) var(--sp-10);
-    box-shadow: var(--elev-1);
-  }
   .trust {
-    display: flex;
-    gap: var(--sp-2);
-    flex-wrap: wrap;
-    margin-bottom: var(--sp-5);
-  }
-  .trust :global(.badge) {
-    max-width: 100%;
-    white-space: normal;
-  }
-  .hero h1 {
-    display: block;
-    margin: 0 0 var(--sp-4);
-    font-size: var(--fs-4xl);
-    line-height: 1.05;
-  }
-  .lead {
-    max-width: 30rem;
-    margin: 0 0 var(--sp-6);
-    font-size: var(--fs-lg);
-    color: var(--text-muted);
-  }
-  .ctas {
-    display: flex;
-    gap: var(--sp-3);
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .art {
-    display: grid;
-    place-items: center;
-  }
-  .preview {
-    width: 100%;
-    max-width: 360px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--elev-2);
-    padding: var(--sp-3);
-  }
-  .cap {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    color: var(--text-muted);
-    margin-bottom: var(--sp-1);
-  }
-  .badge-art {
-    display: none;
+    display: contents;
   }
   .steps {
     display: grid;
@@ -192,60 +130,9 @@
   .step b {
     display: block;
   }
-  .n {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: var(--r-md);
-    background: var(--accent-soft);
-    color: var(--accent-link);
-    flex: none;
-  }
   @media (max-width: 899px) {
     .steps {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .hero {
-      grid-template-columns: minmax(0, 1fr);
-      padding: var(--sp-6);
-      text-align: center;
-    }
-    .lead {
-      margin-inline: auto;
-    }
-    .ctas,
-    .trust {
-      justify-content: center;
-    }
-    .art {
-      order: -1;
-    }
-    .preview {
-      display: none;
-    }
-    .badge-art {
-      display: block;
-    }
-  }
-  @media (max-width: 639px) {
-    .hero h1 {
-      font-size: var(--fs-2xl);
-    }
-    .lead {
-      font-size: var(--fs-md);
-    }
-    .hero {
-      padding: var(--sp-6) var(--sp-4);
-    }
-  }
-  /* large text on a wide screen: one column, so the title's words stay whole */
-  .hero {
-    container-type: inline-size;
-  }
-  @container (max-width: 34rem) {
-    .hero > * {
-      grid-column: 1 / -1;
     }
   }
 </style>

@@ -162,7 +162,7 @@ export function readTokens(css) {
 /// The classes the primitives style everywhere, which is how they give themselves away on another element: the first
 /// class of every :global() selector in src/design, and of every selector in base.css that is not a text utility.
 const UTILITIES = new Set(
-  'muted num row sm small spacer sr-only stack xs'.split(' '),
+  'muted num row sm small spacer sr-only stack tnum xs'.split(' '),
 );
 export function primitiveClasses(components, baseCss) {
   const out = new Set();

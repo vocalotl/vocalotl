@@ -1,8 +1,11 @@
 <script lang="ts">
+  import Metric from '../../design/Metric.svelte';
+  import IconText from '../../design/IconText.svelte';
+  import Heading from '../../design/Heading.svelte';
   import Card from '../../design/Card.svelte';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import AboutTests from './AboutTests.svelte';
-  import ChanceRuler from './ChanceRuler.svelte';
+  import ChanceRuler from '../../design/ChanceRuler.svelte';
   import { count, figures } from '../../lib/accuracy';
   import { MEASURES } from '../../lib/measures';
 
@@ -14,7 +17,7 @@
 </script>
 
 <Card as="section" aria-labelledby="a">
-  <h2 id="a">Compared with another program</h2>
+  <Heading id="a">Compared with another program</Heading>
   <p class="tx">
     {praat.within_in_20} of 20 voices were within {praat.within_st} semitone of
     Praat, another program that measures pitch. A semitone is the step from one
@@ -31,24 +34,21 @@
 </Card>
 
 <Card as="section" aria-labelledby="b">
-  <h2 id="b">Smallest pitch change we report</h2>
-  <p class="top2">
-    <span class="val">{limit.toFixed(1)}</span>
-    <span class="unit">semitones</span>
-  </p>
+  <Heading id="b">Smallest pitch change we report</Heading>
+  <div class="top2">
+    <Metric value={limit.toFixed(1)} unit="semitones" />
+  </div>
   <p class="tx">
     Your pitch differs between recordings, even when nothing has changed. We
     report a change only when it is larger than this.
   </p>
   <ChanceRuler lo={-limit} hi={limit} max={6} unit="semitones" />
   <p class="cap">Shaded: too small to report.</p>
-  <p class="tx flag">
-    <TriangleAlert size={18} aria-hidden="true" /><span
-      >Use the same microphone. With another device, the limit would be about
-      {changes.other_device_st} semitones, from a small test of about
-      {changes.other_device_people} people.</span
-    >
-  </p>
+  <IconText as="p" class="tx" icon={TriangleAlert} size="md" strong
+    >Use the same microphone. With another device, the limit would be about
+    {changes.other_device_st} semitones, from a small test of about
+    {changes.other_device_people} people.</IconText
+  >
 </Card>
 
 <AboutTests

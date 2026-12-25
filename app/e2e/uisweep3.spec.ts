@@ -235,7 +235,7 @@ for (const scheme of ['light', 'dark'] as const) {
           a!.x + a!.width <= b!.x + 0.5 || b!.x + b!.width <= a!.x + 0.5,
         ).toBe(true);
       }
-      await page.locator('.latest').first().scrollIntoViewIfNeeded();
+      await page.getByTestId('latest').first().scrollIntoViewIfNeeded();
       await shot(page, `F-home-${w}-${scheme}`);
     });
 }

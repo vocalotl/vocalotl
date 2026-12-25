@@ -9,17 +9,21 @@
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import Download from '@lucide/svelte/icons/download';
-  import Upload from '@lucide/svelte/icons/upload';
   import FileUp from '@lucide/svelte/icons/file-up';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Gauge from '@lucide/svelte/icons/gauge';
   import Ruler from '@lucide/svelte/icons/ruler';
   import Info from '@lucide/svelte/icons/info';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Users from '@lucide/svelte/icons/users';
-  import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
+  import Collapsible from '../design/Collapsible.svelte';
+  import Divided from '../design/Divided.svelte';
+  import FileButton from '../design/FileButton.svelte';
+  import Heading from '../design/Heading.svelte';
+  import IconText from '../design/IconText.svelte';
+  import Notice from '../design/Notice.svelte';
+  import TextLink from '../design/TextLink.svelte';
   import Segmented from '../design/Segmented.svelte';
   import Switch from '../design/Switch.svelte';
   import Ear from '@lucide/svelte/icons/ear';
@@ -164,7 +168,6 @@
     );
   }
 
-  let fileInput: HTMLInputElement | undefined = $state();
   async function upload(e: Event) {
     const input = e.target as HTMLInputElement;
     const f = input.files?.[0];
@@ -518,7 +521,7 @@
   <PageHead title="Settings" />
 
   <Card as="section" pad="none" aria-labelledby="g-appearance">
-    <h2 id="g-appearance">Appearance</h2>
+    <Heading size="group" id="g-appearance">Appearance</Heading>
     <Row icon={SunMoon} title="Theme" text={themeNote}>
       <Segmented
         label="Theme"
@@ -548,7 +551,7 @@
       aria-labelledby="g-drive"
       data-testid="drive-group"
     >
-      <h2 id="g-drive">{cloud.displayName}</h2>
+      <Heading size="group" id="g-drive">{cloud.displayName}</Heading>
       <Row icon={Cloud}>
         <Button
           variant="secondary"
@@ -559,24 +562,31 @@
         >
       </Row>
       {#if driveUi.conflicts > 0}
-        <div class="notice" role="status" data-testid="drive-conflict">
-          <span class="nic"><GitFork size={20} aria-hidden="true" /></span>
-          <div class="t">
-            <b>{driveUi.conflicts} changed on two devices</b>
-            <span>
-              Drive copy kept
-              {#if conflictNames.length}
-                : {conflictNames.join(', ')}
-              {/if}
-            </span>
+        <Notice
+          kind="info"
+          icon={GitFork}
+          class="conflict"
+          role="status"
+          data-testid="drive-conflict"
+        >
+          <div class="said">
+            <div class="t">
+              <b>{driveUi.conflicts} changed on two devices</b>
+              <span class="sm muted">
+                Drive copy kept
+                {#if conflictNames.length}
+                  : {conflictNames.join(', ')}
+                {/if}
+              </span>
+            </div>
+            <Button
+              variant="ghost"
+              onclick={() => void dismissConflicts()}
+              data-testid="conflict-ok"
+              >Got it</Button
+            >
           </div>
-          <Button
-            variant="ghost"
-            onclick={() => void dismissConflicts()}
-            data-testid="conflict-ok"
-            >Got it</Button
-          >
-        </div>
+        </Notice>
       {/if}
       <Row icon={SyncIcon} data-testid="sync-row" data-sync={view.key}>
         {#snippet words()}
@@ -662,14 +672,16 @@
         >
       </Row>
       {#if viewOpen}
-        <div class="lhead" data-testid="drive-list-head">
-          <b>
-            {#if items}
-              {items.length} · {size(totalBytes)}
-            {:else}
-              Saved in Drive
-            {/if}
-          </b>
+        <Row sub data-testid="drive-list-head">
+          {#snippet words()}
+            <b>
+              {#if items}
+                {items.length} · {size(totalBytes)}
+              {:else}
+                Saved in Drive
+              {/if}
+            </b>
+          {/snippet}
           <Button
             variant="ghost"
             icon={RefreshCw}
@@ -678,9 +690,10 @@
             data-testid="drive-refresh"
             >Refresh</Button
           >
-        </div>
-        <ul
-          class="items"
+        </Row>
+        <Divided
+          as="ul"
+          first
           aria-label="Saved in Google Drive"
           data-testid="drive-items"
         >
@@ -753,7 +766,7 @@
               </li>
             {/if}
           {/if}
-        </ul>
+        </Divided>
       {/if}
     </Card>
   {:else if cloud && driveSignedOut}
@@ -763,7 +776,7 @@
       aria-labelledby="g-drive"
       data-testid="drive-signedout"
     >
-      <h2 id="g-drive">{cloud.displayName}</h2>
+      <Heading size="group" id="g-drive">{cloud.displayName}</Heading>
       <Row icon={Unplug}>
         {#snippet words()}
           <b>Signed out</b>
@@ -787,7 +800,7 @@
   {/if}
 
   <Card as="section" pad="none" id="del" aria-labelledby="g-delete">
-    <h2 id="g-delete">Delete</h2>
+    <Heading size="group" id="g-delete">Delete</Heading>
     <Row icon={HardDrive} data-testid="storage">
       {#snippet words()}
         <b>Recordings on this device</b>
@@ -844,7 +857,7 @@
   </Card>
 
   <Card as="section" pad="none" aria-labelledby="g-export">
-    <h2 id="g-export">Export and import</h2>
+    <Heading size="group" id="g-export">Export and import</Heading>
     <Row icon={Download} title="Export">
       <div class="ctl">
         <Switch bind:checked={withRecordings} label="Include recordings" />
@@ -854,12 +867,15 @@
       </div>
     </Row>
     <Row icon={FileUp} title="Import">
-      <Button
-        icon={Upload}
-        onclick={() => fileInput?.click()}
-        data-testid="import"
-        >Import</Button
-      >
+      <FileButton
+        look="button"
+        label="Import"
+        accept="application/json,.json"
+        inputLabel="Import sessions file"
+        testid="import-input"
+        buttonTestid="import"
+        onfile={upload}
+      />
     </Row>
   </Card>
 
@@ -869,7 +885,7 @@
     aria-labelledby="g-perception"
     data-testid="perception-settings"
   >
-    <h2 id="g-perception">Perception estimate</h2>
+    <Heading size="group" id="g-perception">Perception estimate</Heading>
     <Row icon={Ear} class="perc">
       {#snippet words()}
         <b>Show how a recording may sound</b>
@@ -878,6 +894,7 @@
         >
       {/snippet}
       <Segmented
+        edged
         label="Show how a recording may sound"
         options={PERCEPTION_OPTIONS}
         bind:value={() => perceptionShown, (v) => setPerception(v as 'on' | 'map' | 'off')}
@@ -899,7 +916,7 @@
   </Card>
 
   <Card as="section" pad="none" aria-labelledby="g-method">
-    <h2 id="g-method">Measurement</h2>
+    <Heading size="group" id="g-method">Measurement</Heading>
     <Row
       icon={Gauge}
       title="How accurate is it?"
@@ -921,7 +938,7 @@
   </Card>
 
   <Card as="section" pad="none" aria-labelledby="g-about">
-    <h2 id="g-about">About</h2>
+    <Heading size="group" id="g-about">About</Heading>
     <Row icon={Info}>
       {#snippet words()}
         <b>Early version {version}</b
@@ -930,14 +947,8 @@
     </Row>
     <Row icon={Users}>
       {#snippet words()}
-        <details class="cred">
-          <summary>
-            <b>Credits</b
-            ><span class="chev"
-              ><ChevronDown size={18} aria-hidden="true"
-            /></span>
-          </summary>
-          <div class="credits">
+        <Collapsible look="text" title="Credits">
+          <div class="credits sm">
             <span class="muted">Vocalotl software</span>
             <span>MIT licence, © 2026 Vocalotl contributors</span>
             <span class="muted">Comparison voices</span>
@@ -951,54 +962,30 @@
             <span>Outfit (SIL&nbsp;OFL&nbsp;1.1)</span>
             <span class="muted">Licence texts</span>
             <span
-              ><a
-                href="./THIRD-PARTY-NOTICES.txt"
-                target="_blank"
-                rel="noreferrer"
-                >Third-party notices<span class="sr-only">
-                  (opens in a new tab)</span
-                ></a
+              ><TextLink kind="away" href="./THIRD-PARTY-NOTICES.txt"
+                >Third-party notices</TextLink
               ></span
             >
           </div>
-          <span class="xs"
+          <span class="note xs muted"
             >Comparison voices: LibriSpeech (Panayotov et al., 2015) and VCTK
             (Yamagishi et al., University of Edinburgh). Female and Male are the
             labels those collections give. A person may describe themselves
             differently.</span
           >
-        </details>
+        </Collapsible>
       {/snippet}
       <span class="links">
-        <a
-          class="src"
-          href="https://github.com/vocalotl/vocalotl"
-          target="_blank"
-          rel="noreferrer"
-          >Source<ArrowUpRight size={14} aria-hidden="true" /><span
-            class="sr-only"
-          >
-            (opens in a new tab)</span
-          ></a
+        <TextLink kind="away" href="https://github.com/vocalotl/vocalotl"
+          >Source</TextLink
         >
-        <a class="src" href="./privacy.html" data-testid="privacy-link"
-          >Privacy</a
+        <TextLink href="./privacy.html" data-testid="privacy-link"
+          >Privacy</TextLink
         >
       </span>
     </Row>
   </Card>
 </div>
-
-<input
-  bind:this={fileInput}
-  type="file"
-  accept="application/json,.json"
-  class="sr-only"
-  tabindex="-1"
-  aria-label="Import sessions file"
-  onchange={upload}
-  data-testid="import-input"
-/>
 
 <ConfirmDialog
   bind:open={recOpen}
@@ -1035,10 +1022,9 @@
   testid="confirm-sign-out"
 >
   {#snippet description()}
-    <span class="waiting">
-      <CloudUpload size={20} aria-hidden="true" />
+    <IconText as="span" size="md" strong icon={CloudUpload}>
       <span data-testid="waiting-list">{waitingText} waiting</span>
-    </span>
+    </IconText>
   {/snippet}
   <p class="muted so-note">Stays on this device.</p>
   {#snippet actions()}
@@ -1070,13 +1056,6 @@
 />
 
 <style>
-  /* the chosen one has an edge besides its fill */
-  .set :global(.perc .seg button[aria-pressed="true"]) {
-    box-shadow:
-      inset 0 0 0 2px var(--border-strong),
-      var(--elev-1);
-    font-weight: var(--fw-semibold);
-  }
   .set {
     max-width: 760px;
     width: 100%;
@@ -1085,75 +1064,40 @@
     flex-direction: column;
     gap: var(--sp-5);
   }
-  h2:not(.sr-only) {
-    margin: 0;
+  .set :global(.heading.h-group) {
     padding: var(--sp-4) var(--sp-5) var(--sp-2);
-    font-size: var(--fs-sm);
-    font-family: var(--font-sans);
-    font-weight: var(--fw-semibold);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-label);
-    color: var(--text-muted);
   }
-  .notice {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
+  .set :global(.conflict) {
     margin: var(--sp-2) var(--sp-4);
-    padding: var(--sp-3) var(--sp-4);
-    border-left: 4px solid var(--accent);
-    border-radius: var(--r-md);
-    background: var(--accent-soft);
   }
-  .nic {
-    display: grid;
-    color: var(--accent-link);
+  .set :global(.conflict > div) {
+    flex: 1;
+    min-width: 0;
   }
-  .lhead {
+  .said {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-5);
-    background: var(--surface-2);
-    border-top: 1px solid var(--border);
-    font-variant-numeric: tabular-nums;
-  }
-  .more {
-    display: flex;
-    justify-content: center;
-    padding: var(--sp-3) var(--sp-5);
-    border-top: 1px solid var(--border);
-  }
-  .set :global(.detail) {
-    min-height: 0;
-  }
-  .waiting {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-3);
-    font-weight: var(--fw-semibold);
-  }
-  .so-note {
-    margin: 0;
-  }
-  .items {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border-top: 1px solid var(--border);
   }
   .t {
-    flex: 1;
+    flex: 1 1 8rem;
     min-width: 0;
   }
   .t b,
   .t > span {
     display: block;
   }
-  .t > span {
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
+  .more {
+    display: flex;
+    justify-content: center;
+    padding: var(--sp-3) var(--sp-5);
+  }
+  .set :global(.detail) {
+    min-height: 0;
+  }
+  .so-note {
+    margin: 0;
   }
   .ctl {
     display: flex;
@@ -1162,55 +1106,15 @@
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .cred > .xs {
+  .note {
     display: block;
     margin-top: var(--sp-1);
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-  }
-  .cred summary {
-    cursor: pointer;
-    list-style: none;
-    min-height: var(--touch);
-    display: flex;
-    align-items: center;
-  }
-  .cred summary::-webkit-details-marker {
-    display: none;
-  }
-  .cred .chev {
-    display: inline-flex;
-    margin-left: var(--sp-2);
-    color: var(--text-muted);
-    transition: transform var(--dur-base) var(--ease-standard);
-  }
-  .cred[open] .chev {
-    transform: rotate(180deg);
-  }
-  .cred[open] summary {
-    margin-bottom: var(--sp-2);
   }
   .credits {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: var(--sp-1) var(--sp-4);
     margin-top: var(--sp-1);
-    font-size: var(--fs-sm);
-  }
-  .credits span:nth-child(2n) {
-    color: var(--text);
-  }
-  .src {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-    min-height: var(--touch);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-medium);
-    text-decoration: none;
-  }
-  .src:hover {
-    text-decoration: underline;
   }
   .links {
     display: inline-flex;
@@ -1230,9 +1134,6 @@
       min-height: var(--touch);
       white-space: nowrap;
       padding: 0 var(--sp-1); /* all three fit 320 px in a wide system font too */
-    }
-    .t {
-      min-width: calc(100% - 52px);
     }
     .ctl {
       justify-content: flex-start;
@@ -1256,7 +1157,7 @@
     flex: 1 1 9rem;
   }
   @container (max-width: 12rem) {
-    h2:not(.sr-only) {
+    .set :global(.heading.h-group) {
       padding-inline: var(--sp-2);
     }
   }

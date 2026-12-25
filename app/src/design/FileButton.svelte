@@ -1,20 +1,59 @@
 <script lang="ts">
-  // "Use a file": analyse a recording that is already on the device.
+  // Takes a file that is already on the device. `link`: "Use a file", beside the record button. `button`: a button in a
+  // row, which opens the file chooser.
   import Upload from '@lucide/svelte/icons/upload';
-  let { onfile }: { onfile: (e: Event) => void } = $props();
+  import Button from './Button.svelte';
+  let {
+    onfile,
+    look = 'link',
+    label = 'Use a file',
+    accept = 'audio/*',
+    inputLabel,
+    testid = 'file-input',
+    buttonTestid,
+  }: {
+    onfile: (e: Event) => void;
+    look?: 'link' | 'button';
+    label?: string;
+    accept?: string;
+    /** The name of the hidden input of `button`. */
+    inputLabel?: string;
+    testid?: string;
+    buttonTestid?: string;
+  } = $props();
+  let input: HTMLInputElement | undefined = $state();
 </script>
 
-<label class="filelink">
-  <Upload size={20} aria-hidden="true" />
-  Use a file
+{#if look === 'button'}
+  <Button
+    icon={Upload}
+    onclick={() => input?.click()}
+    data-testid={buttonTestid}
+    >{label}</Button
+  >
   <input
+    bind:this={input}
     type="file"
-    accept="audio/*"
+    {accept}
     class="sr-only"
+    tabindex="-1"
+    aria-label={inputLabel ?? label}
     onchange={onfile}
-    data-testid="file-input"
+    data-testid={testid}
   />
-</label>
+{:else}
+  <label class="filelink">
+    <Upload size={20} aria-hidden="true" />
+    {label}
+    <input
+      type="file"
+      {accept}
+      class="sr-only"
+      onchange={onfile}
+      data-testid={testid}
+    />
+  </label>
+{/if}
 
 <style>
   .filelink {

@@ -28,6 +28,7 @@
       | 'you-range'
       | 'start'
       | 'start-line'
+      | 'start-bar'
       | 'session'
       | 'inside'
       | 'outside'
@@ -266,6 +267,10 @@
 {:else if kind === 'start-line'}
   <svg width="22" height="6" aria-hidden="true">
     <line class="start-line" x1="0" x2="22" y1="3" y2="3" />
+  </svg>
+{:else if kind === 'start-bar'}
+  <svg width="4" height="14" aria-hidden="true">
+    <line class="since" x1="2" x2="2" y1="0" y2="14" />
   </svg>
 {:else if kind === 'session'}
   <svg width="18" height="14" aria-hidden="true">

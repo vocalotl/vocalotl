@@ -1,8 +1,11 @@
 <script lang="ts">
+  import IconText from '../../design/IconText.svelte';
+  import Metric from '../../design/Metric.svelte';
+  import Heading from '../../design/Heading.svelte';
   import Card from '../../design/Card.svelte';
   import Ban from '@lucide/svelte/icons/ban';
   import AboutTests from './AboutTests.svelte';
-  import ChanceRuler from './ChanceRuler.svelte';
+  import ChanceRuler from '../../design/ChanceRuler.svelte';
   import { figures } from '../../lib/accuracy';
   import { MEASURES } from '../../lib/measures';
 
@@ -24,11 +27,10 @@
 <div class="two">
   {#each CARDS as c (c.id)}
     <Card as="section" aria-labelledby={c.id}>
-      <h2 id={c.id}>{c.name}</h2>
-      <p class="top2">
-        <span class="val">{c.limit.toFixed(1)}</span>
-        <span class="unit">dB</span>
-      </p>
+      <Heading id={c.id}>{c.name}</Heading>
+      <div class="top2">
+        <Metric value={c.limit.toFixed(1)} unit="dB" />
+      </div>
       <ChanceRuler lo={-c.limit} hi={c.limit} max={6} unit="dB" />
       <p class="cap">Shaded: too small to report.</p>
     </Card>
@@ -40,16 +42,13 @@
 </p>
 
 <Card as="section" aria-labelledby="c">
-  <div class="ban">
-    <Ban size={22} aria-hidden="true" />
-    <div>
-      <h2 id="c">Not compared with other people</h2>
-      <p class="tx">
-        We tested if one person’s values stay steady enough to compare people.
-        They do not. The app compares you only with your own recordings.
-      </p>
-    </div>
-  </div>
+  <IconText icon={Ban} size="lg" tone="muted">
+    <Heading id="c">Not compared with other people</Heading>
+    <p class="tx">
+      We tested if one person’s values stay steady enough to compare people.
+      They do not. The app compares you only with your own recordings.
+    </p>
+  </IconText>
 </Card>
 
 <AboutTests
