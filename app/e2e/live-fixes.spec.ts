@@ -16,16 +16,17 @@ const trace = (page: Page) => page.getByTestId('live-trace');
 /** Dashed target lines that run through the message shown before a voice. */
 const linesThroughMessage = (page: Page) =>
   page.evaluate(() => {
-    const t = document
-      .querySelector('[data-testid=live-trace] text.say')!
-      .getBoundingClientRect();
+    // a text each line of the message
+    const said = [
+      ...document.querySelectorAll('[data-testid=live-trace] text.say'),
+    ].map((e) => e.getBoundingClientRect());
     const svg = document.querySelector('[data-testid=live-trace] svg')!;
     return [...svg.querySelectorAll('line, rect')]
       .filter((e) => getComputedStyle(e).strokeDasharray !== 'none')
       .flatMap((e) => {
         const b = e.getBoundingClientRect();
         return (e.tagName === 'line' ? [b.top] : [b.top, b.bottom]).filter(
-          (y) => y > t.top + 1 && y < t.bottom - 1,
+          (y) => said.some((t) => y > t.top + 1 && y < t.bottom - 1),
         );
       });
   });
