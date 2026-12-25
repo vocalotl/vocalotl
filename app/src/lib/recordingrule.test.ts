@@ -441,7 +441,7 @@ describe('the rule has one source for each number', () => {
   });
   it("the noise and band copy names the rule's limits", () => {
     expect(CHECK_COPY.noise.effect).toBe(
-      'Below 20 dB, breathiness and resonance are not compared. Below 11 dB the take is not saved. Pitch still counts.',
+      'Below 20 dB, breathiness and resonance are not compared. Below 11 dB the take is not saved. Pitch still counts, unless someone else was talking.',
     );
     expect(CHECK_COPY.noise.effect).toContain(
       `${RECORDING_RULE.measureSnrDb} dB`,
@@ -494,7 +494,9 @@ describe('a recording with its high sounds cut off', () => {
 
   it('leaves the wording of an uncut recording as it was', () => {
     const uncut = findingsToFlags([f('noise', 'suspect')], settings());
-    expect(text(uncut)).toContain('Pitch still counts.');
+    expect(text(uncut)).toContain(
+      'Pitch still counts, unless someone else was talking.',
+    );
     expect(text(uncut)).toContain('Pitch and resonance still count.');
   });
 });
