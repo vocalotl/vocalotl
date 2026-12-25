@@ -6,6 +6,8 @@
 //   g.drive('A').files                     // what Drive holds
 //   g.fail({ status: 403, reason: 'storageQuotaExceeded' })   // the next matching request fails
 //   g.expireTokens()                       // every issued token now answers 401
+import { createHash } from 'node:crypto';
+
 export interface Req {
   method: string;
   url: string;
@@ -42,6 +44,26 @@ const json = (status: number, o: unknown): Res => ({
 const err = (status: number, reason = '', message = 'error'): Res =>
   json(status, { error: { code: status, message, errors: [{ reason }] } });
 
+const sums = new WeakMap<Uint8Array, string>();
+function sha256(bytes: Uint8Array): string {
+  const known = sums.get(bytes);
+  if (known) return known;
+  const sum = createHash('sha256').update(bytes).digest('hex');
+  sums.set(bytes, sum);
+  return sum;
+}
+/// What Drive says of a file, as far as `fields` asks for it.
+const about = (f: DFile, fields: string, sums: boolean) => ({
+  id: f.id,
+  ...(fields.includes('size') ? { size: String(f.bytes.length) } : {}),
+  ...(fields.includes('sha256Checksum') && sums
+    ? { sha256Checksum: sha256(f.bytes) }
+    : {}),
+  ...(fields.includes('appProperties')
+    ? { appProperties: f.appProperties }
+    : {}),
+});
+
 function find(hay: Uint8Array, needle: Uint8Array, from = 0): number {
   outer: for (let i = from; i <= hay.length - needle.length; i++) {
     for (let j = 0; j < needle.length; j++)
@@ -74,6 +96,8 @@ export class FakeDrive {
   private next = 0;
   /// Test switch: the next media download returns damaged bytes.
   corruptNextDownload = false;
+  /// Test switch: whether files have a checksum (Drive gives it "if available").
+  checksums = true;
   /// Test switch: how many resumable sessions were opened.
   resumable = 0;
   private sessions = new Map<
@@ -91,6 +115,11 @@ export class FakeDrive {
     return [...this.files.values()].find(
       (f) => f.appProperties.kind === kind && f.appProperties.id === id,
     );
+  }
+  storeId() {
+    return [...this.files.values()].find(
+      (f) => f.appProperties.kind === 'store',
+    )?.id;
   }
 
   handle(r: Req): Res {
@@ -116,13 +145,7 @@ export class FakeDrive {
       const page = all.slice(from, from + size);
       const fields = u.searchParams.get('fields') ?? '';
       return json(200, {
-        files: page.map((f) => ({
-          id: f.id,
-          ...(fields.includes('size') ? { size: String(f.bytes.length) } : {}),
-          ...(fields.includes('appProperties')
-            ? { appProperties: f.appProperties }
-            : {}),
-        })),
+        files: page.map((f) => about(f, fields, this.checksums)),
         ...(from + size < all.length
           ? { nextPageToken: String(from + size) }
           : {}),
@@ -132,7 +155,11 @@ export class FakeDrive {
     if (mm && m === 'GET') {
       const f = this.files.get(mm[1]);
       if (!f) return err(404, 'notFound');
-      if (u.searchParams.get('alt') !== 'media') return json(200, { id: f.id });
+      if (u.searchParams.get('alt') !== 'media')
+        return json(
+          200,
+          about(f, u.searchParams.get('fields') ?? '', this.checksums),
+        );
       let bytes = f.bytes;
       if (this.corruptNextDownload) {
         this.corruptNextDownload = false;

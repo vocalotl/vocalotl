@@ -28,7 +28,7 @@ const fin = (v: unknown): v is number =>
 
 function audioMeta(v: unknown): Session['audio'] {
   if (!isObj(v)) throw new Error('audio');
-  const { rate, samples, bytes } = v;
+  const { rate, samples, bytes, id } = v;
   if (
     !fin(rate) ||
     rate < MIN_RATE ||
@@ -41,7 +41,12 @@ function audioMeta(v: unknown): Session['audio'] {
     bytes > MAX_RECORDING_BYTES
   )
     throw new Error('audio');
-  return { rate, samples, bytes };
+  return {
+    rate,
+    samples,
+    bytes,
+    ...(typeof id === 'string' && ID_RE.test(id) ? { id } : {}),
+  };
 }
 
 function device(v: unknown): Session['device'] {

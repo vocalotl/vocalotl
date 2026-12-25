@@ -9,6 +9,7 @@ import {
   signOut,
   syncNow,
   deleteEverything,
+  dismissConflicts,
   moveAllToDrive,
   deleteRemoteRecordings,
   remoteItems,
@@ -329,14 +330,13 @@ describe('sync', () => {
     expect(await listSessions()).toEqual([]);
   });
 
-  it('never deletes local data because a Drive file is missing: it uploads it again', async () => {
+  it('never deletes local data because a Drive file is missing', async () => {
     await queue('s1');
     await syncNow({ interactive: true });
     const { files } = g.drive('A');
     files.delete(g.drive('A').props('progress', 's1')!.id);
     await syncNow();
     expect((await listSessions()).length).toBe(1);
-    expect(g.drive('A').count('progress')).toBe(1);
     // the hidden folder was deleted in Google's own settings: that looks like another account, and nothing moves
     files.clear();
     expect(await syncNow()).toBe('failed');
@@ -432,10 +432,7 @@ describe('sync', () => {
   });
 
   it('uses a resumable upload above 5 MB', async () => {
-    await saveSession({
-      ...mkSession('s1', '2026-01-01T00:00:00Z'),
-      audio: { rate: 16000, samples: 3_000_000, bytes: 6_000_000 },
-    });
+    await queue('s1');
     await driveDestination.put(
       blobId('recording', 's1'),
       new Uint8Array(6_000_000),
@@ -457,7 +454,7 @@ describe('sync', () => {
     g.drive('B').files.set('b1', {
       id: 'b1',
       name: 'store.json',
-      appProperties: { v: '2', kind: 'store', storeId: 'other' },
+      appProperties: { v: '3', kind: 'store' },
       bytes: enc.encode('{}'),
     });
     dropToken();
@@ -472,9 +469,10 @@ describe('sync', () => {
     await signOut();
     await signIn();
     expect(await syncNow()).toBe('done');
-    // s1 is in the first account; only what never went anywhere goes to this one
-    expect(g.drive('B').count('progress')).toBe(1);
-    expect(g.drive('B').props('progress', 's2')).toBeDefined();
+    // nothing here was chosen for this account yet
+    expect(g.drive('B').count('progress')).toBe(0);
+    await moveAllToDrive();
+    expect(g.drive('B').count('progress')).toBe(2);
   });
 
   it('does not sync a damaged item from Drive, and carries on with the rest', async () => {
@@ -484,13 +482,13 @@ describe('sync', () => {
     d.files.set('bad', {
       id: 'bad',
       name: 'x',
-      appProperties: { kind: 'progress', id: 'bad1', v: '2' },
+      appProperties: { kind: 'progress', id: 'bad1', v: '3' },
       bytes: enc.encode('{"id":"bad1","createdAt":"x"}'),
     });
     d.files.set('evil', {
       id: 'evil',
       name: 'x',
-      appProperties: { kind: 'progress', id: '../etc', v: '2' },
+      appProperties: { kind: 'progress', id: '../etc', v: '3' },
       bytes: enc.encode('{}'),
     });
     expect(await syncNow()).toBe('done');
@@ -711,7 +709,14 @@ describe('the goal', () => {
     expect(files()).toEqual([]);
     expect(
       [...g.drive('A').files.values()].map((f) => f.appProperties),
-    ).toContainEqual({ v: '2', kind: 'mark', of: 'goal', id, why: 'deleted' });
+    ).toContainEqual({
+      v: '3',
+      kind: 'mark',
+      of: 'goal',
+      id,
+      why: 'deleted',
+      in: g.drive('A').storeId(),
+    });
     expect(loadDriveState().items).toEqual({});
   });
 
@@ -724,7 +729,7 @@ describe('the goal', () => {
     expect(loadDriveState().lastConflicts).toBe(0);
   });
 
-  it('when both changed, the more often changed one wins; a change here that gives way is counted', async () => {
+  it('when both changed, the one in Drive stays, and the notice stays until it is read', async () => {
     const mine = put();
     await syncNow({ interactive: true });
     dropToken();
@@ -732,14 +737,15 @@ describe('the goal', () => {
     await edit({ name: 'Here again' });
     change({ ...mine, name: 'There', n: 1 });
     await syncNow({ interactive: true });
-    expect(dec.decode(files()[0].bytes)).toContain('Here again');
-    expect(loadGoal()?.name).toBe('Here again');
-    dropToken();
-    await edit({ name: 'Here once more' });
-    change({ ...mine, name: 'There, much changed', n: 9 });
-    await syncNow({ interactive: true });
-    expect(loadGoal()?.name).toBe('There, much changed');
-    expect(loadDriveState().lastConflicts).toBe(1);
+    expect(dec.decode(files()[0].bytes)).toContain('There');
+    expect(loadGoal()?.name).toBe('There');
+    await syncNow();
+    expect(driveUi.conflicts).toBe(1);
+    await edit({ name: 'Here, after that' });
+    expect(dec.decode(files()[0].bytes)).toContain('Here, after that');
+    await dismissConflicts();
+    await syncNow();
+    expect(driveUi.conflicts).toBe(0);
   });
 
   it('an unreadable goal on Drive never replaces the one here, and a readable one is not removed for it', async () => {

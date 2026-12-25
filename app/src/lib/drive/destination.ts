@@ -11,7 +11,13 @@ import {
   type DestinationStatus,
   type StorageDestination,
 } from '../destinationBase';
-import { db, onDelete, setRemoteAudio, type AudioRecord } from '../storage';
+import {
+  db,
+  onDelete,
+  recordingOf,
+  setRemoteAudio,
+  type AudioRecord,
+} from '../storage';
 import { storageSettings } from '../settingsStore.svelte';
 import { DriveError, isDriveError } from './errors';
 import { hasToken, loadGis, requestToken, revokeToken } from './gis';
@@ -19,6 +25,7 @@ import { loadDriveState, updateDriveState } from './state';
 import { driveUi, refreshDriveUi } from './store.svelte';
 import {
   chooseAll,
+  chooseGoal,
   enroll,
   fetchRemote,
   listRemoteItems,
@@ -66,6 +73,8 @@ let again = false;
 /// the state the Settings row shows; this never throws.
 export async function syncNow(opts: {
   interactive?: boolean;
+  /// The person chose Move.
+  move?: boolean;
 } = {}): Promise<SyncOutcome> {
   while (inflight) await inflight.catch(() => {});
   const run = syncOnce(opts);
@@ -81,15 +90,30 @@ export async function syncNow(opts: {
   }
 }
 
-async function syncOnce(opts: { interactive?: boolean }): Promise<SyncOutcome> {
+/// A "Delete everything" that was confirmed and could not empty this browser: go on with it before anything else.
+export async function resumeHere() {
+  const { wiping } = loadDriveState();
+  if (!wiping?.here) return;
+  clearAudioCache();
+  await deleteAllVocalotlData([wiping.store], wiping.here);
+}
+
+async function syncOnce(opts: {
+  interactive?: boolean;
+  move?: boolean;
+}): Promise<SyncOutcome> {
   driveUi.busy = true;
   try {
+    await resumeHere();
     if (!hasToken()) {
       if (!opts.interactive) return 'needs-sign-in';
       await signIn();
     }
     if (!navigator.onLine) throw new DriveError('offline', 'You are offline.');
-    await runSync({ allowAudio: storageSettings.keepRecordings });
+    await runSync({
+      allowAudio: storageSettings.keepRecordings,
+      move: opts.move,
+    });
     return 'done';
   } catch (e) {
     const err = isDriveError(e)
@@ -153,7 +177,10 @@ export function startLiveSync(): () => void {
   const onOnline = () => void liveSync();
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onOnline);
-  void refreshDriveUi().then(() => liveSync());
+  void resumeHere()
+    .catch(() => {})
+    .then(refreshDriveUi)
+    .then(() => liveSync());
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('online', onOnline);
@@ -199,8 +226,9 @@ function needDrive() {
     throw new DriveError('auth', 'Sign in with Google to continue.');
 }
 
-/// "Delete everything": in this browser, and in Drive when it is connected. Throws when nothing was deleted. `left` says
-/// why Drive is not empty yet: the next sync goes on with it.
+/// "Delete everything": in this browser, and in Drive when it is connected. A `DriveError` means that nothing was deleted,
+/// any other error that this browser could not be emptied (it is tried again when the app opens, and at the next sync).
+/// `left` says why Drive is not empty yet: the next sync goes on with it.
 export async function deleteEverything(): Promise<{
   sessions: number;
   left?: string;
@@ -226,7 +254,7 @@ export async function deleteEverything(): Promise<{
 export async function moveAllToDrive(): Promise<SyncOutcome> {
   await chooseAll();
   await refreshDriveUi();
-  return syncNow({ interactive: true });
+  return syncNow({ interactive: true, move: true });
 }
 export async function keepHere() {
   updateDriveState((s) => {
@@ -235,7 +263,7 @@ export async function keepHere() {
   await refreshDriveUi();
 }
 
-/// Delete one item, or every recording, from Drive only: sessions and recordings on this device stay. The sync after it
+/// Delete one item (`id`: of a recording, its own), or every recording, from Drive only: sessions and recordings on this device stay. The sync after it
 /// takes away links to what is gone.
 async function deleteInDrive(which: Parameters<typeof takeOut>[0]) {
   needDrive();
@@ -257,11 +285,12 @@ async function loadRemoteAudio(id: string): Promise<AudioRecord | null> {
   if (!st.linked) return null;
   const row = await (await db()).get('sessions', id);
   if (!row?.audio) return null;
-  const hit = cache.get(id);
+  const of = recordingOf(id, row);
+  const hit = cache.get(of);
   if (hit) return hit;
   if (!hasToken())
     throw new DriveError('auth', 'Sign in with Google to play this recording.');
-  const bytes = await fetchRemote('recording', id);
+  const bytes = await fetchRemote('recording', of);
   const rec: AudioRecord = {
     id,
     rate: row.audio.rate,
@@ -269,7 +298,7 @@ async function loadRemoteAudio(id: string): Promise<AudioRecord | null> {
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     ),
   };
-  cache.set(id, rec);
+  cache.set(of, rec);
   if (cache.size > 3) cache.delete(cache.keys().next().value as string);
   return rec;
 }
@@ -320,12 +349,13 @@ export const driveDestination: StorageDestination = {
     }
     if (!hasToken())
       throw new DriveError('auth', 'Sign in with Google to continue.');
-    return fetchRemote(kind, id);
+    const row = await (await db()).get('sessions', id);
+    return fetchRemote(kind, kind === 'recording' ? recordingOf(id, row) : id);
   },
   async delete(blob) {
-    const { id } = checkBlob(blob);
+    checkBlob(blob);
+    clearAudioCache();
     await browserDestination.delete(blob);
-    cache.delete(id);
     await refreshDriveUi();
   },
   async list() {
@@ -340,7 +370,10 @@ export const driveDestination: StorageDestination = {
 const follow = () => {
   if (loadDriveState().linked) void autoSync();
 };
-onGoalChange(follow);
+onGoalChange(() => {
+  if (storageSettings.destinationId === 'drive') chooseGoal();
+  follow();
+});
 onDelete(follow);
 
 export { loadGis };

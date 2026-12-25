@@ -182,12 +182,12 @@ describe('Delete recordings on this device, with Drive', () => {
   it('gets the link back when an upload that was never confirmed got through', async () => {
     await save('s1');
     g.fail({
-      when: 'POST https://www.googleapis.com/upload',
+      when: (r) =>
+        r.method === 'POST' &&
+        new TextDecoder().decode(r.body).includes('recording-s1'),
       status: -1,
-      times: 2,
-    }); // the store, then the recording
+    });
     await syncNow({ interactive: true });
-    await syncNow();
     alive('s1');
     expect(await blobs()).toEqual(['s1']);
     expect(await deleteAllAudio()).toBe(1);

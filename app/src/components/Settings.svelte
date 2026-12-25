@@ -368,7 +368,7 @@
     return s ? Date.parse(s.createdAt) : 0;
   };
   const sorted = $derived(
-    items ? [...items].sort((a, b) => whenOf(b.id) - whenOf(a.id)) : [],
+    items ? [...items].sort((a, b) => whenOf(b.of) - whenOf(a.of)) : [],
   );
   const shown = $derived(showAll ? sorted : sorted.slice(0, SHOWN));
   const totalBytes = $derived(sorted.reduce((n, x) => n + x.bytes, 0));
@@ -383,7 +383,8 @@
     a.click();
     URL.revokeObjectURL(a.href);
   };
-  async function downloadItem(kind: 'progress' | 'recording', id: string) {
+  type Item = NonNullable<typeof items>[number];
+  async function downloadItem({ kind, id, of }: Item) {
     const bytes = await withDrive(() => fetchRemote(kind, id));
     if (!bytes) return;
     if (kind === 'progress')
@@ -398,7 +399,7 @@
           bytes.byteOffset + bytes.byteLength,
         ),
       );
-      const rate = sessions.find((x) => x.id === id)?.audio?.rate ?? STORE_RATE;
+      const rate = sessions.find((x) => x.id === of)?.audio?.rate ?? STORE_RATE;
       saveBlob(
         new Blob([encodeWav(pcm, rate) as BlobPart], { type: 'audio/wav' }),
         `vocalotl-recording-${id}.wav`,
@@ -408,26 +409,21 @@
   // Delete in the list removes the Drive copy only, and always asks: "Stays on this device." (a recording that exists only
   // in Drive says it is the only copy).
   let driveDelOpen = $state(false);
-  let driveDel = $state<{
-    kind: 'progress' | 'recording';
-    id: string;
-    only: boolean;
-  } | null>(null);
-  async function deleteOne(kind: 'progress' | 'recording', id: string) {
+  let driveDel = $state<(Item & { only: boolean }) | null>(null);
+  async function deleteOne(it: Item) {
     driveDel = {
-      kind,
-      id,
-      only: kind === 'recording' && (await recordingOnlyInDrive(id)),
+      ...it,
+      only: it.kind === 'recording' && (await recordingOnlyInDrive(it.id)),
     };
     driveDelOpen = true;
   }
-  async function doDeleteOne(kind: 'progress' | 'recording', id: string) {
+  async function doDeleteOne({ kind, id, of }: Item) {
     const ok = await withDrive(async () => {
       await deleteItem(kind, id);
       return true;
     });
     if (!ok) return;
-    localPlayer.forget(id);
+    localPlayer.forget(of);
     bumpSessions();
     await loadItems(true);
     onMessage(
@@ -709,7 +705,7 @@
               <Row
                 as="li"
                 icon={it.kind === 'recording' ? AudioLines : History}
-                title="{it.kind === 'recording' ? 'Recording' : 'Session'} · {dayText(it.id)}"
+                title="{it.kind === 'recording' ? 'Recording' : 'Session'} · {dayText(it.of)}"
                 text={size(it.bytes)}
                 data-testid="drive-item"
                 data-kind={it.kind}
@@ -717,17 +713,17 @@
                 <Button
                   variant="secondary"
                   icon={Download}
-                  aria-label="Download {it.kind === 'recording' ? 'recording' : 'session'}, {dayText(it.id)}"
+                  aria-label="Download {it.kind === 'recording' ? 'recording' : 'session'}, {dayText(it.of)}"
                   disabled={driveBusy}
-                  onclick={() => downloadItem(it.kind, it.id)}
+                  onclick={() => downloadItem(it)}
                   >Download</Button
                 >
                 <Button
                   variant="danger-outline"
                   icon={Trash2}
-                  aria-label="Delete {it.kind === 'recording' ? 'recording' : 'session'}, {dayText(it.id)}"
+                  aria-label="Delete {it.kind === 'recording' ? 'recording' : 'session'}, {dayText(it.of)}"
                   disabled={driveBusy || framed}
-                  onclick={() => deleteOne(it.kind, it.id)}
+                  onclick={() => deleteOne(it)}
                   >Delete</Button
                 >
               </Row>
@@ -987,7 +983,7 @@
   cancel="Cancel"
   onconfirm={() => {
     driveDelOpen = false;
-    if (driveDel) void doDeleteOne(driveDel.kind, driveDel.id);
+    if (driveDel) void doDeleteOne(driveDel);
   }}
   testid="confirm-delete-drive-item"
 />

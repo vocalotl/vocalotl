@@ -10,12 +10,13 @@ import { PERCEPTION_KEY } from './perceptionSetting';
 import { PASSAGE_KEY } from './passages';
 import { untold } from './drive/plan';
 import {
+  clearDriveState,
   DRIVE_STATE_KEY,
   emptyState,
   loadDriveState,
   saveDriveState,
 } from './drive/state';
-import { countDamaged, db, listSessions } from './storage';
+import { countDamaged, db, listRecordingOnly, listSessions } from './storage';
 
 /// Name of the listening-audit database (the dev-only #/listen page, lib/listen.ts); kept here so a reset still empties ratings of an earlier session without shipping the page.
 export const LISTEN_DB = 'vocalotl-listening';
@@ -133,25 +134,40 @@ async function clearDatabase(name: string): Promise<void> {
   });
 }
 
-/// Remove every Vocalotl-owned piece of data from this browser. Returns how many sessions were removed. The one thing that
-/// stays: the ids of deleted items that a Drive store has yet to hear of (not those in `emptied`), or they would come back.
+/// Remove every Vocalotl-owned piece of data from this browser. Returns how many sessions were removed. What stays: that
+/// Drive is to be emptied too, and the ids of deleted items that another Drive store has yet to hear of (not those in
+/// `emptied`), or they would come back. `until`: this was confirmed then; what was saved later stays.
 export async function deleteAllVocalotlData(
   emptied: string[] = [],
+  until?: string,
 ): Promise<number> {
-  const n = (await listSessions()).length + (await countDamaged());
+  const later = new Set(
+    until
+      ? [...(await listSessions()), ...(await listRecordingOnly())]
+          .filter((r) => r.createdAt > until)
+          .map((r) => r.id)
+      : [],
+  );
+  const n =
+    (await listSessions()).filter((s) => !later.has(s.id)).length +
+    (await countDamaged());
   const d = await db();
   const goals = goneGoals();
   const gone = new Set([
     ...(await d.getAllKeys('gone')),
     ...goals.map((id) => `goal/${id}`),
   ]);
-  const items = untold(loadDriveState().items, gone, emptied);
-  const keep = (key: string) =>
-    [key, key.replace('progress/', 'recording/')].some((k) => k in items);
+  const { items: entries, ...drive } = loadDriveState();
+  const items = untold(entries, gone, emptied);
+  const keep = (key: string) => key in items;
   const tx = d.transaction(['sessions', 'audio', 'gone'], 'readwrite');
+  const rows = [
+    ...(await tx.objectStore('sessions').getAllKeys()),
+    ...(await tx.objectStore('audio').getAllKeys()),
+  ].filter((id) => !later.has(id));
   await Promise.all([
-    tx.objectStore('sessions').clear(),
-    tx.objectStore('audio').clear(),
+    ...rows.map((id) => tx.objectStore('sessions').delete(id)),
+    ...rows.map((id) => tx.objectStore('audio').delete(id)),
     ...[...gone]
       .filter((key) => !keep(key))
       .map((key) => tx.objectStore('gone').delete(key)),
@@ -159,12 +175,18 @@ export async function deleteAllVocalotlData(
   ]);
   await clearDatabase(LISTEN_DB);
   try {
-    for (const k of OWNED_STORAGE.localStorage) localStorage.removeItem(k);
+    for (const k of OWNED_STORAGE.localStorage)
+      if (k !== DRIVE_STATE_KEY) localStorage.removeItem(k);
   } catch {
     /* storage blocked */
   }
   clearGoal(goals.filter((id) => keep(`goal/${id}`)));
-  if (Object.keys(items).length) saveDriveState({ ...emptyState(), items });
+  // going on with Drive needs what it was linked to
+  if (drive.wiping)
+    saveDriveState({ ...drive, items, wiping: { store: drive.wiping.store } });
+  else if (Object.keys(items).length)
+    saveDriveState({ ...emptyState(), items });
+  else clearDriveState();
   announceSessionsChanged();
   return n;
 }

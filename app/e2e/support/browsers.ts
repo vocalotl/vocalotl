@@ -50,10 +50,13 @@ export class Browser {
     return inside.run(this, () => f(this.app));
   }
   start(f: (app: App) => Promise<unknown>) {
+    const page = this.app;
     this.busy++;
     void this.run(f)
       .catch(() => {})
-      .finally(() => this.busy--);
+      .finally(() => {
+        if (this.app === page) this.busy--; // else it was closed
+      });
   }
 }
 
@@ -160,6 +163,20 @@ export class Browsers {
       this.held.delete(c.by);
       c.answer(c.by.cut ? 'lost' : res);
     };
+  }
+  /// The page is closed, whatever it was doing, and opened again: storage stays, the token does not.
+  async reopen(b: Browser) {
+    this.waiting = this.waiting.filter((c) => c.by !== b);
+    this.held.delete(b);
+    b.app.storage.resetDb();
+    vi.resetModules();
+    b.app = await inside.run(b, load);
+    b.busy = 0;
+    b.cut = false;
+    b.app.api.setSleep(async () => {});
+    b.run((a) => a.settings.reloadSettings());
+    await b.run((a) => a.destination.resumeHere());
+    await b.run((a) => a.ui.refreshDriveUi());
   }
   /// Let one browser do something, with a network that answers at once, until it is idle again.
   async do<T>(b: Browser, f: (app: App) => T | Promise<T>): Promise<T> {

@@ -31,8 +31,16 @@ export interface Session {
   appVersion: string;
   /// Measurement method that produced `result` (`method.ts`): provenance.
   methodVersion: number;
-  /// Present when the recording is stored on this device (object store `audio`, same id).
-  audio?: { rate: number; samples: number; bytes: number };
+  /// Present when there is a recording, on this device (object store `audio`, by session id) or in the cloud.
+  audio?: AudioMeta;
+}
+/// `id`: the recording's own id, where it is not the session's: a session whose recording was deleted can get another one
+/// from an import, and a recording stays the same one when its session goes on under another id.
+export interface AudioMeta {
+  rate: number;
+  samples: number;
+  bytes: number;
+  id?: string;
 }
 
 /// A recording kept without its results (Keep recordings on, Keep progress off): a minimal row in the `sessions`
@@ -48,7 +56,7 @@ export interface RecordingOnlyRow {
   appVersion: string;
   recordingOnly: true;
   durationS: number;
-  audio: { rate: number; samples: number; bytes: number };
+  audio: AudioMeta;
 }
 export type StoredRow = Session | RecordingOnlyRow;
 export const isRecordingOnly = (r: StoredRow): r is RecordingOnlyRow =>
@@ -57,12 +65,22 @@ export const isRecordingOnly = (r: StoredRow): r is RecordingOnlyRow =>
 /// A session and its copies share this id.
 export const rootOf = (r: StoredRow) => r.origin ?? r.id;
 
-/// The stored recording: mono 16 kHz Int16 (`pcm.ts`).
+/// The stored recording: mono 16 kHz Int16 (`pcm.ts`). `id` is the session's, `rec` the recording's own where it differs.
 export interface AudioRecord {
   id: string;
+  rec?: string;
   rate: number;
   pcm: Int16Array;
 }
+/// The id of a session's recording.
+export const recordingOf = (
+  id: string,
+  row?: StoredRow,
+  blob?: AudioRecord,
+): string => blob?.rec ?? (blob ? id : (row?.audio?.id ?? id));
+/// Give a recording its id: nothing is written where it is the session's.
+export const named = (session: string, rec: string) =>
+  rec === session ? {} : { id: rec };
 
 /// The id of an item the person deleted (`progress/<id>` or `recording/<id>`). It never comes back under this id, and
 /// Drive hears of it (docs/architecture.md, "Deletes and the cloud").
@@ -187,20 +205,28 @@ export const onDelete = (f: () => void) => {
   return () => deleteListeners.delete(f);
 };
 
-/// Remove a session with its recording, or only the recording, for good: the id is remembered in the same transaction.
-/// A recording kept without results leaves nothing behind.
-export async function forgetItem(kind: 'progress' | 'recording', id: string) {
+/// Remove a session with its recording, or only the recording (`only`: if it is still this one), for good: the id is
+/// remembered in the same transaction. A recording kept without results leaves nothing behind.
+export async function forgetItem(
+  kind: 'progress' | 'recording',
+  id: string,
+  only?: string,
+) {
   const d = await db();
   const tx = d.transaction(['sessions', 'audio', 'gone'], 'readwrite');
   const sessions = tx.objectStore('sessions');
+  const audio = tx.objectStore('audio');
   const gone = tx.objectStore('gone');
   const row = await sessions.get(id);
-  await gone.put({ key: goneKey('recording', id) });
-  if (kind === 'progress' || (row && isRecordingOnly(row))) {
-    await sessions.delete(id);
-    await gone.put({ key: goneKey('progress', id) });
-  } else if (row?.audio) await sessions.put({ ...row, audio: undefined });
-  await tx.objectStore('audio').delete(id);
+  const rec = recordingOf(id, row, await audio.get(id));
+  if (only === undefined || only === rec) {
+    await gone.put({ key: goneKey('recording', rec) });
+    if (kind === 'progress' || (row && isRecordingOnly(row))) {
+      await sessions.delete(id);
+      await gone.put({ key: goneKey('progress', id) });
+    } else if (row?.audio) await sessions.put({ ...row, audio: undefined });
+    await audio.delete(id);
+  }
   await tx.done;
   announceSessionsChanged();
 }
@@ -268,7 +294,7 @@ export async function deleteAudio(id: string) {
   for (const f of deleteListeners) f();
 }
 
-/// Whether the cloud holds a session's recording too (set by the cloud destination).
+/// Whether the cloud holds a recording too (set by the cloud destination).
 let heldElsewhere: (id: string) => boolean = () => false;
 export function setHeldElsewhere(f: (id: string) => boolean) {
   heldElsewhere = f;
@@ -282,7 +308,7 @@ export async function deleteAllAudio(): Promise<number> {
   const here = new Set(await tx.objectStore('audio').getAllKeys());
   const store = tx.objectStore('sessions');
   for (const s of await store.getAll())
-    if (!here.has(s.id) || heldElsewhere(s.id)) continue;
+    if (!here.has(s.id) || heldElsewhere(s.audio?.id ?? s.id)) continue;
     else if (isRecordingOnly(s)) await store.delete(s.id);
     else if (s.audio) await store.put({ ...s, audio: undefined });
   await Promise.all([tx.objectStore('audio').clear(), tx.done]);
@@ -467,9 +493,9 @@ export function parseExportFull(text: string): {
   };
 }
 
-/// Import: an item stored here, or a copy of it, is kept as it is. A damaged one is replaced by the file's. Any other is
-/// added as a copy under a new id: the id in the file may have been deleted, here or on another device.
-/// Returns how many were added or repaired.
+/// Import: an item stored here, or a copy of it, is kept as it is, and gets its recording back if it has none. A damaged
+/// one is replaced by the file's. Any other is added as a copy. What is added has a new id: the one in the file may have
+/// been deleted, here or on another device. Returns how many were added or repaired.
 export async function importSessions(
   sessions: Session[],
   recordings: AudioRecord[] = [],
@@ -477,54 +503,65 @@ export async function importSessions(
 ): Promise<number> {
   const d = await db();
   const byId = new Map(recordings.map((r) => [r.id, r]));
-  const rows = await d.getAll('sessions');
-  const damaged = new Set(rows.filter(isDamaged).map((r) => r.id));
-  const here = new Set(
-    rows.filter((r) => !damaged.has(r.id)).flatMap((r) => [r.id, rootOf(r)]),
-  );
+  const here = new Map<string, string>();
+  const damaged = new Set<string>();
+  for (const r of await d.getAll('sessions'))
+    if (isDamaged(r)) damaged.add(r.id);
+    else here.set(rootOf(r), r.id).set(r.id, r.id);
   let added = 0;
   for (const s of [...recordingOnly, ...sessions]) {
-    if (here.has(s.id) || here.has(rootOf(s))) continue;
-    const repair = damaged.has(s.id);
-    const id = repair ? s.id : newId();
-    let audio = byId.get(s.id);
-    if (repair) {
-      // the recording stored here stays with it, and a deleted one stays deleted
-      const gone = await d.get('gone', goneKey('recording', id));
-      audio = (await d.get('audio', id)) ?? (gone ? undefined : audio);
+    const audio = byId.get(s.id);
+    const known = here.get(s.id) ?? here.get(rootOf(s));
+    if (known !== undefined) {
+      if (audio && (await addRow(known, null, audio))) added++;
+      continue;
     }
-    if (!audio && isRecordingOnly(s)) continue;
-    const row = { ...s, id, ...(repair ? {} : { origin: rootOf(s) }) };
-    if (
-      !(audio && (await addRow(row, { ...audio, id }))) &&
-      !isRecordingOnly(s)
-    )
-      await addRow(row);
-    here.add(s.id).add(rootOf(s));
+    const id = damaged.has(s.id) ? s.id : newId();
+    const row = id === s.id ? s : { ...s, id, origin: rootOf(s) };
+    if (!(await addRow(id, row, audio))) continue;
+    here.set(s.id, id).set(rootOf(s), id);
     added++;
   }
   announceSessionsChanged();
   return added;
 }
 
-/// Put one imported row, with its recording if there is one. False: there was no space for the recording.
-async function addRow(row: StoredRow, r?: AudioRecord): Promise<boolean> {
-  const audio = r && {
-    rate: r.rate,
-    samples: r.pcm.length,
-    bytes: r.pcm.byteLength,
-  };
-  const d = await db();
+/// Put one imported row, or `null`: only its recording, to the row that is here. A recording that is here stays; one from
+/// the file gets an id of its own. Without space for the recording the row comes alone. False: nothing was added.
+async function addRow(
+  id: string,
+  row: StoredRow | null,
+  r?: AudioRecord,
+): Promise<boolean> {
+  const tx = (await db()).transaction(['sessions', 'audio'], 'readwrite');
+  const sessions = tx.objectStore('sessions');
+  const audio = tx.objectStore('audio');
   try {
-    const tx = d.transaction(['sessions', 'audio'], 'readwrite');
-    await Promise.all([
-      tx.objectStore('sessions').put({ ...row, audio } as StoredRow),
-      r && tx.objectStore('audio').put(r),
-      tx.done,
-    ]);
-    return true;
+    const old = await audio.get(id);
+    const was = await sessions.get(id);
+    const now = row ?? was;
+    const blob =
+      old ??
+      (r && { id, rate: r.rate, pcm: r.pcm, ...(was && { rec: newId() }) });
+    const linked = !!now?.audio && heldElsewhere(recordingOf(id, now));
+    const skip = !now || (row ? isRecordingOnly(row) && !blob : old || linked);
+    if (!skip) {
+      await sessions.put({
+        ...now,
+        audio: blob && {
+          rate: blob.rate,
+          samples: blob.pcm.length,
+          bytes: blob.pcm.byteLength,
+          ...named(id, recordingOf(id, undefined, blob)),
+        },
+      } as StoredRow);
+      if (!old && blob) await audio.put(blob);
+    }
+    await tx.done;
+    return !skip;
   } catch (e) {
-    if (r) return false;
-    throw e;
+    await tx.done.catch(() => {});
+    if (!r) throw e;
+    return !!row && addRow(id, row);
   }
 }
