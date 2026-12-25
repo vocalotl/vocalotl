@@ -1263,6 +1263,11 @@
     </Card>
     <Card lift>
       <CardHead icon={Star} title="Card with one action" gap={1} />
+      <CardHead icon={Star} title="A title that wraps beside its link" endWhole>
+        {#snippet end()}
+          <TextLink href="#/gallery">Explore map</TextLink>
+        {/snippet}
+      </CardHead>
       <Button class="card-cover">Open</Button>
     </Card>
   </section>

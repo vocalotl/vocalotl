@@ -543,7 +543,13 @@
       {/if}
       {#if you}
         {@const [x, y] = toScreen(view, you.x, you.y)}
-        <MapYou {x} {y} {preview} label={youLabel} />
+        <MapYou
+          {x}
+          {y}
+          {preview}
+          label={youLabel}
+          plot={{ r: box.w - box.r, t: box.t, b: box.h - box.b }}
+        />
       {/if}
       {#if hov && !preview}
         <MapMark at={hov} r={look.r * 1.6} />

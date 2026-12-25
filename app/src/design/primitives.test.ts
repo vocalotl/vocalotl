@@ -1032,6 +1032,15 @@ describe('PageHead, Dock', () => {
 });
 
 describe('Legend, Mark, Tip', () => {
+  it('a card head can keep what is at its end whole', () => {
+    const { container } = render(CardHead, {
+      title: 'Where',
+      endWhole: true,
+      end: text('Explore map'),
+    });
+    expect(container.querySelector('.card-head')).toHaveClass('whole');
+    expect(container.querySelector('.last')).toHaveTextContent('Explore map');
+  });
   it('a legend whose lines lie close says so', () => {
     const { container } = render(Legend, { close: true, children: text('x') });
     expect(container.querySelector('ul')).toHaveClass('close');

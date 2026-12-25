@@ -11,6 +11,7 @@
     iconSize = 20,
     gap = 3,
     wrap,
+    endWhole = false,
     semi = false,
     tall,
     tabindex,
@@ -27,6 +28,8 @@
     gap?: 0 | 1 | 2 | 3;
     /** What does not fit goes under the title: always, never, or (left out) with large text. */
     wrap?: boolean;
+    /** What is at the end stays on one line; the title wraps, and the end goes under it only where both cannot. */
+    endWhole?: boolean;
     semi?: boolean;
     tall?: 32 | 36;
     /** -1: the title takes the focus when the page sends it there. */
@@ -40,6 +43,7 @@
   class={['card-head', `gap${gap}`, tall && `tall${tall}`]}
   class:wrap
   class:keep={wrap === false}
+  class:whole={endWhole}
 >
   {#if Icon}
     <span class="ico"><Icon size={iconSize} aria-hidden="true" /></span>
@@ -52,7 +56,9 @@
     >{title}</svelte:element
   >
   {@render children?.()}
-  {#if end}
+  {#if end && endWhole}
+    <span class="last">{@render end()}</span>
+  {:else if end}
     <span class="spacer"></span>
     {@render end()}
   {/if}
@@ -66,6 +72,16 @@
   }
   .wrap {
     flex-wrap: wrap;
+  }
+  .whole {
+    flex-wrap: wrap;
+  }
+  .whole .title {
+    flex: 1 1 6rem;
+  }
+  .last {
+    margin-left: auto;
+    white-space: nowrap;
   }
   .gap1 {
     margin-bottom: var(--sp-1);

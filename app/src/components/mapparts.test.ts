@@ -63,11 +63,52 @@ describe('MapTrail', () => {
 
 describe('MapYou and MapMark', () => {
   it('you are named, in a preview by the given label', async () => {
-    const { container, rerender } = render(MapYou, { x: 1, y: 2 });
+    const plot = { r: 600, t: 0, b: 400 };
+    const { container, rerender } = render(MapYou, { x: 100, y: 200, plot });
     expect(screen.getByTestId('you')).toBeInTheDocument();
     expect(container).toHaveTextContent('You');
     await rerender({ preview: true, label: 'Dec 5' });
     expect(container).toHaveTextContent('Dec 5');
+  });
+  it('the words take the other side where they would cross an edge', async () => {
+    const plot = { r: 300, t: 10, b: 200 };
+    const at = (x: number, y: number, preview: boolean) => {
+      const { container, unmount } = render(MapYou, {
+        x,
+        y,
+        preview,
+        label: 'Dec 5',
+        plot,
+      });
+      const g = container.querySelector('[data-testid=you-words]')!;
+      const [dx, dy] = g
+        .getAttribute('transform')!
+        .match(/-?[\d.]+/g)!
+        .map(Number);
+      const rect = g.querySelector('rect')!;
+      const top = y + dy + Number(rect.getAttribute('y'));
+      const out = {
+        left: x + dx,
+        right: x + dx + Number(rect.getAttribute('width')),
+        top,
+        bottom: top + Number(rect.getAttribute('height')),
+      };
+      unmount();
+      return out;
+    };
+    for (const preview of [false, true])
+      for (const x of [20, 298])
+        for (const y of [12, 198]) {
+          const box = at(x, y, preview);
+          expect(box.right).toBeLessThanOrEqual(plot.r);
+          expect(box.left).toBeGreaterThanOrEqual(0);
+          expect(box.top).toBeGreaterThanOrEqual(plot.t);
+          expect(box.bottom).toBeLessThanOrEqual(plot.b);
+        }
+    // with room, to the right: above the diamond on the map, below it in a preview
+    expect(at(100, 100, false).left).toBeGreaterThan(100);
+    expect(at(100, 100, false).bottom).toBeLessThan(100);
+    expect(at(100, 100, true).top).toBeGreaterThan(100);
   });
   it('the ring is wider when selected, and you have no mark of your own in it', () => {
     const at = { x: 1, y: 2, shape: 'circle' as const, color: 'red' };

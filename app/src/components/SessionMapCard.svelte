@@ -37,7 +37,7 @@
 </script>
 
 <Card as="section" aria-labelledby={id}>
-  <CardHead icon={MapIcon} {title} {id}>
+  <CardHead icon={MapIcon} {title} {id} endWhole>
     {#snippet end()}
       <TextLink {href} data-testid="explore-map"
         >Explore map<ArrowUpRight size={16} aria-hidden="true"
