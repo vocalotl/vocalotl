@@ -166,7 +166,7 @@
           <li><Mark kind="start-bar" />Start</li>
           {#if goal.obj &&
           (goal.obj.f0.o === 'target' || goal.obj.sc.o === 'target')}
-            <li><Mark kind="target" />Target</li>
+            <li><Mark kind="band" preset="goal" />Target</li>
           {/if}
         {:else}
           <li><Mark kind="female" />Female</li>
