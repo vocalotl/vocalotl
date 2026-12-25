@@ -278,7 +278,8 @@ test('at 320 px the microphone is two icons and the level one word on one line',
     ];
   });
   expect(lines).toBe(1);
-  expect(room).toBeGreaterThanOrEqual(longest);
+  // with a few pixels to spare: the time beside it is wider on some machines
+  expect(room).toBeGreaterThanOrEqual(longest + 6);
   // and "Again" stays in the row
   const again = (await page.getByTestId('read-again').boundingBox())!;
   const stop = (await page.getByTestId('stop-reading').boundingBox())!;
