@@ -83,15 +83,16 @@
   {/if}
 </div>
 {#if listening}
-  <button
-    type="button"
-    class="btn secondary lg stop"
+  <Button
+    variant="stop"
+    size="lg"
+    icon={Square}
+    class="stop"
     onclick={sheet ? onstopinsheet : onstop}
     data-testid="live-stop"
     data-action={sheet ? undefined : true}
+    >Stop</Button
   >
-    <Square size={18} aria-hidden="true" />Stop
-  </button>
 {:else if sheet}
   {#if starting}
     <div class="last">
@@ -146,12 +147,6 @@
     flex: 1;
     min-width: min-content;
   }
-  .xs {
-    font-size: var(--fs-xs);
-  }
-  .stop {
-    border: 2px solid var(--text);
-  }
   /* the target sheet: Use comes first for the keyboard, and stands right of the state; below 640 px above it */
   .dockl.off {
     order: -1;
@@ -168,7 +163,7 @@
     .use {
       order: 1;
     }
-    .stop,
+    .dockl ~ :global(.stop),
     .last {
       order: 2;
     }

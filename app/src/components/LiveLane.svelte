@@ -12,6 +12,13 @@
   import Equal from '@lucide/svelte/icons/equal';
   import Gauge from '@lucide/svelte/icons/gauge';
   import Ear from '@lucide/svelte/icons/ear';
+  import Axis from '../design/Axis.svelte';
+  import Badge from '../design/Badge.svelte';
+  import CardHead from '../design/CardHead.svelte';
+  import Divided from '../design/Divided.svelte';
+  import Mark from '../design/Mark.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
+  import Trace from '../design/Trace.svelte';
   import LiveDots from './LiveDots.svelte';
   import type { ComponentProps } from 'svelte';
   import { MEASURES, type MeasureId } from '../lib/livemeasures';
@@ -76,193 +83,123 @@
   data-testid="lane-{id}"
   data-state={m.own ? st : needsWords ? 'needswords' : 'dots'}
 >
-  <div class="hd">
-    <span class="ico"><Icon size={20} aria-hidden="true" /></span
-    ><b>{m.name}</b>
-    {#if m.own}
-      <span class="own"
-        ><UserRound size={14} aria-hidden="true" /><span class="t"
-          >vs you</span
-        ></span
-      >
-    {/if}
-    <span class="slot" aria-hidden="true">
+  <Divided first={m.own}>
+    <div class="in">
+      <div class="hd">
+        <CardHead icon={Icon} title={m.name} level={0} gap={0} tall={36}>
+          {#if m.own}
+            <Badge quiet fold icon={UserRound} class="own">vs you</Badge>
+          {/if}
+          <span class="slot" aria-hidden="true">
+            {#if !m.own}
+              {#if needsWords}
+                <Badge
+                  large
+                  icon={Ear}
+                  class="said"
+                  data-testid="lane-pill-{id}"
+                  >Needs words</Badge
+                >
+              {:else}
+                <Badge quiet large icon={ArrowUp}>Brighter</Badge>
+              {/if}
+            {:else if pill}
+              <Badge
+                large
+                icon={pill.Ic}
+                class="said"
+                data-testid="lane-pill-{id}"
+                >{pill.t}</Badge
+              >
+            {:else if st === 'needbase'}
+              <Badge large class="said" data-testid="lane-pill-{id}"
+                >Needs {BASELINE_N} takes</Badge
+              >
+            {:else}
+              <span class="blank"></span>
+            {/if}
+          </span>
+        </CardHead>
+      </div>
       {#if !m.own}
-        {#if needsWords}
-          <span class="pillx neu" data-testid="lane-pill-{id}"
-            ><Ear size={16} aria-hidden="true" />Needs words</span
-          >
-        {:else}
-          <span class="key"
-            ><ArrowUp size={14} aria-hidden="true" />Brighter</span
-          >
+        {#if dots}
+          <LiveDots {...dots} />
         {/if}
-      {:else if pill}
-        <span class="pillx neu" data-testid="lane-pill-{id}"
-          ><pill.Ic size={16} aria-hidden="true" />{pill.t}</span
-        >
-      {:else if st === 'needbase'}
-        <span class="pillx neu" data-testid="lane-pill-{id}"
-          >Needs {BASELINE_N} takes</span
-        >
       {:else}
-        <span class="pillx ph" aria-hidden="true"></span>
+        <div class="strip" bind:clientWidth={w}>
+          <svg
+            viewBox="0 0 {W} 36"
+            width={W}
+            height="36"
+            role="img"
+            aria-label={label}
+          >
+            <Trace part="ground" x={4} y={4} width={W - 8} height="24" rx="4" />
+            {#if st !== 'needbase'}
+              <TargetBand
+                look="usual"
+                x={x(USUAL[0])}
+                y={4}
+                width={x(USUAL[1]) - x(USUAL[0])}
+                height={24}
+              />
+              <Axis part="name" fixed x={x(USUAL[0]) + 6} y="20">Usual</Axis>
+            {/if}
+            {#if at !== null}
+              <Mark kind="you-tall" x={x(at)} y={3} />
+            {/if}
+          </svg>
+        </div>
       {/if}
-    </span>
-  </div>
-  {#if !m.own}
-    {#if dots}
-      <LiveDots {...dots} />
-    {/if}
-  {:else}
-    <div class="strip" bind:clientWidth={w}>
-      <svg
-        viewBox="0 0 {W} 36"
-        width={W}
-        height="36"
-        role="img"
-        aria-label={label}
-      >
-        <rect
-          x="4"
-          y="4"
-          width={W - 8}
-          height="24"
-          rx="4"
-          fill="var(--surface-2)"
-        />
-        {#if st !== 'needbase'}
-          <rect
-            x={x(USUAL[0])}
-            y="4"
-            width={x(USUAL[1]) - x(USUAL[0])}
-            height="24"
-            fill="var(--accent-soft)"
-            stroke="var(--accent-data)"
-            stroke-width="2"
-          />
-          <text x={x(USUAL[0]) + 6} y="20">Usual</text>
-        {/if}
-        {#if at !== null}
-          <path
-            d="M{x(at)} 3l6 13l-6 13l-6 -13z"
-            fill="var(--you)"
-            stroke="var(--you-ring)"
-            stroke-width="2"
-            stroke-linejoin="round"
-          />
-        {/if}
-      </svg>
     </div>
-  {/if}
+  </Divided>
 </div>
 
 <style>
   .lane {
     container-type: inline-size;
+    margin-top: var(--sp-2);
+  }
+  .in {
     display: flex;
     flex-direction: column;
     gap: var(--sp-1);
-    border-top: 1px solid var(--border);
     padding-top: var(--sp-3);
-    margin-top: var(--sp-2);
   }
   /* the dots belong to the pitch trace above: they share its time axis, so no rule between them */
   .lane.attached {
-    border-top: 0;
-    padding-top: 0;
     margin-top: 0;
   }
-  .hd {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    min-height: 36px;
-  }
-  .ico {
-    display: grid;
-    color: var(--text-muted);
-  }
-  .own {
-    display: inline-flex;
-    flex-shrink: 0;
-    white-space: nowrap;
-    align-items: center;
-    gap: var(--sp-1);
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
+  .attached .in {
+    padding-top: 0;
   }
   .slot {
     margin-left: auto;
     display: flex;
     min-width: 0;
   }
-  .pillx {
-    display: inline-flex;
-    align-items: center;
+  .slot :global(.said) {
     justify-content: center;
-    gap: var(--sp-icon);
     height: 32px;
-    min-width: 0;
-    white-space: nowrap;
-    padding: 0 var(--sp-3);
-    border-radius: var(--r-full);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    background: var(--surface-2);
-    color: var(--text);
   }
-  .pillx.neu {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-  .pillx.ph {
-    background: transparent;
-  }
-  .key {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
+  .blank {
     height: 32px;
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-    white-space: nowrap;
   }
   .strip {
     min-width: 0;
   }
-  .own :global(svg) {
-    flex-shrink: 0;
-  }
   /* Narrow cards (a 320 px phone): the header stays one line; "vs you" is left to its icon and screen readers, the gaps and the
      pill's padding tighten. */
   @container (max-width: 290px) {
-    .hd {
+    .hd :global(.card-head) {
       gap: var(--sp-icon);
     }
-    .own .t {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    .pillx {
+    .slot :global(.said) {
       padding: 0 var(--sp-2);
     }
   }
   svg {
     display: block;
     height: 36px;
-  }
-  text {
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: var(--fw-semibold);
-    fill: var(--text);
-  }
-  :global([data-large-text]) .hd {
-    flex-wrap: wrap;
   }
 </style>

@@ -63,54 +63,6 @@
     "look": 7,
     "typed-radius": 1
   },
-  "components/Live.svelte": {
-    "raw-control": 4,
-    "raw-primitive": 2,
-    "look": 66,
-    "hover-style": 3,
-    "typed-radius": 1,
-    "typed-shadow": 1,
-    "typed-space": 1,
-    "typed-size": 1
-  },
-  "components/LiveBandDefs.svelte": {
-    "look": 5
-  },
-  "components/LiveDock.svelte": {
-    "raw-control": 1,
-    "raw-primitive": 1,
-    "look": 2,
-    "typed-size": 1
-  },
-  "components/LiveDots.svelte": {
-    "look": 13,
-    "typed-type": 2
-  },
-  "components/LiveLane.svelte": {
-    "look": 23,
-    "typed-type": 1,
-    "typed-size": 2,
-    "text-switch": 1
-  },
-  "components/LiveShell.svelte": {
-    "look": 2,
-    "typed-space": 3
-  },
-  "components/LiveSwatch.svelte": {
-    "look": 9,
-    "typed-shadow": 4
-  },
-  "components/LiveTargetSheet.svelte": {
-    "raw-control": 4,
-    "look": 52,
-    "typed-type": 1,
-    "typed-space": 4,
-    "typed-size": 1
-  },
-  "components/LiveTrace.svelte": {
-    "look": 27,
-    "typed-type": 2
-  },
   "components/MapAxes.svelte": {
     "look": 8,
     "typed-type": 2
@@ -194,11 +146,6 @@
     "typed-size": 2,
     "typed-breakpoint": 1,
     "text-switch": 1
-  },
-  "components/PullBar.svelte": {
-    "look": 9,
-    "typed-radius": 1,
-    "typed-space": 2
   },
   "components/Reading.svelte": {
     "raw-control": 2,

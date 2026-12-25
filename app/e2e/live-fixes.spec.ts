@@ -17,17 +17,17 @@ const trace = (page: Page) => page.getByTestId('live-trace');
 const linesThroughMessage = (page: Page) =>
   page.evaluate(() => {
     const t = document
-      .querySelector('[data-testid=live-trace] text.empty')!
+      .querySelector('[data-testid=live-trace] text.say')!
       .getBoundingClientRect();
     const svg = document.querySelector('[data-testid=live-trace] svg')!;
-    return [
-      ...svg.querySelectorAll('line[stroke-dasharray], rect[stroke-dasharray]'),
-    ].flatMap((e) => {
-      const b = e.getBoundingClientRect();
-      return (e.tagName === 'line' ? [b.top] : [b.top, b.bottom]).filter(
-        (y) => y > t.top + 1 && y < t.bottom - 1,
-      );
-    });
+    return [...svg.querySelectorAll('line, rect')]
+      .filter((e) => getComputedStyle(e).strokeDasharray !== 'none')
+      .flatMap((e) => {
+        const b = e.getBoundingClientRect();
+        return (e.tagName === 'line' ? [b.top] : [b.top, b.bottom]).filter(
+          (y) => y > t.top + 1 && y < t.bottom - 1,
+        );
+      });
   });
 /** Pairs of texts of the trace that overlap, by their drawn boxes. */
 const textOverlaps = (page: Page) =>
@@ -552,7 +552,7 @@ for (const scheme of ['light', 'dark'] as const) {
         };
         return [
           ...document.querySelectorAll<SVGTextElement>(
-            '[data-testid=target-strip] text.bl',
+            '[data-testid=target-strip] text.note',
           ),
         ].map((t) => {
           const st = getComputedStyle(t);
@@ -580,11 +580,13 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByTestId('input-hi').fill('200');
       await page.getByTestId('input-hi').press('Tab');
       const covered = await page.evaluate(() => {
-        const r = document
-          .querySelector('[data-testid=target-strip] rect[stroke-dasharray]')!
+        const r = [
+          ...document.querySelectorAll('[data-testid=target-strip] rect'),
+        ]
+          .find((e) => getComputedStyle(e).strokeDasharray !== 'none')!
           .getBoundingClientRect();
         return [
-          ...document.querySelectorAll('[data-testid=target-strip] text.bl'),
+          ...document.querySelectorAll('[data-testid=target-strip] text.note'),
         ]
           .filter((t) => {
             const b = t.getBoundingClientRect();
