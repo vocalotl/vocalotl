@@ -130,9 +130,11 @@
     justify-self: start;
   }
   .end {
-    justify-self: end;
+    display: flex;
+    justify-content: flex-end;
     min-width: 0;
-    max-width: 100%;
+    font-size: var(--fs-xs);
+    container: mic / inline-size;
   }
   .stepper {
     display: flex;

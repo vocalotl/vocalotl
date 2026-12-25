@@ -161,7 +161,7 @@
 <p class="sr-only" role="status">
   {cue ? 'Still recording. Stop first.' : spoken}
 </p>
-<Dock label="Recording controls" above={recording ? undefined : save}>
+<Dock label="Recording controls" above={recording ? undefined : save} tight>
   {#if recording}
     <Button
       variant="record"

@@ -622,6 +622,18 @@ describe('ActionMenu and MicPicker', () => {
       'Finish the take to change microphone',
     );
   });
+  it('the microphone keeps its whole name, however long', () => {
+    const label = 'Studio condenser microphone on the desk, left side';
+    render(MicPicker, {
+      label,
+      mics: [],
+      current: undefined,
+      onpick: () => {},
+    });
+    expect(screen.getByTestId('mic-picker')).toHaveAccessibleName(
+      new RegExp(`^Microphone:\\s*${label}$`),
+    );
+  });
 });
 
 describe('FocusHeader', () => {
@@ -918,8 +930,12 @@ describe('the recording screens', () => {
       caption: 'Level',
     });
     expect(container.querySelector('.zone')).toBeNull();
+    expect(container.querySelector('.scale')).toHaveTextContent('Level');
     await rerender({ word: 'Too loud' });
     expect(container.querySelector('.zone')).toHaveClass('loud');
+    expect(container.querySelector('.scale')!.textContent!.trim()).toBe(
+      'Too loud',
+    );
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0.9');
   });
   it('an amount against a need is one picture with words', () => {
@@ -1277,6 +1293,10 @@ describe('PageHead, Dock', () => {
     expect(screen.getByRole('region', { name: 'Controls' })).toHaveTextContent(
       /Save\s*Stop/,
     );
+  });
+  it('a tight dock says so, for the smallest phones', () => {
+    render(Dock, { label: 'Take', tight: true, children: text('Stop') });
+    expect(screen.getByRole('region', { name: 'Take' })).toHaveClass('tight');
   });
 });
 

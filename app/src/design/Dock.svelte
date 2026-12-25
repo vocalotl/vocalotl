@@ -5,17 +5,20 @@
   let {
     label,
     wide = false,
+    tight = false,
     above,
     children,
   }: {
     label: string;
     wide?: boolean;
+    /** Actions with a reading beside them: the smallest phones give the space between them to the reading. */
+    tight?: boolean;
     above?: Snippet;
     children: Snippet;
   } = $props();
 </script>
 
-<section class="dock" class:wide aria-label={label}>
+<section class="dock" class:wide class:tight aria-label={label}>
   {#if above}
     <div class="above">{@render above()}</div>
   {/if}
@@ -70,6 +73,15 @@
     .in {
       gap: var(--sp-3);
       padding: var(--sp-3) var(--sp-4);
+    }
+  }
+  .tight {
+    container-type: inline-size;
+  }
+  @container (max-width: 22rem) {
+    .tight .in {
+      gap: var(--sp-2);
+      padding-inline: var(--sp-3);
     }
   }
 </style>

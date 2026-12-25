@@ -239,3 +239,48 @@ test('Escape closes the focus screens like the Close button (asks mid-take, leav
   await page.getByRole('button', { name: 'Keep recording' }).click();
   await expect(page.getByTestId('stop-reading')).toBeVisible();
 });
+
+test('at 320 px the microphone is two icons and the level one word on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('./');
+  await page.getByTestId('start-mic').click();
+  await expect(page.getByTestId('check-result')).toBeVisible({
+    timeout: 30_000,
+  });
+  const picker = page.getByTestId('mic-picker');
+  await expect(picker).toHaveAccessibleName(/^Microphone: .{9,}/);
+  expect((await picker.locator('.name').boundingBox())!.width).toBeLessThan(2);
+  await expect(picker.locator('svg')).toHaveCount(2);
+
+  await page.getByTestId('continue').click();
+  const meter = page.getByRole('meter', { name: 'Input level' });
+  const words = meter.locator('xpath=following-sibling::div');
+  await expect(words).toHaveText('Level');
+  await page.getByTestId('start-reading').click();
+  await expect(words).toHaveText(
+    /^(Too quiet|A bit quiet|Good|A bit loud|Too loud)$/,
+  );
+  // one line, and room for the longest of the zones' words
+  const [lines, room, longest] = await words.evaluate((e) => {
+    const span = e.querySelector('span')!;
+    const r = document.createRange();
+    r.selectNodeContents(span);
+    const pen = document.createElement('canvas').getContext('2d')!;
+    pen.font = getComputedStyle(span).font;
+    return [
+      r.getClientRects().length,
+      e.getBoundingClientRect().width,
+      Math.max(
+        ...['Too quiet', 'A bit quiet', 'A bit loud', 'Too loud'].map(
+          (w) => pen.measureText(w).width,
+        ),
+      ),
+    ];
+  });
+  expect(lines).toBe(1);
+  expect(room).toBeGreaterThanOrEqual(longest);
+  // and "Again" stays in the row
+  const again = (await page.getByTestId('read-again').boundingBox())!;
+  const stop = (await page.getByTestId('stop-reading').boundingBox())!;
+  expect(again.y).toBeLessThan(stop.y + stop.height);
+});
