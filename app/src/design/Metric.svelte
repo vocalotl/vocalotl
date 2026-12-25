@@ -147,10 +147,7 @@
     font-size: var(--fs-4xl);
   }
   /* the digits' box grows with the text; this keeps it off what stands over and under it */
-  .live::before {
-    content: "";
-    height: calc(0.25rem - 4px);
-  }
+  .live::before,
   .live::after {
     content: "";
     height: calc(0.75rem - 12px);
