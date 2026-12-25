@@ -39,22 +39,11 @@ Speaker failure rate 0% in both corpora (stop limit was 5%). Every utterance fai
 Not in these tables yet. Status and the fetch/quota rules: `crates/pipeline/README.md`, section Common Voice. Quota note: the MDC daily limit is 7 downloads a day; the 429 response said
 `retry-after: 57774` s at 07:57 UTC on 2026-12-12, i.e. a reset at about 00:00 UTC (midnight UTC, not Pacific).
 
-## v2 tables (decided 2026-12-12)
+## Older versions
 
-The F0 censoring of floor-locked frames (`crates/dsp/src/f0.rs`, `data/validation/README.md`, "F0 censoring at the tracker floor") changes the `f0_*` cues of almost every LibriSpeech speaker and a few VCTK ones, and adds `f0_creak_frac` and `f0_uncensored_frames`.
-The v1 tables above are NOT recomputed. The full re-extraction becomes the **v2 tables**, batched with the Common Voice processing; **M3 fits on v2 only** (v1 F0 cues carry the floor-lock artefact).
+The v2 and v2.1 tables are no longer in the tree; commit `65d232f` is the last that has them (and the v1 tables). Their per-utterance releases `cues-v2` and `cues-v21` stay.
 
-## v2 tables (LibriSpeech, VCTK), produced 2026-12-13
-
-`librispeech.speakers.v2.jsonl`, `vctk.speakers.v2.jsonl`, `*.stats.v2.json` (same layout and merge as v1; per-utterance tables: release `cues-v2`, built by `cues-release.yml`).
-Same speakers and counts as v1 (LibriSpeech 2233, VCTK 109, 0 speaker failures); the changes are the F0 cues (censoring at the tracker floor, `f0_creak_frac`, `f0_uncensored_frames`).
-LibriSpeech: one pipeline commit (06825bb). VCTK: shards 0-3, 5, 7 of 8 ran at 06825bb; the six shards re-run after timeouts (4of16, 6of16, 12/14/28/30of32, same speakers as 4of8 and 6of8) ran at f9b7bea and bdfe977, after
-the F0 gating and hum columns (`f0g_*`, `hum_*`) were added to the pipeline; those shards carry the extra columns and the same values in every older column (`f0_*` unchanged by design). The v2.1 tables supersede this
-(all corpora, one commit, new columns, R3 for Common Voice).
-
-## v2.1 (all corpora, speech-gated F0 and hum columns, R3 drop list applied)
-
-Extracted with `extract-cues.yml` (`drop_clients=true` for Common Voice), merged by `cues-release.yml` run 49459107246 (version `v21`, `drop=true`); per-utterance tables are in the release `cues-v21` (from v3 on, Common Voice per-utterance tables go only to the private release `cv-cues` of vocalotl-data, because their lines carry clip ids). Pipeline git shas are in each stats file (`pipeline_versions`: `c71996c` LibriSpeech, `17035e8`/`7b60cfa`/`b73a799`/`c71996c` VCTK, `17035e8`/`fdeb0c5`/`c71996c` Common Voice; later shas change only adapters and workflows, not the Rust crates).
+## v3
 
 **v3** (method 2, fuse resonance): extracted with `extract-cues.yml` (`scale_method=2`; Common Voice `drop_clients=true`), 150 shards dispatched 2026-12-15 at `edfae70`, merged by `cues-release.yml` run 49731735852 (`drop=true`). VCTK shard 20/32 failed three times on download and was re-extracted at `d19b667`: that code is byte-identical in output except CPPS dB values (at most about 1e-15 relative, `docs/research/pipeline-perf.md`); the shas are in `vctk.stats.v3.json`. Committed: LibriSpeech and VCTK speaker tables and all three stats files. LibriSpeech and VCTK per-utterance tables: release `cues-v3`.
 
