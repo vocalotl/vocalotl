@@ -882,6 +882,9 @@
         <p class="line"><StartPicture {kind} />{name}</p>
       {/each}
     </Divided>
+    <Divided first>
+      <p class="line">With a line over the first</p>
+    </Divided>
   </section>
 
   <section aria-labelledby="g-textlink">

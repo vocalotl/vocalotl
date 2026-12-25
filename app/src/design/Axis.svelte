@@ -33,7 +33,13 @@
 {:else}
   <text
     {...rest}
-    class={[part, strong && 'strong', aim && 'aim', fixed && 'fixed']}
+    class={[
+      part,
+      strong && 'strong',
+      thin && 'thin',
+      aim && 'aim',
+      fixed && 'fixed',
+    ]}
     >{@render children?.()}</text
   >
 {/if}
