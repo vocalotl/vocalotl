@@ -188,3 +188,34 @@ describe('map plot: keyboard', () => {
     expect(stepVoice(order, at(7), -1)).toBe(7);
   });
 });
+
+describe('your diamond at the edge of a narrow plot', () => {
+  // the halo reaches 16 px from the middle of the diamond
+  const box = plotBox(230, true);
+  const ref = {
+    n: 2,
+    f0: [100, 250],
+    scale: [0.85, 1.2],
+    label: ['M', 'F'],
+    corpus: ['a', 'a'],
+  } as never;
+  for (const [edge, f0, scale] of [
+    ['left', 40, 1],
+    ['right', 460, 1],
+    ['bottom', 180, 0.4],
+    ['top', 180, 2.1],
+  ] as const)
+    it(`is whole at the ${edge}`, () => {
+      const user = {
+        f0,
+        scale,
+        ci: [scale, scale] as [number, number],
+        f0Ci: [f0, f0] as [number, number],
+      };
+      const { x, y } = makeScales(ref, user, box);
+      expect(x(f0) - box.l).toBeGreaterThanOrEqual(16);
+      expect(box.w - box.r - x(f0)).toBeGreaterThanOrEqual(16);
+      expect(y(scale) - box.t).toBeGreaterThanOrEqual(16);
+      expect(box.h - box.b - y(scale)).toBeGreaterThanOrEqual(16);
+    });
+});

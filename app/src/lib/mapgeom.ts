@@ -46,6 +46,25 @@ export function boxFor(w: number, h: number): Box {
   return { w, h, l: narrow ? 58 : 64, r: 14, t: 14, b: narrow ? 46 : 52 };
 }
 
+/// From the middle of your diamond to the tip of its halo (px), and a little air.
+const MARK_REACH = 17;
+
+/// [lo, hi] widened until `from`..`to` lies at least the fraction `f` of the whole span inside both ends.
+function roomFor(
+  lo: number,
+  hi: number,
+  from: number,
+  to: number,
+  f: number,
+): [number, number] {
+  // each round leaves a fraction f of the shortfall
+  for (let i = 0; i < 8; i++) {
+    lo = Math.min(lo, from - f * (hi - lo));
+    hi = Math.max(hi, to + f * (hi - lo));
+  }
+  return [lo, hi];
+}
+
 /// Base (zoom 1) scales over every reference speaker, you and your past sessions; filters do not change them.
 export function makeScales(
   ref: Reference,
@@ -66,11 +85,28 @@ export function makeScales(
   // no data at all (nothing loaded yet): a finite placeholder domain, never NaN
   const [x0, x1] = (xs.length ? extent(xs) : [100, 300]) as [number, number];
   const [y0, y1] = (ys.length ? extent(ys) : [0.8, 1.3]) as [number, number];
+  let dx: [number, number] = [x0 * 0.92, x1 * 1.08];
+  let dy: [number, number] = [y0 - 0.02, y1 + 0.02];
+  // your own marks are drawn whole, also in a narrow plot
+  const own = [...past, ...(user ? [user] : [])];
+  if (own.length) {
+    const [f0, f1] = extent(own, (p) => Math.log(p.f0)) as [number, number];
+    const [s0, s1] = extent(own, (p) => p.scale) as [number, number];
+    const [l0, l1] = roomFor(
+      Math.log(dx[0]),
+      Math.log(dx[1]),
+      f0,
+      f1,
+      MARK_REACH / (box.w - box.l - box.r),
+    );
+    dx = [Math.exp(l0), Math.exp(l1)];
+    dy = roomFor(...dy, s0, s1, MARK_REACH / (box.h - box.t - box.b));
+  }
   const x = scaleLog()
-    .domain([x0 * 0.92, x1 * 1.08])
+    .domain(dx)
     .range([box.l, box.w - box.r]);
   const y = scaleLinear()
-    .domain([y0 - 0.02, y1 + 0.02])
+    .domain(dy)
     .range([box.h - box.b, box.t])
     .nice();
   return { x, y };
