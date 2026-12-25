@@ -373,7 +373,7 @@ test.describe('phone 390', () => {
     );
     for (const t of ['Lowest pitch', 'Highest pitch']) {
       const hidden = await page
-        .locator('label.numin span.sr-only', { hasText: t })
+        .locator('label span.sr-only', { hasText: t })
         .evaluate((e) => e.getBoundingClientRect().width);
       expect(
         hidden,
@@ -542,7 +542,7 @@ for (const scheme of ['light', 'dark'] as const) {
         let worst = 99;
         let n = 0;
         for (const t of document.querySelectorAll<SVGTextElement>(
-          '[data-testid=live-trace] text.bl',
+          '[data-testid=live-trace] :is(text.name, text.note)',
         )) {
           const tb = t.getBBox();
           const cx = tb.x + tb.width / 2;
@@ -572,7 +572,7 @@ for (const scheme of ['light', 'dark'] as const) {
               under = under.map((u, i) => u * (1 - a) + c[i] * a);
             }
           }
-          if (t.classList.contains('h')) under = bg.slice(0, 3);
+          if (t.classList.contains('note')) under = bg.slice(0, 3);
           worst = Math.min(worst, ratio(rgba(getComputedStyle(t).fill), under));
           n++;
         }
@@ -596,7 +596,7 @@ test.describe('desktop 1440', () => {
       ctl: document.querySelector('.lvctl')!.getBoundingClientRect(),
       met: document.querySelector('.lvmeter')!.getBoundingClientRect(),
       dock: document.querySelector('.dock')!.getBoundingClientRect().top,
-      lbl: getComputedStyle(document.querySelector('.ibtn .lbl')!).display,
+      lbl: getComputedStyle(document.querySelector('.iconbtn .lbl')!).display,
     }));
     expect(r.ctl.right).toBeLessThanOrEqual(r.met.left);
     expect(r.met.width).toBeGreaterThan(600);

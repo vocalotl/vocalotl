@@ -204,7 +204,7 @@ for (const [w, spacing] of [
           .querySelector('[data-testid=pitch-now]')!
           .getBoundingClientRect();
         const p = document
-          .querySelector('[data-testid=lane-breathiness] .pillx:not(.ph)')
+          .querySelector('[data-testid=lane-breathiness] .badge.large')
           ?.getBoundingClientRect();
         return !p || (p.right <= c.right && p.left >= c.left);
       });
@@ -411,7 +411,9 @@ test('at 320 px each row header is one line: "vs you" does not wrap and its icon
           .getBoundingClientRect();
       const hd = r('.hd');
       const kids = [
-        ...document.querySelectorAll('[data-testid=lane-breathiness] .hd > *'),
+        ...document.querySelectorAll(
+          '[data-testid=lane-breathiness] .card-head > *',
+        ),
       ].map((e) => e.getBoundingClientRect());
       return {
         hd: hd.height,
@@ -427,7 +429,7 @@ test('at 320 px each row header is one line: "vs you" does not wrap and its icon
     });
     expect(m.hd, `baseline ${seeds.length}`).toBe(36);
     expect(m.own).toBeLessThanOrEqual(20);
-    expect(m.icon).toBe(14);
+    expect(m.icon).toBe(16);
     expect(m.inside).toBe(true);
     await page.goto('about:blank');
   }

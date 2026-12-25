@@ -1957,3 +1957,16 @@ describe('Axis note with a slimmer edge', () => {
     expect(container.querySelector('text')).toHaveClass('note', 'thin');
   });
 });
+
+describe('Badge that folds', () => {
+  it('keeps its words apart so that a narrow container can leave them to the icon', () => {
+    const { container } = render(Badge, {
+      quiet: true,
+      fold: true,
+      children: text('vs you'),
+    });
+    expect(container.querySelector('.badge.fold .words')).toHaveTextContent(
+      'vs you',
+    );
+  });
+});
