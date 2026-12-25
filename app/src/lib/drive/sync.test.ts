@@ -166,26 +166,25 @@ describe('sign-in', () => {
     expect(await syncNow()).toBe('done');
     const answers = globalThis.fetch;
     let gaveUp = 0;
+    let end = () => {};
     globalThis.fetch = ((url: string, init: RequestInit) =>
       String(init.body).includes('"closing"')
-        ? new Promise((_, fail) =>
+        ? new Promise((_, fail) => {
+            end = () => fail(new DOMException('aborted', 'AbortError'));
             init.signal!.addEventListener('abort', () => {
               gaveUp++;
-              fail(new DOMException('aborted', 'AbortError'));
-            }),
-          )
+              end();
+            });
+          })
         : answers(url, init)) as typeof fetch;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      const said = deleteEverything().catch((e: Error) => e.message);
-      await vi.waitFor(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
-        expect(gaveUp).toBe(1);
-      });
-      expect(await said).toBe('Google Drive did not answer.');
-    } finally {
-      vi.useRealTimers();
-    }
+    const said = deleteEverything().catch((e: Error) => e.message);
+    for (let n = 0; n < 20 && !gaveUp; n++)
+      await vi.advanceTimersByTimeAsync(3_000);
+    vi.useRealTimers();
+    end();
+    expect(gaveUp).toBe(1);
+    expect(await said).toBe('Google Drive did not answer.');
     expect(await listSessions()).toHaveLength(1);
     expect(Object.keys(loadDriveState().wiping!)).toHaveLength(1);
   });
