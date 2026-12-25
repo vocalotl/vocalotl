@@ -87,7 +87,7 @@
 </script>
 
 {#snippet head()}
-  <CardHead icon={Ear} title="Heard as" id="ph" gap={0}>
+  <CardHead icon={Ear} title="Heard as" id="ph" gap={0} under>
     <Badge icon={FlaskConical}>Experimental</Badge>
     {#snippet end()}
       <span class="more">

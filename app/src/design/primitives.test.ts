@@ -1301,6 +1301,15 @@ describe('PageHead, Dock', () => {
 });
 
 describe('Legend, Mark, Tip', () => {
+  it('a card head can put what belongs to the title under it', () => {
+    const { container } = render(CardHead, {
+      title: 'Heard as',
+      under: true,
+      children: text('Experimental'),
+    });
+    expect(container.querySelector('.with h2')).toHaveTextContent('Heard as');
+    expect(container.querySelector('.with')).toHaveTextContent('Experimental');
+  });
   it('a card head can keep what is at its end whole', () => {
     const { container } = render(CardHead, {
       title: 'Where',

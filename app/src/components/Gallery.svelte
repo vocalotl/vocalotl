@@ -1380,6 +1380,9 @@
         {/snippet}
       </CardHead>
       <CardHead icon={Star} title="Small icon" iconSize={16} level={3} />
+      <CardHead icon={Star} title="A title with a note under it" under>
+        <Badge>Beside or under</Badge>
+      </CardHead>
       <Button class="card-cover">Open</Button>
     </Card>
   </section>
