@@ -45,15 +45,12 @@
       class="micpick"
       {disabled}
       title={disabled ? 'Finish the take to change microphone' : label}
-      aria-label="Microphone{label
-        ? `: ${shortMicLabel(label, Infinity)}`
-        : ''}"
       data-testid="mic-picker"
     >
       <Mic size={16} aria-hidden="true" />
       <span class="name"
         ><span class="sr-only">Microphone: </span
-        >{label ? shortMicLabel(label) : 'Microphone'}</span
+        >{label ? shortMicLabel(label, Infinity) : 'Microphone'}</span
       >
       {#if !disabled}
         <ChevronDown size={16} aria-hidden="true" />

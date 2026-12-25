@@ -573,12 +573,21 @@ describe('ActionMenu and MicPicker', () => {
       onpick,
     });
     expect(screen.getByTestId('mic-picker')).toBeDisabled();
-    expect(screen.getByTestId('mic-picker')).toHaveAccessibleName(
-      'Microphone: Built-in',
-    );
     expect(screen.getByTestId('mic-picker')).toHaveAttribute(
       'title',
       'Finish the take to change microphone',
+    );
+  });
+  it('the microphone keeps its whole name, however long', () => {
+    const label = 'Studio condenser microphone on the desk, left side';
+    render(MicPicker, {
+      label,
+      mics: [],
+      current: undefined,
+      onpick: () => {},
+    });
+    expect(screen.getByTestId('mic-picker')).toHaveAccessibleName(
+      new RegExp(`^Microphone:\\s*${label}$`),
     );
   });
 });

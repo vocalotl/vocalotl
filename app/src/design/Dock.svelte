@@ -75,7 +75,10 @@
       padding: var(--sp-3) var(--sp-4);
     }
   }
-  @media (max-width: 359px) {
+  .tight {
+    container-type: inline-size;
+  }
+  @container (max-width: 22rem) {
     .tight .in {
       gap: var(--sp-2);
       padding-inline: var(--sp-3);
