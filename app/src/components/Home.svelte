@@ -24,13 +24,11 @@
     reference,
     onrecord,
     onfile,
-    onopen,
     opening = false,
   }: {
     reference: Reference | null;
     onrecord: () => void;
     onfile: (e: Event) => void;
-    onopen: (s: Session) => void;
     /** The microphone is being opened. */
     opening?: boolean;
   } = $props();
@@ -93,13 +91,7 @@
     </Card>
 
     <div class="grid2">
-      <LatestCard
-        session={sum.latest}
-        {goal}
-        base={span.base}
-        {reference}
-        {onopen}
-      />
+      <LatestCard session={sum.latest} {goal} base={span.base} {reference} />
       {#if goal}
         <GoalCard {goal} base={span.base} now={span.now} />
       {:else if sessions.length > 1}

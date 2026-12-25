@@ -425,7 +425,6 @@
           {reference}
           onrecord={flow.startMic}
           onfile={flow.chooseFile}
-          onopen={openSession}
           opening={flow.opening}
         />
       {:else if flow.step === 'first-use'}

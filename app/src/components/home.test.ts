@@ -19,7 +19,6 @@ const props = () => ({
   reference: null,
   onrecord: vi.fn(),
   onfile: vi.fn(),
-  onopen: vi.fn(),
 });
 
 beforeEach(async () => {
@@ -82,9 +81,9 @@ describe('Home with sessions', () => {
       screen.getByRole('button', { name: 'New recording' }),
     );
     expect(p.onrecord).toHaveBeenCalledTimes(1);
-    await fireEvent.click(screen.getByTestId('open-latest'));
-    expect(p.onopen).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 's3' }),
+    expect(screen.getByTestId('open-latest')).toHaveAttribute(
+      'href',
+      '#/session/s3',
     );
   });
   it('two sessions with a reliable change says so', async () => {

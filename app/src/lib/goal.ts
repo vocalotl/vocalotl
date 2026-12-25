@@ -461,7 +461,8 @@ export function goalRows(
       row.label = first ? 'Start' : 'No start value';
       continue;
     }
-    const diff = diffText(part, row.base, row.now);
+    // resonance's difference is the two values themselves, which the row already shows
+    const diff = part === 'sc' ? '' : diffText(part, row.base, row.now);
     if (obj === 'explore') {
       row.label = diff;
       continue;
