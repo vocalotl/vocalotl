@@ -1,7 +1,7 @@
 // The goal in export/import, and the Compare and List helpers. Synthetic data only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { exportJson, parseExportFull } from './storage';
-import { loadGoal, newGoal, setAim } from './goal';
+import { goneGoals, loadGoal, newGoal, setAim } from './goal';
 import { goalState, importGoal, setGoal, starVoice } from './goalStore.svelte';
 import { toggleFav } from './goal';
 import { samePitch, sameResonance } from './compare';
@@ -34,24 +34,28 @@ describe('goal in export and import', () => {
     });
     expect(parseExportFull(text).goal).toBeNull();
   });
-  it('importing applies a goal when there is none, or a newer one; never an older one', () => {
-    const mine = { ...newGoal('higher'), updatedAt: 1000 };
+  it('importing applies a goal, as a new one, only when there is none', () => {
+    const mine = newGoal('higher');
     expect(importGoal({ ...mine, name: 'Imported' })).toBe(true);
     expect(goalState.goal?.name).toBe('Imported');
-    expect(importGoal({ ...mine, name: 'Older', updatedAt: 500 })).toBe(false);
-    expect(importGoal({ ...mine, name: 'Newer', updatedAt: 2000 })).toBe(true);
-    expect(goalState.goal?.name).toBe('Newer');
+    expect(goalState.goal?.id).not.toBe(mine.id);
+    expect(importGoal({ ...mine, name: 'Another' })).toBe(false);
+    expect(goalState.goal?.name).toBe('Imported');
+    setGoal(null);
     expect(importGoal(null)).toBe(false);
+    expect(importGoal(mine)).toBe(true);
   });
-  it('setting the goal keeps it in storage; clearing removes it', () => {
+  it('setting the goal keeps it in storage; clearing removes it and remembers its id', () => {
     setGoal(newGoal('lower'));
+    const { id } = goalState.goal!;
     expect(localStorage.getItem('vocalotl-goal')).toContain('"start":"lower"');
     setGoal(null);
     expect(loadGoal()).toBeNull();
-    // what is left says when it was removed, for a sync to follow
-    expect(localStorage.getItem('vocalotl-goal')).toMatch(
-      /^\{"deletedAt":\d+\}$/,
-    );
+    expect(goneGoals()).toContain(id);
+    // a goal set afterwards is another one, also when a screen still holds the old one
+    setGoal({ ...newGoal('lower'), id });
+    expect(goalState.goal?.id).not.toBe(id);
+    expect(goneGoals()).toContain(id);
   });
   it('starring needs a goal', () => {
     expect(starVoice('c1', toggleFav)).toBe(false);

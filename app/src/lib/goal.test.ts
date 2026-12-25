@@ -329,6 +329,7 @@ describe('validation and storage', () => {
     expect(loadGoal()).toBeNull();
     expect(
       saveGoal(newGoal('higher'), {
+        getItem: () => null,
         setItem: () => {
           throw new Error('quota');
         },

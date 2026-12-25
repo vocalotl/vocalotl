@@ -4,11 +4,17 @@
 import { announceSessionsChanged } from './crosstab';
 import { THEME_KEY } from '../design/theme';
 import { MIC_KEY } from './micpref';
-import { GOAL_KEY, goalDeletedAt } from './goal';
+import { clearGoal, GOAL_KEY, goneGoals, loadGoal } from './goal';
 import { STORAGE_SETTINGS_KEY } from './storageSettings';
 import { PERCEPTION_KEY } from './perceptionSetting';
 import { PASSAGE_KEY } from './passages';
-import { DRIVE_STATE_KEY } from './drive/state';
+import { untold } from './drive/plan';
+import {
+  DRIVE_STATE_KEY,
+  emptyState,
+  loadDriveState,
+  saveDriveState,
+} from './drive/state';
 import { countDamaged, db, listSessions } from './storage';
 
 /// Name of the listening-audit database (the dev-only #/listen page, lib/listen.ts); kept here so a reset still empties ratings of an earlier session without shipping the page.
@@ -28,7 +34,7 @@ export const OWNED_STORAGE = {
   ],
   /// IndexedDB databases and the object stores in them.
   indexedDB: {
-    vocalotl: ['sessions', 'audio', 'marks'],
+    vocalotl: ['sessions', 'audio', 'gone'],
     [LISTEN_DB]: ['state'],
   } as Record<string, string[]>,
   /// Not used by Vocalotl, listed so that a reader sees they were checked: no cookies, sessionStorage, Cache API,
@@ -54,7 +60,7 @@ export async function ownedSummary(): Promise<{
         k !== PERCEPTION_KEY &&
         k !== PASSAGE_KEY &&
         localStorage.getItem(k) !== null &&
-        !(k === GOAL_KEY && goalDeletedAt() !== null) // a removed goal
+        !(k === GOAL_KEY && !loadGoal() && goneGoals().length) // only the ids of removed goals
       )
         localKeys.push(k);
   } catch {
@@ -127,16 +133,38 @@ async function clearDatabase(name: string): Promise<void> {
   });
 }
 
-/// Remove every Vocalotl-owned piece of data from this browser. Returns how many sessions were removed.
-export async function deleteAllVocalotlData(): Promise<number> {
+/// Remove every Vocalotl-owned piece of data from this browser. Returns how many sessions were removed. The one thing that
+/// stays: the ids of deleted items that a Drive store has yet to hear of (not those in `emptied`), or they would come back.
+export async function deleteAllVocalotlData(
+  emptied: string[] = [],
+): Promise<number> {
   const n = (await listSessions()).length + (await countDamaged());
-  for (const name of Object.keys(OWNED_STORAGE.indexedDB))
-    await clearDatabase(name);
+  const d = await db();
+  const goals = goneGoals();
+  const gone = new Set([
+    ...(await d.getAllKeys('gone')),
+    ...goals.map((id) => `goal/${id}`),
+  ]);
+  const items = untold(loadDriveState().items, gone, emptied);
+  const keep = (key: string) =>
+    [key, key.replace('progress/', 'recording/')].some((k) => k in items);
+  const tx = d.transaction(['sessions', 'audio', 'gone'], 'readwrite');
+  await Promise.all([
+    tx.objectStore('sessions').clear(),
+    tx.objectStore('audio').clear(),
+    ...[...gone]
+      .filter((key) => !keep(key))
+      .map((key) => tx.objectStore('gone').delete(key)),
+    tx.done,
+  ]);
+  await clearDatabase(LISTEN_DB);
   try {
     for (const k of OWNED_STORAGE.localStorage) localStorage.removeItem(k);
   } catch {
     /* storage blocked */
   }
+  clearGoal(goals.filter((id) => keep(`goal/${id}`)));
+  if (Object.keys(items).length) saveDriveState({ ...emptyState(), items });
   announceSessionsChanged();
   return n;
 }

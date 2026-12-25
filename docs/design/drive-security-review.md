@@ -228,7 +228,7 @@ Recommendation: memory only, in one module-scoped variable in the Drive module. 
 - `google.accounts.oauth2.revoke(token, done)` removes all scopes the user gave the app, and needs a valid access token [10]. The raw revoke endpoint does not allow CORS [2]. Use the GIS function.
 - Revoking does not delete files. Delete first, then revoke.
 - Files in the app data folder cannot be trashed [14]. `files.delete` is final. "Delete everything" must say so in the confirm dialog (approved copy: 23 words).
-- Order: list every file (`spaces=appDataFolder`, follow `nextPageToken`), delete each with backoff, list again, require zero, then revoke, then clear the local token and the store id. If any delete fails, stop before revoke, so a retry is still possible.
+- Order: mark `store.json` as closing (if that fails, nothing is deleted), empty this browser, delete every file, `store.json` last, then revoke, then clear the store id. If a delete fails, stop before revoke, so a retry is still possible.
 
 ### 3.7 Shared or public computers
 
@@ -255,18 +255,17 @@ Limits: 325,000 quota units per user per minute and 1,000,000 per project per mi
 
 Partial writes:
 
-- One Drive file per item: `progress-<id>.json` and `recording-<id>.wav`, with `appProperties` `{ kind, id, v }`. No big shared index file that can be half-written.
+- One Drive file per item: `progress-<id>.json` and `recording-<id>.wav`, with `appProperties` (`app/src/lib/drive/api.ts`). No big shared index file that can be half-written.
 - Get ids in advance with `files.generateIds?space=appDataFolder` [25]. Create with that id. A retry after a timeout then answers 409 and never makes a duplicate [26].
 - Progress files are a few kB: multipart upload. A one-minute recording at 48 kHz, 16-bit, mono is about 5.8 MB: resumable upload above 5 MB [26]. A resumable session lasts one week; a 404 on resume means start again [26].
 - After each upload, read back and compare bytes before the local copy goes (storage rule 3). Only then delete the item from the pending buffer.
 
 Conflicts:
 
-- Items are created once and rarely changed. Two devices make different ids, so new items never clash.
-- "Update" on a session rewrites one file. Drive v3 has no documented conditional write (`If-Match`) [27] **(unverified)**. Use last-writer-wins, with a `revision` number inside the file. Before writing, read `headRevisionId`; if it changed since this device last read it, ask before overwriting. This check is not atomic; the window is small.
-- Delete is final on Drive. A second device that still shows the item gets a 404 on `get` and drops it from its list.
+- What a sync does with changes and deletes on two devices is in `docs/architecture.md`, "Deletes and the cloud". Sessions and recordings never change after they are created, so only the goal can conflict.
+- Drive v3 has no documented conditional write (`If-Match`) [27] **(unverified)**, so no rule may depend on one.
 
-Account switch: on first connect, write `store.json` with a random `storeId` and keep that id in this browser. On every connect, read it. If it differs, the user picked a different Google account. Ask before uploading anything pending. This needs no email and no extra scope.
+Account switch: on first connect, write `store.json` with a random `storeId` and keep that id in this browser. On every connect, read it. If it differs, the user picked a different Google account, or everything in this one was deleted on another device. Stop, and upload nothing until the user signs out and in again; what was in the first account goes to the second only with Move. This needs no email and no extra scope.
 
 ### 3.10 Export and import
 

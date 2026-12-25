@@ -118,8 +118,14 @@ describe('storage and audio', () => {
     await deleteSession('a');
     const p = parseExportFull(full);
     expect(await importSessions(p.sessions, p.recordings)).toBe(1);
-    expect((await loadAudio('a'))!.pcm.length).toBe(500);
-    expect((await listSessions())[0].audio?.bytes).toBe(1000);
+    const [copy] = await listSessions();
+    expect(copy).toMatchObject({ origin: 'a', audio: { bytes: 1000 } });
+    expect(copy.id).not.toBe('a'); // that id was deleted for good
+    expect((await loadAudio(copy.id))!.pcm.length).toBe(500);
+    // the same file again, and an export of the copy, add nothing
+    expect(await importSessions(p.sessions, p.recordings)).toBe(0);
+    const again = parseExportFull(exportJson(await listSessions()));
+    expect(await importSessions(again.sessions)).toBe(0);
   });
 
   it('an export from before audio existed imports unchanged', async () => {

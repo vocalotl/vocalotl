@@ -135,7 +135,8 @@
   }
   let sheet = $state(false);
   function pickBase(id: string) {
-    g = { ...g, baseId: id, updatedAt: Date.now() };
+    const origin = sessions.find((s) => s.id === id)?.origin;
+    g = { ...g, baseId: origin ?? id, updatedAt: Date.now() };
     sheet = false;
   }
   const baseLabel = $derived(

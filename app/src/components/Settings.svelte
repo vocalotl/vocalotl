@@ -45,11 +45,10 @@
   import { isFramed } from '../lib/framed';
   import { hasToken, loadGis } from '../lib/drive/gis';
   import { isDriveError } from '../lib/drive/errors';
-  import { updateDriveState } from '../lib/drive/state';
   import { driveUi, refreshDriveUi, syncView } from '../lib/drive/store.svelte';
   import {
     clearAudioCache,
-    deleteDriveData,
+    deleteEverything,
     deleteItem,
     dismissConflicts,
     deleteRemoteRecordings,
@@ -75,7 +74,7 @@
   import { localPlayer } from '../lib/localplayer.svelte';
   import { METHOD_VERSION } from '../lib/method';
   import { formatBytes } from '../lib/pcm';
-  import { deleteAllVocalotlData, ownedSummary } from '../lib/reset';
+  import { ownedSummary } from '../lib/reset';
   import { bumpSessions, sessionsRev } from '../lib/sessionsStore.svelte';
   import { importGoal } from '../lib/goalStore.svelte';
   import {
@@ -243,45 +242,36 @@
     allOpen = true;
   }
   async function wipe() {
-    const hadDrive = driveUi.linked;
-    if (hadDrive) {
-      // Google first: it needs the network and a token, and nothing is deleted if it cannot get them
-      try {
+    let done: Awaited<ReturnType<typeof deleteEverything>>;
+    try {
+      if (driveUi.linked) {
+        // Google first: it needs the network and a token, and nothing is deleted if it cannot get them
         if (!navigator.onLine)
           throw new Error('You are offline. Nothing was deleted.');
         if (!hasToken()) await signIn();
-      } catch (e) {
-        allOpen = false;
-        onMessage(
-          isDriveError(e) && e.kind !== 'script'
-            ? 'Sign in with Google to delete your cloud data too. Nothing was deleted.'
-            : e instanceof Error
-              ? e.message
-              : 'Nothing was deleted.',
-        );
-        return;
       }
+      done = await deleteEverything();
+    } catch (e) {
+      allOpen = false;
+      onMessage(
+        !isDriveError(e) || e.kind === 'script'
+          ? e instanceof Error
+            ? e.message
+            : 'Nothing was deleted.'
+          : hasToken()
+            ? `${e.message} Nothing was deleted.`
+            : 'Sign in with Google to delete your cloud data too. Nothing was deleted.',
+      );
+      return;
     }
-    const n = await deleteAllVocalotlData();
     for (const s of sessions) localPlayer.forget(s.id);
     localPlayer.stop();
-    clearAudioCache();
     onTheme('auto');
     allOpen = false;
-    let note = '';
-    if (hadDrive) {
-      try {
-        await deleteDriveData();
-      } catch (e) {
-        // keep the link, so that Delete everything can be tried again
-        updateDriveState((st) => {
-          st.linked = true;
-        });
-        note = ` ${e instanceof Error ? e.message : 'Google Drive was not emptied.'} Try again.`;
-      }
-    }
-    await refreshDriveUi();
-    onMessage(`Deleted ${plural(n, 'session')} and all recordings.${note}`);
+    const note = done.left ? ` ${done.left} Try again.` : '';
+    onMessage(
+      `Deleted ${plural(done.sessions, 'session')} and all recordings.${note}`,
+    );
     bumpSessions();
   }
 
@@ -451,14 +441,6 @@
     });
   });
 
-  // Conflict notice: the items named, dismissed with "Got it"
-  const conflictNames = $derived(
-    driveUi.conflictIds
-      .map((id) => sessions.find((x) => x.id === id))
-      .filter((x): x is Session => !!x)
-      .map((x) => `Session ${dateText(x.createdAt)}`),
-  );
-
   // Sign out: a dialog only when items are waiting
   let outOpen = $state(false);
   function askSignOut() {
@@ -563,12 +545,7 @@
           <span class="nic"><GitFork size={20} aria-hidden="true" /></span>
           <div class="t">
             <b>{driveUi.conflicts} changed on two devices</b>
-            <span>
-              Drive copy kept
-              {#if conflictNames.length}
-                : {conflictNames.join(', ')}
-              {/if}
-            </span>
+            <span>Drive copy kept</span>
           </div>
           <Button
             variant="ghost"

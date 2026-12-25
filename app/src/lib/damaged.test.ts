@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateRow } from './drive/validate';
 import { downloadExport } from './download';
-import { enrollAllLocal } from './drive/sync';
+import { chooseAll } from './drive/sync';
 import { clearDriveState, loadDriveState } from './drive/state';
 import { ownedSummary } from './reset';
 import {
@@ -43,7 +43,7 @@ describe('damaged saved items', () => {
     await put({ ...broken('bad'), audio: meta });
     await (await db()).put('audio', blob('bad'));
     await put(good('fine'));
-    await enrollAllLocal();
+    await chooseAll();
     expect(Object.keys(loadDriveState().items)).toEqual(['progress/fine']);
     clearDriveState();
   });
