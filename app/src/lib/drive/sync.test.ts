@@ -1,5 +1,5 @@
-// The sync rules (decide) and the Drive module against the fake Google: sign-in, upload, pull, delete markers,
-// conflicts, recordings, retries, failures. Synthetic data only.
+// The Drive module against the fake Google: sign-in, upload, pull, recordings, retries, failures. What deletes do is in
+// `deletes.test.ts`. Synthetic data only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeGoogle } from '../../../e2e/support/fakeGoogle';
 import { blobId } from '../destinationBase';
@@ -8,7 +8,7 @@ import {
   signIn,
   signOut,
   syncNow,
-  deleteDriveData,
+  deleteEverything,
   moveAllToDrive,
   deleteRemoteRecordings,
   remoteItems,
@@ -17,9 +17,9 @@ import { resetGis, hasToken, dropToken } from './gis';
 import { setSleep, backoffMs } from './api';
 import {
   clearDriveState,
+  fingerprint,
   loadDriveState,
   updateDriveState,
-  DRIVE_STATE_KEY,
 } from './state';
 import { driveUi, refreshDriveUi, syncView } from './store.svelte';
 import { enroll, pendingCount } from './sync';
@@ -33,7 +33,6 @@ import { updateSettings, reloadSettings } from '../settingsStore.svelte';
 import {
   countDamaged,
   db,
-  deleteAllAudio,
   deleteAudio,
   deleteSession,
   listSessions,
@@ -42,9 +41,8 @@ import {
   resetDb,
   saveSession,
 } from '../storage';
-import { deleteAllVocalotlData } from '../reset';
 import { mkSession } from '../testkit';
-import { loadGoal, newGoal, saveGoal, setAim } from '../goal';
+import { loadGoal, newGoal, parseGoal, saveGoal, setAim } from '../goal';
 import { goalState, reloadGoal, setGoal } from '../goalStore.svelte';
 
 const enc = new TextEncoder();
@@ -65,12 +63,10 @@ let sleeps: number[];
 
 async function wipeLocal() {
   resetDb();
-  await deleteAllAudio();
-  for (const x of await listSessions()) await deleteSession(x.id);
   const d = await db();
   await d.clear('sessions');
   await d.clear('audio');
-  await d.clear('marks');
+  await d.clear('gone');
 }
 /// Save an item while signed out: it waits on this device (the sync starts at the next sign-in).
 async function queue(id: string, o: { audio?: boolean; iso?: string } = {}) {
@@ -242,8 +238,8 @@ describe('the Drive destination (contract)', () => {
     await settle();
     await syncNow();
     expect(await d.list()).toEqual([]);
-    expect(g.drive('A').count('progress', true)).toBe(1); // a delete marker stays
-    expect(g.drive('A').count('progress', false)).toBe(0);
+    expect(g.drive('A').count('mark')).toBeGreaterThan(0); // for the other devices
+    expect(g.drive('A').count('progress')).toBe(0);
   });
 
   it('fails on a bad id, a mismatched id, and a missing item', async () => {
@@ -284,8 +280,8 @@ describe('sync', () => {
     expect(driveUi.pending).toBe(2);
     expect(syncView().key).toBe('reconnect');
     expect(await syncNow({ interactive: true })).toBe('done');
-    expect(g.drive('A').count('progress', false)).toBe(1);
-    expect(g.drive('A').count('recording', false)).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(1);
+    expect(g.drive('A').count('recording')).toBe(1);
     expect(g.drive('A').count('store')).toBe(1);
     // the one copy of the recording is in Drive: the local blob is gone, the player fetches it
     expect(await (await db()).get('audio', 's1')).toBeUndefined();
@@ -307,15 +303,15 @@ describe('sync', () => {
     ).put('audio', { id: 's1', rate: 16000, pcm: new Int16Array(800) });
     await queue('s1', { audio: true });
     await syncNow({ interactive: true });
-    expect(g.drive('A').count('progress', false)).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(1);
     expect(g.drive('A').count('recording')).toBe(0);
     expect(await (await db()).get('audio', 's1')).toBeTruthy(); // still here, and not counted as waiting: it may not upload
     expect(driveUi.pending).toBe(0);
     expect(await moveAllToDrive()).toBe('done');
-    expect(g.drive('A').count('recording', false)).toBe(1);
+    expect(g.drive('A').count('recording')).toBe(1);
   });
 
-  it("a second device gets the first one's items, and a delete marker removes them there", async () => {
+  it("a second device gets the first one's items, and what it deletes goes from Drive", async () => {
     await queue('s1');
     await syncNow({ interactive: true });
     expect(g.drive('A').files.size).toBe(2); // store + session
@@ -329,72 +325,33 @@ describe('sync', () => {
     await driveDestination.delete('progress/s1');
     await settle();
     await syncNow();
-    expect(g.drive('A').count('progress', true)).toBe(1);
-    expect(await listSessions()).toEqual([]);
-  });
-
-  it('device 1 learns of a delete made on device 2', async () => {
-    await queue('s1');
-    await syncNow({ interactive: true });
-    const f = g.drive('A').props('progress', 's1')!;
-    f.bytes = enc.encode('{"deleted":true}');
-    f.appProperties = { ...f.appProperties, rev: '2', deleted: '1' };
-    await syncNow();
-    expect(await listSessions()).toEqual([]);
-    expect(loadDriveState().items['progress/s1']).toBeUndefined();
-  });
-
-  it('keeps the Drive copy when both sides changed, and counts the conflict', async () => {
-    await queue('s1');
-    await syncNow({ interactive: true });
-    const row = (await listSessions())[0];
-    await saveSession({ ...row, fileName: 'edited-here.wav' });
-    const f = g.drive('A').props('progress', 's1')!;
-    f.bytes = enc.encode(
-      JSON.stringify({ ...row, fileName: 'edited-there.wav' }),
-    );
-    f.appProperties = { ...f.appProperties, rev: '2' };
-    expect(await syncNow()).toBe('done');
-    expect((await listSessions())[0].fileName).toBe('edited-there.wav');
-    expect(loadDriveState().lastConflicts).toBe(1);
-    await refreshDriveUi();
-    expect(loadDriveState().lastConflictIds).toEqual(['s1']);
-    expect(driveUi.conflicts).toBe(1);
-    expect(driveUi.conflictIds).toEqual(['s1']);
-  });
-
-  it('a delete made on another device wins over a change here', async () => {
-    await queue('s1');
-    await syncNow({ interactive: true });
-    const row = (await listSessions())[0];
-    const f = g.drive('A').props('progress', 's1')!;
-    f.bytes = enc.encode('{"deleted":true}');
-    f.appProperties = { ...f.appProperties, rev: '2', deleted: '1' };
-    await saveSession({ ...row, fileName: 'edited.wav' });
-    await syncNow();
-    expect(g.drive('A').count('progress', true)).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(0);
     expect(await listSessions()).toEqual([]);
   });
 
   it('never deletes local data because a Drive file is missing: it uploads it again', async () => {
     await queue('s1');
     await syncNow({ interactive: true });
-    g.drive('A').files.clear(); // the hidden folder was deleted in Google's own settings
+    const { files } = g.drive('A');
+    files.delete(g.drive('A').props('progress', 's1')!.id);
     await syncNow();
     expect((await listSessions()).length).toBe(1);
-    expect(g.drive('A').count('progress', false)).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(1);
+    // the hidden folder was deleted in Google's own settings: that looks like another account, and nothing moves
+    files.clear();
+    expect(await syncNow()).toBe('failed');
+    expect(files.size).toBe(0);
+    expect((await listSessions()).length).toBe(1);
   });
 
-  it('deleting only the recording marks it deleted in Drive and keeps the session', async () => {
+  it('deleting only the recording removes it from Drive and keeps the session', async () => {
     await queue('s1', { audio: true });
     await syncNow({ interactive: true });
     await deleteAudio('s1'); // deletes the (already moved) recording: clears the session's recording
     await refreshDriveUi();
-    expect(driveUi.pending).toBe(2);
-    await syncNow();
-    expect(g.drive('A').count('recording', true)).toBe(1);
-    expect(g.drive('A').count('recording', false)).toBe(0);
-    expect(g.drive('A').count('progress', false)).toBe(1);
+    await settle();
+    expect(g.drive('A').count('recording')).toBe(0);
+    expect(g.drive('A').count('progress')).toBe(1);
     expect((await listSessions())[0].audio).toBeUndefined();
   });
 
@@ -409,9 +366,9 @@ describe('sync', () => {
       status: -1,
     });
     expect(await syncNow({ interactive: true })).toBe('failed');
-    expect(g.drive('A').count('progress', false)).toBe(1); // it did arrive
+    expect(g.drive('A').count('progress')).toBe(1); // it did arrive
     expect(await syncNow()).toBe('done');
-    expect(g.drive('A').count('progress', false)).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(1);
     expect(g.drive('A').count('store')).toBe(1);
     expect(driveUi.pending).toBe(0);
   });
@@ -495,12 +452,12 @@ describe('sync', () => {
   it('blocks on a different Google account until the person signed out and chose it', async () => {
     await queue('s1');
     await syncNow({ interactive: true });
-    expect(g.drive('A').count('progress', false)).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(1);
     // another account answers without a sign-out in between; it has its own Vocalotl folder
     g.drive('B').files.set('b1', {
       id: 'b1',
       name: 'store.json',
-      appProperties: { kind: 'store', id: 'store', rev: '1', storeId: 'other' },
+      appProperties: { v: '2', kind: 'store', storeId: 'other' },
       bytes: enc.encode('{}'),
     });
     dropToken();
@@ -515,7 +472,9 @@ describe('sync', () => {
     await signOut();
     await signIn();
     expect(await syncNow()).toBe('done');
-    expect(g.drive('B').count('progress', false)).toBe(2);
+    // s1 is in the first account; only what never went anywhere goes to this one
+    expect(g.drive('B').count('progress')).toBe(1);
+    expect(g.drive('B').props('progress', 's2')).toBeDefined();
   });
 
   it('does not sync a damaged item from Drive, and carries on with the rest', async () => {
@@ -525,13 +484,13 @@ describe('sync', () => {
     d.files.set('bad', {
       id: 'bad',
       name: 'x',
-      appProperties: { kind: 'progress', id: 'bad1', rev: '1', v: '1' },
+      appProperties: { kind: 'progress', id: 'bad1', v: '2' },
       bytes: enc.encode('{"id":"bad1","createdAt":"x"}'),
     });
     d.files.set('evil', {
       id: 'evil',
       name: 'x',
-      appProperties: { kind: 'progress', id: '../etc', rev: '1', v: '1' },
+      appProperties: { kind: 'progress', id: '../etc', v: '2' },
       bytes: enc.encode('{}'),
     });
     expect(await syncNow()).toBe('done');
@@ -542,12 +501,7 @@ describe('sync', () => {
     await queue('s1');
     await signIn();
     await settle();
-    g.drive('A').files.clear();
     g.log.length = 0;
-    await saveSession({
-      ...mkSession('s1', '2026-01-01T00:00:00Z'),
-      fileName: 'x.wav',
-    });
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await refreshDriveUi();
     expect(syncView().key).toBe('offline');
@@ -557,7 +511,7 @@ describe('sync', () => {
     online.mockReturnValue(true);
     await refreshDriveUi();
     expect(await syncNow()).toBe('done');
-    expect(g.drive('A').count('progress', false)).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(1);
   });
 });
 
@@ -573,22 +527,31 @@ describe('view, delete and reset', () => {
     expect((await remoteItems()).map((i) => i.kind)).toEqual(['progress']);
     expect((await listSessions())[0].audio).toBeUndefined();
     await syncNow();
-    expect(g.drive('A').count('progress', false)).toBe(1);
+    expect(g.drive('A').count('progress')).toBe(1);
   });
 
   it('delete everything: one failed delete means no revoke; success empties Drive, then revokes, then forgets the link', async () => {
     await queue('s1');
     await syncNow({ interactive: true });
+    g.drive('A').files.set('old', {
+      id: 'old',
+      name: 'from an earlier version',
+      appProperties: {},
+      bytes: enc.encode('{}'),
+    });
     g.fail({ when: 'DELETE', status: 403, times: Infinity });
-    await expect(deleteDriveData()).rejects.toThrow(/not deleted/);
+    expect(await deleteEverything()).toMatchObject({
+      sessions: 1,
+      left: expect.any(String),
+    });
     expect(gis.revoked).toEqual([]);
     expect(loadDriveState().linked).toBe(true);
     expect(hasToken()).toBe(true);
     g.faults = [];
-    expect(await deleteDriveData()).toBe(2);
+    expect(await deleteEverything()).toEqual({ sessions: 0 });
     expect(g.drive('A').files.size).toBe(0);
     expect(gis.revoked.length).toBe(1);
-    expect(localStorage.getItem(DRIVE_STATE_KEY)).toBeNull();
+    expect(loadDriveState()).toMatchObject({ linked: false, items: {} });
     expect(hasToken()).toBe(false);
   });
 
@@ -636,8 +599,7 @@ describe('view, delete and reset', () => {
     expect(g.drive('A').count('progress')).toBe(1);
     expect(g.drive('A').count('recording')).toBe(0);
     expect(await pendingCount(true)).toBe(0);
-    await deleteAllVocalotlData();
-    await deleteDriveData();
+    await deleteEverything();
     await signIn();
     await syncNow();
     expect(await stored()).toEqual([]);
@@ -653,11 +615,11 @@ describe('view, delete and reset', () => {
     );
     await wipeLocal();
     clearDriveState();
+    await signIn();
     await syncNow();
     expect(await stored()).toEqual([]);
     g.fail({ when: 'DELETE', status: 403, times: Infinity });
-    await deleteAllVocalotlData();
-    await expect(deleteDriveData()).rejects.toThrow(/not deleted/);
+    expect((await deleteEverything()).left).toBeTruthy();
     g.faults = [];
     await syncNow({ interactive: true });
     expect(await stored()).toEqual([]);
@@ -666,25 +628,21 @@ describe('view, delete and reset', () => {
   it('refuses to start the Drive part offline', async () => {
     await signIn();
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await expect(deleteDriveData()).rejects.toMatchObject({ kind: 'offline' });
+    await expect(deleteEverything()).rejects.toMatchObject({ kind: 'offline' });
     expect(g.log).toEqual([]);
   });
 });
 
 describe('pending count', () => {
-  it('counts new, changed and deleted items, and nothing once synced', async () => {
+  it('counts new and deleted items, and nothing once synced', async () => {
     await queue('s1');
     expect(await pendingCount(true)).toBe(1);
     await syncNow({ interactive: true });
     expect(await pendingCount(true)).toBe(0);
-    await saveSession({
-      ...mkSession('s1', '2026-01-01T00:00:00Z'),
-      fileName: 'x.wav',
-    });
-    expect(await pendingCount(true)).toBe(1);
+    dropToken();
     await deleteSession('s1');
     expect(await pendingCount(true)).toBe(1);
-    await syncNow();
+    await syncNow({ interactive: true });
     expect(await pendingCount(true)).toBe(0);
   });
 });
@@ -716,78 +674,92 @@ describe('the goal', () => {
     expect(goalState.goal?.id).toBe(goal.id);
   });
 
-  it('an edit here is pushed as a new revision', async () => {
+  /// The goal as another device changed it, in Drive.
+  const change = (goal: ReturnType<typeof put>, bytes?: string) => {
+    const f = files()[0];
+    const text = bytes ?? JSON.stringify(parseGoal(goal));
+    f.bytes = enc.encode(text);
+    f.appProperties = {
+      ...f.appProperties,
+      n: String(goal.n ?? 0),
+      hash: fingerprint(text),
+    };
+  };
+  const edit = async (patch: Partial<ReturnType<typeof put>>) => {
+    setGoal({ ...loadGoal()!, ...patch });
+    await settle();
+  };
+
+  it('an edit here goes to the same file', async () => {
     put();
     await syncNow({ interactive: true });
-    const rev = Number(files()[0].appProperties?.rev);
-    put(setAim(loadGoal()!, 'sc', 'lower'));
-    expect(await pendingCount(true)).toBeGreaterThan(0);
-    await syncNow();
-    expect(Number(files()[0].appProperties?.rev)).toBeGreaterThan(rev);
+    dropToken();
+    await edit({ name: 'Edited' });
+    expect(await pendingCount(true)).toBe(1);
+    await syncNow({ interactive: true });
+    expect(files()).toHaveLength(1);
+    expect(dec.decode(files()[0].bytes)).toContain('Edited');
     expect(await pendingCount(true)).toBe(0);
+    expect(loadDriveState().lastConflicts).toBe(0);
   });
 
-  it('removing the goal leaves a delete marker, and the other device drops it', async () => {
-    put();
+  it('removing the goal removes it from Drive and leaves a mark for the other devices', async () => {
+    const { id } = put();
     await syncNow({ interactive: true });
     setGoal(null);
     await settle();
-    await syncNow();
-    expect(files()[0].appProperties?.deleted).toBe('1');
-    expect(loadDriveState().items['goal/goal']).toBeUndefined();
+    expect(files()).toEqual([]);
+    expect(
+      [...g.drive('A').files.values()].map((f) => f.appProperties),
+    ).toContainEqual({ v: '2', kind: 'mark', of: 'goal', id, why: 'deleted' });
+    expect(loadDriveState().items).toEqual({});
   });
 
-  it('a newer goal on Drive replaces an unchanged one here', async () => {
+  it('one changed on another device replaces an unchanged one here', async () => {
     const mine = put();
     await syncNow({ interactive: true });
-    const theirs = {
-      ...mine,
-      name: 'From elsewhere',
-      updatedAt: mine.updatedAt + 5000,
-    };
-    const f = files()[0];
-    f.bytes = enc.encode(JSON.stringify(theirs));
-    f.appProperties = {
-      ...f.appProperties,
-      rev: String(Number(f.appProperties?.rev) + 1),
-    };
+    change({ ...mine, name: 'From elsewhere', n: 1 });
     await syncNow();
     expect(loadGoal()?.name).toBe('From elsewhere');
+    expect(loadDriveState().lastConflicts).toBe(0);
   });
 
-  it('when both changed, the newer goal wins and the conflict is counted', async () => {
+  it('when both changed, the more often changed one wins; a change here that gives way is counted', async () => {
     const mine = put();
     await syncNow({ interactive: true });
-    const older = {
-      ...mine,
-      name: 'Older there',
-      updatedAt: mine.updatedAt - 10_000,
-    };
-    const f = files()[0];
-    f.bytes = enc.encode(JSON.stringify(older));
-    f.appProperties = {
-      ...f.appProperties,
-      rev: String(Number(f.appProperties?.rev) + 1),
-    };
-    put({ ...mine, name: 'Newer here', updatedAt: mine.updatedAt + 1000 });
-    await syncNow();
-    expect(dec.decode(files()[0].bytes)).toContain('Newer here');
-    expect(loadGoal()?.name).toBe('Newer here');
+    dropToken();
+    await edit({ name: 'Here' });
+    await edit({ name: 'Here again' });
+    change({ ...mine, name: 'There', n: 1 });
+    await syncNow({ interactive: true });
+    expect(dec.decode(files()[0].bytes)).toContain('Here again');
+    expect(loadGoal()?.name).toBe('Here again');
+    dropToken();
+    await edit({ name: 'Here once more' });
+    change({ ...mine, name: 'There, much changed', n: 9 });
+    await syncNow({ interactive: true });
+    expect(loadGoal()?.name).toBe('There, much changed');
     expect(loadDriveState().lastConflicts).toBe(1);
   });
 
-  it('an unreadable goal on Drive never replaces the one here', async () => {
+  it('an unreadable goal on Drive never replaces the one here, and a readable one is not removed for it', async () => {
     const mine = put();
     await syncNow({ interactive: true });
-    const f = files()[0];
-    f.bytes = enc.encode('not json');
-    f.appProperties = {
-      ...f.appProperties,
-      rev: String(Number(f.appProperties?.rev) + 1),
-    };
-    put({ ...mine, name: 'Edited', updatedAt: mine.updatedAt + 1 });
+    change({ ...mine, n: 5 }, 'not json');
     await syncNow();
-    expect(loadGoal()?.name).toBe('Edited');
+    expect(loadGoal()?.name).toBe(mine.name);
+    // on a device with another goal, that one goes up beside it
+    clearDriveState();
+    localStorage.removeItem('vocalotl-goal');
+    reloadGoal();
+    const other = put();
+    await syncNow({ interactive: true });
+    expect(loadGoal()?.id).toBe(other.id);
+    expect(
+      files()
+        .map((f) => f.appProperties.id)
+        .sort(),
+    ).toEqual([mine.id, other.id].sort());
   });
 
   it('is not listed among the items you can view or delete one by one', async () => {

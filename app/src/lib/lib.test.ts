@@ -256,7 +256,10 @@ describe('storage', () => {
     expect(await importSessions(parseExport(text))).toBe(0);
     await deleteSession('a');
     expect(await importSessions(parseExport(text))).toBe(1);
-    expect((await listSessions()).map((s) => s.id)).toEqual(['b', 'a']);
+    const [b, back] = await listSessions();
+    expect(b.id).toBe('b');
+    expect(back).toMatchObject({ createdAt: list[1].createdAt, origin: 'a' });
+    expect(back.id).not.toBe('a'); // a deleted id is never used again
   });
   it('keeps weight and CPPS readings, suppressed ones included, through the store and an export', async () => {
     const s = session('v', '2026-03-01T00:00:00Z');

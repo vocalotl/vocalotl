@@ -1,495 +1,751 @@
-// "Deletes and the cloud" (docs/architecture.md): the table of what a sync does, the ways data was lost before, and
-// random sequences on two devices. The rule under test: nothing goes from Drive, or from a device, because something is
-// missing somewhere; what the person deletes goes everywhere. Synthetic data only.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeGoogle } from '../../../e2e/support/fakeGoogle';
-import { blobId } from '../destinationBase';
-import { driveDestination, signIn, signOut, syncNow } from './destination';
-import { resetGis, dropToken } from './gis';
-import { setSleep } from './api';
-import { decide, type DriveSide, type LocalSide } from './sync';
-import { driveUi, refreshDriveUi } from './store.svelte';
-import { installFetch, installGis, uninstallGis } from './testsupport';
-import { updateSettings, reloadSettings } from '../settingsStore.svelte';
+// "Deletes and the cloud" (docs/architecture.md), case by case, on up to three devices and two Google accounts. Each
+// case is a way data was once lost, or came back, or could. Synthetic data only.
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  db,
-  deleteAllAudio,
-  deleteAudio,
-  deleteSession,
-  exportJson,
-  importSessions,
-  listAudio,
-  listRecordingOnly,
-  listSessions,
-  parseExportFull,
-  resetDb,
-} from '../storage';
+  Browsers,
+  type Browser,
+  type Call,
+} from '../../../e2e/support/browsers';
+import { newGoal, setAim } from '../goal';
+import type { StoredRow } from '../storage';
 import { mkSession } from '../testkit';
 
-describe('the table: one session, what a sync does', () => {
-  const B = { rev: 2, hash: 'h' };
-  const fresh = { rev: 0, hash: '' };
-  const here: LocalSide = { hash: 'h' };
-  const changed: LocalSide = { hash: 'x' };
-  const damaged: LocalSide = { hash: 'x', damaged: true };
-  const back: LocalSide = { hash: 'x', restoredAt: 20 };
-  const early: LocalSide = { hash: 'x', restoredAt: 5 };
-  const live: DriveSide = { rev: 2, deleted: false };
-  const newer: DriveSide = { rev: 3, deleted: false };
-  const deleted: DriveSide = { rev: 3, deleted: true, at: 10 };
-  const withdrawn: DriveSide = { rev: 3, deleted: true, keep: true };
-  // [here, in Drive, last agreed, what happens]
-  const table: [LocalSide | null, DriveSide | null, typeof B | null, string][] =
-    [
-      // missing here never deletes anything
-      [null, null, null, 'drop'],
-      [null, null, B, 'drop'],
-      [null, live, null, 'pull'],
-      [null, live, B, 'pull'],
-      [null, newer, B, 'pull'],
-      [null, deleted, B, 'drop'],
-      [null, withdrawn, B, 'drop'],
-      // damaged here: a live copy repairs it, and it never goes up
-      [damaged, live, B, 'pull'],
-      [damaged, live, null, 'pull'],
-      [damaged, null, B, 'none'],
-      [damaged, deleted, B, 'remove-here'],
-      [damaged, withdrawn, B, 'drop'],
-      // present on both
-      [here, live, B, 'none'],
-      [changed, live, B, 'push'],
-      [here, newer, B, 'pull'],
-      [changed, newer, B, 'pull'],
-      [changed, live, null, 'pull'],
-      // only here
-      [here, null, null, 'push'],
-      [here, null, B, 'push'],
-      // deleted by the person on another device: goes, changed or not, unless brought back since
-      [here, deleted, B, 'remove-here'],
-      [changed, deleted, null, 'remove-here'],
-      [early, deleted, null, 'remove-here'],
-      [back, deleted, null, 'push'],
-      // only the Drive copy removed: stays, and goes up again only if chosen again
-      [here, withdrawn, B, 'drop'],
-      [here, withdrawn, null, 'drop'],
-      [here, withdrawn, fresh, 'push'],
-    ];
-  it.each(table)('here %j, Drive %j, agreed %j: %s', (L, R, b, action) => {
-    expect(decide(L, R, b).action).toBe(action);
-  });
-});
-
-const enc = new TextEncoder();
-const META = { rate: 16000, samples: 800, bytes: 1600 };
 const pcm = () => Int16Array.from({ length: 800 }, (_, i) => i - 400);
-
-let g: FakeGoogle;
-
-const idle = () => vi.waitFor(() => expect(driveUi.busy).toBe(false));
-
-interface Device {
-  rows: unknown[];
-  audio: unknown[];
-  marks: unknown[];
-  local: [string, string][];
-}
-const empty = (): Device => ({ rows: [], audio: [], marks: [], local: [] });
-async function take(): Promise<Device> {
-  const d = await db();
-  return {
-    rows: await d.getAll('sessions'),
-    audio: await d.getAll('audio'),
-    marks: await d.getAll('marks'),
-    local: Object.entries({ ...localStorage }) as [string, string][],
-  };
-}
-async function put(s: Device) {
-  await idle();
-  const d = await db();
-  for (const store of ['sessions', 'audio', 'marks'] as const)
-    await d.clear(store);
-  for (const r of s.rows) await d.put('sessions', r as never);
-  for (const a of s.audio) await d.put('audio', a as never);
-  for (const m of s.marks) await d.put('marks', m as never);
-  localStorage.clear();
-  for (const [k, v] of s.local) localStorage.setItem(k, v);
-  reloadSettings();
-  updateSettings({
-    keepRecordings: true,
-    keepProgress: true,
-    destinationId: 'drive',
-  });
-  dropToken();
-  await refreshDriveUi();
-}
-
-/// Two browsers of one person. `use(n)` makes browser n the one the code sees.
-const devices: Device[] = [];
-let current = 0;
-async function use(n: number) {
-  if (n === current) return;
-  devices[current] = await take();
-  current = n;
-  await put(devices[n]);
-}
-
-async function save(id: string) {
-  await driveDestination.put(
-    blobId('recording', id),
-    new Uint8Array(pcm().buffer),
-    { kind: 'recording', id },
-  );
-  await driveDestination.put(
-    blobId('progress', id),
-    enc.encode(
-      JSON.stringify({
-        ...mkSession(id, '2026-01-01T00:00:00Z'),
-        audio: META,
-      }),
-    ),
-    { kind: 'progress', id },
-  );
-  await idle();
-}
-async function sync() {
-  await idle();
-  await signIn();
-  expect(await syncNow()).toBe('done');
-  await idle();
-}
-const row = async (id: string) => (await db()).get('sessions', id);
-const file = (kind: 'progress' | 'recording', id: string) =>
-  g.drive('A').props(kind, id);
-const liveFiles = (kind: 'progress' | 'recording', id: string) =>
-  [...g.drive('A').files.values()].filter(
-    (f) =>
-      f.appProperties.kind === kind &&
-      f.appProperties.id === id &&
-      f.appProperties.deleted !== '1',
-  );
-/// A saved row the app cannot read, with or without its note of the recording.
-async function damage(id: string, dropAudio = false) {
-  const d = await db();
-  const r = (await d.get('sessions', id)) as unknown as Record<string, unknown>;
-  const bad: Record<string, unknown> = { ...r, source: 'nowhere' };
-  if (dropAudio) delete bad.audio;
-  await d.put('sessions', bad as never);
-}
-async function backup(withRecordings: boolean) {
-  return exportJson(
-    await listSessions(),
-    withRecordings ? await listAudio() : undefined,
-    withRecordings ? await listRecordingOnly() : [],
-  );
-}
-async function restore(text: string) {
-  const f = parseExportFull(text);
-  await importSessions(f.sessions, f.recordings, f.recordingOnly);
-}
-
+let w: Browsers;
+let A: Browser;
+let B: Browser;
+let C: Browser;
+beforeAll(async () => {
+  w = await Browsers.open(['A', 'B', 'C']);
+  [A, B, C] = w.all;
+});
+const plainEffect = Browsers.prototype.effect;
 beforeEach(async () => {
-  localStorage.clear();
-  resetDb();
-  resetGis();
-  devices.length = 0;
-  devices.push(empty(), empty());
-  current = 0;
-  g = new FakeGoogle();
-  installFetch(g);
-  installGis();
-  setSleep(async () => {});
-  await put(empty());
-});
-afterEach(async () => {
-  await idle();
-  uninstallGis();
-  vi.restoreAllMocks();
+  w.effect = plainEffect;
+  await w.reset();
 });
 
-describe('ways a copy was lost before', () => {
-  const kept = async () => {
-    expect(liveFiles('recording', 's1')).toHaveLength(1);
-    expect(liveFiles('progress', 's1')).toHaveLength(1);
-    expect((await row('s1'))?.audio).toEqual(META);
+const save = (
+  b: Browser,
+  id = 's1',
+  { keepProgress = true, drive = true } = {},
+) =>
+  w.do(b, (a) =>
+    a.saving.saveTake(
+      { keepRecordings: true, keepProgress, destinationId: '' },
+      mkSession(id, '2026-01-01T00:00:00Z'),
+      pcm(),
+      drive ? a.destination.driveDestination : a.saving.browserDestination,
+    ),
+  );
+const signIn = (b: Browser, account = 'X') => {
+  b.account = account;
+  return w.do(b, (a) => a.destination.signIn());
+};
+/// Sync, signing in first where needed.
+const sync = async (b: Browser) =>
+  expect(
+    await w.do(b, (a) => a.destination.syncNow({ interactive: true })),
+  ).toBe('done');
+const signOut = (b: Browser) => w.do(b, (a) => a.destination.signOut());
+const reload = (b: Browser) => b.run((a) => a.gis.dropToken());
+const move = (b: Browser) => w.do(b, (a) => a.destination.moveAllToDrive());
+const keepRecordings = (b: Browser, on: boolean) =>
+  b.run((a) => a.settings.updateSettings({ keepRecordings: on }));
+const deleteSession = (b: Browser, id = 's1') =>
+  w.do(b, (a) => a.storage.deleteSession(id));
+const deleteAudio = (b: Browser, id = 's1') =>
+  w.do(b, (a) => a.storage.deleteAudio(id));
+const backup = (b: Browser, audio = true) =>
+  b.run(async (a) =>
+    a.storage.exportJson(
+      await a.storage.listSessions(),
+      audio ? await a.storage.listAudio() : undefined,
+      audio ? await a.storage.listRecordingOnly() : [],
+      a.goal.loadGoal(),
+    ),
+  );
+const restore = (b: Browser, text: string) =>
+  w.do(b, async (a) => {
+    const f = a.storage.parseExportFull(text);
+    a.goals.importGoal(f.goal);
+    return a.storage.importSessions(f.sessions, f.recordings, f.recordingOnly);
+  });
+const damage = (b: Browser, id = 's1', unlink = false) =>
+  b.run(async (a) => {
+    const d = await a.storage.db();
+    const r = (await d.get('sessions', id))!;
+    await d.put('sessions', {
+      ...r,
+      source: 'nowhere',
+      ...(unlink ? { audio: undefined } : {}),
+    } as unknown as StoredRow);
+  });
+
+const rows = (b: Browser) =>
+  b.run(async (a) => (await a.storage.db()).getAll('sessions'));
+const blobs = (b: Browser) =>
+  b.run(async (a) => (await a.storage.db()).getAllKeys('audio'));
+const goalOf = (b: Browser) => b.run((a) => a.goal.loadGoal());
+const state = (b: Browser) => b.run((a) => a.state.loadDriveState());
+/// The items in Drive, as "kind/id".
+const inDrive = (account = 'X') =>
+  [...w.google.drive(account).files.values()]
+    .filter((f) => !['store', 'mark'].includes(f.appProperties.kind))
+    .map((f) => `${f.appProperties.kind}/${f.appProperties.id}`)
+    .sort();
+const fileOf = (key: string, account = 'X') =>
+  [...w.google.drive(account).files.values()].find(
+    (f) => `${f.appProperties.kind}/${f.appProperties.id}` === key,
+  )!;
+/// Do something once, the moment a request has taken effect and before it is answered.
+function when(is: (c: Call) => boolean, act: () => Promise<unknown> | void) {
+  let done = false;
+  w.effect = (c) => {
+    const answer = plainEffect.call(w, c);
+    if (done || !is(c)) return answer;
+    done = true;
+    w.effect = plainEffect;
+    return async () => {
+      await act();
+      return answer();
+    };
   };
+  return () => done;
+}
+const text = (c: Call) => new TextDecoder().decode(c.req.body);
+const both = async (rounds = 2) => {
+  for (let i = 0; i < rounds; i++) for (const b of [A, B]) await sync(b);
+};
 
-  it('a backup without recordings, imported over a damaged row, then a sync', async () => {
-    await save('s1');
-    await sync();
-    const file_ = await backup(false);
-    await damage('s1');
-    await signOut();
-    await restore(file_);
-    await sync();
-    await sync();
-    await kept();
+const goal = (name: string) => ({
+  ...setAim(newGoal('custom'), 'f0', 'raise'),
+  name,
+});
+const setGoal = (b: Browser, g: ReturnType<typeof goal> | null) =>
+  w.do(b, (a) => a.goals.setGoal(g));
+
+describe('nothing goes because it is missing somewhere', () => {
+  it('a backup without recordings, imported over a damaged row, leaves the recording in Drive and linked', async () => {
+    await save(A);
+    await sync(A);
+    const file = await backup(A, false);
+    await damage(A);
+    await signOut(A);
+    await restore(A, file);
+    await signIn(A);
+    await both();
+    expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
+    expect((await rows(A))[0].audio?.bytes).toBe(1600);
   });
 
-  it('a damaged row that lost its recording note, and an unreadable session in Drive', async () => {
-    await save('s1');
-    await sync();
-    await damage('s1', true);
-    file('progress', 's1')!.bytes = enc.encode('not json');
-    file('progress', 's1')!.appProperties.rev = '9';
-    await sync();
-    expect(liveFiles('recording', 's1')).toHaveLength(1);
-    // and with the session file gone altogether
-    for (const [k, f] of g.drive('A').files)
-      if (f.appProperties.kind === 'progress') g.drive('A').files.delete(k);
-    await sync();
-    expect(liveFiles('recording', 's1')).toHaveLength(1);
-  });
-
-  it('“Delete recordings” on a damaged, synced session takes nothing from Drive, like on a healthy one', async () => {
-    await save('s1');
-    await sync();
-    await damage('s1');
-    await deleteAllAudio();
-    await sync();
-    await sync();
-    await kept();
+  it('a damaged row that lost its link, and an unreadable or missing session in Drive', async () => {
+    await save(A);
+    await sync(A);
+    await damage(A, 's1', true);
+    fileOf('progress/s1').bytes = new TextEncoder().encode('not json');
+    await sync(A);
+    expect(inDrive()).toContain('recording/s1');
+    w.google.drive('X').files.delete(fileOf('progress/s1').id);
+    await sync(A);
+    expect(inDrive()).toContain('recording/s1');
   });
 
   it('a pull that repairs a row keeps the recording stored here', async () => {
-    await save('s1');
-    updateSettings({ keepRecordings: false }); // the recording waits here
-    await sync();
-    expect(await (await db()).getAllKeys('audio')).toEqual(['s1']);
-    const f = file('progress', 's1')!;
-    const sent = JSON.parse(new TextDecoder().decode(f.bytes));
-    delete sent.audio;
-    f.bytes = enc.encode(JSON.stringify(sent));
-    f.appProperties.rev = '2';
-    updateSettings({ keepRecordings: false });
-    await sync();
-    expect(await (await db()).getAllKeys('audio')).toEqual(['s1']);
-    expect((await row('s1'))?.audio).toEqual(META);
+    await save(A);
+    keepRecordings(A, false);
+    await sync(A);
+    await damage(A, 's1', true);
+    await sync(A);
+    expect(await blobs(A)).toEqual(['s1']);
+    expect((await rows(A))[0].audio?.bytes).toBe(1600);
   });
 
-  it('an import made while a pull is downloading is not overwritten', async () => {
-    await save('s1');
-    await sync();
-    await use(1);
-    await sync();
-    const mine = await backup(false);
-    await (await db()).delete('sessions', 's1');
-    const real = globalThis.fetch;
-    let done = false;
-    globalThis.fetch = (async (u: string, init?: RequestInit) => {
-      const res = await real(u, init);
-      if (!done && String(u).includes('alt=media')) {
-        done = true;
-        const f = JSON.parse(mine);
-        f.sessions[0].fileName = 'from-the-backup.wav';
-        await restore(JSON.stringify(f));
-      }
-      return res;
-    }) as typeof fetch;
-    await sync();
-    expect(done).toBe(true);
-    expect((await listSessions())[0].fileName).toBe('from-the-backup.wav');
+  it('a row repaired by an import while a pull downloads is not overwritten', async () => {
+    await save(A);
+    await sync(A);
+    const file = JSON.parse(await backup(A, false));
+    file.sessions[0].fileName = 'from-the-backup.wav';
+    await damage(A);
+    const done = when(
+      (c) => c.req.url.includes('alt=media'),
+      () =>
+        A.run(async (a) => {
+          const f = a.storage.parseExportFull(JSON.stringify(file));
+          await a.storage.importSessions(f.sessions);
+        }),
+    );
+    await sync(A);
+    expect(done()).toBe(true);
+    expect((await rows(A))[0]).toMatchObject({
+      fileName: 'from-the-backup.wav',
+    });
+  });
+
+  it('files that vanished from Drive without a mark are sent again', async () => {
+    await save(A);
+    keepRecordings(A, false);
+    await sync(A);
+    const files = w.google.drive('X').files;
+    files.delete(fileOf('progress/s1').id);
+    await sync(A);
+    expect(inDrive()).toEqual(['progress/s1']);
+  });
+
+  it('a recording whose upload was cut off is compared before the one here goes', async () => {
+    await save(A);
+    when(
+      (c) => c.req.method === 'POST' && text(c).includes('"kind":"recording"'),
+      () => {
+        fileOf('recording/s1').bytes.fill(0);
+        A.cut = true;
+      },
+    );
+    await w.do(A, (a) => a.destination.syncNow({ interactive: true }));
+    expect(inDrive()).toEqual(['recording/s1']);
+    A.cut = false;
+    await sync(A);
+    expect(await blobs(A)).toEqual([]);
+    expect(new Int16Array(fileOf('recording/s1').bytes.slice().buffer)).toEqual(
+      pcm(),
+    );
   });
 });
 
-describe('a delete the person made', () => {
-  it('reaches Drive and the other device, also for a session that was never uploaded before', async () => {
-    await save('s1');
-    await sync();
-    await use(1);
-    await sync();
-    await use(0);
-    await signOut();
-    await deleteSession('s1');
-    await sync();
-    expect(liveFiles('progress', 's1')).toEqual([]);
-    expect(liveFiles('recording', 's1')).toEqual([]);
-    await use(1);
-    await sync();
-    expect(await row('s1')).toBeUndefined();
+describe('a delete is final, everywhere', () => {
+  it('reaches Drive and the other device, the audio file included', async () => {
+    await save(A);
+    await both();
+    await signOut(A);
+    await deleteSession(A);
+    await signIn(A);
+    await sync(A);
+    expect(inDrive()).toEqual([]);
+    await sync(B);
+    expect(await rows(B)).toEqual([]);
   });
 
   it('of a recording only leaves the session on both devices', async () => {
-    await save('s1');
-    await sync();
-    await use(1);
-    await sync();
-    await deleteAudio('s1');
-    await sync();
-    expect(liveFiles('recording', 's1')).toEqual([]);
-    await use(0);
-    await sync();
-    expect((await row('s1'))?.audio).toBeUndefined();
-    expect(await listSessions()).toHaveLength(1);
+    await save(A);
+    await both();
+    await deleteAudio(B);
+    await both();
+    expect(inDrive()).toEqual(['progress/s1']);
+    expect((await rows(A)).map((r) => r.audio)).toEqual([undefined]);
   });
 
-  it('is undone by importing a backup afterwards, not by one imported before', async () => {
-    await save('s1');
-    const file_ = await backup(true);
-    await sync();
-    await use(1);
-    await restore(file_); // before the delete
-    await use(0);
-    await deleteSession('s1');
-    await sync();
-    await use(1);
-    await sync();
-    expect(await row('s1')).toBeUndefined();
-    await restore(file_); // after it
-    await sync();
-    expect(liveFiles('progress', 's1')).toHaveLength(1);
-    expect(await row('s1')).toBeDefined();
+  it('starts a sync by itself when signed in', async () => {
+    await save(A);
+    await sync(A);
+    await deleteSession(A);
+    expect(inDrive()).toEqual([]);
+  });
+
+  it('made long ago on an offline device does not touch what was restored since', async () => {
+    await save(A);
+    const file = await backup(A);
+    await both();
+    reload(B);
+    await deleteSession(B);
+    await deleteSession(A);
+    await signIn(C);
+    await restore(C, file);
+    await move(C);
+    const [copy] = await rows(C);
+    await sync(B);
+    await sync(C);
+    expect(copy.id).not.toBe('s1');
+    expect(inDrive()).toEqual([`progress/${copy.id}`, `recording/${copy.id}`]);
+    expect((await rows(C)).map((r) => r.id)).toEqual([copy.id]);
+    await sync(A);
+    expect((await rows(A)).map((r) => r.id)).toEqual([copy.id]);
+  });
+
+  it('also reaches a restored copy that became one with the item while Drive had not heard of the delete', async () => {
+    await save(A);
+    const file = await backup(A);
+    await both();
+    reload(B);
+    await deleteSession(B);
+    await signIn(C);
+    await restore(C, file);
+    await move(C);
+    expect((await rows(C)).map((r) => r.id)).toEqual(['s1']);
+    await sync(B);
+    await sync(C);
+    expect(await rows(C)).toEqual([]);
+    expect(inDrive()).toEqual([]);
+  });
+
+  it('and one of the recording only does not either', async () => {
+    await save(A);
+    const file = await backup(A);
+    await both();
+    reload(B);
+    await deleteAudio(B);
+    await deleteSession(A);
+    await restore(A, file);
+    await move(A);
+    await both();
+    const [copy] = await rows(A);
+    expect(inDrive()).toEqual([`progress/${copy.id}`, `recording/${copy.id}`]);
+  });
+
+  it('counts when it is the newest action and older ones arrive later', async () => {
+    await save(A);
+    const file = await backup(A);
+    await both();
+    reload(B);
+    await deleteSession(B);
+    await signIn(C);
+    await restore(C, file);
+    await sync(C);
+    await sync(A);
+    reload(A);
+    for (const r of await rows(A)) await deleteSession(A, r.id);
+    for (const b of [B, A, C, A]) await sync(b);
+    expect(inDrive()).toEqual([]);
+    expect(await rows(A)).toEqual([]);
+  });
+
+  it('is not undone by a clock that is wrong', async () => {
+    await save(A);
+    const file = await backup(A);
+    await sync(A);
+    await deleteSession(A);
+    const now = Date.now;
+    Date.now = () => now() + 3600e3;
+    await restore(A, file);
+    await move(A);
+    Date.now = now;
+    await sync(B);
+    const [copy] = await rows(B);
+    await deleteSession(B, copy.id);
+    await both();
+    expect(await rows(A)).toEqual([]);
+    expect(inDrive()).toEqual([]);
+  });
+
+  it('takes along a recording that another device uploads at that moment', async () => {
+    await save(A);
+    keepRecordings(A, false);
+    await both();
+    keepRecordings(A, true);
+    const done = when(
+      (c) => c.by === A && c.req.url.includes('files?'),
+      () => deleteSession(B),
+    );
+    await sync(A);
+    expect(done()).toBe(true);
+    await both();
+    expect(inDrive()).toEqual([]);
+    expect(await blobs(A)).toEqual([]);
+  });
+
+  it('is finished by another device when it was cut off after the mark', async () => {
+    await save(A);
+    await both();
+    when(
+      (c) => text(c).includes('"why":"deleted"'),
+      () => {
+        B.cut = true;
+      },
+    );
+    await deleteSession(B);
+    expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
+    await sync(A);
+    expect(inDrive()).toEqual([]);
+    expect(await rows(A)).toEqual([]);
+  });
+
+  it('of a session removes a recording held here also when the session was restored without it', async () => {
+    await save(A);
+    keepRecordings(A, false);
+    await sync(A);
+    const file = await backup(A, false);
+    await sync(B);
+    await deleteSession(B);
+    await restore(B, file);
+    await both();
+    expect(await blobs(A)).toEqual([]);
+    expect((await rows(B)).map((r) => r.audio)).toEqual([undefined]);
+  });
+
+  it.each([
+    { key: 7 },
+    { key: 'progress' },
+    { key: '/' },
+    { key: 'progress/../x y' },
+    { key: 'store/store' },
+    { key: 'zap/s1' },
+  ])(
+    'a damaged record %j does not stop syncing or delete anything',
+    async (r) => {
+      await save(A);
+      await sync(A);
+      await A.run(async (a) => (await a.storage.db()).put('gone', r as never));
+      await both();
+      expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
+      expect(state(A).lastError).toBeUndefined();
+      expect(await rows(A)).toHaveLength(1);
+    },
+  );
+});
+
+describe('a restore', () => {
+  it('after a delete comes back as a new item, goes up with Move, and nothing is written again and again', async () => {
+    await save(A);
+    const file = await backup(A);
+    await both();
+    await deleteSession(A);
+    await restore(A, file);
+    await sync(A);
+    expect(A.app.ui.driveUi.movable).toEqual({ sessions: 1, recordings: 1 });
+    expect(inDrive()).toEqual([]);
+    await move(A);
+    await both(3);
+    const [copy] = await rows(A);
+    expect(copy).toMatchObject({ origin: 's1' });
+    expect(inDrive()).toEqual([`progress/${copy.id}`, `recording/${copy.id}`]);
+    w.google.log.length = 0;
+    await both(3);
+    expect(w.google.log.filter((l) => !l.startsWith('GET'))).toEqual([]);
+  });
+
+  it('on a device that has not heard of the delete adds nothing, and the delete holds', async () => {
+    await save(A);
+    const file = await backup(A);
+    await both();
+    reload(B);
+    await deleteSession(A);
+    expect(await restore(B, file)).toBe(0);
+    await sync(B);
+    expect(await rows(B)).toEqual([]);
+    expect(await restore(B, file)).toBe(1);
+  });
+
+  it('of something that is still in Drive leaves one of it, with its recording', async () => {
+    await save(A);
+    const file = await backup(A);
+    await sync(A);
+    await restore(B, file);
+    await sync(B);
+    expect((await rows(B)).map((r) => r.id)).toEqual(['s1']);
+    expect(await blobs(B)).toEqual([]);
+    expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
+  });
+
+  it('that another device took for a copy keeps the recording that is only here', async () => {
+    await save(A);
+    const file = await backup(A);
+    await deleteAudio(A);
+    await sync(A);
+    await restore(B, file);
+    const [{ id }] = await rows(B);
+    when(
+      (c) => c.req.method === 'POST' && text(c).includes('"kind":"progress"'),
+      () => {
+        B.cut = true;
+      },
+    );
+    await move(B);
+    expect(inDrive()).toContain(`progress/${id}`);
+    await sync(A);
+    await w.do(A, (a) => a.destination.deleteItem('recording', id));
+    expect(inDrive()).toEqual(['progress/s1']);
+    B.cut = false;
+    await sync(B);
+    expect(await blobs(B)).toHaveLength(1);
+  });
+
+  it('that holds a recording Drive does not have is kept beside it', async () => {
+    await save(A);
+    const file = await backup(A);
+    await sync(A);
+    await deleteAudio(A);
+    await restore(B, file);
+    await sync(B);
+    expect(await blobs(B)).toHaveLength(1);
+    expect(await rows(B)).toHaveLength(2);
   });
 });
 
-/// A small seeded generator, so a failure repeats.
-function random(seed: number) {
-  return (n: number) => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
-  };
-}
+describe('Delete from Drive', () => {
+  it('holds after an import, on every device, until Move', async () => {
+    await save(A);
+    const file = await backup(A);
+    await deleteSession(A);
+    await restore(A, file);
+    await move(A);
+    const [{ id }] = await rows(A);
+    await sync(B);
+    await w.do(A, (a) => a.destination.deleteItem('progress', id));
+    await both();
+    expect(inDrive()).toEqual([`recording/${id}`]);
+    expect(await rows(A)).toHaveLength(1);
+    expect(await rows(B)).toHaveLength(1);
+    await move(A);
+    expect(inDrive()).toEqual([`progress/${id}`, `recording/${id}`]);
+  });
 
-describe('random sequences on two devices', () => {
-  it.each(Array.from({ length: 30 }, (_, i) => i + 1))(
-    'seed %i: nothing is lost without a delete, and a delete reaches everything',
-    async (seed) => {
-      const pick = random(seed);
-      const log: string[] = [];
-      const made: string[] = [];
-      const files: { text: string; ids: string[] }[] = [];
-      /// Deleted by the person, and not imported again since.
-      const sessionGone = new Set<string>();
-      const recordingGone = new Set<string>();
-      /// Ever deleted, or given up by “Delete recordings” where it was the only copy.
-      const sessionReleased = new Set<string>();
-      const recordingReleased = new Set<string>();
+  it('counts beforehand the recordings that are only here and only in Drive, also while signed out', async () => {
+    const places = (b: Browser) =>
+      w.do(b, (a) => a.destination.recordingPlaces());
+    await save(A);
+    await sync(A);
+    await sync(B);
+    await save(B, 's2', { drive: false });
+    await save(B, 's3', { drive: false });
+    expect(await places(A)).toEqual({ onlyHere: 0, onlyInDrive: 1 });
+    expect(await places(B)).toEqual({ onlyHere: 2, onlyInDrive: 1 });
+    reload(B);
+    expect(await places(B)).toEqual({ onlyHere: 2, onlyInDrive: 1 });
+    await w.do(A, (a) => a.destination.deleteRemoteRecordings());
+    expect(await places(B)).toEqual({ onlyHere: 2, onlyInDrive: 1 });
+    await signIn(B);
+    expect(await places(B)).toEqual({ onlyHere: 2, onlyInDrive: 0 });
+  });
 
-      const blobsOn = async (n: number): Promise<string[]> =>
-        n === current
-          ? ((await (await db()).getAllKeys('audio')) as string[])
-          : (devices[n].audio as { id: string }[]).map((a) => a.id);
-      const rowsOn = async (n: number): Promise<string[]> =>
-        n === current
-          ? ((await (await db()).getAllKeys('sessions')) as string[])
-          : (devices[n].rows as { id: string }[]).map((a) => a.id);
-      const where = async () => ({
-        audio: new Set([...(await blobsOn(0)), ...(await blobsOn(1))]),
-        rows: new Set([...(await rowsOn(0)), ...(await rowsOn(1))]),
-      });
-      const nothingLost = async () => {
-        const at = await where();
-        for (const id of made) {
-          if (!recordingReleased.has(id) && !liveFiles('recording', id).length)
-            expect(at.audio, `${log.join(', ')}: recording ${id}`).toContain(
-              id,
-            );
-          if (!sessionReleased.has(id) && !liveFiles('progress', id).length)
-            expect(at.rows, `${log.join(', ')}: session ${id}`).toContain(id);
-        }
-      };
-      const healthy = async () =>
-        (await listSessions()).map((s) => ({ id: s.id, audio: !!s.audio }));
+  it('of all recordings leaves the audio on devices', async () => {
+    await save(A);
+    await sync(A);
+    await sync(B);
+    await B.run(async (a) =>
+      (await a.storage.db()).put('audio', {
+        id: 's1',
+        rate: 16000,
+        pcm: pcm(),
+      }),
+    );
+    expect(await w.do(A, (a) => a.destination.deleteRemoteRecordings())).toBe(
+      1,
+    );
+    await both();
+    expect(inDrive()).toEqual(['progress/s1']);
+    expect(await blobs(B)).toEqual(['s1']);
+    expect((await rows(B))[0].audio).toBeDefined();
+    expect((await rows(A))[0].audio).toBeUndefined();
+  });
 
-      for (let step = 0; step < 30; step++) {
-        const what = pick(11);
-        if (what === 0 && made.length < 4) {
-          const id = `s${made.length + 1}`;
-          made.push(id);
-          log.push(`save ${id}`);
-          await save(id);
-        } else if (what === 1 || what === 2) {
-          log.push('sync');
-          await sync();
-        } else if (what === 3) {
-          const to = 1 - current;
-          log.push(`device ${to}`);
-          await use(to);
-        } else if (what === 4) {
-          const all = await healthy();
-          if (!all.length) continue;
-          const id = all[pick(all.length)].id;
-          const lose = !!pick(2);
-          log.push(`damage ${id}${lose ? ' and its recording note' : ''}`);
-          await damage(id, lose);
-        } else if (what === 5) {
-          const audio = !!pick(2);
-          const ids = (await healthy()).map((s) => s.id);
-          if (!ids.length) continue;
-          log.push(`export${audio ? ' with recordings' : ''}`);
-          files.push({
-            text: await backup(audio),
-            ids,
-          });
-        } else if (what === 6) {
-          if (!files.length) continue;
-          const i = pick(files.length);
-          log.push(`import ${i}`);
-          // a readable row is left as it is; only what the import adds or repairs counts
-          const readable = (await healthy()).map((s) => s.id);
-          await restore(files[i].text);
-          const brought = JSON.parse(files[i].text);
-          for (const s of brought.sessions as { id: string }[]) {
-            if (readable.includes(s.id)) continue;
-            sessionGone.delete(s.id);
-            if (brought.recordings?.[s.id]) recordingGone.delete(s.id);
-          }
-        } else if (what === 7) {
-          const all = await healthy();
-          if (!all.length) continue;
-          const id = all[pick(all.length)].id;
-          log.push(`delete ${id}`);
-          await deleteSession(id);
-          for (const set of [
-            sessionGone,
-            sessionReleased,
-            recordingGone,
-            recordingReleased,
-          ])
-            set.add(id);
-        } else if (what === 8) {
-          const all = (await healthy()).filter((s) => s.audio);
-          if (!all.length) continue;
-          const id = all[pick(all.length)].id;
-          log.push(`delete the recording of ${id}`);
-          await deleteAudio(id);
-          recordingGone.add(id);
-          recordingReleased.add(id);
-        } else if (what === 9) {
-          log.push('delete recordings on this device');
-          const mine = await blobsOn(current);
-          const other = await blobsOn(1 - current);
-          for (const id of mine)
-            if (!other.includes(id) && !liveFiles('recording', id).length)
-              recordingReleased.add(id);
-          await deleteAllAudio();
-        } else if (what === 10) {
-          log.push('sign out');
-          await signOut();
-        }
-        await nothingLost();
-      }
+  it('of a recording kept without results leaves nothing of it', async () => {
+    await save(A, 's1', { keepProgress: false });
+    await both();
+    expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
+    await w.do(A, (a) => a.destination.deleteItem('recording', 's1'));
+    await both();
+    expect(inDrive()).toEqual([]);
+    expect(await rows(A)).toEqual([]);
+    expect(await rows(B)).toEqual([]);
+  });
 
-      // both devices sync until nothing moves
-      for (let round = 0; round < 3; round++)
-        for (const n of [0, 1]) {
-          await use(n);
-          await sync();
-        }
-      await nothingLost();
-      const at = await where();
-      for (const id of sessionGone) {
-        const msg = `${log.join(', ')}: session ${id} was deleted`;
-        expect(liveFiles('progress', id), msg).toEqual([]);
-        expect(at.rows, msg).not.toContain(id);
-      }
-      for (const id of recordingGone) {
-        const msg = `${log.join(', ')}: recording ${id} was deleted`;
-        expect(liveFiles('recording', id), msg).toEqual([]);
-        expect(at.audio, msg).not.toContain(id);
-      }
-    },
-    60_000,
-  );
+  it('knows that a recording has no copy on this device, also without a row', async () => {
+    await save(A);
+    await sync(A);
+    const only = (b: Browser) =>
+      b.run((a) => a.destination.recordingOnlyInDrive('s1'));
+    expect(await only(A)).toBe(true);
+    expect(await only(B)).toBe(true);
+    await save(C);
+    expect(await only(C)).toBe(false);
+  });
+});
+
+describe('recordings on this device', () => {
+  it('a session never points to a recording that is nowhere', async () => {
+    await save(A);
+    keepRecordings(A, false);
+    await sync(A);
+    await sync(B);
+    expect((await rows(B))[0].audio).toBeUndefined();
+    await w.do(A, (a) => a.storage.deleteAllAudio());
+    expect((await rows(A))[0].audio).toBeUndefined();
+  });
+});
+
+describe('two accounts', () => {
+  it('a delete waits for the account that has the item', async () => {
+    await save(A);
+    await sync(A);
+    await signOut(A);
+    await deleteSession(A);
+    await signIn(A, 'Y');
+    await sync(A);
+    expect(inDrive('Y')).toEqual([]);
+    expect([...w.google.drive('Y').files.values()]).toHaveLength(1); // not even its id is told there
+    await signOut(A);
+    await signIn(A, 'X');
+    await sync(A);
+    expect(inDrive('X')).toEqual([]);
+    expect(await rows(A)).toEqual([]);
+  });
+
+  it('items of the first are not sent to the second, also when that is empty, unless moved there', async () => {
+    await save(A);
+    await sync(A);
+    reload(A);
+    A.account = 'Y';
+    expect(
+      await w.do(A, (a) => a.destination.syncNow({ interactive: true })),
+    ).toBe('failed');
+    expect(state(A).lastError?.kind).toBe('account');
+    expect(w.google.drive('Y').files.size).toBe(0);
+    await signOut(A);
+    await signIn(A, 'Y');
+    await sync(A);
+    expect(inDrive('Y')).toEqual([]);
+    await move(A);
+    expect(inDrive('Y')).toEqual(['progress/s1']);
+  });
+});
+
+describe('the goal', () => {
+  it('restored from a backup stays, also after its removal was synced', async () => {
+    await setGoal(A, goal('Mine'));
+    await sync(A);
+    const file = await backup(A);
+    await setGoal(A, null);
+    await sync(A);
+    expect(inDrive()).toEqual([]);
+    await restore(A, file);
+    await both();
+    expect(goalOf(A)?.name).toBe('Mine');
+    expect(goalOf(B)?.name).toBe('Mine');
+  });
+
+  it('set while the removal of the old one uploads stays', async () => {
+    await setGoal(A, goal('Old'));
+    await sync(A);
+    reload(A);
+    await setGoal(A, null);
+    const done = when(
+      (c) => text(c).includes('"why":"deleted"'),
+      () => A.run((a) => a.goals.setGoal(goal('New'))),
+    );
+    await sync(A);
+    expect(done()).toBe(true);
+    expect(goalOf(A)?.name).toBe('New');
+    await both();
+    expect(goalOf(B)?.name).toBe('New');
+  });
+
+  it('edited while a newer one downloads stays', async () => {
+    await setGoal(A, goal('One'));
+    await both();
+    await setGoal(B, { ...goalOf(B)!, name: 'Two' });
+    const done = when(
+      (c) => c.by === A && c.req.url.includes('alt=media'),
+      () => A.run((a) => a.goals.setGoal({ ...goalOf(A)!, name: 'Three' })),
+    );
+    await sync(A);
+    expect(done()).toBe(true);
+    expect(['Two', 'Three']).toContain(goalOf(A)?.name);
+    await both();
+    expect(goalOf(A)?.name).toBe(goalOf(B)?.name);
+  });
+
+  it('removed before Drive was used does not remove another device’s', async () => {
+    await setGoal(A, goal('Phone goal'));
+    await sync(A);
+    await setGoal(B, goal('Laptop try'));
+    await setGoal(B, null);
+    await both();
+    expect(goalOf(A)?.name).toBe('Phone goal');
+    expect(goalOf(B)?.name).toBe('Phone goal');
+  });
+});
+
+describe('Delete everything', () => {
+  const wipe = (b: Browser) => w.do(b, (a) => a.destination.deleteEverything());
+
+  it('cut off half way goes on at the next sync, and nothing comes back', async () => {
+    await save(A);
+    await save(A, 's2');
+    await sync(A);
+    let n = 0;
+    when(
+      (c) => c.req.method === 'DELETE' && ++n === 2,
+      () => {
+        A.cut = true;
+      },
+    );
+    const { sessions, left } = await wipe(A);
+    expect(sessions).toBe(2);
+    expect(left).toBeTruthy();
+    expect(w.google.drive('X').files.size).toBeGreaterThan(0);
+    expect(await rows(A)).toEqual([]);
+    A.cut = false;
+    await sync(A);
+    expect(w.google.drive('X').files.size).toBe(0);
+    expect(await rows(A)).toEqual([]);
+    expect(state(A).linked).toBe(false);
+  });
+
+  it('is finished by any device, which keeps its own copies and sends nothing back', async () => {
+    await save(A);
+    await both();
+    when(
+      (c) => c.req.method === 'DELETE',
+      () => {
+        A.cut = true;
+      },
+    );
+    await wipe(A);
+    const go = () =>
+      w.do(B, (a) => a.destination.syncNow({ interactive: true }));
+    expect(await go()).toBe('failed');
+    expect(state(B).lastError?.kind).toBe('account');
+    expect(w.google.drive('X').files.size).toBe(0);
+    expect(await rows(B)).toHaveLength(1);
+    expect(await go()).toBe('failed');
+    await signOut(B);
+    await sync(B);
+    expect(inDrive()).toEqual([]);
+    expect(await rows(B)).toHaveLength(1);
+    await move(B);
+    expect(inDrive()).toEqual(['progress/s1']);
+  });
+
+  it('that cannot reach Drive deletes nothing', async () => {
+    await save(A);
+    await sync(A);
+    w.google.fail({ when: 'PATCH', status: 403, times: Infinity });
+    await expect(wipe(A)).rejects.toThrow();
+    expect(await rows(A)).toHaveLength(1);
+    expect(inDrive()).toEqual(['progress/s1', 'recording/s1']);
+  });
+
+  it('while signed out keeps only the ids Drive has yet to hear of', async () => {
+    await save(A);
+    await save(A, 's2', { drive: false });
+    await sync(A);
+    await signOut(A);
+    await deleteSession(A);
+    await deleteSession(A, 's2');
+    await wipe(A);
+    expect(
+      await A.run(async (a) => (await a.storage.db()).getAllKeys('gone')),
+    ).toEqual(['progress/s1', 'recording/s1']);
+    await sync(A);
+    expect(await rows(A)).toEqual([]);
+    expect(inDrive()).toEqual([]);
+  });
+
+  it('takes along what another device was sending at that moment', async () => {
+    await save(A);
+    await both();
+    await save(B, 's2', { drive: false });
+    const done = when(
+      (c) => c.by === B && text(c).includes('"kind":"recording"'),
+      () => {
+        // as another device's last requests leave it
+        const { files } = w.google.drive('X');
+        for (const f of [...files.values()])
+          if (f.appProperties.id !== 's2') files.delete(f.id);
+      },
+    );
+    await w.do(B, (a) => a.destination.moveAllToDrive());
+    expect(done()).toBe(true);
+    expect(inDrive()).toEqual([]);
+    expect(await blobs(B)).toEqual(['s2']);
+  });
 });

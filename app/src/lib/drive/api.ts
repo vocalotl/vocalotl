@@ -1,28 +1,25 @@
 // A small Drive v3 client over `fetch` (no Google library). Everything lives in the app's hidden folder
 // (`spaces=appDataFolder`). Design: docs/design/drive-security-review.md section 3.9.
-//   - One Drive file per item, `appProperties` { kind, id, rev, v [, deleted] }.
+//   - One Drive file per item and per mark (`plan.ts`), told apart by its `appProperties`. An item is really deleted, never
+//     overwritten: Drive keeps older versions of a file's content for a while, but `files.delete` is permanent.
 //   - Files are created with an id from `files.generateIds`, so a retry after a timeout answers 409 and never makes a
 //     duplicate.
 //   - Rate limits and server errors are retried with truncated exponential backoff.
 import { API_URL, UPLOAD_URL } from './config';
 import { DriveError } from './errors';
 import { bearer, dropToken } from './gis';
+import type { DriveFile, DriveMark, Kind, Listing } from './plan';
 
-/// `goal`: the one goal of the person (id `goal`), a small JSON file like a session.
-export type ItemKind = 'progress' | 'recording' | 'store' | 'goal';
-
-export interface RemoteFile {
-  fileId: string;
-  kind: ItemKind;
-  id: string;
-  rev: number;
-  deleted: boolean;
-  /// A delete marker that means "only the Drive copy is gone": other devices keep their local copy and stop syncing it.
-  keep: boolean;
-  /// When the person deleted it (a delete marker).
-  at: number;
-  size: number;
-  storeId?: string;
+/// The file that tells one Drive store from another. `closing`: "Delete everything" was confirmed and is under way.
+export interface StoreFile {
+  file: string;
+  storeId: string;
+  closing: boolean;
+}
+export interface Folder extends Listing {
+  stores: StoreFile[];
+  /// The ids of every file in the folder, whatever it is.
+  all: string[];
 }
 
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -115,39 +112,58 @@ export async function call(
   }
 }
 
-function parse(f: {
+const VERSION = '2';
+type Props = Record<string, string>;
+interface RawFile {
   id?: string;
   size?: string;
-  appProperties?: Record<string, string>;
-}): RemoteFile | null {
+  appProperties?: Props;
+}
+const isKind = (k: string | undefined): k is Kind =>
+  k === 'progress' || k === 'recording' || k === 'goal';
+const isId = (id: string | undefined): id is string => !!id && ID_RE.test(id);
+const count = (v: string | undefined) => {
+  const n = Number(v ?? 0);
+  return Number.isInteger(n) && n >= 0 ? n : 0;
+};
+
+/// Sort one file of the folder into the list. Files that are not ours (no valid properties) are ignored.
+function read(f: RawFile, into: Folder) {
   const p = f.appProperties;
-  if (!f.id || !p) return null;
-  const kind = p.kind;
-  if (
-    kind !== 'progress' &&
-    kind !== 'recording' &&
-    kind !== 'store' &&
-    kind !== 'goal'
-  )
-    return null;
-  if (!p.id || !ID_RE.test(p.id)) return null;
-  const rev = Number(p.rev);
-  return {
-    fileId: f.id,
-    kind,
-    id: p.id,
-    rev: Number.isInteger(rev) && rev >= 0 ? rev : 0,
-    deleted: p.deleted === '1',
-    keep: p.keep === '1',
-    at: Number(p.at ?? 0) || 0,
-    size: Number(f.size ?? 0) || 0,
-    storeId: kind === 'store' ? p.storeId : undefined,
-  };
+  if (!f.id || p?.v !== VERSION) return;
+  if (p.kind === 'store') {
+    if (isId(p.storeId))
+      into.stores.push({
+        file: f.id,
+        storeId: p.storeId,
+        closing: p.closing === '1',
+      });
+  } else if (!isId(p.id)) return;
+  else if (p.kind === 'mark') {
+    if (
+      isKind(p.of) &&
+      (p.why === 'deleted' ||
+        p.why === 'copy' ||
+        (p.why === 'removed' && p.gone))
+    )
+      into.marks.push({ of: p.of, id: p.id, why: p.why, gone: p.gone });
+  } else if (isKind(p.kind))
+    into.files.push({
+      file: f.id,
+      kind: p.kind,
+      id: p.id,
+      size: count(f.size),
+      root: isId(p.root) ? p.root : p.id,
+      hash: p.hash ?? '',
+      n: count(p.n),
+      alone: p.alone === '1',
+      rate: count(p.rate),
+    });
 }
 
-/// Every file of the app folder (all pages). Files that are not ours (no valid properties) are ignored.
-export async function listAll(): Promise<RemoteFile[]> {
-  const out: RemoteFile[] = [];
+/// Every file of the app folder, all pages, as Drive gives it.
+async function listFiles(): Promise<RawFile[]> {
+  const out: RawFile[] = [];
   let page = '';
   do {
     const q = new URLSearchParams({
@@ -157,39 +173,22 @@ export async function listAll(): Promise<RemoteFile[]> {
     });
     if (page) q.set('pageToken', page);
     const j = (await (await call('GET', `${API_URL}/files?${q}`)).json()) as {
-      files?: Parameters<typeof parse>[0][];
+      files?: RawFile[];
       nextPageToken?: string;
     };
-    for (const f of j.files ?? []) {
-      const r = parse(f);
-      if (r) out.push(r);
-    }
+    out.push(...(j.files ?? []));
     page = j.nextPageToken ?? '';
   } while (page);
   return out;
 }
-
-/// The ids of every file in the app folder, whatever it is.
-export async function listIds(): Promise<string[]> {
-  const out: string[] = [];
-  let page = '';
-  do {
-    const q = new URLSearchParams({
-      spaces: 'appDataFolder',
-      pageSize: '1000',
-      fields: 'nextPageToken,files(id)',
-    });
-    if (page) q.set('pageToken', page);
-    const j = (await (await call('GET', `${API_URL}/files?${q}`)).json()) as {
-      files?: { id: string }[];
-      nextPageToken?: string;
-    };
-    for (const f of j.files ?? []) out.push(f.id);
-    page = j.nextPageToken ?? '';
-  } while (page);
+export async function listAll(): Promise<Folder> {
+  const out: Folder = { files: [], marks: [], stores: [], all: [] };
+  for (const f of await listFiles()) {
+    if (f.id) out.all.push(f.id);
+    read(f, out);
+  }
   return out;
 }
-export const countAll = async () => (await listIds()).length;
 
 export async function generateId(): Promise<string> {
   const q = new URLSearchParams({ count: '1', space: 'appDataFolder' });
@@ -201,39 +200,24 @@ export async function generateId(): Promise<string> {
   return id;
 }
 
-export interface FileProps {
-  kind: ItemKind;
-  id: string;
-  rev: number;
-  deleted?: boolean;
-  keep?: boolean;
-  at?: number;
-  storeId?: string;
+/// What a new file is.
+export type FileProps =
+  | ({ kind: Kind } & Pick<DriveFile, 'id' | 'hash'> &
+      Partial<Pick<DriveFile, 'root' | 'n' | 'alone' | 'rate'>>)
+  | ({ kind: 'mark' } & DriveMark)
+  | { kind: 'store'; storeId: string };
+
+function describe(p: FileProps): { name: string; appProperties: Props } {
+  const about: Props = { v: VERSION };
+  for (const [k, v] of Object.entries(p))
+    if (v !== undefined && v !== false) about[k] = v === true ? '1' : String(v);
+  if (p.kind === 'store') return { name: 'store.json', appProperties: about };
+  const name =
+    p.kind === 'mark'
+      ? `${p.why}-${p.of}-${p.id}.json`
+      : `${p.kind}-${p.id}.${p.kind === 'recording' ? 'pcm' : 'json'}`;
+  return { name, appProperties: about };
 }
-/// On an update a property is removed by sending null: a file that comes back to life must lose its "deleted" mark.
-const props = (
-  p: FileProps,
-  create: boolean,
-): Record<string, string | null> => ({
-  kind: p.kind,
-  id: p.id,
-  rev: String(p.rev),
-  v: '1',
-  ...(p.deleted
-    ? {
-        deleted: '1',
-        ...(p.at ? { at: String(p.at) } : {}),
-        ...(p.keep ? { keep: '1' } : create ? {} : { keep: null }),
-      }
-    : create
-      ? {}
-      : { deleted: null, keep: null, at: null }),
-  ...(p.storeId ? { storeId: p.storeId } : {}),
-});
-const nameOf = (p: FileProps) =>
-  p.kind === 'store'
-    ? 'store.json'
-    : `${p.kind}-${p.id}${p.kind === 'recording' && !p.deleted ? '.pcm' : '.json'}`;
 
 function multipart(meta: object, bytes: Uint8Array) {
   const b = `vocalotl${crypto.randomUUID().replaceAll('-', '')}`;
@@ -244,21 +228,17 @@ function multipart(meta: object, bytes: Uint8Array) {
   };
 }
 
-/// Create (`create`) or replace (`!create`) a file's bytes and properties.
+/// Create a file, or replace its bytes and properties (`replace`: the goal, the one item that changes).
 export async function upload(
   fileId: string,
   p: FileProps,
   bytes: Uint8Array,
-  create: boolean,
+  replace = false,
 ): Promise<void> {
+  const create = !replace;
   const meta = create
-    ? {
-        id: fileId,
-        name: nameOf(p),
-        parents: ['appDataFolder'],
-        appProperties: props(p, true),
-      }
-    : { name: nameOf(p), appProperties: props(p, false) };
+    ? { id: fileId, parents: ['appDataFolder'], ...describe(p) }
+    : describe(p);
   const base = create ? `${UPLOAD_URL}/files` : `${UPLOAD_URL}/files/${fileId}`;
   const method = create ? 'POST' : 'PATCH';
   if (bytes.byteLength <= RESUMABLE_ABOVE) {
@@ -301,6 +281,25 @@ export async function remove(fileId: string): Promise<void> {
   }
 }
 
-export const TOMBSTONE = new TextEncoder().encode('{"deleted":true}');
+/// Leave a small file that says something: a mark, or the name of the store.
+export async function note(
+  p: Extract<FileProps, { kind: 'mark' | 'store' }>,
+): Promise<void> {
+  const file = await generateId();
+  await upload(file, p, new TextEncoder().encode('{}')).catch((e) => {
+    if (!(e instanceof DriveError && e.kind === 'exists')) throw e;
+  });
+}
+
+/// Say that this store is being emptied. One request: it holds for every device, or not at all.
+export async function closeStore(file: string): Promise<void> {
+  await call(
+    'PATCH',
+    `${API_URL}/files/${file}?fields=id`,
+    JSON.stringify({ appProperties: { closing: '1' } }),
+    { 'Content-Type': 'application/json; charset=UTF-8' },
+  );
+}
+
 export const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.byteLength === b.byteLength && a.every((x, i) => x === b[i]);

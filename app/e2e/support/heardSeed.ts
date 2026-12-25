@@ -80,7 +80,7 @@ export async function start(
   await page.evaluate(
     async ({ s, setting }) => {
       if (setting) localStorage.setItem('vocalotl-perception', setting);
-      const open = indexedDB.open('vocalotl', 3);
+      const open = indexedDB.open('vocalotl', 4);
       open.onupgradeneeded = () => {
         const d = open.result;
         if (!d.objectStoreNames.contains('sessions'))
@@ -90,8 +90,8 @@ export async function start(
           );
         if (!d.objectStoreNames.contains('audio'))
           d.createObjectStore('audio', { keyPath: 'id' });
-        if (!d.objectStoreNames.contains('marks'))
-          d.createObjectStore('marks', { keyPath: 'key' });
+        if (!d.objectStoreNames.contains('gone'))
+          d.createObjectStore('gone', { keyPath: 'key' });
       };
       const db: IDBDatabase = await new Promise((res, rej) => {
         open.onsuccess = () => res(open.result);

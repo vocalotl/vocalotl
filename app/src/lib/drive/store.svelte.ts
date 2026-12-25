@@ -4,7 +4,7 @@ import { isFramed } from '../framed';
 import { storageSettings } from '../settingsStore.svelte';
 import { onAuthChange, hasToken } from './gis';
 import { loadDriveState } from './state';
-import { itemSynced, pendingParts, unenrolled } from './sync';
+import { itemSynced, movable, pendingParts } from './sync';
 
 export const driveUi = $state({
   /// Signed in at least once, and not signed out since.
@@ -20,8 +20,7 @@ export const driveUi = $state({
   error: null as { kind: string; message: string } | null,
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
   conflicts: 0,
-  conflictIds: [] as string[],
-  /// Local items from before Drive was chosen (the Move offer).
+  /// Items here that are not in Drive and not on their way (the Move offer).
   movable: { sessions: 0, recordings: 0 },
   moveDeclined: false,
   /// The page is inside another page: sign-in and deletes are off (no frame-ancestors in a meta policy).
@@ -36,7 +35,6 @@ export async function refreshDriveUi() {
   driveUi.lastSyncAt = st.lastSyncAt ?? null;
   driveUi.error = st.lastError ?? null;
   driveUi.conflicts = st.lastConflicts;
-  driveUi.conflictIds = st.lastConflictIds;
   driveUi.moveDeclined = st.moveDeclined;
   driveUi.online = navigator.onLine;
   driveUi.framed = isFramed();
@@ -45,7 +43,7 @@ export async function refreshDriveUi() {
     driveUi.pendingParts = await pendingParts(storageSettings.keepRecordings);
     driveUi.pending =
       driveUi.pendingParts.sessions + driveUi.pendingParts.recordings;
-    driveUi.movable = await unenrolled();
+    driveUi.movable = await movable();
   } catch {
     /* storage unavailable */
   }

@@ -1,7 +1,6 @@
 // The goal as reactive state: screens read `goalState.goal`; `setGoal` keeps it on this device (localStorage) and tells the Drive
 // destination that the goal changed. `saved` is false when the browser would not keep it (a private window).
-import { deleteGoal, loadGoal, saveGoal, type Goal } from './goal';
-import { stamp } from './storage';
+import { forgetGoal, goneGoals, loadGoal, saveGoal, type Goal } from './goal';
 
 export const goalState = $state<{ goal: Goal | null; saved: boolean }>({
   goal: typeof localStorage === 'undefined' ? null : loadGoal(),
@@ -15,9 +14,19 @@ export const onGoalChange = (f: () => void) => {
   return () => listeners.delete(f);
 };
 
+/// The person sets the goal, or removes it (null). A goal keeps its id while it is changed; one set after a removal is a
+/// new one.
 export function setGoal(g: Goal | null) {
-  goalState.goal = g;
-  goalState.saved = g ? saveGoal(g) : deleteGoal(stamp());
+  const old = goalState.goal;
+  if (g) {
+    const id =
+      old?.id ?? (goneGoals().includes(g.id) ? crypto.randomUUID() : g.id);
+    goalState.goal = { ...g, id, n: (old?.n ?? 0) + 1 };
+    goalState.saved = saveGoal(goalState.goal);
+  } else {
+    goalState.goal = null;
+    goalState.saved = old ? forgetGoal(old.id) : true;
+  }
   for (const f of listeners) f();
 }
 
@@ -45,11 +54,9 @@ export function starVoice(
   return true;
 }
 
-/// A goal from an import file: kept only when there is no goal here yet or the file's is newer. True when it was applied.
+/// A goal from an import file, as a new goal: only when there is none here. True when it was applied.
 export function importGoal(g: Goal | null): boolean {
-  if (!g) return false;
-  const have = goalState.goal;
-  if (have && have.updatedAt >= g.updatedAt) return false;
-  setGoal(g);
+  if (!g || goalState.goal) return false;
+  setGoal({ ...g, id: crypto.randomUUID() });
   return true;
 }
