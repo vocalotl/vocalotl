@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DayGrid from '../design/DayGrid.svelte';
   import { dateText } from '../lib/dates';
   import { calendar } from '../lib/progress';
 
@@ -34,15 +35,6 @@
     }
     return m;
   });
-  let hot = $state<{ text: string; x: number; y: number } | null>(null);
-  const showTip = (e: Event, text: string) => {
-    const el = e.currentTarget as HTMLElement;
-    hot = {
-      text,
-      x: el.offsetLeft + el.offsetWidth / 2,
-      y: el.offsetTop,
-    };
-  };
   const short = (d: Date) => dateText(d, { weekday: true });
   const full = (d: Date) => dateText(d, { weekday: true, year: 'always' });
   // A month name above the first column and above each week that holds the 1st of a month.
@@ -55,65 +47,33 @@
   }
 </script>
 
-<figure
-  class="cal"
-  class:first={compact}
-  class:roomy={!compact}
-  style:--weeks={nWeeks}
-  data-testid="calendar"
->
-  <div
-    class="grid"
-    role={open ? 'group' : 'img'}
-    aria-label="Calendar of the last {nWeeks} weeks: {count} {count === 1
+<figure class="cal" class:first={compact} data-testid="calendar">
+  <DayGrid
+    label="Calendar of the last {nWeeks} weeks: {count} {count === 1
       ? 'session'
       : 'sessions'} on {days} {days === 1 ? 'day' : 'days'}."
-  >
-    <span class="corner"></span>
-    {#each weeks as wk, i (i)}
-      <span class="month" aria-hidden="true">{monthLabel(wk, i)}</span>
-    {/each}
-    {#each [0, 1, 2, 3, 4, 5, 6] as d (d)}
-      <span class="wd" aria-hidden="true"
-        >{d % 2 === 0 && d < 5 ? 'MTWTFSS'[d] : ''}</span
-      >
-      {#each weeks as wk, i (i)}
-        {@const c = wk[d]}
-        {#if open && c.n > 0}
-          <button
-            type="button"
-            class="day on"
-            class:latest={sameDay(c.date, latest)}
-            data-n={c.n}
-            aria-label="Open {c.n > 1 ? 'latest ' : ''}session, {short(c.date)}{c.n > 1 ? ` (${c.n} sessions that day)` : ''}"
-            onclick={() => open(latestOf.get(c.date.toDateString()) ?? 0)}
-            onmouseenter={(e) => showTip(e, `${short(c.date)} · Open session`)}
-            onfocus={(e) => showTip(e, `${short(c.date)} · Open session`)}
-            onmouseleave={() => (hot = null)}
-            onblur={() => (hot = null)}
-          ></button>
-        {:else}
-          <span
-            class="day"
-            class:on={c.n > 0}
-            class:future={c.future}
-            class:latest={sameDay(c.date, latest)}
-            data-n={c.n}
-            title="{full(c.date)}{c.n ? `: ${c.n} ${c.n === 1 ? 'session' : 'sessions'}` : ''}"
-          ></span>
-        {/if}
-      {/each}
-    {/each}
-  </div>
-  {#if hot}
-    <span
-      class="caltip"
-      role="presentation"
-      style:left="{hot.x}px"
-      style:top="{hot.y - 8}px"
-      >{hot.text}</span
-    >
-  {/if}
+    opens={!!open}
+    roomy={!compact}
+    months={weeks.map((wk, i) => monthLabel(wk, i))}
+    weeks={
+      weeks.map((wk) =>
+        wk.map((c) => ({
+          n: c.n,
+          future: c.future,
+          latest: sameDay(c.date, latest),
+          ...(open && c.n > 0
+            ? {
+                label: `Open ${c.n > 1 ? 'latest ' : ''}session, ${short(c.date)}${c.n > 1 ? ` (${c.n} sessions that day)` : ''}`,
+                tip: `${short(c.date)} · Open session`,
+                onclick: () => open(latestOf.get(c.date.toDateString()) ?? 0),
+              }
+            : {
+                title: `${full(c.date)}${c.n ? `: ${c.n} ${c.n === 1 ? 'session' : 'sessions'}` : ''}`,
+              }),
+        })),
+      )
+    }
+  />
   <figcaption class="small muted" class:sr-only={!compact}>
     {#if compact}
       {count} {count === 1 ? 'session' : 'sessions'} in {nWeeks} weeks
@@ -126,100 +86,11 @@
 
 <style>
   .cal {
-    position: relative;
     margin: 0;
     display: grid;
     gap: var(--sp-2);
-    --cell: 16px;
-  }
-  .cal.roomy {
-    --cell: 14px;
   }
   .first figcaption {
     order: -1;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: 1rem repeat(var(--weeks, 12), var(--cell));
-    grid-auto-rows: var(--cell);
-    gap: var(--sp-1);
-    align-items: center;
-    width: max-content;
-    max-width: 100%;
-    padding-top: calc(1.125rem - 18px);
-  }
-  .roomy .grid {
-    grid-template-columns: 22px repeat(var(--weeks, 12), var(--cell));
-  }
-  .month,
-  .wd {
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-    white-space: nowrap;
-    overflow: visible;
-  }
-  .month {
-    height: 1.125rem;
-    line-height: 1.125rem;
-    /* larger text grows upwards, away from the first row of days */
-    margin-top: calc(18px - 1.125rem);
-  }
-  .wd {
-    font-size: var(--fs-xs);
-  }
-  .day {
-    display: block;
-    width: var(--cell);
-    height: var(--cell);
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
-    background: var(--surface-2);
-    transition:
-      background-color var(--dur-base) var(--ease-standard),
-      transform var(--dur-base) var(--ease-standard);
-  }
-  .day.on {
-    background: var(--accent-data);
-  }
-  .cal:not(.roomy) button.day:hover {
-    transform: scale(1.2);
-  }
-  button.day {
-    cursor: pointer;
-  }
-  button.day:hover,
-  button.day:focus-visible {
-    outline: 2px solid var(--accent-data);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-  button.day:focus-visible {
-    outline-color: var(--focus-ring);
-  }
-  .day.latest {
-    outline: 2px solid var(--text);
-    outline-offset: -1px;
-  }
-  button.day.latest:hover,
-  button.day.latest:focus-visible {
-    outline-offset: 2px;
-  }
-  .day.future {
-    visibility: hidden;
-  }
-  .caltip {
-    position: absolute;
-    z-index: var(--z-tooltip);
-    transform: translate(-50%, -100%);
-    padding: var(--sp-1) var(--sp-2);
-    border-radius: var(--r-xs);
-    background: var(--text);
-    color: var(--surface);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-medium);
-    white-space: nowrap;
-    box-shadow: var(--elev-2);
-    pointer-events: none;
   }
 </style>

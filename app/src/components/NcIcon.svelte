@@ -11,14 +11,16 @@
     why,
     from,
     to,
-    size = 40,
+    size = 'md',
   }: {
     why: NotComparable | null;
     from?: PassageId;
     to?: PassageId;
-    size?: number;
+    size?: 'sm' | 'md' | 'lg';
   } = $props();
-  const mark = $derived(Math.max(20, Math.round(size * 0.56)));
+  // the two marks of another text, smaller than the single one they stand for
+  const MARK = { sm: 20, md: 22, lg: 25 };
+  const mark = $derived(MARK[size]);
 </script>
 
 {#if why === 'text'}

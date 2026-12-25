@@ -7,6 +7,7 @@
     href,
     as = 'div',
     lift = false,
+    cover,
     pad = 'normal',
     float = false,
     inset = false,
@@ -18,6 +19,8 @@
     as?: 'div' | 'section';
     /** The card has one main link or button inside it, with class `card-cover`: its target is the whole card, which lifts. */
     lift?: boolean;
+    /** The card's one main link, drawn here: it needs `lift`, and its name says where it goes. */
+    cover?: { href: string; label: string };
     /** normal: 20 px, 16 on a phone. none: rows that reach the edges. row: one line. line: one line with a button. even: 20 on a phone too. list: rows with a padding of their own. wide: a message in
      *  the middle of a page. tall: an empty state. */
     pad?:
@@ -46,7 +49,11 @@
       `pad-${pad}`,
       cls,
     ]}
-    >{@render children()}</svelte:element
+  >
+    {#if cover}
+      <a class="card-cover" href={cover.href} aria-label={cover.label}></a>
+    {/if}
+    {@render children()}</svelte:element
   >
 {/if}
 

@@ -4,15 +4,15 @@
   import type { Flag } from '../lib/quality';
   import type { CheckSummary } from '../lib/sessionview';
   import Badge from '../design/Badge.svelte';
+  import CheckTiles from '../design/CheckTiles.svelte';
+  import Notice from '../design/Notice.svelte';
   import Collapsible from '../design/Collapsible.svelte';
   import Activity from '@lucide/svelte/icons/activity';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
-  import Check from '@lucide/svelte/icons/check';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Info from '@lucide/svelte/icons/info';
   import MicOff from '@lucide/svelte/icons/mic-off';
-  import Minus from '@lucide/svelte/icons/minus';
   import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
   import Smartphone from '@lucide/svelte/icons/smartphone';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -64,114 +64,23 @@
   bind:el={panel}
   data-testid="checks"
 >
-  <ul class="checks">
-    {#each checks.tiles as t (t.id)}
-      {@const Ic = TILE_ICON[t.id as keyof typeof TILE_ICON]}
-      <li class="chk {t.status}" data-testid="check-{t.id}">
-        <Ic size={16} aria-hidden="true" />{t.label}
-        <span class="s num">{t.value}</span>
-        {#if t.status === 'ok'}
-          <Check size={16} aria-hidden="true" class="tok" />
-          <span class="sr-only">fine</span>
-        {:else if t.status === 'warn'}
-          <TriangleAlert size={16} aria-hidden="true" class="tw" />
-          <span class="sr-only">needs a look</span>
-        {:else}
-          <Minus size={16} aria-hidden="true" />
-        {/if}
-      </li>
-    {/each}
-  </ul>
+  <CheckTiles
+    tiles={checks.tiles.map((t) => ({
+      ...t,
+      icon: TILE_ICON[t.id as keyof typeof TILE_ICON],
+    }))}
+  />
   {#each flags as f (f.id)}
-    <div class="fix" data-testid="flag-{f.id}">
-      <Info size={18} aria-hidden="true" class="tw" />
-      <div>
-        <b>{f.title}</b>
-        {#if f.fix}
-          <span class="muted"> {f.fix}</span>
-        {/if}
-        {#if f.effect}
-          <details class="why small">
-            <summary>Why</summary>
-            <span class="muted">{f.effect}</span>
-          </details>
-        {/if}
-      </div>
-    </div>
+    <Notice icon={Info} data-testid="flag-{f.id}">
+      <b>{f.title}</b>
+      {#if f.fix}
+        <span class="muted"> {f.fix}</span>
+      {/if}
+      {#if f.effect}
+        <Collapsible look="line" title="Why">
+          <span class="muted">{f.effect}</span>
+        </Collapsible>
+      {/if}
+    </Notice>
   {/each}
 </Collapsible>
-
-<style>
-  .small {
-    font-size: var(--fs-sm);
-  }
-  .chk :global(.tok) {
-    color: var(--ok);
-  }
-  .chk :global(.tw) {
-    color: var(--warn);
-  }
-  .checks {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--sp-2);
-  }
-  .chk {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--r-md);
-    background: var(--surface-2);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-medium);
-  }
-  .chk .s {
-    margin-left: auto;
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-  }
-  .chk.warn {
-    background: var(--warn-soft);
-  }
-  .chk.skip {
-    color: var(--text-muted);
-  }
-  .fix {
-    display: flex;
-    gap: var(--sp-3);
-    align-items: flex-start;
-    padding: var(--sp-3);
-    border-left: 3px solid var(--warn);
-    background: var(--surface-2);
-    border-radius: 0 var(--r-sm) var(--r-sm) 0;
-    font-size: var(--fs-sm);
-  }
-  .fix :global(.tw) {
-    color: var(--warn);
-    flex: none;
-  }
-  .why {
-    display: block;
-  }
-  .why summary {
-    cursor: pointer;
-    color: var(--accent-link);
-  }
-  @media (max-width: 1100px) {
-    .checks {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (max-width: 639px) {
-    .checks {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  :global([data-large-text]) .chk {
-    flex-wrap: wrap;
-  }
-</style>

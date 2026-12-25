@@ -5,7 +5,7 @@
   // `text-anchor`: `grid` and `rule` are gridlines (the rule is the darker one of the charts over time), `track` is the
   // line a value sits on, `tick` a number at it (`strong` for the name of a mark), `name` what an axis or a mark is, and
   // `note` the same over the data (`thin`: with a slimmer edge), `say` a sentence over an empty
-  // chart and `base` the line under a plot.
+  // chart and `base` the line under a plot. `aim`: the name of what you aim at.
   // `fixed`: the drawing keeps its size, so its words do too and do not run into each other when the text is large.
   import type { Snippet } from 'svelte';
   let {
@@ -13,6 +13,7 @@
     strong = false,
     thin = false,
     fixed = false,
+    aim = false,
     children,
     ...rest
   }: {
@@ -21,6 +22,7 @@
     /** A track in a small drawing; a note with a slimmer edge. */
     thin?: boolean;
     fixed?: boolean;
+    aim?: boolean;
     children?: Snippet;
     [k: string]: unknown;
   } = $props();
@@ -31,7 +33,13 @@
 {:else}
   <text
     {...rest}
-    class={[part, strong && 'strong', thin && 'thin', fixed && 'fixed']}
+    class={[
+      part,
+      strong && 'strong',
+      thin && 'thin',
+      aim && 'aim',
+      fixed && 'fixed',
+    ]}
     >{@render children?.()}</text
   >
 {/if}
@@ -70,6 +78,9 @@
   .name,
   .note {
     fill: var(--text);
+  }
+  .aim {
+    fill: var(--accent-link);
   }
   .note {
     paint-order: stroke;

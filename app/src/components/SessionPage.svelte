@@ -22,6 +22,8 @@
   import { listSessions, memoryAudio, type Session } from '../lib/storage';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
+  import IconBadge from '../design/IconBadge.svelte';
+  import Note from '../design/Note.svelte';
   import CardHead from '../design/CardHead.svelte';
   import ComparePanel from './ComparePanel.svelte';
   import HowMeasured from './HowMeasured.svelte';
@@ -160,8 +162,13 @@
     {:else if transient}
       <!-- nothing is stored and the recording was not kept in memory: no player -->
     {:else}
-      <Card as="section" class="noaudio" data-testid="no-recording">
-        <span class="i"><MicOff size={20} aria-hidden="true" /></span>
+      <Card
+        as="section"
+        pad="row"
+        class="noaudio small"
+        data-testid="no-recording"
+      >
+        <IconBadge icon={MicOff} name="mic-off" quiet />
         <span
           ><b>No recording saved.</b>
           <span class="muted"
@@ -209,10 +216,10 @@
         data-testid="resonance"
       >
         {#if scaleWhy}
-          <div class="ncline" data-testid="resonance-excluded">
-            <EqualNot size={16} aria-hidden="true" /><b>Not compared</b> ·
+          <Note icon={EqualNot} data-testid="resonance-excluded">
+            <b>Not compared</b> ·
             {REASON_TEXT[scaleWhy]}
-          </div>
+          </Note>
         {/if}
       </MetricCard>
     </div>
@@ -294,46 +301,15 @@
 {/if}
 
 <style>
-  .ncline {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-icon);
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-  }
-  .ncline b {
-    color: var(--text);
-  }
   .page-session {
     display: flex;
     flex-direction: column;
     gap: var(--sp-6);
   }
-  .small {
-    font-size: var(--fs-sm);
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    flex-wrap: wrap;
-  }
   .page-session > :global(.noaudio) {
     display: flex;
     align-items: center;
     gap: var(--sp-3);
-    padding: var(--sp-3) var(--sp-5);
-    font-size: var(--fs-sm);
-  }
-  .i {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--r-full);
-    background: var(--surface-2);
-    color: var(--text-muted);
-    flex: none;
   }
   .grid2 {
     display: grid;
