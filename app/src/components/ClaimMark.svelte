@@ -9,8 +9,12 @@
   import VerdictMark from '../design/VerdictMark.svelte';
   import type { Verdict } from '../lib/claims';
 
-  let { verdict, size = 40 }: { verdict: Verdict | 'nocomp'; size?: number } =
-    $props();
+  /** 28 px in a line of words, 40 px in a card, 44 px heading a page. */
+  const PX = { sm: 28, md: 40, lg: 44 };
+  let {
+    verdict,
+    size = 'md',
+  }: { verdict: Verdict | 'nocomp'; size?: keyof typeof PX } = $props();
   const ICON = {
     up: MoveUpRight,
     down: MoveDownRight,
@@ -21,7 +25,7 @@
 
 <VerdictMark
   icon={ICON[verdict] ?? Equal}
-  {size}
+  size={PX[size]}
   clear={verdict === 'up' || verdict === 'down'}
   dashed={verdict === 'nocomp' || verdict === 'excluded'}
 />

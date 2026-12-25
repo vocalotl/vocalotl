@@ -36,6 +36,7 @@ const NAMES: [string, M3Cue][] = [
   ['Vowel brightness', 'f2n'],
   ['“s” brightness', 'ln_speak'],
   ['Pitch variation', 'f0_sd'],
+  ['Vowel spread', 'vdisp'],
 ];
 const open = (i: number, labels = true) =>
   render(MapInspector, {

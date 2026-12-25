@@ -49,7 +49,7 @@ const SESSIONS = [
 async function seed(page: Page) {
   await page.goto('./');
   await page.evaluate(async (items) => {
-    const open = indexedDB.open('vocalotl', 2);
+    const open = indexedDB.open('vocalotl', 3);
     open.onupgradeneeded = () => {
       const d = open.result;
       if (!d.objectStoreNames.contains('sessions'))
@@ -59,6 +59,8 @@ async function seed(page: Page) {
         );
       if (!d.objectStoreNames.contains('audio'))
         d.createObjectStore('audio', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('marks'))
+        d.createObjectStore('marks', { keyPath: 'key' });
     };
     const db: IDBDatabase = await new Promise((res, rej) => {
       open.onsuccess = () => res(open.result);

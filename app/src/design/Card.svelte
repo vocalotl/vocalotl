@@ -1,14 +1,18 @@
 <script lang="ts">
   // Card: surface, radius 16, elevation 1. With `href` the whole card is one link and lifts on hover. `as="section"` with
-  // `aria-labelledby` makes it a landmark; `class` adds the page's own layout.
+  // `aria-labelledby` makes it a landmark; `class` adds the page's own layout. `float`: it lies over the page, as a panel
+  // that opens. `inset`: a flat tinted line inside a card.
   import type { Snippet } from 'svelte';
   let {
     href,
     as = 'div',
     lift = false,
+    cover,
     pad = 'normal',
     edge = false,
     tint = false,
+    float = false,
+    inset = false,
     class: cls,
     children,
     ...rest
@@ -17,6 +21,8 @@
     as?: 'div' | 'section';
     /** The card has one main link or button inside it, with class `card-cover`: its target is the whole card, which lifts. */
     lift?: boolean;
+    /** The card's one main link, drawn here: it needs `lift`, and its name says where it goes. */
+    cover?: { href: string; label: string };
     /** normal: 20 px, 16 on a phone. none: rows that reach the edges. row: one line. line: one line with a button. even: 20 on a phone too. list: rows with a padding of their own. wide: a message in
      *  the middle of a page. tall: an empty state. hero: the first card of Home. */
     pad?:
@@ -33,6 +39,8 @@
     tint?: boolean;
     /** A heavier edge and no shadow: what is not known. */
     edge?: boolean;
+    float?: boolean;
+    inset?: boolean;
     class?: string;
     children: Snippet;
     [k: string]: unknown;
@@ -52,10 +60,16 @@
       lift && 'lift',
       edge && 'edge',
       tint && 'tint',
+      float && 'float',
+      inset && 'inset',
       `pad-${pad}`,
       cls,
     ]}
-    >{@render children()}</svelte:element
+  >
+    {#if cover}
+      <a class="card-cover" href={cover.href} aria-label={cover.label}></a>
+    {/if}
+    {@render children()}</svelte:element
   >
 {/if}
 
@@ -103,6 +117,16 @@
     .pad-line {
       padding: var(--sp-3);
     }
+  }
+  .float {
+    box-shadow: var(--elev-3);
+  }
+  .inset {
+    border: 0;
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    box-shadow: none;
+    padding: 0 var(--sp-3);
   }
   .link {
     display: block;

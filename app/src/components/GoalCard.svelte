@@ -89,7 +89,7 @@
         {@const Ico = ICON[m.icon]}
         {@const u = unitOf(m)}
         <div class="g-row" role="listitem" data-testid="goal-row-{r.part}">
-          <span class="ic muted"><Ico size={20} aria-hidden="true" /></span>
+          <span class="muted"><Ico size={20} aria-hidden="true" /></span>
           <div class="what">
             <div class="num">{m.name}</div>
             {#if r.obj !== 'explore'}

@@ -10,6 +10,7 @@
     pulse = false,
     tile,
     tone,
+    quiet = false,
   }: {
     icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     name: string;
@@ -19,17 +20,23 @@
     tile?: 'accent' | 'quiet';
     /** The circle of something that did not work out. */
     tone?: 'warn';
+    /** The grey 40 px circle beside words: something that is not there. */
+    quiet?: boolean;
   } = $props();
-  const SMALL = 56; // below this it stands beside words and has the icon of a control
-  const side = $derived(tile ? (tile === 'accent' ? 44 : 36) : size);
-  const drawn = $derived(side < SMALL ? 20 : Math.round(side * 0.44));
+  const SMALL = 64; // below this it stands beside words and has the icon of a control
+  const side = $derived(
+    tile ? (tile === 'accent' ? 44 : 36) : quiet ? 40 : size,
+  );
+  const drawn = $derived(
+    side >= SMALL ? Math.round(side * 0.44) : side < 56 ? 20 : 24,
+  );
 </script>
 
 <span
   class="badge"
   class:pulse
   class:tile={!!tile}
-  class:quiet={tile === 'quiet'}
+  class:quiet={quiet || tile === 'quiet'}
   class:warn={tone === 'warn'}
   data-icon={name}
   aria-hidden="true"

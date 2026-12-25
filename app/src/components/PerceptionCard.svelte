@@ -37,6 +37,7 @@
   import { HEARD_LIMITS, heardUse } from '../lib/quality';
   import {
     NO_ESTIMATE,
+    TOO_SHORT,
     perceptionView,
     type CueView,
     type PerceptionView,
@@ -258,7 +259,7 @@
             {#if none}
               {none.title}
             {:else}
-              {short ? 'Too little speech' : 'Too noisy'}
+              {short ? TOO_SHORT.title : 'Too noisy'}
             {/if}
           </Answer>
         </div>
@@ -315,7 +316,7 @@
             {#if none}
               {none.text}
             {:else}
-              {short ? 'Read the whole passage.' : 'Try a quieter room.'}
+              {short ? TOO_SHORT.text : 'Try a quieter room.'}
             {/if}
           </span>
         </div>

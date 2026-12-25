@@ -30,6 +30,8 @@
   --fs-3xl: 2.25rem; /* 36 px: metric values */
   --fs-4xl: 3rem; /* 48 px: hero metric (Result), onboarding title */
   --fs-chart: 12px; /* words inside a drawing that keeps its size when the text grows */
+  --fs-chart-lg: 14px; /* a sentence inside such a drawing */
+  --mark-ring: 1.5px; /* the edge inside a band swatch */
   --lh-none: 1; /* one-line metric values */
   --lh-hero: 1.05; /* the large title of the first screen */
   --lh-tight: 1.15;
@@ -95,6 +97,7 @@
   --dur-chart: 450ms; /* chart domain change (zoom buttons, filter), point drop-in */
   --dur-count: 600ms; /* number tween on a new result */
   --dur-pulse: 1.6s; /* the slow ring while the microphone opens */
+  --dur-stagger: 30ms; /* between the points of a chart as they appear */
   --dur-tick: 250ms; /* a ring that follows the clock, from one tick to the next */
   --dur-cue: 600ms; /* the one pulse that points at a button */
 

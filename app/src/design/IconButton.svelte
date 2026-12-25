@@ -3,7 +3,8 @@
   // and its shortcut; appears after 400 ms, leaves after 100 ms;
   // focus shows it only for the keyboard, so a sheet that opens on its close button does not open with a tooltip).
   // `boxed` is the map-control look; with `fill` a pressed one is filled in the accent. `round` is the bordered circle
-  // beside a heading. A link with `href`, unless disabled.
+  // beside a heading. With `words` it is a round tool with a stronger edge that shows them from 1024 px, and it has no
+  // tooltip. A link with `href`, unless disabled.
   import { Tooltip } from 'bits-ui';
   import type { Component } from 'svelte';
   let {
@@ -12,6 +13,7 @@
     shortcut,
     boxed = false,
     round = false,
+    words,
     href,
     fill = false,
     size = 20,
@@ -22,6 +24,7 @@
     shortcut?: string;
     boxed?: boolean;
     round?: boolean;
+    words?: string;
     href?: string;
     fill?: boolean;
     size?: number;
@@ -29,39 +32,50 @@
   } = $props();
 </script>
 
-<Tooltip.Provider
-  delayDuration={400}
-  skipDelayDuration={100}
-  ignoreNonKeyboardFocus
->
-  <Tooltip.Root>
-    <Tooltip.Trigger
-      class={['iconbtn', boxed && 'boxed', round && 'round', fill && 'fill']}
-      aria-label={label}
-      {...rest}
-    >
-      {#snippet child({ props })}
-        {#if href && !props.disabled}
-          <a {...props} type={undefined} {href}>
-            <Icon {size} aria-hidden="true" />
-          </a>
-        {:else}
-          <button {...props}>
-            <Icon {size} aria-hidden="true" />
-          </button>
-        {/if}
-      {/snippet}
-    </Tooltip.Trigger>
-    <Tooltip.Portal>
-      <Tooltip.Content class="tip" sideOffset={6}>
-        {label}
-        {#if shortcut}
-          <kbd>{shortcut}</kbd>
-        {/if}
-      </Tooltip.Content>
-    </Tooltip.Portal>
-  </Tooltip.Root>
-</Tooltip.Provider>
+{#if words}
+  <button type="button" class="iconbtn round tool" aria-label={label} {...rest}>
+    <Icon {size} aria-hidden="true" /><span class="lbl">{words}</span>
+  </button>
+{:else}
+  <Tooltip.Provider
+    delayDuration={400}
+    skipDelayDuration={100}
+    ignoreNonKeyboardFocus
+  >
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        class={[
+          'iconbtn',
+          boxed && 'boxed',
+          round && 'round',
+          fill && 'fill',
+        ]}
+        aria-label={label}
+        {...rest}
+      >
+        {#snippet child({ props })}
+          {#if href && !props.disabled}
+            <a {...props} type={undefined} {href}>
+              <Icon {size} aria-hidden="true" />
+            </a>
+          {:else}
+            <button {...props}>
+              <Icon {size} aria-hidden="true" />
+            </button>
+          {/if}
+        {/snippet}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content class="tip" sideOffset={6}>
+          {label}
+          {#if shortcut}
+            <kbd>{shortcut}</kbd>
+          {/if}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  </Tooltip.Provider>
+{/if}
 
 <style>
   :global(.iconbtn) {
@@ -127,6 +141,31 @@
   :global(.iconbtn.round:disabled svg),
   :global(.iconbtn.round[aria-disabled="true"] svg) {
     opacity: 1;
+  }
+  :global(.iconbtn.tool) {
+    border-color: var(--border-strong);
+  }
+  :global(.iconbtn.tool[aria-pressed="true"]) {
+    background: var(--accent-soft);
+    border: 2px solid var(--accent);
+  }
+  .lbl {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    :global(.iconbtn.tool) {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: var(--sp-2);
+      width: 100%;
+      padding: 0 var(--sp-4);
+      font: inherit;
+      font-weight: var(--fw-semibold);
+    }
+    .lbl {
+      display: inline;
+    }
   }
   :global(.iconbtn.fill[aria-pressed="true"]:not(:disabled)) {
     color: var(--accent-link);

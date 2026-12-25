@@ -231,6 +231,11 @@ for (const vp of sizes)
       );
       await expect(page.getByTestId('perception-new')).toBeVisible();
       await checkPage(page, `short ${vp.name} ${scheme}`);
+      await page.goto('./#/perception?session=short');
+      await expect(page.getByTestId('perception-short')).toContainText(
+        'No estimate: too little speech',
+      );
+      await checkPage(page, `why short ${vp.name} ${scheme}`);
       await page.goto('./#/session/noisy');
       await expect(page.getByTestId('perception-answer')).toHaveText(
         'Too noisy',

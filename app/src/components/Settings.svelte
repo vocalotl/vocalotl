@@ -151,10 +151,16 @@
   let withRecordings = $state(false);
   async function doExport() {
     const n = await downloadExport(withRecordings);
+    const bad = await countDamaged(); // they stay out of the file
+    const left = !bad
+      ? ''
+      : bad === 1
+        ? ' A saved item is damaged.'
+        : ` ${bad} saved items are damaged.`;
     onMessage(
-      n
+      (n
         ? `Exported ${plural(n, 'session')}${withRecordings && stats?.recordings ? ' with recordings' : ''}.`
-        : 'There are no sessions to export yet.',
+        : 'There are no sessions to export yet.') + left,
     );
   }
 

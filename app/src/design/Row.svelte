@@ -2,7 +2,9 @@
   // A line of a list in a card: icon, name, a word on it, and at the end the control that belongs to it. On a phone the
   // control goes under the words, except what is `short`. Without an icon it goes on with the row above. With `href` it is the
   // way on at the foot of a card: one link with a chevron, under a hairline. With `href` and `list` the whole row of a list
-  // is the link, with its chevron, and its words keep the size of the text.
+  // is the link, with its chevron, and its words keep the size of the text. With `link` the whole row opens one thing:
+  // its words are the link, a chevron closes it, and it is washed when pointed at or `selected`. Its own controls stay
+  // pressable above the link, and what does not fit beside the words takes a second line.
   import type { Component, Snippet } from 'svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import IconBadge from './IconBadge.svelte';
@@ -17,6 +19,9 @@
     short = false,
     href,
     list = false,
+    link,
+    picture,
+    selected = false,
     class: cls,
     children,
     ...rest
@@ -34,6 +39,15 @@
     short?: boolean;
     href?: string;
     list?: boolean;
+    link?: {
+      href: string;
+      label: string;
+      onclick?: () => void;
+      testid?: string;
+    };
+    /** In place of the icon's square: a small drawing of its own. */
+    picture?: Snippet;
+    selected?: boolean;
     class?: string;
     children?: Snippet;
     [k: string]: unknown;
@@ -75,15 +89,30 @@
       danger && 'danger',
       dim && 'dim',
       short && 'short',
+      link && 'linked',
+      selected && 'is-hover',
       cls,
     ]}
   >
-    <span class="ico">
-      {#if Icon}
-        <Icon size={20} aria-hidden="true" />
-      {/if}
-    </span>
-    <div class="words">
+    {#if picture}
+      {@render picture()}
+    {:else}
+      <span class="ico">
+        {#if Icon}
+          <Icon size={20} aria-hidden="true" />
+        {/if}
+      </span>
+    {/if}
+    <!-- it takes a click only as a link -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <svelte:element
+      this={link ? 'a' : 'div'}
+      class="words"
+      href={link?.href}
+      onclick={link?.onclick}
+      aria-label={link?.label}
+      data-testid={link?.testid}
+    >
       {#if words}
         {@render words()}
       {:else}
@@ -94,9 +123,14 @@
           <span>{text}</span>
         {/if}
       {/if}
-    </div>
-    {#if children}
-      <div class="end">{@render children()}</div>
+    </svelte:element>
+    {#if children || link}
+      <div class="end">
+        {@render children?.()}
+        {#if link}
+          <span class="go"><ChevronRight size={20} aria-hidden="true" /></span>
+        {/if}
+      </div>
     {/if}
   </svelte:element>
 {/if}
@@ -233,6 +267,79 @@
     }
     .short .end {
       margin-left: 0;
+    }
+  }
+  .linked {
+    position: relative;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 60px;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--r-md);
+    transition: background var(--dur-instant);
+  }
+  .linked:hover,
+  .linked.is-hover {
+    background: var(--surface-2);
+  }
+  .linked:hover :global(.badge.num),
+  .linked.is-hover :global(.badge.num) {
+    background: transparent;
+  }
+  .linked .words {
+    flex: none;
+    /* in one column down the list, and beside its picture while that fits */
+    min-width: min(6rem, 100% - 4rem);
+    color: inherit;
+    font-weight: inherit;
+    text-decoration: none;
+  }
+  .linked .words > :global(b) {
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .linked .words > :global(span) {
+    font-size: var(--fs-xs);
+  }
+  .linked a.words::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .linked a.words:focus-visible {
+    outline: none;
+  }
+  .linked:has(a.words:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .linked .end {
+    flex: 1 0 auto;
+    max-width: 100%;
+    gap: var(--sp-3);
+    margin: 0;
+  }
+  .linked .end :global(button) {
+    position: relative;
+    z-index: 1;
+    margin-block: calc(var(--sp-2) * -1);
+  }
+  .go {
+    display: inline-flex;
+    flex: none;
+    color: var(--text-muted);
+  }
+  .linked:hover .go,
+  .linked.is-hover .go {
+    color: var(--text);
+  }
+  @media (max-width: 639px) {
+    .linked,
+    .linked .end {
+      gap: var(--sp-2);
     }
   }
   /* large text on a narrow screen, in a list that is a size container: the words take the row, so none is cut */

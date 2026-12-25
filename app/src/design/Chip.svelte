@@ -2,7 +2,8 @@
   // A pill to press. A filter (`aria-pressed`): neutral chips show a check when on; `group` chips are tinted with the
   // group colour and carry its glyph (circle = female, triangle = male); `count` is part of the accessible name. With
   // `controls` it opens and closes that panel of the page instead (`aria-expanded`), and its `tone` says how the panel's
-  // subject is: `ok` or `warn`, with their icon and a chevron, or `more` for a plain action.
+  // subject is: `ok` or `warn`, with their icon and a chevron, or `more` for a plain action. `tone="pick"` says what is
+  // chosen, fills its box and opens the screen that changes it; `lead` draws what stands before the words.
   import Check from '@lucide/svelte/icons/check';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -17,6 +18,7 @@
     controls,
     open = false,
     tone = 'ok',
+    lead,
     children,
     ...rest
   }: {
@@ -27,7 +29,9 @@
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     controls?: string;
     open?: boolean;
-    tone?: 'ok' | 'warn' | 'more';
+    tone?: 'ok' | 'warn' | 'more' | 'pick';
+    /** In place of an icon: a small drawing of its own, such as a text's mark. */
+    lead?: Snippet;
     children: Snippet;
     [k: string]: unknown;
   } = $props();
@@ -37,7 +41,13 @@
   );
 </script>
 
-{#if controls}
+{#if tone === 'pick'}
+  <button type="button" {...rest} class="chip pick">
+    {@render lead?.()}
+    <span class="words">{@render children()}</span>
+    <ChevronDown size={16} aria-hidden="true" />
+  </button>
+{:else if controls}
   <button
     type="button"
     {...rest}
@@ -57,11 +67,14 @@
   <button
     type="button"
     class="chip {group ?? ''}"
+    class:pictured={!!lead}
     aria-pressed={pressed}
     onclick={() => (pressed = !pressed)}
     {...rest}
   >
-    {#if group}
+    {#if lead}
+      {@render lead()}
+    {:else if group}
       <GroupMark {group} />
     {:else if pressed}
       <Check size={16} aria-hidden="true" />
@@ -119,6 +132,25 @@
   .chip.male[aria-pressed="true"] {
     background: var(--male-band);
     border-color: var(--male);
+  }
+  /* a picture is 24 px: the chip is as tall as a thumb needs, on a desktop too */
+  .pictured {
+    min-height: var(--touch);
+  }
+  .pick {
+    width: 100%;
+    min-height: var(--touch);
+    padding: 0 var(--sp-4);
+    gap: var(--sp-2);
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+  }
+  .words {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
   }
   .opens {
     min-height: var(--touch);

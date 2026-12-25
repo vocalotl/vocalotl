@@ -14,6 +14,10 @@
     height = 0,
     d = '',
     from,
+    preset,
+    block = false,
+    r,
+    way = 1,
     children,
     ...rest
   }: {
@@ -39,12 +43,18 @@
       | 'you-label'
       | 'span'
       | 'value'
-      | 'favourite';
+      | 'favourite'
+      | 'picked'
+      | 'period'
+      | 'band'
+      | 'you-tall'
+      | 'dot'
+      | 'dot-off';
     /** For `voice`: the name it has in the chart. */
     letter?: string;
     /** `you` on a map: with a halo. `voice` in a list: a disc as big as its row's controls. */
     large?: boolean;
-    /** `you` and `you-range` that are not compared: hollow and dashed. */
+    /** `you`, `you-range` and `session` that are not compared: hollow and dashed. */
     hollow?: boolean;
     x?: number;
     y?: number;
@@ -54,6 +64,14 @@
     height?: number;
     /** `voices` in a chart: the dots, as `M x y h0` for each. */
     d?: string;
+    /** `band`: the swatch of a target's range; `none` holds its place while it is not known. */
+    preset?: 'masc' | 'andro' | 'fem' | 'goal' | 'none';
+    /** `band`: as wide as its box. */
+    block?: boolean;
+    /** `dot`, and `session` in a chart (the latest is the larger): its radius. */
+    r?: number;
+    /** `dot-off`: past the scale upward (1) or downward (-1). */
+    way?: 1 | -1;
     /** `voice` in a chart, moved aside: where it really is, with a line to it. */
     from?: { x: number; y: number };
     /** The words of `you-label`. */
@@ -63,7 +81,24 @@
   const inChart = $derived(x !== undefined);
 </script>
 
-{#if kind === 'you' && large}
+{#if kind === 'band'}
+  <span
+    {...rest}
+    class={['band', preset, block && 'block']}
+    aria-hidden="true"
+  ></span>
+{:else if kind === 'you-tall'}
+  <path {...rest} class="you ring tall" d="M{x} {y}l6 13l-6 13l-6 -13z" />
+{:else if kind === 'dot'}
+  <circle {...rest} class="vowel" cx={x} cy={y} {r} />
+{:else if kind === 'dot-off'}
+  <path
+    {...rest}
+    class="vowel-off"
+    fill="none"
+    d="M{x! - 5} {y! + way * 7}l5 {-way * 7}l5 {way * 7}"
+  />
+{:else if kind === 'you' && large}
   <svg
     {...rest}
     x={(x ?? 0) - 18}
@@ -84,6 +119,15 @@
   />
 {:else if kind === 'start' && inChart}
   <path {...rest} class="past" d="M{x} {y! - 7}l7 7l-7 7l-7 -7Z" />
+{:else if kind === 'start-line' && inChart && width}
+  <line
+    {...rest}
+    class="start-line across"
+    x1={x}
+    x2={x! + width}
+    y1={y}
+    y2={y}
+  />
 {:else if kind === 'start-line' && inChart}
   <line
     {...rest}
@@ -153,6 +197,45 @@
     <circle class="voice" cx="50%" cy="50%" r="47.3%" />
     <text class="big" x="50%" y="50%" text-anchor="middle">{letter}</text>
   </svg>
+{:else if kind === 'female' && inChart}
+  <circle {...rest} class="female" cx={x} cy={y} r="4" />
+{:else if kind === 'male' && inChart}
+  <path {...rest} class="male" d="M{x} {y! - 5}l4.75 8.5h-9.5Z" />
+{:else if kind === 'session' && inChart}
+  <circle {...rest} class={['dot', hollow && 'other']} cx={x} cy={y} {r} />
+{:else if kind === 'picked'}
+  <circle {...rest} class="picked" cx={x} cy={y} r="10" />
+{:else if (kind === 'inside' || kind === 'other-mic') && inChart}
+  <circle
+    {...rest}
+    class={['hollow', kind === 'other-mic' && 'dash']}
+    cx={x}
+    cy={y}
+    r="6"
+  />
+{:else if kind === 'outside' && inChart}
+  <circle {...rest} class="dot" cx={x} cy={y} r="6" />
+{:else if kind === 'other-mic-session' && inChart}
+  <rect
+    {...rest}
+    class="hollow dash"
+    x={x! - 6}
+    y={y! - 6}
+    width="12"
+    height="12"
+  />
+{:else if kind === 'not-compared' && inChart}
+  <rect
+    {...rest}
+    class="not-compared quiet"
+    x={x! - 5}
+    y={y! - 5}
+    width="10"
+    height="10"
+    rx="2"
+  />
+{:else if kind === 'period'}
+  <rect {...rest} class="period" {x} {y} {width} {height} />
 {:else if kind === 'you'}
   <svg width="10" height="10" viewBox="-5 -5 10 10" aria-hidden="true">
     <path class="you" d="M0 -5L5 0L0 5L-5 0Z" />
@@ -241,6 +324,50 @@
   .ring {
     stroke: var(--you-ring);
     stroke-width: 2;
+  }
+  .tall {
+    stroke-linejoin: round;
+  }
+  .vowel {
+    fill: var(--you);
+    stroke: var(--surface);
+  }
+  .vowel-off {
+    stroke: var(--you);
+    stroke-width: 2.5;
+  }
+  .band {
+    display: inline-block;
+    width: 28px;
+    height: 12px;
+    border-radius: var(--r-full);
+    flex: none;
+  }
+  .band.block {
+    width: 100%;
+  }
+  .band.masc {
+    background: var(--male-band-core);
+    box-shadow: inset 0 0 0 var(--mark-ring) var(--male);
+  }
+  .band.fem {
+    background: var(--female-band-core);
+    box-shadow: inset 0 0 0 var(--mark-ring) var(--female);
+  }
+  .band.andro {
+    background: repeating-linear-gradient(
+      45deg,
+      var(--surface-3) 0 4px,
+      var(--border-strong) 4px 6px
+    );
+    box-shadow: inset 0 0 0 var(--mark-ring) var(--text-muted);
+  }
+  .band.goal {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 var(--mark-ring) var(--accent-data);
+  }
+  .band.none {
+    background: var(--surface-3);
   }
   .halo {
     fill: var(--you-halo);
@@ -374,6 +501,32 @@
   }
   .leader-end {
     fill: var(--text);
+  }
+  .across {
+    stroke-width: 1.5;
+  }
+  .dot {
+    fill: var(--accent-data);
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .dot.other {
+    fill: var(--surface);
+    stroke: var(--text-muted);
+    stroke-dasharray: 3 2;
+  }
+  .picked {
+    fill: none;
+    stroke: var(--accent-data);
+    stroke-width: 2;
+  }
+  .quiet {
+    opacity: 0.8;
+    pointer-events: none;
+  }
+  .period {
+    fill: var(--accent-soft);
+    fill-opacity: 0.5;
   }
   .dots {
     fill: none;

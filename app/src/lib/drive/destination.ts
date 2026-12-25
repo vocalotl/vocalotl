@@ -240,12 +240,6 @@ export async function deleteItem(kind: 'progress' | 'recording', id: string) {
   await deleteRemoteItem(kind, id);
 }
 export { recordingOnlyInDrive };
-function enrollForDelete(kind: BlobMeta['kind'], id: string) {
-  // an item that arrived from another device may not be on the list yet: it must be, for its delete to reach Drive
-  const st = loadDriveState();
-  if (!st.items[itemKey(kind, id)]) enroll(kind, id);
-}
-
 // --- playback of a recording that lives only in Drive
 
 const cache = new Map<string, AudioRecord>();
@@ -320,10 +314,9 @@ export const driveDestination: StorageDestination = {
     return fetchRemote(kind, id);
   },
   async delete(blob) {
-    const { kind, id } = checkBlob(blob);
-    await browserDestination.delete(blob).catch(() => {});
+    const { id } = checkBlob(blob);
+    await browserDestination.delete(blob); // records the delete; the sync follows it
     cache.delete(id);
-    enrollForDelete(kind, id);
     await refreshDriveUi();
     void autoSync();
   },

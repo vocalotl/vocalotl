@@ -26,14 +26,19 @@
   const times = $derived(sessions.map((s) => Date.parse(s.createdAt)));
 </script>
 
-<Card as="section" lift aria-labelledby="ch" data-testid="change">
+<Card
+  as="section"
+  lift
+  cover={{ href: '#/progress', label: 'Open Progress' }}
+  aria-labelledby="ch"
+  data-testid="change"
+>
   <CardHead
     icon={ChartSpline}
     title="Since you started · {dateText(sum.first.createdAt)}"
     id="ch"
   >
     {#snippet end()}
-      <a class="card-cover" href="#/progress" aria-label="Open Progress"></a>
       <ChevronRight class="muted" size={20} aria-hidden="true" />
     {/snippet}
   </CardHead>
@@ -93,9 +98,6 @@
   .grow {
     flex: 1;
     min-width: 0;
-  }
-  .small {
-    font-size: var(--fs-sm);
   }
   .col {
     display: flex;

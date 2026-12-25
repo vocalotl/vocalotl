@@ -1,7 +1,10 @@
 // Saved items this app cannot read: they are counted and deleted from the store itself, their recordings are counted as
 // stored, and a valid backup repairs them.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateRow } from './drive/validate';
+import { downloadExport } from './download';
+import { enrollAllLocal } from './drive/sync';
+import { clearDriveState, loadDriveState } from './drive/state';
 import { ownedSummary } from './reset';
 import {
   countDamaged,
@@ -35,6 +38,31 @@ beforeEach(async () => {
 });
 
 describe('damaged saved items', () => {
+  it('Move does not put a damaged item or its recording on the list', async () => {
+    clearDriveState();
+    await put({ ...broken('bad'), audio: meta });
+    await (await db()).put('audio', blob('bad'));
+    await put(good('fine'));
+    await enrollAllLocal();
+    expect(Object.keys(loadDriveState().items)).toEqual(['progress/fine']);
+    clearDriveState();
+  });
+
+  it('an export with recordings leaves out a damaged item’s recording', async () => {
+    for (const row of [broken('bad'), good('fine')]) {
+      await put({ ...row, audio: meta });
+      await (await db()).put('audio', blob(row.id));
+    }
+    let file: Blob | undefined;
+    URL.createObjectURL = vi.fn((b: Blob) => ((file = b), 'blob:x'));
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    expect(await downloadExport(true)).toBe(1);
+    expect(Object.keys(JSON.parse(await file!.text()).recordings)).toEqual([
+      'fine',
+    ]);
+    vi.restoreAllMocks();
+  });
   it('a row without a date and a damaged recording kept alone are counted', async () => {
     const undated: Partial<ReturnType<typeof good>> = good('undated');
     delete undated.createdAt;
