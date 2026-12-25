@@ -15,13 +15,7 @@ import { loadDriveState, updateDriveState } from './state';
 import { driveUi, needsTap, refreshDriveUi } from './store.svelte';
 import { installFetch, installGis, uninstallGis } from './testsupport';
 import { reloadSettings, updateSettings } from '../settingsStore.svelte';
-import {
-  db,
-  deleteAllAudio,
-  deleteSession,
-  listSessions,
-  resetDb,
-} from '../storage';
+import { db, resetDb } from '../storage';
 import { signIn } from './destination';
 
 let g: FakeGoogle;
@@ -40,8 +34,6 @@ beforeEach(async () => {
     destinationId: 'drive',
   });
   resetDb();
-  await deleteAllAudio();
-  for (const x of await listSessions()) await deleteSession(x.id);
   const d = await db();
   await d.clear('sessions');
   await d.clear('audio');
@@ -189,12 +181,11 @@ describe('conflict notice', () => {
     updateDriveState((s) => {
       s.linked = true;
       s.lastConflicts = 2;
-      s.lastConflictIds = ['a', 'b'];
     });
     await refreshDriveUi();
-    expect(driveUi.conflictIds).toEqual(['a', 'b']);
+    expect(driveUi.conflicts).toBe(2);
     await dismissConflicts();
     expect(driveUi.conflicts).toBe(0);
-    expect(loadDriveState().lastConflictIds).toEqual([]);
+    expect(loadDriveState().lastConflicts).toBe(0);
   });
 });

@@ -235,13 +235,12 @@ for (const [w, spacing, font] of [
       expect(spills, `${expected} pill inside its row, words whole`).toEqual(
         [],
       );
-      // with the app's font nothing has to wrap
-      if (font === 'app' && spacing === '0')
-        expect(
-          await lane(page)
-            .locator('.card-head .badge.large')
-            .evaluate((b) => b.getBoundingClientRect().height),
-        ).toBe(32);
+      // the app's font is the system's, so the pill may take a second line: never a third, which would grow the row
+      expect(
+        await lane(page)
+          .locator('.card-head .badge.large')
+          .evaluate((b) => b.getBoundingClientRect().height),
+      ).toBeLessThanOrEqual(36);
       expect(
         await page.evaluate(
           () => getComputedStyle(document.body).letterSpacing !== 'normal',

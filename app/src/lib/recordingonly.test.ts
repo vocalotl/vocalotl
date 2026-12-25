@@ -81,12 +81,13 @@ describe('recordings kept without results', () => {
         parsed.recordingOnly,
       ),
     ).toBe(3);
-    expect((await listRecordingOnly()).map((r) => r.id)).toEqual(['r1']);
-    expect((await listAudio()).map((a) => a.id).sort()).toEqual(['r1', 's1']);
-    expect((await listSessions()).map((s) => s.id).sort()).toEqual([
-      's1',
-      's2',
-    ]);
+    const [alone] = await listRecordingOnly();
+    expect(alone.origin).toBe('r1');
+    const all = await listSessions();
+    expect(all.map((s) => s.origin).sort()).toEqual(['s1', 's2']);
+    expect((await listAudio()).map((a) => a.id).sort()).toEqual(
+      [alone.id, all.find((s) => s.origin === 's1')!.id].sort(),
+    );
   });
 
   it('an export file from before recording-only rows still parses', () => {

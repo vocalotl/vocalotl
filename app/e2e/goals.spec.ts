@@ -124,6 +124,11 @@ for (const { w, h } of SIZES) {
       await expect(
         page.locator('[data-testid^="voice-"]').first(),
       ).toBeVisible();
+      for (const testid of ['voice-A', 'voice-E']) {
+        const plain = page.getByTestId(testid).locator('.info .muted').first();
+        await expect(plain).toHaveCSS('font-variant-numeric', /tabular-nums/);
+        await expect(plain).toHaveCSS('font-weight', '400');
+      }
       await inBoth(page, 'goal-compare');
     });
 
@@ -139,8 +144,12 @@ for (const { w, h } of SIZES) {
         await expect(page.getByTestId('goal-card')).toBeVisible();
         if (name === 'explore')
           await expect(page.getByTestId('goal-row-f0')).toBeVisible();
-        if (name === 'mix')
+        if (name === 'mix') {
           await expect(page.getByTestId('goal-row-f0')).toContainText('target');
+          const range = page.getByTestId('goal-row-f0').getByText('95% range');
+          await expect(range).toHaveCSS('font-variant-numeric', /tabular-nums/);
+          await expect(range).toHaveCSS('font-weight', '400');
+        }
         await inBoth(page, `home-goal-${name}`);
       });
     }
@@ -215,10 +224,10 @@ test('a goal is kept over a reload, written to the export, and removed with the 
     .getByTestId('goal-remove-dialog')
     .getByRole('button', { name: /Remove/ })
     .click();
-  // what is left only says when it was removed, for a Drive sync to follow
+  // what is left is only its id, so that it never comes back
   expect(
     await page.evaluate(() => localStorage.getItem('vocalotl-goal')),
-  ).toMatch(/^\{"deletedAt":\d+\}$/);
+  ).toMatch(/^\{"gone":\["[\w-]+"\]\}$/);
 });
 
 test('"Play A to D" stops when a clip cannot be played', async ({ page }) => {

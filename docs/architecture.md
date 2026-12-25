@@ -104,27 +104,55 @@ What it does not catch: a wrong sentence without a number, typed evidence figure
 
 ## Deletes and the cloud
 
-With Google Drive on, a browser and Drive hold the same items: sessions, recordings and the goal. **Something missing is unknown, never deleted**: a row that is damaged or lost, a recording stripped by an export or never downloaded removes nothing anywhere. Drive loses an item only through a delete the person made, recorded in the same transaction as the removal (store `marks`; for the goal, a note in its place) and carried out by the next sync, before anything else.
+With Google Drive on, a browser and Drive hold the same items: sessions, recordings and the goal. Two rules decide everything:
 
-| The person                                         | Recorded                      | In Drive                                    | On other devices                 |
-| -------------------------------------------------- | ----------------------------- | ------------------------------------------- | -------------------------------- |
-| deletes a session                                  | delete: session and recording | both files become delete markers            | removed                          |
-| deletes a recording                                | delete: recording             | its file becomes a delete marker            | recording removed, session stays |
-| removes the goal                                   | delete: goal                  | delete marker, unless a newer goal is there | removed, unless set again since  |
-| imports a backup                                   | restore: what was added       | a marker older than the import is replaced  | pulled                           |
-| “Delete recordings” on this device                 | nothing                       | nothing changes; the link stays             | nothing changes                  |
-| “Delete recordings” in Drive, or one from its list | nothing: done at once         | marker “Drive copy only”                    | copies stay and stop syncing     |
-| “Delete everything”                                | nothing: done at once         | every file removed, if signed in            | upload again at their next sync  |
+- **Nothing disappears, here or in Drive, unless the person deleted that thing.** Something missing or unreadable is unknown, never deleted.
+- **What the person deleted goes everywhere the dialog says, its file in Drive included, and never comes back by itself.**
 
-What a sync does with one session, once the recorded deletes are carried out (`decide`; recordings follow the same lines):
+They hold without comparing clocks, because of what is never changed:
 
-| Here          | Drive: none | Drive: a copy                                       | Delete marker                 | “Drive copy only” marker              |
-| ------------- | ----------- | --------------------------------------------------- | ----------------------------- | ------------------------------------- |
-| nothing       | nothing     | pull                                                | nothing                       | nothing                               |
-| a damaged row | nothing     | pull                                                | remove                        | stays                                 |
-| a row         | upload      | upload or pull the side that changed; both: Drive's | remove, unless imported since | stays; uploads if chosen again (Move) |
+- **An item keeps its id and content for life.** An import adds a new item with a new id, which names the one it came from (`origin`). Only the goal changes; it counts its edits, and the higher count wins.
+- **A delete is an id that is never used again.** The browser keeps the ids (store `gone`; for the goal, `gone` beside it) and Drive has one mark for each. Marks are only ever added, except by “Delete everything”. The order in which devices hear of them does not matter.
+- **Drive erases for real.** The mark is written first, then the file itself is deleted. A device that stops between the two is finished by the next sync of any device.
 
-A pull never removes a recording, looks at the row again in the transaction that writes it, and a recording in Drive whose row lost its link gets it back. The order of a delete and an import on two devices comes from their clocks. Drive has no compare-and-swap, so two devices writing the same item in the same seconds are not ordered; a delete marker wins over a second file of its item.
+| The person                             | In Drive                                                 | On other devices                                                      | Way back                       |
+| -------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------ |
+| deletes a session                      | mark `deleted`; session and recording erased             | both removed                                                          | import a backup, then Move     |
+| deletes a recording                    | mark `deleted`; recording erased                         | recording removed, session stays                                      | import a backup, then Move     |
+| removes the goal                       | mark `deleted`; goal erased                              | removed; another goal stays                                           | set or import one              |
+| imports a backup                       | nothing until Move                                       | nothing until Move                                                    |                                |
+| “Delete recordings” on this device     | nothing                                                  | nothing                                                               | play or download it from Drive |
+| “Delete” in the Drive list, one or all | mark `removed` for that file; it is erased               | copies stay; links to a recording that is gone go                     | Move, on a device that has it  |
+| “Delete everything”, Drive connected   | every file erased, marks and foreign files too           | copies stay, nothing is sent until they sign in again and choose Move | none                           |
+| “Delete everything”, signed out        | nothing now; earlier deletes still reach it at a sign-in | nothing                                                               | Drive, at the next sign-in     |
+
+An import that is the same as an item still in Drive becomes one with it (mark `copy`). It is kept beside it when it holds a recording Drive does not have.
+
+What a sync does with one session or recording. `plan.ts` computes this from what is here and one fresh list of Drive, without side effects; `sync.ts` does the steps, lists again and repeats until none is left. Every write here checks the item again in its own transaction.
+
+| Here                | Drive: nothing                            | Drive: the item                                   | Drive: mark `deleted`   | Drive: mark `removed`, no file |
+| ------------------- | ----------------------------------------- | ------------------------------------------------- | ----------------------- | ------------------------------ |
+| nothing             | nothing                                   | get the session; a recording only as a link       | remember the id         | nothing                        |
+| a damaged row       | nothing                                   | get the session; keep the recording stored here   | remove                  | nothing                        |
+| the item            | send, if chosen for Drive                 | compare once; then only Drive keeps the recording | remove, remember the id | stays; sent again after Move   |
+| its id under `gone` | mark, if this Drive knew it; else nothing | mark, erase                                       | nothing                 | mark, if this Drive knew it    |
+
+“Chosen for Drive” means saved while Drive was the place, or Move. An item of one Google account does not go to a second by itself. A delete waits for each Drive that knew the item.
+
+**“Delete everything”** first changes one file in Drive, `store.json`, to say that it is closing. If that request fails, nothing was deleted anywhere. After it, this browser is emptied, then Drive, that file last, so any device can finish what was cut off. Then the access is revoked. A device whose Drive was emptied cannot tell this from another account: it stops, keeps its copies, and says so (`otherStore` in `sync.ts` is the one place that decides this).
+
+**Google's side**, checked 2026-12-25. [`files.delete`](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/delete) “permanently deletes a file owned by the user without moving it to the trash”, and [files in the application data folder cannot be trashed](https://developers.google.com/workspace/drive/api/guides/appdata). Writing over a file would not erase it: [older versions are typically kept for 30 days](https://developers.google.com/workspace/drive/api/guides/manage-revisions). So content is deleted as a file, never overwritten. Only the goal is overwritten, and its older versions may stay for that time while its file exists. The pages do not say whether deleting a file also ends its older versions at once, nor how long Google's own backups last.
+
+Known limits:
+
+- Drive has no compare-and-swap. A device lets go of its audio only after it has read the uploaded file back and seen it in a fresh list. If another device takes the recording out of Drive between that list and the removal, a moment later, the recording is gone, as if it had been taken out just after. Waiting for a later sync would only move that moment.
+- An original deleted on an offline device also deletes a restored copy that has since become one with it. The delete was made of that item, and there is no trustworthy clock to order the two. The backup file still has it.
+- “Delete everything” erases the marks too. A device that had not yet heard of an earlier single delete keeps that item, and sends it only if the person chooses Move.
+- After “Delete everything” elsewhere, sessions on other devices still link to recordings that were only in Drive; playing one fails.
+- The ids of deleted items stay, in the browser and as marks in Drive, until “Delete everything”. A signed-out “Delete everything” keeps those that a Drive has yet to hear of.
+- A goal file in Drive that cannot be read is downloaded again at every sync.
+
+`driverandom.test.ts` runs random sequences of actions, devices, accounts, cut-offs and failures on the real code and checks the two rules; `SEEDS`, `FROM` and `STEPS` make it longer. `plan.test.ts` does the same with the plan alone.
 
 ## What goes
 

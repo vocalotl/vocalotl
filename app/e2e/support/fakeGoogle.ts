@@ -82,12 +82,9 @@ export class FakeDrive {
   >();
   constructor(public account: string) {}
 
-  count(kind?: string, deleted?: boolean) {
+  count(kind?: string) {
     return [...this.files.values()].filter(
-      (f) =>
-        (!kind || f.appProperties.kind === kind) &&
-        (deleted === undefined ||
-          (f.appProperties.deleted === '1') === deleted),
+      (f) => !kind || f.appProperties.kind === kind,
     ).length;
   }
   props(kind: string, id: string) {
@@ -147,6 +144,10 @@ export class FakeDrive {
         headers: { 'content-type': 'application/octet-stream' },
         body: bytes,
       };
+    }
+    if (mm && m === 'PATCH') {
+      const meta = JSON.parse(dec.decode(r.body));
+      return this.store(mm[1], meta, this.files.get(mm[1])?.bytes ?? r.body);
     }
     if (mm && m === 'DELETE') {
       if (!this.files.delete(mm[1])) return err(404, 'notFound');

@@ -2,6 +2,7 @@ import { completeSeeds } from './support/complete';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { fingerprint } from '../src/lib/drive/state';
 import { FakeGoogle } from './support/fakeGoogle';
 import { mockGoogle, type GoogleMock } from './support/googleRoutes';
 import { untilFixtureEnds } from './support/fixture';
@@ -114,26 +115,6 @@ const dbCount = (page: Page, store: 'sessions' | 'audio') =>
       }),
     store,
   );
-const patchRow = (page: Page, id: string, patch: Record<string, unknown>) =>
-  page.evaluate(
-    async ([rid, p]) => {
-      const open = indexedDB.open('vocalotl');
-      const db = await new Promise<IDBDatabase>(
-        (ok) => (open.onsuccess = () => ok(open.result)),
-      );
-      const tx = db.transaction('sessions', 'readwrite');
-      const st = tx.objectStore('sessions');
-      const row = await new Promise<Record<string, unknown>>((ok) => {
-        const r = st.get(rid as string);
-        r.onsuccess = () => ok(r.result);
-      });
-      st.put({ ...row, ...(p as object) });
-      await new Promise((ok) => (tx.oncomplete = ok));
-      db.close();
-    },
-    [id, patch] as const,
-  );
-
 /// A context-wide guard: every CSP violation of every page is collected (none is expected).
 async function watchCsp(context: BrowserContext) {
   await context.addInitScript(() => {
@@ -157,12 +138,54 @@ const sync = (page: Page) => page.getByTestId('sync-row');
 const title = (page: Page) => page.getByTestId('sync-title');
 const toast = (page: Page, text: string | RegExp) =>
   page.getByRole('status').filter({ hasText: text });
-const driveFiles = (kind?: string, deleted?: boolean) =>
-  m.g.drive('A').count(kind, deleted);
+const driveFiles = (kind?: string) => m.g.drive('A').count(kind);
 const stateOf = (page: Page) =>
   page.evaluate(() =>
     JSON.parse(localStorage.getItem('vocalotl-drive') ?? 'null'),
   );
+
+/// A saved session that waits for Drive.
+const enqueue = (page: Page, id: string) =>
+  page.evaluate((key) => {
+    const raw = JSON.parse(localStorage.getItem('vocalotl-drive')!);
+    raw.items[key] = { want: true, stores: [] };
+    localStorage.setItem('vocalotl-drive', JSON.stringify(raw));
+  }, `progress/${id}`);
+const GOAL = {
+  v: 1,
+  id: 'g1',
+  name: 'Brighter',
+  start: 'higher',
+  baseId: null,
+  obj: {
+    f0: { o: 'raise' },
+    p90: { o: 'ignore' },
+    var: { o: 'ignore' },
+    sc: { o: 'raise' },
+  },
+  favs: [],
+  updatedAt: 1,
+};
+/// The goal of this browser, as a saved edit leaves it.
+const setGoal = (page: Page, name: string, n: number) =>
+  page.evaluate(
+    (g) => localStorage.setItem('vocalotl-goal', JSON.stringify(g)),
+    { ...GOAL, name, n },
+  );
+/// The goal changed on another device, in Drive.
+function changeGoalThere(name: string, n: number) {
+  const { v, id, start, baseId, obj, favs, updatedAt } = GOAL;
+  const text = JSON.stringify({
+    ...{ v, id, name, start, baseId, obj, favs, n, updatedAt },
+  });
+  const f = m.g.drive('A').props('goal', id)!;
+  f.bytes = new TextEncoder().encode(text);
+  f.appProperties = {
+    ...f.appProperties,
+    n: String(n),
+    hash: fingerprint(text),
+  };
+}
 
 async function openSettings(page: Page) {
   await page.goto('./#/settings');
@@ -179,7 +202,11 @@ async function signInOnSettings(
   await openSettings(page);
   await page.getByTestId('sign-in-drive').click();
   await expect(page.getByTestId('drive-group')).toBeVisible();
-  await expect(page.getByTestId('sync-now')).toHaveText('Sync now'); // the first sync has finished
+  // the first sync has finished
+  await expect
+    .poll(async () => (await stateOf(page)).lastSyncAt)
+    .toBeGreaterThan(0);
+  await expect(page.getByTestId('sync-now')).toHaveText('Sync now');
 }
 
 test.describe('privacy: nothing is asked of Google before the person asks', () => {
@@ -277,11 +304,11 @@ test.describe('connect and sync', () => {
     ]);
     // data from before Drive was chosen is not uploaded until the person moves it
     await expect(page.getByTestId('move-row')).toContainText('Move 2 sessions');
-    expect(driveFiles('progress', false)).toBe(0);
+    expect(driveFiles('progress')).toBe(0);
     await expect(title(page)).toHaveText('Up to date');
     await page.getByTestId('move').click();
     await expect(toast(page, 'Moved to Google Drive.')).toBeVisible();
-    expect(driveFiles('progress', false)).toBe(2);
+    expect(driveFiles('progress')).toBe(2);
     expect(driveFiles('store')).toBe(1);
     await expect(title(page)).toHaveText('Up to date');
     await expect(page.getByTestId('sync-detail')).toContainText('today at');
@@ -372,8 +399,8 @@ test.describe('connect and sync', () => {
     await openSettings(page);
     await page.getByTestId('sign-in-drive').click();
     await expect(title(page)).toHaveText('Up to date');
-    expect(driveFiles('progress', false)).toBe(1);
-    expect(driveFiles('recording', false)).toBe(1);
+    expect(driveFiles('progress')).toBe(1);
+    expect(driveFiles('recording')).toBe(1);
     expect(await dbCount(page, 'audio')).toBe(0); // the one copy is in Drive
     await page.goto(`./${sessionHash}`);
     await expect(page.getByTestId('waveform')).toBeVisible({ timeout: 15_000 }); // fetched from Drive on demand
@@ -389,16 +416,7 @@ test.describe('connect and sync', () => {
     await expect(page.getByTestId('sync-now')).toHaveText('Sync now');
     // pending: a change made here and not yet synced
     await seed(page, [sessionOf('p1', 1)]);
-    await page.evaluate(() => {
-      const raw = JSON.parse(localStorage.getItem('vocalotl-drive')!);
-      raw.items['progress/p1'] = {
-        kind: 'progress',
-        id: 'p1',
-        rev: 0,
-        hash: '',
-      };
-      localStorage.setItem('vocalotl-drive', JSON.stringify(raw));
-    });
+    await enqueue(page, 'p1');
     await openSettings(page);
     await page.reload();
     await page.getByTestId('sync-signin').click();
@@ -411,16 +429,7 @@ test.describe('connect and sync', () => {
       times: Infinity,
     });
     await seed(page, [sessionOf('p2', 1)]);
-    await page.evaluate(() => {
-      const raw = JSON.parse(localStorage.getItem('vocalotl-drive')!);
-      raw.items['progress/p2'] = {
-        kind: 'progress',
-        id: 'p2',
-        rev: 0,
-        hash: '',
-      };
-      localStorage.setItem('vocalotl-drive', JSON.stringify(raw));
-    });
+    await enqueue(page, 'p2');
     await page.getByTestId('sync-now').click();
     await expect(title(page)).toHaveText('Last sync failed');
     await expect(page.getByTestId('sync-detail')).toContainText(
@@ -438,7 +447,7 @@ test.describe('connect and sync', () => {
     m.g.faults = [];
     await page.getByTestId('sync-now').click();
     await expect(title(page)).toHaveText('Up to date');
-    expect(driveFiles('progress', false)).toBe(2);
+    expect(driveFiles('progress')).toBe(2);
     // offline
     await context.setOffline(true);
     await expect(title(page)).toHaveText('You are offline');
@@ -453,16 +462,7 @@ test.describe('connect and sync', () => {
   test('offline: Sync now waits, and the change uploads when the network is back', async ({ page, context }) => {
     await signInOnSettings(page, []);
     await seed(page, [sessionOf('o1', 1)]);
-    await page.evaluate(() => {
-      const raw = JSON.parse(localStorage.getItem('vocalotl-drive')!);
-      raw.items['progress/o1'] = {
-        kind: 'progress',
-        id: 'o1',
-        rev: 0,
-        hash: '',
-      };
-      localStorage.setItem('vocalotl-drive', JSON.stringify(raw));
-    });
+    await enqueue(page, 'o1');
     await context.setOffline(true);
     await openSettings(page).catch(() => {});
     await page.evaluate(() => dispatchEvent(new Event('offline')));
@@ -470,34 +470,25 @@ test.describe('connect and sync', () => {
     const n = m.google.length;
     await page.getByTestId('sync-now').click();
     expect(m.google.length).toBe(n); // no request while offline
-    expect(driveFiles('progress', false)).toBe(0);
+    expect(driveFiles('progress')).toBe(0);
     await context.setOffline(false);
     await page.evaluate(() => dispatchEvent(new Event('online')));
     await page.getByTestId('sync-now').click();
     await expect(title(page)).toHaveText('Up to date');
-    expect(driveFiles('progress', false)).toBe(1);
+    expect(driveFiles('progress')).toBe(1);
   });
 
   test('an expired token mid-use asks to sign in again, keeps the queue, and finishes after reconnecting', async ({ page }) => {
     await signInOnSettings(page, []);
     await seed(page, [sessionOf('e1', 1)]);
-    await page.evaluate(() => {
-      const raw = JSON.parse(localStorage.getItem('vocalotl-drive')!);
-      raw.items['progress/e1'] = {
-        kind: 'progress',
-        id: 'e1',
-        rev: 0,
-        hash: '',
-      };
-      localStorage.setItem('vocalotl-drive', JSON.stringify(raw));
-    });
+    await enqueue(page, 'e1');
     m.g.expireTokens();
     await page.getByTestId('sync-now').click();
     await expect(title(page)).toHaveText('Sign in again to continue');
-    expect(driveFiles('progress', false)).toBe(0);
+    expect(driveFiles('progress')).toBe(0);
     await page.getByTestId('sync-signin').click();
     await expect(title(page)).toHaveText('Up to date');
-    expect(driveFiles('progress', false)).toBe(1);
+    expect(driveFiles('progress')).toBe(1);
   });
 
   test('a blocked pop-up says to allow pop-ups; a closed one changes nothing; an unticked permission says why', async ({ page }) => {
@@ -542,23 +533,29 @@ test.describe('connect and sync', () => {
 });
 
 test.describe('conflicts, a second device, a different account', () => {
-  test('both sides changed: the Drive copy is kept and the row says so; a delete elsewhere removes it here', async ({ page }) => {
+  test('a goal changed on both sides: the Drive copy is kept and the row says so; a delete elsewhere removes a session here', async ({ page, browser }) => {
+    await page.goto('./');
+    await setGoal(page, 'Brighter', 1);
     await signInOnSettings(page, [sessionOf('c1', 2), sessionOf('c2', 1)]);
     await page.getByTestId('move').click();
     await expect(toast(page, 'Moved to Google Drive.')).toBeVisible();
-    // changed here
-    await patchRow(page, 'c1', { fileName: 'here.wav' });
-    // changed there
-    const f = m.g.drive('A').props('progress', 'c1')!;
-    const row = JSON.parse(new TextDecoder().decode(f.bytes));
-    f.bytes = new TextEncoder().encode(
-      JSON.stringify({ ...row, fileName: 'there.wav' }),
-    );
-    f.appProperties = { ...f.appProperties, rev: '2' };
-    // deleted there
-    const g2 = m.g.drive('A').props('progress', 'c2')!;
-    g2.bytes = new TextEncoder().encode('{"deleted":true}');
-    g2.appProperties = { ...g2.appProperties, rev: '2', deleted: '1' };
+    await expect.poll(() => driveFiles('goal')).toBe(1);
+    await setGoal(page, 'Changed here', 2);
+    changeGoalThere('Changed there', 3);
+    // deleted on another device
+    const ctx2 = await browser.newContext({ storageState: driveSettings() });
+    await mockGoogle(ctx2, ORIGIN, m.g);
+    const p2 = await ctx2.newPage();
+    await p2.goto('./');
+    await openSettings(p2);
+    await p2.getByTestId('sign-in-drive').click();
+    await expect.poll(() => dbCount(p2, 'sessions')).toBe(2);
+    await p2.goto('./#/progress');
+    await p2.getByTestId('row-menu').first().click(); // the newest: c2
+    await p2.getByTestId('delete-session').click();
+    await p2.getByTestId('confirm-row-yes').click();
+    await expect.poll(() => driveFiles('progress')).toBe(1); // at once, without Sync now
+    await ctx2.close();
     await page.getByTestId('sync-now').click();
     const note = page.getByTestId('drive-conflict');
     await expect(note).toContainText('1 changed on two devices');
@@ -566,51 +563,24 @@ test.describe('conflicts, a second device, a different account', () => {
     await note.getByRole('button', { name: 'Got it' }).click();
     await expect(note).toHaveCount(0);
     expect(await dbCount(page, 'sessions')).toBe(1);
-    const name = await page.evaluate(
-      () =>
-        new Promise<string>((ok) => {
-          const o = indexedDB.open('vocalotl');
-          o.onsuccess = () => {
-            const r = o.result
-              .transaction('sessions')
-              .objectStore('sessions')
-              .get('c1');
-            r.onsuccess = () => ok(r.result.fileName);
-          };
-        }),
-    );
-    expect(name).toBe('there.wav');
+    expect(
+      await page.evaluate(
+        () => JSON.parse(localStorage.getItem('vocalotl-goal')!).name,
+      ),
+    ).toBe('Changed there');
   });
 
   test('the goal syncs: it goes to Drive with the first sync, a second device gets it, a later edit follows', async ({ page, browser }) => {
-    const goal = {
-      v: 1,
-      id: 'g1',
-      name: 'Brighter',
-      start: 'higher',
-      baseId: null,
-      obj: {
-        f0: { o: 'raise' },
-        p90: { o: 'ignore' },
-        var: { o: 'ignore' },
-        sc: { o: 'raise' },
-      },
-      favs: [],
-      updatedAt: Date.now(),
-    };
     await page.goto('./');
     await expect(page.getByTestId('start-mic')).toBeVisible();
     await seed(page, [sessionOf('g1s', 2)]);
-    await page.evaluate(
-      (g) => localStorage.setItem('vocalotl-goal', JSON.stringify(g)),
-      goal,
-    );
+    await setGoal(page, 'Brighter', 1);
     await page.reload();
     await openSettings(page);
     await page.getByTestId('sign-in-drive').click();
     await expect(page.getByTestId('sync-now')).toHaveText('Sync now');
     await expect(title(page)).toHaveText('Up to date');
-    expect(driveFiles('goal', false)).toBe(1);
+    expect(driveFiles('goal')).toBe(1);
     const ctx2 = await browser.newContext({
       storageState: driveSettings(),
       permissions: ['microphone'],
@@ -636,7 +606,7 @@ test.describe('conflicts, a second device, a different account', () => {
     // an edit there reaches Drive at once (the save syncs when Drive is connected)
     await p2.getByTestId('goal-name').fill('Brighter still');
     await p2.getByTestId('goal-save').click();
-    await expect.poll(() => m.g.drive('A').count('goal', false)).toBe(1);
+    await expect.poll(() => m.g.drive('A').count('goal')).toBe(1);
     await expect
       .poll(() =>
         [...m.g.drive('A').files.values()].some(
@@ -656,7 +626,7 @@ test.describe('conflicts, a second device, a different account', () => {
     ]);
     await page.getByTestId('move').click();
     await expect(toast(page, 'Moved to Google Drive.')).toBeVisible();
-    expect(driveFiles('recording', false)).toBe(1);
+    expect(driveFiles('recording')).toBe(1);
     const ctx2 = await browser.newContext({
       storageState: driveSettings(),
       permissions: ['microphone'],
@@ -718,17 +688,21 @@ test.describe('conflicts, a second device, a different account', () => {
       .getByRole('button', { name: 'Delete' })
       .click();
     await expect(items).toHaveCount(1);
-    expect(driveFiles('progress', false)).toBe(1);
-    expect(driveFiles('progress', true)).toBe(1); // a marker, not a missing file
+    expect(driveFiles('progress')).toBe(1);
+    expect(driveFiles('mark')).toBe(2); // so that no device sends them again
     await expect.poll(() => dbCount(page, 'sessions')).toBe(2); // device 1 keeps both sessions
     // device 2 syncs: nothing is deleted or uploaded again; it stops syncing the deleted items
     await p2.getByTestId('sync-now').click();
     await expect(title(p2)).toHaveText('Up to date');
     await expect.poll(() => dbCount(p2, 'sessions')).toBe(2);
-    expect(driveFiles('progress', false)).toBe(1);
-    expect(driveFiles('recording', false)).toBe(0);
+    expect(driveFiles('progress')).toBe(1);
+    expect(driveFiles('recording')).toBe(0);
     await expect
-      .poll(async () => Object.keys((await stateOf(p2)).items).sort())
+      .poll(async () =>
+        Object.entries<{ want?: boolean }>((await stateOf(p2)).items)
+          .filter(([, e]) => e.want)
+          .map(([key]) => key),
+      )
       .toEqual([expect.stringMatching(/^progress\//)]);
     // the recording lived only in Drive: neither device points at it any more
     const audioOf = (pg: Page) =>
@@ -754,7 +728,7 @@ test.describe('conflicts, a second device, a different account', () => {
     // a later sync on device 1 changes nothing either
     await page.getByTestId('sync-now').click();
     await expect(title(page)).toHaveText('Up to date');
-    expect(driveFiles('progress', false)).toBe(1);
+    expect(driveFiles('progress')).toBe(1);
     await expect.poll(() => dbCount(page, 'sessions')).toBe(2);
     await ctx2.close();
   });
@@ -769,12 +743,7 @@ test.describe('conflicts, a second device, a different account', () => {
       .files.set('b1', {
         id: 'b1',
         name: 'store.json',
-        appProperties: {
-          kind: 'store',
-          id: 'store',
-          rev: '1',
-          storeId: 'someone-else',
-        },
+        appProperties: { v: '2', kind: 'store', storeId: 'someone-else' },
         bytes: new Uint8Array(),
       });
     await page.evaluate(
@@ -796,8 +765,11 @@ test.describe('conflicts, a second device, a different account', () => {
     await page.getByTestId('sign-out').click();
     await page.getByTestId('sign-in-drive').click();
     await expect(page.getByTestId('drive-group')).toBeVisible();
-    // "Up to date" can still be the old row while the sync to B runs: wait for the upload itself
-    await expect.poll(() => m.g.drive('B').count('progress', false)).toBe(1);
+    // what is in the first account goes to this one only when the person moves it there
+    await expect(title(page)).toHaveText('Up to date');
+    expect(m.g.drive('B').count('progress')).toBe(0);
+    await page.getByTestId('move').click();
+    await expect.poll(() => m.g.drive('B').count('progress')).toBe(1);
     await expect(title(page)).toHaveText('Up to date');
   });
 });
@@ -838,15 +810,15 @@ test.describe('view, delete, sign out, reset', () => {
     const dlg = page.getByTestId('confirm-delete-drive-item');
     await expect(dlg).toContainText('Gone for good');
     await dlg.getByRole('button', { name: 'Cancel' }).click();
-    expect(driveFiles('recording', false)).toBe(1); // cancel changes nothing
+    expect(driveFiles('recording')).toBe(1); // cancel changes nothing
     await items
       .filter({ hasText: 'Recording' })
       .getByRole('button', { name: /Delete/ })
       .click();
     await dlg.getByRole('button', { name: 'Delete' }).click();
     await expect(items).toHaveCount(2);
-    expect(driveFiles('recording', false)).toBe(0);
-    expect(driveFiles('progress', false)).toBe(2); // the sessions stay
+    expect(driveFiles('recording')).toBe(0);
+    expect(driveFiles('progress')).toBe(2); // the sessions stay
     // a session: the dialog says it stays on this device; the Drive copy goes
     await items
       .filter({ hasText: 'Session' })
@@ -856,12 +828,12 @@ test.describe('view, delete, sign out, reset', () => {
     await expect(dlg).toContainText('Stays on this device.');
     await dlg.getByRole('button', { name: 'Delete' }).click();
     await expect(items).toHaveCount(1);
-    expect(driveFiles('progress', false)).toBe(1);
+    expect(driveFiles('progress')).toBe(1);
     expect(await dbCount(page, 'sessions')).toBe(2);
     // and a sync does not bring it back or remove the local one
     await page.getByTestId('sync-now').click();
     await expect(title(page)).toHaveText('Up to date');
-    expect(driveFiles('progress', false)).toBe(1);
+    expect(driveFiles('progress')).toBe(1);
     expect(await dbCount(page, 'sessions')).toBe(2);
   });
 
@@ -885,7 +857,7 @@ test.describe('view, delete, sign out, reset', () => {
       .getByRole('button', { name: 'Delete' })
       .click();
     await expect(items).toHaveCount(1); // the session item remains
-    expect(driveFiles('recording', false)).toBe(0);
+    expect(driveFiles('recording')).toBe(0);
     expect(await dbCount(page, 'audio')).toBe(1);
     expect(await dbCount(page, 'sessions')).toBe(1);
   });
@@ -897,7 +869,7 @@ test.describe('view, delete, sign out, reset', () => {
     ]);
     await page.getByTestId('move').click();
     await expect(toast(page, 'Moved to Google Drive.')).toBeVisible();
-    expect(driveFiles('recording', false)).toBe(2);
+    expect(driveFiles('recording')).toBe(2);
     await page.getByTestId('delete-cloud-recordings').click();
     await page
       .getByTestId('confirm-delete-cloud')
@@ -906,8 +878,8 @@ test.describe('view, delete, sign out, reset', () => {
     await expect(
       toast(page, 'Deleted 2 recordings from Google Drive.'),
     ).toBeVisible();
-    expect(driveFiles('recording', false)).toBe(0);
-    expect(driveFiles('progress', false)).toBe(2);
+    expect(driveFiles('recording')).toBe(0);
+    expect(driveFiles('progress')).toBe(2);
     expect(await dbCount(page, 'sessions')).toBe(2);
   });
 
@@ -917,7 +889,7 @@ test.describe('view, delete, sign out, reset', () => {
     await expect(page.getByTestId('move-row')).toHaveCount(0);
     await page.getByTestId('sync-now').click();
     await expect(title(page)).toHaveText('Up to date');
-    expect(driveFiles('progress', false)).toBe(0);
+    expect(driveFiles('progress')).toBe(0);
     expect(driveFiles('recording')).toBe(0);
   });
 
@@ -936,7 +908,7 @@ test.describe('view, delete, sign out, reset', () => {
             .__fakeGoogle.revoked,
       ),
     ).toEqual(['tok:A:1']);
-    expect(driveFiles('progress', false)).toBe(1); // nothing deleted in Drive
+    expect(driveFiles('progress')).toBe(1); // nothing deleted in Drive
     expect(await dbCount(page, 'sessions')).toBe(1);
     expect(await stateOf(page)).toMatchObject({
       linked: false,
@@ -1017,6 +989,27 @@ test.describe('view, delete, sign out, reset', () => {
     await expect(toast(page, /Deleted 1 session/)).toBeVisible();
     expect(m.g.drive('A').files.size).toBe(0);
     expect(await dbCount(page, 'sessions')).toBe(0);
+  });
+
+  test('Delete everything that Drive does not take deletes nothing and says why', async ({ page }) => {
+    await signInOnSettings(page, [sessionOf('n1', 1)]);
+    await page.getByTestId('move').click();
+    await expect(toast(page, 'Moved to Google Drive.')).toBeVisible();
+    const files = m.g.drive('A').files.size;
+    m.g.fail({
+      when: 'PATCH',
+      status: 403,
+      reason: 'forbidden',
+      times: Infinity,
+    });
+    await page.getByTestId('delete-everything').click();
+    await page.getByTestId('confirm-wipe-type').fill('DELETE');
+    await page.getByTestId('confirm-wipe-yes').click();
+    await expect(
+      toast(page, 'Google did not allow this. Nothing was deleted.'),
+    ).toBeVisible();
+    expect(await dbCount(page, 'sessions')).toBe(1);
+    expect(m.g.drive('A').files.size).toBe(files);
   });
 
   test('a failed delete in Drive keeps the link and says how many files are left; no revoke', async ({ page }) => {
@@ -1131,6 +1124,8 @@ test.describe('Drive card states', () => {
         const rows = Array.from({ length: 8 }, (_, i) =>
           sessionOf(`d${i}`, 8 - i, i === 0),
         );
+        await page.goto('./');
+        await setGoal(page, 'Brighter', 1);
         await signInOnSettings(page, rows);
         await page.getByTestId('move').click();
         await expect(toast(page, 'Moved to Google Drive.')).toBeVisible();
@@ -1160,7 +1155,7 @@ test.describe('Drive card states', () => {
         await a11y(page, 'confirm');
         await snap(page, 'confirm', w, scheme);
         await dlg.getByRole('button', { name: 'Cancel' }).click();
-        expect(driveFiles('progress', false)).toBe(8);
+        expect(driveFiles('progress')).toBe(8);
 
         // loading
         await page.route('https://www.googleapis.com/**', async (r) => {
@@ -1185,25 +1180,20 @@ test.describe('Drive card states', () => {
         await expect(page.getByTestId('drive-item').first()).toBeVisible();
         await page.getByTestId('drive-view').click(); // Hide
 
-        // conflict notice: names the item, Got it
-        await patchRow(page, 'd1', { fileName: 'here.wav' });
-        const f = m.g.drive('A').props('progress', 'd1')!;
-        const row = JSON.parse(new TextDecoder().decode(f.bytes));
-        f.bytes = new TextEncoder().encode(
-          JSON.stringify({ ...row, fileName: 'there.wav' }),
-        );
-        f.appProperties = { ...f.appProperties, rev: '2' };
+        // conflict notice, Got it
+        await setGoal(page, 'Changed here', 2);
+        changeGoalThere('Changed there', 3);
         await page.getByTestId('sync-now').click();
         const note = page.getByTestId('drive-conflict');
         await expect(note).toContainText('1 changed on two devices');
-        await expect(note).toContainText('Session');
         await a11y(page, 'conflict');
         await snap(page, 'conflict', w, scheme);
         await note.getByRole('button', { name: 'Got it' }).click();
         await expect(note).toHaveCount(0);
 
         // a change waits on this device; after a reload this page holds no token: the chip, then sign-out with items waiting
-        await patchRow(page, 'd2', { fileName: 'waiting.wav' });
+        await seed(page, [sessionOf('d9', 1)]);
+        await enqueue(page, 'd9');
         await page.reload();
         await expect(page.getByTestId('tap-sync')).toBeVisible();
         await a11y(page, 'chip');

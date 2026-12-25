@@ -1,19 +1,8 @@
 // What this browser remembers about Google Drive sync. Nothing here is a secret: no token, no account name, no
 // address. The key is listed in `reset.ts` ("Delete everything" removes it).
-export const DRIVE_STATE_KEY = 'vocalotl-drive';
+import type { Entries, Entry } from './plan';
 
-/// One synced item. `rev` and `hash` describe the last state both sides agreed on: `rev` is the Drive revision
-/// (0: never uploaded), `hash` a fingerprint of the local copy at that moment. A difference from the local copy now
-/// means "changed here"; a different revision on Drive means "changed there".
-export interface Entry {
-  kind: 'progress' | 'recording' | 'goal';
-  id: string;
-  fileId?: string;
-  rev: number;
-  hash: string;
-  /// Chosen on purpose (Move): its recording uploads even if Keep recordings is off now.
-  explicit?: boolean;
-}
+export const DRIVE_STATE_KEY = 'vocalotl-drive';
 
 export interface DriveState {
   /// Signed in at least once and not signed out since.
@@ -24,28 +13,42 @@ export interface DriveState {
   allowSwitch: boolean;
   /// Random id of this app folder (written to Drive as `store.json`), to notice a different Google account.
   storeId?: string;
-  items: Record<string, Entry>;
+  /// "Delete everything" was confirmed here and Drive is not empty yet.
+  wiping: boolean;
+  items: Entries;
   /// "Keep here" was chosen on the move offer.
   moveDeclined: boolean;
   lastSyncAt?: number;
   lastError?: { kind: string; message: string };
-  /// Items where both sides changed in the last sync (the Drive copy was kept).
+  /// Goals that changed on both sides in the last sync (the Drive copy was kept).
   lastConflicts: number;
-  /// Session ids of those items, to name them in the notice.
-  lastConflictIds: string[];
 }
 
 export const emptyState = (): DriveState => ({
   linked: false,
   signedOut: false,
   allowSwitch: false,
+  wiping: false,
   items: {},
   moveDeclined: false,
   lastConflicts: 0,
-  lastConflictIds: [],
 });
 
-export const itemKey = (kind: Entry['kind'], id: string) => `${kind}/${id}`;
+export const KEY_RE = /^(progress|recording|goal)\/[A-Za-z0-9_-]{1,64}$/;
+function parseEntry(v: unknown): Entry | null {
+  const x = v as Partial<Record<keyof Entry, unknown>> | null;
+  if (typeof x !== 'object' || x === null || !Array.isArray(x.stores))
+    return null;
+  return {
+    stores: x.stores.filter((t): t is string => typeof t === 'string'),
+    ...(x.want === true ? { want: true } : {}),
+    ...(x.explicit === true ? { explicit: true } : {}),
+    ...(typeof x.file === 'string' ? { file: x.file } : {}),
+    ...(x.up === true ? { up: true } : {}),
+    ...(x.unsure === 'sent' || x.unsure === 'seen' ? { unsure: x.unsure } : {}),
+    ...(typeof x.agreed === 'string' ? { agreed: x.agreed } : {}),
+  };
+}
 
 export function parseState(text: string | null): DriveState {
   const s = emptyState();
@@ -53,42 +56,26 @@ export function parseState(text: string | null): DriveState {
   try {
     const o = JSON.parse(text) as Record<string, unknown>;
     if (typeof o !== 'object' || o === null) return s;
-    const b = (k: 'linked' | 'signedOut' | 'allowSwitch' | 'moveDeclined') => {
+    const b = (
+      k: 'linked' | 'signedOut' | 'allowSwitch' | 'moveDeclined' | 'wiping',
+    ) => {
       if (typeof o[k] === 'boolean') s[k] = o[k] as boolean;
     };
     b('linked');
     b('signedOut');
     b('allowSwitch');
     b('moveDeclined');
+    b('wiping');
     if (typeof o.storeId === 'string') s.storeId = o.storeId;
     if (typeof o.lastSyncAt === 'number') s.lastSyncAt = o.lastSyncAt;
     if (typeof o.lastConflicts === 'number') s.lastConflicts = o.lastConflicts;
-    if (Array.isArray(o.lastConflictIds))
-      s.lastConflictIds = o.lastConflictIds
-        .filter((x): x is string => typeof x === 'string')
-        .slice(0, 50);
     const e = o.lastError as { kind?: unknown; message?: unknown } | undefined;
     if (e && typeof e.kind === 'string' && typeof e.message === 'string')
       s.lastError = { kind: e.kind, message: e.message };
     if (typeof o.items === 'object' && o.items)
       for (const [k, v] of Object.entries(o.items)) {
-        const x = v as Partial<Entry>;
-        if (
-          (x.kind === 'progress' ||
-            x.kind === 'recording' ||
-            x.kind === 'goal') &&
-          typeof x.id === 'string' &&
-          typeof x.rev === 'number' &&
-          typeof x.hash === 'string'
-        )
-          s.items[k] = {
-            kind: x.kind,
-            id: x.id,
-            rev: x.rev,
-            hash: x.hash,
-            ...(typeof x.fileId === 'string' ? { fileId: x.fileId } : {}),
-            ...(x.explicit ? { explicit: true } : {}),
-          };
+        const e = parseEntry(v);
+        if (e && KEY_RE.test(k)) s.items[k] = e;
       }
   } catch {
     /* damaged: start empty */

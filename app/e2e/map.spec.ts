@@ -25,8 +25,8 @@ const SESSION = (id: string, at: string, f0: number, scale: number) => ({
 async function seed(page: Page, sessions: ReturnType<typeof SESSION>[]) {
   await page.goto('./');
   await page.evaluate(async (items) => {
-    // the app's own schema (version 2: sessions and audio), in case it has not created the database yet
-    const open = indexedDB.open('vocalotl', 3);
+    // the app's own schema (sessions, recordings, deleted ids), in case it has not created the database yet
+    const open = indexedDB.open('vocalotl', 4);
     open.onupgradeneeded = () => {
       const d = open.result;
       if (!d.objectStoreNames.contains('sessions'))
@@ -36,8 +36,8 @@ async function seed(page: Page, sessions: ReturnType<typeof SESSION>[]) {
         );
       if (!d.objectStoreNames.contains('audio'))
         d.createObjectStore('audio', { keyPath: 'id' });
-      if (!d.objectStoreNames.contains('marks'))
-        d.createObjectStore('marks', { keyPath: 'key' });
+      if (!d.objectStoreNames.contains('gone'))
+        d.createObjectStore('gone', { keyPath: 'key' });
     };
     const db: IDBDatabase = await new Promise((res, rej) => {
       open.onsuccess = () => res(open.result);

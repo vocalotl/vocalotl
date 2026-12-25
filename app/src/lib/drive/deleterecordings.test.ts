@@ -6,7 +6,7 @@ import { blobId } from '../destinationBase';
 import { driveDestination, signIn, syncNow } from './destination';
 import { resetGis, dropToken } from './gis';
 import { setSleep } from './api';
-import { clearDriveState, loadDriveState, updateDriveState } from './state';
+import { clearDriveState } from './state';
 import { driveUi, refreshDriveUi } from './store.svelte';
 import { installFetch, installGis, uninstallGis } from './testsupport';
 import { updateSettings, reloadSettings } from '../settingsStore.svelte';
@@ -34,7 +34,7 @@ async function freshBrowser() {
   const d = await db();
   await d.clear('sessions');
   await d.clear('audio');
-  await d.clear('marks');
+  await d.clear('gone');
   clearDriveState();
   dropToken();
 }
@@ -87,7 +87,6 @@ const inDrive = (id: string) =>
   g.drive('A').props('recording', id)?.appProperties;
 const alive = (id: string) => {
   expect(inDrive(id)).toBeDefined();
-  expect(inDrive(id)!.deleted).toBeUndefined();
 };
 /// Linked, not downloaded, and there when asked for.
 async function keptInDriveOnly(id: string) {
@@ -178,20 +177,21 @@ describe('Delete recordings on this device, with Drive', () => {
     await sync();
     expect((await row('s1'))?.audio).toBeUndefined();
     expect(inDrive('s1')).toBeUndefined();
-    expect(loadDriveState().items['recording/s1']).toBeUndefined();
   });
 
-  /// As after an upload whose answer was lost: the id is known, the revision is not.
   it('gets the link back when an upload that was never confirmed got through', async () => {
     await save('s1');
-    await sync(true);
-    await (await db()).put('audio', { id: 's1', rate: 16000, pcm: pcm() });
-    updateDriveState((s) => {
-      s.items['recording/s1'].rev = 0;
-    });
+    g.fail({
+      when: 'POST https://www.googleapis.com/upload',
+      status: -1,
+      times: 2,
+    }); // the store, then the recording
+    await syncNow({ interactive: true });
+    await syncNow();
+    alive('s1');
+    expect(await blobs()).toEqual(['s1']);
     expect(await deleteAllAudio()).toBe(1);
     await sync();
     await keptInDriveOnly('s1');
-    expect(loadDriveState().items['recording/s1'].rev).toBe(1);
   });
 });

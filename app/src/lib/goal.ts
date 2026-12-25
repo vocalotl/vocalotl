@@ -2,7 +2,7 @@
 // ignore, keep, raise, lower or a target range. Raise, Lower and Keep are measured from a start session and have no end
 // point. New measures (perceived gender after M3, weight) become new parts, not a new layout.
 // The goal never uses the perception estimate. Verdicts come from `change.ts`; nothing here sets a threshold.
-// Stored on this device, exported with the sessions, and synced through the Drive destination (lib/drive/goalsync.ts).
+// Stored on this device, exported with the sessions, and synced through the Drive destination (lib/drive/sync.ts).
 import { semitones } from './units';
 import { reliableChange, setupOf, type Reading } from './change';
 import { MEASURES, noiseRel, TEXT } from './measures';
@@ -10,6 +10,7 @@ import type { Cues } from './analysis';
 import type { Reference } from './reference';
 import type { AnalysisResult } from './analysis';
 import { excludedReason, REASON_TEXT, resonanceOf } from './quality';
+import { ID_RE } from './drive/validate';
 import type { Session } from './storage';
 
 export type PartId = 'f0' | 'p90' | 'var' | 'sc';
@@ -147,13 +148,15 @@ export interface Goal {
   id: string;
   name: string;
   start: StartId;
-  /** The session Keep, Raise and Lower are measured from; null: the first session. */
+  /** The session Keep, Raise and Lower are measured from (its origin, if it is a copy); null: the first session. */
   baseId: string | null;
   /** One objective per part; null for Explore (no target). */
   obj: Record<PartId, Objective> | null;
   /** Favourite comparison voices (clip names). */
   favs: string[];
   updatedAt: number;
+  /// How often it was changed. Of two versions of one goal the more often changed one counts.
+  n?: number;
 }
 
 export const MAX_FAVS = 10;
@@ -316,7 +319,8 @@ export function startAndLatest(
   if (!newestFirst.length) return { base: null, now: null };
   const oldest = newestFirst[newestFirst.length - 1];
   const base =
-    (g?.baseId && newestFirst.find((s) => s.id === g.baseId)) || oldest;
+    (g?.baseId && newestFirst.find((s) => (s.origin ?? s.id) === g.baseId)) ||
+    oldest;
   return { base, now: newestFirst[0] };
 }
 
@@ -563,7 +567,7 @@ function parseObjective(x: unknown): Objective | null {
 export function parseGoal(x: unknown): Goal | null {
   const g = x as Record<string, unknown> | null;
   if (!g || typeof g !== 'object' || g.v !== 1) return null;
-  if (typeof g.id !== 'string' || !g.id || g.id.length > 80) return null;
+  if (typeof g.id !== 'string' || !ID_RE.test(g.id)) return null;
   if (typeof g.name !== 'string' || g.name.length > 80) return null;
   if (typeof g.start !== 'string' || !START_IDS.includes(g.start)) return null;
   if (
@@ -596,29 +600,44 @@ export function parseGoal(x: unknown): Goal | null {
     baseId: g.baseId as string | null,
     obj,
     favs,
+    ...(num(g.n) && Number.isSafeInteger(g.n) && g.n > 0 ? { n: g.n } : {}),
     updatedAt: num(g.updatedAt) ? g.updatedAt : 0,
   };
 }
 
 export const GOAL_KEY = 'vocalotl-goal';
 
-export function loadGoal(
-  store: Pick<Storage, 'getItem'> = localStorage,
-): Goal | null {
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const stored = (store: Pick<Storage, 'getItem'>): unknown => {
   try {
-    return parseGoal(JSON.parse(store.getItem(GOAL_KEY) ?? 'null'));
+    return JSON.parse(store.getItem(GOAL_KEY) ?? 'null');
   } catch {
     return null;
   }
+};
+export const loadGoal = (
+  store: Pick<Storage, 'getItem'> = localStorage,
+): Goal | null => parseGoal(stored(store));
+
+/// The ids of the goals the person removed: kept beside the goal, in the same write, so that no goal comes back.
+export function goneGoals(
+  store: Pick<Storage, 'getItem'> = localStorage,
+): string[] {
+  const gone = (stored(store) as { gone?: unknown } | null)?.gone;
+  return Array.isArray(gone)
+    ? gone.filter(
+        (id): id is string => typeof id === 'string' && ID_RE.test(id),
+      )
+    : [];
 }
 
-/// Save (or clear with null). Returns false when the browser refused to keep it (a private window): it then lasts until the page closes.
-export function saveGoal(
-  g: Goal | null,
-  store: Pick<Storage, 'setItem' | 'removeItem'> = localStorage,
-): boolean {
+function write(g: Goal | null, gone: string[], store: Store): boolean {
   try {
-    if (g) store.setItem(GOAL_KEY, JSON.stringify(g));
+    if (g || gone.length)
+      store.setItem(
+        GOAL_KEY,
+        JSON.stringify({ ...g, ...(gone.length ? { gone } : {}) }),
+      );
     else store.removeItem(GOAL_KEY);
     return true;
   } catch {
@@ -626,26 +645,19 @@ export function saveGoal(
   }
 }
 
-/// The person removes the goal: what is left says so and when, in one write, for the cloud to follow.
-export function deleteGoal(
-  at: number,
-  store: Pick<Storage, 'setItem'> = localStorage,
-): boolean {
-  try {
-    store.setItem(GOAL_KEY, JSON.stringify({ deletedAt: at }));
-    return true;
-  } catch {
-    return false;
-  }
+/// Save (or clear with null). Returns false when the browser refused to keep it (a private window): it then lasts until the page closes.
+export const saveGoal = (g: Goal | null, store: Store = localStorage) =>
+  write(g, goneGoals(store), store);
+
+/// A goal is removed for good: the one with this id goes if it is here, and its id is remembered.
+export function forgetGoal(id: string, store: Store = localStorage): boolean {
+  const g = loadGoal(store);
+  return write(
+    g?.id === id ? null : g,
+    [...new Set([...goneGoals(store), id])],
+    store,
+  );
 }
-/// When the goal was removed here, if it was and no sync has followed yet.
-export function goalDeletedAt(
-  store: Pick<Storage, 'getItem'> = localStorage,
-): number | null {
-  try {
-    const v = JSON.parse(store.getItem(GOAL_KEY) ?? 'null');
-    return typeof v?.deletedAt === 'number' ? v.deletedAt : null;
-  } catch {
-    return null;
-  }
-}
+/// Everything here was deleted: only the ids in `gone` are still needed.
+export const clearGoal = (gone: string[], store: Store = localStorage) =>
+  write(null, gone, store);

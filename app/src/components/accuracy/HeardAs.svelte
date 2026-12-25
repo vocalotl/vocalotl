@@ -1,10 +1,13 @@
 <script lang="ts">
+  import Metric from '../../design/Metric.svelte';
+  import IconText from '../../design/IconText.svelte';
+  import TextLink from '../../design/TextLink.svelte';
+  import Heading from '../../design/Heading.svelte';
   import Card from '../../design/Card.svelte';
   import Users from '@lucide/svelte/icons/users';
-  import CircleHelp from '@lucide/svelte/icons/circle-help';
   import AboutTests from './AboutTests.svelte';
-  import BarList from './BarList.svelte';
-  import DotCount from './DotCount.svelte';
+  import BarList from '../../design/BarList.svelte';
+  import DotCount from '../../design/DotCount.svelte';
   import { count, figures } from '../../lib/accuracy';
 
   const { heard, dates } = figures;
@@ -26,28 +29,28 @@
 <Card as="section" aria-labelledby="a">
   <div class="hero">
     <div>
-      <h2 id="a">Matches the dataset label</h2>
-      <p class="top2">
-        <span class="val">{heard.match_pct} %</span>
-      </p>
+      <Heading id="a">Matches the dataset label</Heading>
+      <div class="top2">
+        <Metric value="{heard.match_pct} %" />
+      </div>
       <p class="tx"><b>This is not a figure about you.</b></p>
       <p class="tx">
         Each test voice came with a label, male or female. This is the share of
         voices where our estimate fell on the same side. The label does not say
         how listeners hear the voice.
       </p>
-      <p class="tx flag">
-        <Users size={18} aria-hidden="true" /><span
-          >Not established for trans and non‑binary voices.</span
-        >
-      </p>
+      <IconText as="p" class="tx" icon={Users} size="md" strong
+        >Not established for trans and non‑binary voices.</IconText
+      >
     </div>
     <DotCount n={100} on={Number(heard.match_pct)} />
   </div>
 </Card>
 
 <Card as="section" aria-labelledby="b">
-  <h2 id="b">Weakest at a pitch of {weak.from_hz} to {weak.to_hz} Hz</h2>
+  <Heading id="b"
+    >Weakest at a pitch of {weak.from_hz} to {weak.to_hz} Hz</Heading
+  >
   <p class="tx">
     The average gap between our estimates and the labels, in percentage points.
     Lower is better.
@@ -70,7 +73,7 @@
 </Card>
 
 <Card as="section" aria-labelledby="c">
-  <h2 id="c">Agreement with listeners</h2>
+  <Heading id="c">Agreement with listeners</Heading>
   <p class="tx">
     Other people rated how feminine {count(listeners.voices)} of these voices
     sound. At 1, our estimate follows their ratings fully. At 0, it does not
@@ -90,7 +93,7 @@
 </Card>
 
 <Card as="section" aria-labelledby="d">
-  <h2 id="d">One short reading is less certain</h2>
+  <Heading id="d">One short reading is less certain</Heading>
   <p class="tx">
     In the main test, we combined all recordings of each voice. With one short
     reading, about {nearMiddle} in 10 voices could come out near “Ambiguous”.
@@ -129,6 +132,6 @@
   ]}
 />
 
-<a class="lnk" href="#/perception"
-  ><CircleHelp size={18} aria-hidden="true" />How the estimate works</a
->
+<div>
+  <TextLink kind="onward" href="#/perception">How the estimate works</TextLink>
+</div>

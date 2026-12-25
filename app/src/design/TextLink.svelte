@@ -1,6 +1,6 @@
 <script lang="ts">
   // A link that stands alone, not in a sentence. `back` has its arrow in front, `onward` behind; `away` leaves the app in a
-  // new tab and says so.
+  // new tab and says so. `inline` is a link inside a sentence.
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -12,7 +12,7 @@
     ...rest
   }: {
     href: string;
-    kind?: 'plain' | 'back' | 'onward' | 'away';
+    kind?: 'plain' | 'back' | 'onward' | 'away' | 'inline';
     children: Snippet;
     [k: string]: unknown;
   } = $props();
@@ -21,7 +21,12 @@
   );
 </script>
 
-<a {...rest} {...tab} {href} class="textlink">
+<a
+  {...rest}
+  {...tab}
+  {href}
+  class={['textlink', kind === 'inline' && 'inline']}
+>
   {#if kind === 'back'}
     <ChevronLeft size={16} aria-hidden="true" />
   {/if}
@@ -45,6 +50,13 @@
     font-weight: var(--fw-semibold);
     text-decoration: none;
   }
+  .inline {
+    display: inline;
+    min-height: 0;
+    font-size: inherit;
+    font-weight: inherit;
+    text-decoration: underline;
+  }
   .textlink > :global(svg.lucide) {
     flex: none;
     width: var(--icon-sm);
@@ -52,5 +64,8 @@
   }
   .textlink:hover {
     text-decoration: underline;
+  }
+  .inline:hover {
+    text-decoration-thickness: 2px;
   }
 </style>

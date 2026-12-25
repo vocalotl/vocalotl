@@ -1,8 +1,9 @@
 <script lang="ts">
   // One measured value: its name, the number with its unit, and its 95% range. `lg` (48 px, 36 px on a phone) heads a
   // card, `md` (36 px) stands in a list. `after` follows the unit, `verdict` ends that line, `children` sit under it,
-  // `more` stands beside the range. Without a value, `missing` says what is missing. `live` is the number that runs: 48 px
-  // everywhere, its name said by the card's head, muted while it holds no reading (`quiet`).
+  // `more` stands beside the range. Without a value, `missing` says what is missing. Without a `label` the heading above it
+  // is the name. With `heading` the name is one of the page's. `live` is the number that runs: 48 px everywhere, its name
+  // said by the card's head, muted while it holds no reading (`quiet`).
   import type { Component, Snippet } from 'svelte';
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
   import GroupMark from './GroupMark.svelte';
@@ -11,6 +12,7 @@
     label,
     icon: Icon,
     id,
+    heading = false,
     size = 'lg',
     value,
     unit,
@@ -27,15 +29,16 @@
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     /** Id of the name, for a landmark that is named by it. */
     id?: string;
+    heading?: boolean;
     size?: 'md' | 'lg' | 'live';
     /** The number as written; none when nothing was measured. */
     value?: string;
-    unit: string;
+    unit?: string;
     /** The 95% range as written, with its unit. */
     range?: string;
     /** The comparison groups the value is next to, and the words for it. */
     verdict?: { groups: ('female' | 'male')[]; text: string };
-    missing?: { headline: string; line: string; testid?: string };
+    missing?: { headline: string; line?: string; testid?: string };
     after?: Snippet;
     children?: Snippet;
     more?: Snippet;
@@ -49,19 +52,21 @@
 
 <div class="metric {size}">
   {#if label}
-    <div class="label" {id}>
+    <svelte:element this={heading ? 'h3' : 'div'} class="label" {id}>
       {#if Icon}
         <Icon size={16} aria-hidden="true" />
       {/if}
       {label}
-    </div>
+    </svelte:element>
   {/if}
   {#if value !== undefined}
     <div class="top">
       <span class={['val num', quiet && 'quiet']} data-testid={testid}
         >{value}</span
       >
-      <span class="unit">{unit}</span>
+      {#if unit}
+        <span class="unit">{unit}</span>
+      {/if}
       {@render after?.()}
       <span class="spacer"></span>
       {#if verdict}
@@ -91,7 +96,9 @@
     {/if}
   {:else if missing}
     <p class="miss" data-testid={missing.testid}>{missing.headline}</p>
-    <p class="muted">{missing.line}</p>
+    {#if missing.line}
+      <p class="muted">{missing.line}</p>
+    {/if}
   {/if}
 </div>
 
@@ -106,6 +113,8 @@
     display: flex;
     align-items: center;
     gap: var(--sp-2);
+    margin: 0;
+    font-family: var(--font-sans);
     font-weight: var(--fw-semibold);
     color: var(--text-muted);
     font-size: var(--fs-sm);
@@ -138,10 +147,7 @@
     font-size: var(--fs-4xl);
   }
   /* the digits' box grows with the text; this keeps it off what stands over and under it */
-  .live::before {
-    content: "";
-    height: calc(0.25rem - 4px);
-  }
+  .live::before,
   .live::after {
     content: "";
     height: calc(0.75rem - 12px);

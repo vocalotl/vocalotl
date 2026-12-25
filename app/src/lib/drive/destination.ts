@@ -11,33 +11,24 @@ import {
   type DestinationStatus,
   type StorageDestination,
 } from '../destinationBase';
-import {
-  setRemoteAudio,
-  db,
-  type AudioRecord,
-  type StoredRow,
-} from '../storage';
+import { db, onDelete, setRemoteAudio, type AudioRecord } from '../storage';
 import { storageSettings } from '../settingsStore.svelte';
 import { DriveError, isDriveError } from './errors';
 import { hasToken, loadGis, requestToken, revokeToken } from './gis';
-import {
-  clearDriveState,
-  itemKey,
-  loadDriveState,
-  updateDriveState,
-} from './state';
+import { loadDriveState, updateDriveState } from './state';
 import { driveUi, refreshDriveUi } from './store.svelte';
 import {
-  deleteEverythingInDrive,
-  deleteRemoteRecordings,
-  deleteRemoteItem,
-  recordingOnlyInDrive,
+  chooseAll,
   enroll,
-  enrollAllLocal,
   fetchRemote,
   listRemoteItems,
+  recordingOnlyInDrive,
+  recordingPlaces,
   runSync,
+  takeOut,
+  wipe,
 } from './sync';
+import { deleteAllVocalotlData } from '../reset';
 import { onGoalChange } from '../goalStore.svelte';
 import { ID_RE } from './validate';
 
@@ -178,7 +169,6 @@ export function resetLiveSync() {
 export async function dismissConflicts() {
   updateDriveState((s) => {
     s.lastConflicts = 0;
-    s.lastConflictIds = [];
   });
   await refreshDriveUi();
 }
@@ -196,11 +186,10 @@ export async function signOut(): Promise<void> {
 
 /// The items Drive holds, for the "View" list.
 export const remoteItems = listRemoteItems;
-export { fetchRemote, deleteRemoteRecordings };
+export { fetchRemote, recordingPlaces };
 
-/// "Delete everything", Drive part: delete every file in the app folder, check it is empty, then revoke access and forget
-/// the link. Needs a token (the caller signs in first, from the click). Nothing is revoked if any file stays.
-export async function deleteDriveData(): Promise<number> {
+/// What needs Drive at once: a connection, and a token (the caller signs in first, from the click).
+function needDrive() {
   if (!navigator.onLine)
     throw new DriveError(
       'offline',
@@ -208,16 +197,34 @@ export async function deleteDriveData(): Promise<number> {
     );
   if (!hasToken())
     throw new DriveError('auth', 'Sign in with Google to continue.');
-  const n = await deleteEverythingInDrive();
-  await revokeToken();
-  clearDriveState();
+}
+
+/// "Delete everything": in this browser, and in Drive when it is connected. Throws when nothing was deleted. `left` says
+/// why Drive is not empty yet: the next sync goes on with it.
+export async function deleteEverything(): Promise<{
+  sessions: number;
+  left?: string;
+}> {
+  clearAudioCache();
+  const { linked, signedOut } = loadDriveState();
+  if (!linked || signedOut) {
+    const sessions = await deleteAllVocalotlData();
+    await refreshDriveUi();
+    return { sessions };
+  }
+  needDrive();
+  const { here, left } = await wipe(deleteAllVocalotlData);
   await refreshDriveUi();
-  return n;
+  if (!left) return { sessions: here };
+  return {
+    sessions: here,
+    left: isDriveError(left) ? left.message : 'Google Drive was not emptied.',
+  };
 }
 
 /// Move: every item on this device joins the sync (recordings by this explicit choice), then a sync runs.
 export async function moveAllToDrive(): Promise<SyncOutcome> {
-  await enrollAllLocal();
+  await chooseAll();
   await refreshDriveUi();
   return syncNow({ interactive: true });
 }
@@ -228,17 +235,19 @@ export async function keepHere() {
   await refreshDriveUi();
 }
 
-/// Delete one item of Drive from the "View" list: only the Drive copy goes; sessions and recordings on this device stay.
-export async function deleteItem(kind: 'progress' | 'recording', id: string) {
-  if (!navigator.onLine)
-    throw new DriveError(
-      'offline',
-      'You are offline. Google Drive was not touched.',
-    );
-  if (!hasToken())
-    throw new DriveError('auth', 'Sign in with Google to continue.');
-  await deleteRemoteItem(kind, id);
+/// Delete one item, or every recording, from Drive only: sessions and recordings on this device stay. The sync after it
+/// takes away links to what is gone.
+async function deleteInDrive(which: Parameters<typeof takeOut>[0]) {
+  needDrive();
+  clearAudioCache();
+  const n = await takeOut(which);
+  await syncNow();
+  return n;
 }
+export const deleteItem = (kind: 'progress' | 'recording', id: string) =>
+  deleteInDrive({ kind, id });
+export const deleteRemoteRecordings = () =>
+  deleteInDrive({ kind: 'recording' });
 export { recordingOnlyInDrive };
 // --- playback of a recording that lives only in Drive
 
@@ -246,10 +255,10 @@ const cache = new Map<string, AudioRecord>();
 async function loadRemoteAudio(id: string): Promise<AudioRecord | null> {
   const st = loadDriveState();
   if (!st.linked) return null;
+  const row = await (await db()).get('sessions', id);
+  if (!row?.audio) return null;
   const hit = cache.get(id);
   if (hit) return hit;
-  const row = (await (await db()).get('sessions', id)) as StoredRow | undefined;
-  if (!row?.audio) return null;
   if (!hasToken())
     throw new DriveError('auth', 'Sign in with Google to play this recording.');
   const bytes = await fetchRemote('recording', id);
@@ -315,22 +324,23 @@ export const driveDestination: StorageDestination = {
   },
   async delete(blob) {
     const { id } = checkBlob(blob);
-    await browserDestination.delete(blob); // records the delete; the sync follows it
+    await browserDestination.delete(blob);
     cache.delete(id);
     await refreshDriveUi();
-    void autoSync();
   },
   async list() {
     if (hasToken()) return remoteItems();
-    return Object.values(loadDriveState().items)
-      .filter((e) => e.kind !== 'goal')
-      .map((e) => ({ kind: e.kind as 'progress' | 'recording', id: e.id }));
+    return Object.entries(loadDriveState().items).flatMap(([key, e]) =>
+      e.up && !key.startsWith('goal/') ? [parseBlobId(key)] : [],
+    );
   },
 };
 
-// A changed goal syncs like a saved session: in the background, when signed in.
-onGoalChange(() => {
+// A changed goal and a delete sync like a saved session: in the background, when signed in.
+const follow = () => {
   if (loadDriveState().linked) void autoSync();
-});
+};
+onGoalChange(follow);
+onDelete(follow);
 
 export { loadGis };

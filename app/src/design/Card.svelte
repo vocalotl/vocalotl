@@ -9,6 +9,8 @@
     lift = false,
     cover,
     pad = 'normal',
+    edge = false,
+    tint = false,
     float = false,
     inset = false,
     class: cls,
@@ -22,9 +24,21 @@
     /** The card's one main link, drawn here: it needs `lift`, and its name says where it goes. */
     cover?: { href: string; label: string };
     /** normal: 20 px, 16 on a phone. none: rows that reach the edges. row: one line. line: one line with a button. even: 20 on a phone too. list: rows with a padding of their own. wide: a message in
-     *  the middle of a page. tall: an empty state. */
+     *  the middle of a page. tall: an empty state. hero: the first card of Home. */
     pad?:
-      'normal' | 'none' | 'row' | 'line' | 'even' | 'list' | 'wide' | 'tall';
+      | 'normal'
+      | 'none'
+      | 'row'
+      | 'line'
+      | 'even'
+      | 'list'
+      | 'wide'
+      | 'tall'
+      | 'hero';
+    /** A pale accent ground: what to do today. */
+    tint?: boolean;
+    /** A heavier edge and no shadow: what is not known. */
+    edge?: boolean;
     float?: boolean;
     inset?: boolean;
     class?: string;
@@ -44,6 +58,8 @@
     class={[
       'card',
       lift && 'lift',
+      edge && 'edge',
+      tint && 'tint',
       float && 'float',
       inset && 'inset',
       `pad-${pad}`,
@@ -58,6 +74,16 @@
 {/if}
 
 <style>
+  .edge {
+    border: 2px solid var(--border-strong);
+    box-shadow: none;
+  }
+  .tint {
+    background: var(--accent-tint);
+  }
+  .pad-hero {
+    padding: var(--sp-6) var(--sp-8);
+  }
   .pad-none {
     padding: 0;
     overflow: hidden;
@@ -85,6 +111,9 @@
     padding: var(--sp-8) var(--sp-5);
   }
   @media (max-width: 639px) {
+    .pad-hero {
+      padding: var(--sp-5);
+    }
     .pad-line {
       padding: var(--sp-3);
     }
@@ -122,6 +151,10 @@
     position: absolute;
     inset: 0;
     border-radius: var(--r-lg);
+  }
+  /* a button that shrinks while pressed would hold its cover inside itself, and the click would be lost */
+  .lift :global(.card-cover.card-cover:active) {
+    transform: none;
   }
   .lift :global(.card-cover:focus-visible) {
     outline: none;

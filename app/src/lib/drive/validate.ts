@@ -74,6 +74,9 @@ export function validateRow(v: unknown, id?: string): StoredRow {
       id: v.id,
       createdAt: v.createdAt as string,
       source: v.source as 'microphone' | 'file',
+      ...(typeof v.origin === 'string' && ID_RE.test(v.origin)
+        ? { origin: v.origin }
+        : {}),
       ...(str(v.fileName, 300) ? { fileName: v.fileName as string } : {}),
       device: device(v.device),
       appVersion: v.appVersion as string,

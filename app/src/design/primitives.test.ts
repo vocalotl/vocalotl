@@ -9,6 +9,17 @@ import { startRouter } from '../lib/router.svelte';
 import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
 import AppNav from './AppNav.svelte';
 import Axis from './Axis.svelte';
+import Answer from './Answer.svelte';
+import Checks from './Checks.svelte';
+import Facts from './Facts.svelte';
+import ProgressBar from './ProgressBar.svelte';
+import VerdictMark from './VerdictMark.svelte';
+import BarList from './BarList.svelte';
+import ChanceRuler from './ChanceRuler.svelte';
+import DotCount from './DotCount.svelte';
+import FileButton from './FileButton.svelte';
+import Heading from './Heading.svelte';
+import IconText from './IconText.svelte';
 import Badge from './Badge.svelte';
 import Button from './Button.svelte';
 import Card from './Card.svelte';
@@ -21,6 +32,8 @@ import Divided from './Divided.svelte';
 import Dock from './Dock.svelte';
 import Empty from './Empty.svelte';
 import Field from './Field.svelte';
+import FirstNext from './FirstNext.svelte';
+import Hero from './Hero.svelte';
 import Legend from './Legend.svelte';
 import Metric from './Metric.svelte';
 import Mark from './Mark.svelte';
@@ -224,6 +237,37 @@ describe('Metric', () => {
     expect(screen.getByTestId('x')).toHaveTextContent('No pitch');
     expect(container).toHaveTextContent('Too little voice.');
     expect(container.querySelector('.top, .ci')).toBeNull();
+  });
+});
+
+describe('Metric as a heading', () => {
+  it('its name is one of the page, and a missing value needs no second line', () => {
+    const { container } = render(Metric, {
+      label: 'Pitch',
+      heading: true,
+      unit: 'Hz',
+      missing: { headline: 'Not measured' },
+    });
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Pitch' }),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll('p')).toHaveLength(1);
+  });
+});
+
+describe('Card, other grounds', () => {
+  it('a tinted and an edged card are still cards', () => {
+    const { container } = render(Card, {
+      tint: true,
+      edge: true,
+      pad: 'hero',
+      children: text('x'),
+    });
+    expect(container.querySelector('.card')).toHaveClass(
+      'tint',
+      'edge',
+      'pad-hero',
+    );
   });
 });
 
@@ -1011,7 +1055,212 @@ describe('Row, Notice, Empty', () => {
   });
 });
 
+describe('Hero, FirstNext', () => {
+  it('is a section named by its title, and the example is decoration', () => {
+    const { container } = render(Hero, {
+      id: 'h',
+      title: 'Compare',
+      lead: 'Read a passage.',
+      icon,
+      name: 'star',
+      caption: 'Example',
+      pills: text('Local'),
+      actions: text('Start'),
+      example: text('A map'),
+    });
+    expect(screen.getByRole('region', { name: 'Compare' })).toHaveTextContent(
+      /Local.*Compare.*Read a passage\..*Start/s,
+    );
+    expect(container.querySelector('.preview')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(container.querySelector('[data-icon="star"]')).not.toBeNull();
+  });
+  it('says the first one and the next, and draws your mark', () => {
+    const { container } = render(FirstNext, {
+      first: { name: 'First', text: '2 December' },
+      next: { name: 'Next', text: 'Another day' },
+    });
+    expect(container).toHaveTextContent(
+      /First\s*2 December.*Next\s*Another day/,
+    );
+    expect(container.querySelector('.you')).not.toBeNull();
+  });
+});
+
+describe('Answer, Checks, Facts, ProgressBar, VerdictMark', () => {
+  it('an answer keeps the element and size asked for', () => {
+    const { container } = render(Answer, {
+      size: 'sm',
+      as: 'b',
+      children: text('193 Hz'),
+    });
+    expect(container.querySelector('b')).toHaveClass('answer', 'answer-sm');
+  });
+  it('a check that failed says so and has its own icon', () => {
+    render(Checks, {
+      label: 'What was checked',
+      rows: [
+        { ok: true, label: 'Volume', value: 'Fine' },
+        { ok: false, label: 'Noise', value: '12 dB' },
+      ],
+    });
+    const [ok, bad] = screen.getAllByRole('listitem');
+    expect(ok).not.toHaveClass('bad');
+    expect(bad).toHaveClass('bad');
+    expect(bad).toHaveTextContent('Noise12 dB');
+    expect(bad!.querySelector('svg')).toHaveClass('lucide-triangle-alert');
+  });
+  it('facts are a list of names and values', () => {
+    render(Facts, { rows: [['Pull', 'Small']] });
+    expect(screen.getByRole('term')).toHaveTextContent('Pull');
+    expect(screen.getByRole('definition')).toHaveTextContent('Small');
+  });
+  it('a progress bar fills by the share done', () => {
+    render(ProgressBar, { label: 'Answers given', value: 2, max: 8 });
+    const bar = screen.getByRole('progressbar', { name: 'Answers given' });
+    expect(bar).toHaveAttribute('aria-valuenow', '2');
+    expect(bar.querySelector('span')!.style.width).toBe('25%');
+  });
+  it('a verdict tile says what kind it is', () => {
+    const { container } = render(VerdictMark, { icon, clear: true, size: 32 });
+    const t = container.querySelector<HTMLElement>('.verdict-mark')!;
+    expect(t).toHaveClass('clear');
+    expect(t).not.toHaveClass('dashed');
+    expect(t.style.getPropertyValue('--sz')).toBe('32px');
+  });
+  it('a warning badge is told apart', () => {
+    const { container } = render(IconBadge, {
+      icon,
+      name: 'star',
+      size: 56,
+      tone: 'warn',
+    });
+    expect(container.querySelector('.badge')).toHaveClass('warn');
+  });
+});
+
+describe('the variants of Settings', () => {
+  it('a group heading is told apart', () => {
+    render(Heading, { size: 'group', children: text('Delete') });
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass('h-group');
+  });
+  it('an edged segmented control says so', () => {
+    const { container } = render(Segmented, {
+      label: 'Show',
+      edged: true,
+      value: 'a',
+      options: [{ id: 'a', label: 'A' }],
+    });
+    expect(container.querySelector('.wrap')).toHaveClass('edged');
+  });
+  it('the line over a list is short and shaded', () => {
+    const { container } = render(Row, { sub: true, title: '3 items' });
+    expect(container.querySelector('.ds-row')).toHaveClass('sub', 'short');
+  });
+  it('a file button of a row opens the chooser and hands over the file', async () => {
+    const onfile = vi.fn();
+    render(FileButton, {
+      look: 'button',
+      label: 'Import',
+      accept: '.json',
+      inputLabel: 'Import file',
+      testid: 'import-input',
+      onfile,
+    });
+    const input = screen.getByTestId('import-input');
+    const click = vi.spyOn(input, 'click');
+    await fireEvent.click(button('Import'));
+    expect(click).toHaveBeenCalledOnce();
+    await fireEvent.change(input);
+    expect(onfile).toHaveBeenCalledOnce();
+    expect(input).toHaveAttribute('accept', '.json');
+  });
+});
+
+describe('Heading, IconText', () => {
+  it('is a heading of its level and size, with what the screen adds', () => {
+    render(Heading, {
+      level: 3,
+      size: 'minor',
+      id: 'h',
+      children: text('Pitch'),
+    });
+    const h = screen.getByRole('heading', { level: 3, name: 'Pitch' });
+    expect(h).toHaveClass('heading', 'h-minor');
+    expect(h).toHaveAttribute('id', 'h');
+  });
+  it('the icon is decoration beside the words', () => {
+    const { container } = render(IconText, {
+      icon,
+      as: 'p',
+      size: 'lg',
+      tone: 'muted',
+      children: text('Not known'),
+    });
+    const p = container.querySelector('p.icontext.size-lg.quiet-icon')!;
+    expect(p).toHaveTextContent('Not known');
+    expect(p.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('BarList, ChanceRuler, DotCount', () => {
+  const rows = [
+    { label: 'One', text: '4 %', value: 4 },
+    { label: 'Two', text: '9 %', value: 9, weak: true },
+  ];
+  it('each bar says its figure, and the weakest says so', () => {
+    const { container } = render(BarList, { max: 10, rows });
+    expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      expect.stringContaining('4 %'),
+      expect.stringContaining('Weakest'),
+    ]);
+    expect(
+      [...container.querySelectorAll('i')].map((i) => i.style.width),
+    ).toEqual(['40%', '90%']);
+    expect(container.querySelector('.inline')).toBeNull();
+  });
+  it('inline is the same list, small', () => {
+    const { container } = render(BarList, { max: 10, rows, inline: true });
+    expect(container.querySelector('ul.bars.inline')).not.toBeNull();
+  });
+  it('the ruler and the dots are drawings: the words beside them say it', () => {
+    const ruler = render(ChanceRuler, { lo: -3, hi: 3, max: 6, unit: 'dB' });
+    const span = ruler.container.querySelector<HTMLElement>('.s')!;
+    expect([span.style.left, span.style.right]).toEqual(['25%', '25%']);
+    const dots = render(DotCount, { n: 10, on: 7 });
+    expect(dots.container.querySelectorAll('i.o')).toHaveLength(3);
+    for (const c of [ruler.container, dots.container])
+      expect(c.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('Row and TextLink in their other looks', () => {
+  it('a link row is one link with its words', () => {
+    render(Row, { href: '#/map', list: true, title: 'Map', text: 'Voices' });
+    const a = screen.getByRole('link', { name: /Map\s*Voices/ });
+    expect(a).toHaveClass('ds-row', 'link');
+  });
+  it('a link in a sentence', () => {
+    render(TextLink, { href: '#/map', kind: 'inline', children: text('here') });
+    expect(screen.getByRole('link', { name: 'here' })).toHaveClass('inline');
+  });
+});
+
 describe('PageHead, Dock', () => {
+  it('the way back stands above, and the heading can take the focus', () => {
+    render(PageHead, {
+      title: 'Pitch',
+      back: { href: '#/accuracy', label: 'How accurate is it?' },
+    });
+    expect(
+      screen.getByRole('link', { name: 'How accurate is it?' }),
+    ).toHaveAttribute('href', '#/accuracy');
+    const h = screen.getByRole('heading', { level: 1 });
+    h.focus();
+    expect(h).toHaveFocus();
+  });
   it('one h1 with the line beside it', () => {
     render(PageHead, { title: 'Progress', sub: '3 sessions' });
     expect(
@@ -1345,6 +1594,10 @@ describe('variants for the goal screens', () => {
   it('a number given as text keeps its decimals', () => {
     render(NumberField, { label: 'From', value: '3.0', onchange: vi.fn() });
     expect(screen.getByRole<HTMLInputElement>('spinbutton').value).toBe('3.0');
+  });
+  it('a divided list can be a ul', () => {
+    const { container } = render(Divided, { as: 'ul', children: text('One') });
+    expect(container.querySelector('ul.divided')).not.toBeNull();
   });
   it('a divided list holds its things, and a start picture is decoration', () => {
     render(Divided, { role: 'list', children: text('One') });

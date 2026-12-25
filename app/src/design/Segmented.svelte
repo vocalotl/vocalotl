@@ -8,6 +8,7 @@
     label,
     radio = false,
     fill = false,
+    edged = false,
     onpick,
   }: {
     options: {
@@ -20,6 +21,8 @@
     label: string;
     radio?: boolean;
     fill?: boolean;
+    /** The chosen one has an edge besides its fill. */
+    edged?: boolean;
     onpick?: (id: string) => void;
   } = $props();
   let group: HTMLElement | undefined = $state();
@@ -44,7 +47,7 @@
   }
 </script>
 
-<div class={['wrap', fill && 'fill']}>
+<div class={['wrap', fill && 'fill', edged && 'edged']}>
   <div
     class="seg"
     role={radio ? 'radiogroup' : 'group'}
@@ -116,6 +119,11 @@
     cursor: pointer;
     transition: color var(--dur-fast) var(--ease-standard);
   }
+  button > :global(svg.lucide) {
+    flex: none;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+  }
   button::before {
     content: "";
     position: absolute;
@@ -133,5 +141,11 @@
   button:is([aria-pressed="true"], [aria-checked="true"])::before {
     background: var(--surface);
     box-shadow: var(--elev-1);
+  }
+  .edged button:is([aria-pressed="true"], [aria-checked="true"]) {
+    font-weight: var(--fw-semibold);
+  }
+  .edged button:is([aria-pressed="true"], [aria-checked="true"])::before {
+    box-shadow: var(--ring-inset), var(--elev-1);
   }
 </style>
