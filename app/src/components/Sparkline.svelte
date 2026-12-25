@@ -9,6 +9,7 @@
 
 <script lang="ts">
   import { scaleLinear } from 'd3-scale';
+  import Trend from '../design/Trend.svelte';
 
   // Resonance over sessions, oldest to newest, with each 95% range as a faint band. One point alone shows a ghosted
   // line: a trend needs a second session. 2 px line, end dot with a surface ring (dataviz marks).
@@ -76,23 +77,18 @@
   data-testid={testid}
 >
   {#if ghost}
-    <path
-      class="ghost"
+    <Trend
+      part="ghost"
       d="M{P} {H * 0.65} C{W * 0.3} {H * 0.7} {W * 0.5} {H * 0.35} {W - P} {H * 0.3}"
     />
   {:else}
     {#if showBand}
-      <path class="band" d={band} />
+      <Trend part="area" d={band} />
     {/if}
-    <path class="trend" d={line} />
+    <Trend part="small" d={line} />
   {/if}
   {#if last}
-    <circle
-      class="end"
-      cx={px(last, points.length - 1)}
-      cy={ys(last.v)}
-      r="5"
-    />
+    <Trend part="end" cx={px(last, points.length - 1)} cy={ys(last.v)} />
   {/if}
 </svg>
 
@@ -102,26 +98,5 @@
     width: 100%;
     max-width: 24rem;
     height: auto;
-  }
-  .trend,
-  .ghost {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .ghost {
-    opacity: 0.3;
-    stroke-dasharray: 2 6;
-  }
-  .band {
-    fill: var(--accent);
-    opacity: 0.12;
-  }
-  .end {
-    fill: var(--accent);
-    stroke: var(--surface);
-    stroke-width: 2;
   }
 </style>

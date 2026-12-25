@@ -9,6 +9,8 @@
     /** What a screen reader is told in place of the name. */
     label?: string;
     testid?: string;
+    /** How often it has been used (`tile`): up to five dots, then a number. */
+    count?: number;
     /** A line above this option: it is the first of a group. */
     heading?: string;
   }
@@ -28,7 +30,6 @@
     press = false,
     disabled = false,
     picture,
-    more,
     after,
     ...rest
   }: {
@@ -41,8 +42,6 @@
     disabled?: boolean;
     /** Before the name: an icon or a small drawing. */
     picture?: Snippet<[T, boolean]>;
-    /** Under the name (`tile`). */
-    more?: Snippet<[T]>;
     /** Under an option, outside it: what belongs to it and can be pressed itself. */
     after?: Snippet<[T]>;
     [k: string]: unknown;
@@ -117,7 +116,17 @@
         {/if}
         {@render picture?.(o, on)}
         <span class="name">{o.name}</span>
-        {@render more?.(o)}
+        {#if o.count !== undefined}
+          <span class="count" class:none={o.count === 0} aria-hidden="true">
+            {#if o.count > 5}
+              <i></i><i></i><i></i>{o.count}
+            {:else}
+              {#each Array(Math.max(1, o.count)) as _, k (k)}
+                <i></i>
+              {/each}
+            {/if}
+          </span>
+        {/if}
       {:else}
         {@render picture?.(o, on)}
         <span class="name">
@@ -273,6 +282,24 @@
     font-weight: var(--fw-semibold);
     line-height: 1.2;
     text-align: center;
+  }
+  .count {
+    display: flex;
+    gap: var(--sp-dot);
+    align-items: center;
+    height: 10px;
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+  }
+  .count i {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--r-full);
+    background: var(--text-muted);
+  }
+  .count.none i {
+    background: none;
+    border: 1px solid var(--border-strong);
   }
   .corner {
     position: absolute;

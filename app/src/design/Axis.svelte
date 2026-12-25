@@ -5,7 +5,7 @@
   // `text-anchor`: `grid` and `rule` are gridlines (the rule is the darker one of the charts over time), `track` is the
   // line a value sits on, `tick` a number at it (`strong` for the name of a mark), `name` what an axis or a mark is, and
   // `note` the same over the data (`thin`: with a slimmer edge), `say` a sentence over an empty
-  // chart and `base` the line under a plot.
+  // chart and `base` the line under a plot. `aim`: the name of what you aim at.
   // `fixed`: the drawing keeps its size, so its words do too and do not run into each other when the text is large.
   import type { Snippet } from 'svelte';
   let {
@@ -22,6 +22,7 @@
     'text-anchor': anchor,
     'dominant-baseline': baseline,
     transform,
+    aim = false,
     children,
     ...rest
   }: {
@@ -32,18 +33,26 @@
     fixed?: boolean;
     /** Where it is drawn. These are set one by one: a plot that is dragged moves them every frame, and a spread of
      *  other attributes would be gone through again each time. */
-    x?: number;
-    y?: number;
-    x1?: number;
-    y1?: number;
-    x2?: number;
-    y2?: number;
+    x?: number | string;
+    y?: number | string;
+    x1?: number | string;
+    y1?: number | string;
+    x2?: number | string;
+    y2?: number | string;
     'text-anchor'?: 'start' | 'middle' | 'end';
     'dominant-baseline'?: string;
     transform?: string;
+    aim?: boolean;
     children?: Snippet;
     [k: string]: unknown;
   } = $props();
+  const words = $derived([
+    part,
+    strong && 'strong',
+    thin && 'thin',
+    aim && 'aim',
+    fixed && 'fixed',
+  ]);
 </script>
 
 {#if part === 'grid' || part === 'rule' || part === 'track' || part === 'base'}
@@ -68,7 +77,7 @@
     text-anchor={anchor}
     dominant-baseline={baseline}
     {transform}
-    class={[part, strong && 'strong', thin && 'thin', fixed && 'fixed']}
+    class={words}
     >{@render children?.()}</text
   >
 {:else}
@@ -78,7 +87,7 @@
     text-anchor={anchor}
     dominant-baseline={baseline}
     {transform}
-    class={[part, strong && 'strong', thin && 'thin', fixed && 'fixed']}
+    class={words}
     >{@render children?.()}</text
   >
 {/if}
@@ -117,6 +126,9 @@
   .name,
   .note {
     fill: var(--text);
+  }
+  .aim {
+    fill: var(--accent-link);
   }
   .note {
     paint-order: stroke;

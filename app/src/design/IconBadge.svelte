@@ -6,9 +6,12 @@
   let {
     icon: Icon,
     name,
-    size = 96,
+    size,
     pulse = false,
     tile,
+    tone,
+    hero = false,
+    quiet = false,
   }: {
     icon: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     name: string;
@@ -16,9 +19,23 @@
     pulse?: boolean;
     /** A rounded square beside words in place of the circle: `accent` 44 px, `quiet` 36 px. */
     tile?: 'accent' | 'quiet';
+    /** Something went wrong with what the screen was for: 72 px. */
+    tone?: 'warn';
+    /** The one picture of a screen: 96 px, 72 on a phone. */
+    hero?: boolean;
+    /** The grey 40 px circle beside words: something that is not there. */
+    quiet?: boolean;
   } = $props();
   const SMALL = 64; // below this it stands beside words and has the icon of a control
-  const side = $derived(tile ? (tile === 'accent' ? 44 : 36) : size);
+  const side = $derived(
+    tile
+      ? tile === 'accent'
+        ? 44
+        : 36
+      : quiet
+        ? 40
+        : (size ?? (tone ? 72 : 96)),
+  );
   const drawn = $derived(side < SMALL ? 20 : Math.round(side * 0.44));
 </script>
 
@@ -26,11 +43,13 @@
   class="badge"
   class:pulse
   class:tile={!!tile}
-  class:quiet={tile === 'quiet'}
+  class:quiet={quiet || tile === 'quiet'}
+  class:warn={tone === 'warn'}
+  class:hero
   data-icon={name}
   aria-hidden="true"
-  style:width={tile ? `${side / 16}rem` : `${side}px`}
-  style:height={tile ? `${side / 16}rem` : `${side}px`}
+  style:width={hero || tile ? undefined : `${side}px`}
+  style:height={hero || tile ? undefined : `${side}px`}
 >
   <Icon size={drawn} aria-hidden="true" />
 </span>
@@ -44,7 +63,10 @@
     background: var(--accent-soft);
     color: var(--accent-link);
   }
+  /* 44 px beside words, and larger only by what its icon grows */
   .tile {
+    width: calc(var(--icon-md) + 24px);
+    height: calc(var(--icon-md) + 24px);
     border-radius: var(--r-md);
   }
   .tile > :global(svg.lucide) {
@@ -52,9 +74,31 @@
     width: var(--icon-md);
     height: var(--icon-md);
   }
+  .tile.quiet {
+    width: calc(var(--icon-md) + 16px);
+    height: calc(var(--icon-md) + 16px);
+  }
   .quiet {
     background: var(--surface-2);
     color: var(--text-muted);
+  }
+  .warn {
+    background: var(--warn-soft);
+    color: var(--warn);
+  }
+  .hero {
+    width: 96px;
+    height: 96px;
+  }
+  @media (max-width: 639px) {
+    .hero {
+      width: 72px;
+      height: 72px;
+    }
+    .hero > :global(svg.lucide) {
+      width: 32px;
+      height: 32px;
+    }
   }
   .pulse {
     animation: breathe var(--dur-pulse) var(--ease-standard) infinite;

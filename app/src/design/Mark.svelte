@@ -44,6 +44,8 @@
       | 'value'
       | 'favourite'
       | 'ambiguous'
+      | 'picked'
+      | 'period'
       | 'band'
       | 'you-tall'
       | 'dot'
@@ -52,7 +54,7 @@
     letter?: string;
     /** `you` on a map: with a halo. `voice` in a list: a disc as big as its row's controls. */
     large?: boolean;
-    /** `you` and `you-range` that are not compared: hollow and dashed. */
+    /** `you`, `you-range` and `session` that are not compared: hollow and dashed. */
     hollow?: boolean;
     x?: number;
     y?: number;
@@ -66,7 +68,7 @@
     preset?: 'masc' | 'andro' | 'fem' | 'goal' | 'none';
     /** `band`: as wide as its box. */
     block?: boolean;
-    /** `dot`: its radius. */
+    /** `dot`, and `session` in a chart (the latest is the larger): its radius. */
     r?: number;
     /** `dot-off`: past the scale upward (1) or downward (-1). */
     way?: 1 | -1;
@@ -119,6 +121,15 @@
   />
 {:else if kind === 'start' && inChart}
   <path {...rest} class="past" d="M{x} {y! - 7}l7 7l-7 7l-7 -7Z" />
+{:else if kind === 'start-line' && inChart && width}
+  <line
+    {...rest}
+    class="start-line across"
+    x1={x}
+    x2={x! + width}
+    y1={y}
+    y2={y}
+  />
 {:else if kind === 'start-line' && inChart}
   <line
     {...rest}
@@ -193,6 +204,45 @@
     <circle class="voice" cx="50%" cy="50%" r="47.3%" />
     <text class="big" x="50%" y="50%" text-anchor="middle">{letter}</text>
   </svg>
+{:else if kind === 'female' && inChart}
+  <circle {...rest} class="female" cx={x} cy={y} r="4" />
+{:else if kind === 'male' && inChart}
+  <path {...rest} class="male" d="M{x} {y! - 5}l4.75 8.5h-9.5Z" />
+{:else if kind === 'session' && inChart}
+  <circle {...rest} class={['dot', hollow && 'other']} cx={x} cy={y} {r} />
+{:else if kind === 'picked'}
+  <circle {...rest} class="picked" cx={x} cy={y} r="10" />
+{:else if (kind === 'inside' || kind === 'other-mic') && inChart}
+  <circle
+    {...rest}
+    class={['hollow', kind === 'other-mic' && 'dash']}
+    cx={x}
+    cy={y}
+    r="6"
+  />
+{:else if kind === 'outside' && inChart}
+  <circle {...rest} class="dot" cx={x} cy={y} r="6" />
+{:else if kind === 'other-mic-session' && inChart}
+  <rect
+    {...rest}
+    class="hollow dash"
+    x={x! - 6}
+    y={y! - 6}
+    width="12"
+    height="12"
+  />
+{:else if kind === 'not-compared' && inChart}
+  <rect
+    {...rest}
+    class="not-compared quiet"
+    x={x! - 5}
+    y={y! - 5}
+    width="10"
+    height="10"
+    rx="2"
+  />
+{:else if kind === 'period'}
+  <rect {...rest} class="period" {x} {y} {width} {height} />
 {:else if kind === 'you'}
   <svg width="10" height="10" viewBox="-5 -5 10 10" aria-hidden="true">
     <path class="you" d="M0 -5L5 0L0 5L-5 0Z" />
@@ -459,6 +509,32 @@
   }
   .leader-end {
     fill: var(--text);
+  }
+  .across {
+    stroke-width: 1.5;
+  }
+  .dot {
+    fill: var(--accent-data);
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .dot.other {
+    fill: var(--surface);
+    stroke: var(--text-muted);
+    stroke-dasharray: 3 2;
+  }
+  .picked {
+    fill: none;
+    stroke: var(--accent-data);
+    stroke-width: 2;
+  }
+  .quiet {
+    opacity: 0.8;
+    pointer-events: none;
+  }
+  .period {
+    fill: var(--accent-soft);
+    fill-opacity: 0.5;
   }
   .dots {
     fill: none;

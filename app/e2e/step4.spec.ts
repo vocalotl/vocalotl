@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fixture } from './support/fixture';
+import { seed as seedAt, SIX as SIX_AT } from './support/seed';
 
 const DAY = 86_400_000;
 
@@ -138,6 +139,11 @@ test('progress charts: points, target band, trend, tooltip, keyboard', async ({ 
   await page.goto('./#/progress');
   await expect(page.getByTestId('target-scale')).toBeVisible();
   await expect(page.getByTestId('target-pitch')).toBeVisible();
+  // a wash, not the black an unstyled shape would be
+  await expect(page.getByTestId('target-pitch')).not.toHaveCSS(
+    'fill',
+    'rgb(0, 0, 0)',
+  );
   await page.reload();
   await expect(page.getByTestId('target-scale')).toBeVisible();
 
@@ -213,19 +219,20 @@ test('your recording on the result screen: a waveform you can scrub, with the pl
   const slider = wave.getByRole('slider', {
     name: 'Position in your recording',
   });
+  const scrub = wave.locator('.scrub');
   await expect(slider).toHaveAttribute('aria-valuemax', '20');
   const ring = wave.locator('button.ring'); // its name flips between Play and Stop
   // scrubbing from a stopped recording starts it at that point
-  const b = (await slider.boundingBox())!;
+  const b = (await wave.locator('.scrub').boundingBox())!;
   await page.mouse.click(b.x + b.width * 0.25, b.y + b.height / 2);
   await expect(ring).toHaveAttribute('data-state', 'playing');
   await expect
-    .poll(async () => Number(await slider.getAttribute('data-pos')))
+    .poll(async () => Number(await scrub.getAttribute('data-pos')))
     .toBeGreaterThan(0.2);
   // scrub to the middle with the pointer while it plays
   await page.mouse.click(b.x + b.width * 0.5, b.y + b.height / 2);
   await expect
-    .poll(async () => Number(await slider.getAttribute('data-pos')))
+    .poll(async () => Number(await scrub.getAttribute('data-pos')))
     .toBeGreaterThan(0.45);
   const ringP = () => ring.getAttribute('data-progress').then(Number);
   await expect.poll(ringP).toBeGreaterThan(0.45);
@@ -234,7 +241,7 @@ test('your recording on the result screen: a waveform you can scrub, with the pl
   await slider.focus();
   await page.keyboard.press('Home');
   await expect
-    .poll(async () => Number(await slider.getAttribute('data-pos')))
+    .poll(async () => Number(await scrub.getAttribute('data-pos')))
     .toBeLessThan(0.15);
   // a session with no recording says so
   await page.getByRole('link', { name: 'Progress' }).first().click();
@@ -339,3 +346,74 @@ test('a take that cannot be saved says so, with the error name', async ({ page }
     { timeout: 90_000 },
   );
 });
+
+for (const width of [320, 390]) {
+  for (const text of [100, 200]) {
+    test(`progress charts at ${width} px, ${text} % text: no group mark lies on a label`, async ({ page }) => {
+      const now = Date.parse('2026-12-01T12:00:00Z'); // a date label falls at the right end of the axis
+      await page.setViewportSize({ width, height: 900 });
+      await page.clock.setFixedTime(now);
+      await page.addInitScript((size) => {
+        addEventListener('DOMContentLoaded', () => {
+          document.documentElement.style.fontSize = `${size}%`;
+        });
+      }, text);
+      await seedAt(page, SIX_AT, now);
+      await page.goto('./#/progress');
+      await expect(page.getByTestId('pt-scale')).toHaveCount(6);
+      for (const kind of ['pitch', 'scale']) {
+        const chart = page.getByTestId(`chart-${kind}`);
+        await expect(chart.getByTestId(`group-female-${kind}`)).toBeVisible();
+        await expect(chart.getByTestId(`group-male-${kind}`)).toBeVisible();
+        const covered = await chart.locator('.plot > svg').evaluate((svg) => {
+          const box = (e: Element) => e.getBoundingClientRect();
+          const on = (a: DOMRect, b: DOMRect) =>
+            a.left < b.right &&
+            b.left < a.right &&
+            a.top < b.bottom &&
+            b.top < a.bottom;
+          const marks = [...svg.querySelectorAll('[data-testid^="group-"]')];
+          return [...svg.querySelectorAll('text')].flatMap((t) =>
+            marks
+              .filter((m) => on(box(m), box(t)))
+              .map((m) => `${m.getAttribute('data-testid')}: ${t.textContent}`),
+          );
+        });
+        expect(covered).toEqual([]);
+      }
+    });
+  }
+}
+
+test('the progress charts make room for larger text that arrives after they are drawn', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await seedAt(page, SIX_AT);
+  await page.goto('./#/progress');
+  const plot = page.getByTestId('chart-pitch').locator('.plot > svg > g');
+  await expect(plot).toHaveAttribute('transform', 'translate(40 14)');
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await expect(plot).toHaveAttribute('transform', 'translate(80 14)');
+});
+
+for (const font of ['app', 'wide'] as const)
+  test(`at 320 px and 200 % text a session row keeps its date beside the text mark, ${font} font`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await seedAt(page, SIX_AT);
+    // there before anything is styled, as a user's own setting is: a rem container query is not asked again
+    await page.addInitScript((wide) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const s = document.documentElement.style;
+        s.fontSize = '200%';
+        if (wide)
+          for (const v of ['--font-sans', '--font-display'])
+            s.setProperty(v, '"DejaVu Sans"');
+      });
+    }, font === 'wide');
+    await page.goto('./#/progress');
+    const row = page.getByTestId('session-row').first();
+    const mark = (await row.locator('.pmark').boundingBox())!;
+    const date = (await row.locator('.main-t').boundingBox())!;
+    const box = (await row.boundingBox())!;
+    expect(date.x).toBeGreaterThan(mark.x + mark.width);
+    expect(date.x + date.width).toBeLessThanOrEqual(box.x + box.width);
+  });

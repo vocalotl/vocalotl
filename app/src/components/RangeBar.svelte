@@ -1,5 +1,6 @@
 <script lang="ts">
   // Likely range of one cue (the middle 90 % of the model's reference voices) with this recording marked.
+  import LikelyRange from '../design/LikelyRange.svelte';
   import { posOf } from '../lib/perception';
   let {
     range,
@@ -15,87 +16,16 @@
     name: string;
   } = $props();
   const pct = (v: number) => ((v - range.min) / (range.max - range.min)) * 100;
-  const l = $derived(pct(range.lo));
-  const h = $derived(pct(range.hi));
-  const has = $derived(Number.isFinite(value));
 </script>
 
-<div
-  class="qrange"
-  role="img"
-  aria-label="{name}: likely range {rangeText[0]} to {rangeText[1]}.{has ? ` This recording: ${text}.` : ''}"
->
-  <span class="rail"></span>
-  <span class="span" style="left:{l}%;width:{h - l}%"></span>
-  {#if has}
-    <span class="you" style="left:{posOf(range, value)}%"></span>
-  {/if}
-  <span class="ends">
-    <span class="lbl lo" style:--at="{l}%">{rangeText[0]}</span>
-    <span class="lbl hi" style:--at="{100 - h}%">{rangeText[1]}</span>
-  </span>
-</div>
-
-<style>
-  .qrange {
-    container-type: inline-size;
-    position: relative;
-    min-width: 0;
-  }
-  .rail {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 8px;
-    height: 8px;
-    border-radius: var(--r-full);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-  }
-  .span {
-    position: absolute;
-    top: 8px;
-    height: 8px;
-    border-radius: var(--r-full);
-    background: var(--accent-data);
-    opacity: 0.55;
-  }
-  .you {
-    position: absolute;
-    top: 2px;
-    width: 4px;
-    height: 20px;
-    margin-left: -2px;
-    border-radius: 2px;
-    background: var(--text);
-  }
-  /* as tall as its words, so large text makes its own room */
-  .ends {
-    display: block;
-    position: relative;
-    height: calc(22px + 1.6em);
-    font-size: var(--fs-xs);
-  }
-  .lbl {
-    position: absolute;
-    top: 22px;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .lo {
-    left: var(--at);
-  }
-  .hi {
-    right: var(--at);
-  }
-  /* large text on a narrow screen: the two numbers go to the ends, clear of each other */
-  @container (max-width: 16rem) {
-    .lo {
-      left: 0;
-    }
-    .hi {
-      right: 0;
-    }
-  }
-</style>
+<LikelyRange
+  lo={pct(range.lo)}
+  hi={pct(range.hi)}
+  you={Number.isFinite(value) ? posOf(range, value) : undefined}
+  ends={rangeText}
+  summary="{name}: likely range {rangeText[0]} to {rangeText[1]}.{Number.isFinite(
+    value,
+  )
+    ? ` This recording: ${text}.`
+    : ''}"
+/>

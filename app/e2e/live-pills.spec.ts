@@ -48,9 +48,9 @@ const watch = (page: Page) =>
     const q = (id: string) => document.querySelector(`[data-testid="${id}"]`);
     const WORDS: Record<string, [string, string, string]> = {
       // pill word: its arrow, its colour, what a screen reader is told
-      Below: ['arrow-down', 'out', 'Below range'],
-      Above: ['arrow-up', 'out', 'Above range'],
-      'In range': ['circle-check', 'in', 'In range'],
+      Below: ['arrow-down', 'warn', 'Below range'],
+      Above: ['arrow-up', 'warn', 'Above range'],
+      'In range': ['circle-check', 'ok', 'In range'],
     };
     const look = () => {
       const bad = (what: string) => w.__bad.push(what);
@@ -98,7 +98,7 @@ const watch = (page: Page) =>
         return;
       }
       const at = Number(/^M([\d.]+)/.exec(mark!.getAttribute('d')!)![1]);
-      const usual = lane!.querySelector('svg[role=img] rect[stroke]')!;
+      const usual = lane!.querySelector('svg[role=img] rect.usual')!;
       const lo = Number(usual.getAttribute('x'));
       const hi = lo + Number(usual.getAttribute('width'));
       const where =

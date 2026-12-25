@@ -67,3 +67,7 @@ jobs:
           BIN=$(find "$PWD" -type f -perm -u+x -name vocalotl-cues -path '*release*' | head -1)
           node bench/apppipeline/alignstudy.mjs work "$BIN" cmudict.dict | tee study.md
           cat study.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Skipped words and differing outcomes (analysis only)
+        run: |
+          BIN=$(find "$PWD" -type f -perm -u+x -name vocalotl-cues -path '*release*' | head -1)
+          node bench/apppipeline/skipwords.mjs work "$BIN" cmudict.dict

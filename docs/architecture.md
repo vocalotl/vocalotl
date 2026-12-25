@@ -61,19 +61,19 @@ A noise limit comes from a study whose result is a document. Its entry in `measu
 
 ## Rules
 
-| Rule                                                 | Enforced by                                                                                                                                                                                                                  |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The scripts read the same values as the frozen model | test: `measures.py` against the frozen `bench/m3/features.py`, every map voice, all seven, blanks included                                                                                                                   |
-| The app and the batch measure the same thing         | test: one recording, clean and with hum, through `dsp.wasm` and through `crates/pipeline`; all seven agree within stated limits (`app/src/lib/m3cues.test.ts`, there already). It takes its field names from `measures.json` |
-| Generated files are current                          | `build.py --check` in CI: rebuild and compare bytes                                                                                                                                                                          |
-| Heard as belongs to the values shown                 | `heard.json` holds a hash of its inputs; `build.py` stops if it differs                                                                                                                                                      |
-| Files have the expected shape                        | `parseVoices` and `parseAnalysis`: exact keys, equal lengths, finite numbers; empty only where the measurement allows it. Run in tests on the built files, and in the app when loading                                       |
-| The app reads no raw data                            | `data/check_layers.py` in CI: files under `app/` may name only the paths of layer 4, and no raw field names                                                                                                                  |
-| No new hand-made field picks                         | same script: raw field names outside `measures.*`, crates and the listed finished studies fail                                                                                                                               |
-| No typed copies of limits and presets                | same script: it looks for their current values in the script and template parts of `app/src` (no styles, no tests), as numbers and in text. If it needs more than a few exceptions, it is dropped and review takes over      |
-| Frozen files stay                                    | `bench/test_pins.py`: every pin that matches today must still match. Finished studies are history: not edited, not read by the app                                                                                           |
+| Rule                                                 | Enforced by                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The scripts read the same values as the frozen model | test: `measures.py` against the frozen `bench/m3/features.py`, every map voice, all seven, blanks included                                                                                                                                                                                                                                              |
+| The app and the batch measure the same thing         | test: one recording, clean and with hum, through `dsp.wasm` and through `crates/pipeline`; all seven agree within stated limits (`app/src/lib/m3cues.test.ts`, there already). It takes its field names from `measures.json`                                                                                                                            |
+| Generated files are current                          | `build.py --check` in CI: rebuild and compare bytes                                                                                                                                                                                                                                                                                                     |
+| Heard as belongs to the values shown                 | `heard.json` holds a hash of its inputs; `build.py` stops if it differs                                                                                                                                                                                                                                                                                 |
+| Files have the expected shape                        | `parseVoices` and `parseAnalysis`: exact keys, equal lengths, finite numbers; empty only where the measurement allows it. Run in tests on the built files, and in the app when loading                                                                                                                                                                  |
+| The app reads no raw data                            | `data/check_layers.py` in CI: files under `app/` may name only the paths of layer 4, and no raw field names                                                                                                                                                                                                                                             |
+| No new hand-made field picks                         | same script: raw field names outside `measures.*`, crates and the listed finished studies fail                                                                                                                                                                                                                                                          |
+| No typed copies of limits and presets                | same script: in the script and template parts of `app/src` (no styles, no tests) it looks for the current noise limits and recording-check limits, and for two values of one preset set within three lines, as numbers and in text. Very common numbers are not looked for. If it needs more than a few exceptions, it is dropped and review takes over |
+| Frozen files stay                                    | `bench/test_pins.py`: every pin that matches today must still match; the ones that had moved on are listed in it. Finished studies are history: not edited, not read by the app                                                                                                                                                                         |
 
-Test rows of the split are skipped before their values are read, as now.
+Every exception of these two checks names one file and says why; one that has nothing left to except fails. Test rows of the split are skipped before their values are read, as now.
 
 **The app aligns differently from the batch, on purpose.** A person's reading needs the aligner's robust word graph (skips, repeats, other sounds); the pipeline aligns strictly when every word is known. With one alignment for both, the two paths agree to rounding. As used, measured on 55 public development readings (VCTK and LibriSpeech, `.github/workflows/app-pipeline-takes.yml`, `bench/apppipeline`; absolute differences in the model's units, as a share of one take's error):
 
@@ -101,6 +101,30 @@ The typical reading differs by little; single readings differ by up to 1.4 times
 | A voice corrected, its Heard as not                     | The hash in `heard.json`                                                                                                                                                             |
 
 What it does not catch: a wrong sentence without a number, typed evidence figures, and very common numbers (such as 2 or 20) typed again. Those stay with review.
+
+## Deletes and the cloud
+
+With Google Drive on, a browser and Drive hold the same items: sessions, recordings and the goal. **Something missing is unknown, never deleted**: a row that is damaged or lost, a recording stripped by an export or never downloaded removes nothing anywhere. Drive loses an item only through a delete the person made, recorded in the same transaction as the removal (store `marks`; for the goal, a note in its place) and carried out by the next sync, before anything else.
+
+| The person                                         | Recorded                      | In Drive                                    | On other devices                 |
+| -------------------------------------------------- | ----------------------------- | ------------------------------------------- | -------------------------------- |
+| deletes a session                                  | delete: session and recording | both files become delete markers            | removed                          |
+| deletes a recording                                | delete: recording             | its file becomes a delete marker            | recording removed, session stays |
+| removes the goal                                   | delete: goal                  | delete marker, unless a newer goal is there | removed, unless set again since  |
+| imports a backup                                   | restore: what was added       | a marker older than the import is replaced  | pulled                           |
+| “Delete recordings” on this device                 | nothing                       | nothing changes; the link stays             | nothing changes                  |
+| “Delete recordings” in Drive, or one from its list | nothing: done at once         | marker “Drive copy only”                    | copies stay and stop syncing     |
+| “Delete everything”                                | nothing: done at once         | every file removed, if signed in            | upload again at their next sync  |
+
+What a sync does with one session, once the recorded deletes are carried out (`decide`; recordings follow the same lines):
+
+| Here          | Drive: none | Drive: a copy                                       | Delete marker                 | “Drive copy only” marker              |
+| ------------- | ----------- | --------------------------------------------------- | ----------------------------- | ------------------------------------- |
+| nothing       | nothing     | pull                                                | nothing                       | nothing                               |
+| a damaged row | nothing     | pull                                                | remove                        | stays                                 |
+| a row         | upload      | upload or pull the side that changed; both: Drive's | remove, unless imported since | stays; uploads if chosen again (Move) |
+
+A pull never removes a recording, looks at the row again in the transaction that writes it, and a recording in Drive whose row lost its link gets it back. The order of a delete and an import on two devices comes from their clocks. Drive has no compare-and-swap, so two devices writing the same item in the same seconds are not ordered; a delete marker wins over a second file of its item.
 
 ## What goes
 

@@ -352,12 +352,14 @@
           {#each nearRows as n (n.j)}
             {@const j = n.j}
             <Row as="li" short flush>
-              {#snippet lead()}
-                <ClipButton
-                  clip={reference.clip?.[j] ?? ''}
-                  what={`${n.f0}, ${resonance} ${n.scale}`}
-                />
-                {@render marker(reference.label[j] === 'F')}
+              {#snippet picture()}
+                <span class="start">
+                  <ClipButton
+                    clip={reference.clip?.[j] ?? ''}
+                    what={`${n.f0}, ${resonance} ${n.scale}`}
+                  />
+                  {@render marker(reference.label[j] === 'F')}
+                </span>
               {/snippet}
               {#snippet words()}
                 <b class="num">{n.f0} · {n.scale}</b>
@@ -530,5 +532,11 @@
   }
   :global(.sheet) .heard {
     gap: var(--sp-1);
+  }
+  .start {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-icon);
   }
 </style>

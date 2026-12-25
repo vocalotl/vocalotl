@@ -393,7 +393,6 @@
   .play {
     display: flex;
     margin-left: auto;
-    white-space: nowrap;
   }
   .sets {
     display: grid;

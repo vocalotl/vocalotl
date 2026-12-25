@@ -9,55 +9,14 @@
     "hover-style": 1,
     "typed-space": 3
   },
-  "components/Analysing.svelte": {
-    "typed-size": 1
-  },
-  "components/CalendarStrip.svelte": {
-    "raw-control": 1,
-    "look": 23,
-    "hover-style": 3,
-    "typed-type": 1,
-    "typed-radius": 2,
-    "typed-space": 2,
-    "unstyled-class": 1
-  },
   "components/ClaimMark.svelte": {
     "look": 6
   },
   "components/ClaimsHow.svelte": {
     "look": 9
   },
-  "components/ComparePanel.svelte": {
-    "look": 7,
-    "typed-space": 1,
-    "typed-size": 2
-  },
   "components/DeleteEverythingDialog.svelte": {
     "look": 3
-  },
-  "components/DistStrip.svelte": {
-    "look": 19,
-    "typed-type": 2
-  },
-  "components/DriveChip.svelte": {
-    "raw-control": 1,
-    "look": 10
-  },
-  "components/ErrorMessage.svelte": {
-    "look": 1
-  },
-  "components/FirstUse.svelte": {
-    "raw-control": 1,
-    "look": 9,
-    "typed-size": 2
-  },
-  "components/History.svelte": {
-    "raw-control": 2,
-    "look": 25,
-    "hover-style": 5,
-    "typed-size": 2,
-    "typed-breakpoint": 1,
-    "text-switch": 1
   },
   "components/Home.svelte": {
     "raw-control": 1,
@@ -89,65 +48,11 @@
     "look": 7,
     "typed-radius": 1
   },
-  "components/Live.svelte": {
-    "raw-control": 4,
-    "raw-primitive": 2,
-    "look": 66,
-    "hover-style": 3,
-    "typed-radius": 1,
-    "typed-shadow": 1,
-    "typed-space": 1,
-    "typed-size": 1
-  },
-  "components/LiveBandDefs.svelte": {
-    "look": 5
-  },
-  "components/LiveDock.svelte": {
-    "raw-control": 1,
-    "raw-primitive": 1,
-    "look": 2,
-    "typed-size": 1
-  },
-  "components/LiveDots.svelte": {
-    "look": 13,
-    "typed-type": 2
-  },
-  "components/LiveLane.svelte": {
-    "look": 23,
-    "typed-type": 1,
-    "typed-size": 2,
-    "text-switch": 1
-  },
-  "components/LiveShell.svelte": {
-    "look": 2,
-    "typed-space": 3
-  },
-  "components/LiveSwatch.svelte": {
-    "look": 9,
-    "typed-shadow": 4
-  },
-  "components/LiveTargetSheet.svelte": {
-    "raw-control": 4,
-    "look": 52,
-    "typed-type": 1,
-    "typed-space": 4,
-    "typed-size": 1
-  },
-  "components/LiveTrace.svelte": {
-    "look": 27,
-    "typed-type": 2
-  },
   "components/MapPlot.svelte": {
     "raw-control": 1
   },
   "components/NcIcon.svelte": {
     "look": 1
-  },
-  "components/NotSaved.svelte": {
-    "look": 20,
-    "typed-shadow": 1,
-    "typed-space": 1,
-    "typed-size": 1
   },
   "components/PerceptionCard.svelte": {
     "look": 40,
@@ -164,44 +69,6 @@
     "typed-breakpoint": 1,
     "text-switch": 1
   },
-  "components/Progress.svelte": {
-    "raw-control": 1,
-    "look": 14,
-    "typed-space": 1,
-    "typed-size": 2
-  },
-  "components/PullBar.svelte": {
-    "look": 9,
-    "typed-radius": 1,
-    "typed-space": 2
-  },
-  "components/RangeBar.svelte": {
-    "look": 11,
-    "typed-radius": 1,
-    "typed-space": 1
-  },
-  "components/Reading.svelte": {
-    "raw-control": 2,
-    "drawn-mark": 2,
-    "look": 55,
-    "hover-style": 2,
-    "typed-colour": 2,
-    "typed-type": 2,
-    "typed-motion": 2,
-    "typed-space": 2,
-    "typed-size": 5,
-    "text-switch": 2
-  },
-  "components/RecordingChecks.svelte": {
-    "raw-control": 2,
-    "look": 18,
-    "typed-size": 1,
-    "typed-breakpoint": 1,
-    "text-switch": 1
-  },
-  "components/SessionPage.svelte": {
-    "look": 8
-  },
   "components/Settings.svelte": {
     "raw-control": 6,
     "look": 31,
@@ -209,55 +76,9 @@
     "typed-shadow": 1,
     "typed-size": 2
   },
-  "components/SinceCard.svelte": {
-    "raw-control": 1,
-    "look": 1
-  },
-  "components/SoundCheck.svelte": {
-    "look": 43,
-    "typed-type": 1,
-    "typed-size": 7,
-    "text-switch": 3
-  },
-  "components/Sparkline.svelte": {
-    "look": 12
-  },
   "components/StartCard.svelte": {
     "drawn-mark": 2,
     "look": 5
-  },
-  "components/StatusLine.svelte": {
-    "look": 3
-  },
-  "components/StorageDecisions.svelte": {
-    "headless-import": 1,
-    "look": 30,
-    "typed-space": 2,
-    "typed-size": 2
-  },
-  "components/TimeChart.svelte": {
-    "raw-control": 1,
-    "look": 65,
-    "typed-type": 1,
-    "typed-motion": 1
-  },
-  "components/VoiceQuality.svelte": {
-    "look": 21,
-    "typed-space": 1,
-    "text-switch": 1
-  },
-  "components/VoiceQualityProgress.svelte": {
-    "raw-control": 1,
-    "look": 25,
-    "typed-type": 1,
-    "typed-size": 3
-  },
-  "components/Waveform.svelte": {
-    "raw-control": 2,
-    "look": 10,
-    "hover-style": 1,
-    "typed-radius": 1,
-    "typed-space": 1
   },
   "components/accuracy/AboutTests.svelte": {
     "raw-control": 1,

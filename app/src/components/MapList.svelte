@@ -322,8 +322,10 @@
       <ul class="vrows">
         {#if user}
           <Row as="li" short flush data-testid="list-you">
-            {#snippet lead()}
-              <span class="youm"><Mark kind="you" /></span>
+            {#snippet picture()}
+              <span class="start">
+                <span class="youm"><Mark kind="you" /></span>
+              </span>
             {/snippet}
             {#snippet words()}
               <b class="num"
@@ -347,17 +349,19 @@
         {/if}
         {#each rows as r (r.i)}
           <Row as="li" short flush data-testid="list-row">
-            {#snippet lead()}
-              {#if r.clip}
-                <ClipButton
-                  clip={r.clip}
-                  what="{r.f0.toFixed(0)} Hz, resonance {resPct(r.scale)} %"
-                />
-              {:else}
-                <span class="noclip muted" aria-hidden="true"
-                  ><VolumeX size={20}
-                /></span>
-              {/if}
+            {#snippet picture()}
+              <span class="start">
+                {#if r.clip}
+                  <ClipButton
+                    clip={r.clip}
+                    what="{r.f0.toFixed(0)} Hz, resonance {resPct(r.scale)} %"
+                  />
+                {:else}
+                  <span class="noclip muted" aria-hidden="true"
+                    ><VolumeX size={20}
+                  /></span>
+                {/if}
+              </span>
             {/snippet}
             {#snippet words()}
               <b class="num"
@@ -505,5 +509,11 @@
   }
   .hic {
     display: grid;
+  }
+  .start {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-icon);
   }
 </style>

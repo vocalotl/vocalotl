@@ -80,10 +80,15 @@
       <ol>
         {#each rows as r (r.i)}
           <Row as="li" short flush>
-            {#snippet lead()}
-              <ClipButton clip={r.clip} what="{r.f0} Hz, resonance {r.scale}" />
-              <Mark kind={r.female ? 'female' : 'male'} />
-              <span class="sr-only">{r.female ? 'Female' : 'Male'}</span>
+            {#snippet picture()}
+              <span class="start">
+                <ClipButton
+                  clip={r.clip}
+                  what="{r.f0} Hz, resonance {r.scale}"
+                />
+                <Mark kind={r.female ? 'female' : 'male'} />
+                <span class="sr-only">{r.female ? 'Female' : 'Male'}</span>
+              </span>
             {/snippet}
             {#snippet words()}
               <b class="num">{r.f0} Hz · {r.scale}</b>
@@ -119,5 +124,11 @@
     .locate {
       display: none;
     }
+  }
+  .start {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-icon);
   }
 </style>

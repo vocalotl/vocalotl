@@ -55,7 +55,7 @@ describe('trace', () => {
     const line = container.querySelector('path[data-run]')!;
     for (const name of ['Masc', 'Andro', 'Fem']) {
       const text = screen.getByText(name);
-      expect(text).toHaveClass('h');
+      expect(text).toHaveClass('note', 'thin');
       for (const drawn of [line, marker])
         expect(
           drawn.compareDocumentPosition(text) &
@@ -288,7 +288,7 @@ describe('trace axis', () => {
       },
     }).container;
     const label = c.querySelector('[data-testid=start-label]')!;
-    expect(label).toHaveClass('h');
+    expect(label).toHaveClass('note', 'thin');
     const line = [...c.querySelectorAll('path[data-run]')].at(-1)!;
     expect(
       line.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,

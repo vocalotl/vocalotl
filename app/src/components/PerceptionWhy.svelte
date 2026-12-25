@@ -26,6 +26,7 @@
   import { LEFT_OUT_BAND } from '../lib/measures';
   import {
     NO_ESTIMATE,
+    TOO_SHORT,
     CUES,
     PULL_WORDS,
     effectWords,
@@ -150,14 +151,15 @@
     </Card>
   {/if}
 
-  {#if view?.kind === 'band' || view?.kind === 'noise' || view?.kind === 'vowels'}
+  {#if view?.kind === 'band' || view?.kind === 'noise' || view?.kind === 'vowels' || view?.kind === 'short'}
+    {@const why = view.kind === 'short' ? TOO_SHORT : NO_ESTIMATE[view.kind]}
     <Card
       as="section"
       aria-labelledby="cb"
       data-testid="perception-{view.kind}"
     >
-      <h2 id="cb">No estimate: {NO_ESTIMATE[view.kind].title.toLowerCase()}</h2>
-      <p class="line">{NO_ESTIMATE[view.kind].text}</p>
+      <h2 id="cb">No estimate: {why.title.toLowerCase()}</h2>
+      <p class="line">{why.text}</p>
     </Card>
   {/if}
 

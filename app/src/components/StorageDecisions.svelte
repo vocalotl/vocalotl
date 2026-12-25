@@ -3,13 +3,15 @@
   // recordings, Keep progress, Where to store. One card and one heading each, always in this order; the place applies to
   // both kinds of data and is dimmed while both switches are off. A cloud destination is one more row under "Cloud
   // storage" (the group is absent when the build has none). Shared by "Before you record" and, later, Settings.
-  import { RadioGroup } from 'bits-ui';
   import HardDrive from '@lucide/svelte/icons/hard-drive';
   import Cloud from '@lucide/svelte/icons/cloud';
   import Switch from '../design/Switch.svelte';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
   import Badge from '../design/Badge.svelte';
+  import Choice from '../design/Choice.svelte';
+  import Notice from '../design/Notice.svelte';
+  import Title from '../design/Title.svelte';
   import type { StorageDestination } from '../lib/destination';
   import { isFramed } from '../lib/framed';
 
@@ -45,6 +47,16 @@
     ['connected', 'offline'].includes(d.status().state);
   let signErr = $state('');
   let signing = $state(false);
+  // one radio group: what is on this device first, then the cloud
+  const places = $derived(
+    [...local, ...cloud].map((d) => ({
+      id: d.id,
+      name: d.displayName,
+      text: compact ? undefined : BLURB[d.id],
+      heading: !compact && d === cloud[0] ? 'Cloud storage' : undefined,
+      dest: d,
+    })),
+  );
   async function signIn(d: StorageDestination) {
     signErr = '';
     signing = true;
@@ -59,11 +71,11 @@
 </script>
 
 <Card as="section" pad="even" aria-labelledby="{idPrefix}-rec">
-  <div class="dec decrow">
+  <div class="decrow">
     <div class="t">
-      <h2 id="{idPrefix}-rec">Keep recordings</h2>
+      <Title size="section" id="{idPrefix}-rec">Keep recordings</Title>
       {#if !compact}
-        <p>Save your recordings to play them later.</p>
+        <p class="small muted">Save your recordings to play them later.</p>
       {/if}
     </div>
     <Switch bind:checked={keepRecordings} labelledby="{idPrefix}-rec" />
@@ -71,11 +83,11 @@
 </Card>
 
 <Card as="section" pad="even" aria-labelledby="{idPrefix}-prog">
-  <div class="dec decrow">
+  <div class="decrow">
     <div class="t">
-      <h2 id="{idPrefix}-prog">Keep progress</h2>
+      <Title size="section" id="{idPrefix}-prog">Keep progress</Title>
       {#if !compact}
-        <p>Save your results to track changes over time.</p>
+        <p class="small muted">Save your results to track changes over time.</p>
       {/if}
     </div>
     <Switch bind:checked={keepProgress} labelledby="{idPrefix}-prog" />
@@ -86,91 +98,72 @@
   as="section"
   pad="even"
   aria-labelledby="{idPrefix}-where"
-  class={none ? 'off' : undefined}
   data-testid="where-card"
+  data-off={none || undefined}
 >
   <div class="dec">
-    <h2 id="{idPrefix}-where">Where to store</h2>
+    <Title size="section" id="{idPrefix}-where">Where to store</Title>
     {#if none}
-      <p id="{idPrefix}-why">Turn on Keep recordings or Keep progress first.</p>
+      <p id="{idPrefix}-why" class="small muted">
+        Turn on Keep recordings or Keep progress first.
+      </p>
     {/if}
-    <RadioGroup.Root
-      bind:value={destinationId}
+    <Choice
+      look="card"
+      options={places}
+      value={destinationId}
+      onpick={(id) => (destinationId = id)}
       disabled={none}
-      class="choices"
       aria-labelledby="{idPrefix}-where"
       aria-describedby={none ? `${idPrefix}-why` : undefined}
     >
-      {#each local as d (d.id)}
-        <div class="cbox" class:sel={destinationId === d.id}>
-          <RadioGroup.Item value={d.id} class="choice">
-            <span class="rd" aria-hidden="true"></span>
-            <span class="body">
-              <b><HardDrive size={18} aria-hidden="true" />{d.displayName}</b>
-              {#if !compact}
-                <span class="d">{BLURB[d.id] ?? ''}</span>
-              {/if}
-            </span>
-          </RadioGroup.Item>
-        </div>
-      {/each}
-      {#if cloud.length}
-        {#if !compact}
-          <div class="grouplabel">Cloud storage</div>
+      {#snippet picture(p)}
+        {#if p.dest.kind === 'local'}
+          <HardDrive size={24} />
+        {:else}
+          <Cloud size={24} />
         {/if}
-        {#each cloud as d (d.id)}
-          <div class="cbox" class:sel={destinationId === d.id}>
-            <RadioGroup.Item value={d.id} class="choice" disabled={none}>
-              <span class="rd" aria-hidden="true"></span>
-              <span class="body">
-                <b><Cloud size={18} aria-hidden="true" />{d.displayName}</b>
-                {#if !compact}
-                  <span class="d">{BLURB[d.id] ?? ''}</span>
-                {/if}
-              </span>
-            </RadioGroup.Item>
-            {#if d.needsConnection}
-              <div class="extra">
-                {#if signedIn(d)}
-                  <!-- Settings (compact): the Drive group right below says it; the badge would repeat it. -->
-                  {#if !compact}
-                    <Badge kind="ok">Signed in</Badge>
-                  {/if}
-                {:else}
-                  <Button
-                    variant={
-                      destinationId === d.id && !none
-                        ? 'primary'
-                        : 'secondary'
-                    }
-                    disabled={none || framed || signing}
-                    onclick={() => signIn(d)}
-                    aria-label="Sign in with Google"
-                    data-testid="sign-in-{d.id}"
-                    >{compact ? 'Sign in' : 'Sign in with Google'}</Button
-                  >
-                  {#if destinationId === d.id && !none && !compact}
-                    <span class="d"
-                      >Recordings stay on this device until you sign in.</span
-                    >
-                  {/if}
-                  {#if framed}
-                    <span class="d" role="alert"
-                      >Open Vocalotl in its own tab to sign in.</span
-                    >
-                  {/if}
-                  {#if signErr}
-                    <span class="d err" role="alert" data-testid="sign-in-error"
-                      >{signErr}</span
-                    >
-                  {/if}
-                {/if}
-              </div>
+      {/snippet}
+      {#snippet after(p)}
+        {@const d = p.dest}
+        <!-- Settings (compact) says "signed in" in the Drive group right below. -->
+        {#if d.kind === 'cloud' && d.needsConnection && !(compact && signedIn(d))}
+          <div class="extra">
+            {#if signedIn(d)}
+              <Badge kind="ok">Signed in</Badge>
+            {:else}
+              <Button
+                variant={
+                  destinationId === d.id && !none
+                    ? 'primary'
+                    : 'secondary'
+                }
+                disabled={none || framed || signing}
+                onclick={() => signIn(d)}
+                aria-label="Sign in with Google"
+                data-testid="sign-in-{d.id}"
+                >{compact ? 'Sign in' : 'Sign in with Google'}</Button
+              >
+              {#if destinationId === d.id && !none && !compact}
+                <span class="small muted"
+                  >Recordings stay on this device until you sign in.</span
+                >
+              {/if}
+              {#if framed}
+                <span class="small muted" role="alert"
+                  >Open Vocalotl in its own tab to sign in.</span
+                >
+              {/if}
+              {#if signErr}
+                <Notice role="alert" data-testid="sign-in-error"
+                  >{signErr}</Notice
+                >
+              {/if}
             {/if}
           </div>
-        {/each}
-      {/if}
-    </RadioGroup.Root>
+        {/if}
+      {/snippet}
+    </Choice>
   </div>
 </Card>
 
@@ -180,123 +173,32 @@
     flex-direction: column;
     gap: var(--sp-3);
   }
-  .dec h2 {
+  p {
     margin: 0;
-    font-size: var(--fs-lg);
   }
-  .dec p {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-  }
+  /* large text on a narrow screen: the switch goes under its words */
   .decrow {
-    flex-direction: row;
-    gap: var(--sp-4);
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: var(--sp-4);
   }
   .t {
-    flex: 1;
+    flex: 1 1 8rem;
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--sp-1);
   }
-  .dec :global(.choices) {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--sp-3);
-    margin: 0;
-  }
-  .grouplabel {
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    color: var(--text-muted);
-    padding-top: var(--sp-1);
-  }
-  .cbox {
-    border: 1.5px solid var(--border-strong);
-    border-radius: var(--r-md);
-    background: var(--surface);
-  }
-  .cbox.sel {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-  :global(.off) .cbox {
-    background: var(--surface-2);
-    border-style: dashed;
-  }
-  :global(.off) .cbox,
-  :global(.off) .cbox :global(.choice) {
-    color: var(--text-muted);
-  }
-  .dec :global(.choice) {
-    display: flex;
-    gap: var(--sp-3);
-    align-items: flex-start;
-    width: 100%;
-    min-height: var(--touch);
-    padding: var(--sp-3) var(--sp-4);
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .dec :global(.choice[data-disabled]) {
-    cursor: not-allowed;
-  }
-  .rd {
-    width: 20px;
-    height: 20px;
-    border-radius: var(--r-full);
-    border: 2px solid var(--border-strong);
-    flex: none;
-    margin-top: 2px;
-    display: grid;
-    place-items: center;
-    background: var(--surface);
-  }
-  :global(.choice[data-state="checked"]) .rd {
-    border-color: var(--accent);
-  }
-  :global(.choice[data-state="checked"]) .rd::after {
-    content: "";
-    width: 10px;
-    height: 10px;
-    border-radius: var(--r-full);
-    background: var(--accent);
-  }
-  .body {
-    display: flex;
-    flex-direction: column;
-  }
-  .body b {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    font-weight: var(--fw-semibold);
-  }
-  .d {
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-  }
-  .err {
-    color: var(--danger);
+  /* one under another at every width */
+  .dec :global([role="radiogroup"]) {
+    grid-template-columns: minmax(0, 1fr);
   }
   .extra {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: var(--sp-2);
-    padding: 0 var(--sp-4) var(--sp-3) calc(var(--sp-4) + 32px);
-  }
-  /* large text on a narrow screen: the switch goes under its words */
-  .decrow {
-    flex-wrap: wrap;
-  }
-  .decrow .t {
-    flex: 1 1 8rem;
+    padding: 0 var(--sp-4);
   }
 </style>

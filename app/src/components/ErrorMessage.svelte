@@ -29,7 +29,7 @@
       <b>{message.title}</b>
     {/if}
     {#if message.fix}
-      <span class="fix">{message.fix}</span>
+      <span class="fix small">{message.fix}</span>
     {/if}
   </Notice>
 </div>
@@ -42,8 +42,5 @@
   b,
   .fix {
     display: block;
-  }
-  .fix {
-    font-size: var(--fs-sm);
   }
 </style>

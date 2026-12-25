@@ -61,6 +61,7 @@
     children?: Snippet;
     [k: string]: unknown;
   } = $props();
+  const anchor = 'a';
   // not derived: it is only worked out by the branches that spread it
   const attrs = () => ({
     ...rest,
@@ -112,7 +113,7 @@
 {:else if part === 'link'}
   <!-- an `a` by itself in a branch would be made as HTML, which draws and links nothing inside an svg -->
   <svelte:element
-    this="a"
+    this={anchor}
     xmlns="http://www.w3.org/2000/svg"
     {...attrs()}
     class="link"
