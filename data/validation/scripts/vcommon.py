@@ -47,11 +47,11 @@ def iter_jsonl(path):
                 yield json.loads(l)
 
 
-def utterance_path(corpus, root, version="v1"):
+def utterance_path(corpus, root, version="v3"):
     return os.path.join(root, f"{corpus}.utterances.{version}.jsonl.gz")
 
 
-def speaker_table(corpus, version="v1"):
+def speaker_table(corpus, version="v3"):
     return {
         r["speaker"]: r
         for r in iter_jsonl(os.path.join(CUES, f"{corpus}.speakers.{version}.jsonl"))

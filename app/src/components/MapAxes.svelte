@@ -2,6 +2,7 @@
 
 <script lang="ts">
   // Grid lines, tick numbers and axis titles of the map plot (parts of its svg).
+  import Axis from '../design/Axis.svelte';
   import type { Box } from '../lib/mapgeom';
   import { tickText } from '../lib/mapplot';
   import { resPct } from '../lib/resonance';
@@ -27,56 +28,44 @@
 </script>
 
 {#each yTicks as t, ti (ti)}
-  <line x1={box.l} x2={right} y1={y(t)} y2={y(t)} class="grid" />
-  <text
+  <Axis part="grid" fixed x1={box.l} x2={right} y1={y(t)} y2={y(t)} />
+  <Axis
+    part="tick"
+    fixed
     x={box.l - 8}
     y={y(t)}
-    class="tick"
     text-anchor="end"
     dominant-baseline="middle"
-    >{resPct(t)}</text
+    >{resPct(t)}</Axis
   >
 {/each}
 {#each xTicks as t, ti (ti)}
-  <line x1={x(t)} x2={x(t)} y1={box.t} y2={bottom} class="grid" />
-  <text x={x(t)} y={bottom + 18} class="tick" text-anchor="middle"
-    >{tickText(t)}</text
+  <Axis part="grid" fixed x1={x(t)} x2={x(t)} y1={box.t} y2={bottom} />
+  <Axis part="tick" fixed x={x(t)} y={bottom + 18} text-anchor="middle"
+    >{tickText(t)}</Axis
   >
 {/each}
-<text x={(box.l + right) / 2} y={box.h - 6} class="axis" text-anchor="middle">
+<Axis
+  part="tick"
+  fixed
+  x={(box.l + right) / 2}
+  y={box.h - 6}
+  text-anchor="middle"
+>
   {preview ? 'Pitch' : 'Pitch (Hz)'}
-</text>
-<text
+</Axis>
+<Axis
+  part="tick"
+  fixed
   transform="translate(13 {(box.t + bottom) / 2}) rotate(-90)"
-  class="axis"
   text-anchor="middle"
 >
   {preview ? 'Resonance' : 'Resonance (%)'}
-</text>
+</Axis>
 {#if !preview}
   <!-- what the directions mean, not who is where -->
-  <text x={box.l} y={box.h - 6} class="axis dir">← lower</text>
-  <text x={right} y={box.h - 6} class="axis dir" text-anchor="end"
-    >higher →</text
+  <Axis part="name" fixed x={box.l} y={box.h - 6}>← lower</Axis>
+  <Axis part="name" fixed x={right} y={box.h - 6} text-anchor="end"
+    >higher →</Axis
   >
 {/if}
-
-<style>
-  .grid {
-    stroke: var(--border);
-    stroke-width: 1;
-    opacity: 0.6;
-  }
-  .tick,
-  .axis {
-    fill: var(--text-muted);
-    font-size: 12.5px;
-  }
-  .axis {
-    font-size: 13px;
-  }
-  .dir {
-    fill: var(--text);
-    font-weight: var(--fw-semibold);
-  }
-</style>

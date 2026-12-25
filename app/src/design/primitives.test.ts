@@ -65,6 +65,10 @@ import Switch from './Switch.svelte';
 import TargetBand from './TargetBand.svelte';
 import BandDefs from './BandDefs.svelte';
 import Peaks from './Peaks.svelte';
+import Cover from './Cover.svelte';
+import DataTable from './DataTable.svelte';
+import PlotPart from './PlotPart.svelte';
+import SidePanel from './SidePanel.svelte';
 import Trace from './Trace.svelte';
 import Toast from './Toast.svelte';
 
@@ -1958,6 +1962,63 @@ describe('Axis note with a slimmer edge', () => {
   });
 });
 
+describe('Map parts', () => {
+  it('a plot part is its own shape, and a link keeps its name and children', () => {
+    const dots = render(PlotPart, {
+      part: 'dots',
+      color: 'var(--male)',
+      dot: 6,
+    });
+    expect(dots.container.querySelector('path')).toHaveAttribute(
+      'stroke-width',
+      '6',
+    );
+    dots.unmount();
+    const link = render(PlotPart, {
+      part: 'link',
+      href: '#/session/a',
+      'aria-label': 'Open',
+      children: text('x'),
+    });
+    expect(link.container.querySelector('a.link')!.namespaceURI).toBe(
+      'http://www.w3.org/2000/svg',
+    );
+    expect(link.container.querySelector('a.link')).toHaveAttribute(
+      'aria-label',
+      'Open',
+    );
+  });
+  it('a cover is one link named by its label', () => {
+    render(Cover, {
+      href: '#/map',
+      label: 'Open the map',
+      children: text('x'),
+    });
+    expect(screen.getByRole('link', { name: 'Open the map' })).toHaveAttribute(
+      'href',
+      '#/map',
+    );
+  });
+  it('a data table is a table', () => {
+    render(DataTable, { 'aria-label': 'Values', children: text('x') });
+    expect(screen.getByRole('table', { name: 'Values' })).toHaveClass(
+      'data-table',
+    );
+  });
+  it('a side panel is a named complementary region, hidden as a sheet with nothing to say', () => {
+    const open = render(SidePanel, {
+      'aria-label': 'Selected',
+      children: text('x'),
+    });
+    expect(
+      screen.getByRole('complementary', { name: 'Selected' }),
+    ).toBeVisible();
+    open.unmount();
+    const shut = render(SidePanel, { sheet: true, children: text('x') });
+    expect(shut.container.querySelector('aside')).toHaveAttribute('hidden');
+  });
+});
+
 describe('Badge that folds', () => {
   it('keeps its words apart so that a narrow container can leave them to the icon', () => {
     const { container } = render(Badge, {
@@ -1968,5 +2029,16 @@ describe('Badge that folds', () => {
     expect(container.querySelector('.badge.fold .words')).toHaveTextContent(
       'vs you',
     );
+  });
+});
+
+describe('Badge that wraps', () => {
+  it('is marked to take a second line in a row that leaves it no room', () => {
+    const { container } = render(Badge, {
+      large: true,
+      wrap: true,
+      children: text('Needs 3 takes'),
+    });
+    expect(container.querySelector('.badge')).toHaveClass('large', 'wrap');
   });
 });

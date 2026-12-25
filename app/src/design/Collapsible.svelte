@@ -1,32 +1,30 @@
 <script lang="ts">
   // More on demand: native details and summary. `box`: a section of a page. `text`: the last lines of a page, no box.
   // `line`: a few words more on the line above, with the browser's own triangle.
-  // `plain`: a line that shows more of a list; what it shows comes above it, so it stays at the end of the list.
+  // `more`: a line that shows more of a list; what it shows comes above it, so it stays at the end of the list.
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import type { Component, Snippet } from 'svelte';
   let {
     title,
     look = 'box',
-    plain = false,
-    openTitle,
     icon: Icon,
     tone,
     after,
+    heading = false,
     open = $bindable(false),
     el = $bindable(),
     children,
     ...rest
   }: {
     title: string;
-    look?: 'box' | 'text' | 'line';
-    plain?: boolean;
-    /** Plain: what the line says while open. */
-    openTitle?: string;
+    look?: 'box' | 'text' | 'line' | 'more';
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
     /** What the icon says: all fine, or something to look at. */
     tone?: 'ok' | 'warn';
     /** Beside the title. What does not fit goes under it. */
     after?: Snippet;
+    /** The title is also a heading of the page. */
+    heading?: boolean;
     open?: boolean;
     /** The element, to bring it into view. */
     el?: HTMLElement;
@@ -35,7 +33,7 @@
   } = $props();
 </script>
 
-{#if plain}
+{#if look === 'more'}
   {#if open}
     {@render children()}
   {/if}
@@ -45,7 +43,7 @@
     aria-expanded={open}
     onclick={() => (open = !open)}
   >
-    {open ? (openTitle ?? title) : title}
+    {title}
     <span class="chev"><ChevronDown size={20} aria-hidden="true" /></span>
   </button>
 {:else if look === 'line'}
@@ -61,7 +59,11 @@
           ><Icon size={20} aria-hidden="true"
         /></span>
       {/if}
-      {title}
+      {#if heading}
+        <h2 class="head">{title}</h2>
+      {:else}
+        {title}
+      {/if}
       {@render after?.()}
       <span class="chev"><ChevronDown size={20} aria-hidden="true" /></span>
     </summary>
@@ -74,6 +76,12 @@
     border: 1px solid var(--border);
     border-radius: var(--r-lg);
     background: var(--surface);
+  }
+  /* The heading takes what is left of the line, so what stands beside it stays at the end. */
+  .head {
+    flex: 1 1 0;
+    margin: 0;
+    font-size: var(--fs-md);
   }
   .line {
     font-size: var(--fs-sm);

@@ -29,7 +29,7 @@ The app's resonance scale switches from m0avg (method 1) to **fuse**, the BLUE b
 
 ### 3. Reference voices
 
-`reference.json` scales come from method 1 (`data/cues/*.speakers.v1.jsonl`, which also carry the v1 F0 floor-lock artefact). Re-extract LibriSpeech and VCTK with `method: 2` on GitHub Actions (`extract-cues.yml`, sharded as for v2) into new **v3 tables** (`*.speakers.v3.jsonl`), and build the map from those. Common Voice v2.1 is re-extracted the same way for the M3 fit. Until that lands, the app does not ship method 2, so the map never mixes methods.
+At the time of this decision the `reference.json` scales came from method 1 (the v1 tables, which also carried the v1 F0 floor-lock artefact; commit `65d232f` is the last that has them). Re-extract LibriSpeech and VCTK with `method: 2` on GitHub Actions (`extract-cues.yml`, sharded as for v2) into new **v3 tables** (`*.speakers.v3.jsonl`), and build the map from those. Common Voice v2.1 is re-extracted the same way for the M3 fit. Until that lands, the app does not ship method 2, so the map never mixes methods.
 
 ### 4. Downstream
 

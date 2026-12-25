@@ -2,6 +2,7 @@
 
 <script lang="ts">
   // The ring around the voice (or you) under the pointer or selected on the map plot (part of its svg).
+  import PlotPart from '../design/PlotPart.svelte';
   import { markerPath, type MarkAt } from '../lib/mapgeom';
 
   let {
@@ -22,34 +23,19 @@
 </script>
 
 <g transform="translate({at.x} {at.y})" aria-hidden="true" {...rest}>
-  <g class="grow">
+  <PlotPart part="appear">
     {#if at.shape !== 'you'}
-      <path
+      <PlotPart
+        part="picked"
         d={markerPath([[0, 0]], at.shape, r)}
-        fill={at.color}
+        color={at.color}
         fill-opacity={selected ? undefined : 0.9}
       />
     {/if}
-    <circle
+    <PlotPart
+      part="ring"
       r={ring}
-      class="ring"
-      style:stroke={selected || at.shape === 'you' ? undefined : at.color}
+      color={selected || at.shape === 'you' ? undefined : at.color}
     />
-  </g>
+  </PlotPart>
 </g>
-
-<style>
-  .ring {
-    fill: none;
-    stroke: var(--text);
-    stroke-width: 2;
-  }
-  .grow {
-    animation: grow var(--dur-instant) var(--ease-standard);
-  }
-  @keyframes grow {
-    from {
-      transform: scale(0.625);
-    }
-  }
-</style>

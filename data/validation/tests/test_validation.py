@@ -4,27 +4,13 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../scripts"))
 import audio_lib as L
-import audio_merge as M
 import mfa_compare as MC
-import table_checks as T
 import vcommon as V
 
 
 def test_hash_is_stable():
     a, b = V.hkey("sel", "x"), V.hkey("sel", "x")
     assert a == b and a != V.hkey("sel", "y")
-
-
-def test_mad_outliers():
-    x = np.r_[np.random.default_rng(1).normal(0, 1, 200), 12.0]
-    assert T.mad_outliers(x)[-1] and T.mad_outliers(x).sum() <= 3
-
-
-def test_cluster_boot_covers_known_difference():
-    a = np.c_[np.full(40, 5.0), np.full(40, 100.0)]
-    b = np.c_[np.full(40, 1.0), np.full(40, 100.0)]
-    lo, hi = T.cluster_boot_diff(a, b, T.rate)
-    assert lo <= 0.04 <= hi
 
 
 def test_band_limit_detects_lowpass():
@@ -84,27 +70,6 @@ def test_genuine_impostor_threshold_between_means():
     assert 0.35 < L.genuine_impostor_threshold(g, i) < 0.45
 
 
-def test_flip_model_recovers_rate():
-    rng = np.random.default_rng(1)
-    spk = []
-    for i in range(1500):
-        f = rng.random() < 0.5
-        y_true = f
-        y = (not f) if rng.random() < 0.1 else f
-        spk.append(
-            {
-                "meta": {"sex": "F" if y else "M"},
-                "cues": {
-                    "f0_median_st_re100": rng.normal(14 if y_true else 3, 3),
-                    "scale": math.exp(rng.normal(0.1 if y_true else -0.1, 0.05)),
-                    "f2_norm_median": rng.normal(0, 0.05),
-                },
-            }
-        )
-    r = T.flip_model(spk)
-    assert 0.05 < r["flip_rate"] < 0.15
-
-
 def test_textgrid_and_matching():
     tg = 'item [1]:\n class = "IntervalTier"\n name = "words"\n intervals [1]:\n xmin = 0\n xmax = 1\n text = "hi"\n\n item [2]:\n class = "IntervalTier"\n name = "phones"\n intervals [1]:\n xmin = 0.0\n xmax = 0.1\n text = "HH"\n intervals [2]:\n xmin = 0.1\n xmax = 0.3\n text = "AY"\n'
     with tempfile.NamedTemporaryFile("w", suffix=".TextGrid", delete=False) as f:
@@ -117,7 +82,3 @@ def test_textgrid_and_matching():
     assert len(pr) == 2
     c = MC.compare(pr)
     assert all(c["mid_ours_in_mfa"]) and abs(c["d_start"][0] - 0.02) < 1e-9
-
-
-def test_binom_upper():
-    assert M.binom_upper(100, 0.05) >= 5

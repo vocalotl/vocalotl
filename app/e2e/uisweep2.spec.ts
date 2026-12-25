@@ -163,9 +163,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(rows.first()).toBeVisible();
     const info = await rows.evaluateAll((els) =>
       els.map((r) => {
-        const body = r.querySelector('.body')!;
+        const body = r.querySelector('.words')!;
         return {
-          text: r.querySelector('.main-t')!.textContent!,
+          text: r.querySelector('.words > b')!.textContent!,
           bodyW: body.getBoundingClientRect().width,
           rowW: r.getBoundingClientRect().width,
           // "199 Hz · 108 %" and each 95 % range hold together; where a line breaks depends on the system font

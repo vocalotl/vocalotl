@@ -4,7 +4,6 @@
   // The inspector of the map: a side panel from 1024 px (an overlay on the medium layout, only while something is
   // selected) and a bottom sheet on a phone. It shows one reference voice (clip, its measurements with yours below,
   // Heard as, nearby voices) or your session (its numbers and a link to its page). Not modal: the map stays usable.
-  import { markerPath, type Hit, type MapUser } from '../lib/mapgeom';
   import { TEXT } from '../lib/measures';
   import {
     panelRows,
@@ -19,7 +18,13 @@
   import { nearestVoices, type Reference } from '../lib/reference';
   import ClipButton from './ClipButton.svelte';
   import HeardRange, { type Lane } from '../design/HeardRange.svelte';
+  import type { Hit, MapUser } from '../lib/mapgeom';
   import Badge from '../design/Badge.svelte';
+  import Card from '../design/Card.svelte';
+  import Mark from '../design/Mark.svelte';
+  import Metric from '../design/Metric.svelte';
+  import Row from '../design/Row.svelte';
+  import SidePanel from '../design/SidePanel.svelte';
   import {
     crossesMiddle,
     heardOf,
@@ -197,28 +202,14 @@
   const showYou = $derived(selected?.kind === 'you' && !!user);
 </script>
 
-{#snippet marker(isF: boolean, size = 14)}
-  <svg width={size} height={size} viewBox="-8 -8 16 16" aria-hidden="true">
-    <path
-      d={markerPath([[0, 0]], !labels || isF ? 'circle' : 'triangle', 5.5)}
-      fill={
-        !labels ? 'var(--text-muted)' : isF ? 'var(--female)' : 'var(--male)'
-      }
-    />
-  </svg>
+{#snippet marker(isF: boolean)}
+  <Mark kind={!labels ? 'voices' : isF ? 'female' : 'male'} />
 {/snippet}
-{#snippet headMark(size: number)}
+{#snippet headMark()}
   {#if ringed}
-    <svg width={size} height={size} viewBox="-8 -8 16 16" aria-hidden="true">
-      <circle
-        r="5.5"
-        fill="var(--surface)"
-        stroke="var(--text)"
-        stroke-width="2.5"
-      />
-    </svg>
+    <Mark kind="ambiguous" />
   {:else}
-    {@render marker(female, size)}
+    {@render marker(female)}
   {/if}
 {/snippet}
 {#snippet measureRow(r: (typeof rows)[number], first: boolean)}
@@ -244,16 +235,16 @@
   {#if heard}
     <section class="col heard" aria-label="Heard as" data-testid="heard">
       <div class="hh">
-        <span class="hic"><Ear size={20} aria-hidden="true" /></span>
+        <span class="hic muted"><Ear size={20} aria-hidden="true" /></span>
         <h3>Heard as</h3>
         {#if !sheet}
-          <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
+          <Badge icon={FlaskConical}>Experimental</Badge>
         {:else}
           <b class="sm">{voice ? rangeTitle(voice) : 'Less certain'}</b>
         {/if}
       </div>
       {#if !sheet}
-        <div class="hans">{voice ? rangeTitle(voice) : 'Less certain'}</div>
+        <p data-verdict>{voice ? rangeTitle(voice) : 'Less certain'}</p>
       {/if}
       {#if voice}
         <HeardRange {lanes} label={lanesText} />
@@ -265,32 +256,26 @@
 {/snippet}
 {#snippet star()}
   {#if onfav && clip}
-    <span class="favbtn" class:on={isFav(clip)}>
-      <IconButton
-        icon={Star}
-        label={isFav(clip) ? 'Remove from favourites' : 'Add to favourites'}
-        aria-pressed={isFav(clip)}
-        data-testid="inspector-fav"
-        onclick={() => onfav?.(clip)}
-      />
-    </span>
+    <IconButton
+      icon={Star}
+      fill
+      label={isFav(clip) ? 'Remove from favourites' : 'Add to favourites'}
+      aria-pressed={isFav(clip)}
+      data-testid="inspector-fav"
+      onclick={() => onfav?.(clip)}
+    />
   {/if}
 {/snippet}
 
-<aside
-  bind:this={el}
-  bind:offsetHeight={height}
-  class="inspector"
-  class:sheet
+<SidePanel
+  bind:el
+  bind:height
+  {sheet}
+  open={showYou || i >= 0}
   data-scroll-contain={sheet || undefined}
-  class:open={showYou || i >= 0}
   aria-label="Selected voice"
   data-testid="inspector"
-  hidden={sheet && !(showYou || i >= 0)}
 >
-  {#if sheet}
-    <span class="grab" aria-hidden="true"></span>
-  {/if}
   {#if i >= 0}
     <div class="headbox">
       <div class="row top">
@@ -299,8 +284,8 @@
         {/if}
         <div class="title">
           <div class="named">
-            {@render headMark(14)}
-            <h2 class="name">{title}</h2>
+            {@render headMark()}
+            <h2>{title}</h2>
           </div>
           <span class="xs muted">{source}</span>
           {#if !clip}
@@ -323,9 +308,8 @@
       </ul>
       {#if behind.length}
         <Collapsible
-          plain
-          title="More measurements"
-          openTitle="Fewer measurements"
+          look="more"
+          title={more ? 'Fewer measurements' : 'More measurements'}
           bind:open={more}
         >
           <ul>
@@ -349,48 +333,50 @@
         <h3>Compared with your target</h3>
         <ul class="tlist">
           {#each inTarget as t (t.text)}
-            <li class="row sm">
-              <span class:ok={t.ok} class="mkc">
-                {#if t.ok}
-                  <CircleCheck size={16} aria-hidden="true" />
-                {:else}
-                  <CircleAlert size={16} aria-hidden="true" />
-                {/if}</span
-              >{t.text}
+            <li>
+              <Badge
+                plain
+                kind={t.ok ? 'ok' : 'neutral'}
+                icon={t.ok ? CircleCheck : CircleAlert}
+                >{t.text}</Badge
+              >
             </li>
           {/each}
         </ul>
       </section>
     {/if}
     {#if near.length && !sheet}
-      <section aria-label="Near this voice">
+      <section class="col" aria-label="Near this voice">
         <h3>Near this voice</h3>
         <ul class="list">
           {#each nearRows as n (n.j)}
             {@const j = n.j}
-            <li class="li">
-              <ClipButton
-                clip={reference.clip?.[j] ?? ''}
-                what={`${n.f0}, ${resonance} ${n.scale}`}
-              />
-              {@render marker(reference.label[j] === 'F', 12)}
-              <span class="main-t num grow">{n.f0} · {n.scale}</span>
+            <Row as="li" short flush>
+              {#snippet picture()}
+                <span class="start">
+                  <ClipButton
+                    clip={reference.clip?.[j] ?? ''}
+                    what={`${n.f0}, ${resonance} ${n.scale}`}
+                  />
+                  {@render marker(reference.label[j] === 'F')}
+                </span>
+              {/snippet}
+              {#snippet words()}
+                <b class="num">{n.f0} · {n.scale}</b>
+              {/snippet}
               <IconButton
                 icon={Locate}
-                size={18}
                 label="Show {n.f0}, {resonance} {n.scale} on the map"
                 onclick={() => onpick(j)}
               />
-            </li>
+            </Row>
           {/each}
         </ul>
       </section>
     {/if}
   {:else if showYou && user}
     <div class="row top">
-      <svg width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true">
-        <path d="M0 -7L7 0L0 7L-7 0Z" fill="var(--text)" />
-      </svg>
+      <Mark kind="you" />
       <div class="grow">
         <h2>{user.id ? 'Your session' : 'You'}</h2>
         {#if user.date}
@@ -400,24 +386,28 @@
       <IconButton icon={X} label="Close" onclick={onclose} />
     </div>
     <div class="kv">
-      <div>
-        <div class="xs muted">Pitch</div>
-        <span class="num big">{user.f0.toFixed(0)}</span>
-        <span class="muted sm">Hz · {noteName(user.f0)}</span>
-        {#if user.f0Ci}
-          <div class="xs muted">
-            95% range {user.f0Ci[0].toFixed(0)} to {user.f0Ci[1].toFixed(0)}
-          </div>
-        {/if}
-      </div>
-      <div>
-        <div class="xs muted">Resonance</div>
-        <span class="num big">{resPct(user.scale)}</span>
-        <span class="muted sm">%</span>
-        <div class="xs muted">
-          95% range {resPct(user.ci[0])} to {resPct(user.ci[1])} %
-        </div>
-      </div>
+      <Card inset>
+        <Metric
+          label="Pitch"
+          size="md"
+          value={user.f0.toFixed(0)}
+          unit="Hz · {noteName(user.f0)}"
+          range={
+            user.f0Ci
+              ? `${user.f0Ci[0].toFixed(0)} to ${user.f0Ci[1].toFixed(0)} Hz`
+              : undefined
+          }
+        />
+      </Card>
+      <Card inset>
+        <Metric
+          label="Resonance"
+          size="md"
+          value={String(resPct(user.scale))}
+          unit="%"
+          range={`${resPct(user.ci[0])} to ${resPct(user.ci[1])} %`}
+        />
+      </Card>
     </div>
     {#if user.id}
       <Button
@@ -433,71 +423,9 @@
       your voice.
     </p>
   {/if}
-</aside>
+</SidePanel>
 
 <style>
-  .inspector {
-    position: fixed;
-    margin: 0; /* the page's stack rule would push a sibling down */
-    z-index: var(--z-sheet);
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: var(--inspector-w);
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-5);
-    padding: var(--sp-6);
-    background: var(--surface);
-    border-left: 1px solid var(--border);
-    box-shadow: var(--elev-2);
-  }
-  /* medium layout: an overlay, only while something is selected */
-  @media (max-width: 1023px) {
-    .inspector:not(.open):not(.sheet) {
-      display: none;
-    }
-  }
-  .inspector.sheet {
-    z-index: calc(
-      var(--z-nav) - 1
-    ); /* the tab bar and its Record button stay on top of the sheet */
-    top: auto;
-    left: 0;
-    width: auto;
-    bottom: var(--tabbar-h);
-    gap: var(--sp-2);
-    /* the screen less the top bar, the bottom bar and a strip of map */
-    max-height: calc(100dvh - var(--tabbar-h) - 2 * var(--topbar-h));
-    padding: var(--sp-2) var(--sp-4) var(--sp-6); /* the last line ends clear of the raised Record button */
-    border-left: 0;
-    border-bottom: 1px solid var(--border);
-    border-radius: var(--r-xl) var(--r-xl) 0 0;
-    box-shadow: var(--elev-3);
-    overflow: auto;
-    animation: up var(--dur-slow) var(--ease-standard);
-  }
-  .inspector[hidden] {
-    display: none;
-  }
-  @keyframes up {
-    from {
-      transform: translateY(24px);
-      opacity: 0;
-    }
-  }
-  .inspector > :global(*) {
-    flex-shrink: 0;
-  }
-  .grab {
-    width: 40px;
-    height: 5px;
-    margin: var(--sp-1) auto 0;
-    border-radius: var(--r-full);
-    background: var(--border-strong);
-    opacity: 0.6;
-  }
   .row {
     display: flex;
     align-items: center;
@@ -516,9 +444,6 @@
   .row.top > :global(.warn) {
     order: 2;
     flex-basis: 100%;
-  }
-  .sheet .row.top {
-    gap: var(--sp-2);
   }
   .title {
     display: flex;
@@ -555,9 +480,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-1) var(--sp-3);
-  }
-  .mhead h3 {
-    margin: 0;
+    margin-bottom: var(--sp-3);
   }
   .measures ul {
     list-style: none;
@@ -568,33 +491,6 @@
     flex: 1;
     min-width: 0;
   }
-  h2 {
-    margin: 0;
-    font-size: var(--fs-lg);
-    line-height: var(--lh-snug);
-  }
-  h3 {
-    margin: 0 0 var(--sp-3);
-    font-size: var(--fs-sm);
-    font-family: var(--font-sans);
-    letter-spacing: normal;
-  }
-  .name {
-    font-family: var(--font-display);
-    font-size: var(--fs-md);
-  }
-  .xs {
-    font-size: var(--fs-xs);
-  }
-  .sm {
-    font-size: var(--fs-sm);
-  }
-  .muted {
-    color: var(--text-muted);
-  }
-  .num {
-    font-variant-numeric: tabular-nums;
-  }
   p {
     margin: 0;
   }
@@ -603,43 +499,16 @@
     grid-template-columns: 1fr 1fr;
     gap: var(--sp-3);
   }
-  .kv > div {
-    padding: var(--sp-3);
-    border-radius: var(--r-md);
-    background: var(--surface-2);
-  }
-  .big {
-    font-size: var(--fs-2xl);
-    font-weight: var(--fw-semibold);
-  }
   .col {
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);
   }
-  .col h3 {
-    margin: 0;
-  }
   .list {
+    container-type: inline-size;
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .li {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    min-height: 56px;
-    padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--r-md);
-  }
-  .li + .li {
-    border-top: 1px solid var(--border);
-  }
-  .main-t {
-    font-weight: var(--fw-semibold);
   }
   .empty {
     max-width: 24ch;
@@ -652,42 +521,22 @@
     flex-direction: column;
     gap: var(--sp-1);
   }
-  .mkc {
-    color: var(--text-muted);
-    display: inline-flex;
-  }
-  .mkc.ok {
-    color: var(--ok);
-  }
   .hh {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2);
   }
-  .hh h3 {
-    margin: 0;
-  }
   .hic {
     display: grid;
-    color: var(--text-muted);
   }
-  .sheet .heard {
+  :global(.sheet) .heard {
     gap: var(--sp-1);
   }
-  .hans {
-    font-family: var(--font-display);
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    line-height: var(--lh-tight);
-  }
-  .favbtn :global(.iconbtn) {
-    color: var(--text-muted);
-  }
-  .favbtn.on :global(.iconbtn) {
-    color: var(--accent-link);
-  }
-  .favbtn.on :global(svg) {
-    fill: currentColor;
+  .start {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--sp-icon);
   }
 </style>

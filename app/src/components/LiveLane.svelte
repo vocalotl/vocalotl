@@ -97,6 +97,7 @@
                   large
                   icon={Ear}
                   class="said"
+                  wrap
                   data-testid="lane-pill-{id}"
                   >Needs words</Badge
                 >
@@ -108,11 +109,12 @@
                 large
                 icon={pill.Ic}
                 class="said"
+                wrap
                 data-testid="lane-pill-{id}"
                 >{pill.t}</Badge
               >
             {:else if st === 'needbase'}
-              <Badge large class="said" data-testid="lane-pill-{id}"
+              <Badge large class="said" wrap data-testid="lane-pill-{id}"
                 >Needs {BASELINE_N} takes</Badge
               >
             {:else}
@@ -180,7 +182,6 @@
   }
   .slot :global(.said) {
     justify-content: center;
-    height: 32px;
   }
   .blank {
     height: 32px;
@@ -189,10 +190,10 @@
     min-width: 0;
   }
   /* Narrow cards (a 320 px phone): the header stays one line; "vs you" is left to its icon and screen readers, the gaps and the
-     pill's padding tighten. */
+     pill's padding tighten, and the pill takes a second line if a wide font still leaves it no room. */
   @container (max-width: 290px) {
     .hd :global(.card-head) {
-      gap: var(--sp-icon);
+      gap: var(--sp-1);
     }
     .slot :global(.said) {
       padding: 0 var(--sp-2);

@@ -12,6 +12,10 @@
   import Axis from '../design/Axis.svelte';
   import BandDefs from '../design/BandDefs.svelte';
   import Peaks from '../design/Peaks.svelte';
+  import PlotPart from '../design/PlotPart.svelte';
+  import Cover from '../design/Cover.svelte';
+  import DataTable from '../design/DataTable.svelte';
+  import SidePanel from '../design/SidePanel.svelte';
   import Trace from '../design/Trace.svelte';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
@@ -101,6 +105,7 @@
     'danger-outline': 'Danger outline',
     stop: 'Stop',
     record: 'Record',
+    option: 'One of a list',
   };
   const SIZES: Every<ComponentProps<typeof Button>, 'size'> = {
     md: 'Medium',
@@ -198,6 +203,7 @@
     voice: 'A voice with a letter',
     voices: 'Other voices',
     band: 'A target range',
+    ambiguous: 'Heard as ambiguous',
   };
   const TARGETS: Every<ComponentProps<typeof TargetBand>, 'look'> = {
     band: 'To reach, on a strip',
@@ -675,6 +681,76 @@
       </svg>
       Note with a slimmer edge
     </p>
+  </section>
+
+  <section aria-labelledby="g-mapparts">
+    <h2 id="g-mapparts">PlotPart, DataTable, Cover, SidePanel</h2>
+    <svg class="aim" viewBox="0 0 320 60" aria-label="Plot parts" role="group">
+      <PlotPart part="area" color="var(--female)" d="M4 4h40v30h-40z" />
+      <PlotPart part="area-core" color="var(--male)" d="M14 10h20v18h-20z" />
+      <PlotPart
+        part="dots"
+        color="var(--female)"
+        dot={8}
+        d="M56 14h0M64 30h0"
+      />
+      <PlotPart part="shapes" color="var(--male)" d="M80 10l8 14h-16z" />
+      <PlotPart part="you-range" d="M100 8h30v30h-30z" />
+      <PlotPart part="layer" fade={0.4}>
+        <PlotPart part="between" cx={130} cy={50} r={5} />
+      </PlotPart>
+      <PlotPart part="between" cx={148} cy={22} r={5} />
+      <PlotPart part="appear">
+        <PlotPart part="picked" color="var(--female)" d="M172 17l8 14h-16z" />
+        <PlotPart part="ring" cx={172} cy={24} r={14} />
+      </PlotPart>
+      <PlotPart part="trail" d="M190 40l60 -30" />
+      <PlotPart part="link" href="#/gallery" aria-label="A point of the line">
+        <PlotPart part="hit" cx={220} cy={25} r={14} />
+        <PlotPart part="session" d="M220 19l6 6l-6 6l-6 -6z" />
+      </PlotPart>
+      <PlotPart part="session" on d="M250 4l6 6l-6 6l-6 -6z" />
+      <PlotPart part="drop">
+        <Mark kind="you" large x={280} y={24} />
+      </PlotPart>
+      <PlotPart part="overview" color="var(--female)" d="M8 52h0M14 50h0" />
+      <PlotPart part="overview-you" d="M30 46l4 4l-4 4l-4 -4z" />
+      <PlotPart part="overview-frame" x={2} y={42} width={40} height={16} />
+    </svg>
+    <p class="line">
+      <Mark kind="ambiguous" />Ambiguous <Mark kind="favourite" />Favourite
+    </p>
+    <DataTable aria-label="Values">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th class="r">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Pitch</td>
+          <td class="r">200 Hz</td>
+        </tr>
+      </tbody>
+    </DataTable>
+    <Cover href="#/gallery" label="Open the picture">
+      <p class="line">A picture that is one link</p>
+    </Cover>
+    <!-- the panel is fixed to the screen: a transform keeps it in this box -->
+    <div style="position: relative; height: 12rem; transform: translateZ(0)">
+      <SidePanel open aria-label="A side panel">
+        <h2>Title</h2>
+        <h3>A part</h3>
+        <Button variant="option">One to pick</Button>
+      </SidePanel>
+    </div>
+    <div style="position: relative; height: 80px">
+      <Tip x={0} y={0} pick>
+        <Button variant="option">First</Button>
+        <Button variant="option">Second</Button>
+      </Tip>
+    </div>
   </section>
 
   <section aria-labelledby="g-timechart">
@@ -1182,6 +1258,7 @@
       <div class="line">
         <Badge quiet large icon={Star}>And larger</Badge>
         <Badge quiet fold icon={Star}>Folds</Badge>
+        <Badge large wrap icon={Star}>Wraps when narrow</Badge>
       </div>
     </Card>
     <Card lift>
@@ -1375,7 +1452,7 @@
       Text
     </Collapsible>
     <Collapsible title="Text" look="text" open>Text</Collapsible>
-    <Collapsible plain title="More measurements" openTitle="Fewer measurements">
+    <Collapsible look="more" title="More measurements">
       <p>Text</p>
     </Collapsible>
     <Collapsible title="Line" look="line" open>Text</Collapsible>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // The overview inset: the whole map in 96 x 62 px (every shown voice as a faint dot, you as a diamond) with a frame
   // around the part the plot shows. Decoration for sighted users; the plot itself carries the readout.
+  import PlotPart from '../design/PlotPart.svelte';
   import {
     makeScales,
     markerD,
@@ -54,54 +55,30 @@
 </script>
 
 <svg
+  data-inset
   class="overview"
-  width={W}
-  height={H}
   viewBox="0 0 {W} {H}"
+  style="width: {W}px; height: {H}px"
   aria-hidden="true"
 >
-  <path
-    d={paths.F}
-    stroke="var(--female)"
-    stroke-width="2"
-    stroke-linecap="round"
-    opacity="0.4"
-  />
-  <path
-    d={paths.M}
-    stroke="var(--male)"
-    stroke-width="2"
-    stroke-linecap="round"
-    opacity="0.4"
-  />
+  <PlotPart part="overview" d={paths.F} color="var(--female)" />
+  <PlotPart part="overview" d={paths.M} color="var(--male)" />
   {#if user}
     {@const x = sc.x(user.f0)}
     {@const y = sc.y(user.scale)}
-    <path
-      d="M{x} {y - 4}l4 4l-4 4l-4 -4z"
-      fill="var(--text)"
-      stroke="var(--surface)"
-    />
+    <PlotPart part="overview-you" d="M{x} {y - 4}l4 4l-4 4l-4 -4z" />
   {/if}
-  <rect
-    class="vp"
+  <PlotPart
+    part="overview-frame"
     x={frame.x}
     y={frame.y}
     width={frame.w}
     height={frame.h}
-    rx="3"
   />
 </svg>
 
 <style>
   .overview {
     flex: none;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-  }
-  .vp {
-    fill: rgb(127 127 127 / 0.08);
-    stroke: var(--text);
-    stroke-width: 2;
   }
 </style>

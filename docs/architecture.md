@@ -1,6 +1,6 @@
 # Architecture: one source for every number
 
-Status: accepted 2026-12-23, being built. It says where each number the app shows comes from, and what stops a second copy.
+Status: accepted 2026-12-23; steps 1 to 7 of the build plan are done, and "Today" is the state before them. It says where each number the app shows comes from, and what stops a second copy.
 
 ## Today
 
@@ -160,8 +160,8 @@ Known limits:
 - Names, units and limits in `perception.ts`, `goal.ts`, `change.ts` and `voicequality.ts`; both typed preset lists in Live; the typed figures of `perceptionEvidence.ts`, `PerceptionEvidence.svelte` and `ClaimsHow.svelte`.
 - The field picks in `map_heard.py`, and `heard.ts` reading a file in `bench/`.
 - Optional fields in `Cues` that exist only for old saved results.
-- About 47 MB of tables no code reads: v2 and v21, with their stats files.
-- About 8 MB of v1 tables, once clips are chosen from the current values. The finished checks in `data/validation/scripts` and `validate.yml` that read them go too; git keeps them.
+- The tables no code read, v2 and v21 with their stats files: 19.2 MB, removed in step 7.
+- The v1 tables, 7.6 MB, removed in step 7 once the clips were chosen from the current values, with the finished checks that read them. Commit `65d232f` has all of them.
 
 ## Saved sessions
 

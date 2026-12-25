@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import MapAxes from './MapAxes.svelte';
 import MapChooser from './MapChooser.svelte';
 import MapMark from './MapMark.svelte';
-import MapTip, { type Tip } from './MapTip.svelte';
+import MapTip, { type MapTipFacts } from './MapTip.svelte';
 import MapTrail from './MapTrail.svelte';
 import MapYou from './MapYou.svelte';
 
@@ -84,11 +84,14 @@ describe('MapYou and MapMark', () => {
 
 describe('MapTip', () => {
   const place = { x: 10, y: 20, tx: '22px', ty: '-28px' };
-  const show = (tip: Tip) => render(MapTip, { tip, place }).container;
+  const show = (tip: MapTipFacts) => render(MapTip, { tip, place }).container;
   it('says what is under the pointer, and is hidden from the accessibility tree', () => {
     const spot = show({ kind: 'spot', count: 3 });
     expect(spot).toHaveTextContent('3 voices at this spot');
-    expect(spot.querySelector('.ctip')).toHaveAttribute('aria-hidden', 'true');
+    expect(spot.querySelector('.chart-tip')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     const voice = {
       kind: 'voice',
       group: 'Female',
@@ -97,7 +100,7 @@ describe('MapTip', () => {
       corpus: 'VCTK',
       numbers: ['200', '105 %'],
       clip: 'a 2.1 s clip',
-    } satisfies Tip;
+    } satisfies MapTipFacts;
     expect(show(voice)).toHaveTextContent('Click to select · has a 2.1 s clip');
     expect(show({ ...voice, clip: '' })).not.toHaveTextContent('· has');
     expect(show({ kind: 'you', numbers: ['190', '99 %'] })).toHaveTextContent(

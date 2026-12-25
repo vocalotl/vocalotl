@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from '../design/PageHead.svelte';
   import { onMount } from 'svelte';
   import { mapSessionOf, mapVoiceOf } from '../lib/router.svelte';
   import { listSessions } from '../lib/storage';
@@ -103,15 +104,8 @@
     {you}
   />
 {:else}
-  <div class="loading" data-testid="map-loading">
-    <h1>Map</h1>
+  <div data-testid="map-loading">
+    <PageHead title="Map" />
     <p class="muted" role="status">Loading the voices…</p>
   </div>
 {/if}
-
-<style>
-  .loading h1 {
-    margin: 0 0 var(--sp-3);
-    font-size: var(--fs-2xl);
-  }
-</style>

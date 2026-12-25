@@ -3,6 +3,7 @@
 <script lang="ts">
   // Your earlier sessions on the map plot (parts of its svg): a dashed line to you, and a diamond per session. Each is a
   // link to its page (focusable, Enter opens it) unless the plot is a preview.
+  import PlotPart from '../design/PlotPart.svelte';
   import type { MapPast, View } from '../lib/mapgeom';
   import { toScreen } from '../lib/mapgeom';
   import { trailDay } from '../lib/mapplot';
@@ -30,15 +31,15 @@
 </script>
 
 <g transform="translate({view.x} {view.y}) scale({view.k})" aria-hidden="true">
-  <path d={line} class="trailline" />
+  <PlotPart part="trail" d={line} />
 </g>
 {#each points as p, i (i)}
   {@const [x, y] = toScreen(view, p.x, p.y)}
   {#if p.id && !preview}
     <!-- each earlier session is a link to its page: focusable, Enter opens it, hover or focus shows the card -->
-    <a
+    <PlotPart
+      part="link"
       href="#/session/{encodeURIComponent(p.id)}"
-      class="pastlink"
       data-testid="past"
       aria-label="Your session of {trailDay(p.date)}: {p.f0.toFixed(0)} Hz, resonance {fmtRes(p.scale)}. Open session"
       onpointerenter={() => {
@@ -49,20 +50,20 @@
       onfocus={() => (hover = i)}
       onblur={() => (hover = null)}
     >
-      <circle cx={x} cy={y} r="14" class="hit" />
-      <path
+      <PlotPart part="hit" cx={x} cy={y} r="14" />
+      <PlotPart
+        part="session"
         d="M{x} {y - 6}l6 6l-6 6l-6 -6z"
-        class="past"
-        class:on={hover === i}
+        on={hover === i}
       />
       {#if hover === i}
-        <circle cx={x} cy={y} r="14" class="ring" />
+        <PlotPart part="ring" cx={x} cy={y} r="14" />
       {/if}
-    </a>
+    </PlotPart>
   {:else}
-    <path
+    <PlotPart
+      part="session"
       d="M{x} {y - 6}l6 6l-6 6l-6 -6z"
-      class="past"
       data-testid="past"
       aria-hidden="true"
     >
@@ -73,38 +74,6 @@
             : 'Earlier session'
         }
       </title>
-    </path>
+    </PlotPart>
   {/if}
 {/each}
-
-<style>
-  .trailline {
-    fill: none;
-    stroke: var(--text);
-    stroke-opacity: 0.3;
-    stroke-width: 1.5;
-    stroke-dasharray: 4 4;
-    vector-effect: non-scaling-stroke;
-  }
-  .past {
-    fill: var(--surface);
-    stroke: var(--text-muted);
-    stroke-width: 1.5;
-  }
-  .pastlink {
-    cursor: pointer;
-    outline: none;
-  }
-  .pastlink .hit {
-    fill: transparent;
-  }
-  .ring {
-    fill: none;
-    stroke: var(--text);
-    stroke-width: 2;
-  }
-  .pastlink:focus-visible .past,
-  .past.on {
-    stroke: var(--text);
-  }
-</style>

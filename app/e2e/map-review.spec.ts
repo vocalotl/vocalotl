@@ -253,3 +253,22 @@ test('the phone sheet: another voice starts at the top, and scrolling past its e
   await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(top).toBe(0);
 });
+
+test('"Show on the map" under "Near this voice" gives the map the focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await start(page, 'on');
+  await openMap(page, `?voice=${await voice(page, 'clear')}`);
+  const show = () =>
+    page
+      .getByRole('region', { name: 'Near this voice' })
+      .getByRole('button', { name: /^Show .* on the map$/ })
+      .first();
+  await show().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('plot')).toBeFocused();
+  // from the list too: the map comes back and takes it
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await show().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('plot')).toBeFocused();
+});
