@@ -437,40 +437,47 @@ for (const w of [1280, 390]) {
   });
 }
 
-test('at 320 px each row header is one line: "vs you" does not wrap and its icon keeps its size', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
-  for (const seeds of [[], BREATHY]) {
-    await ready(page, {}, [...seeds]);
-    const m = await page.evaluate(() => {
-      const r = (s: string) =>
-        document
-          .querySelector(`[data-testid=lane-breathiness] ${s}`)!
-          .getBoundingClientRect();
-      const hd = r('.hd');
-      const kids = [
-        ...document.querySelectorAll(
-          '[data-testid=lane-breathiness] .card-head > *',
-        ),
-      ].map((e) => e.getBoundingClientRect());
-      return {
-        hd: hd.height,
-        own: r('.own').height,
-        icon: r('.own svg').width,
-        inside: kids.every(
-          (k) =>
-            k.right <= hd.right + 0.5 &&
-            k.top >= hd.top - 0.5 &&
-            k.bottom <= hd.bottom + 0.5,
-        ),
-      };
-    });
-    expect(m.hd, `baseline ${seeds.length}`).toBe(36);
-    expect(m.own).toBeLessThanOrEqual(20);
-    expect(m.icon).toBe(16);
-    expect(m.inside).toBe(true);
-    await page.goto('about:blank');
-  }
-});
+// the wide font stands for a system whose text runs wider
+for (const font of ['app', 'wide'] as const)
+  test(`at 320 px each row header is one line, ${font} font: "vs you" does not wrap and its icon keeps its size`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    for (const seeds of [[], BREATHY]) {
+      await ready(page, {}, [...seeds]);
+      if (font === 'wide')
+        await page.evaluate(() => {
+          for (const v of ['--font-sans', '--font-display'])
+            document.documentElement.style.setProperty(v, '"DejaVu Sans"');
+        });
+      const m = await page.evaluate(() => {
+        const r = (s: string) =>
+          document
+            .querySelector(`[data-testid=lane-breathiness] ${s}`)!
+            .getBoundingClientRect();
+        const hd = r('.hd');
+        const kids = [
+          ...document.querySelectorAll(
+            '[data-testid=lane-breathiness] .card-head > *',
+          ),
+        ].map((e) => e.getBoundingClientRect());
+        return {
+          hd: hd.height,
+          own: r('.own').height,
+          icon: r('.own svg').width,
+          inside: kids.every(
+            (k) =>
+              k.right <= hd.right + 0.5 &&
+              k.top >= hd.top - 0.5 &&
+              k.bottom <= hd.bottom + 0.5,
+          ),
+        };
+      });
+      expect(m.hd, `baseline ${seeds.length}`).toBe(36);
+      expect(m.own).toBeLessThanOrEqual(20);
+      expect(m.icon).toBe(16);
+      expect(m.inside).toBe(true);
+      await page.goto('about:blank');
+    }
+  });
 
 test('one verdict for screen readers: the strip says what the pill shows, and the pill is hidden from them', async ({ page }) => {
   await ready(page, {}, []);

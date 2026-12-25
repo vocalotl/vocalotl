@@ -189,6 +189,12 @@
   .strip {
     min-width: 0;
   }
+  /* one line wherever the text leaves room for it */
+  @container (min-width: 14rem) {
+    .hd :global(.card-head) {
+      flex-wrap: nowrap;
+    }
+  }
   /* Narrow cards (a 320 px phone): the header stays one line; "vs you" is left to its icon and screen readers, the gaps and the
      pill's padding tighten, and the pill takes a second line if a wide font still leaves it no room. */
   @container (max-width: 290px) {
