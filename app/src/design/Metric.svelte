@@ -6,7 +6,7 @@
   // said by the card's head, muted while it holds no reading (`quiet`).
   import type { Component, Snippet } from 'svelte';
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
-  import GroupMark from './GroupMark.svelte';
+  import Mark from './Mark.svelte';
 
   let {
     label,
@@ -76,7 +76,7 @@
           class:m={one === 'male'}
         >
           {#each verdict.groups as group (group)}
-            <GroupMark {group} />
+            <Mark kind={group} />
           {/each}
           {verdict.text}
         </span>

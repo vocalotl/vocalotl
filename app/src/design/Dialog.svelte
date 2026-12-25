@@ -48,7 +48,7 @@
     <AlertDialog.Content class="dialog" data-testid={testid}>
       {#if icon}
         <div class="head">
-          <span class="ico"><IconBadge {icon} name="danger" size={44} /></span>
+          <span class="ico"><IconBadge {icon} name="danger" beside /></span>
           <AlertDialog.Title class="dialog-title">{title}</AlertDialog.Title>
         </div>
       {:else}
@@ -97,11 +97,14 @@
     gap: var(--sp-3);
     margin-top: var(--sp-5);
   }
+  /* large text on a narrow screen: the answers go one under the other */
+  @container (max-width: 15rem) {
+    .actions:not(.stacked) {
+      flex-wrap: wrap;
+    }
+  }
   .after {
     margin-top: var(--sp-4);
-  }
-  :global([data-large-text]) .actions:not(.stacked) {
-    flex-wrap: wrap;
   }
   .stacked {
     flex-direction: column;

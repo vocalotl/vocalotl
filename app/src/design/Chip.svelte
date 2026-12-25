@@ -1,6 +1,5 @@
 <script lang="ts">
-  // A pill to press. A filter (`aria-pressed`): neutral chips show a check when on; `group` chips are tinted with the
-  // group colour and carry its glyph (circle = female, triangle = male); `count` is part of the accessible name. With
+  // A pill to press. A filter (`aria-pressed`) shows a check when on; `count` is part of the accessible name. With
   // `controls` it opens and closes that panel of the page instead (`aria-expanded`), and its `tone` says how the panel's
   // subject is: `ok` or `warn`, with their icon and a chevron, or `more` for a plain action. `tone="pick"` says what is
   // chosen, fills its box and opens the screen that changes it; `lead` draws what stands before the words.
@@ -9,10 +8,8 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import type { Component, Snippet } from 'svelte';
-  import GroupMark from './GroupMark.svelte';
   let {
     pressed = $bindable(false),
-    group,
     count,
     icon: Icon,
     controls,
@@ -23,7 +20,6 @@
     ...rest
   }: {
     pressed?: boolean;
-    group?: 'female' | 'male';
     count?: number | string;
     /** A filter shows it while off (a check takes its place when it is on); a `more` chip shows it always. */
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }>;
@@ -66,7 +62,7 @@
 {:else}
   <button
     type="button"
-    class="chip {group ?? ''}"
+    class="chip"
     class:pictured={!!lead}
     aria-pressed={pressed}
     onclick={() => (pressed = !pressed)}
@@ -74,8 +70,6 @@
   >
     {#if lead}
       {@render lead()}
-    {:else if group}
-      <GroupMark {group} />
     {:else if pressed}
       <Check size={16} aria-hidden="true" />
     {:else if Icon}
@@ -124,14 +118,6 @@
   }
   .chip[aria-pressed="false"] {
     color: var(--text-muted);
-  }
-  .chip.female[aria-pressed="true"] {
-    background: var(--female-band);
-    border-color: var(--female);
-  }
-  .chip.male[aria-pressed="true"] {
-    background: var(--male-band);
-    border-color: var(--male);
   }
   /* a picture is 24 px: the chip is as tall as a thumb needs, on a desktop too */
   .pictured {

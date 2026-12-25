@@ -47,7 +47,6 @@
   import Hero from '../design/Hero.svelte';
   import FitHeadings from '../design/FitHeadings.svelte';
   import FocusHeader from '../design/FocusHeader.svelte';
-  import GroupMark from '../design/GroupMark.svelte';
   import HeardRange from '../design/HeardRange.svelte';
   import IconBadge from '../design/IconBadge.svelte';
   import IconButton from '../design/IconButton.svelte';
@@ -79,6 +78,7 @@
   import CompareRow from '../design/CompareRow.svelte';
   import Note from '../design/Note.svelte';
   import Plot from '../design/Plot.svelte';
+  import PlotSurface from '../design/PlotSurface.svelte';
   import Range from '../design/Range.svelte';
   import RangeSlider from '../design/RangeSlider.svelte';
   import Row from '../design/Row.svelte';
@@ -127,7 +127,6 @@
     neutral: 'Neutral',
     ok: 'Fine',
     warn: 'Note',
-    danger: 'Problem',
     accent: 'Accent',
     record: 'Recording',
     muted: 'Muted',
@@ -137,11 +136,6 @@
     warn: 'Note',
     more: 'More',
     pick: 'Chosen: opens the screen that changes it',
-  };
-  const GROUPS: Every<ComponentProps<typeof GroupMark>, 'group'> = {
-    female: 'Female',
-    male: 'Male',
-    you: 'You',
   };
   const ZONES: Every<ComponentProps<typeof LevelMeter>, 'zone', number> = {
     quiet: 0.2,
@@ -1004,6 +998,15 @@
         </svg>
       </Plot>
     {/each}
+    <PlotSurface
+      width={96}
+      height={44}
+      role="img"
+      aria-label="The surface of the map"
+      data-plot="static"
+    >
+      <Axis part="rule" x1={8} x2={88} y1={22} y2={22} />
+    </PlotSurface>
   </section>
 
   <section aria-labelledby="g-linked">
@@ -1173,10 +1176,6 @@
       {/snippet}
       <Chip {picture} count={3}>With a picture</Chip>
       <Chip icon={Star} pressed count="1,918">With a count</Chip>
-      <Chip group="female" count={986}>Female</Chip>
-      <Chip group="female" count={986} pressed>Female</Chip>
-      <Chip group="male" count={1037}>Male</Chip>
-      <Chip group="male" count={1037} pressed>Male</Chip>
     </div>
   </section>
 
@@ -1246,7 +1245,7 @@
   </section>
 
   <section aria-labelledby="g-badge">
-    <h2 id="g-badge">Badge, GroupMark</h2>
+    <h2 id="g-badge">Badge</h2>
     <div class="line">
       {#each entries(BADGES) as [kind, name] (kind)}
         <Badge {kind}>{name}</Badge>
@@ -1259,11 +1258,6 @@
       {/each}
       <Badge large {picture}>With a drawing</Badge>
       <Badge class="num">200 Hz</Badge>
-    </div>
-    <div class="line">
-      {#each entries(GROUPS) as [group, name] (group)}
-        <span><GroupMark {group} /> {name}</span>
-      {/each}
     </div>
   </section>
 
@@ -1697,7 +1691,7 @@
 </div>
 
 {#snippet picture()}
-  <GroupMark group="female" />
+  <Mark kind="female" />
 {/snippet}
 
 {#snippet star()}

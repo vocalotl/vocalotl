@@ -48,6 +48,7 @@
   import Axis from '../design/Axis.svelte';
   import Mark from '../design/Mark.svelte';
   import PlotPart from '../design/PlotPart.svelte';
+  import PlotSurface from '../design/PlotSurface.svelte';
   import TargetBand from '../design/TargetBand.svelte';
   import MapAxes from './MapAxes.svelte';
   import MapChooser from './MapChooser.svelte';
@@ -405,10 +406,9 @@
   });
 </script>
 
-<div class="plot" class:preview bind:clientWidth={cw} style:height="{box.h}px">
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-  <svg
-    bind:this={svg}
+<div class="plot" bind:clientWidth={cw} style:height="{box.h}px">
+  <PlotSurface
+    bind:el={svg}
     width={box.w}
     height={box.h}
     role={preview ? 'img' : 'application'}
@@ -570,7 +570,7 @@
         </g>
       {/each}
     </g>
-  </svg>
+  </PlotSurface>
 
   {#if hov && tip}
     <MapTip
@@ -641,14 +641,5 @@
     position: relative;
     width: 100%;
     min-width: 0;
-  }
-  svg[data-testid="plot"] {
-    display: block;
-    touch-action: none;
-    user-select: none;
-  }
-  svg[data-testid="plot"][data-plot="static"],
-  .preview svg {
-    touch-action: pan-y pinch-zoom;
   }
 </style>

@@ -5,7 +5,6 @@
   // is narrower than 290 px. `wrap`: its words take a second line when its row leaves no room. `muted`: a pill that only dates or bounds what it stands by.
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-  import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import type { Component, Snippet } from 'svelte';
   let {
     kind = 'neutral',
@@ -21,8 +20,8 @@
     ...rest
   }: {
     /** `record`: a recording that runs, with its red dot. */
-    kind?: 'ok' | 'warn' | 'danger' | 'accent' | 'neutral' | 'muted' | 'record';
-    /** Overrides the default status icon (ok, warn and danger have one; accent and neutral have none). `false`: the word
+    kind?: 'ok' | 'warn' | 'accent' | 'neutral' | 'muted' | 'record';
+    /** Overrides the default status icon (ok and warn have one; accent and neutral have none). `false`: the word
      *  alone says it. */
     icon?: Component<{ size?: number; 'aria-hidden'?: 'true' }> | false;
     large?: boolean;
@@ -36,7 +35,7 @@
     children: Snippet;
     [k: string]: unknown;
   } = $props();
-  const DEFAULT = { ok: CircleCheck, warn: TriangleAlert, danger: CircleAlert };
+  const DEFAULT = { ok: CircleCheck, warn: TriangleAlert };
   const Icon = $derived(
     icon ??
       (kind in DEFAULT ? DEFAULT[kind as keyof typeof DEFAULT] : undefined),
@@ -109,7 +108,6 @@
     border-radius: var(--r-full);
     background: var(--record);
   }
-  .danger,
   .record {
     background: var(--danger-soft);
     color: var(--danger);

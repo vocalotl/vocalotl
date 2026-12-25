@@ -249,7 +249,7 @@
     top: 0;
     bottom: 0;
     width: 3px;
-    margin-left: -3px;
+    margin-left: calc(var(--sp-dot) * -1);
     background: var(--text);
     transition: left var(--dur-slow) var(--ease-standard);
   }

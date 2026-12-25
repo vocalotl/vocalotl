@@ -125,7 +125,7 @@
   :global(.iconbtn.boxed:disabled),
   :global(.iconbtn.boxed[aria-disabled="true"]) {
     background: transparent;
-    border-color: color-mix(in srgb, var(--border) 45%, transparent);
+    border-color: var(--border-faint);
     box-shadow: none;
   }
   :global(.iconbtn.round) {

@@ -104,6 +104,7 @@
 
 <style>
   .fhead {
+    container: fhead / inline-size;
     position: sticky;
     top: 0;
     z-index: var(--z-nav);
@@ -113,7 +114,7 @@
     gap: var(--sp-3);
     min-height: 64px;
     padding: 0 var(--sp-6);
-    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    background: var(--bar-bg);
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
   }
@@ -135,6 +136,14 @@
     min-width: 0;
     font-size: var(--fs-xs);
     container: mic / inline-size;
+  }
+  /* a long microphone name wraps rather than being cut; a phone's narrow column cuts it, unless the text is large */
+  .end :global(.micpick) {
+    height: auto;
+    min-height: var(--touch);
+  }
+  .end :global(.micpick span) {
+    white-space: normal;
   }
   .stepper {
     display: flex;
@@ -174,7 +183,7 @@
   .cur .n {
     border-color: var(--accent);
     color: var(--accent-link);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    box-shadow: var(--halo-current);
   }
   .ln {
     width: 28px;
@@ -182,6 +191,9 @@
     background: var(--border);
   }
   @media (max-width: 639px) {
+    .end :global(.micpick span) {
+      white-space: nowrap;
+    }
     .fhead {
       padding: 0 var(--sp-2) 0 var(--sp-2);
     }
@@ -199,29 +211,24 @@
     }
   }
   /* Large text on a phone: the microphone takes a second row, and the title or steps the rest of the first. */
-  @media (max-width: 639px) {
-    :global([data-large-text]) .ttl,
-    :global([data-large-text]) .stepper {
+  @container fhead (max-width: 18rem) {
+    .ttl,
+    .stepper {
       grid-column: 2 / -1;
       min-width: 0;
     }
-    :global([data-large-text]) .ln {
-      width: 8px;
+    .ln {
+      width: var(--sp-2);
     }
-    :global([data-large-text]) .end {
+    .end {
       grid-column: 1 / -1;
       grid-row: 2;
     }
-    :global([data-large-text]) .end:empty {
+    .end:empty {
       display: none;
     }
-  }
-  /* a long microphone name wraps rather than being cut when large text leaves it too little room */
-  :global([data-large-text]) .end :global(.micpick) {
-    height: auto;
-    min-height: var(--touch);
-  }
-  :global([data-large-text]) .end :global(.micpick span) {
-    white-space: normal;
+    .end :global(.micpick span) {
+      white-space: normal;
+    }
   }
 </style>

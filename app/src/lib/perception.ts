@@ -266,3 +266,22 @@ export function perceptionView(
 /// Position (0..100) of a value on a cue's drawn axis, kept 2..98 so the marker stays visible.
 export const posOf = (range: { min: number; max: number }, v: number) =>
   Math.min(98, Math.max(2, ((v - range.min) / (range.max - range.min)) * 100));
+
+/// What a cue's likely range (the middle 90 % of the model's reference voices) draws, with this recording marked.
+export function likelyProps({ range, rangeText, value, text, meta }: CueView): {
+  lo: number;
+  hi: number;
+  you: number | undefined;
+  ends: [string, string];
+  summary: string;
+} {
+  const pct = (v: number) => ((v - range.min) / (range.max - range.min)) * 100;
+  const known = Number.isFinite(value);
+  return {
+    lo: pct(range.lo),
+    hi: pct(range.hi),
+    you: known ? posOf(range, value) : undefined,
+    ends: rangeText,
+    summary: `${meta.name}: likely range ${rangeText[0]} to ${rangeText[1]}.${known ? ` This recording: ${text}.` : ''}`,
+  };
+}

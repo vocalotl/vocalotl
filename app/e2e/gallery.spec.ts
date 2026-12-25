@@ -83,9 +83,7 @@ test('only what can be used answers the pointer', async ({ page }) => {
   await openGallery(page);
   expect(await deadHovers(page)).toEqual([]);
   await seed(page);
-  // Live still has a rule that takes the lift off its cards; it goes with step 5 (docs/design/components.md)
-  const { live: _, ...screens } = SCREENS;
-  for (const [name, hash] of Object.entries(screens)) {
+  for (const [name, hash] of Object.entries(SCREENS)) {
     await openScreen(page, hash);
     expect.soft(await deadHovers(page), name).toEqual([]);
   }

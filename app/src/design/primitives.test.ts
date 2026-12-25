@@ -66,7 +66,6 @@ import Row from './Row.svelte';
 import Tip from './Tip.svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
 import FocusHeader from './FocusHeader.svelte';
-import GroupMark from './GroupMark.svelte';
 import IconBadge from './IconBadge.svelte';
 import IconButton from './IconButton.svelte';
 import LevelMeter from './LevelMeter.svelte';
@@ -286,14 +285,6 @@ describe('Chip', () => {
     expect(container.querySelector('.lucide-star')).toBeNull();
     expect(container.querySelector('.lucide-check')).not.toBeNull();
   });
-  it('a group chip carries the mark of its group', () => {
-    const { container } = render(Chip, {
-      group: 'male',
-      children: text('Male'),
-    });
-    expect(button('Male')).toHaveClass('male');
-    expect(container.querySelector('svg path.male')).not.toBeNull();
-  });
   it('stays as it is while disabled', async () => {
     render(Chip, { disabled: true, children: text('VCTK') });
     button('VCTK').click();
@@ -375,27 +366,18 @@ describe('CardHead', () => {
       'p',
     );
     expect(container.querySelector('.card-head')).toHaveClass('gap1');
-    expect(container.querySelector('.spacer + span')).toHaveTextContent('more');
+    expect(container.querySelector('.card-head > .last')).toHaveTextContent(
+      'more',
+    );
   });
   it('leaves no gap at the end without an end', () => {
     const { container } = render(CardHead, { icon, title: 'Pitch' });
     expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument();
-    expect(container.querySelector('.spacer')).toBeNull();
+    expect(container.querySelector('.last')).toBeNull();
   });
 });
 
-describe('GroupMark, Badge and IconBadge', () => {
-  it('a mark is decoration unless it is named', () => {
-    const { container, unmount } = render(GroupMark, { group: 'female' });
-    expect(container.querySelector('svg')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
-    expect(container).toHaveTextContent('');
-    unmount();
-    render(GroupMark, { group: 'you', label: 'You' });
-    expect(screen.getByText('You')).toBeInTheDocument();
-  });
+describe('Badge and IconBadge', () => {
   it('a badge keeps its attributes', () => {
     render(Badge, {
       class: 'num',
@@ -405,7 +387,7 @@ describe('GroupMark, Badge and IconBadge', () => {
     expect(screen.getByTitle('Nearest note')).toHaveClass('badge', 'num');
   });
   it('a status badge has an icon beside its word; a neutral one has none', () => {
-    for (const kind of ['ok', 'warn', 'danger'] as const) {
+    for (const kind of ['ok', 'warn'] as const) {
       const { container, unmount } = render(Badge, {
         kind,
         children: text(kind),
@@ -2371,4 +2353,17 @@ describe('narrow and shared lines', () => {
       unmount();
     }
   });
+});
+
+it('docs/design/components.md lists exactly the primitives there are', () => {
+  const doc = readFileSync(
+    join(import.meta.dirname, '../../../docs/design/components.md'),
+    'utf8',
+  );
+  const tables = doc.split('\n## Components\n')[1].split('\n## ')[0];
+  const listed = [...tables.matchAll(/^\| `(\w+)`/gm)].map((m) => m[1]);
+  const files = readdirSync(import.meta.dirname)
+    .filter((f) => f.endsWith('.svelte'))
+    .map((f) => f.slice(0, -'.svelte'.length));
+  expect(listed.sort()).toEqual(files.sort());
 });

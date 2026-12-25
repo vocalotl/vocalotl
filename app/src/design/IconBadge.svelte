@@ -9,6 +9,7 @@
     size,
     pulse = false,
     tile,
+    beside = false,
     tone,
     hero = false,
     quiet = false,
@@ -19,6 +20,8 @@
     pulse?: boolean;
     /** A rounded square beside words in place of the circle: `accent` 44 px, `quiet` 36 px. */
     tile?: 'accent' | 'quiet';
+    /** A 44 px circle beside words. */
+    beside?: boolean;
     /** Something went wrong with what the screen was for: 72 px. */
     tone?: 'warn';
     /** The one picture of a screen: 96 px, 72 on a phone. */
@@ -32,9 +35,11 @@
       ? tile === 'accent'
         ? 44
         : 36
-      : quiet
-        ? 40
-        : (size ?? (tone ? 72 : 96)),
+      : beside
+        ? 44
+        : quiet
+          ? 40
+          : (size ?? (tone ? 72 : 96)),
   );
   const drawn = $derived(
     side >= SMALL ? Math.round(side * 0.44) : side < 56 ? 20 : 24,

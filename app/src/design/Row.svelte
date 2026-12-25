@@ -265,11 +265,11 @@
       padding: var(--sp-3) var(--sp-4);
     }
     .words {
-      min-width: calc(100% - 52px);
+      min-width: calc(100% - var(--sp-12) - var(--sp-1));
     }
     .end {
       justify-content: flex-start;
-      margin-left: 52px;
+      margin-left: calc(var(--sp-12) + var(--sp-1));
     }
     .link {
       flex-wrap: nowrap;

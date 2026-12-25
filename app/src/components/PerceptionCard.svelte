@@ -28,7 +28,7 @@
   import ActionMenu, { type MenuAction } from '../design/ActionMenu.svelte';
   import IconButton from '../design/IconButton.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
-  import PullBar from './PullBar.svelte';
+  import LevelMeter from '../design/LevelMeter.svelte';
   import HeardRange from '../design/HeardRange.svelte';
   import { heardText } from '../lib/heard';
   import { LEFT_OUT_BAND, MIN_VOICED_S } from '../lib/measures';
@@ -39,6 +39,7 @@
     NO_ESTIMATE,
     TOO_SHORT,
     perceptionView,
+    effectWords,
     type CueView,
     type PerceptionView,
   } from '../lib/perception';
@@ -116,7 +117,7 @@
         ><span class="val sm muted num">{c.text}</span></span
       ></span
     >
-    <PullBar dir={c.effect.dir} mag={c.effect.mag} />
+    <LevelMeter pull={c.effect} label={effectWords(c.effect)} />
     <span class="arrow muted" aria-hidden="true">
       {#if c.effect.mag === 0}
         <Minus size={16} />
@@ -344,10 +345,6 @@
   }
   .perc :global(.card-head h2) {
     white-space: nowrap;
-  }
-  /* the spacer needs no gap of its own: it takes up what is free anyway, and a narrow card needs the 8 px */
-  .perc :global(.card-head > .spacer) {
-    margin-left: calc(-1 * var(--sp-2));
   }
   /* the menu button reaches into the card's padding, so the head stays as tall as its words */
   .more {

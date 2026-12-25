@@ -53,7 +53,7 @@
     gap: var(--sp-2);
     min-height: var(--topbar-h);
     padding: 0 var(--sp-2) 0 var(--sp-4);
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    background: var(--bar-bg);
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
   }

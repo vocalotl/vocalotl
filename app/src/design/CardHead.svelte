@@ -27,12 +27,12 @@
     iconSize?: 16 | 20;
     /** Space under the row, as a step of the spacing scale. */
     gap?: 0 | 1 | 2 | 3;
-    /** What does not fit goes under the title: always, never, or (left out) with large text. */
+    /** What does not fit goes under the title: always, never, or (left out) only where there is no room. */
     wrap?: boolean;
     /** What is at the end stays on one line; the title wraps, and the end goes under it only where both cannot. */
     endWhole?: boolean;
     /** `children` go under the title where both do not fit beside the end, which stays at the right; the title does not
-     *  break for them. With large text they wrap like any head. */
+     *  break for them. Without room for both they wrap like any head. */
     under?: boolean;
     semi?: boolean;
     tall?: 32 | 36;
@@ -70,11 +70,8 @@
   {:else}
     {@render name()}
   {/if}
-  {#if end && endWhole}
+  {#if end}
     <span class="last">{@render end()}</span>
-  {:else if end}
-    <span class="spacer"></span>
-    {@render end()}
   {/if}
 </div>
 
@@ -93,8 +90,16 @@
   .whole .title {
     flex: 1 1 6rem;
   }
+  /* what is at the end stays together, at the right, also on a line of its own */
   .last {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--sp-2);
     margin-left: auto;
+  }
+  .whole .last {
     white-space: nowrap;
   }
   .with {
@@ -149,10 +154,12 @@
     width: min(var(--icon-sm), max(16px, 6.5vw));
     height: min(var(--icon-sm), max(16px, 6.5vw));
   }
-  .spacer {
-    flex: 1;
-  }
-  :global([data-large-text]) .card-head:not(.keep) {
+  /* what is at the end goes under the title only where the title's words and it cannot share the line */
+  .card-head:not(.keep, .wrap, .whole) {
     flex-wrap: wrap;
+  }
+  .card-head:not(.keep, .wrap, .whole) .title {
+    flex: 999 1 7rem;
+    max-width: max-content;
   }
 </style>

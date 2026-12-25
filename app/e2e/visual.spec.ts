@@ -43,7 +43,7 @@ async function shot(
 ) {
   await textSize(page, view.text);
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(500); // the charts and textSize.ts answer a size a few frames later
+  await page.waitForTimeout(500); // the charts answer a size a few frames later
   const picture = `${name}-${view.width}-${view.scheme}-${view.text}.png`;
   const file = `${process.env.VISUAL_DIR}/${picture}`;
   await expect

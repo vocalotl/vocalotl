@@ -129,7 +129,7 @@
     transform: none;
   }
   .i-play {
-    padding-left: 2px;
+    padding-left: var(--sp-half);
   }
   .left {
     min-width: 4.5ch;

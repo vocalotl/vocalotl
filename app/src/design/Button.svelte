@@ -265,7 +265,7 @@
     transition: stroke-dashoffset var(--dur-tick) var(--ease-linear);
   }
   :global(.btn[aria-pressed="true"]:not(.primary)) {
-    box-shadow: inset 0 0 0 2px var(--accent);
+    box-shadow: var(--ring-pressed);
   }
   :global(.btn.busy.busy) {
     background: var(--accent-soft);

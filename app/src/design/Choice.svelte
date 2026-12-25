@@ -241,7 +241,7 @@
     color: var(--text-muted);
   }
   .hint {
-    margin-top: 2px;
+    margin-top: var(--sp-half);
     font-size: var(--fs-xs);
     color: var(--text-muted);
   }
@@ -280,7 +280,7 @@
   .choice-tile .name {
     font-size: var(--fs-sm);
     font-weight: var(--fw-semibold);
-    line-height: 1.2;
+    line-height: var(--lh-tight);
     text-align: center;
   }
   .count {
@@ -309,9 +309,13 @@
     color: var(--accent-link);
   }
 
+  /* three across, fewer where the words have no room: narrow, or large text */
   .choice-preset {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, max(8rem, 30%)), 1fr)
+    );
     gap: var(--sp-2);
   }
   .choice-preset button {
@@ -345,12 +349,6 @@
     }
     .choice-tile .name {
       font-size: var(--fs-xs);
-    }
-  }
-  @media (max-width: 459px) {
-    /* two across; one when the text is too large for two */
-    .choice-preset {
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
     }
   }
   /* a narrow card, or large text: the picture makes room for the words */

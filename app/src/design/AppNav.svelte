@@ -249,7 +249,7 @@
   }
   .btn-record.live {
     background: var(--record);
-    color: #fff;
+    color: var(--on-record);
   }
   .navlink {
     display: flex;
@@ -304,7 +304,7 @@
       height: auto;
       min-height: var(--touch);
       padding: var(--sp-2);
-      gap: 2px;
+      gap: var(--sp-half);
       font-size: var(--fs-xs);
     }
     .foot {
@@ -336,7 +336,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: var(--sp-half);
     border: 0;
     background: none;
     font: inherit;
@@ -394,10 +394,10 @@
   }
   .fab.live {
     background: var(--record);
-    color: #fff;
+    color: var(--on-record);
   }
   .reclbl {
-    margin-top: 34px;
+    margin-top: calc(var(--sp-8) + var(--sp-half));
   }
   /* The words do not fit side by side (large text, a narrow screen): only the current page is written out, the other
      names are read and not seen. */

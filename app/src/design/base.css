@@ -7,18 +7,15 @@
 }
 html {
   font-family: var(--font-sans);
-  font-size: 100%;
   line-height: var(--lh-body);
   background: var(--bg);
   color: var(--text);
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
 }
-/* large text (WCAG 1.4.4): a word that cannot fit breaks instead of leaving the screen */
-[data-large-text] body {
-  overflow-wrap: break-word;
-}
 body {
+  /* large text (WCAG 1.4.4): a word that cannot fit breaks instead of leaving the screen */
+  overflow-wrap: break-word;
   margin: 0;
   min-height: 100dvh;
 }
@@ -54,7 +51,7 @@ a:hover {
 /* a plain disclosure's label is a target: 24 px tall at least (WCAG 2.5.8) */
 details > summary {
   min-height: 24px;
-  padding-block: 2px;
+  padding-block: var(--sp-half);
   box-sizing: border-box;
   cursor: pointer;
 }
@@ -189,9 +186,6 @@ time {
     font-size: var(--fs-lg);
   }
 }
-.dialog-close {
-  margin-top: var(--sp-4);
-}
 @keyframes fade {
   from {
     opacity: 0;
@@ -253,7 +247,7 @@ svg[data-inset] {
   animation: slide-in var(--dur-slow) var(--ease-standard);
 }
 .sheet-panel[data-state="closed"] {
-  animation: fade-out 220ms var(--ease-exit) forwards;
+  animation: fade-out var(--dur-base) var(--ease-exit) forwards;
 }
 .sheet-grab {
   display: none;

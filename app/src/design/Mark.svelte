@@ -448,7 +448,7 @@
     fill-opacity: 0.5;
   }
   text {
-    font-size: 9px;
+    font-size: var(--fs-mark);
     font-weight: var(--fw-bold);
     fill: var(--text);
   }

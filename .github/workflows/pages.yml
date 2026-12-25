@@ -63,12 +63,6 @@ jobs:
           npm test
           npm run build
           node scripts/clips.mjs check dist/clips "$RUNNER_TEMP/clips/clips.json"
-      - name: The component counts only go down (docs/design/components.md)
-        if: github.event_name == 'push'
-        working-directory: app
-        run: |
-          git fetch --quiet --depth=1 origin ${{ github.event.before }}
-          node scripts/check-components.mjs --since ${{ github.event.before }}
       - name: End-to-end tests (Chromium, fake microphone)
         working-directory: app
         run: |

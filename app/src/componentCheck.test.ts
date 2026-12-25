@@ -1,15 +1,5 @@
-import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  checkFolder,
-  compare,
-  count,
-  lower,
-  risen,
-  write,
-  type Counts,
-} from '../scripts/check-components.mjs';
+import { checkFolder, report } from '../scripts/check-components.mjs';
 import {
   checkSource,
   primitiveClasses,
@@ -93,7 +83,7 @@ describe('what a screen may not do', () => {
     good: [
       '<svg viewBox="0 0 {w} {h}" width={w} height={h}></svg>',
       '<svg width="100%" height="40"></svg>',
-      '<GroupMark group="you" />',
+      '<Mark kind="you" />',
     ],
   });
   planted('look', rules, {
@@ -371,49 +361,8 @@ describe('the unstyled class check', () => {
   });
 });
 
-describe('the counts only go down', () => {
-  const found = (n: number) => ({
-    'A.svelte': checkSource('<button>x</button>'.repeat(n)),
-  });
-  const two: Counts = { 'A.svelte': { 'raw-control': 2 } };
-
-  it('one more than counted fails and names every line; so does a file that is not counted', () => {
-    expect(compare(found(2), two)).toEqual([]);
-    expect(compare(found(3), two)).toEqual([
-      expect.stringContaining('A.svelte: 3 raw-control, 2 counted'),
-      ...Array(3).fill('  line 1: <button>'),
-    ]);
-    expect(compare(found(1), {})).toHaveLength(2);
-  });
-  it('one fewer fails until the count is lowered, also when the file is gone', () => {
-    for (const now of [found(1), {}]) {
-      expect(compare(now, two)).toEqual([
-        expect.stringContaining('npm run check:lower'),
-      ]);
-      expect(compare(now, lower(now, two))).toEqual([]);
-    }
-  });
-  it('lowering never raises a count or adds a file', () => {
-    expect(lower(found(3), two)).toEqual(two);
-    expect(lower(found(3), {})).toEqual({});
-  });
-  it('a total that rose since the last commit is named; moved findings are not', () => {
-    expect(risen(two, { 'B.svelte': { 'raw-control': 2 } })).toEqual([]);
-    expect(risen(two, { 'A.svelte': { 'raw-control': 3 } })).toEqual([
-      'raw-control: 2 before, 3 now',
-    ]);
-  });
-  it('the file holds the counts as they are', () => {
-    expect(JSON.parse(write(two))).toEqual(two);
-    expect(count(found(2))).toEqual(two);
-  });
-  it('passes on the app as it is', () => {
-    const counts = JSON.parse(
-      readFileSync(
-        join(import.meta.dirname, '../scripts/check-components.counts.json'),
-        'utf8',
-      ),
-    );
-    expect(compare(checkFolder(import.meta.dirname), counts)).toEqual([]);
+describe('the app', () => {
+  it('has nothing drawn outside the primitives and the tokens', () => {
+    expect(report(checkFolder(import.meta.dirname))).toEqual([]);
   });
 });

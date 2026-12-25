@@ -22,8 +22,8 @@
   import IconText from '../design/IconText.svelte';
   import PageHead from '../design/PageHead.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
-  import PullBar from './PullBar.svelte';
-  import RangeBar from './RangeBar.svelte';
+  import LevelMeter from '../design/LevelMeter.svelte';
+  import LikelyRange from '../design/LikelyRange.svelte';
   import HeardRange from '../design/HeardRange.svelte';
   import { heardText } from '../lib/heard';
   import { CUE_ICON } from './perceptionIcons';
@@ -37,6 +37,7 @@
     PULL_WORDS,
     effectWords,
     likelyRange,
+    likelyProps,
     perceptionView,
     type CueView,
   } from '../lib/perception';
@@ -207,13 +208,7 @@
               <Answer size="sm" as="b" class="num">{c.text}</Answer>
             {/if}
           </div>
-          <RangeBar
-            range={c.range}
-            rangeText={c.rangeText}
-            value={c.value}
-            text={c.text}
-            name={c.meta.name}
-          />
+          <LikelyRange {...likelyProps(c)} />
           <div class="pull">
             <span
               class="pa muted"
@@ -237,8 +232,7 @@
             {#if hasValues && !c.missing}
               <span class="grow"></span>
               <span class="eff"
-                ><PullBar dir={c.effect.dir} mag={c.effect.mag}
-              /></span>
+                ><LevelMeter pull={c.effect} label={effectWords(c.effect)} /></span>
             {/if}
           </div>
           <Collapsible look="text" title="Details">

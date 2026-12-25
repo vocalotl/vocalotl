@@ -67,7 +67,7 @@
     width: 20px;
     height: 20px;
     border-radius: var(--r-full);
-    background: #fff;
+    background: var(--knob);
     box-shadow: var(--elev-1);
     transition: transform var(--dur-base) var(--ease-standard);
   }

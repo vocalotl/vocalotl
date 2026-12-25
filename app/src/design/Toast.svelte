@@ -70,9 +70,7 @@
     animation: toast-in var(--dur-slow) var(--ease-standard);
   }
   .toast.error {
-    box-shadow:
-      inset 4px 0 0 var(--danger),
-      var(--elev-3);
+    box-shadow: var(--edge-danger), var(--elev-3);
   }
   .act {
     margin-left: var(--sp-4);

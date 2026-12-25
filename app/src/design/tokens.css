@@ -29,6 +29,7 @@
   --fs-2xl: 1.75rem; /* 28 px: page titles */
   --fs-3xl: 2.25rem; /* 36 px: metric values */
   --fs-4xl: 3rem; /* 48 px: hero metric (Result), onboarding title */
+  --fs-mark: 9px; /* a letter inside a chart mark */
   --fs-reading: 1.2rem; /* a text that is read aloud, on a phone */
   --fs-chart: 12px; /* words inside a drawing that keeps its size when the text grows */
   --fs-chart-lg: 14px; /* a sentence inside such a drawing */
@@ -50,6 +51,7 @@
   --measure: 38rem; /* longest line of running text */
 
   /* Spacing: 4 px base. */
+  --sp-half: 2px; /* the gap inside a label of two short lines, and optical nudges */
   --sp-icon: 6px; /* between an icon and its word */
   --sp-dot: 3px; /* between the dots of a count */
   --sp-1: 4px;
@@ -83,6 +85,13 @@
   --topbar-h: 56px;
   --tabbar-h: 64px;
   --ring-inset: inset 0 0 0 2px var(--border-strong);
+  --ring-pressed: inset 0 0 0 2px var(--accent); /* a button that stays on */
+  --halo-current: 0 0 0 3px var(--accent-soft); /* the step you are on */
+  --edge-danger: inset 4px 0 0 var(--danger); /* a message that says something failed */
+  /* a bar the page scrolls under, and a line that only hints */
+  --bar-bg: color-mix(in srgb, var(--bg) 90%, transparent);
+  --border-faint: color-mix(in srgb, var(--border) 45%, transparent);
+  --knob: #fff; /* the thumb of a switch */
   /* Under the last thing of a page: room for what stays at the bottom; it grows with the text. */
   /* The room the longest word of an answer needs. */
   --answer-room: 6.25em;
