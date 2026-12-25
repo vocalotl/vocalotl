@@ -166,19 +166,30 @@ test('the row keeps its height while its state changes, with or without a baseli
   }
 });
 
-for (const [w, spacing] of [
-  [320, '0'],
-  [390, '0.08em'],
+// `wide`: a runner's or a phone's system font can be a wide one
+for (const [w, spacing, font] of [
+  [320, '0', 'app'],
+  [390, '0.08em', 'app'],
+  [320, '0', 'wide'],
+  [320, '0.08em', 'wide'],
+  [390, '0.08em', 'wide'],
 ] as const) {
-  test(`no horizontal overflow at ${w} px with letter spacing ${spacing}, in the states of the row`, async ({ page }) => {
+  test(`no horizontal overflow at ${w} px with letter spacing ${spacing}, ${font} font, in the states of the row`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 800 });
-    await page.addInitScript((sp) => {
-      const st = document.createElement('style');
-      st.textContent = `*{letter-spacing:${sp} !important}`;
-      document.addEventListener('DOMContentLoaded', () =>
-        document.head.append(st),
-      );
-    }, spacing);
+    // a constructed sheet and inline properties: the page's policy refuses a <style> element
+    await page.addInitScript(
+      ({ spacing, wide }) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(`*{letter-spacing:${spacing} !important}`);
+        document.addEventListener('DOMContentLoaded', () => {
+          document.adoptedStyleSheets = [sheet];
+          if (wide)
+            for (const v of ['--font-sans', '--font-display'])
+              document.documentElement.style.setProperty(v, '"DejaVu Sans"');
+        });
+      },
+      { spacing, wide: font === 'wide' },
+    );
     const over = () =>
       page.evaluate(
         () =>
@@ -209,6 +220,33 @@ for (const [w, spacing] of [
         return !p || (p.right <= c.right && p.left >= c.left);
       });
       expect(inside, `${expected} pill inside the card`).toBe(true);
+      const spills = await lane(page)
+        .locator('.card-head')
+        .evaluate((head) => {
+          const end = head.getBoundingClientRect().right + 0.5;
+          return [...head.querySelectorAll('.badge')]
+            .filter(
+              (b) =>
+                b.getBoundingClientRect().right > end ||
+                b.scrollWidth > b.clientWidth + 1,
+            )
+            .map((b) => b.textContent!.trim());
+        });
+      expect(spills, `${expected} pill inside its row, words whole`).toEqual(
+        [],
+      );
+      // with the app's font nothing has to wrap
+      if (font === 'app' && spacing === '0')
+        expect(
+          await lane(page)
+            .locator('.card-head .badge.large')
+            .evaluate((b) => b.getBoundingClientRect().height),
+        ).toBe(32);
+      expect(
+        await page.evaluate(
+          () => getComputedStyle(document.body).letterSpacing !== 'normal',
+        ),
+      ).toBe(spacing !== '0');
       await done;
       await page.goto('about:blank');
     }
