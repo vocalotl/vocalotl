@@ -7,6 +7,7 @@
     gap = 4,
     near = 'icon',
     above = 0,
+    close = false,
     children,
     ...rest
   }: {
@@ -15,6 +16,8 @@
     near?: 1 | 2 | 'icon';
     /** Space over it. */
     above?: 0 | 2 | 4;
+    /** Its lines, when it takes more than one, lie close. */
+    close?: boolean;
     children: Snippet;
     [k: string]: unknown;
   } = $props();
@@ -26,6 +29,7 @@
   class:tight={gap === 3}
   class:above2={above === 2}
   class:above4={above === 4}
+  class:close
 >
   {@render children()}
 </ul>
@@ -49,6 +53,9 @@
   }
   .tight {
     gap: var(--sp-3);
+  }
+  .close {
+    row-gap: var(--sp-1);
   }
   .above2 {
     margin-top: var(--sp-2);

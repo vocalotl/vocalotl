@@ -1362,7 +1362,7 @@
       <li><Mark kind="you" />Small</li>
       <li><Mark kind="target-outline" />Tight</li>
     </Legend>
-    <Legend size="xs" near={2}>
+    <Legend size="xs" near={2} close>
       <li><Mark kind="inside" />Small</li>
       <li><Mark kind="outside" />Wide</li>
     </Legend>

@@ -1032,6 +1032,10 @@ describe('PageHead, Dock', () => {
 });
 
 describe('Legend, Mark, Tip', () => {
+  it('a legend whose lines lie close says so', () => {
+    const { container } = render(Legend, { close: true, children: text('x') });
+    expect(container.querySelector('ul')).toHaveClass('close');
+  });
   it('a legend is a list, and a mark is decoration', () => {
     render(Legend, {
       'aria-label': 'Legend',
