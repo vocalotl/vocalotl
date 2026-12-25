@@ -54,6 +54,11 @@
   import Metric from '../design/Metric.svelte';
   import MicPicker from '../design/MicPicker.svelte';
   import Notice from '../design/Notice.svelte';
+  import Title from '../design/Title.svelte';
+  import Timer from '../design/Timer.svelte';
+  import Phases from '../design/Phases.svelte';
+  import Passage from '../design/Passage.svelte';
+  import Line from '../design/Line.svelte';
   import PassageMark from '../design/PassageMark.svelte';
   import NumberField from '../design/NumberField.svelte';
   import PageHead from '../design/PageHead.svelte';
@@ -119,6 +124,7 @@
     warn: 'Note',
     danger: 'Problem',
     accent: 'Accent',
+    record: 'Recording',
     muted: 'Muted',
   };
   const DISCLOSURES: Every<ComponentProps<typeof Chip>, 'tone'> = {
@@ -444,6 +450,28 @@
     </p>
   </section>
 
+  <section aria-labelledby="g-recording">
+    <h2 id="g-recording">Line, Passage, Phases, Timer, Title</h2>
+    <Line icon={Star}>Saved to this browser.</Line>
+    <Line icon={Star} warn>Waiting to upload.</Line>
+    <Passage>When the sunlight strikes raindrops in the air.</Passage>
+    <Phases
+      phases={[
+        { name: 'Done', icon: Star },
+        { name: 'Running', icon: Star },
+        { name: 'Next', icon: Star },
+      ]}
+      current={1}
+      fraction={0.4}
+    />
+    <Timer time="0:12" note="about 0:30 left" />
+    <Timer time="0:12" note="Stop first" strong />
+    <Title size="hero">Hero</Title>
+    <Title size="page">Page</Title>
+    <Title size="card">Card</Title>
+    <Title size="section">Section</Title>
+  </section>
+
   <section aria-labelledby="g-choice">
     <h2 id="g-choice">Choice</h2>
     {#each entries(CHOICES) as [look, pictures] (look)}
@@ -467,6 +495,17 @@
       value="here"
       onpick={none}
       picture={star}
+    />
+    <Choice
+      look="tile"
+      aria-label="Choice, counted"
+      options={[
+        { id: 'none', name: 'Never', count: 0 },
+        { id: 'some', name: 'Three', count: 3 },
+        { id: 'many', name: 'Often', count: 12 },
+      ]}
+      value="some"
+      onpick={none}
     />
   </section>
 
@@ -1151,6 +1190,8 @@
     <div class="line">
       <IconBadge icon={Star} name="star" />
       <IconBadge icon={Star} name="star" pulse />
+      <IconBadge icon={Star} name="star" hero />
+      <IconBadge icon={Star} name="star" tone="warn" />
     </div>
     <p class="line">
       <IconBadge icon={Star} name="star" tile="accent" />
@@ -1182,7 +1223,22 @@
     {#each entries(ZONES) as [zone, level] (zone)}
       <LevelMeter {level} {zone} label="Level, {zone}" />
       <LevelMeter {level} {zone} label="Level, {zone}, thin" thin />
+      <LevelMeter
+        {level}
+        {zone}
+        label="Level, {zone}, captioned"
+        caption="Level"
+        word={zone}
+        thin
+      />
     {/each}
+    <LevelMeter level={0.7} label="Level, with the zones named" scale />
+    <LevelMeter
+      level={0.38}
+      need={0.8}
+      amount={{ name: 'Words heard', value: '38 of 100' }}
+      label="38 of 100 words heard; 80 needed."
+    />
     <div class="line">
       <LevelMeter share={60} label="60 percent of it" />
     </div>
@@ -1233,8 +1289,11 @@
         tall={32}
       >
         <Badge quiet icon={Star}>Beside it</Badge>
-        <Badge quiet large icon={Star}>And larger</Badge>
       </CardHead>
+      <div class="line">
+        <Badge quiet large icon={Star}>And larger</Badge>
+        <Badge quiet fold icon={Star}>Folds</Badge>
+      </div>
     </Card>
     <Card lift>
       <CardHead icon={Star} title="Card with one action" gap={1} />

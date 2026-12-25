@@ -1,67 +1,4 @@
 {
-  "components/Analysing.svelte": {
-    "typed-size": 1
-  },
-  "components/DriveChip.svelte": {
-    "raw-control": 1,
-    "look": 10
-  },
-  "components/ErrorMessage.svelte": {
-    "look": 1
-  },
-  "components/FirstUse.svelte": {
-    "raw-control": 1,
-    "look": 9,
-    "typed-size": 2
-  },
-  "components/Live.svelte": {
-    "raw-control": 4,
-    "raw-primitive": 2,
-    "look": 66,
-    "hover-style": 3,
-    "typed-radius": 1,
-    "typed-shadow": 1,
-    "typed-space": 1,
-    "typed-size": 1
-  },
-  "components/LiveBandDefs.svelte": {
-    "look": 5
-  },
-  "components/LiveDock.svelte": {
-    "raw-control": 1,
-    "raw-primitive": 1,
-    "look": 2,
-    "typed-size": 1
-  },
-  "components/LiveDots.svelte": {
-    "look": 13,
-    "typed-type": 2
-  },
-  "components/LiveLane.svelte": {
-    "look": 23,
-    "typed-type": 1,
-    "typed-size": 2,
-    "text-switch": 1
-  },
-  "components/LiveShell.svelte": {
-    "look": 2,
-    "typed-space": 3
-  },
-  "components/LiveSwatch.svelte": {
-    "look": 9,
-    "typed-shadow": 4
-  },
-  "components/LiveTargetSheet.svelte": {
-    "raw-control": 4,
-    "look": 52,
-    "typed-type": 1,
-    "typed-space": 4,
-    "typed-size": 1
-  },
-  "components/LiveTrace.svelte": {
-    "look": 27,
-    "typed-type": 2
-  },
   "components/MapAxes.svelte": {
     "look": 8,
     "typed-type": 2
@@ -122,47 +59,9 @@
     "hover-style": 1,
     "typed-size": 2
   },
-  "components/NotSaved.svelte": {
-    "look": 20,
-    "typed-shadow": 1,
-    "typed-space": 1,
-    "typed-size": 1
-  },
-  "components/PullBar.svelte": {
-    "look": 9,
-    "typed-radius": 1,
-    "typed-space": 2
-  },
-  "components/Reading.svelte": {
-    "raw-control": 2,
-    "drawn-mark": 2,
-    "look": 55,
-    "hover-style": 2,
-    "typed-colour": 2,
-    "typed-type": 2,
-    "typed-motion": 2,
-    "typed-space": 2,
-    "typed-size": 5,
-    "text-switch": 2
-  },
   "components/SessionMapCard.svelte": {
     "raw-control": 1,
     "look": 5
-  },
-  "components/SoundCheck.svelte": {
-    "look": 43,
-    "typed-type": 1,
-    "typed-size": 7,
-    "text-switch": 3
-  },
-  "components/StatusLine.svelte": {
-    "look": 3
-  },
-  "components/StorageDecisions.svelte": {
-    "headless-import": 1,
-    "look": 30,
-    "typed-space": 2,
-    "typed-size": 2
   },
   "components/VoiceMap.svelte": {
     "raw-control": 1,

@@ -4,6 +4,10 @@
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
   import Mic from '@lucide/svelte/icons/mic';
   import Button from '../design/Button.svelte';
+  import Dock from '../design/Dock.svelte';
+  import IconBadge from '../design/IconBadge.svelte';
+  import TextLink from '../design/TextLink.svelte';
+  import Title from '../design/Title.svelte';
   import StorageDecisions from './StorageDecisions.svelte';
   import { registeredDestinations } from '../lib/destination';
   import { storageSettings } from '../lib/settingsStore.svelte';
@@ -20,14 +24,14 @@
 </script>
 
 <div class="fu">
-  <h1 data-autofocus tabindex="-1">Before you record</h1>
+  <Title size="page" data-autofocus tabindex="-1">Before you record</Title>
   <ul class="facts" aria-label="What happens to your recording">
     <li>
-      <span class="fi"><ShieldCheck size={22} aria-hidden="true" /></span>
+      <IconBadge icon={ShieldCheck} name="shield-check" tile="accent" />
       <b>Analysis happens on this device.</b>
     </li>
     <li>
-      <span class="fi"><Mic size={22} aria-hidden="true" /></span>
+      <IconBadge icon={Mic} name="mic" tile="accent" />
       <b>The microphone is used only while you record.</b>
     </li>
   </ul>
@@ -39,12 +43,12 @@
     idPrefix="fu"
   />
   <p class="small muted">
-    Change these later in <a href="#/settings">Settings</a>.
+    Change these later in <TextLink href="#/settings">Settings</TextLink>.
   </p>
 </div>
 
-<div class="dock">
-  <div class="in">
+<Dock label="Continue">
+  <div class="go">
     <Button
       variant="primary"
       size="lg"
@@ -54,23 +58,13 @@
       >Continue</Button
     >
   </div>
-</div>
+</Dock>
 
 <style>
   .fu {
     display: flex;
     flex-direction: column;
     gap: var(--sp-5);
-  }
-  .fu h1 {
-    font-size: var(--fs-3xl);
-    margin: 0;
-    outline: none;
-  }
-  @media (max-width: 639px) {
-    .fu h1 {
-      font-size: var(--fs-2xl);
-    }
   }
   .facts {
     list-style: none;
@@ -85,34 +79,9 @@
     gap: var(--sp-3);
     align-items: center;
   }
-  .fi {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--r-md);
-    background: var(--accent-soft);
-    color: var(--accent-link);
-    flex: none;
-  }
-  .dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: var(--z-nav);
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    box-shadow: var(--elev-3);
-  }
-  .in {
-    max-width: 760px;
-    margin: 0 auto;
-    display: flex;
-    padding: var(--sp-4) var(--sp-6);
-  }
-  .in :global(.btn) {
+  .go {
     flex: 1;
+    display: grid;
     max-width: 420px;
     margin: 0 auto;
   }

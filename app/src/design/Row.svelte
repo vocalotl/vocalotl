@@ -370,6 +370,11 @@
     .link {
       flex-wrap: nowrap;
     }
+    /* a row that opens one thing keeps its picture beside its words: it reaches further into the card instead */
+    .linked {
+      margin-inline: calc(var(--sp-2) * -1);
+      padding-inline: var(--sp-1);
+    }
   }
   /* in a list that is a size container: the picture of a link row makes room for its words a little earlier */
   @container (max-width: 16rem) {

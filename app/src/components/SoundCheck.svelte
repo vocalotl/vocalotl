@@ -13,12 +13,14 @@
   import Ear from '@lucide/svelte/icons/ear';
   import Repeat from '@lucide/svelte/icons/repeat';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import Badge from '../design/Badge.svelte';
   import Card from '../design/Card.svelte';
   import Button from '../design/Button.svelte';
   import IconBadge from '../design/IconBadge.svelte';
   import LevelMeter from '../design/LevelMeter.svelte';
+  import Phases from '../design/Phases.svelte';
+  import Title from '../design/Title.svelte';
   import Findings from './Findings.svelte';
-  import { media } from '../lib/media.svelte';
   import type { CheckReport } from '../lib/dsp';
   import { shownStatus, type Flag } from '../lib/quality';
   import {
@@ -117,15 +119,19 @@
 {#snippet chiplist()}
   <ul class="live" aria-label="Recording checks" data-testid="check-chips">
     {#each chips as c (c.key)}
-      <li class="chk {c.verdict}" data-testid="chip-{c.key}">
-        {#if c.verdict === 'ok'}
-          <CircleCheck size={16} aria-hidden="true" />
-        {:else if c.verdict === 'bad'}
-          <TriangleAlert size={16} aria-hidden="true" />
-        {:else}
-          <Clock size={16} aria-hidden="true" />
-        {/if}
-        {c.text}<span class="sr-only">: {c.state}</span>
+      <li data-testid="chip-{c.key}" data-verdict={c.verdict}>
+        <Badge
+          large
+          kind={
+            c.verdict === 'ok'
+              ? 'ok'
+              : c.verdict === 'bad'
+                ? 'warn'
+                : 'neutral'
+          }
+          icon={c.verdict === 'skipped' ? Clock : undefined}
+          >{c.text}<span class="sr-only">: {c.state}</span></Badge
+        >
       </li>
     {/each}
   </ul>
@@ -134,50 +140,42 @@
 <div class="sc">
   {#if stage === 'checking'}
     <div class="hero">
-      <IconBadge icon={Ear} name="ear" size={media.compact ? 72 : 96} pulse />
-      <h1 tabindex="-1" data-autofocus data-testid="phase">{HEAD[phase]}</h1>
+      <IconBadge icon={Ear} name="ear" hero pulse />
+      <Title size="hero" tabindex="-1" data-autofocus data-testid="phase"
+        >{HEAD[phase]}</Title
+      >
     </div>
     <p class="sr-only" role="status">{HEAD[phase]}</p>
-    <div
-      class="phases"
+    <Phases
+      phases={PHASES}
+      current={phase}
+      fraction={phaseFrac(elapsed)}
       role="progressbar"
       aria-label="Sound check"
       aria-valuemin="0"
       aria-valuemax={CHECK_S}
       aria-valuenow={Math.round(elapsed)}
       aria-valuetext="{Math.round(elapsed)} of {CHECK_S} seconds"
-    >
-      {#each PHASES as p, i (i)}
-        <div class="ph" class:done={i < phase} class:now={i === phase}>
-          {#if i === phase}
-            <span class="fill" style:width="{phaseFrac(elapsed) * 100}%"></span>
-          {/if}
-          {#if i < phase}
-            <Check size={18} aria-hidden="true" />
-          {:else}
-            <p.icon size={18} aria-hidden="true" />
-          {/if}
-          <span>{p.name}</span>
-        </div>
-      {/each}
-    </div>
+    />
     <Card as="section" class="meter" aria-label="Input level">
       <div class="mrow">
-        <b>Level</b>
+        <b class="small">Level</b>
         {#if judged && zone}
-          <span class="zone-badge {zone}">
-            {#if zone === 'good'}
-              <Check size={12} aria-hidden="true" />
-            {/if}
-            {ZONE_LABEL[zone]}
-          </span>
+          <Badge
+            kind={
+              zone === 'good'
+                ? 'ok'
+                : zone === 'loud' || zone === 'bit-loud'
+                  ? 'warn'
+                  : 'neutral'
+            }
+            icon={zone === 'good' ? Check : false}
+            data-testid="zone"
+            >{ZONE_LABEL[zone]}</Badge
+          >
         {/if}
       </div>
-      <LevelMeter level={pos} zone={zone ?? 'good'} />
-      <div class="scale">
-        <span>Too quiet</span><span class="good">Good</span
-        ><span>Too loud</span>
-      </div>
+      <LevelMeter level={pos} zone={zone ?? 'good'} scale />
     </Card>
     <div class="cta">
       <Button
@@ -193,11 +191,11 @@
       <IconBadge
         icon={attention ? TriangleAlert : CircleCheck}
         name="result"
-        size={media.compact ? 72 : 96}
+        hero
       />
-      <h1 tabindex="-1" data-autofocus data-testid="check-result">
-        {attention ? 'Needs a look' : 'All good'}
-      </h1>
+      <Title size="hero" tabindex="-1" data-autofocus data-testid="check-result"
+        >{attention ? 'Needs a look' : 'All good'}</Title
+      >
     </div>
     {@render chiplist()}
     {#if flags.length}
@@ -232,57 +230,6 @@
   .hero :global(.badge) {
     margin-bottom: var(--sp-4);
   }
-  h1 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: var(--fs-4xl);
-    font-weight: var(--fw-semibold);
-    line-height: 1.1;
-  }
-  h1:focus {
-    outline: none;
-  }
-  .sub {
-    margin: 0;
-    color: var(--text-muted);
-    font-weight: var(--fw-medium);
-    font-size: var(--fs-md);
-  }
-  .phases {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--sp-1);
-  }
-  .ph {
-    position: relative;
-    overflow: hidden;
-    height: 64px;
-    border-radius: var(--r-md);
-    background: var(--surface-2);
-    color: var(--text-muted);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--sp-icon);
-    font-weight: var(--fw-semibold);
-  }
-  .ph > :global(*) {
-    position: relative;
-  }
-  .ph.done {
-    background: var(--ok-soft);
-    color: var(--ok);
-  }
-  .ph.now {
-    color: var(--text);
-    outline: 2px solid var(--accent);
-  }
-  .fill {
-    position: absolute !important;
-    inset: 0 auto 0 0;
-    background: var(--accent-soft);
-    transition: width var(--dur-instant) var(--ease-linear);
-  }
   .sc > :global(.meter) {
     display: flex;
     flex-direction: column;
@@ -292,72 +239,19 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: var(--fs-sm);
     min-height: 24px;
-  }
-  .zone-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-    height: 24px;
-    padding: 0 var(--sp-2);
-    border-radius: var(--r-full);
-    background: var(--surface-2);
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-  }
-  .zone-badge.good {
-    background: var(--ok-soft);
-    color: var(--ok);
-  }
-  .zone-badge.loud,
-  .zone-badge.bit-loud {
-    background: var(--warn-soft);
-    color: var(--warn);
-  }
-  .scale {
-    display: grid;
-    grid-template-columns: 52% 1fr auto;
-    column-gap: var(--sp-2);
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
-  .scale .good {
-    color: var(--ok);
-    font-weight: var(--fw-semibold);
   }
   .live {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* four across; fewer when large text leaves them too little room */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: var(--sp-2);
   }
-  .chk {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-icon);
-    min-height: 40px;
-    padding: 0 var(--sp-3);
-    border-radius: var(--r-full);
-    background: var(--surface-2);
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-  }
-  .chk :global(svg) {
-    flex: none;
-  }
-  .chk.ok {
-    background: var(--ok-soft);
-    color: var(--ok);
-  }
-  .chk.bad {
-    background: var(--warn-soft);
-    color: var(--warn);
+  li {
+    display: grid;
   }
   .cta {
     display: flex;
@@ -365,17 +259,7 @@
     gap: var(--sp-3);
     justify-content: center;
   }
-  .center {
-    text-align: center;
-  }
   @media (max-width: 639px) {
-    h1 {
-      font-size: var(--fs-3xl);
-    }
-    .ph {
-      height: 52px;
-      font-size: var(--fs-sm);
-    }
     .live {
       /* two across; one when the text is too large for two */
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
@@ -388,18 +272,5 @@
     .live {
       grid-template-columns: 1fr 1fr;
     }
-  }
-  :global([data-large-text]) .ph {
-    height: auto;
-    min-height: 64px;
-    flex-wrap: wrap;
-  }
-  :global([data-large-text]) .phases {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
-  }
-  :global([data-large-text]) .scale {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
   }
 </style>

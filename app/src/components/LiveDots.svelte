@@ -9,8 +9,11 @@
     type DotTarget,
   } from '../lib/livedots';
   import { HOP_S } from '../lib/livepitch';
-  import { bandFill, bandStroke } from '../lib/livebands';
-  import LiveBandDefs from './LiveBandDefs.svelte';
+  import Axis from '../design/Axis.svelte';
+  import BandDefs from '../design/BandDefs.svelte';
+  import Mark from '../design/Mark.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
+  import Trace from '../design/Trace.svelte';
 
   let {
     dots = [],
@@ -73,100 +76,76 @@
     role="img"
     aria-label={dotWords(shown, target, ready)}
   >
-    <LiveBandDefs prefix="ld" />
-    <rect
-      x={P.l}
-      y={P.t}
-      width={w}
-      height={H - P.t - P.b}
-      fill="var(--surface-2)"
-    />
+    <BandDefs prefix="ld" />
+    <Trace part="ground" x={P.l} y={P.t} width={w} height={H - P.t - P.b} />
     {#if band}
-      {@const a = y(band.hi)}
-      {@const b = y(band.lo)}
-      {@const stroke = band.preset ? bandStroke(band.preset) : 'var(--accent-data)'}
-      <rect
+      <TargetBand
+        look={band.preset ? 'lane-preset' : 'lane'}
+        preset={band.preset ?? undefined}
+        prefix="ld"
         data-testid="dot-band"
         x={P.l}
-        y={a}
+        y={y(band.hi)}
         width={w}
-        height={b - a}
-        fill={
-          band.preset
-            ? bandFill(band.preset, false, 'ld')
-            : 'var(--accent-soft)'
-        }
+        height={y(band.lo) - y(band.hi)}
       />
-      {#each [a, b] as ly (ly)}
-        <line
-          x1={P.l}
-          x2={W - P.r}
-          y1={ly}
-          y2={ly}
-          {stroke}
-          stroke-width="2"
-          stroke-dasharray="6 4"
-        />
-      {/each}
     {:else if target.start}
       {#if target.shade}
-        <rect
+        <TargetBand
+          look="lane-side"
           data-testid="dot-shade"
           x={P.l}
           y={target.shade === 'above' ? P.t : zero}
           width={w}
           height={target.shade === 'above' ? zero - P.t : H - P.b - zero}
-          fill="var(--accent-soft)"
         />
       {/if}
-      <line
+      <TargetBand
+        look="start"
         data-testid="dot-start"
-        x1={P.l}
-        x2={W - P.r}
-        y1={zero}
-        y2={zero}
-        stroke="var(--accent-data)"
-        stroke-width="2"
-        stroke-dasharray="6 4"
+        x={P.l}
+        y={zero}
+        width={w}
       />
-      <text x={P.l - 6} y={zero + 4} text-anchor="end">Start</text>
+      <Axis part="tick" fixed x={P.l - 6} y={zero + 4} text-anchor="end"
+        >Start</Axis
+      >
     {/if}
     {#if gapFrom !== null}
-      <rect
+      <Trace
+        part="silence"
+        prefix="ld"
         data-testid="dot-gap"
         x={x(gapFrom)}
         y={P.t}
         width={Math.max(0, W - P.r - x(gapFrom))}
         height={H - P.t - P.b}
-        fill="url(#ld-n)"
-        fill-opacity=".5"
       />
     {/if}
     {#each marks as m (m.t)}
       {#if m.off}
-        <path
+        <Mark
+          kind="dot-off"
           data-dot="off"
-          d="M{m.cx - 5} {m.cy + m.off * 7}l5 {-m.off * 7}l5 {m.off * 7}"
-          fill="none"
-          stroke="var(--you)"
-          stroke-width="2.5"
+          x={m.cx}
+          y={m.cy}
+          way={m.off > 0 ? 1 : -1}
           stroke-opacity={m.o}
         />
       {:else}
-        <circle
+        <Mark
+          kind="dot"
           data-dot="on"
-          cx={m.cx}
-          cy={m.cy}
+          x={m.cx}
+          y={m.cy}
           r={m.r}
-          fill="var(--you)"
           fill-opacity={m.o}
-          stroke="var(--surface)"
         />
       {/if}
     {/each}
     {#if ready}
-      <text class="say" x={P.l + w / 2} y={P.t + 24} text-anchor="middle"
-        >Each vowel is a dot</text
+      <Axis part="say" x={P.l + w / 2} y={P.t + 24} text-anchor="middle"
+        >Each vowel is a dot</Axis
       >
     {/if}
   </svg>
@@ -181,14 +160,5 @@
     width: 100%;
     height: auto;
     overflow: visible;
-  }
-  text {
-    font-family: var(--font-sans);
-    font-size: 12px;
-    fill: var(--text-muted);
-  }
-  text.say {
-    font-size: 14px;
-    fill: var(--text);
   }
 </style>

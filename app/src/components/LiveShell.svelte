@@ -53,6 +53,7 @@
   class="stack pmain"
   class:compact={media.compact}
   class:tall={tallDock}
+  data-calm
   id="main"
   tabindex="-1"
   bind:this={main}
@@ -68,7 +69,7 @@
     width: 100%;
     max-width: 640px;
     margin: 0 auto;
-    padding: var(--sp-6) var(--sp-6) 10rem;
+    padding: var(--sp-6) var(--sp-6) 0;
     display: flex;
     flex-direction: column;
     gap: var(--sp-4);
@@ -77,22 +78,23 @@
     margin-top: 0;
   }
   .pmain.compact {
-    padding: var(--sp-5) var(--sp-4) 9.375rem;
+    padding: var(--sp-5) var(--sp-4) 0;
   }
-  .pmain.compact.tall {
-    padding-bottom: 13.125rem;
+  /* room for the dock under the last card, which grows with the text: 10, 9.375 and 13.125 rem with the gap above it */
+  .pmain::after {
+    content: "";
+    flex: none;
+    height: calc(10rem - var(--sp-4));
   }
-  .pmain:focus {
-    outline: none;
+  .pmain.compact::after {
+    height: calc(9.375rem - var(--sp-4));
+  }
+  .pmain.compact.tall::after {
+    height: calc(13.125rem - var(--sp-4));
   }
   @media (min-width: 1024px) {
     .pmain {
       max-width: 1040px;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pmain :global(*) {
-      transition: none !important;
     }
   }
 </style>

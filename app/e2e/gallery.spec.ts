@@ -103,8 +103,16 @@ test('an icon beside words grows with the text', async ({ page }) => {
       .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().width));
   const usual = await widths();
   expect(usual.length).toBeGreaterThan(30);
+  const tiles = () =>
+    page
+      .locator('.gallery .tile')
+      .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().width));
+  expect(await tiles()).toContain(44);
+  expect(await tiles()).toContain(36);
   await textSize(page, 200);
   await expect.poll(widths).toEqual(usual.map((w) => w * 2));
+  expect(await tiles()).toContain(64);
+  expect(await tiles()).toContain(56);
 });
 
 test('an icon in a menu grows with the text', async ({ page }) => {

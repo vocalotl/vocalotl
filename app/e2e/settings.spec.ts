@@ -422,7 +422,7 @@ test.describe('Your data: the three decisions', () => {
     await expect(
       page.getByText('Turn on Keep recordings or Keep progress first.'),
     ).toBeVisible();
-    await expect(page.getByTestId('where-card')).toHaveClass(/off/);
+    await expect(page.getByTestId('where-card')).toHaveAttribute('data-off');
     expect(await stored(page)).toMatchObject({
       keepRecordings: false,
       keepProgress: false,

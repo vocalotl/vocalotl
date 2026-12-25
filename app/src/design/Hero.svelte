@@ -78,7 +78,7 @@
   h1 {
     margin: 0 0 var(--sp-4);
     font-size: var(--fs-4xl);
-    line-height: var(--lh-hero);
+    line-height: var(--lh-front);
   }
   .lead {
     max-width: 30rem;

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Focus-mode reading (design: docs/design/mockups/reading.html): the passage on screen and a dock with the
-  // record or stop ring (its outline fills as the take runs, against the expected reading time), the timer, the live
+  // record or stop button (its ring fills as the take runs, against the expected reading time), the timer, the live
   // level and "again". The passage is not highlighted as it is read: that needs live alignment, which the
   // capture pipeline does not do (the aligner runs on the finished take).
   import Square from '@lucide/svelte/icons/square';
@@ -8,11 +8,15 @@
   import Repeat from '@lucide/svelte/icons/repeat';
   import EqualNot from '@lucide/svelte/icons/equal-not';
   import Info from '@lucide/svelte/icons/info';
+  import Badge from '../design/Badge.svelte';
+  import Button from '../design/Button.svelte';
   import Choice from '../design/Choice.svelte';
   import Dock from '../design/Dock.svelte';
   import Switch from '../design/Switch.svelte';
   import IconButton from '../design/IconButton.svelte';
   import LevelMeter from '../design/LevelMeter.svelte';
+  import Passage from '../design/Passage.svelte';
+  import Timer from '../design/Timer.svelte';
   import { clock, ZONE_LABEL, type Zone } from '../lib/level';
   import {
     PASSAGES,
@@ -62,12 +66,19 @@
     onagain: () => void;
   } = $props();
 
-  const R = 39;
-  const C = 2 * Math.PI * R;
   const frac = $derived(
     recording ? Math.min(1, elapsed / Math.max(1, expected)) : 0,
   );
   const left = $derived(Math.max(0, expected - elapsed));
+  const note = $derived(
+    cue
+      ? 'Stop first'
+      : !recording
+        ? `about ${clock(expected)}`
+        : left > 0
+          ? `about ${clock(left)} left`
+          : 'You can take more time',
+  );
   // For screen readers: the time every 15 s, not every tick.
   const spoken = $derived(
     recording
@@ -80,7 +91,7 @@
   <div class="t">
     <b id="sc-save">Save this session</b>
     {#if locked}
-      <span id="sc-why"
+      <span id="sc-why" class="small muted"
         >Turn on Keep recordings or Keep progress in Settings.</span
       >
     {/if}
@@ -101,18 +112,18 @@
   </h1>
   <div class="chips">
     {#if recording}
-      <span class="badge danger"><span class="dot"></span>Recording</span>
+      <Badge large kind="record">Recording</Badge>
+      <Badge large>
+        {#snippet picture()}
+          <PassageMark id={passage} size={20} />
+        {/snippet}
+        {passageInfo(passage).name}
+      </Badge>
     {:else}
-      <span class="badge">Ready</span>
+      <Badge large>Ready</Badge>
     {/if}
-    {#if recording}
-      <span class="badge"
-        ><PassageMark id={passage} size={20} />{passageInfo(passage).name}</span
-      >
-    {/if}
-    <span class="badge desk"
-      ><Info size={12} aria-hidden="true" />Read at your normal speed and
-      voice</span
+    <Badge large icon={Info} class="desk"
+      >Read at your normal speed and voice</Badge
     >
   </div>
   {#if !recording}
@@ -126,39 +137,25 @@
           name: p.name,
           label: `${p.name}, ${counts[p.id]} ${counts[p.id] === 1 ? 'session' : 'sessions'}`,
           testid: `pick-${p.id}`,
+          count: counts[p.id],
         }))}
         value={passage}
         onpick={(id) => (passage = id)}
       >
         {#snippet picture(p, on)}
-          <PassageMark id={p.id} size={36} plain={on} />
-        {/snippet}
-        {#snippet more(p)}
-          {@const n = counts[p.id]}
-          <span class="dots" class:none={n === 0} aria-hidden="true">
-            {#if n === 0}
-              <i></i>
-            {:else if n <= 5}
-              {#each Array(n) as _, k (k)}
-                <i></i>
-              {/each}
-            {:else}
-              <i></i><i></i><i></i>{n}
-            {/if}
-          </span>
+          <PassageMark id={p.id} large plain={on} />
         {/snippet}
       </Choice>
     </div>
     {#if sayOnce}
       <div class="newnote" data-testid="compared-only">
-        <span class="badge warn"
-          ><EqualNot size={14} aria-hidden="true" />Compared only with
-          {passageInfo(passage).name}</span
+        <Badge large kind="warn" icon={EqualNot}
+          >Compared only with {passageInfo(passage).name}</Badge
         >
       </div>
     {/if}
   {/if}
-  <blockquote class="passage" data-testid="passage">{text}</blockquote>
+  <Passage data-testid="passage">{text}</Passage>
 </div>
 
 <p class="sr-only" role="status">
@@ -166,100 +163,36 @@
 </p>
 <Dock label="Recording controls" above={recording ? undefined : save}>
   {#if recording}
-    <button
-      type="button"
-      class="ring"
-      class:cue
-      aria-label="Stop and measure"
+    <Button
+      variant="record"
+      icon={Square}
+      progress={frac}
+      {cue}
       onclick={onstop}
       data-testid="stop-reading"
       data-autofocus
+      >Stop and measure</Button
     >
-      <svg
-        class="prog"
-        viewBox="0 0 84 84"
-        width="84"
-        height="84"
-        aria-hidden="true"
-      >
-        <circle
-          cx="42"
-          cy="42"
-          r={R}
-          fill="none"
-          stroke="var(--surface-3)"
-          stroke-width="4"
-        />
-        <circle
-          class="arc"
-          cx="42"
-          cy="42"
-          r={R}
-          fill="none"
-          stroke="var(--text)"
-          stroke-width="4"
-          stroke-linecap="round"
-          stroke-dasharray={C}
-          stroke-dashoffset={C * (1 - frac)}
-        />
-      </svg>
-      <Square size={26} aria-hidden="true" />
-    </button>
   {:else}
-    <button
-      type="button"
-      class="ring"
-      aria-label="Start recording"
+    <Button
+      variant="record"
+      icon={Mic}
       onclick={onstart}
       data-testid="start-reading"
       data-autofocus
+      >Start recording</Button
     >
-      <svg
-        class="prog"
-        viewBox="0 0 84 84"
-        width="84"
-        height="84"
-        aria-hidden="true"
-      >
-        <circle
-          cx="42"
-          cy="42"
-          r={R}
-          fill="none"
-          stroke="var(--surface-3)"
-          stroke-width="4"
-        />
-      </svg>
-      <Mic size={28} aria-hidden="true" />
-    </button>
   {/if}
-  <div class="time">
-    <span class="timer" aria-hidden="true">{clock(elapsed)}</span>
-    <span class={cue ? 'first' : 'xs'} aria-hidden="true">
-      {#if cue}
-        Stop first
-      {:else if !recording}
-        about {clock(expected)}
-      {:else if left > 0}
-        about {clock(left)} left
-      {:else}
-        You can take more time
-      {/if}
-    </span>
-  </div>
+  <Timer time={clock(elapsed)} {note} strong={cue} />
   <div class="lv">
     <LevelMeter
       level={recording ? pos : 0}
       zone={zone ?? 'good'}
       thin
       label="Input level"
+      caption="Level"
+      word={recording && zone ? ZONE_LABEL[zone] : undefined}
     />
-    <div class="scale" aria-hidden="true">
-      <span>Level</span>
-      {#if recording && zone}
-        <span class="zone {zone}">{ZONE_LABEL[zone]}</span>
-      {/if}
-    </div>
   </div>
   <IconButton
     icon={Repeat}
@@ -282,67 +215,16 @@
     justify-content: center;
     gap: var(--sp-2);
   }
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-icon);
-    height: 32px;
-    padding: 0 var(--sp-3);
-    border-radius: var(--r-full);
-    background: var(--surface-2);
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-  }
-  .badge.danger {
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: var(--r-full);
-    background: var(--record);
-  }
   /* The picker: one tile per text; dots = your sessions with it (docs/design/mockups/passage-pick.html). */
   .picker {
     max-width: var(--measure);
     margin: 0 auto var(--sp-4);
     width: 100%;
   }
-  .dots {
-    display: flex;
-    gap: 3px;
-    align-items: center;
-    height: 10px;
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-  }
-  .dots i {
-    width: 6px;
-    height: 6px;
-    border-radius: var(--r-full);
-    background: var(--text-muted);
-  }
-  .dots.none i {
-    background: none;
-    border: 1px solid var(--border-strong);
-  }
   .newnote {
     display: flex;
     justify-content: center;
     margin: 0 auto var(--sp-4);
-  }
-  .badge.warn {
-    background: var(--warn-soft);
-    color: var(--warn);
-  }
-  .passage {
-    margin: 0 auto;
-    max-width: var(--measure);
-    font-size: var(--fs-xl);
-    line-height: 1.7;
-    color: var(--text);
   }
   .t {
     flex: 1;
@@ -350,124 +232,13 @@
   }
   .t span {
     display: block;
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-  }
-  .ring {
-    position: relative;
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 72px;
-    height: 72px;
-    margin-left: 6px;
-    border: 0;
-    border-radius: var(--r-full);
-    background: var(--record);
-    color: #fff;
-    cursor: pointer;
-    box-shadow: var(--elev-2);
-    transition:
-      transform var(--dur-instant) var(--ease-standard),
-      box-shadow var(--dur-fast) var(--ease-standard);
-  }
-  .ring:hover {
-    box-shadow: var(--elev-3);
-  }
-  .ring:active {
-    transform: scale(0.98);
-  }
-  .ring:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: -7px;
-  }
-  /* around Stop, outside the focus ring: both are seen */
-  .ring.cue::after {
-    content: "";
-    position: absolute;
-    inset: -9px;
-    border: 3px solid var(--record);
-    border-radius: var(--r-full);
-    animation: cue 600ms var(--ease-standard) 1;
-  }
-  @keyframes cue {
-    from {
-      transform: scale(0.86);
-      opacity: 0;
-    }
-    60% {
-      transform: scale(1.1);
-      opacity: 1;
-    }
-  }
-  .first {
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-  }
-  .ring .prog {
-    position: absolute;
-    inset: -6px;
-    transform: rotate(-90deg);
-  }
-  .arc {
-    transition: stroke-dashoffset 250ms var(--ease-linear);
-  }
-  .time {
-    display: flex;
-    flex-direction: column;
-    min-width: 7.5rem;
-  }
-  .timer {
-    font-family: var(--font-display);
-    font-size: var(--fs-xl);
-    font-weight: var(--fw-semibold);
-    font-variant-numeric: tabular-nums;
-  }
-  .xs {
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-    white-space: nowrap;
   }
   .lv {
     flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-  }
-  .scale {
-    display: grid;
-    grid-template-columns: 52% 1fr;
-    column-gap: var(--sp-2);
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-  }
-  .zone.good {
-    color: var(--ok);
-    font-weight: var(--fw-semibold);
-  }
-  .zone.loud,
-  .zone.bit-loud {
-    color: var(--warn);
-    font-weight: var(--fw-semibold);
   }
   @media (max-width: 639px) {
-    .passage {
-      font-size: 1.2rem;
-    }
-    .desk {
+    .chips :global(.desk) {
       display: none;
     }
-    .time {
-      min-width: 0;
-    }
-  }
-  :global([data-large-text]) .lv {
-    min-width: min-content;
-  }
-  :global([data-large-text]) .scale {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
   }
 </style>

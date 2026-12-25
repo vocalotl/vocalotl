@@ -11,8 +11,10 @@
     toneHz,
     type PitchTarget,
   } from '../lib/livetarget';
-  import { bandFill, bandStroke } from '../lib/livebands';
-  import LiveBandDefs from './LiveBandDefs.svelte';
+  import Axis from '../design/Axis.svelte';
+  import BandDefs from '../design/BandDefs.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
+  import Trace from '../design/Trace.svelte';
   import { runs, smoothPath, tracePoints } from '../lib/livetrace';
 
   let {
@@ -112,10 +114,10 @@
       .map(([lo, hi]) => (y(hi) + y(lo)) / 2 + 4),
   );
   const namesX = $derived(W - P.r - 8 - 40);
-  let emptyText = $state<SVGTextElement>();
+  let emptyText = $state<SVGGElement>();
   let emptyW = $state(0);
   $effect(() => {
-    emptyW = emptyText?.getComputedTextLength?.() ?? 0;
+    emptyW = emptyText?.querySelector('text')?.getComputedTextLength?.() ?? 0;
   });
   const emptyY = $derived.by(() => {
     const start =
@@ -163,201 +165,143 @@
 
 <div class="trace" data-testid="live-trace" bind:clientWidth={W}>
   <svg viewBox="0 0 {W} {H}" role="img" aria-label={label}>
-    <LiveBandDefs prefix="lt" />
+    <BandDefs prefix="lt" />
     {#each PRESET_IDS as k (k)}
       {@const [lo, hi] = PITCH_PRESETS[k]}
-      {@const yt = y(hi)}
-      {@const yb = y(lo)}
       {@const sel = selected === k}
-      <rect
+      <TargetBand
+        look="trace-preset"
+        preset={k}
+        chosen={sel}
+        prefix="lt"
         data-band={k}
         data-sel={sel ? 1 : 0}
         x={P.l}
-        y={yt}
+        y={y(hi)}
         width={w}
-        height={yb - yt}
-        fill={bandFill(k, sel, 'lt')}
-        fill-opacity={sel ? 1 : 0.8}
+        height={y(lo) - y(hi)}
       />
-      {#if sel}
-        {#each [yt, yb] as ly (ly)}
-          <line
-            x1={P.l}
-            x2={W - P.r}
-            y1={ly}
-            y2={ly}
-            stroke={bandStroke(k)}
-            stroke-width="2"
-            stroke-dasharray="6 4"
-          />
-        {/each}
-      {/if}
     {/each}
     {#if target.kind === 'above' || target.kind === 'below'}
       {@const ys = y(target.start)}
       {@const a = target.kind === 'above' ? P.t : ys}
       {@const b = target.kind === 'above' ? ys : H - P.b}
-      <rect
-        x={P.l}
-        y={a}
-        width={w}
-        height={b - a}
-        fill="var(--accent-soft)"
-        fill-opacity=".55"
-      />
-      <line
-        x1={P.l}
-        x2={W - P.r}
-        y1={ys}
-        y2={ys}
-        stroke="var(--accent-data)"
-        stroke-width="2"
-        stroke-dasharray="6 4"
-      />
+      <TargetBand look="trace-side" x={P.l} y={a} width={w} height={b - a} />
+      <TargetBand look="start" x={P.l} y={ys} width={w} />
     {:else if target.kind === 'band' && !target.preset}
-      <rect
+      <TargetBand
+        look="trace"
         x={P.l}
         y={y(target.hi)}
         width={w}
         height={y(target.lo) - y(target.hi)}
-        fill="var(--accent-soft)"
-        fill-opacity=".6"
-        stroke="var(--accent-data)"
-        stroke-width="2"
-        stroke-dasharray="6 4"
       />
     {/if}
     {#each ticks as v (v)}
-      <text x={P.l - 6} y={y(v) + 4} text-anchor="end">{v}</text>
+      <Axis part="tick" fixed x={P.l - 6} y={y(v) + 4} text-anchor="end"
+        >{v}</Axis
+      >
     {/each}
-    <text x={P.l} y={H - 6}>10 s ago</text>
-    <text x={W - P.r} y={H - 6} text-anchor="end">now</text>
-    <line
-      x1={P.l}
-      x2={W - P.r}
-      y1={H - P.b}
-      y2={H - P.b}
-      stroke="var(--axis)"
-    />
+    <Axis part="tick" fixed x={P.l} y={H - 6}>10 s ago</Axis>
+    <Axis part="tick" fixed x={W - P.r} y={H - 6} text-anchor="end">now</Axis>
+    <Axis part="base" x1={P.l} x2={W - P.r} y1={H - P.b} y2={H - P.b} />
     {#if guide}
-      <line
+      <Trace
+        part="guide"
         data-guide={guide}
         x1={x(3)}
         x2={x(8.3)}
         y1={guideY[0]}
         y2={guideY[1]}
-        stroke="var(--text)"
-        stroke-width="2.5"
-        stroke-dasharray="2 7"
-        stroke-linecap="round"
       />
-      <text x={x(3)} y={guideY[0] + (guide === 'glide' ? 18 : -8)} class="bl"
-        >{guide === 'glide' ? 'Glide up' : 'Hold'}</text
+      <Axis
+        part="name"
+        fixed
+        x={x(3)}
+        y={guideY[0] + (guide === 'glide' ? 18 : -8)}
+        >{guide === 'glide' ? 'Glide up' : 'Hold'}</Axis
       >
     {/if}
     {#each parts as r, i (i)}
       {@const d = pathOf(i)}
       {#if d}
-        <path
-          {d}
-          fill="none"
-          stroke="var(--surface)"
-          stroke-opacity=".85"
-          stroke-width="7"
-          stroke-linejoin="round"
-          stroke-linecap="round"
-        />
-        <path
-          data-run={r.u ? 'unsure' : 'ok'}
-          {d}
-          fill="none"
-          stroke="var(--accent-data)"
-          stroke-width={r.u ? 3 : 3.5}
-          stroke-dasharray={r.u ? '0.1 7' : undefined}
-          stroke-linejoin="round"
-          stroke-linecap="round"
-        />
+        <Trace part="line" unsure={r.u} data-run={r.u ? 'unsure' : 'ok'} {d} />
       {/if}
     {/each}
     {#if gap}
-      <rect
+      <Trace
+        part="silence"
+        prefix="lt"
+        strong={gap === 'noise'}
         x={gapFrom}
         y={P.t}
         width={Math.max(0, W - P.r - gapFrom)}
         height={H - P.b - P.t}
-        fill="url(#lt-n)"
-        fill-opacity={gap === 'noise' ? 1 : 0.5}
         data-testid="live-gap"
       />
-      <rect
+      <Trace
+        part="pill"
         x={pillX}
         y={P.t + 6}
         width={pillW}
         height="28"
         rx="14"
-        fill="var(--surface)"
-        stroke="var(--border-strong)"
         data-testid="live-gap-pill"
       />
-      <text
+      <Axis
+        part="name"
+        fixed
         x={pillX + pillW / 2}
         y={P.t + 25}
         text-anchor="middle"
-        class="gaplbl"
         data-testid="live-gap-label"
-        >{gap === 'noise' ? 'Noise' : 'No voice'}</text
+        >{gap === 'noise' ? 'Noise' : 'No voice'}</Axis
       >
     {:else if !points.length && prompt}
-      <text bind:this={emptyText} x={P.l + 8} y={emptyY} class="empty"
-        >Speak and your pitch appears</text
-      >
+      <g bind:this={emptyText}>
+        <Axis part="say" x={P.l + 8} y={emptyY}
+          >Speak and your pitch appears</Axis
+        >
+      </g>
     {/if}
     {#each clamped as c (c.t)}
-      <path
+      <Trace
+        part="past"
         data-testid="live-clamp"
         d={
           c.up
             ? `M ${x(c.t) - 6} ${P.t + 8} L ${x(c.t)} ${P.t + 2} L ${x(c.t) + 6} ${P.t + 8}`
             : `M ${x(c.t) - 6} ${H - P.b - 8} L ${x(c.t)} ${H - P.b - 2} L ${x(c.t) + 6} ${H - P.b - 8}`
         }
-        fill="none"
-        stroke="var(--accent-data)"
-        stroke-width="2.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
       />
     {/each}
     {#if target.kind === 'above' || target.kind === 'below'}
       <!-- over the line, with a halo, so the line never crosses it -->
-      <text
+      <Axis
+        part="note"
+        fixed
+        thin
         x={P.l + 6}
         y={startLabelY(y(target.start), target.kind === 'above')}
-        class="bl h"
         data-testid="start-label"
-        >Start {target.start}</text
+        >Start {target.start}</Axis
       >
     {/if}
     {#if last && !gap && current}
-      <circle cx={x(last.t)} cy={y(last.f)} r="11" fill="var(--you-halo)" />
-      <circle
-        cx={x(last.t)}
-        cy={y(last.f)}
-        r="6"
-        fill="var(--accent-data)"
-        stroke="var(--surface)"
-        stroke-width="2.5"
-      />
+      <Trace part="now" x={x(last.t)} y={y(last.f)} />
     {/if}
     <!-- last, with a halo: neither the line nor the marker covers a name -->
     {#each PRESET_IDS as k (k)}
       {@const [lo, hi] = PITCH_PRESETS[k]}
       {#if hi > dom[0] && lo < dom[1]}
-        <text
+        <Axis
+          part="note"
+          fixed
+          thin
           x={W - P.r - 8}
           y={(y(hi) + y(lo)) / 2 + 4}
           text-anchor="end"
-          class="bl h"
-          >{PRESET_SHORT[k]}</text
+          >{PRESET_SHORT[k]}</Axis
         >
       {/if}
     {/each}
@@ -370,28 +314,5 @@
     width: 100%;
     height: auto;
     overflow: visible;
-  }
-  text {
-    font-family: var(--font-sans);
-    font-size: 12px;
-    fill: var(--text-muted);
-  }
-  text.bl {
-    font-weight: var(--fw-semibold);
-    fill: var(--text);
-  }
-  text.h {
-    paint-order: stroke;
-    stroke: var(--surface);
-    stroke-width: 3px;
-    stroke-linejoin: round;
-  }
-  text.gaplbl {
-    fill: var(--text);
-    font-weight: var(--fw-semibold);
-  }
-  text.empty {
-    fill: var(--text);
-    font-size: 14px;
   }
 </style>

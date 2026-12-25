@@ -3,6 +3,7 @@
   // the click Google's pop-up needs; it signs in and syncs. Nothing opens without it.
   import CloudUpload from '@lucide/svelte/icons/cloud-upload';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import Button from '../design/Button.svelte';
   import { driveUi, needsTap } from '../lib/drive/store.svelte';
   import { tapSync } from '../lib/drive/destination';
   let busy = $state(false);
@@ -18,19 +19,14 @@
 
 {#if needsTap() || busy}
   <div class="row">
-    <button
-      type="button"
-      class="chip"
+    <Button
+      variant="tonal"
+      icon={busy ? LoaderCircle : CloudUpload}
       onclick={tap}
       disabled={busy || driveUi.busy}
       data-testid="tap-sync"
+      >{busy ? 'Syncing' : 'Tap to sync'}</Button
     >
-      {#if busy}
-        <LoaderCircle size={16} aria-hidden="true" />Syncing
-      {:else}
-        <CloudUpload size={16} aria-hidden="true" />Tap to sync
-      {/if}
-    </button>
   </div>
 {/if}
 
@@ -38,24 +34,5 @@
   .row {
     display: flex;
     justify-content: flex-end;
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-2);
-    min-height: var(--touch);
-    padding: 0 var(--sp-4);
-    border-radius: var(--r-full);
-    border: 1px solid var(--border-strong);
-    background: var(--accent-soft);
-    color: var(--accent-link);
-    font: inherit;
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    cursor: pointer;
-  }
-  .chip:disabled {
-    opacity: 0.7;
-    cursor: default;
   }
 </style>

@@ -48,8 +48,14 @@ test('focus flow: nav hidden, stepper, focus moves, keyboard start and stop', as
   // result: check chips with verdicts; the 16 kHz fixture's band edge is 5 kHz or above, so nothing trips
   const chips = page.getByTestId('check-chips').locator('li');
   await expect(chips).toHaveCount(5); // voice, volume, loudness, noise, mic
-  await expect(page.getByTestId('chip-mic')).toHaveClass(/ok/);
-  await expect(page.getByTestId('chip-clipping')).toHaveClass(/ok/);
+  await expect(page.getByTestId('chip-mic')).toHaveAttribute(
+    'data-verdict',
+    'ok',
+  );
+  await expect(page.getByTestId('chip-clipping')).toHaveAttribute(
+    'data-verdict',
+    'ok',
+  );
 
   // reading: the stepper moves on, the start button has focus; Enter starts, Enter stops
   await page.getByTestId('continue').click();
@@ -101,7 +107,7 @@ test('the level words agree with the audio check: a take that passes the level c
   const seen: string[] = [];
   await expect(page.getByTestId('phase')).toHaveText('Say “aaah”');
   for (let i = 0; i < 10; i++) {
-    const badge = page.locator('.zone-badge');
+    const badge = page.getByTestId('zone');
     if (await badge.count()) {
       const t = await badge
         .first()

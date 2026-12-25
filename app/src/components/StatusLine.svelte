@@ -9,6 +9,7 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
+  import Line from '../design/Line.svelte';
   import type { TakeStatus } from '../lib/sessionsStore.svelte';
   import type { TakeSync } from '../lib/drive/store.svelte';
 
@@ -51,24 +52,25 @@
   data-status={status}
   data-sync={sync ?? ''}
 >
-  <div
-    class="statusline"
-    class:warn={status !== 'none' && (sync === 'waiting' || sync === 'failed')}
-  >
-    <span class="t" role="status">
-      {#if status === 'none'}
-        <EyeOff size={20} aria-hidden="true" />
-      {:else if sync === 'waiting'}
-        <CloudUpload size={20} aria-hidden="true" />
-      {:else if sync === 'failed'}
-        <CloudOff size={20} aria-hidden="true" />
-      {:else if sync === 'synced'}
-        <Cloud size={20} aria-hidden="true" />
-      {:else}
-        <HardDrive size={20} aria-hidden="true" />
-      {/if}
-      <span>{text}</span>
-    </span>
+  <div class="statusline">
+    <div class="t">
+      <Line
+        role="status"
+        icon={
+          status === 'none'
+            ? EyeOff
+            : sync === 'waiting'
+              ? CloudUpload
+              : sync === 'failed'
+                ? CloudOff
+                : sync === 'synced'
+                  ? Cloud
+                  : HardDrive
+        }
+        warn={status !== 'none' && (sync === 'waiting' || sync === 'failed')}
+        >{text}</Line
+      >
+    </div>
     {#if status !== 'none' && sync === 'failed'}
       <Button
         variant="primary"
@@ -99,16 +101,5 @@
   .t {
     flex: 1;
     min-width: 200px;
-    font-weight: var(--fw-medium);
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-  }
-  .t :global(svg) {
-    color: var(--text-muted);
-    flex: none;
-  }
-  .warn .t :global(svg) {
-    color: var(--warn);
   }
 </style>

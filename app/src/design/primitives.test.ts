@@ -40,6 +40,11 @@ import Mark from './Mark.svelte';
 import NumberField from './NumberField.svelte';
 import TextLink from './TextLink.svelte';
 import Notice from './Notice.svelte';
+import Title from './Title.svelte';
+import Timer from './Timer.svelte';
+import Phases from './Phases.svelte';
+import Passage from './Passage.svelte';
+import Line from './Line.svelte';
 import PageHead from './PageHead.svelte';
 import PassageMark from './PassageMark.svelte';
 import PlayButton from './PlayButton.svelte';
@@ -855,6 +860,142 @@ describe('PassageMark', () => {
   });
 });
 
+describe('the recording screens', () => {
+  it('a recording badge has its dot, and a badge can do without an icon', () => {
+    const { container } = render(Badge, {
+      kind: 'record',
+      children: text('Recording'),
+    });
+    expect(container.querySelector('.rec-mark')).not.toBeNull();
+    const plain = render(Badge, {
+      kind: 'warn',
+      icon: false,
+      children: text('Too loud'),
+    });
+    expect(plain.container.querySelector('svg')).toBeNull();
+  });
+  it('a warn picture is 72 px; a hero takes its size from the style sheet', () => {
+    const warn = render(IconBadge, { icon, name: 'a', tone: 'warn' });
+    const w = warn.container.querySelector<HTMLElement>('.badge')!;
+    expect(w).toHaveClass('warn');
+    expect(w.style.width).toBe('72px');
+    const hero = render(IconBadge, { icon, name: 'b', hero: true });
+    const h = hero.container.querySelector<HTMLElement>('.badge')!;
+    expect(h).toHaveClass('hero');
+    expect(h.style.width).toBe('');
+  });
+  it('a tile counts up to five dots, then writes the number', () => {
+    render(Choice, {
+      look: 'tile',
+      options: [
+        { id: 'a', name: 'Never', count: 0 },
+        { id: 'b', name: 'Twice', count: 2 },
+        { id: 'c', name: 'Often', count: 12 },
+      ],
+      value: 'a',
+      onpick: () => {},
+    });
+    const dots = (name: RegExp) =>
+      screen.getByRole('radio', { name }).querySelector('.count')!;
+    expect(dots(/Never/)).toHaveClass('none');
+    expect(dots(/Never/).querySelectorAll('i')).toHaveLength(1);
+    expect(dots(/Twice/).querySelectorAll('i')).toHaveLength(2);
+    expect(dots(/Often/)).toHaveTextContent('12');
+  });
+  it('the level meter names its zones, or a caption and the zone at hand', async () => {
+    const zones = render(LevelMeter, { level: 0.5, scale: true });
+    expect(zones.container.querySelector('.scale')).toHaveTextContent(
+      /Too quiet\s*Good\s*Too loud/,
+    );
+    zones.unmount();
+    const { container, rerender } = render(LevelMeter, {
+      level: 0.9,
+      zone: 'loud',
+      caption: 'Level',
+    });
+    expect(container.querySelector('.zone')).toBeNull();
+    await rerender({ word: 'Too loud' });
+    expect(container.querySelector('.zone')).toHaveClass('loud');
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0.9');
+  });
+  it('an amount against a need is one picture with words', () => {
+    const { container } = render(LevelMeter, {
+      level: 0.38,
+      need: 0.8,
+      amount: { name: 'Words heard', value: '38 of 100' },
+      label: '38 of 100 words heard; 80 needed.',
+    });
+    expect(
+      screen.getByRole('img', { name: '38 of 100 words heard; 80 needed.' }),
+    ).toHaveTextContent('Words heard38 of 100');
+    expect(container.querySelector<HTMLElement>('.fill')!.style.width).toBe(
+      '38%',
+    );
+    expect(container.querySelector<HTMLElement>('.tick')!.style.left).toBe(
+      '80%',
+    );
+  });
+  it('phases mark what is done and what runs, and pass their name on', () => {
+    const { container } = render(Phases, {
+      phases: [
+        { name: 'One', icon },
+        { name: 'Two', icon },
+        { name: 'Three', icon },
+      ],
+      current: 1,
+      fraction: 0.4,
+      role: 'progressbar',
+      'aria-label': 'Check',
+    });
+    expect(
+      screen.getByRole('progressbar', { name: 'Check' }),
+    ).toBeInTheDocument();
+    const [one, two, three] = container.querySelectorAll('.ph');
+    expect(one).toHaveClass('done');
+    expect(two).toHaveClass('now');
+    expect(two.querySelector<HTMLElement>('.fill')!.style.width).toBe('40%');
+    expect(three).not.toHaveClass('done');
+    expect(three).not.toHaveClass('now');
+  });
+  it('the time is not read aloud, and its note can say what to do', async () => {
+    const { container, rerender } = render(Timer, {
+      time: '0:05',
+      note: 'about 0:30',
+    });
+    expect(container.querySelector('.time')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    await rerender({ note: 'Stop first', strong: true });
+    expect(screen.getByText('Stop first')).toHaveClass('first');
+  });
+  it('a title is the h1 of a screen or the h2 of a card', () => {
+    render(Title, {
+      size: 'card',
+      tabindex: '-1',
+      children: text('Too short'),
+    });
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Too short' }),
+    ).toHaveAttribute('tabindex', '-1');
+    render(Title, { size: 'section', children: text('Keep progress') });
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Keep progress' }),
+    ).toBeInTheDocument();
+  });
+  it('a line and a passage hold their words', () => {
+    render(Line, {
+      icon,
+      warn: true,
+      role: 'status',
+      children: text('Failed'),
+    });
+    expect(screen.getByRole('status')).toHaveClass('warn');
+    render(Passage, { 'data-testid': 'p', children: text('Read this') });
+    expect(screen.getByTestId('p').tagName).toBe('BLOCKQUOTE');
+  });
+});
+
 describe('PlayButton', () => {
   it('says what it plays and whether it does; the time left is for the eye', async () => {
     const onclick = vi.fn();
@@ -1422,7 +1563,7 @@ describe('variants for the goal screens', () => {
     });
     const t = container.querySelector<HTMLElement>('.badge')!;
     expect(t).toHaveClass('tile', 'quiet');
-    expect(t.style.width).toBe('2.25rem');
+    expect(t.style.width).toBe('');
   });
   it('an icon button that fills says so', () => {
     render(IconButton, {
@@ -2067,5 +2208,18 @@ describe('Axis note with a slimmer edge', () => {
   it('says so on the words', () => {
     const { container } = render(Axis, { part: 'note', thin: true });
     expect(container.querySelector('text')).toHaveClass('note', 'thin');
+  });
+});
+
+describe('Badge that folds', () => {
+  it('keeps its words apart so that a narrow container can leave them to the icon', () => {
+    const { container } = render(Badge, {
+      quiet: true,
+      fold: true,
+      children: text('vs you'),
+    });
+    expect(container.querySelector('.badge.fold .words')).toHaveTextContent(
+      'vs you',
+    );
   });
 });
