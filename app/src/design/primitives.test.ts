@@ -2035,3 +2035,14 @@ describe('Badge that folds', () => {
     );
   });
 });
+
+describe('Badge that wraps', () => {
+  it('is marked to take a second line in a row that leaves it no room', () => {
+    const { container } = render(Badge, {
+      large: true,
+      wrap: true,
+      children: text('Needs 3 takes'),
+    });
+    expect(container.querySelector('.badge')).toHaveClass('large', 'wrap');
+  });
+});
