@@ -11,16 +11,17 @@ export interface DriveState {
   signedOut: boolean;
   /// Set by a sign-in that follows a sign-out: the first sync may adopt a different account.
   allowSwitch: boolean;
-  /// Random id of this app folder (written to Drive as `store.json`), to notice a different Google account.
+  /// The id of this app folder's `store.json`, to notice a different Google account.
   storeId?: string;
-  /// "Delete everything" was confirmed here and Drive is not empty yet.
-  wiping: boolean;
+  /// "Delete everything" was confirmed and is not finished: which store is to be emptied, and, until this browser is
+  /// empty, when it was confirmed.
+  wiping?: { store: string; here?: string };
   items: Entries;
   /// "Keep here" was chosen on the move offer.
   moveDeclined: boolean;
   lastSyncAt?: number;
   lastError?: { kind: string; message: string };
-  /// Goals that changed on both sides in the last sync (the Drive copy was kept).
+  /// Goals that changed on both sides (the Drive copy was kept), until the notice is read.
   lastConflicts: number;
 }
 
@@ -28,7 +29,6 @@ export const emptyState = (): DriveState => ({
   linked: false,
   signedOut: false,
   allowSwitch: false,
-  wiping: false,
   items: {},
   moveDeclined: false,
   lastConflicts: 0,
@@ -45,7 +45,7 @@ function parseEntry(v: unknown): Entry | null {
     ...(x.explicit === true ? { explicit: true } : {}),
     ...(typeof x.file === 'string' ? { file: x.file } : {}),
     ...(x.up === true ? { up: true } : {}),
-    ...(x.unsure === 'sent' || x.unsure === 'seen' ? { unsure: x.unsure } : {}),
+    ...(x.unsure === true ? { unsure: true } : {}),
     ...(typeof x.agreed === 'string' ? { agreed: x.agreed } : {}),
   };
 }
@@ -56,16 +56,19 @@ export function parseState(text: string | null): DriveState {
   try {
     const o = JSON.parse(text) as Record<string, unknown>;
     if (typeof o !== 'object' || o === null) return s;
-    const b = (
-      k: 'linked' | 'signedOut' | 'allowSwitch' | 'moveDeclined' | 'wiping',
-    ) => {
+    const b = (k: 'linked' | 'signedOut' | 'allowSwitch' | 'moveDeclined') => {
       if (typeof o[k] === 'boolean') s[k] = o[k] as boolean;
     };
     b('linked');
     b('signedOut');
     b('allowSwitch');
     b('moveDeclined');
-    b('wiping');
+    const w = o.wiping as { store?: unknown; here?: unknown } | undefined;
+    if (typeof w?.store === 'string')
+      s.wiping = {
+        store: w.store,
+        ...(typeof w.here === 'string' ? { here: w.here } : {}),
+      };
     if (typeof o.storeId === 'string') s.storeId = o.storeId;
     if (typeof o.lastSyncAt === 'number') s.lastSyncAt = o.lastSyncAt;
     if (typeof o.lastConflicts === 'number') s.lastConflicts = o.lastConflicts;

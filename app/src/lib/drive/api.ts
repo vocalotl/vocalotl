@@ -10,20 +10,22 @@ import { DriveError } from './errors';
 import { bearer, dropToken } from './gis';
 import type { DriveFile, DriveMark, Kind, Listing } from './plan';
 
-/// The file that tells one Drive store from another. `closing`: "Delete everything" was confirmed and is under way.
-export interface StoreFile {
-  file: string;
-  storeId: string;
+/// The file that tells one Drive store from another; its file id is the id of the store. `closing`: "Delete everything"
+/// was confirmed and is under way.
+export interface Store {
+  id: string;
   closing: boolean;
 }
 export interface Folder extends Listing {
-  stores: StoreFile[];
+  stores: Store[];
   /// The ids of every file in the folder, whatever it is.
   all: string[];
+  /// Files left from a store that is gone: they count nowhere else.
+  strays: string[];
 }
 
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const FIELDS = 'id,size,appProperties';
+const FIELDS = 'id,size,sha256Checksum,appProperties';
 const RESUMABLE_ABOVE = 5 * 1024 * 1024;
 const MAX_TRIES = 5;
 
@@ -112,11 +114,12 @@ export async function call(
   }
 }
 
-const VERSION = '2';
+const VERSION = '3';
 type Props = Record<string, string>;
 interface RawFile {
   id?: string;
   size?: string;
+  sha256Checksum?: string;
   appProperties?: Props;
 }
 const isKind = (k: string | undefined): k is Kind =>
@@ -132,34 +135,47 @@ function read(f: RawFile, into: Folder) {
   const p = f.appProperties;
   if (!f.id || p?.v !== VERSION) return;
   if (p.kind === 'store') {
-    if (isId(p.storeId))
-      into.stores.push({
-        file: f.id,
-        storeId: p.storeId,
-        closing: p.closing === '1',
-      });
-  } else if (!isId(p.id)) return;
-  else if (p.kind === 'mark') {
+    into.stores.push({ id: f.id, closing: p.closing === '1' });
+    return;
+  }
+  if (!isId(p.id)) return;
+  if (p.kind === 'mark') {
     if (
       isKind(p.of) &&
       (p.why === 'deleted' ||
-        p.why === 'copy' ||
+        (p.why === 'copy' && isId(p.into)) ||
         (p.why === 'removed' && p.gone))
     )
-      into.marks.push({ of: p.of, id: p.id, why: p.why, gone: p.gone });
+      into.marks.push({
+        of: p.of,
+        id: p.id,
+        why: p.why,
+        gone: p.gone,
+        ...(isId(p.into) ? { into: p.into } : {}),
+      });
   } else if (isKind(p.kind))
     into.files.push({
       file: f.id,
       kind: p.kind,
       id: p.id,
+      of: isId(p.of) ? p.of : p.id,
       size: count(f.size),
+      sha: f.sha256Checksum,
       root: isId(p.root) ? p.root : p.id,
       hash: p.hash ?? '',
       n: count(p.n),
       alone: p.alone === '1',
       rate: count(p.rate),
+      ...(p.out === 'deleted' || p.out === 'removed' ? { out: p.out } : {}),
     });
 }
+const nothing = (): Folder => ({
+  files: [],
+  marks: [],
+  stores: [],
+  all: [],
+  strays: [],
+});
 
 /// Every file of the app folder, all pages, as Drive gives it.
 async function listFiles(): Promise<RawFile[]> {
@@ -181,14 +197,51 @@ async function listFiles(): Promise<RawFile[]> {
   } while (page);
   return out;
 }
-export async function listAll(): Promise<Folder> {
-  const out: Folder = { files: [], marks: [], stores: [], all: [] };
-  for (const f of await listFiles()) {
-    if (f.id) out.all.push(f.id);
-    read(f, out);
+/// The folder as Drive lists it. A list can lag behind or skip a file while others change, so a store that is missing from
+/// it (`mine`, or one that a file names) is asked for by its id.
+export async function listAll(mine?: string): Promise<Folder> {
+  const raw = await listFiles();
+  const out = nothing();
+  for (const f of raw) if (f.appProperties?.kind === 'store') read(f, out);
+  const gone = new Set<string>();
+  for (const id of new Set([mine, ...raw.map((f) => f.appProperties?.in)])) {
+    if (!isId(id) || out.stores.some((s) => s.id === id)) continue;
+    const s = await store(id);
+    if (s) out.stores.push(s);
+    else gone.add(id);
+  }
+  for (const f of raw) {
+    if (!f.id) continue;
+    out.all.push(f.id);
+    if (gone.has(f.appProperties?.in ?? '')) out.strays.push(f.id);
+    else if (f.appProperties?.kind !== 'store') read(f, out);
   }
   return out;
 }
+
+/// One file as it is now, asked for by its id: null when it is gone. A list can be out of date; this is what counts
+/// before anything is removed.
+async function one(file: string): Promise<Folder | null> {
+  const q = new URLSearchParams({ fields: FIELDS });
+  try {
+    const f = (await (
+      await call('GET', `${API_URL}/files/${file}?${q}`)
+    ).json()) as RawFile;
+    const out = nothing();
+    read(f, out);
+    return out;
+  } catch (e) {
+    if (e instanceof DriveError && e.kind === 'notfound') return null;
+    throw e;
+  }
+}
+/// An item, unless it is gone or about to be erased.
+export async function alive(file: string): Promise<DriveFile | null> {
+  const f = (await one(file))?.files[0];
+  return f && !f.out ? f : null;
+}
+export const store = async (id: string): Promise<Store | null> =>
+  (await one(id))?.stores[0] ?? null;
 
 export async function generateId(): Promise<string> {
   const q = new URLSearchParams({ count: '1', space: 'appDataFolder' });
@@ -200,12 +253,13 @@ export async function generateId(): Promise<string> {
   return id;
 }
 
-/// What a new file is.
-export type FileProps =
-  | ({ kind: Kind } & Pick<DriveFile, 'id' | 'hash'> &
-      Partial<Pick<DriveFile, 'root' | 'n' | 'alone' | 'rate'>>)
+/// What a new file is. `in`: the store it belongs to.
+export type FileProps = (
+  | ({ kind: Kind } & Pick<DriveFile, 'id'> &
+      Partial<Pick<DriveFile, 'of' | 'root' | 'hash' | 'n' | 'alone' | 'rate'>>)
   | ({ kind: 'mark' } & DriveMark)
-  | { kind: 'store'; storeId: string };
+  | { kind: 'store' }
+) & { in?: string };
 
 function describe(p: FileProps): { name: string; appProperties: Props } {
   const about: Props = { v: VERSION };
@@ -281,24 +335,62 @@ export async function remove(fileId: string): Promise<void> {
   }
 }
 
-/// Leave a small file that says something: a mark, or the name of the store.
+/// Leave a small file that says something: a mark, or the store. Returns its id.
 export async function note(
-  p: Extract<FileProps, { kind: 'mark' | 'store' }>,
-): Promise<void> {
+  p: FileProps & { kind: 'mark' | 'store' },
+): Promise<string> {
   const file = await generateId();
   await upload(file, p, new TextEncoder().encode('{}')).catch((e) => {
     if (!(e instanceof DriveError && e.kind === 'exists')) throw e;
   });
+  return file;
 }
 
-/// Say that this store is being emptied. One request: it holds for every device, or not at all.
-export async function closeStore(file: string): Promise<void> {
-  await call(
+const amend = (file: string, appProperties: Props) =>
+  [
     'PATCH',
     `${API_URL}/files/${file}?fields=id`,
-    JSON.stringify({ appProperties: { closing: '1' } }),
+    JSON.stringify({ appProperties }),
     { 'Content-Type': 'application/json; charset=UTF-8' },
-  );
+  ] as const;
+/// Say on a file that it is about to be erased. False: it is gone already.
+export async function announce(
+  file: string,
+  out: 'deleted' | 'removed',
+): Promise<boolean> {
+  try {
+    await call(...amend(file, { out }));
+    return true;
+  } catch (e) {
+    if (e instanceof DriveError && e.kind === 'notfound') return false;
+    throw e;
+  }
+}
+/// Say that a store is being emptied: one request, which holds for every device. `refused`: Google answered no, so it
+/// certainly did not take effect. After no answer, or an error of the server, that is unknown.
+export async function closeStore(
+  id: string,
+): Promise<{ refused?: DriveError; unknown?: DriveError }> {
+  let unknown: DriveError | undefined;
+  for (let n = 0; ; n++)
+    try {
+      await once(...amend(id, { closing: '1' }));
+      return {};
+    } catch (e) {
+      if (!(e instanceof DriveError)) throw e;
+      if (e.kind === 'server' || e.kind === 'offline') unknown = e;
+      if (e.retryable && n < MAX_TRIES - 1) await sleep(backoffMs(n));
+      else return unknown ? { unknown } : { refused: e };
+    }
+}
+/// Before a list is asked for again because it was out of date.
+export const pause = (n: number) => sleep(backoffMs(n));
+
+export async function sha256(bytes: Uint8Array): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
+  return [...new Uint8Array(h)]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 export const sameBytes = (a: Uint8Array, b: Uint8Array) =>

@@ -228,7 +228,7 @@ Recommendation: memory only, in one module-scoped variable in the Drive module. 
 - `google.accounts.oauth2.revoke(token, done)` removes all scopes the user gave the app, and needs a valid access token [10]. The raw revoke endpoint does not allow CORS [2]. Use the GIS function.
 - Revoking does not delete files. Delete first, then revoke.
 - Files in the app data folder cannot be trashed [14]. `files.delete` is final. "Delete everything" must say so in the confirm dialog (approved copy: 23 words).
-- Order: mark `store.json` as closing (if that fails, nothing is deleted), empty this browser, delete every file, `store.json` last, then revoke, then clear the store id. If a delete fails, stop before revoke, so a retry is still possible.
+- Order: note the decision in this browser, mark `store.json` as closing, empty this browser, delete every file, `store.json` last, then revoke, then clear the store id. Only when the mark was certainly refused is nothing deleted; an unknown answer counts as confirmed. If a delete fails, stop before revoke, so the next sync can go on. Details in `docs/architecture.md`, "Deletes and the cloud".
 
 ### 3.7 Shared or public computers
 
@@ -255,17 +255,17 @@ Limits: 325,000 quota units per user per minute and 1,000,000 per project per mi
 
 Partial writes:
 
-- One Drive file per item: `progress-<id>.json` and `recording-<id>.wav`, with `appProperties` (`app/src/lib/drive/api.ts`). No big shared index file that can be half-written.
+- One Drive file per item: `progress-<id>.json` and `recording-<id>.pcm`, with `appProperties` (`app/src/lib/drive/api.ts`). No big shared index file that can be half-written.
 - Get ids in advance with `files.generateIds?space=appDataFolder` [25]. Create with that id. A retry after a timeout then answers 409 and never makes a duplicate [26].
 - Progress files are a few kB: multipart upload. A one-minute recording at 48 kHz, 16-bit, mono is about 5.8 MB: resumable upload above 5 MB [26]. A resumable session lasts one week; a 404 on resume means start again [26].
-- After each upload, read back and compare bytes before the local copy goes (storage rule 3). Only then delete the item from the pending buffer.
+- After each upload, read back and compare bytes; before the local copy goes, compare the file's SHA-256 (or its bytes, where Drive gives none) once more and ask for the file by its id (storage rule 3). Only then delete the item from the pending buffer.
 
 Conflicts:
 
 - What a sync does with changes and deletes on two devices is in `docs/architecture.md`, "Deletes and the cloud". Sessions and recordings never change after they are created, so only the goal can conflict.
 - Drive v3 has no documented conditional write (`If-Match`) [27] **(unverified)**, so no rule may depend on one.
 
-Account switch: on first connect, write `store.json` with a random `storeId` and keep that id in this browser. On every connect, read it. If it differs, the user picked a different Google account, or everything in this one was deleted on another device. Stop, and upload nothing until the user signs out and in again; what was in the first account goes to the second only with Move. This needs no email and no extra scope.
+Account switch: on first connect, write `store.json` and keep its Drive file id in this browser. On every connect, ask for it by that id. If it is not there, the user picked a different Google account, or everything in this one was deleted on another device. Stop, and upload nothing until the user signs out and in again; what was in the first account goes to the second only with Move. This needs no email and no extra scope.
 
 ### 3.10 Export and import
 

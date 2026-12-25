@@ -1,33 +1,43 @@
 // What a sync does, as a pure function of what is here and what is in Drive. The table and its reasons are in
-// docs/architecture.md, "Deletes and the cloud"; `sync.ts` carries the steps out and asks again until none is left.
+// docs/architecture.md, "Deletes and the cloud"; `sync.ts` carries the steps out and asks again until none is left. A list
+// only starts work: `sync.ts` asks Drive for the file itself before anything is removed because of it.
 
 export type Kind = 'progress' | 'recording' | 'goal';
 export const keyOf = (kind: Kind, id: string) => `${kind}/${id}`;
+export const kindOf = (key: string) => key.slice(0, key.indexOf('/')) as Kind;
+export const idOf = (key: string) => key.slice(key.indexOf('/') + 1);
 
 /// An item in Drive. Sessions and recordings never change after they are saved; a goal has an edit count `n`.
 export interface DriveFile {
   file: string;
   kind: Kind;
   id: string;
+  /// The session a recording belongs to.
+  of: string;
   size: number;
+  /// SHA-256 of the content, as Drive gives it.
+  sha?: string;
   /// The session this one was restored from (its own id when it is no copy).
   root: string;
-  /// Fingerprint of the content.
+  /// Fingerprint of a session or goal.
   hash: string;
   n: number;
   /// A recording kept without results: nothing without its recording.
   alone: boolean;
   /// Samples per second of a recording.
   rate?: number;
+  /// About to be erased, and why: said on the file itself before anything else.
+  out?: 'deleted' | 'removed';
 }
 /// A mark in Drive, never changed or removed. `deleted`: the person deleted the item, everywhere, for good. `copy`: the
-/// same item is there under another id. `removed`: this one Drive file was taken out; copies on devices stay.
+/// same item goes on under the id `into`. `removed`: this one Drive file was taken out; copies on devices stay.
 export interface DriveMark {
   of: Kind;
   id: string;
   why: 'deleted' | 'copy' | 'removed';
   /// The file taken out (`removed`).
   gone?: string;
+  into?: string;
 }
 export interface Listing {
   files: DriveFile[];
@@ -44,8 +54,8 @@ export interface Entry {
   file?: string;
   /// The file was there at the last look.
   up?: boolean;
-  /// The file's bytes were not yet compared with the copy here: this device `sent` it, or has only `seen` it.
-  unsure?: 'sent' | 'seen';
+  /// This device sent the file and has not compared it yet.
+  unsure?: boolean;
   /// The goal as both sides last had it (its fingerprint).
   agreed?: string;
   /// The Drive stores that know this item: each has to hear of a delete.
@@ -56,82 +66,186 @@ export type Entries = Record<string, Entry>;
 /// A saved row and its recording, as far as the sync cares.
 export interface HereItem {
   id: string;
-  /// A row is there, and the app can read it.
-  row: boolean;
+  /// The app can read the row.
   readable: boolean;
   root: string;
   hash: string;
   alone: boolean;
   /// The row says it has a recording.
   link: boolean;
-  /// Bytes of the recording stored here.
+  /// The id of its recording.
+  rec: string;
+  /// Bytes of the recording stored here, and their SHA-256 where Drive has one of this size.
   blob?: number;
+  sha?: string;
 }
 export interface Here {
   items: HereItem[];
-  goal: { id: string; n: number; hash: string } | null;
+  goal: { id: string; hash: string } | null;
   /// Keys of what was deleted for good.
   gone: Set<string>;
   entries: Entries;
   allowAudio: boolean;
 }
 
+/// A recording in Drive that a row can point to.
+export type Remote = Pick<DriveFile, 'id' | 'size' | 'rate'>;
 export type Step =
-  /// Follow a delete: remove the item here and remember that it is gone.
-  | { do: 'forget'; kind: Kind; id: string }
-  /// Remove a copy whose original is in Drive.
-  | { do: 'drop'; kind: Kind; id: string }
-  /// A copy given up elsewhere holds a recording that is nowhere else: it goes on under a new id.
-  | { do: 'renew'; id: string }
-  | { do: 'link'; id: string; size: number; rate?: number }
-  | { do: 'unlink'; id: string }
-  | { do: 'mark'; of: Kind; id: string; why: DriveMark['why']; gone?: string }
-  | { do: 'erase'; file: string }
-  | { do: 'fetch'; from: DriveFile; link: number | null; rate?: number }
-  | { do: 'send'; kind: Kind; id: string; file?: string }
-  | { do: 'check'; kind: Kind; id: string; file: string }
-  /// The recording is safely in Drive: remove the one here.
-  | { do: 'release'; id: string }
-  | { do: 'write-goal'; id: string; file: string };
+  /// Follow a delete: remove the item here (of a recording: `rec`) and remember that it is gone.
+  | { do: 'forget'; kind: Kind; id: string; rec?: string }
+  /// A session goes on under the id `into`, with its recording. `twin`: the id under which that session already has the
+  /// same recording. Another recording goes to a session of its own, `own`. `keep`: only while this file is there.
+  | {
+      do: 'adopt';
+      id: string;
+      into: string;
+      twin?: string;
+      own: string;
+      keep?: string;
+    }
+  /// A session has two recordings: the one here, or one in Drive (`with`), goes to a session of its own.
+  | { do: 'split'; id: string; own: string; with?: DriveFile }
+  /// The recording here goes on under the id of the same one in Drive.
+  | { do: 'relabel'; id: string; from: string; to: string }
+  | { do: 'link'; id: string; to: Remote | null }
+  | { do: 'unlink'; id: string; rec: string; file?: string }
+  /// The recording is in Drive: remove the one here.
+  | { do: 'release'; id: string; of: DriveFile }
+  /// Erase files in Drive and leave a mark; `keep`: only while this file is there; `unless`: only when this one is gone.
+  | {
+      do: 'erase';
+      files: string[];
+      why?: 'deleted' | 'removed';
+      mark?: DriveMark;
+      keep?: string;
+      unless?: string;
+    }
+  | { do: 'mark'; mark: DriveMark; keep: string }
+  | { do: 'fetch'; from: DriveFile; link: Remote | null }
+  | { do: 'send'; kind: Kind; id: string; of: string }
+  /// Compare what this device sent; send it anew if it arrived damaged.
+  | { do: 'check'; kind: Kind; id: string; of: string; file: string }
+  /// Replace the goal in Drive (still `base`, the one both sides had) with the one here (`hash`).
+  | { do: 'write-goal'; id: string; file: string; base: string; hash: string };
 
-interface View {
-  live: Map<string, DriveFile>;
-  extra: DriveFile[];
-  removed: Set<string>;
-  deleted: Set<string>;
-  copies: Set<string>;
-}
-const least = (a: DriveFile, b: DriveFile) =>
+const first = (a: DriveFile, b: DriveFile) =>
   b.n - a.n ||
   (a.hash < b.hash ? 1 : a.hash > b.hash ? -1 : 0) ||
   (a.file < b.file ? -1 : 1);
 
-function view(d: Listing): View {
+interface View {
+  /// Sessions and goals, by key: not deleted, not taken out, no copy that was given up.
+  live: Map<string, DriveFile>;
+  /// Recordings, by session.
+  recordings: Map<string, DriveFile[]>;
+  /// Files of the same item, more than once.
+  extra: { file: DriveFile; keep: DriveFile }[];
+  /// Keys deleted according to Drive.
+  deleted: Set<string>;
+  /// Files taken out, and their items.
+  removed: Set<string>;
+  taken: Set<string>;
+  /// The id an item goes on under.
+  now: (kind: Kind, id: string) => string;
+  /// Deleted, under this or a later id.
+  dead: (kind: Kind, id: string) => boolean;
+  /// The session of a recording in Drive, and the id of a session it could have to itself.
+  session: (f: DriveFile) => string;
+  own: (recording: string) => string;
+}
+
+function view(d: Listing, gone: Set<string>): View {
+  const into = new Map<string, string>();
+  const deleted = new Set<string>();
+  const removed = new Set<string>();
+  const taken = new Set<string>();
+  for (const m of d.marks) {
+    const key = keyOf(m.of, m.id);
+    if (m.why === 'deleted') deleted.add(key);
+    else if (m.why === 'removed') {
+      removed.add(m.gone ?? '');
+      taken.add(key);
+    } else if (m.into && m.into !== m.id && !(into.get(key)! < m.into))
+      into.set(key, m.into);
+  }
+  for (const f of d.files)
+    if (f.out === 'deleted') deleted.add(keyOf(f.kind, f.id));
+    else if (f.out === 'removed') {
+      removed.add(f.file);
+      taken.add(keyOf(f.kind, f.id));
+    }
+  const now = (kind: Kind, id: string) => {
+    const seen = [id];
+    for (;;) {
+      const next = into.get(keyOf(kind, seen.at(-1)!));
+      if (!next) return seen.at(-1)!;
+      // two devices gave up each other's: the least id stays
+      if (seen.includes(next)) return seen.slice(seen.indexOf(next)).sort()[0];
+      seen.push(next);
+    }
+  };
+  const ends = new Set(
+    [...deleted, ...gone].flatMap((key) => [
+      key,
+      keyOf(kindOf(key), now(kindOf(key), idOf(key))),
+    ]),
+  );
+  const dead = (kind: Kind, id: string) =>
+    ends.has(keyOf(kind, id)) || ends.has(keyOf(kind, now(kind, id)));
+  const own = (recording: string) =>
+    now('progress', recording) === recording ? recording : `p-${recording}`;
+  const known = new Set(
+    d.files.filter((f) => f.kind === 'progress').map((f) => f.id),
+  );
+  const session = (f: DriveFile) => {
+    const id = own(f.id);
+    const its =
+      known.has(id) || dead('progress', id) || taken.has(keyOf('progress', id));
+    return its ? id : now('progress', f.of);
+  };
   const v: View = {
     live: new Map(),
+    recordings: new Map(),
     extra: [],
-    removed: new Set(),
-    deleted: new Set(),
-    copies: new Set(),
+    deleted,
+    removed,
+    taken,
+    now,
+    dead,
+    session,
+    own,
   };
-  for (const m of d.marks)
-    if (m.why === 'removed') v.removed.add(m.gone ?? '');
-    else (m.why === 'deleted' ? v.deleted : v.copies).add(keyOf(m.of, m.id));
-  for (const f of [...d.files].sort(least)) {
-    if (v.removed.has(f.file)) continue;
+  const seen = new Map<string, DriveFile>();
+  for (const f of [...d.files].sort(first)) {
     const key = keyOf(f.kind, f.id);
-    if (v.live.has(key)) v.extra.push(f);
-    else v.live.set(key, f);
+    if (
+      removed.has(f.file) ||
+      now(f.kind, f.id) !== f.id ||
+      dead(f.kind, f.id) ||
+      (f.kind === 'recording' && dead('progress', session(f)))
+    )
+      continue;
+    const keep = seen.get(key);
+    if (keep) {
+      if (f.kind !== 'recording' || (f.sha && f.sha === keep.sha))
+        v.extra.push({ file: f, keep });
+      continue;
+    }
+    seen.set(key, f);
+    if (f.kind !== 'recording') v.live.set(key, f);
+    else {
+      const s = session(f);
+      const rank = (x: DriveFile) => (x.id === s ? '' : x.id);
+      v.recordings.set(
+        s,
+        [...(v.recordings.get(s) ?? []), f].sort((a, b) =>
+          rank(a) < rank(b) ? -1 : 1,
+        ),
+      );
+    }
   }
   return v;
 }
-
-export const kindOf = (key: string) => key.slice(0, key.indexOf('/')) as Kind;
-export const idOf = (key: string) => key.slice(key.indexOf('/') + 1);
-/// A deleted session takes its recording along.
-const isGone = (gone: Set<string>, kind: Kind, id: string) =>
-  gone.has(keyOf(kind, id)) ||
-  (kind === 'recording' && gone.has(keyOf('progress', id)));
 
 /// Bring what is remembered up to date with the list. `stores`: the ids of the store it came from (two devices that set
 /// it up at the same moment gave it one each).
@@ -141,28 +255,32 @@ export function reconcile(
   gone: Set<string>,
   stores: string[],
 ): Entries {
-  const v = view(d);
+  const v = view(d, gone);
+  const files = new Map([
+    ...v.live,
+    ...[...v.recordings.values()]
+      .flat()
+      .map((f) => [keyOf(f.kind, f.id), f] as const),
+  ]);
   const out: Entries = {};
-  for (const key of new Set([...Object.keys(entries), ...v.live.keys()])) {
+  for (const key of new Set([...Object.keys(entries), ...files.keys()])) {
     const kind = kindOf(key);
     const id = idOf(key);
     const e: Entry = { ...(entries[key] ?? { stores: [] }) };
-    const f = v.live.get(key);
+    const f = files.get(key);
     if (f) e.stores = [...new Set([...e.stores, ...stores])];
-    const told = isGone(v.deleted, kind, id);
-    if (told || isGone(gone, kind, id)) {
-      const left = told
+    if (v.dead(kind, id)) {
+      const left = v.deleted.has(key)
         ? e.stores.filter((s) => !stores.includes(s))
         : e.stores;
       if (left.length) out[key] = { stores: left };
       continue;
     }
-    if (v.copies.has(key)) continue;
+    if (v.now(kind, id) !== id) continue;
     if (f) {
       if (e.file !== f.file) {
         e.file = f.file;
         delete e.unsure;
-        if (kind === 'recording') e.unsure = 'seen';
       }
       e.want = e.up = true;
     } else {
@@ -186,22 +304,19 @@ export function choose(e: Entry | undefined, explicit = false): Entry {
   return out;
 }
 
-/// Another Drive store takes over: only what never went to the old one still waits.
-export function leaveStore(entries: Entries): Entries {
-  return Object.fromEntries(
-    Object.entries(entries).map(([key, e]) => [
-      key,
-      e.file ? { stores: e.stores } : e,
-    ]),
+/// The Drive store is another one: nothing goes there that was not chosen for it.
+export const leaveStore = (entries: Entries): Entries =>
+  Object.fromEntries(
+    Object.entries(entries).map(([key, e]) => [key, { stores: e.stores }]),
   );
-}
 
-/// The files that count: not taken out, not deleted, no copy that was given up.
-export function liveFiles(d: Listing): DriveFile[] {
-  const v = view(d);
-  return [...v.live.values()].filter(
-    (f) => !isGone(v.deleted, f.kind, f.id) && !isGone(v.copies, f.kind, f.id),
-  );
+/// The files that count: not taken out, not deleted, no copy that was given up. Recordings by their session.
+export function liveFiles(d: Listing): {
+  items: DriveFile[];
+  recordings: Map<string, DriveFile[]>;
+} {
+  const v = view(d, new Set());
+  return { items: [...v.live.values()], recordings: v.recordings };
 }
 
 /// What is left to remember after everything here was deleted: deletes another store has yet to hear of.
@@ -213,208 +328,305 @@ export function untold(
   const out: Entries = {};
   for (const [key, e] of Object.entries(entries)) {
     const stores = e.stores.filter((s) => !emptied.includes(s));
-    if (stores.length && isGone(gone, kindOf(key), idOf(key)))
-      out[key] = { stores };
+    if (stores.length && gone.has(key)) out[key] = { stores };
   }
   return out;
 }
 
+/// Whether a recording here is on its way to Drive: chosen, and its session too.
+export const onItsWay = (
+  entries: Entries,
+  i: HereItem,
+  allowAudio: boolean,
+) => {
+  const e = entries[keyOf('recording', i.rec)];
+  return (
+    i.blob !== undefined &&
+    !!e?.want &&
+    !!entries[keyOf('progress', i.id)]?.want &&
+    (allowAudio || !!e.explicit)
+  );
+};
+
 export function plan(here: Here, d: Listing, stores: string[]): Step[] {
-  const v = view(d);
-  const steps: Step[] = [];
-  /// Before any other: they rely on the list being fresh.
-  const releases: Step[] = [];
   const { gone, entries } = here;
-  const dead = (kind: Kind, id: string) =>
-    isGone(gone, kind, id) || isGone(v.deleted, kind, id);
-  const items = new Map(here.items.map((i) => [i.id, i]));
+  const v = view(d, gone);
+  const steps: Step[] = [];
+  const recordings = (session: string) => v.recordings.get(session) ?? [];
 
   // --- deletes, first: what was deleted elsewhere goes here, what was deleted here goes in Drive
-  for (const key of v.deleted) {
+  for (const i of here.items)
+    if (v.dead('progress', i.id))
+      steps.push({ do: 'forget', kind: 'progress', id: i.id });
+    else if ((i.link || i.blob !== undefined) && v.dead('recording', i.rec))
+      steps.push({ do: 'forget', kind: 'recording', id: i.id, rec: i.rec });
+  if (here.goal && v.dead('goal', here.goal.id))
+    steps.push({ do: 'forget', kind: 'goal', id: here.goal.id });
+  const buried = new Set<string>();
+  for (const key of new Set(
+    [...gone, ...v.deleted].flatMap((k) => [
+      k,
+      keyOf(kindOf(k), v.now(kindOf(k), idOf(k))),
+    ]),
+  )) {
     const kind = kindOf(key);
     const id = idOf(key);
-    const i = items.get(id);
-    if (
-      !gone.has(key) ||
-      (kind === 'goal' ? here.goal?.id === id : kind === 'progress' && i)
-    )
-      steps.push({ do: 'forget', kind, id });
-  }
-  for (const key of new Set([...gone, ...v.deleted])) {
-    const kind = kindOf(key);
-    const id = idOf(key);
-    if (kind === 'recording' && dead('progress', id)) continue;
-    const kinds: Kind[] =
-      kind === 'progress' ? ['recording', 'progress'] : [kind];
-    const files = kinds.flatMap((k) =>
-      d.files.filter((f) => f.kind === k && f.id === id),
+    const files = d.files.filter(
+      (f) =>
+        !buried.has(f.file) &&
+        (kind === f.kind
+          ? f.id === id || v.now(kind, f.id) === id
+          : kind === 'progress' &&
+            f.kind === 'recording' &&
+            v.session(f) === v.now('progress', id)),
     );
-    const known = kinds.some((k) =>
-      entries[keyOf(k, id)]?.stores.some((s) => stores.includes(s)),
+    const marked = d.marks.some(
+      (m) => m.why === 'deleted' && m.of === kind && m.id === id,
     );
-    if (!v.deleted.has(key) && (files.length || known))
-      steps.push({ do: 'mark', of: kind, id, why: 'deleted' });
-    for (const f of files) steps.push({ do: 'erase', file: f.file });
+    const known = entries[key]?.stores.some((s) => stores.includes(s));
+    if (!files.length && (marked || !known)) continue;
+    for (const f of files) buried.add(f.file);
+    steps.push({
+      do: 'erase',
+      why: 'deleted',
+      files: files.map((f) => f.file),
+      ...(marked ? {} : { mark: { of: kind, id, why: 'deleted' } }),
+    });
   }
 
-  // --- files taken out, or uploaded twice
+  // --- files taken out, or there twice
+  const takeOut = (f: DriveFile, keep?: DriveFile): Step & { do: 'erase' } => ({
+    do: 'erase',
+    why: 'removed',
+    files: [f.file],
+    ...(d.marks.some((m) => m.gone === f.file) ? {} : { mark: removal(f) }),
+    ...(keep ? { keep: keep.file } : {}),
+  });
   for (const f of d.files)
-    if (v.removed.has(f.file) && !dead(f.kind, f.id))
-      steps.push({ do: 'erase', file: f.file });
-  for (const f of v.extra)
-    if (!dead(f.kind, f.id))
-      steps.push(
-        { do: 'mark', of: f.kind, id: f.id, why: 'removed', gone: f.file },
-        { do: 'erase', file: f.file },
-      );
-
-  const recording = (id: string) =>
-    dead('recording', id) ? undefined : v.live.get(keyOf('recording', id));
-  const taken = new Set(
-    d.marks.flatMap((m) =>
-      m.why === 'removed' && m.of === 'recording' ? [m.id] : [],
-    ),
-  );
-  for (const [key, f] of v.live)
+    if (v.removed.has(f.file) && !buried.has(f.file)) steps.push(takeOut(f));
+  for (const x of v.extra)
+    steps.push({ do: 'erase', files: [x.file.file], keep: x.keep.file });
+  const held = new Set(here.items.map((i) => i.id));
+  for (const [key, f] of v.live) {
+    // sent from here ahead of its recording, which was deleted before it went up
+    const e = entries[keyOf('recording', f.id)];
     if (
       f.alone &&
-      !dead('progress', f.id) &&
-      !recording(f.id) &&
-      taken.has(f.id)
+      !held.has(f.id) &&
+      !recordings(f.id).length &&
+      e?.want &&
+      (!e.file || e.unsure)
     ) {
-      v.live.delete(key); // a recording kept alone, whose recording was taken out
-      steps.push(
-        { do: 'mark', of: f.kind, id: f.id, why: 'removed', gone: f.file },
-        { do: 'erase', file: f.file },
-      );
+      v.live.delete(key);
+      steps.push({ ...takeOut(f), ...(e.file ? { unless: e.file } : {}) });
     }
-
-  // --- copies made by an import
-  const group = new Map<string, DriveFile>(); // root -> the one that stays
-  const sessions = [...v.live.values()].filter(
-    (f) =>
-      f.kind === 'progress' &&
-      !dead('progress', f.id) &&
-      !v.copies.has(keyOf('progress', f.id)),
-  );
-  for (const f of sessions) {
-    const top = group.get(f.root);
-    if (!top || f.id === f.root || (top.id !== top.root && f.id < top.id))
-      group.set(f.root, f);
   }
-  /// Whether all of the copy `id` is also in the one that stays.
-  const spare = (id: string, root: string, hash: string) => {
-    const top = group.get(root);
-    if (!top || top.id === id || top.hash !== hash) return false;
-    const sizes = [recording(id)?.size, items.get(id)?.blob].filter(
-      (n) => n !== undefined,
-    );
-    return sizes.every((n) => n === recording(top.id)?.size);
-  };
-  const given = new Set<string>();
-  for (const f of sessions)
-    if (spare(f.id, f.root, f.hash)) {
-      given.add(f.id);
-      steps.push({ do: 'mark', of: 'progress', id: f.id, why: 'copy' });
+
+  // --- the same recording twice in one session, and copies made by an import
+  const giveUp = (f: DriveFile, into: DriveFile): Step => ({
+    do: 'mark',
+    mark: { of: f.kind, id: f.id, why: 'copy', into: into.id },
+    keep: into.file,
+  });
+  for (const [id, list] of v.recordings) {
+    const alike = (f: DriveFile) =>
+      list.filter((x) => x === f || (x.sha && x.sha === f.sha));
+    for (const f of list) {
+      // always the greater id gives way, so that no two devices give up each other's
+      const least = alike(f).reduce((a, b) => (b.id < a.id ? b : a));
+      if (least !== f) steps.push(giveUp(f, least));
+      else if (!alike(list[0]).includes(f))
+        steps.push({ do: 'split', id, own: v.own(f.id), with: f });
     }
-  for (const key of v.copies) {
-    const id = idOf(key);
-    if (dead(kindOf(key), id)) continue;
-    given.add(id);
-    for (const f of d.files)
-      if (
-        f.id === id &&
-        (f.kind === kindOf(key) ||
-          (f.kind === 'recording' && key.startsWith('progress/')))
-      )
-        steps.push({ do: 'erase', file: f.file });
-    const i = items.get(id);
-    if (kindOf(key) === 'goal') {
-      if (here.goal?.id === id) steps.push({ do: 'drop', kind: 'goal', id });
-    } else if (i)
+  }
+  /// The session in Drive that all copies become.
+  const tops = new Map<string, DriveFile>();
+  const group = (x: { root: string; hash: string }) => `${x.root} ${x.hash}`;
+  const sessions = [...v.live.values()].filter((f) => f.kind === 'progress');
+  for (const f of sessions) {
+    const top = tops.get(group(f));
+    if (!top || f.id === f.root || (top.id !== top.root && f.id < top.id))
+      tops.set(group(f), f);
+  }
+  /// Whether nothing is lost when the recordings of `id` go to the session `top`, which can show one.
+  const fits = (id: string, top: string) =>
+    !recordings(top).length ||
+    recordings(id).every(
+      (r) => r.sha && recordings(top).some((x) => x.sha === r.sha),
+    );
+  for (const f of sessions) {
+    const top = tops.get(group(f))!;
+    if (top.id !== f.id && fits(f.id, top.id)) steps.push(giveUp(f, top));
+  }
+  for (const f of d.files) {
+    const id = v.now(f.kind, f.id);
+    if (id === f.id || buried.has(f.file) || v.removed.has(f.file)) continue;
+    const kept =
+      f.kind === 'recording'
+        ? [...v.recordings.values()].flat().find((x) => x.id === id)
+        : v.live.get(keyOf(f.kind, id));
+    const out = d.marks.some(
+      (m) => m.why === 'removed' && m.of === f.kind && m.id === id,
+    );
+    if (kept || out)
+      steps.push({
+        do: 'erase',
+        files: [f.file],
+        ...(kept ? { keep: kept.file } : {}),
+      });
+  }
+  const leaving = new Set<string>();
+  for (const i of here.items) {
+    if (v.dead('progress', i.id)) continue;
+    const into = v.now('progress', i.id);
+    const top = i.readable ? tops.get(group(i)) : undefined;
+    const twin = (id: string) =>
+      i.blob === undefined
+        ? undefined
+        : recordings(id).find((r) => r.sha && r.sha === i.sha)?.id;
+    if (into !== i.id) {
+      if (i.readable || here.items.some((x) => x.id === into && x.readable)) {
+        leaving.add(i.id);
+        steps.push({
+          do: 'adopt',
+          id: i.id,
+          into,
+          twin: twin(into),
+          own: v.own(i.rec),
+        });
+      }
+    } else if (
+      top &&
+      top.id !== i.id &&
+      !v.live.has(keyOf('progress', i.id)) &&
+      fits(i.id, top.id) &&
+      (i.blob === undefined || !recordings(top.id).length || twin(top.id))
+    ) {
+      leaving.add(i.id);
       steps.push(
-        i.blob !== undefined && !spare(id, i.root, i.hash)
-          ? { do: 'renew', id }
-          : { do: 'drop', kind: 'progress', id },
+        entries[keyOf('progress', i.id)]?.file || recordings(i.id).length
+          ? {
+              do: 'mark',
+              mark: { of: 'progress', id: i.id, why: 'copy', into: top.id },
+              keep: top.file,
+            }
+          : {
+              do: 'adopt',
+              id: i.id,
+              into: top.id,
+              twin: twin(top.id),
+              own: v.own(i.rec),
+              keep: top.file,
+            },
       );
+    }
   }
 
   // --- sessions and recordings
-  for (const id of new Set([
-    ...items.keys(),
-    ...[...v.live.values()]
-      .filter((f) => f.kind === 'progress')
-      .map((f) => f.id),
-  ])) {
-    if (dead('progress', id) || given.has(id)) continue;
-    const i = items.get(id);
-    const f = v.live.get(keyOf('progress', id));
-    const r = recording(id);
-    if (!i?.readable) {
-      if (f && !(f.alone && !r && i?.blob === undefined))
-        steps.push({
-          do: 'fetch',
-          from: f,
-          link: i?.blob ?? r?.size ?? null,
-          rate: r?.rate,
-        });
-      continue;
-    }
-    if (!f && spare(id, i.root, i.hash)) {
-      steps.push({ do: 'drop', kind: 'progress', id });
-      continue;
-    }
-    const p = entries[keyOf('progress', id)];
-    const e = entries[keyOf('recording', id)];
-    let audio = !!r;
-    if (i.blob !== undefined) {
-      if (!i.link && !dead('recording', id))
-        steps.push({ do: 'link', id, size: i.blob });
-      if (r && (e?.unsure || e?.file !== r.file))
-        steps.push({ do: 'check', kind: 'recording', id, file: r.file });
-      else if (r) releases.push({ do: 'release', id });
-      else if (e?.want && (here.allowAudio || e.explicit)) {
-        steps.push({ do: 'send', kind: 'recording', id, file: e.file });
-        audio = true;
-      }
-    } else if (r) {
-      if (!i.link) steps.push({ do: 'link', id, size: r.size, rate: r.rate });
-    } else if (i.link && taken.has(id)) steps.push({ do: 'unlink', id });
-    if (f) {
+  const items = new Map(here.items.map((i) => [i.id, i]));
+  const heard = new Set([...v.recordings.values()].flat().map((f) => f.id));
+  for (const f of sessions) {
+    const i = items.get(f.id);
+    const [r] = recordings(f.id);
+    if (!i?.readable && !(f.alone && !r && i?.blob === undefined))
+      steps.push({ do: 'fetch', from: f, link: r ?? null });
+  }
+  for (const i of here.items) {
+    if (!i.readable || leaving.has(i.id) || v.dead('progress', i.id)) continue;
+    const there = recordings(i.id);
+    const p = entries[keyOf('progress', i.id)];
+    const e = entries[keyOf('recording', i.rec)];
+    const live = v.live.get(keyOf('progress', i.id));
+    if (live) {
       if (p?.unsure)
-        steps.push({ do: 'check', kind: 'progress', id, file: f.file });
-    } else if (p?.want && (!i.alone || audio))
-      steps.push({ do: 'send', kind: 'progress', id, file: p.file });
+        steps.push({
+          do: 'check',
+          kind: 'progress',
+          id: i.id,
+          of: i.id,
+          file: live.file,
+        });
+    } else if (
+      p?.want &&
+      (!i.alone || i.blob !== undefined || heard.has(i.rec))
+    )
+      steps.push({ do: 'send', kind: 'progress', id: i.id, of: i.id });
+    const has = i.link || i.blob !== undefined;
+    if (has && v.dead('recording', i.rec)) continue;
+    if (i.blob !== undefined) {
+      if (!i.link) steps.push({ do: 'link', id: i.id, to: null });
+      const later = v.now('recording', i.rec);
+      const f = there.find((x) => x.id === i.rec);
+      const same = there.find((x) => x.sha && x.sha === i.sha);
+      if (later !== i.rec)
+        steps.push({ do: 'relabel', id: i.id, from: i.rec, to: later });
+      else if (same && f?.sha !== i.sha)
+        steps.push({ do: 'relabel', id: i.id, from: i.rec, to: same.id });
+      else if (same) steps.push({ do: 'release', id: i.id, of: same });
+      else if (f) {
+        if (e?.unsure)
+          steps.push({
+            do: 'check',
+            kind: 'recording',
+            id: i.rec,
+            of: i.id,
+            file: f.file,
+          });
+      } else if (onItsWay(entries, i, here.allowAudio)) {
+        if (there.length && i.rec !== i.id)
+          steps.push({ do: 'split', id: i.id, own: v.own(i.rec) });
+        // the session goes first, so that no recording is ever without one
+        else if (live)
+          steps.push({ do: 'send', kind: 'recording', id: i.rec, of: i.id });
+      }
+    } else if (!there.some((r) => i.link && r.id === i.rec)) {
+      if (there.length) steps.push({ do: 'link', id: i.id, to: there[0] });
+      else if (i.link) {
+        const taken = v.taken.has(keyOf('recording', i.rec));
+        if (taken || e?.file)
+          steps.push({
+            do: 'unlink',
+            id: i.id,
+            rec: i.rec,
+            ...(taken ? {} : { file: e.file }),
+          });
+      }
+    }
   }
 
   // --- the goal: one at a time, so one in Drive takes the place of another that never got there
-  const goals = [...v.live.values()].filter(
-    (f) =>
-      f.kind === 'goal' &&
-      !dead('goal', f.id) &&
-      !v.copies.has(keyOf('goal', f.id)),
-  );
-  goals.sort((a, b) => b.n - a.n || (a.id < b.id ? 1 : -1));
+  const goals = [...v.live.values()]
+    .filter((f) => f.kind === 'goal')
+    .sort((a, b) => b.n - a.n || (a.id < b.id ? 1 : -1));
   const top = goals[0];
-  const g =
-    here.goal &&
-    !dead('goal', here.goal.id) &&
-    !v.copies.has(keyOf('goal', here.goal.id))
-      ? here.goal
-      : null;
+  const g = here.goal && !v.dead('goal', here.goal.id) ? here.goal : null;
+  const agreed = g && entries[keyOf('goal', g.id)]?.agreed;
   if (top && g?.id === top.id) {
-    if (g.n > top.n || (g.n === top.n && g.hash > top.hash))
-      steps.push({ do: 'write-goal', id: top.id, file: top.file });
-    else if (g.n !== top.n || g.hash !== top.hash)
-      steps.push({ do: 'fetch', from: top, link: null });
-    else
-      for (const f of goals.slice(1))
-        steps.push({ do: 'mark', of: 'goal', id: f.id, why: 'copy' });
+    if (g.hash === top.hash)
+      for (const f of goals.slice(1)) steps.push(takeOut(f, top));
+    else if (agreed === top.hash)
+      steps.push({
+        do: 'write-goal',
+        id: top.id,
+        file: top.file,
+        base: top.hash,
+        hash: g.hash,
+      });
+    // changed in Drive, or on both sides: the one in Drive stays
+    else steps.push({ do: 'fetch', from: top, link: null });
   } else if (top) steps.push({ do: 'fetch', from: top, link: null });
   else if (g) {
     const e = entries[keyOf('goal', g.id)];
     if (!e || e.want)
-      steps.push({ do: 'send', kind: 'goal', id: g.id, file: e?.file });
+      steps.push({ do: 'send', kind: 'goal', id: g.id, of: g.id });
   }
-  return [...releases, ...steps];
+  return steps;
 }
+
+/// The mark for a file that is taken out of Drive.
+export const removal = (f: DriveFile): DriveMark => ({
+  of: f.kind,
+  id: f.id,
+  why: 'removed',
+  gone: f.file,
+});
