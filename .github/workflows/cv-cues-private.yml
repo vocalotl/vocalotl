@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       versions:
-        description: Space-separated table versions whose public commonvoice.utterances asset is moved (e.g. "v21 v3")
+        description: Space-separated table versions whose public commonvoice.utterances asset is moved (e.g. "v3")
         required: true
 permissions:
   contents: write

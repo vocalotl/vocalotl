@@ -53,8 +53,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Listening audit tests (item selection, scoring)
-        run: python3 -m pip install --quiet pytest && python3 -m pytest data/validation/tests/test_listening.py -q
+      - name: Listening audit tests (items, scoring) and the shared audio check functions
+        run: python3 -m pip install --quiet pytest numpy scipy && python3 -m pytest data/validation/tests/test_listening.py data/validation/tests/test_validation.py -q
   voice-quality-compare:
     runs-on: ubuntu-latest
     steps:

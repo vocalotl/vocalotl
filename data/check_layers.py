@@ -77,19 +77,11 @@ PICKS = {
     "bench/vq_multiday/test_bands.py": "made-up takes of a finished repeat study",
     "bench/vq_sameday/analyze.py": "finished same-day repeat study",
     "bench/vq_sameday/test_analyze.py": "made-up takes for that study",
-    "data/validation/listening/select_items.py": "finished choice of listening-audit items",
     "data/validation/map_outliers/analyse.py": "finished map-outlier study",
-    "data/validation/scripts/audio_merge.py": "finished table check on the v1 tables",
     "data/validation/scripts/band_check.py": "finished band check",
-    "data/validation/scripts/f0_floor_check.py": "finished pitch-floor check",
-    "data/validation/scripts/f0_gate_merge.py": "finished pitch-gate check",
-    "data/validation/scripts/f0_refresh_merge.py": "finished pitch refresh",
     "data/validation/scripts/hum_sim_merge.py": "finished hum simulation",
     "data/validation/scripts/make_exclusions.py": "wrote exclusions.json, a frozen input of the model",
     "data/validation/scripts/pitch_vs_praat.py": "finished pitch comparison",
-    "data/validation/scripts/select_f0_refresh.py": "finished pitch refresh",
-    "data/validation/scripts/table_checks.py": "finished table check on the v1 tables",
-    "data/validation/tests/test_validation.py": "tests of the finished table checks",
 }
 # table fields whose names are ordinary words
 WORDS = {"scale", "criterion"}
