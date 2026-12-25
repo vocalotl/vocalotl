@@ -137,8 +137,10 @@
     overflow-wrap: anywhere;
     cursor: pointer;
   }
-  :global(.menu-item > svg) {
+  :global(.menu-item > svg.lucide) {
     flex: none;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
   :global(:where(.menu-item[data-highlighted])) {
     background: var(--surface-2);

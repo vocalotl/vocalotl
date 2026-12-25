@@ -112,7 +112,7 @@
               {/if}
             {/if}
           </div>
-          <div class="v">
+          <div class="v tnum">
             {#if r.now !== null}
               <b>
                 {#if r.base !== null && !first}

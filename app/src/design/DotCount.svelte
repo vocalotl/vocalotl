@@ -31,7 +31,7 @@
   @media (min-width: 640px) {
     .dotcount:not(.ten) {
       grid-template-columns: repeat(20, 10px);
-      gap: 5px;
+      gap: var(--sp-icon);
     }
   }
   @media (forced-colors: active) {

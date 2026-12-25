@@ -28,7 +28,9 @@
 </script>
 
 <div class="card-head gap{gap}" class:wrap class:keep={wrap === false}>
-  <span class="ico"><Icon size={iconSize} aria-hidden="true" /></span>
+  <span class={['ico', `i${iconSize}`]}
+    ><Icon size={iconSize} aria-hidden="true"
+  /></span>
   <svelte:element this={`h${level}`} {id} class="title">{title}</svelte:element>
   {@render children?.()}
   {#if end}
@@ -42,6 +44,7 @@
     display: flex;
     align-items: center;
     gap: var(--sp-2);
+    container-type: inline-size;
   }
   .wrap {
     flex-wrap: wrap;
@@ -62,6 +65,17 @@
   .ico {
     display: grid;
     color: var(--text-muted);
+  }
+  /* grows with the text as far as the row has room: never under 20 px (16), never so much that a long word of the title
+   * is pushed off a narrow card */
+  .ico > :global(svg.lucide) {
+    flex: none;
+    width: min(var(--icon-md), max(20px, 8cqi));
+    height: min(var(--icon-md), max(20px, 8cqi));
+  }
+  .i16 > :global(svg.lucide) {
+    width: min(var(--icon-sm), max(16px, 8cqi));
+    height: min(var(--icon-sm), max(16px, 8cqi));
   }
   .spacer {
     flex: 1;

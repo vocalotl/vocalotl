@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Metric from '../../design/Metric.svelte';
+  import Heading from '../../design/Heading.svelte';
   import Card from '../../design/Card.svelte';
   import AboutTests from './AboutTests.svelte';
-  import BarList from './BarList.svelte';
-  import ChanceRuler from './ChanceRuler.svelte';
+  import BarList from '../../design/BarList.svelte';
+  import ChanceRuler from '../../design/ChanceRuler.svelte';
   import { figures } from '../../lib/accuracy';
   import { MEASURES } from '../../lib/measures';
 
@@ -16,10 +18,10 @@
 </script>
 
 <Card as="section" aria-labelledby="a">
-  <h2 id="a">Typical error on computer-made voices</h2>
-  <p class="top2">
-    <span class="val">{resonance.clear_error_pct} %</span>
-  </p>
+  <Heading id="a">Typical error on computer-made voices</Heading>
+  <div class="top2">
+    <Metric value="{resonance.clear_error_pct} %" />
+  </div>
   <p class="tx">
     We know the right answer for a computer-made voice. For a real voice nobody
     does, so our error there is not known.
@@ -37,10 +39,10 @@
 </Card>
 
 <Card as="section" aria-labelledby="b">
-  <h2 id="b">Smallest resonance change we report</h2>
-  <p class="top2">
-    <span class="val">{limit.toFixed(1)} %</span>
-  </p>
+  <Heading id="b">Smallest resonance change we report</Heading>
+  <div class="top2">
+    <Metric value="{limit.toFixed(1)} %" />
+  </div>
   <p class="tx">
     Your resonance differs between recordings, even when nothing has changed. We
     report a change only when it is larger than this.

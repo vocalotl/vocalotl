@@ -286,7 +286,9 @@ for (const vp of sizes)
       ).toHaveCount(5);
       for (const id of ['f0_med', 'ln_s'])
         await expect(
-          page.getByTestId(`perception-cue-${id}`).locator('.badge'),
+          page
+            .getByTestId(`perception-cue-${id}`)
+            .locator('.badge:not([data-icon])'),
         ).toHaveCount(0);
       await expect(page.getByTestId('perception-cue-ln_s')).toContainText('%');
       await expect(page.getByTestId('perception-limit')).toContainText(

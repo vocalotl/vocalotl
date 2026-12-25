@@ -51,7 +51,7 @@
 
 {#if sessions === null}
   <div class="loading">
-    <IconBadge icon={AudioLines} name="audio-lines" pulse size={96} />
+    <IconBadge icon={AudioLines} name="audio-lines" pulse />
   </div>
 {:else if !sum}
   <div class="page-home">
@@ -59,9 +59,15 @@
   </div>
 {:else}
   <div class="page-home">
-    <Card as="section" class="today" aria-labelledby="home-dash-h">
+    <Card
+      as="section"
+      tint
+      pad="hero"
+      class="today"
+      aria-labelledby="home-dash-h"
+    >
       <div class="grow">
-        <div class="small muted">
+        <div class="sm muted">
           {dateText(now, { weekday: true })} · last session
           {agoText(sum.latest.createdAt, now)}
         </div>
@@ -103,13 +109,15 @@
       {/if}
     </div>
 
-    <a class="live" href="#/live" data-testid="home-live">
-      <AudioLines size={20} aria-hidden="true" />
-      <div>
-        <b>Live</b>
-        <div class="small muted">Your pitch as you speak</div>
+    <Card href="#/live" pad="line" data-testid="home-live">
+      <div class="live">
+        <span class="muted"><AudioLines size={20} aria-hidden="true" /></span>
+        <div>
+          <b>Live</b>
+          <div class="sm muted">Your pitch as you speak</div>
+        </div>
       </div>
-    </a>
+    </Card>
   </div>
 {/if}
 
@@ -128,40 +136,21 @@
     flex: 1;
     min-width: 0;
   }
-  .small {
-    font-size: var(--fs-sm);
-  }
   .live {
     display: flex;
     gap: var(--sp-3);
     align-items: center;
-    padding: var(--sp-4) var(--sp-5);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    color: var(--text-muted);
-    text-decoration: none;
   }
-  .live:hover {
-    background: var(--surface-2);
-  }
-  .live:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-  .live b {
-    color: var(--text);
+  .live > span {
+    display: grid;
   }
   .page-home > :global(.today) {
     display: flex;
     align-items: center;
     gap: var(--sp-6);
-    padding: var(--sp-6) var(--sp-8);
-    background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
   }
   h1 {
-    display: block;
     margin: 0 0 var(--sp-1);
-    font-size: var(--fs-2xl);
   }
   .grow p {
     margin: 0;
@@ -187,7 +176,6 @@
     .page-home > :global(.today) {
       flex-direction: column;
       align-items: stretch;
-      padding: var(--sp-5);
     }
   }
 </style>

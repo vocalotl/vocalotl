@@ -6,47 +6,22 @@
   import Equal from '@lucide/svelte/icons/equal';
   import Mic from '@lucide/svelte/icons/mic';
   import EqualNot from '@lucide/svelte/icons/equal-not';
+  import VerdictMark from '../design/VerdictMark.svelte';
   import type { Verdict } from '../lib/claims';
 
   let { verdict, size = 40 }: { verdict: Verdict | 'nocomp'; size?: number } =
     $props();
+  const ICON = {
+    up: MoveUpRight,
+    down: MoveDownRight,
+    nocomp: Mic,
+    excluded: EqualNot,
+  } as Partial<Record<Verdict | 'nocomp', typeof Equal>>;
 </script>
 
-<span
-  class="mark"
-  class:clear={verdict === 'up' || verdict === 'down'}
-  class:nc={verdict === 'nocomp' || verdict === 'excluded'}
-  style:--sz="{size}px"
->
-  {#if verdict === 'up'}
-    <MoveUpRight size={20} aria-hidden="true" />
-  {:else if verdict === 'down'}
-    <MoveDownRight size={20} aria-hidden="true" />
-  {:else if verdict === 'nocomp'}
-    <Mic size={20} aria-hidden="true" />
-  {:else if verdict === 'excluded'}
-    <EqualNot size={20} aria-hidden="true" />
-  {:else}
-    <Equal size={20} aria-hidden="true" />
-  {/if}
-</span>
-
-<style>
-  .mark {
-    display: grid;
-    place-items: center;
-    width: var(--sz);
-    height: var(--sz);
-    border-radius: var(--r-md);
-    flex: none;
-    background: var(--surface-2);
-    color: var(--text-muted);
-  }
-  .clear {
-    background: var(--accent-soft);
-    color: var(--accent-link);
-  }
-  .nc {
-    border: 1.5px dashed var(--border-strong);
-  }
-</style>
+<VerdictMark
+  icon={ICON[verdict] ?? Equal}
+  {size}
+  clear={verdict === 'up' || verdict === 'down'}
+  dashed={verdict === 'nocomp' || verdict === 'excluded'}
+/>

@@ -1,8 +1,11 @@
 <script lang="ts">
+  import IconText from '../../design/IconText.svelte';
+  import Metric from '../../design/Metric.svelte';
+  import Heading from '../../design/Heading.svelte';
   import Card from '../../design/Card.svelte';
   import Ban from '@lucide/svelte/icons/ban';
   import AboutTests from './AboutTests.svelte';
-  import BarList from './BarList.svelte';
+  import BarList from '../../design/BarList.svelte';
   import { figures } from '../../lib/accuracy';
 
   const { live, dates } = figures;
@@ -15,16 +18,18 @@
 </script>
 
 <Card as="section" aria-labelledby="a">
-  <h2 id="a">Live pitch close to our full measurement</h2>
-  <p class="top2">
-    <span class="val">{live.pitch_close_pct} %</span>
-  </p>
+  <Heading id="a">Live pitch close to our full measurement</Heading>
+  <div class="top2">
+    <Metric value="{live.pitch_close_pct} %" />
+  </div>
   <p class="tx">
     The share of points on the live line, in quiet, within
     {live.close_within} of the pitch we measure from the whole recording
     afterwards.
   </p>
-  <h3 class="bh">How much speech gets a line</h3>
+  <Heading level={3} size="item" class="bh"
+    >How much speech gets a line</Heading
+  >
   <BarList
     max={100}
     rows={[
@@ -35,15 +40,17 @@
 </Card>
 
 <Card as="section" aria-labelledby="b">
-  <h2 id="b">Live breathiness steady in noise</h2>
-  <p class="top2">
-    <span class="val">{live.breath_steady_pct} %</span>
-  </p>
+  <Heading id="b">Live breathiness steady in noise</Heading>
+  <div class="top2">
+    <Metric value="{live.breath_steady_pct} %" />
+  </div>
   <p class="tx">
     The share of readings in steady noise that stayed within
     {live.breath_off_db} dB of the same voice without noise.
   </p>
-  <h3 class="bh">The same share in other noise</h3>
+  <Heading level={3} size="item" class="bh"
+    >The same share in other noise</Heading
+  >
   <BarList
     max={100}
     rows={[
@@ -58,11 +65,9 @@
   />
 </Card>
 
-<p class="tx flag">
-  <Ban size={18} aria-hidden="true" /><span
-    >Live resonance is not shown. It did not pass our noise test.</span
-  >
-</p>
+<IconText as="p" class="tx" icon={Ban} size="md" strong
+  >Live resonance is not shown. It did not pass our noise test.</IconText
+>
 
 <AboutTests
   rows={[

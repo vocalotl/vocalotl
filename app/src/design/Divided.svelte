@@ -1,21 +1,40 @@
 <script lang="ts">
-  // Things one under another with a hairline between them.
+  // Things one under another with a hairline between them. The one with class `here` is the one a link asked for: it has a
+  // bar at its side.
   import type { Snippet } from 'svelte';
   let {
+    as = 'div',
     class: cls,
     children,
     ...rest
-  }: { class?: string; children: Snippet; [k: string]: unknown } = $props();
+  }: {
+    as?: 'div' | 'ul';
+    class?: string;
+    children: Snippet;
+    [k: string]: unknown;
+  } = $props();
 </script>
 
-<div {...rest} class={['divided', cls]}>{@render children()}</div>
+<svelte:element this={as} {...rest} class={['divided', cls]}
+  >{@render children()}</svelte:element
+>
 
 <style>
   .divided {
     display: flex;
     flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .divided > :global(* + *) {
     border-top: 1px solid var(--border);
+  }
+  .divided > :global(.here) {
+    border-left: 4px solid var(--accent);
+    padding-left: var(--sp-3);
+  }
+  .divided > :global([tabindex="-1"]:focus) {
+    outline: none;
   }
 </style>

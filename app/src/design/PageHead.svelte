@@ -1,15 +1,39 @@
 <script lang="ts">
-  // The head of a page: its one h1, a short line beside it, and at the right edge what acts on the whole page.
+  // The head of a page: the way back above, its one h1, a pill or a short line beside it, and at the right edge what acts on
+  // the whole page. With `el` the heading can be given the focus.
   import type { Snippet } from 'svelte';
+  import TextLink from './TextLink.svelte';
   let {
     title,
     sub,
+    back,
+    beside,
+    el = $bindable(),
     children,
-  }: { title: string; sub?: string; children?: Snippet } = $props();
+  }: {
+    title: string;
+    sub?: string;
+    back?: { href: string; label: string; testid?: string };
+    beside?: Snippet;
+    el?: HTMLElement;
+    children?: Snippet;
+  } = $props();
 </script>
 
-<header class="pagehead" class:acts={!!children}>
-  <h1>{title}</h1>
+<header
+  class="pagehead"
+  class:acts={!!children || !!beside}
+  class:tight={!!beside}
+>
+  {#if back}
+    <div class="up">
+      <TextLink kind="back" href={back.href} data-testid={back.testid}
+        >{back.label}</TextLink
+      >
+    </div>
+  {/if}
+  <h1 tabindex="-1" bind:this={el}>{title}</h1>
+  {@render beside?.()}
   {#if sub}
     <span class="sub">{sub}</span>
   {/if}
@@ -29,8 +53,23 @@
   .acts {
     align-items: center;
   }
+  .pagehead > :global(.badge) {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .tight {
+    column-gap: var(--sp-3);
+  }
   h1 {
+    min-width: 0;
     margin: 0;
+  }
+  h1:focus {
+    outline: none;
+  }
+  .up {
+    flex-basis: 100%;
+    margin-bottom: calc(var(--sp-1) - var(--sp-4));
   }
   .sub {
     color: var(--text-muted);
@@ -42,6 +81,9 @@
   @media (max-width: 639px) {
     .pagehead {
       gap: var(--sp-3);
+    }
+    .up {
+      margin-bottom: calc(var(--sp-1) - var(--sp-3));
     }
     .gap {
       display: none;

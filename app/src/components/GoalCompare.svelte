@@ -288,7 +288,7 @@
               />
               <Mark kind="voice" large letter={s.ls[i]} />
               <div class="info">
-                <div>
+                <div class="tnum">
                   {#if s.vary === 'sc'}
                     <span class="muted">{v.f0.toFixed(0)} Hz ·</span>
                     <span class="num">{resPct(v.sc)} %</span>

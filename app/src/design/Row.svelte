@@ -1,7 +1,8 @@
 <script lang="ts">
   // A line of a list in a card: icon, name, a word on it, and at the end the control that belongs to it. On a phone the
   // control goes under the words, except what is `short`. Without an icon it goes on with the row above. With `href` it is the
-  // way on at the foot of a card: one link with a chevron, under a hairline.
+  // way on at the foot of a card: one link with a chevron, under a hairline. With `href` and `list` the whole row of a list
+  // is the link, with its chevron, and its words keep the size of the text.
   import type { Component, Snippet } from 'svelte';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import IconBadge from './IconBadge.svelte';
@@ -15,6 +16,7 @@
     dim = false,
     short = false,
     href,
+    list = false,
     class: cls,
     children,
     ...rest
@@ -31,13 +33,31 @@
     /** The name and the control stay on one line. */
     short?: boolean;
     href?: string;
+    list?: boolean;
     class?: string;
     children?: Snippet;
     [k: string]: unknown;
   } = $props();
 </script>
 
-{#if href}
+{#if href && list}
+  <a {...rest} {href} class={['ds-row', 'link', cls]}>
+    <span class="ico">
+      {#if Icon}
+        <Icon size={20} aria-hidden="true" />
+      {/if}
+    </span>
+    <div class="words">
+      {#if words}
+        {@render words()}
+      {:else}
+        <b>{title}</b>
+        <span>{text}</span>
+      {/if}
+    </div>
+    <span class="chev"><ChevronRight size={20} aria-hidden="true" /></span>
+  </a>
+{:else if href}
   <div class="cut"></div>
   <a {...rest} {href} class={['way', cls]}>
     {#if Icon}
@@ -124,6 +144,28 @@
   :global(.ds-row) + .ds-row {
     border-top: 1px solid var(--border);
   }
+  .link {
+    padding-block: var(--sp-4);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .link:hover {
+    background: var(--surface-2);
+  }
+  .link:focus-visible {
+    outline-offset: calc(-1 * var(--sp-1));
+  }
+  .link .ico {
+    align-self: flex-start;
+  }
+  .link .words {
+    display: grid;
+    gap: calc(var(--sp-1) / 2);
+  }
+  .link .words > :global(span) {
+    font-size: inherit;
+    color: inherit;
+  }
   .dim {
     opacity: 0.6;
   }
@@ -173,6 +215,15 @@
       justify-content: flex-start;
       margin-left: 52px;
     }
+    .link {
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: var(--sp-3);
+      padding: var(--sp-4);
+    }
+    .link .words {
+      min-width: 0;
+    }
     .short {
       flex-wrap: nowrap;
       align-items: center;
@@ -194,6 +245,15 @@
     }
     .short .words {
       min-width: 100%;
+    }
+    .link {
+      flex-wrap: nowrap;
+    }
+  }
+  /* in a list that is a size container: the picture of a link row makes room for its words a little earlier */
+  @container (max-width: 16rem) {
+    .link .ico {
+      display: none;
     }
   }
 </style>

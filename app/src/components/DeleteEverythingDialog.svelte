@@ -5,6 +5,7 @@
   import Cloud from '@lucide/svelte/icons/cloud';
   import Button from '../design/Button.svelte';
   import Dialog from '../design/Dialog.svelte';
+  import IconBadge from '../design/IconBadge.svelte';
   import Field from '../design/Field.svelte';
 
   let {
@@ -38,12 +39,12 @@
 >
   <ul class="facts">
     <li>
-      <span class="fi"><HardDrive size={20} aria-hidden="true" /></span>
+      <IconBadge icon={HardDrive} name="hard-drive" tile="accent" />
       <b>This device: {summary}</b>
     </li>
     {#if cloudName}
       <li>
-        <span class="fi"><Cloud size={20} aria-hidden="true" /></span>
+        <IconBadge icon={Cloud} name="cloud" tile="accent" />
         <b>{cloudName}</b>
       </li>
     {/if}
@@ -81,15 +82,10 @@
     display: flex;
     gap: var(--sp-3);
     align-items: center;
+    flex-wrap: wrap;
   }
-  .fi {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--r-md);
-    background: var(--accent-soft);
-    color: var(--accent-link);
-    flex: none;
+  /* large text in a narrow dialog: the words go under their tile */
+  .facts b {
+    flex: 1 1 8rem;
   }
 </style>

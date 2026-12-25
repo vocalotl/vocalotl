@@ -1,4 +1,7 @@
 <script lang="ts">
+  import TextLink from '../../design/TextLink.svelte';
+  import Divided from '../../design/Divided.svelte';
+  import Heading from '../../design/Heading.svelte';
   import { tick, type Component } from 'svelte';
   import Card from '../../design/Card.svelte';
   import Button from '../../design/Button.svelte';
@@ -39,7 +42,7 @@
 </script>
 
 <Card as="section" aria-labelledby="o">
-  <h2 id="o">The results are our own</h2>
+  <Heading id="o">The results are our own</Heading>
   <p class="tx">
     We ran the tests. The people below made the voices, studies and programs we
     used. They have not checked our results.
@@ -60,15 +63,15 @@
   {@const Icon = ICONS[g.icon]}
   <Card as="section" aria-labelledby="g{k}">
     <div class="ch">
-      <span class="ic"><Icon size={22} aria-hidden="true" /></span>
-      <h2 id="g{k}">{g.title}</h2>
+      <span class="ic muted"><Icon size={24} aria-hidden="true" /></span>
+      <Heading id="g{k}">{g.title}</Heading>
     </div>
-    <ul class="refs">
+    <Divided as="ul" class="refs">
       {#each g.refs as r (r.id)}
         <li id="ref-{r.id}" tabindex="-1" class={[here === r.id && 'here']}>
-          <h3>{r.name}</h3>
+          <Heading level={3} size="item">{r.name}</Heading>
           <p>{r.use}</p>
-          <p class="cit">
+          <p class="cit muted sm">
             {#each parts(r.cite) as p, i (i)}
               {#if i % 2}
                 <i>{p}</i>
@@ -77,13 +80,31 @@
               {/if}
             {/each}
           </p>
-          <a href={r.url} target="_blank" rel="noreferrer"
-            ><ExternalLink size={16} aria-hidden="true" /><span
-              >{shown(r.url)}</span
-            ><span class="sr-only"> (opens in a new tab)</span></a
-          >
+          <div class="url">
+            <TextLink kind="away" href={r.url}>{shown(r.url)}</TextLink>
+          </div>
         </li>
       {/each}
-    </ul>
+    </Divided>
   </Card>
 {/each}
+
+<style>
+  .ch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-3);
+    margin-bottom: var(--sp-4);
+  }
+  .ic {
+    display: grid;
+  }
+  .cit {
+    margin-top: var(--sp-2);
+    overflow-wrap: anywhere;
+  }
+  .url {
+    overflow-wrap: anywhere;
+  }
+</style>

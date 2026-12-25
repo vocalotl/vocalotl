@@ -10,6 +10,16 @@
   import ActionMenu from '../design/ActionMenu.svelte';
   import AppNav from '../design/AppNav.svelte';
   import Axis from '../design/Axis.svelte';
+  import Answer from '../design/Answer.svelte';
+  import BarList from '../design/BarList.svelte';
+  import Checks from '../design/Checks.svelte';
+  import Facts from '../design/Facts.svelte';
+  import ProgressBar from '../design/ProgressBar.svelte';
+  import VerdictMark from '../design/VerdictMark.svelte';
+  import ChanceRuler from '../design/ChanceRuler.svelte';
+  import DotCount from '../design/DotCount.svelte';
+  import Heading from '../design/Heading.svelte';
+  import IconText from '../design/IconText.svelte';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import Square from '@lucide/svelte/icons/square';
@@ -26,6 +36,8 @@
   import Empty from '../design/Empty.svelte';
   import Field from '../design/Field.svelte';
   import FileButton from '../design/FileButton.svelte';
+  import FirstNext from '../design/FirstNext.svelte';
+  import Hero from '../design/Hero.svelte';
   import FitHeadings from '../design/FitHeadings.svelte';
   import FocusHeader from '../design/FocusHeader.svelte';
   import GroupMark from '../design/GroupMark.svelte';
@@ -120,6 +132,7 @@
     list: 'List',
     wide: 'Wide',
     tall: 'Tall',
+    hero: 'Hero: the first card of Home',
   };
   const NOTICES: Every<ComponentProps<typeof Notice>, 'kind'> = {
     warn: 'Something to look at',
@@ -153,6 +166,7 @@
     'you-range': 'Your range',
     start: 'Start',
     'start-line': 'Start in a time chart',
+    'start-bar': 'Start on a strip',
     session: 'Session and its range',
     inside: 'Inside the noise',
     outside: 'Outside it',
@@ -196,7 +210,23 @@
     back: 'Back',
     onward: 'Open',
     away: 'Source',
+    inline: 'A link in a sentence',
   };
+  const HEADINGS: Every<ComponentProps<typeof Heading>, 'size'> = {
+    card: 'Head of a card',
+    sub: 'Smaller head of a card',
+    item: 'One thing in a card',
+    minor: 'Above a few lines',
+  };
+  const ICON_TEXTS: Every<ComponentProps<typeof IconText>, 'size'> = {
+    sm: 'Small',
+    md: 'Medium',
+    lg: 'Large',
+  };
+  const BARS = [
+    { label: 'First', text: '4 %', value: 4 },
+    { label: 'The weakest', text: '9 %', value: 9, weak: true },
+  ];
   const MICS = [
     { id: 'a', label: 'Built-in microphone' },
     { id: 'b', label: 'A USB microphone with a long name (2 channels)' },
@@ -247,6 +277,7 @@
   const HEARD_YOU = { lo: -0.6, at: -0.2, hi: 0.3, mid: { lo: -0.4, hi: 0 } };
   const MARKS_WIDTH = 120;
   let measureOpen = $state(false);
+  const BIG_BADGE = 56;
 </script>
 
 <div class="gallery" data-testid="gallery">
@@ -510,6 +541,77 @@
     </Divided>
   </section>
 
+  <section aria-labelledby="g-heading">
+    <h2 id="g-heading">Heading, IconText</h2>
+    {#each entries(HEADINGS) as [size, name] (size)}
+      <Heading level={3} {size}>{name}</Heading>
+    {/each}
+    {#each entries(ICON_TEXTS) as [size, name] (size)}
+      <IconText icon={Star} {size}>{name}: words beside an icon</IconText>
+    {/each}
+    <IconText icon={Star} tone="muted" strong
+      >A quiet icon, strong words</IconText
+    >
+    <IconText icon={Star} tone="ok">An icon that says it is fine</IconText>
+    <p class="tnum">111 000 digits of one width</p>
+  </section>
+
+  <section aria-labelledby="g-figures">
+    <h2 id="g-figures">BarList, ChanceRuler, DotCount</h2>
+    <BarList max={10} rows={BARS} />
+    <BarList max={10} rows={BARS} inline />
+    <ChanceRuler lo={-1.4} hi={1.4} max={6} unit="semitones" />
+    <DotCount n={10} on={7} />
+    <DotCount n={100} on={88} />
+    <Metric value="1.4" unit="semitones" />
+  </section>
+
+  <section aria-labelledby="g-first">
+    <h2 id="g-first">Hero, FirstNext</h2>
+    <Hero
+      id="g-hero"
+      title="What the app does, in a few words."
+      lead="One line on how, and what comes out."
+      icon={Star}
+      name="star"
+      caption="Example of your result"
+    >
+      {#snippet pills()}
+        <Badge kind="accent" icon={Star}>A fact</Badge>
+      {/snippet}
+      {#snippet actions()}
+        <Button size="lg">Start</Button>
+      {/snippet}
+      {#snippet example()}
+        <BarList max={10} rows={BARS} />
+      {/snippet}
+    </Hero>
+    <Card tint pad="hero">A pale accent ground</Card>
+    <FirstNext
+      first={{ name: 'First', text: '2 December' }}
+      next={{ name: 'Next', text: 'Another day' }}
+    />
+    <Metric heading size="md" label="A heading" value="190" unit="Hz" />
+  </section>
+
+  <section aria-labelledby="g-result">
+    <h2 id="g-result">Answer, Checks, Facts, ProgressBar, VerdictMark</h2>
+    <Answer>Ambiguous</Answer>
+    <Answer size="sm" as="b">193 Hz</Answer>
+    <Checks
+      label="What was checked"
+      rows={[
+        { ok: true, label: 'Volume', value: 'Fine' },
+        { ok: false, label: 'Noise', value: '12 dB' },
+      ]}
+    />
+    <Facts rows={[['What', 'How high the voice is.']]} />
+    <ProgressBar label="Answers given" value={3} max={8} />
+    <VerdictMark icon={Star} />
+    <VerdictMark icon={Star} clear />
+    <VerdictMark icon={Star} dashed />
+  </section>
+
   <section aria-labelledby="g-textlink">
     <h2 id="g-textlink">TextLink</h2>
     <div class="line">
@@ -650,6 +752,7 @@
 
   <section aria-labelledby="g-iconbadge">
     <h2 id="g-iconbadge">IconBadge</h2>
+    <IconBadge icon={Star} name="star" size={BIG_BADGE} tone="warn" />
     <div class="line">
       <IconBadge icon={Star} name="star" />
       <IconBadge icon={Star} name="star" pulse />
@@ -712,6 +815,7 @@
     <Card href="#/gallery">Link</Card>
     <Card lift>
       <CardHead icon={Star} title="Card with one action" gap={1} />
+      <CardHead icon={Star} title="Small icon" iconSize={16} level={3} />
       <Button class="card-cover">Open</Button>
     </Card>
   </section>
@@ -744,6 +848,28 @@
       </Row>
       <Row text="More on the row above" />
     </Card>
+    <Card pad="none">
+      <Divided as="ul">
+        <li>
+          <Row
+            href="#/gallery"
+            list
+            icon={Star}
+            title="The whole row is a link"
+            text="Its words keep their size"
+          />
+        </li>
+        <li>
+          <Row href="#/gallery" list icon={Star} title="Another" text="Words" />
+        </li>
+      </Divided>
+    </Card>
+    <Card edge
+      ><Divided>
+        <p>One</p>
+        <p class="here">The one asked for</p>
+      </Divided></Card
+    >
   </section>
 
   <section aria-labelledby="g-notice">
@@ -930,6 +1056,15 @@
   <section aria-labelledby="g-page">
     <h2 id="g-page">PageHead, Dock</h2>
     <PageHead title="Page" />
+    <PageHead
+      title="A page"
+      sub="A short line"
+      back={{ href: '#/gallery', label: 'Back' }}
+    >
+      {#snippet beside()}
+        <Badge kind="accent">Beside</Badge>
+      {/snippet}
+    </PageHead>
     <PageHead title="Page" sub="A short line">
       <Button>Action</Button>
     </PageHead>

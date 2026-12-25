@@ -116,6 +116,11 @@
     cursor: pointer;
     transition: color var(--dur-fast) var(--ease-standard);
   }
+  button > :global(svg.lucide) {
+    flex: none;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
+  }
   button::before {
     content: "";
     position: absolute;

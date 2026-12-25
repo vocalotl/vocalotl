@@ -1,14 +1,4 @@
 {
-  "App.svelte": {
-    "look": 3,
-    "typed-space": 2
-  },
-  "components/Accuracy.svelte": {
-    "raw-control": 1,
-    "look": 43,
-    "hover-style": 1,
-    "typed-space": 3
-  },
   "components/Analysing.svelte": {
     "typed-size": 1
   },
@@ -21,19 +11,10 @@
     "typed-space": 2,
     "unstyled-class": 1
   },
-  "components/ClaimMark.svelte": {
-    "look": 6
-  },
-  "components/ClaimsHow.svelte": {
-    "look": 9
-  },
   "components/ComparePanel.svelte": {
     "look": 7,
     "typed-space": 1,
     "typed-size": 2
-  },
-  "components/DeleteEverythingDialog.svelte": {
-    "look": 3
   },
   "components/DistStrip.svelte": {
     "look": 19,
@@ -58,36 +39,6 @@
     "typed-size": 2,
     "typed-breakpoint": 1,
     "text-switch": 1
-  },
-  "components/Home.svelte": {
-    "raw-control": 1,
-    "look": 11,
-    "hover-style": 1,
-    "typed-colour": 1,
-    "typed-size": 1
-  },
-  "components/HomeFirst.svelte": {
-    "look": 21,
-    "typed-type": 1,
-    "typed-size": 2,
-    "unstyled-class": 1
-  },
-  "components/HowMeasured.svelte": {
-    "raw-control": 2,
-    "look": 4,
-    "typed-size": 1
-  },
-  "components/LatestCard.svelte": {
-    "raw-control": 1,
-    "drawn-mark": 2,
-    "look": 28,
-    "typed-space": 1,
-    "typed-size": 2,
-    "unstyled-class": 1
-  },
-  "components/ListenPage.svelte": {
-    "look": 7,
-    "typed-radius": 1
   },
   "components/Live.svelte": {
     "raw-control": 4,
@@ -190,9 +141,6 @@
     "look": 16,
     "typed-type": 2
   },
-  "components/NcIcon.svelte": {
-    "look": 1
-  },
   "components/NearVoices.svelte": {
     "raw-control": 3,
     "raw-primitive": 2,
@@ -205,21 +153,6 @@
     "typed-shadow": 1,
     "typed-space": 1,
     "typed-size": 1
-  },
-  "components/PerceptionCard.svelte": {
-    "look": 40,
-    "typed-type": 1,
-    "typed-space": 3,
-    "typed-size": 8,
-    "text-switch": 3
-  },
-  "components/PerceptionWhy.svelte": {
-    "raw-control": 3,
-    "look": 39,
-    "typed-space": 2,
-    "typed-size": 2,
-    "typed-breakpoint": 1,
-    "text-switch": 1
   },
   "components/Progress.svelte": {
     "raw-control": 1,
@@ -283,10 +216,6 @@
   "components/Sparkline.svelte": {
     "look": 12
   },
-  "components/StartCard.svelte": {
-    "drawn-mark": 2,
-    "look": 5
-  },
   "components/StatusLine.svelte": {
     "look": 3
   },
@@ -327,45 +256,6 @@
     "hover-style": 1,
     "typed-radius": 1,
     "typed-space": 1
-  },
-  "components/accuracy/AboutTests.svelte": {
-    "raw-control": 1,
-    "look": 1
-  },
-  "components/accuracy/BarList.svelte": {
-    "look": 9,
-    "typed-shadow": 1,
-    "typed-space": 1
-  },
-  "components/accuracy/ChanceRuler.svelte": {
-    "look": 10,
-    "typed-radius": 1,
-    "typed-space": 1
-  },
-  "components/accuracy/DotCount.svelte": {
-    "look": 5,
-    "typed-space": 1
-  },
-  "components/accuracy/HeardAs.svelte": {
-    "raw-control": 1,
-    "typed-size": 2
-  },
-  "components/accuracy/Live.svelte": {
-    "typed-size": 1
-  },
-  "components/accuracy/Overview.svelte": {
-    "raw-control": 1,
-    "typed-size": 2
-  },
-  "components/accuracy/Pitch.svelte": {
-    "typed-size": 1
-  },
-  "components/accuracy/References.svelte": {
-    "raw-control": 1,
-    "typed-size": 1
-  },
-  "components/accuracy/Weight.svelte": {
-    "typed-size": 1
   },
   "design/AppNav.svelte": {
     "typed-colour": 2,

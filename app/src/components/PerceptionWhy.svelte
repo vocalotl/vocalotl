@@ -2,9 +2,7 @@
   // The cues and limits behind the estimate (`#/perception`, optionally `?session=<id>` for one recording's values).
   // docs/design/mockups/perception-why.html, shortened by the owner's "fewer words, more visual cues" rule (2026-12-18):
   // each cue is its name, value, range bar with marker, Experimental tag and pull arrow; the explanation sits behind a tap.
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Check from '@lucide/svelte/icons/check';
   import X from '@lucide/svelte/icons/x';
   import Info from '@lucide/svelte/icons/info';
@@ -15,6 +13,14 @@
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
+  import Answer from '../design/Answer.svelte';
+  import Collapsible from '../design/Collapsible.svelte';
+  import Divided from '../design/Divided.svelte';
+  import Facts from '../design/Facts.svelte';
+  import Heading from '../design/Heading.svelte';
+  import IconBadge from '../design/IconBadge.svelte';
+  import IconText from '../design/IconText.svelte';
+  import PageHead from '../design/PageHead.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
   import PullBar from './PullBar.svelte';
   import RangeBar from './RangeBar.svelte';
@@ -98,14 +104,15 @@
 </script>
 
 <div class="page">
-  <a class="back" href={back} data-testid="perception-back"
-    ><ArrowLeft size={16} aria-hidden="true" />Back</a
+  <PageHead
+    title="How it works"
+    back={{ href: back, label: 'Back', testid: 'perception-back' }}
   >
-  <div class="ph">
-    <h1>How it works</h1>
-    <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
-  </div>
-  <p class="sub">{version}</p>
+    {#snippet beside()}
+      <Badge large icon={FlaskConical}>Experimental</Badge>
+    {/snippet}
+  </PageHead>
+  <p class="sub sm muted">{version}</p>
 
   <Card as="section" aria-labelledby="c0">
     <h2 id="c0" class="sr-only">About this estimate</h2>
@@ -130,15 +137,15 @@
         </p>
       </div>
     {/if}
-    <p class="line test">
-      <FlaskConical size={16} aria-hidden="true" />Uses labelled reference
-      voices. Agreement with listeners is still being tested.
-    </p>
+    <IconText as="p" class="test sm muted" icon={FlaskConical}>
+      Uses labelled reference voices. Agreement with listeners is still being
+      tested.
+    </IconText>
   </Card>
 
   {#if view && view.kind === 'less'}
     <Card as="section" aria-labelledby="cl">
-      <h2 id="cl">No estimate: unusual recording</h2>
+      <Heading size="sub" class="h" id="cl">No estimate: unusual recording</Heading>
       <ul class="unusual">
         {#each view.unusual as u (u.name)}
           <li>
@@ -156,42 +163,46 @@
       aria-labelledby="cb"
       data-testid="perception-{view.kind}"
     >
-      <h2 id="cb">No estimate: {NO_ESTIMATE[view.kind].title.toLowerCase()}</h2>
+      <Heading size="sub" class="h" id="cb">No estimate: {NO_ESTIMATE[view.kind].title.toLowerCase()}</Heading>
       <p class="line">{NO_ESTIMATE[view.kind].text}</p>
     </Card>
   {/if}
 
   <Card as="section" aria-labelledby="c1">
-    <h2 id="c1">Seven cues</h2>
-    <p class="key">
-      <span
-        ><Info size={14} aria-hidden="true" />Noise band: a change between two
-        recordings smaller than this is within noise.</span
+    <Heading size="sub" class="h" id="c1">Seven cues</Heading>
+    <div class="key">
+      <IconText as="p" class="xs muted" icon={Info}
+        >Noise band: a change between two recordings smaller than this is within
+        noise.</IconText
       >
-      <span
-        ><FlaskConical size={14} aria-hidden="true" />Experimental: did not
-        repeat closely enough in our test. Never used for progress.</span
+      <IconText as="p" class="xs muted" icon={FlaskConical}
+        >Experimental: did not repeat closely enough in our test. Never used for
+        progress.</IconText
       >
-    </p>
-    <ul class="qcues" aria-label="Cues" data-testid="perception-cues">
+    </div>
+    <Divided
+      as="ul"
+      aria-label="Cues"
+      data-testid="perception-cues"
+    >
       {#each cues as c (c.meta.id)}
         {@const Icon = CUE_ICON[c.meta.icon]}
         {@const exp = MEASURES[c.meta.id].noise.experimental}
         {@const noise = noiseFigure(c.meta.id, session?.result.cues)}
         <li class="qcue" data-testid="perception-cue-{c.meta.id}">
           <div class="qh">
-            <span class="ic"><Icon size={20} aria-hidden="true" /></span>
-            <h3>{c.meta.name}</h3>
+            <IconBadge icon={Icon} name={c.meta.icon} tile="quiet" />
+            <Heading level={3} size="item">{c.meta.name}</Heading>
             {#if exp}
-              <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
+              <Badge icon={FlaskConical}>Experimental</Badge>
             {/if}
             <span class="grow"></span>
             {#if c.missing}
-              <span class="miss"
-                ><Minus size={16} aria-hidden="true" />Not measured</span
+              <IconText as="span" class="muted" strong icon={Minus}
+                >Not measured</IconText
               >
             {:else if hasValues}
-              <b class="num qv">{c.text}</b>
+              <Answer size="sm" as="b" class="num">{c.text}</Answer>
             {/if}
           </div>
           <RangeBar
@@ -203,7 +214,7 @@
           />
           <div class="pull">
             <span
-              class="pa"
+              class="pa muted"
               title={PULL_WORDS[c.meta.pull]}
               role="img"
               aria-label={PULL_WORDS[c.meta.pull]}
@@ -228,48 +239,31 @@
               /></span>
             {/if}
           </div>
-          <details class="more">
-            <summary>
-              Details<ChevronDown size={16} aria-hidden="true" />
-            </summary>
-            <dl>
-              <div>
-                <dt>What</dt>
-                <dd>{c.meta.what}</dd>
-              </div>
-              {#if noise}
-                <div>
-                  <dt>Noise band</dt>
-                  <dd>{noise}</dd>
-                </div>
-              {/if}
-              <div>
-                <dt>Likely range</dt>
-                <dd>{c.rangeText[0]} to {c.rangeText[1]}</dd>
-              </div>
-              <div>
-                <dt>Pull</dt>
-                <dd>{PULL_WORDS[c.meta.pull]}</dd>
-              </div>
-              {#if hasValues}
-                <div>
-                  <dt>Here</dt>
-                  <dd>
-                    {
-                      c.leftOut
-                        ? LEFT_OUT_BAND
-                        : c.missing
-                          ? c.meta.missing
-                          : effectWords(c.effect)
-                    }
-                  </dd>
-                </div>
-              {/if}
-            </dl>
-          </details>
+          <Collapsible look="text" title="Details">
+            <Facts
+              rows={[
+                ['What', c.meta.what],
+                ...(noise ? [['Noise band', noise] as [string, string]] : []),
+                ['Likely range', `${c.rangeText[0]} to ${c.rangeText[1]}`],
+                ['Pull', PULL_WORDS[c.meta.pull]],
+                ...(hasValues
+                  ? [
+                      [
+                        'Here',
+                        c.leftOut
+                          ? LEFT_OUT_BAND
+                          : c.missing
+                            ? c.meta.missing
+                            : effectWords(c.effect),
+                      ] as [string, string],
+                    ]
+                  : []),
+              ]}
+            />
+          </Collapsible>
         </li>
       {/each}
-    </ul>
+    </Divided>
     <p class="xs muted foot">
       Likely range: middle 90 % of the model’s reference voices. Dark mark: this
       recording.
@@ -277,28 +271,28 @@
   </Card>
 
   <Card as="section" aria-labelledby="c2">
-    <h2 id="c2">Limits</h2>
+    <Heading size="sub" class="h" id="c2">Limits</Heading>
     <div class="limits">
-      <ul class="yes" aria-label="Works best with">
-        <li><Check size={16} aria-hidden="true" />English, read aloud</li>
-        <li>
-          <Check size={16} aria-hidden="true" />{MIN_VOICED_S} s or more of
-          voice
-        </li>
-        <li>
-          <Check size={16} aria-hidden="true" />Quiet room, mic a hand away
-        </li>
+      <ul class="sm" aria-label="Works best with">
+        <IconText as="li" tone="ok" icon={Check}>English, read aloud</IconText>
+        <IconText as="li" tone="ok" icon={Check}
+          >{MIN_VOICED_S} s or more of voice</IconText
+        >
+        <IconText as="li" tone="ok" icon={Check}
+          >Quiet room, mic a hand away</IconText
+        >
       </ul>
-      <ul class="no" aria-label="Cannot">
-        <li><X size={16} aria-hidden="true" />Tell anyone’s gender</li>
-        <li>
-          <X size={16} aria-hidden="true" />Say how one listener hears you
-        </li>
-        <li><X size={16} aria-hidden="true" />Compare different microphones</li>
-        <li>
-          <X size={16} aria-hidden="true" />Cover children, singing, whispering,
-          other languages
-        </li>
+      <ul class="sm" aria-label="Cannot">
+        <IconText as="li" tone="muted" icon={X}>Tell anyone’s gender</IconText>
+        <IconText as="li" tone="muted" icon={X}
+          >Say how one listener hears you</IconText
+        >
+        <IconText as="li" tone="muted" icon={X}
+          >Compare different microphones</IconText
+        >
+        <IconText as="li" tone="muted" icon={X}
+          >Cover children, singing, whispering, other languages</IconText
+        >
       </ul>
     </div>
     <p class="xs muted foot">Never changes goals or progress.</p>
@@ -347,34 +341,11 @@
     width: 100%;
     margin: 0 auto;
   }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-icon);
-    min-height: var(--touch);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    text-decoration: none;
-  }
-  .ph {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    flex-wrap: wrap;
-  }
-  h1 {
-    margin: 0;
-    font-size: var(--fs-2xl);
-  }
   .sub {
     margin: calc(var(--sp-3) * -1) 0 0;
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
   }
-  .page h2 {
+  .page :global(.heading.h) {
     margin: 0 0 var(--sp-3);
-    font-size: var(--fs-md);
-    font-family: var(--font-display);
   }
   .scale {
     display: grid;
@@ -385,43 +356,25 @@
     margin: 0;
     max-width: var(--measure);
   }
-  .test {
-    display: flex;
-    gap: var(--sp-2);
-    align-items: center;
-    margin-top: var(--sp-2);
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
+  .page :global(.test) {
+    margin: var(--sp-2) 0 0;
   }
   .key {
     display: flex;
     flex-direction: column;
     gap: var(--sp-1);
     margin: 0 0 var(--sp-4);
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
   }
-  .key span {
-    display: flex;
-    gap: var(--sp-2);
-    align-items: center;
-  }
-  .qcues {
-    list-style: none;
+  .key :global(p) {
     margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
   }
   .qcue {
     display: flex;
     flex-direction: column;
     gap: var(--sp-2);
     padding: var(--sp-4) 0;
-    border-top: 1px solid var(--border);
   }
   .qcue:first-child {
-    border-top: 0;
     padding-top: 0;
   }
   .qh {
@@ -430,88 +383,20 @@
     gap: var(--sp-2);
     flex-wrap: wrap;
   }
-  .qh h3 {
-    margin: 0;
-    font-size: var(--fs-md);
-    font-family: var(--font-sans);
-    font-weight: var(--fw-semibold);
-  }
-  .ic {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    color: var(--text-muted);
-  }
   .grow {
     flex: 1;
   }
-  .qv {
-    font-family: var(--font-display);
-    font-size: var(--fs-xl);
-  }
-  .miss {
-    display: inline-flex;
-    gap: var(--sp-1);
-    align-items: center;
-    color: var(--text-muted);
-    font-weight: var(--fw-semibold);
-  }
   .pull {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2);
   }
   .pa {
     display: grid;
-    color: var(--text-muted);
   }
   .eff {
     width: 140px;
-  }
-  .xs {
-    font-size: var(--fs-xs);
-  }
-  .more summary {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-    min-height: var(--touch);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    cursor: pointer;
-    list-style: none;
-    color: var(--accent-link);
-  }
-  .more summary::-webkit-details-marker {
-    display: none;
-  }
-  .more[open] summary :global(svg) {
-    transform: rotate(180deg);
-  }
-  dl {
-    margin: 0;
-    display: grid;
-    gap: var(--sp-2);
-    font-size: var(--fs-sm);
-  }
-  dl div {
-    display: grid;
-    grid-template-columns: 6.875rem minmax(0, 1fr);
-    gap: var(--sp-3);
-  }
-  dt {
-    color: var(--text-muted);
-    font-weight: var(--fw-semibold);
-    font-size: var(--fs-xs);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-label);
-    padding-top: 2px;
-  }
-  dd {
-    margin: 0;
   }
   .foot {
     margin: var(--sp-3) 0 0;
@@ -542,41 +427,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--sp-2);
-    font-size: var(--fs-sm);
-  }
-  .limits li {
-    display: flex;
-    gap: var(--sp-2);
-    align-items: flex-start;
-  }
-  .limits li :global(svg) {
-    flex: none;
-    margin-top: 2px;
-  }
-  .yes :global(svg) {
-    color: var(--ok);
-  }
-  .no :global(svg) {
-    color: var(--text-muted);
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    flex-wrap: wrap;
   }
   @media (max-width: 899px) {
     .limits {
       grid-template-columns: 1fr;
     }
-  }
-  @media (max-width: 479px) {
-    dl div {
-      grid-template-columns: 1fr;
-      gap: 0;
-    }
-  }
-  :global([data-large-text]) .pull {
-    flex-wrap: wrap;
   }
 </style>

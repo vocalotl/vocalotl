@@ -15,11 +15,16 @@
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import ArrowLeft from '@lucide/svelte/icons/arrow-left';
   import Mic from '@lucide/svelte/icons/mic';
-  import CircleCheck from '@lucide/svelte/icons/circle-check';
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Badge from '../design/Badge.svelte';
   import Button from '../design/Button.svelte';
   import Card from '../design/Card.svelte';
+  import Answer from '../design/Answer.svelte';
+  import CardHead from '../design/CardHead.svelte';
+  import Checks from '../design/Checks.svelte';
+  import Divided from '../design/Divided.svelte';
+  import Heading from '../design/Heading.svelte';
+  import IconBadge from '../design/IconBadge.svelte';
+  import IconText from '../design/IconText.svelte';
   import ActionMenu, { type MenuAction } from '../design/ActionMenu.svelte';
   import IconButton from '../design/IconButton.svelte';
   import ConfirmDialog from '../design/ConfirmDialog.svelte';
@@ -40,6 +45,7 @@
   import { checkTiles } from '../lib/sessionview';
   import type { Session } from '../lib/storage';
 
+  const BIG = 56; // the picture of a card that has no estimate, or asks
   let { session, onnew }: { session: Session; onnew: () => void } = $props();
 
   let model = $state<M3Model | null>(null);
@@ -80,37 +86,37 @@
 </script>
 
 {#snippet head()}
-  <div class="head">
-    <span class="ico"><Ear size={18} aria-hidden="true" /></span>
-    <h2 id="ph">Heard as</h2>
-    <Badge kind="accent" icon={FlaskConical}>Experimental</Badge>
-    <span class="spacer"></span>
-    <span class="more">
-      <ActionMenu items={actions} sideOffset={6}>
-        {#snippet trigger({ props })}
-          <IconButton
-            {...props}
-            icon={Ellipsis}
-            label="Perception estimate options"
-            data-testid="perception-menu"
-          />
-        {/snippet}
-      </ActionMenu>
-    </span>
-  </div>
+  <CardHead icon={Ear} title="Heard as" id="ph" gap={0}>
+    <Badge icon={FlaskConical}>Experimental</Badge>
+    {#snippet end()}
+      <span class="more">
+        <ActionMenu items={actions} sideOffset={6}>
+          {#snippet trigger({ props })}
+            <IconButton
+              {...props}
+              icon={Ellipsis}
+              label="Perception estimate options"
+              data-testid="perception-menu"
+            />
+          {/snippet}
+        </ActionMenu>
+      </span>
+    {/snippet}
+  </CardHead>
 {/snippet}
 
 {#snippet cuerow(c: CueView)}
   {@const Icon = CUE_ICON[c.meta.icon]}
   <li class="cuerow" data-testid="perception-cue">
     <span class="nm"
-      ><span class="cic"><Icon size={18} aria-hidden="true" /></span>
+      ><IconBadge icon={Icon} name={c.meta.icon} tile="quiet" />
       <span
-        ><b>{c.meta.name}</b><span class="val num">{c.text}</span></span
+        ><b>{c.meta.name}</b
+        ><span class="val sm muted num">{c.text}</span></span
       ></span
     >
     <PullBar dir={c.effect.dir} mag={c.effect.mag} />
-    <span class="arrow" aria-hidden="true">
+    <span class="arrow muted" aria-hidden="true">
       {#if c.effect.mag === 0}
         <Minus size={16} />
       {:else if c.effect.dir > 0}
@@ -125,9 +131,9 @@
 {#if perception.setting === 'ask' && !perception.snoozed}
   <Card as="section" aria-labelledby="ph" data-testid="perception-invite">
     <div class="invite">
-      <span class="bigico"><Ear size={32} aria-hidden="true" /></span>
+      <IconBadge icon={Ear} name="ear" size={BIG} />
       <div class="inv">
-        <h2 id="ph">See how you may sound?</h2>
+        <Heading id="ph">See how you may sound?</Heading>
         <div class="acts">
           <Button
             variant="secondary"
@@ -162,30 +168,37 @@
       {:else if !v}
         <p class="muted" role="status">…</p>
       {:else if v.kind === 'estimate'}
-        <div class="answer" role="status" data-testid="perception-answer">
-          {v.title}
-        </div>
+        <Answer role="status" data-testid="perception-answer">{v.title}</Answer>
         <div>
           <HeardRange lanes={[{ range: v.heard }]} label={heardText(v.heard)} />
         </div>
-        <ul class="cuelist" aria-label="Cues that moved it most">
-          {#each v.top as c (c.meta.id)}
-            {@render cuerow(c)}
-          {/each}
-        </ul>
+        <div class="cuelist">
+          <Divided as="ul" aria-label="Cues that moved it most">
+            {#each v.top as c (c.meta.id)}
+              {@render cuerow(c)}
+            {/each}
+          </Divided>
+        </div>
         {@const gone = v.missing.filter((c) => !c.leftOut)}
         {#if gone.length}
-          <p class="miss" data-testid="perception-missing">
-            <Minus size={16} aria-hidden="true" />{
-              gone.map((c) => c.meta.name).join(', ')
-
-            }: not measured
-          </p>
+          <IconText
+            as="p"
+            class="sm muted"
+            icon={Minus}
+            data-testid="perception-missing"
+          >
+            {gone.map((c) => c.meta.name).join(', ')}: not measured
+          </IconText>
         {/if}
         {#each v.missing.filter((c) => c.leftOut) as c (c.meta.id)}
-          <p class="miss" data-testid="perception-left-out">
-            <Minus size={16} aria-hidden="true" />{c.meta.name}. {LEFT_OUT_BAND}
-          </p>
+          <IconText
+            as="p"
+            class="sm muted"
+            icon={Minus}
+            data-testid="perception-left-out"
+          >
+            {c.meta.name}. {LEFT_OUT_BAND}
+          </IconText>
         {/each}
         <div class="foot">
           <Button href={whyHref} icon={ListChecks} data-testid="perception-why"
@@ -195,23 +208,27 @@
         </div>
       {:else if v.kind === 'less'}
         <div class="lessrow">
-          <span class="bigico warn"
-            ><CircleHelp size={26} aria-hidden="true"
-          /></span>
-          <div class="answer" role="status" data-testid="perception-answer">
-            Less certain
-          </div>
+          <IconBadge
+            icon={CircleHelp}
+            name="circle-help"
+            size={BIG}
+            tone="warn"
+          />
+          <Answer role="status" data-testid="perception-answer"
+            >Less certain</Answer
+          >
         </div>
         {#if v.unusual.length}
-          <ul class="cuelist" aria-label="Unusual cues">
+          <Divided as="ul" aria-label="Unusual cues">
             {#each v.unusual as u (u.name)}
               <li class="cuerow two">
                 <span class="nm"
-                  ><b>{u.name}</b><span class="val num">{u.text}</span></span
-                ><span class="tag">{u.tag}</span>
+                  ><b>{u.name}</b
+                  ><span class="val sm muted num">{u.text}</span></span
+                ><span class="sm muted">{u.tag}</span>
               </li>
             {/each}
-          </ul>
+          </Divided>
         {/if}
         <div class="foot">
           <Button href={whyHref} icon={ListChecks} data-testid="perception-why"
@@ -231,33 +248,61 @@
             ? null
             : NO_ESTIMATE[v.kind]}
         <div class="lessrow">
-          <span class="bigico warn">
-            {#if short}
-              <Hourglass size={26} aria-hidden="true" />
-            {:else}
-              <AudioWaveform size={26} aria-hidden="true" />
-            {/if}
-          </span>
-          <div class="answer" role="status" data-testid="perception-answer">
+          <IconBadge
+            icon={short ? Hourglass : AudioWaveform}
+            name={short ? 'hourglass' : 'audio-waveform'}
+            size={BIG}
+            tone="warn"
+          />
+          <Answer role="status" data-testid="perception-answer">
             {#if none}
               {none.title}
             {:else}
               {short ? 'Too little speech' : 'Too noisy'}
             {/if}
-          </div>
+          </Answer>
         </div>
-        <ul class="chk" aria-label="What was checked">
-          {#each [{ ok: v.voicedS >= MIN_VOICED_S, label: 'Voiced speech', value: `${(v.voicedS || 0).toFixed(1)} s` }, { ok: tile('level')?.status !== 'warn', label: 'Volume', value: tile('level')?.status === 'warn' ? (tile('level')?.value ?? '') : 'Fine' }, { ok: !noisy, label: 'Noise', value: noisy ? `${Math.floor(snr!)} dB` : 'Fine' }, { ok: !band && tile('band')?.status !== 'warn', label: 'High sounds', value: band ? 'missing' : tile('band')?.status === 'warn' ? (tile('band')?.value ?? '') : 'Fine' }, ...(heardUse(session.result).vowelsShort ? [{ ok: false, label: 'Clear vowels', value: `${session.result.passage.vowelTokens}` }] : [])] as r (r.label)}
-            <li class:bad={!r.ok}>
-              {#if r.ok}
-                <CircleCheck size={18} aria-hidden="true" />
-              {:else}
-                <TriangleAlert size={18} aria-hidden="true" />
-              {/if}
-              <span>{r.label}</span><span class="s">{r.value}</span>
-            </li>
-          {/each}
-        </ul>
+        <Checks
+          label="What was checked"
+          rows={[
+            {
+              ok: v.voicedS >= MIN_VOICED_S,
+              label: 'Voiced speech',
+              value: `${(v.voicedS || 0).toFixed(1)} s`,
+            },
+            {
+              ok: tile('level')?.status !== 'warn',
+              label: 'Volume',
+              value:
+                tile('level')?.status === 'warn'
+                  ? (tile('level')?.value ?? '')
+                  : 'Fine',
+            },
+            {
+              ok: !noisy,
+              label: 'Noise',
+              value: noisy ? `${Math.floor(snr!)} dB` : 'Fine',
+            },
+            {
+              ok: !band && tile('band')?.status !== 'warn',
+              label: 'High sounds',
+              value: band
+                ? 'missing'
+                : tile('band')?.status === 'warn'
+                  ? (tile('band')?.value ?? '')
+                  : 'Fine',
+            },
+            ...(heardUse(session.result).vowelsShort
+              ? [
+                  {
+                    ok: false,
+                    label: 'Clear vowels',
+                    value: `${session.result.passage.vowelTokens}`,
+                  },
+                ]
+              : []),
+          ]}
+        />
         <div class="foot">
           <Button
             variant="secondary"
@@ -296,62 +341,16 @@
     flex-direction: column;
     gap: var(--sp-4);
   }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-  }
-  .head h2,
-  .inv h2 {
-    margin: 0;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    font-family: var(--font-display);
-  }
-  .inv h2 {
-    font-size: var(--fs-lg);
-  }
-  .ico {
-    display: grid;
-    color: var(--text-muted);
-  }
-  .spacer {
-    flex: 1;
-  }
-  .head h2 {
-    white-space: nowrap;
-  }
+  /* the menu button reaches into the card's padding, so the head stays as tall as its words */
   .more {
     display: grid;
-    margin: -6px -8px -6px 0;
-  }
-  .answer {
-    font-family: var(--font-display);
-    font-size: var(--fs-2xl);
-    font-weight: var(--fw-semibold);
-    line-height: var(--lh-snug);
-    letter-spacing: var(--tracking-display);
-    /* "Ambiguous" is one word: in large text in a wide font at 320 px it takes some of the card's side padding. */
-    margin-inline: min(0px, calc((100% - 6.25em) / 2));
+    margin: calc(-1 * var(--sp-icon)) calc(-1 * var(--sp-2))
+      calc(-1 * var(--sp-icon)) 0;
   }
   .lessrow {
     display: flex;
     align-items: center;
     gap: var(--sp-4);
-  }
-  .bigico {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 56px;
-    height: 56px;
-    border-radius: var(--r-full);
-    background: var(--accent-soft);
-    color: var(--accent-link);
-  }
-  .bigico.warn {
-    background: var(--warn-soft);
-    color: var(--warn);
   }
   .invite {
     display: flex;
@@ -369,11 +368,7 @@
     margin-top: var(--sp-3);
   }
   .cuelist {
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    container-type: inline-size;
   }
   .cuerow {
     display: grid;
@@ -385,55 +380,18 @@
   .cuerow.two {
     grid-template-columns: minmax(130px, 1fr) auto;
   }
-  .cuerow + .cuerow {
-    border-top: 1px solid var(--border);
-  }
   .nm {
     display: flex;
     gap: var(--sp-3);
     align-items: center;
     min-width: 0;
   }
-  .nm b {
-    display: block;
-    line-height: 1.25;
-  }
+  .nm b,
   .val {
     display: block;
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-regular);
-  }
-  .cic {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    color: var(--text-muted);
   }
   .arrow {
-    color: var(--text-muted);
     display: grid;
-  }
-  .tag {
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-    font-weight: var(--fw-medium);
-  }
-  .miss {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--sp-2);
-    margin: 0;
-    font-size: var(--fs-sm);
-    color: var(--text-muted);
-  }
-  .miss :global(svg) {
-    flex: none;
-    margin-top: calc((1lh - 16px) / 2);
   }
   .foot {
     display: flex;
@@ -441,46 +399,7 @@
     gap: var(--sp-3);
     flex-wrap: wrap;
   }
-  .chk {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .chk li {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    padding: var(--sp-2) var(--sp-3);
-    border-radius: var(--r-md);
-    background: var(--surface-2);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-medium);
-  }
-  .chk li :global(svg:first-child) {
-    color: var(--ok);
-  }
-  .chk li.bad {
-    background: var(--warn-soft);
-  }
-  .chk li.bad :global(svg:first-child) {
-    color: var(--warn);
-  }
-  .s {
-    margin-left: auto;
-    color: var(--text-muted);
-    font-weight: var(--fw-regular);
-    text-align: right;
-  }
-  .xs {
-    font-size: var(--fs-xs);
-  }
   @media (max-width: 639px) {
-    .answer {
-      font-size: var(--fs-xl);
-    }
     .invite {
       flex-direction: column;
     }
@@ -490,20 +409,13 @@
     }
   }
   /* large text on a phone: the name takes its own line, the bar and arrow the next */
-  @media (max-width: 639px) {
-    :global([data-large-text]) .cuerow:not(.two) {
+  @container (max-width: 12rem) {
+    .cuerow:not(.two) {
       grid-template-columns: minmax(0, 1fr) 24px;
       row-gap: var(--sp-2);
     }
-    :global([data-large-text]) .cuerow:not(.two) .nm {
+    .cuerow:not(.two) .nm {
       grid-column: 1 / -1;
     }
-  }
-  :global([data-large-text]) .head {
-    flex-wrap: wrap;
-  }
-  /* the spacer needs no gap of its own: it takes up what is free anyway, and a narrow card needs the 8 px */
-  .head .spacer {
-    margin-left: calc(-1 * var(--sp-2));
   }
 </style>

@@ -22,7 +22,7 @@
 </script>
 
 {#if why === 'text'}
-  <span class="nc" data-testid="nc-text">
+  <span class="nc muted" data-testid="nc-text">
     <PassageMark id={from} size={mark} />
     <EqualNot size={16} aria-hidden="true" />
     <PassageMark id={to} size={mark} />
@@ -37,6 +37,5 @@
     align-items: center;
     gap: var(--sp-icon);
     flex: none;
-    color: var(--text-muted);
   }
 </style>
