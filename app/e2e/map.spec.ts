@@ -120,8 +120,8 @@ test.describe('desktop', () => {
 
   test('regions at 1 to 2x, full dots above 2x', async ({ page }) => {
     await openMap(page);
-    const regions = page.locator('g.regions');
-    const dots = page.locator('svg[data-testid="plot"] g.dots');
+    const regions = page.locator('g[data-part="regions"]');
+    const dots = page.locator('svg[data-testid="plot"] g[data-part="dots"]');
     await expect(regions).toHaveAttribute('opacity', '1');
     await page.getByTestId('plot').focus();
     for (let i = 0; i < 3; i++) await page.keyboard.press('+');
@@ -225,10 +225,10 @@ test.describe('desktop', () => {
     // click on the first visible reference dot
     const pos = await page.evaluate(() => {
       const p = document.querySelector(
-        'g.dots path[fill="var(--male)"]',
+        'g[data-part="dots"] path[fill="var(--male)"]',
       ) as SVGPathElement | null;
       const f = document.querySelector(
-        'g.dots path[stroke="var(--female)"]',
+        'g[data-part="dots"] path[stroke="var(--female)"]',
       ) as SVGPathElement | null;
       const q = [p, f].find(
         (e) => e && (e.getAttribute('d') ?? '').length > 5,
@@ -242,7 +242,7 @@ test.describe('desktop', () => {
       return { x: pt.x, y: pt.y };
     });
     await page.mouse.move(pos.x, pos.y);
-    await expect(page.locator('.grow').first()).toBeVisible();
+    await expect(page.locator('g.appear').first()).toBeVisible();
     await page.mouse.click(pos.x, pos.y);
     const panel = page.getByRole('complementary', { name: 'Selected voice' });
     await expect(panel).toContainText(/(Female|Male) voice/);
@@ -315,7 +315,7 @@ test('two voices 3 px apart open the chooser; picking one selects it', async ({ 
   expect(Number(await page.getByTestId('plot').getAttribute('width'))).toBe(w);
   const dots = await page.evaluate(() => {
     const f = document
-      .querySelector('g.dots path[stroke="var(--female)"]')!
+      .querySelector('g[data-part="dots"] path[stroke="var(--female)"]')!
       .getAttribute('d')!;
     return [...f.matchAll(/M([\d.-]+) ([\d.-]+)h0/g)].map((m) => [
       parseFloat(m[1]),

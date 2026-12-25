@@ -195,7 +195,7 @@ test.describe('desktop 1440', () => {
     const dotsAt = () =>
       page.evaluate(() => {
         const q = document.querySelector<SVGPathElement>(
-          'g.dots path[stroke="var(--female)"]',
+          'g[data-part="dots"] path[stroke="var(--female)"]',
         )!;
         return [
           ...q.getAttribute('d')!.matchAll(/M([\d.-]+) ([\d.-]+)h0/g),
