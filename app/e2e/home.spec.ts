@@ -158,3 +158,38 @@ test('returning: check-in card, Latest, Since you started, Open session', async 
   await page.mouse.click(box!.x + 20, box!.y + box!.height / 2);
   await expect(page.getByTestId('pitch')).toBeVisible();
 });
+
+for (const width of [320, 390, 1280])
+  for (const [text, font] of [
+    [100, 'app'],
+    [100, 'wide'],
+    [200, 'app'],
+    [200, 'wide'],
+  ] as const)
+    test(`Latest at ${width} px, text ${text} %, ${font} font: "Open session" ends the legend's line at the right`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await seed(page);
+      await page.evaluate(
+        ({ text, wide }) => {
+          const s = document.documentElement.style;
+          s.fontSize = `${text}%`;
+          if (wide)
+            for (const v of ['--font-sans', '--font-display'])
+              s.setProperty(v, '"DejaVu Sans"');
+        },
+        { text, wide: font === 'wide' },
+      );
+      const link = page.getByTestId('open-latest');
+      const at = await link.evaluate((a) => {
+        const l = a.getBoundingClientRect();
+        const foot = a.parentElement!.getBoundingClientRect();
+        const legend = a.parentElement!.firstElementChild!;
+        const g = legend.getBoundingClientRect();
+        return {
+          right: foot.right - l.right,
+          sameLine: l.top < g.bottom && l.bottom > g.top,
+        };
+      });
+      expect(Math.abs(at.right)).toBeLessThanOrEqual(1);
+      if (width === 1280 && text === 100) expect(at.sameLine).toBe(true);
+    });

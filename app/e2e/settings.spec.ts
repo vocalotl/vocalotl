@@ -101,8 +101,38 @@ test('theme: Dark and Light apply at once, are remembered, System follows the de
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await themeButton(page, 'System').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
-  await expect(page.getByText('Same as your device')).toBeVisible();
+  // following the device needs no words beside it
+  await expect(page.getByText(/^Always /)).toHaveCount(0);
 });
+
+for (const width of [320, 390, 1280])
+  for (const font of ['app', 'wide'] as const)
+    test(`theme and Credits at ${width} px, ${font} font: three choices on one line, the arrow by its title`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('./#/settings');
+      await expect(themeButton(page, 'System')).toBeVisible();
+      if (font === 'wide')
+        await page.evaluate(() => {
+          for (const v of ['--font-sans', '--font-display'])
+            document.documentElement.style.setProperty(v, '"DejaVu Sans"');
+        });
+      const tops = [];
+      for (const name of ['System', 'Light', 'Dark'])
+        tops.push((await themeButton(page, name).boundingBox())!.y);
+      expect(new Set(tops).size, String(tops)).toBe(1);
+      const gap = await page
+        .locator('summary', { hasText: 'Credits' })
+        .evaluate((s) => {
+          const words = document.createRange();
+          const title = [...s.childNodes].find((n) => n.textContent?.trim())!;
+          words.selectNodeContents(title);
+          return (
+            s.querySelector('svg')!.getBoundingClientRect().left -
+            words.getBoundingClientRect().right
+          );
+        });
+      expect(gap).toBeLessThan(16);
+    });
 
 test('delete choices: the recording count and size come from what is stored', async ({ page }) => {
   await seedThree(page);

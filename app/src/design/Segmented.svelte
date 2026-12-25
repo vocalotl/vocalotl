@@ -1,6 +1,7 @@
 <script lang="ts">
   // Segmented control, 2 to 5 options; the selected one is a raised surface. Buttons with aria-pressed, or with `radio`
-  // a radio group whose arrow keys choose. `fill`: the options share the row where it is narrow.
+  // a radio group whose arrow keys choose. `fill`: the options share the row where it is narrow. In a narrow size
+  // container, three or more lose their icons, so that the words stay on one line.
   import { tick, type Component } from 'svelte';
   let {
     options,
@@ -47,7 +48,14 @@
   }
 </script>
 
-<div class={['wrap', fill && 'fill', edged && 'edged']}>
+<div
+  class={[
+    'wrap',
+    fill && 'fill',
+    edged && 'edged',
+    options.length > 2 && options.some((o) => o.icon) && 'iconed',
+  ]}
+>
   <div
     class="seg"
     role={radio ? 'radiogroup' : 'group'}
@@ -91,6 +99,14 @@
       flex: 1 0 auto;
       justify-content: center;
       padding: 0 var(--sp-1);
+    }
+  }
+  @container (max-width: 23rem) {
+    .iconed button {
+      padding: 0 var(--sp-3);
+    }
+    .iconed button > :global(svg.lucide) {
+      display: none;
     }
   }
   /* the whole 44 px answers the pointer; the raised part is drawn inside it */

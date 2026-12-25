@@ -81,7 +81,7 @@
   @container (max-width: 22rem) {
     .tight .in {
       gap: var(--sp-2);
-      padding-inline: var(--sp-3);
+      padding-inline: var(--sp-2);
     }
   }
 </style>

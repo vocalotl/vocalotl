@@ -13,10 +13,11 @@
   } from '../lib/quality';
   import { resPct } from '../lib/resonance';
   import type { Session } from '../lib/storage';
+  import { sessionHash } from '../lib/router.svelte';
   import Badge from '../design/Badge.svelte';
   import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
-  import Button from '../design/Button.svelte';
+  import TextLink from '../design/TextLink.svelte';
   import Legend from '../design/Legend.svelte';
   import Mark from '../design/Mark.svelte';
   import Metric from '../design/Metric.svelte';
@@ -33,14 +34,12 @@
     goal,
     base,
     reference,
-    onopen,
   }: {
     session: Session;
     goal: Goal | null;
     /** The start session of the goal, when it can be compared with this one. */
     base: Session | null;
     reference: Reference | null;
-    onopen: (s: Session) => void;
   } = $props();
   // resonance the page rejects is drawn hollow, with its reason, and against neither a goal nor a start
   const left = $derived(resonanceShownNotCompared(session.result));
@@ -174,15 +173,13 @@
           <li><Mark kind="you" />You</li>
         {/if}
       </Legend>
-      <span class="spacer"></span>
-      <Button
-        variant="ghost"
+      <TextLink
+        kind="onward"
         class="card-cover"
-        onclick={() => onopen(session)}
+        href={sessionHash(session.id)}
         data-testid="open-latest"
+        >Open session</TextLink
       >
-        Open session<ChevronRight size={16} aria-hidden="true" />
-      </Button>
     </div>
   </div>
 </Card>
@@ -210,6 +207,9 @@
     align-items: center;
     margin-top: auto;
     padding-top: var(--sp-4);
+  }
+  .foot > :global(.card-cover) {
+    margin-left: auto;
   }
   @media (max-width: 639px) {
     .lrow {

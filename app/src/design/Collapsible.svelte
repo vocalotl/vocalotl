@@ -11,6 +11,7 @@
     tone,
     after,
     heading = false,
+    near = false,
     open = $bindable(false),
     el = $bindable(),
     children,
@@ -25,6 +26,8 @@
     after?: Snippet;
     /** The title is also a heading of the page. */
     heading?: boolean;
+    /** The arrow stands by the title and not at the far end: other things share the line. */
+    near?: boolean;
     open?: boolean;
     /** The element, to bring it into view. */
     el?: HTMLElement;
@@ -52,7 +55,7 @@
     {@render children()}
   </details>
 {:else}
-  <details {...rest} class={look} bind:open bind:this={el}>
+  <details {...rest} class={[look, near && 'near']} bind:open bind:this={el}>
     <summary class:wrap={!!after}>
       {#if Icon}
         <span class={['lead', tone]}
@@ -131,6 +134,9 @@
   .text .chev {
     min-width: 0;
     color: inherit;
+  }
+  .near > summary > .chev {
+    margin-left: var(--sp-2);
   }
   .more {
     display: flex;

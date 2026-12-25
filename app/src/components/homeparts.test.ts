@@ -64,20 +64,20 @@ describe('Analysing, FileButton and HomeFirst', () => {
 
 describe('LatestCard', () => {
   const props = { session: b, goal: null, base: null, reference: null };
-  it('shows both numbers and opens the session', async () => {
-    const onopen = vi.fn();
-    render(LatestCard, { ...props, onopen });
+  it('shows both numbers and links to the session', () => {
+    render(LatestCard, props);
     expect(screen.getByRole('region', { name: /^Latest · / })).toHaveClass(
       'lift',
     );
     expect(screen.getByTestId('home-pitch')).toHaveTextContent('200');
     expect(screen.getByTestId('home-resonance')).toHaveTextContent('100');
-    await fireEvent.click(screen.getByRole('button', { name: 'Open session' }));
-    expect(onopen).toHaveBeenCalledWith(b);
+    const link = screen.getByRole('link', { name: 'Open session' });
+    expect(link).toHaveAttribute('href', '#/session/b');
+    expect(link).toHaveClass('card-cover', 'textlink');
   });
   it('its legend draws the target as the strip does, filled with a solid edge', () => {
     const goal = withBand(newGoal('mix'), 'f0', 180, 210);
-    render(LatestCard, { ...props, goal, onopen: noop });
+    render(LatestCard, { ...props, goal });
     const item = screen.getByText('Target').closest('li')!;
     expect(item.querySelector('.band')).toHaveClass('goal');
   });
@@ -86,7 +86,7 @@ describe('LatestCard', () => {
     session.result.flags = [
       { id: 'x', level: 'problem', title: '', fix: '', effect: '' },
     ] as never;
-    render(LatestCard, { ...props, session, onopen: noop });
+    render(LatestCard, { ...props, session });
     expect(screen.getByText(/1 problem\s+in\s+checks/)).toBeInTheDocument();
     expect(screen.queryByText('Checks fine')).toBeNull();
   });

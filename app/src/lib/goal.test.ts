@@ -216,6 +216,14 @@ describe('verdict rows', () => {
       row(g, 'f0', {}, { f0MedianHz: 280, f0MedianCi: [275, 285] }).label,
     ).toBe('Moved up');
   });
+  it('a change of resonance is not repeated beside its two values', () => {
+    const a = mkSession('a', '2026-12-01T10:00:00Z', { scale: 0.96 });
+    const z = mkSession('z', '2026-12-05T10:00:00Z', { scale: 1.15 });
+    for (const g of [newGoal('higher'), newGoal('explore')]) {
+      const sc = goalRows(g, a, z).find((r) => r.part === 'sc')!;
+      expect(`${sc.label} ${sc.detail}`).not.toContain('→');
+    }
+  });
   it('upper pitch and variation are differences only (no verdict)', () => {
     const g = setAim(setAim(newGoal('custom'), 'p90', 'raise'), 'var', 'keep');
     expect(row(g, 'p90', {}, { f0P90Hz: 300 })).toMatchObject({

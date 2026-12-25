@@ -87,7 +87,7 @@
 </script>
 
 {#snippet head()}
-  <CardHead icon={Ear} title="Heard as" id="ph" gap={0}>
+  <CardHead icon={Ear} title="Heard as" id="ph" gap={0} under>
     <Badge icon={FlaskConical}>Experimental</Badge>
     {#snippet end()}
       <span class="more">
@@ -341,6 +341,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--sp-4);
+  }
+  .perc :global(.card-head h2) {
+    white-space: nowrap;
+  }
+  /* the spacer needs no gap of its own: it takes up what is free anyway, and a narrow card needs the 8 px */
+  .perc :global(.card-head > .spacer) {
+    margin-left: calc(-1 * var(--sp-2));
   }
   /* the menu button reaches into the card's padding, so the head stays as tall as its words */
   .more {

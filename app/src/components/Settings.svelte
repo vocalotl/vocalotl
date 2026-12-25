@@ -110,7 +110,7 @@
     { id: 'dark', label: 'Dark', icon: Moon },
   ];
   const themeNote = $derived(
-    theme === 'auto' ? 'Same as your device' : `Always ${theme}`,
+    theme === 'auto' ? undefined : `Always ${theme}`,
   );
 
   // The two switches: turning one off only stops new saving; what is already saved stays until it is deleted below.
@@ -876,7 +876,6 @@
     <Row
       icon={FlaskConical}
       title="How the estimate works"
-      text="Its cues and limits"
       short
     >
       <Button
@@ -893,7 +892,6 @@
     <Row
       icon={Gauge}
       title="How accurate is it?"
-      text="What we tested and what we don’t know"
       short
     >
       <Button
@@ -914,13 +912,12 @@
     <Heading size="group" id="g-about">About</Heading>
     <Row icon={Info}>
       {#snippet words()}
-        <b>Early version {version}</b
-        ><span>Pitch, resonance, live, listener estimate.</span>
+        <b>Early version {version}</b>
       {/snippet}
     </Row>
     <Row icon={Users}>
       {#snippet words()}
-        <Collapsible look="text" title="Credits">
+        <Collapsible look="text" near title="Credits">
           <div class="credits sm">
             <span class="muted">Vocalotl software</span>
             <span>MIT licence, © 2026 Vocalotl contributors</span>

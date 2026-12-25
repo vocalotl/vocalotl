@@ -12,6 +12,7 @@
     gap = 3,
     wrap,
     endWhole = false,
+    under = false,
     semi = false,
     tall,
     tabindex,
@@ -30,6 +31,9 @@
     wrap?: boolean;
     /** What is at the end stays on one line; the title wraps, and the end goes under it only where both cannot. */
     endWhole?: boolean;
+    /** `children` go under the title where both do not fit beside the end, which stays at the right; the title does not
+     *  break for them. With large text they wrap like any head. */
+    under?: boolean;
     semi?: boolean;
     tall?: 32 | 36;
     /** -1: the title takes the focus when the page sends it there. */
@@ -44,20 +48,28 @@
   class:wrap
   class:keep={wrap === false}
   class:whole={endWhole}
+  class:under
 >
   {#if Icon}
     <span class={['ico', `i${iconSize}`]}
       ><Icon size={iconSize} aria-hidden="true"
     /></span>
   {/if}
-  <svelte:element
-    this={level ? `h${level}` : 'b'}
-    {id}
-    {tabindex}
-    class={['title', semi && 'semi']}
-    >{title}</svelte:element
-  >
-  {@render children?.()}
+  {#snippet name()}
+    <svelte:element
+      this={level ? `h${level}` : 'b'}
+      {id}
+      {tabindex}
+      class={['title', semi && 'semi']}
+      >{title}</svelte:element
+    >
+    {@render children?.()}
+  {/snippet}
+  {#if under}
+    <span class="with">{@render name()}</span>
+  {:else}
+    {@render name()}
+  {/if}
   {#if end && endWhole}
     <span class="last">{@render end()}</span>
   {:else if end}
@@ -84,6 +96,21 @@
   .last {
     margin-left: auto;
     white-space: nowrap;
+  }
+  .with {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1) var(--sp-2);
+  }
+  .under {
+    container-type: inline-size;
+  }
+  /* where there is no room for two beside each other, the head wraps like any other */
+  @container (max-width: 12rem) {
+    .with {
+      display: contents;
+    }
   }
   .gap1 {
     margin-bottom: var(--sp-1);
