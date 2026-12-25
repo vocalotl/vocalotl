@@ -127,21 +127,30 @@ test.describe('first use: Before you record', () => {
     await expect(page.getByText('Cloud storage')).toHaveCount(0);
   });
 
-  test('at 320 px the place has no picture, so its words keep two lines', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 700 });
-    await openFirstUse(page);
-    const radio = page.getByRole('radio', { name: /This browser/ });
-    await expect(radio.locator('.pic')).toBeHidden();
-    const hint = radio.getByText('Anyone who uses this browser');
-    expect(
-      await hint.evaluate((e) =>
-        Math.round(
-          e.getBoundingClientRect().height /
-            parseFloat(getComputedStyle(e).lineHeight),
+  // `wide`: a runner's or a phone's system font can be a wide one
+  for (const font of ['app', 'wide'] as const)
+    test(`at 320 px the place has no picture, so its words keep two lines, ${font} font`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      if (font === 'wide')
+        await page.addInitScript(() => {
+          document.addEventListener('DOMContentLoaded', () => {
+            for (const v of ['--font-sans', '--font-display'])
+              document.documentElement.style.setProperty(v, '"DejaVu Sans"');
+          });
+        });
+      await openFirstUse(page);
+      const radio = page.getByRole('radio', { name: /This browser/ });
+      await expect(radio.locator('.pic')).toBeHidden();
+      const hint = radio.getByText('Anyone who uses this browser');
+      expect(
+        await hint.evaluate((e) =>
+          Math.round(
+            e.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(e).lineHeight),
+          ),
         ),
-      ),
-    ).toBeLessThanOrEqual(2);
-  });
+      ).toBeLessThanOrEqual(2);
+    });
 
   test('the place is dimmed, with its reason, only while both switches are off', async ({ page }) => {
     await openFirstUse(page);
