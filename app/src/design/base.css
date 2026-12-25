@@ -203,9 +203,36 @@ time {
     transform: translate(-50%, -50%) scale(0.97);
   }
 }
-/* A fixed panel that scrolls on its own: scrolling past its end leaves the page behind it where it is. */
-[data-scroll-contain] {
-  overscroll-behavior: contain;
+/* A plot that is moved by dragging and takes the keyboard. `static`: it only takes a tap. A pointer press focuses it
+   without a ring; a key press brings the ring back. */
+svg[data-plot] {
+  cursor: grab;
+}
+svg[data-plot="static"] {
+  cursor: pointer;
+}
+svg[data-plot]:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+svg[data-plot="pointer"],
+svg[data-plot="pointer"]:focus-visible {
+  outline: none;
+}
+/* the box of a small picture of a whole plot */
+svg[data-inset] {
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+/* phone: a row that goes on past its right edge fades there */
+@media (max-width: 639px) {
+  [data-fade-end] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+}
+/* a short upright line between two groups in a row of controls */
+[data-divider] {
+  background: var(--border);
 }
 /* Side panel (wide) and bottom sheet (phone): one container, Sheet.svelte. */
 .sheet-panel {

@@ -45,10 +45,14 @@
   import { player } from '../lib/player.svelte';
   import type { Reference } from '../lib/reference';
   import { fmtRes, resPct } from '../lib/resonance';
+  import Axis from '../design/Axis.svelte';
+  import Mark from '../design/Mark.svelte';
+  import PlotPart from '../design/PlotPart.svelte';
+  import TargetBand from '../design/TargetBand.svelte';
   import MapAxes from './MapAxes.svelte';
   import MapChooser from './MapChooser.svelte';
   import MapMark from './MapMark.svelte';
-  import MapTip, { type Tip } from './MapTip.svelte';
+  import MapTip, { type MapTipFacts } from './MapTip.svelte';
   import MapTrail from './MapTrail.svelte';
   import MapYou from './MapYou.svelte';
 
@@ -115,8 +119,6 @@
   }: Props = $props();
 
   const uid = $props.id();
-  const STAR =
-    'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z';
 
   let svg: SVGSVGElement | undefined = $state();
   let cw = $state(0);
@@ -367,7 +369,7 @@
       ? null
       : markOf(hover),
   );
-  const tip = $derived.by((): Tip | null => {
+  const tip = $derived.by((): MapTipFacts | null => {
     if (!hover) return null;
     if (hover.kind === 'you')
       return user
@@ -419,8 +421,7 @@
     data-testid="plot"
     data-k={view.k.toFixed(3)}
     data-domain={ranges}
-    class:static={!interactive}
-    class:pointer
+    data-plot={!interactive || preview ? 'static' : pointer ? 'pointer' : ''}
     onpointerdown={() => (pointer = true)}
     onpointermove={onmove}
     onpointerleave={() => (hover = null)}
@@ -446,31 +447,18 @@
       {preview}
     />
     <g clip-path="url(#clip-{uid})">
-      <g
+      <PlotPart
+        part="layer"
         transform="translate({view.x} {view.y}) scale({view.k})"
-        opacity={1 - look.full}
-        class="regions"
+        fade={1 - look.full}
+        data-part="regions"
         aria-hidden="true"
       >
         {#each regions as g (g.label)}
-          <path
-            d={g.paths[1]}
-            fill={g.color}
-            fill-opacity="0.12"
-            stroke={g.color}
-            stroke-opacity="0.45"
-            fill-rule="evenodd"
-          />
-          <path
-            d={g.paths[0]}
-            fill={g.color}
-            fill-opacity="0.22"
-            stroke={g.color}
-            stroke-opacity="0.8"
-            fill-rule="evenodd"
-          />
+          <PlotPart part="area" d={g.paths[1]} color={g.color} />
+          <PlotPart part="area-core" d={g.paths[0]} color={g.color} />
         {/each}
-      </g>
+      </PlotPart>
       {#if goal && (goal.f0 || goal.sc) && !preview}
         {@const gx0 = goal.f0 ? base.x(goal.f0[0]) : box.l}
         {@const gx1 = goal.f0 ? base.x(goal.f0[1]) : box.w - box.r}
@@ -480,13 +468,13 @@
           transform="translate({view.x} {view.y}) scale({view.k})"
           aria-hidden="true"
         >
-          <rect
+          <TargetBand
+            look="area"
             x={gx0}
             y={gy0}
             width={Math.max(1, gx1 - gx0)}
             height={Math.max(1, gy1 - gy0)}
             rx={8 / view.k}
-            class="gtarget"
             vector-effect="non-scaling-stroke"
             data-testid="map-target"
           />
@@ -497,43 +485,38 @@
           transform="translate({view.x} {view.y}) scale({view.k})"
           aria-hidden="true"
         >
-          <path d={ell} class="region" data-testid="you-region" />
+          <PlotPart part="you-range" d={ell} data-testid="you-region" />
         </g>
       {/if}
-      <g
+      <PlotPart
+        part="layer"
         aria-hidden="true"
-        class="dots"
+        data-part="dots"
         transform="translate({view.x} {view.y})"
-        opacity={0.3 + 0.25 * look.full}
+        fade={0.3 + 0.25 * look.full}
       >
         {#each dots as g (g.label)}
           <!-- circles are zero-length round-capped segments (short path text); triangles are filled -->
           {#if g.shape === 'circle'}
-            <path
-              d={g.d}
-              fill="none"
-              stroke={g.color}
-              stroke-width={2 * look.r}
-              stroke-linecap="round"
-            />
+            <PlotPart part="dots" d={g.d} color={g.color} dot={2 * look.r} />
           {:else}
-            <path d={g.d} fill={g.color} stroke={g.color} stroke-width="0.6" />
+            <PlotPart part="shapes" d={g.d} color={g.color} />
           {/if}
         {/each}
-      </g>
+      </PlotPart>
       {#if rings && !preview}
         <g aria-hidden="true" data-testid="map-between">
           {#each rings as ri (ri)}
             {@const [rx, ry] = toScreen(view, bx[ri], by[ri])}
-            <circle cx={rx} cy={ry} r={box.w < 480 ? 4 : 5} class="between" />
+            <PlotPart part="between" cx={rx} cy={ry} r={box.w < 480 ? 4 : 5} />
           {/each}
         </g>
       {/if}
       {#if !preview}
         <!-- over the dots and your range, under you, your sessions and the selected voice -->
-        <text x={box.l + 6} y={box.t + 14} class="dir halo">↑ brighter</text>
-        <text x={box.l + 6} y={box.h - box.b - 8} class="dir halo"
-          >↓ darker</text
+        <Axis part="note" fixed x={box.l + 6} y={box.t + 14}>↑ brighter</Axis>
+        <Axis part="note" fixed x={box.l + 6} y={box.h - box.b - 8}
+          >↓ darker</Axis
         >
       {/if}
       {#if trail.length}
@@ -552,9 +535,9 @@
       Number.isFinite(start.scale)}
         {@const [sx, sy] = toScreen(view, base.x(start.f0), base.y(start.scale))}
         <g aria-hidden="true" data-testid="map-start">
-          <path d="M{sx} {sy - 7}l7 7l-7 7l-7 -7z" class="startmark" />
-          <text x={sx - 18} y={sy + 4} text-anchor="end" class="startlab"
-            >Start</text
+          <Mark kind="start" x={sx} y={sy} />
+          <Axis part="note" fixed x={sx - 18} y={sy + 4} text-anchor="end"
+            >Start</Axis
           >
         </g>
       {/if}
@@ -576,12 +559,8 @@
       <!-- favourites are drawn last, so a selected voice or you never hides a star -->
       {#each favs as fi (fi)}
         {@const [fx, fy] = toScreen(view, bx[fi], by[fi])}
-        <g
-          transform="translate({fx - 8} {fy - 8}) scale(.6667)"
-          aria-hidden="true"
-          data-testid="map-fav"
-        >
-          <path d={STAR} class="favstar" />
+        <g aria-hidden="true" data-testid="map-fav">
+          <Mark kind="favourite" x={fx} y={fy} />
         </g>
       {/each}
     </g>
@@ -652,11 +631,6 @@
 </div>
 
 <style>
-  .between {
-    fill: var(--surface);
-    stroke: var(--text);
-    stroke-width: 2;
-  }
   .plot {
     position: relative;
     width: 100%;
@@ -664,75 +638,11 @@
   }
   svg[data-testid="plot"] {
     display: block;
-    background: transparent;
     touch-action: none;
     user-select: none;
-    -webkit-user-select: none;
-    cursor: grab;
   }
-  svg.static,
+  svg[data-testid="plot"][data-plot="static"],
   .preview svg {
     touch-action: pan-y pinch-zoom;
-    cursor: pointer;
-  }
-  svg:focus-visible {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-  /* a pointer press focuses the map without a ring (a keyboard press brings it back) */
-  svg.pointer,
-  svg.pointer:focus,
-  svg.pointer:focus-visible {
-    outline: none;
-  }
-  .regions path {
-    vector-effect: non-scaling-stroke;
-    stroke-width: 1.2;
-  }
-  /* your 95% range: a soft teal band with a dashed outline, under the dots */
-  .region {
-    fill: var(--accent);
-    fill-opacity: 0.1;
-    stroke: var(--text);
-    stroke-dasharray: 4 3;
-    stroke-width: 1.25;
-    vector-effect: non-scaling-stroke;
-  }
-  .gtarget {
-    fill: var(--accent-soft);
-    fill-opacity: 0.55;
-    stroke: var(--accent-data);
-    stroke-width: 2;
-    stroke-dasharray: 6 4;
-  }
-  .startmark {
-    fill: var(--surface);
-    stroke: var(--you);
-    stroke-width: 2;
-  }
-  .startlab {
-    font-size: 12px;
-    font-weight: var(--fw-semibold);
-    fill: var(--text);
-    paint-order: stroke;
-    stroke: var(--surface);
-    stroke-width: 4px;
-    stroke-linejoin: round;
-  }
-  .favstar {
-    fill: var(--accent-data);
-    stroke: var(--surface);
-    stroke-width: 2.5;
-  }
-  .dir {
-    fill: var(--text);
-    font-size: 13px;
-    font-weight: var(--fw-semibold);
-  }
-  .halo {
-    paint-order: stroke;
-    stroke: var(--surface);
-    stroke-width: 4px;
-    stroke-linejoin: round;
   }
 </style>

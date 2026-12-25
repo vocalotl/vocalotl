@@ -5,8 +5,9 @@
   import type { Reference } from '../lib/reference';
   import Card from '../design/Card.svelte';
   import CardHead from '../design/CardHead.svelte';
-  import GroupMark from '../design/GroupMark.svelte';
   import Legend from '../design/Legend.svelte';
+  import Mark from '../design/Mark.svelte';
+  import TextLink from '../design/TextLink.svelte';
   import VoiceMap from './VoiceMap.svelte';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import MapIcon from '@lucide/svelte/icons/map';
@@ -38,9 +39,9 @@
 <Card as="section" aria-labelledby={id}>
   <CardHead icon={MapIcon} {title} {id}>
     {#snippet end()}
-      <a class="explore" {href} data-testid="explore-map"
+      <TextLink {href} data-testid="explore-map"
         >Explore map<ArrowUpRight size={16} aria-hidden="true"
-      /></a>
+      /></TextLink>
     {/snippet}
   </CardHead>
   <VoiceMap
@@ -56,26 +57,10 @@
     </p>
   {/if}
   <Legend size="xs" above={2}>
-    <li><GroupMark group="female" />Female</li>
-    <li><GroupMark group="male" />Male</li>
+    <li><Mark kind="female" />Female</li>
+    <li><Mark kind="male" />Male</li>
     {#if !user.why}
-      <li><GroupMark group="you" />&nbsp;{youLabel}</li>
+      <li><Mark kind="you" />{youLabel}</li>
     {/if}
   </Legend>
 </Card>
-
-<style>
-  .explore {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-1);
-    min-height: var(--touch);
-    font-size: var(--fs-sm);
-    font-weight: var(--fw-semibold);
-    text-decoration: none;
-  }
-  .explore:focus-visible {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-</style>

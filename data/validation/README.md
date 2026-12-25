@@ -3,7 +3,7 @@
 Plan: `docs/plan.md`, section "M2 data validation". Run on 2026-12-12 on the two extracted corpora (tables `data/cues/`, per-utterance release `cues-v1`).
 Common Voice is not fetched yet: see "Pending for Common Voice".
 
-**Finished.** `validate.yml`, `f0-refresh.yml`, `f0-gate.yml`, the scripts only they used (`table_checks.py`, `audio_merge.py`, `f0_refresh_merge.py`, `f0_gate_merge.py`, `gate_fetch.py`), `f0_floor_check.py`,
+**Finished.** `validate.yml`, `validate-mfa.yml`, `f0-refresh.yml`, `f0-gate.yml`, the scripts only they used (`table_checks.py`, `audio_merge.py`, `f0_refresh_merge.py`, `f0_gate_merge.py`, `gate_fetch.py`), `f0_floor_check.py`,
 `select_f0_refresh.py`, `select_samples.py` and the v1 tables are no longer in the tree; commit `65d232f` is the last that has them. The results and the selection files stay, and the commands below are as of that commit.
 
 **Honest evaluation.** Every statistic that reads a cue value, a label or an alignment is computed on the 5 dev folds only (`data/splits/m3_speakers.json`).
@@ -177,6 +177,7 @@ Folds 0..4 before (after R2) to after: LibriSpeech F 185/187/185/183/180 to 180/
 **R3 to R5.** See the plan; R3 counts and R4 hum flags are in the sections below as they are produced.
 
 ## R4 hum flags (detection only; run 49083467574, `scripts/hum.py`, `results/hum_flags.json`)
+
 Thomson harmonic F-test on aligner pause intervals (up to 12 utterances per speaker, every fold, pauses and audio only), Fisher-combined per line, Bonferroni over 8 lines, alpha 0.01. Flagged / speakers: LibriSpeech 1,559 / 2,233 (50 Hz 361, 60 Hz 1,198; 662 not flagged, 12 with too little pause), VCTK 25 / 109 (all 50 Hz; 0 insufficient). These are detections at alpha only, not an effect-size threshold: `hum_db` is stored as the covariate and the threshold is derived later (plan, order of work 5). Common Voice (6 subsets, private, rows in the private release `cv-hum`): 708 flagged of 2,888 speakers (50 Hz 324, 60 Hz 384; 7 insufficient).
 The high LibriSpeech share shows that detection at alpha alone flags weak lines; analyses use `hum_db`.
 
@@ -184,6 +185,7 @@ The high LibriSpeech share shows that detection at alpha alone flags weak lines;
 
 Files: `exclusions_commonvoice.json` (empty: no exclusion is applied), final split `data/splits/m3_speakers_commonvoice.json` (base split `m3_speakers_commonvoice_base.json` was committed first). Both and `band_limited_commonvoice.json` are private since 2026-12-24 (`data/private_files.json`). The check covers every speaker including test (it finds leakage; it reads no cue values).
 The result file `cv_validation.json` and `groups_commonvoice.json` are private since 2026-12-23: they are in `vocalotl/vocalotl-data`, new runs of `cv-validate.yml` go to its release `cv-validate`, and `tests/test_private_files.py` stops CI if such a file is added here again.
+
 - Duplicates: genuine cosine 0.751 (sd 0.113), impostor 0.104 (sd 0.092). The Gaussian Bayes point (0.398) flags 153,288 pairs and is unusable on Common Voice (heavy impostor tail), so the LibriSpeech/VCTK threshold 0.758 is used (fixed beforehand, not tuned here): 62 pairs, 49 groups (44 of 2, 3 of 3, 1 of 4, 1 of 5), no group with mixed labels, 19 groups span test and dev and move wholly to dev. Final counts: F test 225, folds 264/263/263/255/256; M test 722, folds 846/841/840/829/835.
 - Conflicting-gender client_ids (already dropped by R3, not in the roster): 305 British, 150 South Asian, 67 Australian, 18 Scottish, 20 Irish, 11 Malaysian, 2 Southern American; undeclared clients are also dropped.
 - Band limit: 168 speakers (2.6%) have a clip with a cutoff below 7 kHz (31 in the test fold); proposal only: set the two /s/ cues missing for them, as for LibriSpeech.

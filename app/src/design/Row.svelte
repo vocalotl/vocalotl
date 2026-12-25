@@ -17,6 +17,7 @@
     danger = false,
     dim = false,
     short = false,
+    flush = false,
     href,
     list = false,
     link,
@@ -38,6 +39,8 @@
     dim?: boolean;
     /** The name and the control stay on one line. */
     short?: boolean;
+    /** Its box already has the space at the sides. */
+    flush?: boolean;
     href?: string;
     list?: boolean;
     link?: {
@@ -46,7 +49,7 @@
       onclick?: () => void;
       testid?: string;
     };
-    /** In place of the icon's square: a small drawing of its own. */
+    /** In place of the icon's square: a small drawing or a control of its own, such as a play button. */
     picture?: Snippet;
     selected?: boolean;
     /** The line over a list that says how much is in it: shaded, low, without an icon. */
@@ -93,6 +96,7 @@
       dim && 'dim',
       short && 'short',
       sub && 'sub short',
+      flush && 'flush',
       link && 'linked',
       selected && 'is-hover',
       cls,
@@ -216,6 +220,10 @@
     background: var(--surface-2);
     color: var(--text-muted);
     flex: none;
+  }
+  .ds-row.flush {
+    gap: var(--sp-3);
+    padding-inline: var(--sp-1);
   }
   .danger .ico {
     background: var(--danger-soft);

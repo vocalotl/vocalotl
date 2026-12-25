@@ -9,6 +9,8 @@
     back,
     beside,
     el = $bindable(),
+    compact = false,
+    subTestid,
     children,
   }: {
     title: string;
@@ -16,12 +18,16 @@
     back?: { href: string; label: string; testid?: string };
     beside?: Snippet;
     el?: HTMLElement;
+    /** On a phone the head is one short row: a smaller title and no line beside it. */
+    compact?: boolean;
+    subTestid?: string;
     children?: Snippet;
   } = $props();
 </script>
 
 <header
   class="pagehead"
+  class:compact
   class:acts={!!children || !!beside}
   class:tight={!!beside}
 >
@@ -35,7 +41,7 @@
   <h1 tabindex="-1" bind:this={el}>{title}</h1>
   {@render beside?.()}
   {#if sub}
-    <span class="sub">{sub}</span>
+    <span class="sub" data-testid={subTestid}>{sub}</span>
   {/if}
   {#if children}
     <span class="gap"></span>
@@ -85,8 +91,15 @@
     .up {
       margin-bottom: calc(var(--sp-1) - var(--sp-3));
     }
-    .gap {
+    .gap,
+    .compact .sub {
       display: none;
+    }
+    .compact {
+      flex-wrap: nowrap;
+    }
+    .compact h1 {
+      font-size: var(--fs-xl);
     }
   }
 </style>

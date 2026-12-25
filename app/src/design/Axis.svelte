@@ -13,6 +13,15 @@
     strong = false,
     thin = false,
     fixed = false,
+    x,
+    y,
+    x1,
+    y1,
+    x2,
+    y2,
+    'text-anchor': anchor,
+    'dominant-baseline': baseline,
+    transform,
     aim = false,
     children,
     ...rest
@@ -22,24 +31,63 @@
     /** A track in a small drawing; a note with a slimmer edge. */
     thin?: boolean;
     fixed?: boolean;
+    /** Where it is drawn. These are set one by one: a plot that is dragged moves them every frame, and a spread of
+     *  other attributes would be gone through again each time. */
+    x?: number | string;
+    y?: number | string;
+    x1?: number | string;
+    y1?: number | string;
+    x2?: number | string;
+    y2?: number | string;
+    'text-anchor'?: 'start' | 'middle' | 'end';
+    'dominant-baseline'?: string;
+    transform?: string;
     aim?: boolean;
     children?: Snippet;
     [k: string]: unknown;
   } = $props();
+  const words = $derived([
+    part,
+    strong && 'strong',
+    thin && 'thin',
+    aim && 'aim',
+    fixed && 'fixed',
+  ]);
 </script>
 
 {#if part === 'grid' || part === 'rule' || part === 'track' || part === 'base'}
-  <line {...rest} class={[part, thin && 'thin']} />
-{:else}
+  {#if Object.keys(rest).length}
+    <line
+      {...rest}
+      {x1}
+      {y1}
+      {x2}
+      {y2}
+      {transform}
+      class={[part, thin && 'thin']}
+    />
+  {:else}
+    <line {x1} {y1} {x2} {y2} {transform} class={[part, thin && 'thin']} />
+  {/if}
+{:else if Object.keys(rest).length}
   <text
     {...rest}
-    class={[
-      part,
-      strong && 'strong',
-      thin && 'thin',
-      aim && 'aim',
-      fixed && 'fixed',
-    ]}
+    {x}
+    {y}
+    text-anchor={anchor}
+    dominant-baseline={baseline}
+    {transform}
+    class={words}
+    >{@render children?.()}</text
+  >
+{:else}
+  <text
+    {x}
+    {y}
+    text-anchor={anchor}
+    dominant-baseline={baseline}
+    {transform}
+    class={words}
     >{@render children?.()}</text
   >
 {/if}
