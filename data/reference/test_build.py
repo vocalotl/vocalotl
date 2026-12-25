@@ -2,6 +2,7 @@
 """The committed map files against their rules. Run: python3 -I data/reference/test_build.py"""
 
 import json
+import math
 import os
 import sys
 import unittest
@@ -62,6 +63,30 @@ class Voices(unittest.TestCase):
                 "values",
             ],
         )
+
+
+class DevVoicesOnly(unittest.TestCase):
+    def test_the_dev_folds_and_no_speaker_key(self):
+        split = build.load(build.SPLIT)["speakers"]
+        dev = [s for s in split if s["fold"] not in ("test", "excluded")]
+        self.assertGreater(sum(s["fold"] == "test" for s in split), 300)
+        self.assertLessEqual(VOICES["n"], len(dev))
+        self.assertGreater(VOICES["n"], len(dev) - 5)
+        self.assertNotIn("speaker", VOICES)
+
+
+class Pitch(unittest.TestCase):
+    def test_the_gated_median_of_every_voice_never_the_ungated_one(self):
+        cues = [r["cues"] for r in ROWS]
+        # the two columns differ by over a semitone for some voices, so the comparison below tells them apart
+        self.assertTrue(
+            any(
+                abs(12 * math.log2(c["f0g_median_hz"] / c["f0_median_hz"])) > 1
+                for c in cues
+            )
+        )
+        for c, shown in zip(cues, VOICES["values"]["f0_med"]):
+            self.assertAlmostEqual(shown, c["f0g_median_hz"], delta=0.0051)
 
 
 class Heard(unittest.TestCase):
