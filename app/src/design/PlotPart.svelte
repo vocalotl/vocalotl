@@ -112,7 +112,7 @@
 {:else if part === 'link'}
   <!-- an `a` by itself in a branch would be made as HTML, which draws and links nothing inside an svg -->
   <svelte:element
-    this={'a'}
+    this="a"
     xmlns="http://www.w3.org/2000/svg"
     {...attrs()}
     class="link"
